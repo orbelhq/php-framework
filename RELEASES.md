@@ -54,6 +54,18 @@ The supported PHP versions of a release are those tested in its CI matrix (8.2 t
 - `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com) and is generated from those commits at release time.
 - `UPGRADE.md` lists, for each version that breaks something, what to change and how.
 
+## Branch protection
+
+`.github/rulesets/` holds the GitHub rulesets of the repository, applied through Settings > Rules >
+Rulesets > New ruleset > Import a ruleset:
+
+- `branches.json` protects the default branch, `main` and every `N.x` branch: no deletion, no force
+  push, changes land through a pull request with resolved threads, and the CI must pass on every
+  PHP version.
+- `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
+
+Repository admins can bypass both rulesets in an emergency.
+
 ## Releasing
 
 1. `orbel check` passes on the branch and the CI is green on every PHP version.
