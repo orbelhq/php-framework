@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use Orbel\Container\Container;
 use Orbel\Http\Input;
+use Orbel\Http\Page;
 use Orbel\Routing\RouteMatch;
 use Orbel\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
@@ -78,6 +79,12 @@ final readonly class ControllerInvoker
 
         if (isset($context[$typeName])) {
             return $context[$typeName];
+        }
+
+        $request = $context[ServerRequestInterface::class] ?? null;
+
+        if ($typeName === Page::class && $request instanceof ServerRequestInterface) {
+            return Page::fromRequest($request);
         }
 
         if ($typeName !== '' && $type instanceof ReflectionNamedType && !$type->isBuiltin()) {

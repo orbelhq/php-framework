@@ -80,6 +80,7 @@ What Orbel does for you:
 | Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
 | Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
 | Responses | `{"data": ...}` envelope, `JsonResource`, `201 Created`, `204 No Content` |
+| Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Data | `Repository` and models stored in JSON files, for prototypes |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |

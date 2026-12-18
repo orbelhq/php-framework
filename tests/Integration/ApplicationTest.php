@@ -24,6 +24,7 @@ final class ApplicationTest extends TestCase
         $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
         $app->routes(static function (Router $router): void {
             $router->version(1, static function (Router $router): void {
+                $router->get('/users', [UserController::class, 'index']);
                 $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
                 $router->post('/users', [UserController::class, 'store'])->rules(['name' => 'required|string|max:80']);
                 $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
@@ -117,5 +118,21 @@ final class ApplicationTest extends TestCase
 
         self::assertSame(500, $response->status());
         self::assertArrayNotHasKey('detail', $response->json());
+    }
+
+    public function testItPaginatesAList(): void
+    {
+        $response = $this->client->get('/v1/users?page=2&per_page=1');
+
+        self::assertSame(200, $response->status());
+        self::assertSame([
+            'data' => [['id' => 2, 'name' => 'Grace']],
+            'meta' => ['page' => 2, 'per_page' => 1, 'total' => 2, 'last_page' => 2],
+        ], $response->json());
+    }
+
+    public function testItRejectsAPageSizeAboveTheMaximum(): void
+    {
+        self::assertSame(400, $this->client->get('/v1/users?per_page=101')->status());
     }
 }

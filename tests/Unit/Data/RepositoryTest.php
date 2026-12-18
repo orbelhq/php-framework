@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Data;
 use Orbel\Container\Container;
 use Orbel\Data\ModelException;
 use Orbel\Data\Storage;
+use Orbel\Http\Page;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -59,5 +60,20 @@ final class RepositoryTest extends TestCase
         $this->expectException(ModelException::class);
 
         (new PostRepository(new Storage($this->path)))->create(['title' => ['not', 'a', 'string']]);
+    }
+
+    #[Test]
+    public function itReturnsOnePageOfModelsWithTheTotal(): void
+    {
+        $posts = new PostRepository(new Storage($this->path));
+
+        foreach (['One', 'Two', 'Three'] as $title) {
+            $posts->create(['title' => $title]);
+        }
+
+        $page = $posts->paginate(new Page(2, 2));
+
+        self::assertEquals([new Post(3, 'Three')], $page->items);
+        self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2], $page->meta());
     }
 }
