@@ -10,7 +10,7 @@ Thank you for helping. These rules keep the core small, predictable and easy for
 
 ## Branches
 
-- Bug fixes target the oldest maintained branch that has the bug (`0.1.x`), they are merged up afterwards.
+- Bug fixes target the oldest maintained branch that has the bug (`0.1`), they are merged up afterwards.
 - Features, refactorings and deprecations target `main`.
 
 See [RELEASES.md](RELEASES.md).

@@ -18,8 +18,12 @@ Every release is a signed Git tag `vX.Y.Z`. Packagist publishes it automatically
 
 | Branch | Content | Receives |
 | --- | --- | --- |
-| `main` | The next minor version (`0.2.x-dev` today) | Features, refactorings, deprecations |
-| `0.1.x` | The maintained 0.1 line, created when `v0.1.0` is tagged | Bug and security fixes |
+| `main` | The next version (`0.2.x-dev` today) | Features, refactorings, deprecations |
+| `0.1` | The maintained 0.1 line, created when `v0.1.0` is released | Bug and security fixes, tagged `v0.1.1`, `v0.1.2`... |
+
+Before 1.0 every minor version can break compatibility, so each one gets its own maintenance branch
+(`0.1`, `0.2`...). From 1.0, minor versions are compatible, so there is one branch per major version
+(`1.x`, `2.x`).
 
 A fix lands on the oldest maintained branch that has the bug, then that branch is merged up
 into every newer branch and into `main`. A feature never lands on a maintenance branch.
@@ -52,6 +56,6 @@ The supported PHP versions of a release are those tested in its CI matrix (8.2 t
 1. `orbel check` passes on the branch and the CI is green on every PHP version.
 2. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date.
 3. Tag and push: `git tag -s vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
-4. For a new minor, create its maintenance branch from the tag (`0.2.x`) and bump the `dev-main`
+4. For a new minor (before 1.0) or a new major, create its maintenance branch from the tag (`0.2`, `1.x`) and bump the `dev-main`
    branch alias in `composer.json` to the next minor.
 5. Release the skeleton with the same version once its constraint points to the new core.
