@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Routing;
+
+use InvalidArgumentException;
+
+/**
+ * A compiled route path such as `/users/{id:int}`.
+ */
+final readonly class PathPattern
+{
+    private const TYPES = [
+        'int' => '[0-9]+',
+        'string' => '[^/]+',
+        'slug' => '[a-z0-9]+(?:-[a-z0-9]+)*',
+        'uuid' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+    ];
+
+    public bool $isStatic;
+
+    public string $regex;
+
+    /** @var array<string, string> parameter name => type */
+    public array $parameters;
+
+    public function __construct(public string $path)
+    {
+        $parameters = [];
+        $regex = preg_replace_callback(
+            '/\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}/',
+            static function (array $match) use (&$parameters): string {
+                $type = $match[2] ?? 'string';
+                $parameters[$match[1]] = self::assertType($type);
+
+                return '(?P<' . $match[1] . '>' . self::TYPES[$type] . ')';
+            },
+            $path,
+        );
+
+        $this->parameters = $parameters;
+        $this->isStatic = $parameters === [];
+        $this->regex = '#^' . $regex . '$#';
+    }
+
+    /**
+     * @return array<string, int|string>|null the typed parameters, or null when the path does not match
+     */
+    public function match(string $path): ?array
+    {
+        if ($this->isStatic) {
+            return $path === $this->path ? [] : null;
+        }
+
+        if (preg_match($this->regex, $path, $matches) !== 1) {
+            return null;
+        }
+
+        $values = [];
+        foreach ($this->parameters as $name => $type) {
+            $values[$name] = $type === 'int' ? (int) $matches[$name] : $matches[$name];
+        }
+
+        return $values;
+    }
+
+    private static function assertType(string $type): string
+    {
+        if (!array_key_exists($type, self::TYPES)) {
+            throw new InvalidArgumentException(sprintf('Unknown route parameter type "%s".', $type));
+        }
+
+        return $type;
+    }
+}

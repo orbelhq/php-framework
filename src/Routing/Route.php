@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Routing;
+
+use Closure;
+use Psr\Http\Server\MiddlewareInterface;
+
+/**
+ * One endpoint and its whole contract: method, path, handler, rules and description.
+ */
+final class Route
+{
+    private string $summary = '';
+
+    private string $description = '';
+
+    /** @var array<string, string> */
+    private array $rules = [];
+
+    /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
+    private array $middleware = [];
+
+    private ?int $version = null;
+
+    /**
+     * @param array{class-string, string}|Closure $handler
+     */
+    public function __construct(
+        public readonly string $method,
+        public readonly PathPattern $pattern,
+        public readonly array|Closure $handler,
+    ) {}
+
+    public function summary(string $summary): self
+    {
+        $this->summary = $summary;
+
+        return $this;
+    }
+
+    public function description(string $description): self
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
+    /**
+     * @param array<string, string> $rules field => "required|string|max:80"
+     */
+    public function rules(array $rules): self
+    {
+        $this->rules = $rules;
+
+        return $this;
+    }
+
+    /**
+     * @param class-string<MiddlewareInterface>|MiddlewareInterface ...$middleware
+     */
+    public function middleware(string|MiddlewareInterface ...$middleware): self
+    {
+        $this->middleware = [...$this->middleware, ...array_values($middleware)];
+
+        return $this;
+    }
+
+    public function inVersion(int $version): self
+    {
+        $this->version = $version;
+
+        return $this;
+    }
+
+    public function path(): string
+    {
+        return $this->pattern->path;
+    }
+
+    public function version(): ?int
+    {
+        return $this->version;
+    }
+
+    public function getSummary(): string
+    {
+        return $this->summary;
+    }
+
+    public function getDescription(): string
+    {
+        return $this->description;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getRules(): array
+    {
+        return $this->rules;
+    }
+
+    /**
+     * @return list<class-string<MiddlewareInterface>|MiddlewareInterface>
+     */
+    public function getMiddleware(): array
+    {
+        return $this->middleware;
+    }
+
+    public function handlerName(): string
+    {
+        if ($this->handler instanceof Closure) {
+            return 'Closure';
+        }
+
+        return $this->handler[0] . '@' . $this->handler[1];
+    }
+}

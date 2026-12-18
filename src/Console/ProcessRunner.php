@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console;
+
+/**
+ * Runs an external command from the project folder.
+ */
+final readonly class ProcessRunner
+{
+    public function __construct(public string $basePath) {}
+
+    /**
+     * Runs the command and captures its output.
+     *
+     * @param list<string> $command
+     *
+     * @return array{exit_code: int, output: string}
+     */
+    public function capture(array $command): array
+    {
+        $line = implode(' ', array_map(escapeshellarg(...), $command)) . ' 2>&1';
+        $output = [];
+        $exitCode = 0;
+        exec('cd ' . escapeshellarg($this->basePath) . ' && ' . $line, $output, $exitCode);
+
+        return ['exit_code' => $exitCode, 'output' => implode("\n", $output)];
+    }
+
+    /**
+     * Runs the command with its output streamed to the terminal.
+     *
+     * @param list<string> $command
+     */
+    public function stream(array $command): int
+    {
+        $exitCode = 0;
+        passthru('cd ' . escapeshellarg($this->basePath) . ' && ' . implode(' ', array_map(escapeshellarg(...), $command)), $exitCode);
+
+        return $exitCode;
+    }
+}

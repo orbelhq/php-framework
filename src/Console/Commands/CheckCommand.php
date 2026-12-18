@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console\Commands;
+
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+use Orbel\Console\ProcessRunner;
+
+/**
+ * The single verification: code style, static analysis and tests. A task is done when it passes.
+ */
+final readonly class CheckCommand implements Command
+{
+    private const STEPS = [
+        'style' => ['vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none'],
+        'analyse' => ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G'],
+        'tests' => ['vendor/bin/phpunit', '--no-progress'],
+    ];
+
+    public function __construct(private ProcessRunner $runner) {}
+
+    public function name(): string
+    {
+        return 'check';
+    }
+
+    public function description(): string
+    {
+        return 'Run code style, static analysis and tests; the work is done when this passes';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $steps = [];
+        foreach (self::STEPS as $name => $command) {
+            $result = $this->runner->capture($command);
+            $steps[] = ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
+        }
+
+        $passed = array_filter($steps, static fn(array $step): bool => !$step['passed']) === [];
+        $arguments->json() ? $output->json(['passed' => $passed, 'steps' => $steps]) : $this->report($steps, $output);
+
+        return $passed ? 0 : 1;
+    }
+
+    /**
+     * @param list<array{name: string, passed: bool, exit_code: int, output: string}> $steps
+     */
+    private function report(array $steps, Output $output): void
+    {
+        foreach ($steps as $step) {
+            $output->line(sprintf('%s %s', $step['passed'] ? '✓' : '✗', $step['name']));
+            if (!$step['passed']) {
+                $output->line($step['output']);
+            }
+        }
+    }
+}

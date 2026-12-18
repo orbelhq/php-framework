@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http;
+
+use Psr\Http\Message\ResponseInterface;
+
+/**
+ * Sends a PSR-7 response to the SAPI (FrankenPHP, PHP-FPM or the built-in server).
+ */
+final class ResponseEmitter
+{
+    public function emit(ResponseInterface $response): void
+    {
+        $status = $response->getStatusCode();
+        header(sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $response->getReasonPhrase()), true, $status);
+
+        foreach ($response->getHeaders() as $name => $values) {
+            foreach ($values as $value) {
+                header($name . ': ' . $value, false);
+            }
+        }
+
+        $body = $response->getBody();
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        while (!$body->eof()) {
+            echo $body->read(8192);
+        }
+    }
+}

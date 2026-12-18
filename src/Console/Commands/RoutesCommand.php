@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console\Commands;
+
+use Orbel\Console\AppLoader;
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+use Orbel\Routing\Route;
+
+final readonly class RoutesCommand implements Command
+{
+    public function __construct(private AppLoader $loader) {}
+
+    public function name(): string
+    {
+        return 'routes';
+    }
+
+    public function description(): string
+    {
+        return 'List the routes by version, with their rules and handler';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $routes = array_map(self::describe(...), $this->loader->load()->router()->routes());
+        if ($arguments->json()) {
+            $output->json(['routes' => $routes]);
+
+            return 0;
+        }
+
+        $rows = [['METHOD', 'PATH', 'VERSION', 'HANDLER', 'SUMMARY']];
+        foreach ($routes as $route) {
+            $rows[] = [$route['method'], $route['path'], (string) ($route['version'] ?? '-'), $route['handler'], $route['summary']];
+        }
+        $output->table($rows);
+
+        return 0;
+    }
+
+    /**
+     * @return array{method: string, path: string, version: ?int, handler: string, summary: string, rules: array<string, string>}
+     */
+    private static function describe(Route $route): array
+    {
+        return [
+            'method' => $route->method,
+            'path' => $route->path(),
+            'version' => $route->version(),
+            'handler' => $route->handlerName(),
+            'summary' => $route->getSummary(),
+            'rules' => $route->getRules(),
+        ];
+    }
+}

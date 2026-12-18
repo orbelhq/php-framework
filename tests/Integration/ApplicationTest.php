@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Integration;
+
+use DateTimeImmutable;
+use Orbel\Container\Container;
+use Orbel\Foundation\Application;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\UserController;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class ApplicationTest extends TestCase
+{
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
+        $app->routes(static function (Router $router): void {
+            $router->version(1, static function (Router $router): void {
+                $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
+                $router->post('/users', [UserController::class, 'store'])->rules(['name' => 'required|string|max:80']);
+                $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
+                $router->get('/ping', static fn(): array => ['pong' => true])->middleware(AddHeader::class);
+                $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
+            });
+        });
+        $app->versions()->deprecate(1, new DateTimeImmutable('2027-01-01T00:00:00Z'), new DateTimeImmutable('2027-07-01T00:00:00Z'));
+
+        $this->client = new TestClient($app);
+    }
+
+    public function testItReturnsAResourceInTheDataEnvelope(): void
+    {
+        $response = $this->client->get('/v1/users/1');
+
+        self::assertSame(200, $response->status());
+        self::assertSame(['data' => ['id' => 1, 'name' => 'Ada']], $response->json());
+        self::assertSame('application/json', $response->header('Content-Type'));
+    }
+
+    public function testItRendersHttpErrorsAsProblemDetails(): void
+    {
+        $response = $this->client->get('/v1/users/9');
+
+        self::assertSame(404, $response->status());
+        self::assertSame('application/problem+json', $response->header('Content-Type'));
+        self::assertSame(['type' => 'about:blank', 'title' => 'Not Found', 'status' => 404, 'detail' => 'User 9 does not exist.'], $response->json());
+    }
+
+    public function testItValidatesTheBodyAndReturns422(): void
+    {
+        $response = $this->client->post('/v1/users', ['name' => '']);
+
+        self::assertSame(422, $response->status());
+        self::assertSame(['name' => ['The name field is required.']], $response->json()['errors']);
+    }
+
+    public function testItCreatesWith201(): void
+    {
+        $response = $this->client->post('/v1/users', ['name' => 'Linus', 'admin' => true]);
+
+        self::assertSame(201, $response->status());
+        self::assertSame(['data' => ['id' => 3, 'name' => 'Linus']], $response->json());
+    }
+
+    public function testItReturns204WhenTheControllerReturnsNull(): void
+    {
+        self::assertSame(204, $this->client->delete('/v1/users/1')->status());
+    }
+
+    public function testItRejectsANonJsonBody(): void
+    {
+        $response = $this->client->request('POST', '/v1/users', null, ['Content-Type' => 'text/plain']);
+        self::assertSame(422, $response->status());
+
+        $app = $this->client;
+        $raw = $app->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => 'text/plain']);
+        self::assertSame(415, $raw->status());
+    }
+
+    public function testItResolvesTheVersionFromTheAcceptVersionHeader(): void
+    {
+        self::assertSame(200, $this->client->get('/users/2', ['Accept-Version' => '1'])->status());
+    }
+
+    public function testItAnnouncesDeprecatedVersions(): void
+    {
+        $response = $this->client->get('/v1/users/1');
+
+        self::assertSame('@1798761600', $response->header('Deprecation'));
+        self::assertSame('Thu, 01 Jul 2027 00:00:00 GMT', $response->header('Sunset'));
+    }
+
+    public function testItAnswers405WithTheAllowHeader(): void
+    {
+        $response = $this->client->request('PUT', '/v1/users/1');
+
+        self::assertSame(405, $response->status());
+        self::assertSame('GET, DELETE', $response->header('Allow'));
+    }
+
+    public function testItRunsRouteMiddleware(): void
+    {
+        self::assertSame('yes', $this->client->get('/v1/ping')->header('X-Orbel-Test'));
+    }
+
+    public function testItHidesInternalErrorsOutsideDebug(): void
+    {
+        $response = $this->client->get('/v1/boom');
+
+        self::assertSame(500, $response->status());
+        self::assertArrayNotHasKey('detail', $response->json());
+    }
+}
