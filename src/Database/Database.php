@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Database;
+
+use Closure;
+use Orbel\Config\Env;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
+use PDO;
+use PDOStatement;
+use Throwable;
+
+/**
+ * A small SQL layer on PDO. Queries are written in SQL and always prepared; helpers cover the
+ * common cases. Rows come back as arrays, or as objects when a class is given.
+ *
+ * ```php
+ * $db->select('SELECT * FROM products WHERE price < ?', [5000], Product::class);
+ * $db->insert('products', ['name' => 'Lamp', 'price' => 40]);
+ * ```
+ */
+final readonly class Database
+{
+    private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*$/';
+
+    public function __construct(private PDO $pdo)
+    {
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Connects with `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`,
+     * `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
+     */
+    public static function fromEnv(Env $env): self
+    {
+        $driver = $env->get('DB_CONNECTION', 'sqlite');
+        $database = $env->get('DB_DATABASE');
+
+        $dsn = match ($driver) {
+            'sqlite' => 'sqlite:' . $database,
+            'mysql' => sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $env->get('DB_HOST', '127.0.0.1'), $env->int('DB_PORT', 3306), $database),
+            'pgsql', 'postgres' => sprintf('pgsql:host=%s;port=%d;dbname=%s', $env->get('DB_HOST', '127.0.0.1'), $env->int('DB_PORT', 5432), $database),
+            default => throw new DatabaseException(sprintf('Unknown DB_CONNECTION "%s": use sqlite, mysql or pgsql.', $driver)),
+        };
+
+        $user = $env->get('DB_USERNAME');
+        $password = $env->get('DB_PASSWORD');
+
+        return new self(new PDO($dsn, $user === '' ? null : $user, $password === '' ? null : $password));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param list<mixed>|array<string, mixed> $params
+     * @param class-string<T>|null $class
+     *
+     * @return ($class is null ? list<array<string, mixed>> : list<T>)
+     */
+    public function select(string $sql, array $params = [], ?string $class = null): array
+    {
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->run($sql, $params)->fetchAll();
+
+        return $class === null ? $rows : array_map(static fn(array $row): object => Hydrator::hydrate($class, $row), $rows);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param array<string, mixed> $where column => value
+     * @param class-string<T>|null $class
+     *
+     * @return ($class is null ? array<string, mixed>|null : T|null)
+     */
+    public function first(string $table, array $where, ?string $class = null): array|object|null
+    {
+        [$condition, $params] = self::where($where);
+
+        return $this->select(sprintf('SELECT * FROM %s%s LIMIT 1', self::name($table), $condition), $params, $class)[0] ?? null;
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T>|null $class
+     *
+     * @return ($class is null ? array<string, mixed>|null : T|null)
+     */
+    public function find(string $table, int $id, ?string $class = null): array|object|null
+    {
+        return $this->first($table, ['id' => $id], $class);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param array<string, mixed> $where column => value
+     * @param class-string<T>|null $class
+     *
+     * @return ($class is null ? list<array<string, mixed>> : list<T>)
+     */
+    public function all(string $table, array $where = [], string $orderBy = 'id', ?string $class = null): array
+    {
+        [$condition, $params] = self::where($where);
+
+        return $this->select(sprintf('SELECT * FROM %s%s ORDER BY %s', self::name($table), $condition, self::name($orderBy)), $params, $class);
+    }
+
+    /**
+     * Inserts a row and returns its id.
+     *
+     * @param array<string, mixed> $values column => value
+     */
+    public function insert(string $table, array $values): int
+    {
+        $columns = array_map(self::name(...), array_keys($values));
+        $placeholders = implode(', ', array_fill(0, count($values), '?'));
+        $this->run(sprintf('INSERT INTO %s (%s) VALUES (%s)', self::name($table), implode(', ', $columns), $placeholders), array_values($values));
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Changes the given columns of a row and returns the number of rows changed.
+     *
+     * @param array<string, mixed> $values column => value
+     */
+    public function update(string $table, int $id, array $values): int
+    {
+        $set = implode(', ', array_map(static fn(string $column): string => self::name($column) . ' = ?', array_keys($values)));
+
+        return $this->run(sprintf('UPDATE %s SET %s WHERE id = ?', self::name($table), $set), [...array_values($values), $id])->rowCount();
+    }
+
+    public function delete(string $table, int $id): bool
+    {
+        return $this->run(sprintf('DELETE FROM %s WHERE id = ?', self::name($table)), [$id])->rowCount() > 0;
+    }
+
+    /**
+     * Runs a query for one page and counts all its rows.
+     *
+     * @template T of object
+     *
+     * @param list<mixed>|array<string, mixed> $params
+     * @param class-string<T>|null $class
+     *
+     * @return ($class is null ? Paginated<array<string, mixed>> : Paginated<T>)
+     */
+    public function paginate(string $sql, array $params, Page $page, ?string $class = null): Paginated
+    {
+        $total = (int) $this->run(sprintf('SELECT COUNT(*) FROM (%s) AS counted', $sql), $params)->fetchColumn();
+        $pageSql = sprintf('%s LIMIT %d OFFSET %d', $sql, $page->size, $page->offset());
+
+        return $class === null
+            ? new Paginated($this->select($pageSql, $params), $total, $page)
+            : new Paginated($this->select($pageSql, $params, $class), $total, $page);
+    }
+
+    /**
+     * Runs the callback in a transaction: committed when it returns, rolled back when it throws.
+     *
+     * @template R
+     *
+     * @param Closure(self): R $callback
+     *
+     * @return R
+     */
+    public function transaction(Closure $callback): mixed
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $result = $callback($this);
+            $this->pdo->commit();
+
+            return $result;
+        } catch (Throwable $error) {
+            $this->pdo->rollBack();
+
+            throw $error;
+        }
+    }
+
+    /**
+     * Runs a statement that returns no rows, such as a migration.
+     */
+    public function execute(string $sql): void
+    {
+        $this->pdo->exec($sql);
+    }
+
+    /**
+     * @param list<mixed>|array<string, mixed> $params
+     */
+    private function run(string $sql, array $params): PDOStatement
+    {
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($params);
+
+        return $statement;
+    }
+
+    /**
+     * @param array<string, mixed> $where
+     *
+     * @return array{string, list<mixed>}
+     */
+    private static function where(array $where): array
+    {
+        if ($where === []) {
+            return ['', []];
+        }
+
+        $conditions = array_map(static fn(string $column): string => self::name($column) . ' = ?', array_keys($where));
+
+        return [' WHERE ' . implode(' AND ', $conditions), array_values($where)];
+    }
+
+    /**
+     * Table and column names cannot be bound as parameters, so only plain identifiers are accepted.
+     */
+    private static function name(string $identifier): string
+    {
+        if (preg_match(self::IDENTIFIER, $identifier) !== 1) {
+            throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $identifier));
+        }
+
+        return $identifier;
+    }
+}

@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Database;
+
+use BackedEnum;
+use DateTimeImmutable;
+use Exception;
+use ReflectionClass;
+use ReflectionNamedType;
+use ReflectionParameter;
+use TypeError;
+
+/**
+ * Turns a row into an object: columns match the constructor parameters by name. Integers,
+ * floats, booleans, dates (`DateTimeImmutable`), backed enums and JSON arrays are converted.
+ */
+final class Hydrator
+{
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     * @param array<string, mixed> $row
+     *
+     * @return T
+     *
+     * @throws DatabaseException when a column is missing or cannot be converted
+     */
+    public static function hydrate(string $class, array $row): object
+    {
+        $reflection = new ReflectionClass($class);
+        $arguments = [];
+
+        foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+            $name = $parameter->getName();
+
+            if (array_key_exists($name, $row)) {
+                $arguments[$name] = self::convert($parameter, $row[$name]);
+            } elseif (!$parameter->isDefaultValueAvailable()) {
+                throw new DatabaseException(sprintf('%s needs the column "%s".', $class, $name));
+            }
+        }
+
+        try {
+            return $reflection->newInstanceArgs($arguments);
+        } catch (TypeError $error) {
+            throw new DatabaseException(sprintf('Cannot build %s: %s', $class, $error->getMessage()), previous: $error);
+        }
+    }
+
+    private static function convert(ReflectionParameter $parameter, mixed $value): mixed
+    {
+        $type = $parameter->getType();
+
+        if ($value === null || !$type instanceof ReflectionNamedType) {
+            return $value;
+        }
+
+        $name = $type->getName();
+
+        try {
+            return match (true) {
+                $name === 'int' && is_numeric($value) => (int) $value,
+                $name === 'float' && is_numeric($value) => (float) $value,
+                $name === 'bool' && is_scalar($value) => (bool) $value,
+                $name === 'array' && is_string($value) => json_decode($value, true, 512, JSON_THROW_ON_ERROR),
+                $name === DateTimeImmutable::class && is_string($value) => new DateTimeImmutable($value),
+                is_subclass_of($name, BackedEnum::class) && (is_int($value) || is_string($value)) => $name::from($value),
+                default => $value,
+            };
+        } catch (Exception $error) {
+            throw new DatabaseException(sprintf('Column "%s" cannot be converted: %s', $parameter->getName(), $error->getMessage()), previous: $error);
+        }
+    }
+}
