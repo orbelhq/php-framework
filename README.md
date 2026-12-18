@@ -27,18 +27,25 @@ $router->get('/users/{id:int}', [UserController::class, 'show']);
 ```
 
 ```php
+final readonly class User implements JsonResource
+{
+    use Model; // User::from($row), $user->with([...]), snake_case JSON
+
+    public function __construct(public int $id, public string $email, public string $name) {}
+}
+
 final readonly class UserController
 {
     public function __construct(private UserRepository $users) {}
 
-    public function show(int $id): UserResource
+    public function show(int $id): User
     {
-        return new UserResource($this->users->find($id));
+        return $this->users->find($id) ?? throw new HttpException(404, "User $id does not exist.");
     }
 
     public function store(Input $input): ResponseInterface
     {
-        return Json::created(new UserResource($this->users->create($input->all())));
+        return Json::created($this->users->create($input->all()));
     }
 }
 ```
@@ -54,6 +61,7 @@ services, wraps the result in `{"data": ...}` and renders every error as RFC 945
 | Versioning | `/v{n}` prefix, `Accept-Version` fallback, `Deprecation` and `Sunset` headers |
 | Validation | Rules on the route, 422 errors, only declared fields reach the controller |
 | Responses | `{"data": ...}` envelope, `JsonResource`, 201 and 204 |
+| Models | `Model` trait: `from()` an array, `with()` changes, snake_case JSON; `JsonTable` file storage |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
 | Container | PSR-11 with autowiring |

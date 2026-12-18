@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use BackedEnum;
+use DateTimeInterface;
 use JsonException;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
@@ -61,7 +63,15 @@ final class Json
     private static function normalize(mixed $data): mixed
     {
         if ($data instanceof JsonResource) {
-            return $data->toArray();
+            return self::normalize($data->toArray());
+        }
+
+        if ($data instanceof DateTimeInterface) {
+            return $data->format(DateTimeInterface::ATOM);
+        }
+
+        if ($data instanceof BackedEnum) {
+            return $data->value;
         }
 
         if (is_array($data)) {

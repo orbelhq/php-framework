@@ -18,6 +18,7 @@ Application code never lives here: it lives in a project created from `orbel/php
 | `src/Routing` | Router, routes, path patterns, version policy |
 | `src/Validation` | Validator and rules |
 | `src/Container` | PSR-11 container with autowiring |
+| `src/Data` | `Model` trait and `JsonTable` file storage |
 | `src/Config` | Config and Env |
 | `src/Console` | The `orbel` CLI and its commands |
 | `src/Testing` | In-memory HTTP test client |
