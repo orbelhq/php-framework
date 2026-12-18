@@ -80,6 +80,7 @@ What Orbel does for you:
 | Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
 | Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
 | Responses | `{"data": ...}` envelope, `JsonResource`, `201 Created`, `204 No Content` |
+| Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Data | `Repository` and models stored in JSON files, for prototypes |
 | Errors | `application/problem+json` (RFC 9457) for every error |
@@ -89,7 +90,7 @@ What Orbel does for you:
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `orbel new`, `up`, `check`, `routes`, with `--json` output; packages can add their own commands |
 
-Planned next: cache, session, rate limiting, CORS, one-line resources, SQL storage and OpenAPI,
+Planned next: cache, session, rate limiting, CORS, SQL storage and OpenAPI,
 then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements

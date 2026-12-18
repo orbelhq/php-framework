@@ -67,6 +67,30 @@ final readonly class JsonTable
     }
 
     /**
+     * Changes the given fields of a row and returns the row, or null when it does not exist.
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return array<string, mixed>|null
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    public function update(int $id, array $values): ?array
+    {
+        $rows = $this->read();
+
+        if (!isset($rows[$id])) {
+            return null;
+        }
+
+        unset($values['id']);
+        $rows[$id] = [...$rows[$id], ...$values];
+        $this->write($rows);
+
+        return ['id' => $id, ...$rows[$id]];
+    }
+
+    /**
      * @throws JsonException when the file is corrupted
      */
     public function delete(int $id): bool

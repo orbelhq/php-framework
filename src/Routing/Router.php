@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
+use Orbel\Data\ResourceActions;
 use Orbel\Http\HttpException;
 
 /**
@@ -15,6 +16,8 @@ use Orbel\Http\HttpException;
  */
 final class Router
 {
+    private const RESOURCE_ACTIONS = ['index', 'show', 'store', 'update', 'destroy'];
+
     /** @var list<Route> */
     private array $routes = [];
 
@@ -66,6 +69,33 @@ final class Router
     public function delete(string $path, array|Closure $handler): Route
     {
         return $this->add('DELETE', $path, $handler);
+    }
+
+    /**
+     * Declares a whole JSON API for a resource, stored in `storage/data/{name}.json`:
+     * list (paginated), show, create (validated by the rules), partial update and delete.
+     *
+     * ```php
+     * $router->resource('products', ['name' => 'required|string|max:120', 'price' => 'required|integer|min:0']);
+     * ```
+     *
+     * @param array<string, string> $rules field => "required|string|max:80"
+     * @param list<string> $only a subset of index, show, store, update and destroy
+     */
+    public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): void
+    {
+        $actions = new ResourceActions($name);
+        $item = $name . '/{id:int}';
+
+        foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {
+            match ($action) {
+                'index' => $this->get($name, $actions->index())->summary('List ' . $name),
+                'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name),
+                'store' => $this->post($name, $actions->store())->summary('Create in ' . $name)->rules($rules),
+                'update' => $this->patch($item, $actions->update())->summary('Update in ' . $name)->rules(self::optional($rules)),
+                'destroy' => $this->delete($item, $actions->destroy())->summary('Delete from ' . $name),
+            };
+        }
     }
 
     /**
@@ -184,6 +214,18 @@ final class Router
         }
 
         return $allowed;
+    }
+
+    /**
+     * The rules of a partial update: every field becomes optional.
+     *
+     * @param array<string, string> $rules
+     *
+     * @return array<string, string>
+     */
+    private static function optional(array $rules): array
+    {
+        return array_map(static fn(string $rule): string => implode('|', array_diff(explode('|', $rule), ['required'])), $rules);
     }
 
     private static function normalize(string $path): string
