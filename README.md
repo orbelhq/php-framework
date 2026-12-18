@@ -1,4 +1,4 @@
-# Orbel framework for PHP
+# Orbel for PHP
 
 [![CI](https://github.com/orbelhq/php-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/orbelhq/php-framework/actions/workflows/ci.yml)
 [![Latest version](https://img.shields.io/packagist/v/orbel/framework)](https://packagist.org/packages/orbel/framework)
@@ -6,25 +6,39 @@
 
 **Ship APIs at the speed of thought.**
 
-Orbel is a lightweight, open source framework to design and ship APIs in minutes.
-Strict by default, AI-friendly by design. This repository is the PHP core (`orbel/framework`).
-To start a project, use the skeleton [`orbel/php`](https://github.com/orbelhq/php):
+## About Orbel
+
+Orbel is a lightweight, open source framework for building JSON APIs. You write one line per endpoint
+and a typed controller; Orbel validates the input, injects your services, shapes the response and
+formats every error. Projects are strict from the first commit and easy for AI coding agents to work on.
+
+This repository is the core of Orbel for PHP, published as `orbel/framework`.
+
+## Getting Started
+
+Create a project from the skeleton, [`orbel/php`](https://github.com/orbelhq/php):
 
 ```bash
 composer create-project orbel/php my-api
-cd my-api && ./orbel up
+cd my-api
+./orbel up
 ```
 
-## One route, the whole contract
+Your API answers on http://localhost:8000.
+
+## A Quick Example
+
+Each version of your API is a routes file. Here, `routes/v1.php` declares two endpoints:
 
 ```php
-// routes/v1.php
 $router->post('/users', [UserController::class, 'store'])
     ->summary('Create a user')
     ->rules(['email' => 'required|email', 'name' => 'required|string|max:80']);
 
 $router->get('/users/{id:int}', [UserController::class, 'show']);
 ```
+
+The controller receives typed parameters and returns a resource, the public shape of the data:
 
 ```php
 final readonly class UserController
@@ -45,43 +59,56 @@ final readonly class UserController
 }
 ```
 
-Orbel validates the body (422 with every failing field), types the path parameters, injects the
-services, wraps the result in `{"data": ...}` and renders every error as RFC 9457 problem details.
+What Orbel does for you:
 
-## What 0.1 contains
+- An invalid body gets a `422` response that lists every failing field.
+- `{id:int}` reaches the controller as an `int`, and `UserRepository` is injected automatically.
+- The result is wrapped in `{"data": ...}`.
+- A `404` or any other error is returned as an RFC 9457 problem details response.
 
-| Module | What it does |
+## Features
+
+| Feature | What you get |
 | --- | --- |
-| Routing | `routes/v{n}.php`, typed parameters, groups, O(1) static matching, 404 and 405 |
-| Versioning | `/v{n}` prefix, `Accept-Version` fallback, `Deprecation` and `Sunset` headers |
-| Validation | Rules on the route, 422 errors, only declared fields reach the controller |
-| Responses | `{"data": ...}` envelope, `JsonResource`, 201 and 204 |
-| Data | `Repository` stores a model in a JSON table (`storage/data/users.json`), injected by the container |
+| Routing | One file per version (`routes/v1.php`), typed parameters, groups, `404` and `405` |
+| Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
+| Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
+| Responses | `{"data": ...}` envelope, `JsonResource`, `201 Created`, `204 No Content` |
+| Data | `Repository` and models stored in JSON files, for prototypes |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
-| Container | PSR-11 with autowiring |
-| Config | `config/*.php` and `.env` |
+| Container | PSR-11 with autowiring: no provider to write |
+| Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
-| CLI | `orbel new`, `up`, `check`, `routes`, all with `--json` |
+| Command line | `orbel new`, `up`, `check`, `routes`, with `--json` output; packages can add their own commands |
 
-Cache, session, rate limiting, CORS, resources in one line, the micro ORM and OpenAPI arrive in 0.2;
-AI tooling (skills, MCP) in 0.3. See [CHANGELOG.md](CHANGELOG.md).
+Planned next: cache, session, rate limiting, CORS, one-line resources, SQL storage and OpenAPI,
+then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
-PHP 8.2 or newer. Built on [PSR-7](https://www.php-fig.org/psr/psr-7/) (`nyholm/psr7`),
-PSR-11, PSR-15 and PSR-17.
+- PHP 8.2 or later
+- Built on PSR-7 ([`nyholm/psr7`](https://github.com/Nyholm/psr7)), PSR-11, PSR-15 and PSR-17
 
-## Versions and support
+## Versions and Support
 
-Orbel follows Semantic Versioning with a maintained branch per minor version and a written
-deprecation policy: read [RELEASES.md](RELEASES.md). Upgrade notes live in [UPGRADE.md](UPGRADE.md).
+Orbel follows Semantic Versioning. The default branch `0.x` holds the current version and `main` the
+next major one. The support policy, deprecations and release steps are in [RELEASES.md](RELEASES.md);
+upgrade notes are in [UPGRADE.md](UPGRADE.md).
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). The work is done when `php bin/orbel check` passes.
-Security issues: [SECURITY.md](SECURITY.md).
+Thank you for considering contributing to Orbel! Read [CONTRIBUTING.md](CONTRIBUTING.md) to set up the
+project from your fork. A change is ready when `php bin/orbel check` passes.
+
+## Code of Conduct
+
+Please read and respect the [Code of Conduct](https://github.com/orbelhq/.github/blob/main/CODE_OF_CONDUCT.md).
+
+## Security Vulnerabilities
+
+Please do not open a public issue for a security problem: follow [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Orbel is open source software licensed under the [MIT license](LICENSE).
