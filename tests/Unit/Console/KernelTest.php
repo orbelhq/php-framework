@@ -9,6 +9,7 @@ use Orbel\Console\Kernel;
 use Orbel\Console\Output;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\HelloCommand;
 use PHPUnit\Framework\TestCase;
 
 final class KernelTest extends TestCase
@@ -28,6 +29,23 @@ final class KernelTest extends TestCase
         );
         unlink($project . '/routes/v1.php');
         rmdir($project . '/routes');
+        rmdir($project);
+    }
+
+    public function testCommandsDeclaredByInstalledPackagesAreAvailable(): void
+    {
+        $project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
+        mkdir($project . '/vendor/composer', recursive: true);
+        $installed = ['packages' => [['name' => 'acme/hello', 'extra' => ['orbel' => ['commands' => [HelloCommand::class]]]]]];
+        file_put_contents($project . '/vendor/composer/installed.json', json_encode($installed));
+
+        [$exitCode, $printed] = $this->runKernel(static fn(Output $output): Kernel => Kernel::default($project, $output), ['orbel', 'hello']);
+
+        self::assertSame(0, $exitCode);
+        self::assertSame('Hello from ' . $project . PHP_EOL, $printed);
+        unlink($project . '/vendor/composer/installed.json');
+        rmdir($project . '/vendor/composer');
+        rmdir($project . '/vendor');
         rmdir($project);
     }
 

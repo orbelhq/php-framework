@@ -6,6 +6,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Package commands: `orbel` runs the commands that installed packages list under `extra.orbel.commands` in their `composer.json`
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
