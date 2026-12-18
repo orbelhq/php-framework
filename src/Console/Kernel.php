@@ -29,7 +29,7 @@ final readonly class Kernel
         $this->commands = $indexed;
     }
 
-    public static function default(string $basePath): self
+    public static function default(string $basePath, Output $output = new Output()): self
     {
         $runner = new ProcessRunner($basePath);
 
@@ -38,7 +38,43 @@ final readonly class Kernel
             new Commands\UpCommand($runner),
             new Commands\CheckCommand($runner),
             new Commands\RoutesCommand(new AppLoader($basePath)),
-        ]);
+            ...self::packageCommands($basePath),
+        ], $output);
+    }
+
+    /**
+     * Commands that installed packages declare in their composer.json, under `extra.orbel.commands`.
+     * Each one is built with the project path.
+     *
+     * @return list<Command>
+     */
+    private static function packageCommands(string $basePath): array
+    {
+        $file = $basePath . '/vendor/composer/installed.json';
+        $installed = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $packages = is_array($installed) && is_array($installed['packages'] ?? null) ? $installed['packages'] : [];
+        $commands = [];
+
+        foreach ($packages as $package) {
+            foreach (self::declaredCommands($package) as $class) {
+                if (is_string($class) && is_a($class, Command::class, true)) {
+                    $commands[] = new $class($basePath);
+                }
+            }
+        }
+
+        return $commands;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function declaredCommands(mixed $package): array
+    {
+        $extra = is_array($package) && is_array($package['extra'] ?? null) ? $package['extra'] : [];
+        $orbel = is_array($extra['orbel'] ?? null) ? $extra['orbel'] : [];
+
+        return is_array($orbel['commands'] ?? null) ? $orbel['commands'] : [];
     }
 
     /**
