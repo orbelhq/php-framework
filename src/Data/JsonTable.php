@@ -9,26 +9,11 @@ use JsonException;
 /**
  * A table stored in a JSON file, keyed by an integer id: enough to prototype without a database.
  *
- * Every row comes back with its `id`. Pair it with {@see Model::from()} to get typed objects.
+ * Every row comes back with its `id`. {@see Repository} turns rows into models.
  */
 final readonly class JsonTable
 {
     public function __construct(private string $file) {}
-
-    /**
-     * @return list<array<string, mixed>>
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    public function all(): array
-    {
-        $rows = [];
-        foreach ($this->read() as $id => $row) {
-            $rows[] = ['id' => $id, ...$row];
-        }
-
-        return $rows;
-    }
 
     /**
      * @return array<string, mixed>|null
@@ -60,29 +45,6 @@ final readonly class JsonTable
         $this->write($rows);
 
         return ['id' => $id, ...$values];
-    }
-
-    /**
-     * Changes the given fields of a row and returns the row, or null when it does not exist.
-     *
-     * @param array<string, mixed> $values
-     *
-     * @return array<string, mixed>|null
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    public function update(int $id, array $values): ?array
-    {
-        $rows = $this->read();
-        if (!isset($rows[$id])) {
-            return null;
-        }
-
-        unset($values['id']);
-        $rows[$id] = [...$rows[$id], ...$values];
-        $this->write($rows);
-
-        return ['id' => $id, ...$rows[$id]];
     }
 
     /**

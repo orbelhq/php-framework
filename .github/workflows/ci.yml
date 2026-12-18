@@ -48,3 +48,15 @@ jobs:
           coverage: none
       - run: composer update --no-interaction --no-progress --prefer-dist --prefer-lowest --prefer-stable
       - run: vendor/bin/phpunit --no-progress
+
+  single-commit:
+    name: Single commit
+    if: github.event_name == 'pull_request' && !endsWith(github.head_ref, '.x')
+    runs-on: ubuntu-latest
+    steps:
+      - name: The pull request holds exactly one commit
+        run: |
+          if [ "${{ github.event.pull_request.commits }}" -ne 1 ]; then
+            echo "::error::Squash this pull request into one commit (it has ${{ github.event.pull_request.commits }})."
+            exit 1
+          fi

@@ -3,6 +3,7 @@
 ## Checklist
 
 - [ ] Targets the default branch `0.x`, or `main` for a breaking change
+- [ ] One commit only, following Conventional Commits
 - [ ] `php bin/orbel check` passes
 - [ ] Tests cover the change
 - [ ] `CHANGELOG.md` updated under `Unreleased`

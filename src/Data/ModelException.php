@@ -14,7 +14,7 @@ final class ModelException extends InvalidArgumentException
 {
     public static function missing(string $class, string $field): self
     {
-        return new self(sprintf('%s needs the field "%s".', $class, Hydrator::snake($field)));
+        return new self(sprintf('%s needs the field "%s".', $class, $field));
     }
 
     public static function invalid(string $class, Throwable $previous): self

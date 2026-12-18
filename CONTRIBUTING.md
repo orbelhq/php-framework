@@ -31,6 +31,10 @@ php bin/orbel check   # style, static analysis and tests: must pass
 
 ## Commits
 
+A pull request holds exactly one commit to be merged: squash your work before asking for review
+(`git rebase -i 0.x`, then `git push --force-with-lease`). The `Single commit` check enforces it.
+Merge-up pull requests between release branches (`0.x` into `main`) are the only exception.
+
 Use [Conventional Commits](https://www.conventionalcommits.org): `feat(routing): add slug parameters`,
 `fix(validation): ...`. Mark breaking changes with `!`. Sign off your commits (`git commit -s`):
 contributions are accepted under the [Developer Certificate of Origin](https://developercertificate.org).
