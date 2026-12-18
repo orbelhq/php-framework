@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
 ### Added
 
 - Pagination: a controller asks for `Page $page` (`?page=2&per_page=20`, 100 at most) and returns
@@ -49,6 +51,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/orbelhq/php-framework/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/orbelhq/php-framework/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/orbelhq/php-framework/releases/tag/v0.1.0
