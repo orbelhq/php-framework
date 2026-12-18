@@ -38,6 +38,7 @@ final class Output
     public function table(array $rows): void
     {
         $widths = [];
+
         foreach ($rows as $row) {
             foreach ($row as $index => $cell) {
                 $widths[$index] = max($widths[$index] ?? 0, mb_strlen($cell));

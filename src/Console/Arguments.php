@@ -22,9 +22,11 @@ final readonly class Arguments
     {
         $positional = [];
         $options = [];
+
         foreach ($argv as $argument) {
             if (!str_starts_with($argument, '--')) {
                 $positional[] = $argument;
+
                 continue;
             }
 

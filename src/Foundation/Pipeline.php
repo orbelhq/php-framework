@@ -22,6 +22,7 @@ final readonly class Pipeline implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $next = $this->middleware[0] ?? null;
+
         if ($next === null) {
             return $this->handler->handle($request);
         }

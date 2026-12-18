@@ -53,6 +53,7 @@ final readonly class JsonTable
     public function delete(int $id): bool
     {
         $rows = $this->read();
+
         if (!isset($rows[$id])) {
             return false;
         }
@@ -76,6 +77,7 @@ final readonly class JsonTable
 
         $decoded = json_decode((string) file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
         $rows = [];
+
         foreach (is_array($decoded) ? $decoded : [] as $id => $row) {
             if (is_array($row)) {
                 $rows[(int) $id] = self::fields($row);
@@ -93,6 +95,7 @@ final readonly class JsonTable
     private static function fields(array $row): array
     {
         $fields = [];
+
         foreach ($row as $key => $value) {
             $fields[(string) $key] = $value;
         }
@@ -108,6 +111,7 @@ final readonly class JsonTable
     private function write(array $rows): void
     {
         $directory = dirname($this->file);
+
         if (!is_dir($directory)) {
             mkdir($directory, 0o775, true);
         }

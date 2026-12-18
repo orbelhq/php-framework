@@ -16,11 +16,13 @@ final readonly class AppLoader
     public function load(): Application
     {
         $bootstrap = $this->basePath . '/bootstrap/app.php';
+
         if (!is_file($bootstrap)) {
             return Application::create($this->basePath);
         }
 
         $app = require $bootstrap;
+
         if (!$app instanceof Application) {
             throw new RuntimeException('bootstrap/app.php must return an Orbel\Foundation\Application.');
         }

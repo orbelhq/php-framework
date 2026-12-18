@@ -17,6 +17,7 @@ final readonly class Env
     public static function load(string $file): self
     {
         $values = is_file($file) ? self::parse((string) file_get_contents($file)) : [];
+
         foreach (getenv() as $name => $value) {
             $values[$name] = $value;
         }
@@ -31,8 +32,10 @@ final readonly class Env
     {
         $values = [];
         $lines = preg_split('/\R/', $contents);
+
         foreach ($lines === false ? [] : $lines as $line) {
             $line = trim($line);
+
             if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
                 continue;
             }

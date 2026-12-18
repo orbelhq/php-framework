@@ -27,6 +27,7 @@ final readonly class RoutesCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $routes = array_map(self::describe(...), $this->loader->load()->router()->routes());
+
         if ($arguments->json()) {
             $output->json(['routes' => $routes]);
 
@@ -34,6 +35,7 @@ final readonly class RoutesCommand implements Command
         }
 
         $rows = [['METHOD', 'PATH', 'VERSION', 'HANDLER', 'SUMMARY']];
+
         foreach ($routes as $route) {
             $rows[] = [$route['method'], $route['path'], (string) ($route['version'] ?? '-'), $route['handler'], $route['summary']];
         }

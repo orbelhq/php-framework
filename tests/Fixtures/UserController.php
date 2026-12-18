@@ -16,6 +16,7 @@ final readonly class UserController
     public function show(int $id): UserResource
     {
         $user = $this->users->find($id);
+
         if ($user === null) {
             throw new HttpException(404, sprintf('User %d does not exist.', $id));
         }

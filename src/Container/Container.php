@@ -54,6 +54,7 @@ final class Container implements ContainerInterface
         }
 
         $this->resolving[$id] = true;
+
         try {
             $service = isset($this->factories[$id]) ? ($this->factories[$id])($this) : $this->autowire($id);
         } finally {
@@ -73,6 +74,7 @@ final class Container implements ContainerInterface
     public function make(string $class): object
     {
         $service = $this->get($class);
+
         if (!$service instanceof $class) {
             throw new ContainerException(sprintf('Service "%s" is not an instance of that class.', $class));
         }
@@ -87,6 +89,7 @@ final class Container implements ContainerInterface
         }
 
         $class = new ReflectionClass($id);
+
         if (!$class->isInstantiable()) {
             throw new ContainerException(sprintf('"%s" cannot be instantiated; register a factory for it.', $id));
         }
@@ -99,6 +102,7 @@ final class Container implements ContainerInterface
     private function resolveParameter(ReflectionParameter $parameter): mixed
     {
         $type = $parameter->getType();
+
         if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
             return $this->get($type->getName());
         }

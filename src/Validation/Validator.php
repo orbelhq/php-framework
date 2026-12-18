@@ -24,6 +24,7 @@ final class Validator
 
         foreach ($rules as $field => $fieldRules) {
             $messages = $this->validateField($data, $field, Rule::parse($fieldRules));
+
             if ($messages !== []) {
                 $errors[$field] = $messages;
             } elseif (array_key_exists($field, $data)) {
@@ -55,8 +56,10 @@ final class Validator
         }
 
         $messages = [];
+
         foreach ($rules as $rule) {
             $message = $rule->check($value);
+
             if ($message !== null) {
                 $messages[] = sprintf('The %s field %s.', $field, $message);
             }

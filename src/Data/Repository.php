@@ -75,8 +75,10 @@ abstract class Repository
     {
         $class = new ReflectionClass($this->model);
         $arguments = [];
+
         foreach ($class->getConstructor()?->getParameters() ?? [] as $parameter) {
             $name = $parameter->getName();
+
             if (array_key_exists($name, $row)) {
                 $arguments[$name] = $row[$name];
             } elseif (!$parameter->isDefaultValueAvailable()) {

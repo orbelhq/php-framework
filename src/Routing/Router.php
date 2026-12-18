@@ -107,11 +107,13 @@ final class Router
     {
         $path = self::normalize($path);
         $match = $this->find($method === 'HEAD' ? 'GET' : $method, $path);
+
         if ($match !== null) {
             return $match;
         }
 
         $allowed = $this->allowedMethods($path);
+
         if ($allowed === []) {
             throw new HttpException(404, sprintf('No route matches "%s".', $path));
         }
@@ -133,11 +135,13 @@ final class Router
     private function add(string $method, string $path, array|Closure $handler): Route
     {
         $route = new Route($method, new PathPattern(self::normalize($this->prefix . '/' . $path)), $handler);
+
         if ($this->version !== null) {
             $route->inVersion($this->version);
         }
 
         $this->routes[] = $route;
+
         if ($route->pattern->isStatic) {
             $this->static[$method][$route->path()] = $route;
         } else {
@@ -150,12 +154,14 @@ final class Router
     private function find(string $method, string $path): ?RouteMatch
     {
         $route = $this->static[$method][$path] ?? null;
+
         if ($route !== null) {
             return new RouteMatch($route, []);
         }
 
         foreach ($this->dynamic[$method][self::segments($path)] ?? [] as $candidate) {
             $parameters = $candidate->pattern->match($path);
+
             if ($parameters !== null) {
                 return new RouteMatch($candidate, $parameters);
             }
@@ -170,6 +176,7 @@ final class Router
     private function allowedMethods(string $path): array
     {
         $allowed = [];
+
         foreach (array_keys($this->static + $this->dynamic) as $method) {
             if ($this->find($method, $path) !== null) {
                 $allowed[] = $method;

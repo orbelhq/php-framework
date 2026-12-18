@@ -27,6 +27,7 @@ Application code never lives here: it lives in a project created from `orbel/php
 ## Rules
 
 - `declare(strict_types=1)` in every file, PER Coding Style 2.0, `final` classes, `readonly` when possible.
+- A blank line before every `if`, loop, `try`, `return` and `throw` that follows another instruction (PHP-CS-Fixer fixes it).
 - No static mutable state, no `$GLOBALS`, no magic methods, no facades: the app runs in FrankenPHP worker mode.
 - A module depends only on `Http`, `Container` and PSR interfaces, never on another module.
 - PHPStan level max with strict rules; never add a baseline or `@phpstan-ignore`.
