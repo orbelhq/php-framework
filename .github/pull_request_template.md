@@ -2,7 +2,7 @@
 
 ## Checklist
 
-- [ ] Targets `main` for a feature, the maintenance branch (`0.x`) for a fix
+- [ ] Targets the default branch `0.x`, or `main` for a breaking change
 - [ ] `php bin/orbel check` passes
 - [ ] Tests cover the change
 - [ ] `CHANGELOG.md` updated under `Unreleased`

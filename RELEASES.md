@@ -16,16 +16,20 @@ Every release is a signed Git tag `vX.Y.Z`. Packagist publishes it automatically
 
 ## Branches
 
-| Branch | Content | Receives |
+Orbel follows the Laravel model: the branch of the current major version is the default branch.
+
+| Branch | Role | Receives |
 | --- | --- | --- |
-| `main` | The next version (`0.2.x-dev` today) | Features, refactorings, deprecations |
-| `0.x` | The beta line: the latest 0.x release and its fixes | Bug and security fixes, tagged `v0.1.1`, `v0.1.2`... |
+| `0.x` (default) | The current version: every 0.x release is tagged from it | Features, fixes, deprecations |
+| `1.x`, `2.x`... | Created at each major release, then becomes the default branch | Same, for that major |
+| `main` | The next major version (`1.x-dev` today) | Breaking changes planned for the next major |
 
-There is one maintenance branch per major version, as `0.x` during the beta, then `1.x`, `2.x`...
-Only the latest 0.x minor is maintained, so `0.x` always follows it.
+The previous major branch keeps receiving bug and security fixes for its support period, and every
+fix is merged up into the newer branches and `main`.
 
-A fix lands on the oldest maintained branch that has the bug, then that branch is merged up
-into every newer branch and into `main`. A feature never lands on a maintenance branch.
+The core and the skeleton move together: they share the same branches, and their versions share the
+same major number (and the same minor number during 0.x). `orbel/php` 0.1 requires `orbel/framework` ^0.1.
+Each repository tags its own patch releases.
 
 ## Support
 
@@ -54,7 +58,7 @@ The supported PHP versions of a release are those tested in its CI matrix (8.2 t
 
 1. `orbel check` passes on the branch and the CI is green on every PHP version.
 2. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date.
-3. Tag and push: `git tag -s vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
-4. For a new minor, move `0.x` to the release; for a new major, create its branch (`1.x`) from the tag; then bump the `dev-main`
-   branch alias in `composer.json` to the next minor.
+3. Tag the default branch and push: `git tag -s vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
+4. For a new major, create its branch (`1.x`) from `main`, make it the default branch, and bump the
+   `dev-main` branch alias in `composer.json` to the next major.
 5. Release the skeleton with the same version once its constraint points to the new core.
