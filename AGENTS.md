@@ -11,18 +11,9 @@ Application code never lives here: it lives in a project created from `orbel/php
 
 ## Layout
 
-| Folder | Content |
-| --- | --- |
-| `src/Foundation` | Application, pipeline, controller invocation, worker runner |
-| `src/Http` | JSON responses, problem details (RFC 9457), input, emitter |
-| `src/Routing` | Router, routes, path patterns, version policy |
-| `src/Validation` | Validator and rules |
-| `src/Container` | PSR-11 container with autowiring |
-| `src/Data` | `Repository`, `Storage` and `JsonTable` |
-| `src/Config` | Config and Env |
-| `src/Console` | The `orbel` CLI and its commands |
-| `src/Testing` | In-memory HTTP test client |
-| `tests/Unit`, `tests/Integration` | PHPUnit tests, one test class per class or behaviour |
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow, each module of `src/` and where to add a
+route type, a validation rule, an error, middleware, a command or a module. Read it before a change and
+update it when a module or an extension point changes.
 
 ## Rules
 

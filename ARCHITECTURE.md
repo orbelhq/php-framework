@@ -1,0 +1,128 @@
+# Architecture
+
+This page explains how the core is organized: what each module does, where it lives and how to extend
+it. Read it before your first change. The rules a change must follow are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## The life of a request
+
+```text
+public/index.php (project)
+  └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request
+      └─ Application::handle Foundation: catches every error and renders it as problem details
+          ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
+          ├─ Router::match            Routing: finds the route, or throws 404 / 405
+          ├─ Pipeline                 Foundation: global middleware, then route middleware (PSR-15)
+          │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 otherwise)
+          │       └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
+          └─ VersionPolicy::decorate  Routing: adds `Deprecation` and `Sunset` headers
+```
+
+`Application::create($basePath)` builds the application once per worker: it reads `.env` and
+`config/*.php`, registers them in the container, then loads every `routes/v{n}.php` file under the
+`/v{n}` prefix. Nothing is kept between two requests except these services, which are read-only once
+the worker serves traffic.
+
+What a controller returns decides the response, in `RouteHandler`:
+
+| Return value | Response |
+| --- | --- |
+| A `ResponseInterface` (for example `Json::created(...)`) | Sent as is |
+| `null` | `204 No Content` |
+| Anything else (a `JsonResource`, an array, a scalar) | `200` with `{"data": ...}` |
+
+## Modules
+
+Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). A module
+depends only on `Http`, `Container` and PSR interfaces; `Foundation` is the only one that wires the
+others together.
+
+| Module | Main classes | Role |
+| --- | --- | --- |
+| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
+| `Http` | `Json`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
+| `Routing` | `Router`, `Route`, `PathPattern`, `RouteMatch`, `VersionPolicy` | Route declaration and matching, typed parameters, API versions |
+| `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
+| `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
+| `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
+| `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
+| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`) |
+| `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |
+
+Other folders:
+
+| Folder | Content |
+| --- | --- |
+| `bin/orbel` | Entry point of the command line, installed in a project's `vendor/bin` |
+| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request`) |
+| `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
+| `tests/Integration` | Full requests through `Application` |
+| `tests/Fixtures` | Controllers, resources and repositories shared by the tests |
+| `.github/` | CI, release workflow, rulesets, templates |
+
+## Extending the core
+
+Each entry names the file to change and the test to add with it.
+
+### A route parameter type
+
+Types such as `{id:int}` or `{slug:slug}` are regular expressions in `PathPattern::TYPES`
+(`src/Routing/PathPattern.php`). Add the type there, then cover it in `tests/Unit/Routing/RouterTest.php`.
+A value reaches the controller as a string, except `int`: if a new type needs a conversion, add it to
+`PathPattern::match()`.
+
+### A validation rule
+
+Rules are parsed from strings such as `required|string|max:80`. Add the name to `Rule::NAMES` and its
+check to `Rule::check()` (`src/Validation/Rule.php`); a check returns `null` when the value passes, or
+the end of the message (`must be ...`). Cover it in `tests/Unit/Validation/ValidatorTest.php`.
+
+### A controller argument
+
+`ControllerInvoker::argument()` fills each controller parameter in this order: a route parameter of
+the same name, `Input`, `ServerRequestInterface` or `RouteMatch`, a class from the container, then
+the default value. To inject a new per-request object, add it to the `$context` array of
+`ControllerInvoker::arguments()`.
+
+### An HTTP error
+
+Throw `HttpException($status, $detail, $extensions, $headers)` anywhere: `Application::handle()`
+turns it into `application/problem+json`. Add a title for a new status code to
+`ProblemDetails::TITLES`. Any other exception becomes a `500`, with its message only when
+`app.debug` is true.
+
+### Middleware
+
+Middleware are plain PSR-15 classes. A project adds them with `$app->middleware(...)` (every route) or
+`->middleware(...)` on a route; a class name is built by the container. A feature that every project
+needs (CORS, rate limiting) lives in its own module and is registered the same way.
+
+### A command
+
+A command implements `Orbel\Console\Command` (`name()`, `description()`, `run()`). A core command is
+added to the list in `Kernel::default()` (`src/Console/Kernel.php`). A package adds its own without
+touching the core: it lists the classes in its `composer.json`, and the kernel builds each one with
+the project path.
+
+```json
+{
+    "extra": {
+        "orbel": {
+            "commands": ["Vendor\\Package\\InstallCommand"]
+        }
+    }
+}
+```
+
+Every command accepts `--json` (`Arguments::json()`) so that tools and AI agents can read its output.
+
+### A storage
+
+`Repository` reads and writes its model through `Storage` and `JsonTable` (`src/Data`). A new storage
+keeps the same `Repository` API (`find`, `create`, `delete`) so that a project switches storage
+without changing its controllers.
+
+### A new module
+
+Open an issue titled `RFC: ...` first (see [CONTRIBUTING.md](CONTRIBUTING.md)). Once it is accepted,
+create `src/<Module>` with its namespace, its tests in `tests/Unit/<Module>`, a line in the
+modules table above and a line in the features table of [README.md](README.md).
