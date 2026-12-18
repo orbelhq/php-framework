@@ -2,6 +2,29 @@
 
 Thank you for helping. These rules keep the core small, predictable and easy for humans and AI agents to read.
 
+## Your first contribution
+
+You need no access to the organization: work on your own fork, and nothing you do can change the
+official branches until a maintainer merges your pull request.
+
+```bash
+# 1. Fork orbelhq/php-framework on GitHub, then:
+git clone https://github.com/<you>/php-framework.git && cd php-framework
+git remote add upstream https://github.com/orbelhq/php-framework.git
+git switch -c fix/route-slug upstream/0.x   # one branch per change, from the default branch
+
+# 2. Work, then check
+composer install
+php bin/orbel check
+
+# 3. One commit, then open the pull request against 0.x
+git commit -s -m "fix(routing): accept dashes in slug parameters"
+git push -u origin fix/route-slug
+```
+
+Keep your branch up to date with `git fetch upstream && git rebase upstream/0.x`, then
+`git push --force-with-lease`. Never merge `0.x` into your branch.
+
 ## Before you code
 
 - Bug: open an issue with a failing example, or send a pull request with a failing test and its fix.
@@ -38,3 +61,13 @@ and pull requests are merged with "Squash and merge": no branch ever holds a mer
 Use [Conventional Commits](https://www.conventionalcommits.org): `feat(routing): add slug parameters`,
 `fix(validation): ...`. Mark breaking changes with `!`. Sign off your commits (`git commit -s`):
 contributions are accepted under the [Developer Certificate of Origin](https://developercertificate.org).
+
+## Access and roles
+
+- Contributors work from a fork and need no role in the organization.
+- Regular contributors can be given the **Write** role on a repository: they push branches there and
+  open pull requests, but the rulesets still apply to them (no direct push, no force push, CI and a
+  single commit required on `0.x`, `main` and `N.x`).
+- Only maintainers hold the **Admin** role, the one that can bypass the rulesets. They merge pull
+  requests, publish releases and fast-forward `main`.
+- A pull request is merged only after the approval of the maintainer named in `.github/CODEOWNERS`.
