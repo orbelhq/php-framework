@@ -27,6 +27,7 @@ Keep your branch up to date with `git fetch upstream && git rebase upstream/0.x`
 
 ## Before you code
 
+- Read [ARCHITECTURE.md](ARCHITECTURE.md): it shows where each feature lives and how to extend it.
 - Bug: open an issue with a failing example, or send a pull request with a failing test and its fix.
 - New feature in the core: open an issue titled `RFC: ...` first. Describe the problem, the proposed API,
   and how it behaves in PHP, Go and Rust. Code comes after the RFC is accepted.
@@ -51,6 +52,7 @@ php bin/orbel check   # style, static analysis and tests: must pass
 - A module only depends on `Http`, `Container` and PSR interfaces.
 - Functions under 30 lines, files under 300 lines, 4 parameters at most, 3 levels of nesting at most.
 - Every behaviour change comes with a test.
+- A change to a module or an extension point updates [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Commits
 

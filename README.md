@@ -104,8 +104,8 @@ upgrade notes are in [UPGRADE.md](UPGRADE.md).
 
 ## Contributing
 
-Thank you for considering contributing to Orbel! Read [CONTRIBUTING.md](CONTRIBUTING.md) to set up the
-project from your fork. A change is ready when `php bin/orbel check` passes.
+Thank you for considering contributing to Orbel! Read [ARCHITECTURE.md](ARCHITECTURE.md) to find your way in
+the code and [CONTRIBUTING.md](CONTRIBUTING.md) to set up the project from your fork. A change is ready when `php bin/orbel check` passes.
 
 ## Code of Conduct
 
