@@ -12,7 +12,7 @@ skeleton (`orbel/php`) share the same major and minor numbers: `orbel/php` 0.1 r
 | Minor (`0.2.0`, `1.3.0`) | New features; may break, every break is listed in `UPGRADE.md` | New features, no breaking change |
 | Major (`2.0.0`) | — | Breaking changes, once a year in the first quarter |
 
-Every release is a signed Git tag `vX.Y.Z`. Packagist publishes it automatically.
+Every release is a Git tag `vX.Y.Z` with its GitHub release. Packagist publishes it automatically.
 
 ## Branches
 
@@ -30,7 +30,7 @@ fix is carried to the newer branches and `main` without a merge commit, so the h
 - While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/0.x:main`.
 - Once it has, each fix is brought over with `git cherry-pick` in a one-commit pull request.
 
-The core and the skeleton move together: they share the same branches, and their versions share the
+The core, the skeleton and Capsule (`orbel/capsule`) move together: they share the same branches, and their versions share the
 same major number (and the same minor number during 0.x). `orbel/php` 0.1 requires `orbel/framework` ^0.1.
 Each repository tags its own patch releases.
 
@@ -73,7 +73,8 @@ Repository admins can bypass both rulesets in an emergency.
 
 1. `orbel check` passes on the branch and the CI is green on every PHP version.
 2. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date.
-3. Tag the default branch and push: `git tag -s vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
+3. Publish a GitHub release with a new tag `vX.Y.Z` on the default branch. The "Release notes"
+   workflow copies the version's section of `CHANGELOG.md` into the release.
 4. For a new major, create its branch (`1.x`) from `main`, make it the default branch, and bump the
    `dev-main` branch alias in `composer.json` to the next major.
 5. Release the skeleton with the same version once its constraint points to the new core.
