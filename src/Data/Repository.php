@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
 use ReflectionClass;
 use TypeError;
 
@@ -43,6 +45,16 @@ abstract class Repository
         $row = $this->table->find($id);
 
         return $row === null ? null : $this->build($row);
+    }
+
+    /**
+     * Returns one page of models, ordered by id.
+     *
+     * @return Paginated<T>
+     */
+    public function paginate(Page $page): Paginated
+    {
+        return $this->table->page($page)->map($this->build(...));
     }
 
     /**

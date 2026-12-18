@@ -7,11 +7,21 @@ namespace Orbel\Tests\Fixtures;
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
 use Orbel\Http\Json;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
 use Psr\Http\Message\ResponseInterface;
 
 final readonly class UserController
 {
     public function __construct(private UserRepository $users) {}
+
+    /**
+     * @return Paginated<UserResource>
+     */
+    public function index(Page $page): Paginated
+    {
+        return $this->users->paginate($page);
+    }
 
     public function show(int $id): UserResource
     {

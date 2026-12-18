@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use JsonException;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
 
 /**
  * A table stored in a JSON file, keyed by an integer id: enough to prototype without a database.
@@ -25,6 +27,23 @@ final readonly class JsonTable
         $row = $this->read()[$id] ?? null;
 
         return $row === null ? null : ['id' => $id, ...$row];
+    }
+
+    /**
+     * Returns one page of rows, ordered by id, with the total number of rows.
+     *
+     * @return Paginated<array<string, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    public function page(Page $page): Paginated
+    {
+        $rows = $this->read();
+        ksort($rows);
+        $slice = array_slice($rows, $page->offset(), $page->size, true);
+        $items = array_map(static fn(int $id): array => ['id' => $id, ...$slice[$id]], array_keys($slice));
+
+        return new Paginated($items, count($rows), $page);
     }
 
     /**

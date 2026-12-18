@@ -17,7 +17,11 @@ final class Json
 
     public static function ok(mixed $data, int $status = 200): ResponseInterface
     {
-        return new Response($status, ['Content-Type' => 'application/json'], self::encode(['data' => self::normalize($data)]));
+        $body = $data instanceof Paginated
+            ? ['data' => self::normalize($data->items), 'meta' => $data->meta()]
+            : ['data' => self::normalize($data)];
+
+        return new Response($status, ['Content-Type' => 'application/json'], self::encode($body));
     }
 
     public static function created(mixed $data): ResponseInterface
