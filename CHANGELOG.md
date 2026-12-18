@@ -11,6 +11,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Pagination: a controller asks for `Page $page` (`?page=2&per_page=20`, 100 at most) and returns
   `Paginated`, rendered as `{"data": [...], "meta": {"page", "per_page", "total", "last_page"}}`.
   `Repository::paginate($page)` returns one page of models, ordered by id.
+- Resources in one line: `$router->resource('products', $rules)` serves a paginated list, show,
+  validated create, partial update and delete, stored in `storage/data/products.json`.
+  `only: ['index', 'show']` keeps a subset of the actions.
 
 ## [0.2.0] - 2026-12-18
 
