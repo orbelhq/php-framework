@@ -51,7 +51,7 @@ jobs:
 
   single-commit:
     name: Single commit
-    if: github.event_name == 'pull_request' && !endsWith(github.head_ref, '.x')
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: The pull request holds exactly one commit

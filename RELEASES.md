@@ -25,7 +25,10 @@ Orbel follows the Laravel model: the branch of the current major version is the 
 | `main` | The next major version (`1.x-dev` today) | Breaking changes planned for the next major |
 
 The previous major branch keeps receiving bug and security fixes for its support period, and every
-fix is merged up into the newer branches and `main`.
+fix is carried to the newer branches and `main` without a merge commit, so the history stays linear:
+
+- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/0.x:main`.
+- Once it has, each fix is brought over with `git cherry-pick` in a one-commit pull request.
 
 The core and the skeleton move together: they share the same branches, and their versions share the
 same major number (and the same minor number during 0.x). `orbel/php` 0.1 requires `orbel/framework` ^0.1.
