@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
+use Orbel\Data\Storage;
 use Orbel\Http\ProblemDetails;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
@@ -52,6 +53,7 @@ final class Application implements RequestHandlerInterface
         $container = new Container();
         $container->instance(Env::class, $env);
         $container->instance(Config::class, $config);
+        $container->instance(Storage::class, new Storage($env->get('ORBEL_STORAGE_PATH', $basePath . '/storage')));
 
         $app = new self($container, new Router(), new VersionPolicy(), $config->bool('app.debug'));
         $app->loadRoutes($basePath . '/routes');

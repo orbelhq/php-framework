@@ -18,7 +18,7 @@ Application code never lives here: it lives in a project created from `orbel/php
 | `src/Routing` | Router, routes, path patterns, version policy |
 | `src/Validation` | Validator and rules |
 | `src/Container` | PSR-11 container with autowiring |
-| `src/Data` | `Model` trait and `JsonTable` file storage |
+| `src/Data` | `Repository`, `Storage` and `JsonTable` |
 | `src/Config` | Config and Env |
 | `src/Console` | The `orbel` CLI and its commands |
 | `src/Testing` | In-memory HTTP test client |
@@ -33,4 +33,5 @@ Application code never lives here: it lives in a project created from `orbel/php
 - Functions ≤ 30 lines, files ≤ 300 lines, ≤ 4 parameters, nesting ≤ 3, lines ≤ 120 characters.
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
 - Code, comments and messages in English. Commits follow Conventional Commits.
+- A pull request holds exactly one commit: squash before pushing for review (the `Single commit` check enforces it).
 - Fixes and features go to the default branch `0.x`; breaking changes to `main` (see `RELEASES.md`).

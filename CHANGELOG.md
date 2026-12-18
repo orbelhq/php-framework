@@ -16,11 +16,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   (RFC 8594) headers for deprecated versions.
 - Validation declared on the route (`required`, `nullable`, `string`, `integer`, `numeric`,
   `boolean`, `array`, `email`, `min`, `max`, `in`), with 422 errors listing every failing field.
-- JSON responses in a single `{"data": ...}` envelope, `JsonResource`, 201 and 204 helpers; dates
-  and backed enums rendered as JSON values.
-- `Model` trait for readonly classes: `from()` an array (snake_case keys, dates, enums and nested
-  models cast), `with()` for a changed copy, `toArray()` in snake_case.
-- `JsonTable`: a table stored in a JSON file, to prototype without a database.
+- JSON responses in a single `{"data": ...}` envelope, `JsonResource`, 201 and 204 helpers.
+- `Repository`: stores a model in a JSON table named after it (`User` in `storage/data/users.json`,
+  or under `ORBEL_STORAGE_PATH`), with `find`, `create` and `delete`. A project repository only
+  names its model.
 - Errors rendered as `application/problem+json` (RFC 9457); internal details hidden outside debug.
 - PSR-15 middleware per application and per route.
 - PSR-11 container with autowiring by type and circular dependency detection.
