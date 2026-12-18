@@ -5,21 +5,20 @@
   </picture>
 </p>
 
-# Orbel for PHP
+<p align="center"><strong>Ship APIs at the speed of thought.</strong></p>
 
-[![CI](https://github.com/orbelhq/php-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/orbelhq/php-framework/actions/workflows/ci.yml)
-[![Latest version](https://img.shields.io/packagist/v/orbel/framework)](https://packagist.org/packages/orbel/framework)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/orbelhq/php-framework/actions/workflows/ci.yml"><img src="https://github.com/orbelhq/php-framework/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://packagist.org/packages/orbel/framework"><img src="https://img.shields.io/packagist/v/orbel/framework" alt="Latest version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
+</p>
 
-**Ship APIs at the speed of thought.**
+## About
 
-## About Orbel
-
-Orbel is a lightweight, open source framework for building JSON APIs. You write one line per endpoint
-and a typed controller; Orbel validates the input, injects your services, shapes the response and
-formats every error. Projects are strict from the first commit and easy for AI coding agents to work on.
-
-This repository is the core of Orbel for PHP, published as `orbel/framework`.
+This is the core of Orbel for PHP, published as `orbel/framework`: a lightweight, open source framework
+for building JSON APIs. You write one line per endpoint and a typed controller; the framework validates
+the input, injects your services, shapes the response and formats every error. Projects are strict from
+the first commit and easy for AI coding agents to work on.
 
 ## Getting Started
 
