@@ -40,6 +40,7 @@ final readonly class ControllerInvoker
 
         [$class, $method] = $handler;
         $controller = $this->container->get($class);
+
         if (!is_object($controller)) {
             throw new LogicException(sprintf('Controller "%s" is not an object.', $class));
         }
@@ -74,6 +75,7 @@ final readonly class ControllerInvoker
 
         $type = $parameter->getType();
         $typeName = $type instanceof ReflectionNamedType ? $type->getName() : '';
+
         if (isset($context[$typeName])) {
             return $context[$typeName];
         }

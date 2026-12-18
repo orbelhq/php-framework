@@ -35,6 +35,7 @@ final readonly class WorkerRunner
         for ($served = 0; $this->maxRequests === 0 || $served < $this->maxRequests; ++$served) {
             $keepRunning = frankenphp_handle_request($handle);
             gc_collect_cycles();
+
             if (!$keepRunning) {
                 return;
             }

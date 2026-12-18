@@ -36,14 +36,23 @@ final class ValidatorTest extends TestCase
     public static function invalidCases(): iterable
     {
         yield 'string' => [['name' => 12], 'string', 'The name field must be a string.'];
+
         yield 'integer' => [['name' => '12'], 'integer', 'The name field must be an integer.'];
+
         yield 'numeric' => [['name' => '1.5'], 'numeric', 'The name field must be a number.'];
+
         yield 'boolean' => [['name' => 1], 'boolean', 'The name field must be a boolean.'];
+
         yield 'array' => [['name' => 'x'], 'array', 'The name field must be an array.'];
+
         yield 'email' => [['name' => 'nope'], 'email', 'The name field must be a valid email address.'];
+
         yield 'in' => [['name' => 'c'], 'in:a,b', 'The name field must be one of: a, b.'];
+
         yield 'max string' => [['name' => 'abcd'], 'max:3', 'The name field must be at most 3 characters.'];
+
         yield 'min number' => [['name' => 2], 'min:5', 'The name field must be at least 5.'];
+
         yield 'max array' => [['name' => [1, 2]], 'max:1', 'The name field must be at most 1 items.'];
     }
 

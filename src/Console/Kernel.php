@@ -22,6 +22,7 @@ final readonly class Kernel
     public function __construct(array $commands, private Output $output = new Output())
     {
         $indexed = [];
+
         foreach ($commands as $command) {
             $indexed[$command->name()] = $command;
         }
@@ -50,6 +51,7 @@ final readonly class Kernel
         $arguments = Arguments::parse(array_slice($argv, $isOption ? 1 : 2));
         $name = $isOption ? 'list' : $name;
         $command = $this->commands[$name] ?? null;
+
         if ($command === null) {
             return $this->list($name === 'list' ? null : $name, $arguments);
         }
@@ -66,6 +68,7 @@ final readonly class Kernel
     private function list(?string $unknown, Arguments $arguments): int
     {
         $commands = array_map(static fn(Command $command): array => ['name' => $command->name(), 'description' => $command->description()], array_values($this->commands));
+
         if ($arguments->json()) {
             $this->output->json(['version' => Application::VERSION, 'commands' => $commands, 'error' => $unknown === null ? null : 'Unknown command ' . $unknown]);
 

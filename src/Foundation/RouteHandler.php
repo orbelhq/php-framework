@@ -24,6 +24,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $match = $request->getAttribute(RouteMatch::class);
+
         if (!$match instanceof RouteMatch) {
             throw new LogicException('The request has no matched route.');
         }
@@ -47,6 +48,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         }
 
         $body = (string) $request->getBody();
+
         if (trim($body) === '') {
             return [];
         }

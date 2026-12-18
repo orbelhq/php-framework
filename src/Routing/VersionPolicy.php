@@ -32,12 +32,14 @@ final class VersionPolicy
     public function resolve(ServerRequestInterface $request): ServerRequestInterface
     {
         $uri = $request->getUri();
+
         if (preg_match('#^/v[0-9]+(/|$)#', $uri->getPath()) === 1) {
             return $request;
         }
 
         $header = $request->getHeaderLine('Accept-Version');
         $version = ctype_digit(ltrim($header, 'v')) && $header !== '' ? (int) ltrim($header, 'v') : $this->defaultVersion;
+
         if ($version === null) {
             return $request;
         }
@@ -48,11 +50,13 @@ final class VersionPolicy
     public function decorate(ResponseInterface $response, ?int $version): ResponseInterface
     {
         $policy = $version === null ? null : ($this->deprecated[$version] ?? null);
+
         if ($policy === null) {
             return $response;
         }
 
         $response = $response->withHeader('Deprecation', '@' . $policy['deprecation']->getTimestamp());
+
         if ($policy['sunset'] !== null) {
             $response = $response->withHeader('Sunset', $policy['sunset']->setTimezone(new DateTimeZone('UTC'))->format(self::HTTP_DATE));
         }

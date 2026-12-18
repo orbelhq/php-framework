@@ -21,6 +21,7 @@ final readonly class Config
     {
         $values = [];
         $files = glob(rtrim($directory, '/') . '/*.php');
+
         foreach ($files === false ? [] : $files as $file) {
             $values[basename($file, '.php')] = (static fn(Env $env): mixed => require $file)($env);
         }
@@ -31,6 +32,7 @@ final readonly class Config
     public function get(string $key, mixed $default = null): mixed
     {
         $value = $this->values;
+
         foreach (explode('.', $key) as $segment) {
             if (!is_array($value) || !array_key_exists($segment, $value)) {
                 return $default;

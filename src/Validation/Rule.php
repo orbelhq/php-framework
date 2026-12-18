@@ -29,6 +29,7 @@ final readonly class Rule
     public static function parse(string $rules): array
     {
         $parsed = [];
+
         foreach (explode('|', $rules) as $rule) {
             [$name, $arguments] = array_pad(explode(':', trim($rule), 2), 2, '');
             $parsed[] = new self($name, $arguments === '' ? [] : explode(',', $arguments));
@@ -56,6 +57,7 @@ final readonly class Rule
     {
         $limit = (float) ($this->arguments[0] ?? 0);
         $size = Size::of($value);
+
         if ($size === null) {
             return null;
         }

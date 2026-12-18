@@ -27,6 +27,7 @@ final readonly class NewCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $directory = $arguments->first();
+
         if ($directory === null || preg_match('/^[A-Za-z0-9._-]+$/', $directory) !== 1) {
             throw new InvalidArgumentException('Give a folder name: orbel new my-api');
         }

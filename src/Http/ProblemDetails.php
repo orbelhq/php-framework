@@ -48,6 +48,7 @@ final class ProblemDetails
     public static function response(int $status, string $detail = '', array $extensions = [], array $headers = []): ResponseInterface
     {
         $problem = ['type' => 'about:blank', 'title' => self::title($status), 'status' => $status];
+
         if ($detail !== '') {
             $problem['detail'] = $detail;
         }

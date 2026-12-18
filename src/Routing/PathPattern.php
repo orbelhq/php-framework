@@ -58,6 +58,7 @@ final readonly class PathPattern
         }
 
         $values = [];
+
         foreach ($this->parameters as $name => $type) {
             $values[$name] = $type === 'int' ? (int) $matches[$name] : $matches[$name];
         }

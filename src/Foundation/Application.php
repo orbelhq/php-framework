@@ -67,6 +67,7 @@ final class Application implements RequestHandlerInterface
     public function loadRoutes(string $directory): void
     {
         $files = glob(rtrim($directory, '/') . '/v*.php');
+
         foreach ($files === false ? [] : $files as $file) {
             $version = (int) substr(basename($file, '.php'), 1);
             $this->router->version($version, static function (Router $router) use ($file): void {

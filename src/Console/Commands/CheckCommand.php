@@ -35,6 +35,7 @@ final readonly class CheckCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $steps = [];
+
         foreach (self::STEPS as $name => $command) {
             $result = $this->runner->capture($command);
             $steps[] = ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
@@ -53,6 +54,7 @@ final readonly class CheckCommand implements Command
     {
         foreach ($steps as $step) {
             $output->line(sprintf('%s %s', $step['passed'] ? '✓' : '✗', $step['name']));
+
             if (!$step['passed']) {
                 $output->line($step['output']);
             }
