@@ -4,7 +4,7 @@
 
 | Version | Security fixes |
 | --- | --- |
-| 0.1 | Yes |
+| 0.x (latest minor) | Yes |
 
 See [RELEASES.md](RELEASES.md) for the full support policy.
 

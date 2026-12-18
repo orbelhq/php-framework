@@ -32,4 +32,4 @@ Application code never lives here: it lives in a project created from `orbel/php
 - Functions ≤ 30 lines, files ≤ 300 lines, ≤ 4 parameters, nesting ≤ 3, lines ≤ 120 characters.
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
 - Code, comments and messages in English. Commits follow Conventional Commits.
-- Fixes go to the maintenance branch (`0.1`), features to `main` (see `RELEASES.md`).
+- Fixes go to the maintenance branch (`0.x`), features to `main` (see `RELEASES.md`).
