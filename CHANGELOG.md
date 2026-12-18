@@ -14,6 +14,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Resources in one line: `$router->resource('products', $rules)` serves a paginated list, show,
   validated create, partial update and delete, stored in `storage/data/products.json`.
   `only: ['index', 'show']` keeps a subset of the actions.
+- Database: `Database` runs prepared SQL on PDO (SQLite, MySQL, PostgreSQL, from `DB_*` in `.env`),
+  with `select`, `find`, `first`, `all`, `insert`, `update`, `delete`, `paginate` and `transaction`.
+  Rows become typed objects when a class is given (ints, bools, dates, enums, JSON).
+- `orbel migrate` applies the new `database/migrations/*.sql` files, each in a transaction.
 
 ## [0.2.0] - 2026-12-18
 
