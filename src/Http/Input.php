@@ -31,4 +31,25 @@ final readonly class Input
     {
         return $this->values[$key] ?? $default;
     }
+
+    public function string(string $key, string $default = ''): string
+    {
+        $value = $this->values[$key] ?? null;
+
+        return is_string($value) ? $value : $default;
+    }
+
+    public function int(string $key, int $default = 0): int
+    {
+        $value = $this->values[$key] ?? null;
+
+        return is_int($value) ? $value : $default;
+    }
+
+    public function bool(string $key, bool $default = false): bool
+    {
+        $value = $this->values[$key] ?? null;
+
+        return is_bool($value) ? $value : $default;
+    }
 }

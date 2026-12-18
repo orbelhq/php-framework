@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Console;
+namespace Orbel\Foundation;
 
-use Orbel\Foundation\Application;
 use RuntimeException;
 
 /**

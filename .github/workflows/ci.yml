@@ -17,7 +17,7 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -30,8 +30,6 @@ jobs:
 
       - name: Code style
         run: vendor/bin/php-cs-fixer check --diff --show-progress=none
-        env:
-          PHP_CS_FIXER_IGNORE_ENV: 1
 
       - name: Static analysis
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
@@ -43,7 +41,7 @@ jobs:
     name: Lowest dependencies
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'

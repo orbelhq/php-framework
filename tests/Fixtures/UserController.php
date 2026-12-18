@@ -25,9 +25,7 @@ final readonly class UserController
 
     public function store(Input $input): ResponseInterface
     {
-        $name = $input->get('name');
-
-        return Json::created(new UserResource(3, is_string($name) ? $name : ''));
+        return Json::created(new UserResource(3, $input->string('name')));
     }
 
     public function destroy(int $id): null

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Orbel\Foundation\Application;
+use Orbel\Foundation\AppLoader;
 use Throwable;
 
 /**

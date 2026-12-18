@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\AppLoader;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
+use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use PHPUnit\Framework\TestCase;
 

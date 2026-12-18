@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use Orbel\Console\AppLoader;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Foundation\AppLoader;
 use Orbel\Routing\Route;
 
 final readonly class RoutesCommand implements Command

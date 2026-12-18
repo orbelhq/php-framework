@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use DateTimeImmutable;
-use DateTimeInterface;
+use DateTimeZone;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -14,6 +14,8 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class VersionPolicy
 {
+    private const HTTP_DATE = 'D, d M Y H:i:s \\G\\M\\T';
+
     /** @var array<int, array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}> */
     private array $deprecated = [];
 
@@ -52,7 +54,7 @@ final class VersionPolicy
 
         $response = $response->withHeader('Deprecation', '@' . $policy['deprecation']->getTimestamp());
         if ($policy['sunset'] !== null) {
-            $response = $response->withHeader('Sunset', $policy['sunset']->format(DateTimeInterface::RFC7231));
+            $response = $response->withHeader('Sunset', $policy['sunset']->setTimezone(new DateTimeZone('UTC'))->format(self::HTTP_DATE));
         }
 
         return $response;
