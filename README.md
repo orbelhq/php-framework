@@ -94,7 +94,7 @@ What Orbel does for you:
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
-| Command line | `orbel new`, `serve`, `up`, `check`, `routes`, `migrate`, `migrate:status`, `make:migration`, `make:resource` (`--eject` turns a `resource()` into code), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
+| Command line | `orbel new`, `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `migrate`, `migrate:status`, `make:migration`, `make:resource` (`--eject` turns a `resource()` into code), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
 | AI tooling | `orbel mcp`: development MCP server on stdio, with the `list-routes`, `openapi` and `run-check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
 | API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
 
