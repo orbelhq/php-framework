@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Http;
+
+use LogicException;
+use Orbel\Http\Json;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
+use PHPUnit\Framework\TestCase;
+
+final class ResourceTest extends TestCase
+{
+    public function testAResourceReadsTheFieldsOfItsModel(): void
+    {
+        self::assertSame(['id' => 1, 'name' => 'ARC', 'same' => true], LampResource::make(new Lamp(1, 'Arc'))->toArray());
+    }
+
+    public function testAMissingPropertyIsAnErrorAtRuntimeAsForPhpStan(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('has no public property $color');
+
+        LampResource::make(new Lamp(1, 'Arc'))->__get('color');
+    }
+
+    public function testACollectionWrapsAListOrAPage(): void
+    {
+        $lamps = [new Lamp(1, 'Arc'), new Lamp(2, 'Desk')];
+        $list = LampResource::collection($lamps);
+        $page = LampResource::collection(new Paginated($lamps, 42, new Page(1, 2)));
+
+        self::assertEquals(LampResource::make($lamps[1]), $list[1]);
+        self::assertSame(
+            ['data' => [['id' => 1, 'name' => 'ARC', 'same' => true], ['id' => 2, 'name' => 'DESK', 'same' => true]], 'meta' => ['page' => 1, 'per_page' => 2, 'total' => 42, 'last_page' => 21]],
+            Json::decode((string) Json::ok($page)->getBody()),
+        );
+    }
+}

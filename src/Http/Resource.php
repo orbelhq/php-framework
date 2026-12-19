@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http;
+
+use LogicException;
+
+/**
+ * The JSON shape of a model, the public contract of the API. A resource only lists its fields:
+ *
+ * ```php
+ * // @extends Resource<User>
+ * final class UserResource extends Resource
+ * {
+ *     public function toArray(): array
+ *     {
+ *         return ['id' => $this->id, 'email' => $this->email];
+ *     }
+ * }
+ *
+ * return UserResource::make($user);
+ * return UserResource::collection($this->users->paginate($page));
+ * ```
+ *
+ * `$this->email` reads the property of the model, also available as `$this->model`.
+ *
+ * @template T of object
+ *
+ * @mixin T
+ */
+abstract class Resource implements JsonResource
+{
+    /**
+     * @param T $model
+     */
+    final public function __construct(protected readonly object $model) {}
+
+    /**
+     * @param T $model
+     */
+    public static function make(object $model): static
+    {
+        return new static($model);
+    }
+
+    /**
+     * Wraps each model of a page, which keeps its pagination, or of a list.
+     *
+     * @param Paginated<T>|list<T> $models
+     *
+     * @return ($models is Paginated<T> ? Paginated<static> : list<static>)
+     */
+    public static function collection(Paginated|array $models): Paginated|array
+    {
+        if ($models instanceof Paginated) {
+            return $models->map(static fn(object $model): static => new static($model));
+        }
+
+        return array_map(static fn(object $model): static => new static($model), $models);
+    }
+
+    /**
+     * Reads a property of the model: the only magic method of Orbel, read-only and without state.
+     */
+    public function __get(string $name): mixed
+    {
+        $properties = get_object_vars($this->model);
+
+        if (!array_key_exists($name, $properties)) {
+            throw new LogicException(sprintf('%s has no public property $%s.', $this->model::class, $name));
+        }
+
+        return $properties[$name];
+    }
+}

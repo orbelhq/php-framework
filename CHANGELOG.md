@@ -33,10 +33,17 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Versions: `orbel version:new` starts the next API version, `routes/v2.php`, as a copy of the last one.
   `orbel version:deprecate 1 --sunset=2027-07-01` writes the deprecation in `config/versions.php`, which
   the application reads: each v1 response then carries `Deprecation` and `Sunset`.
+- Responses: `Resource`, the base class of a resource. It receives the model, so a resource only writes
+  `toArray()`, where `$this->email` reads the property of the model (typed for PHPStan by
+  `@extends Resource<User>`; `$this->model` is the model itself). `UserResource::make($user)` wraps one
+  model, `UserResource::collection($models)` a list or a page, which keeps its pagination.
+  `JsonResource` keeps working.
 
 ### Changed
 
 - Console: `ComposeCommand` replaces `UpCommand`.
+- Console: `orbel make:resource` writes resources that extend `Resource`, and controllers that use
+  `make()` and `collection()`.
 
 ## [0.4.1] - 2026-12-19
 

@@ -20,8 +20,7 @@ final readonly class {{name}}Controller
      */
     public function index(Page $page): Paginated
     {
-        return $this->{{variablePlural}}->paginate($page)
-            ->map(static fn({{name}} ${{variable}}): {{name}}Resource => new {{name}}Resource(${{variable}}));
+        return {{name}}Resource::collection($this->{{variablePlural}}->paginate($page));
     }
 
     public function show(int $id): {{name}}Resource
@@ -29,12 +28,12 @@ final readonly class {{name}}Controller
         ${{variable}} = $this->{{variablePlural}}->find($id)
             ?? throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
 
-        return new {{name}}Resource(${{variable}});
+        return {{name}}Resource::make(${{variable}});
     }
 
     public function store(Input $input): ResponseInterface
     {
-        return Json::created(new {{name}}Resource($this->{{variablePlural}}->create($input->all())));
+        return Json::created({{name}}Resource::make($this->{{variablePlural}}->create($input->all())));
     }
 
     public function update(int $id, Input $input): {{name}}Resource
@@ -42,7 +41,7 @@ final readonly class {{name}}Controller
         ${{variable}} = $this->{{variablePlural}}->update($id, $input->all())
             ?? throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
 
-        return new {{name}}Resource(${{variable}});
+        return {{name}}Resource::make(${{variable}});
     }
 
     public function destroy(int $id): null

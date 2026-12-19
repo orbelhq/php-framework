@@ -79,7 +79,7 @@ What Orbel does for you:
 | Routing | One file per version (`routes/v1.php`), typed parameters, groups, `404` and `405` |
 | Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
 | Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
-| Responses | `{"data": ...}` envelope, `JsonResource`, `201 Created`, `204 No Content` |
+| Responses | `{"data": ...}` envelope, `Resource` (`UserResource::make($user)`, `::collection($page)`), `201 Created`, `204 No Content` |
 | Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON or, with `ORBEL_STORAGE=database`, in SQL |
 | Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate`, `migrate:status` and `make:migration` for `database/migrations/*.sql` |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |

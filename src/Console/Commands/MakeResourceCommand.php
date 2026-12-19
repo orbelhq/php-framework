@@ -153,7 +153,7 @@ final readonly class MakeResourceCommand implements Command
             $type = self::phpType($parts);
             $required = in_array('required', $parts, true);
             $properties[$required ? 0 : 1] .= sprintf($required ? "        public %s $%s,\n" : "        public ?%s $%s = null,\n", $type, $field);
-            $resourceFields .= sprintf("            '%s' => \$this->%s->%s,\n", $field, $variable, $field);
+            $resourceFields .= sprintf("            '%s' => \$this->%s,\n", $field, $field);
         }
 
         return [
