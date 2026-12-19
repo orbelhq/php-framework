@@ -148,7 +148,7 @@ final class Router
             return $match;
         }
 
-        $allowed = $this->allowedMethods($path);
+        $allowed = $this->allowed($path);
 
         if ($allowed === []) {
             throw new HttpException(404, sprintf('No route matches "%s".', $path));
@@ -209,19 +209,22 @@ final class Router
     }
 
     /**
+     * The methods a path answers, for `Allow`: with `HEAD` beside `GET`, and `OPTIONS`. Empty when no route has it.
+     *
      * @return list<string>
      */
-    private function allowedMethods(string $path): array
+    public function allowed(string $path): array
     {
+        $path = self::normalize($path);
         $allowed = [];
 
         foreach (array_keys($this->static + $this->dynamic) as $method) {
             if ($this->find($method, $path) !== null) {
-                $allowed[] = $method;
+                $allowed = [...$allowed, $method, ...($method === 'GET' ? ['HEAD'] : [])];
             }
         }
 
-        return $allowed;
+        return $allowed === [] ? [] : [...$allowed, 'OPTIONS'];
     }
 
     private static function normalize(string $path): string

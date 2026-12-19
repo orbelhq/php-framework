@@ -88,6 +88,25 @@ final class ApplicationTest extends TestCase
 
         self::assertSame(201, $response->status());
         self::assertSame(['data' => ['id' => 3, 'name' => 'Linus']], $response->json());
+        self::assertSame('/v1/users/3', $response->header('Location'));
+    }
+
+    public function testHeadAnswersLikeGetWithoutABody(): void
+    {
+        $response = $this->client->request('HEAD', '/v1/users/1');
+
+        self::assertSame(200, $response->status());
+        self::assertSame('application/json', $response->header('Content-Type'));
+        self::assertSame('', (string) $response->response->getBody());
+    }
+
+    public function testOptionsListsTheAllowedMethods(): void
+    {
+        $response = $this->client->request('OPTIONS', '/v1/users/1');
+
+        self::assertSame(204, $response->status());
+        self::assertSame('GET, HEAD, DELETE, OPTIONS', $response->header('Allow'));
+        self::assertSame(404, $this->client->request('OPTIONS', '/v1/missing')->status());
     }
 
     public function testItReturns204WhenTheControllerReturnsNull(): void
@@ -123,7 +142,7 @@ final class ApplicationTest extends TestCase
         $response = $this->client->request('PUT', '/v1/users/1');
 
         self::assertSame(405, $response->status());
-        self::assertSame('GET, DELETE', $response->header('Allow'));
+        self::assertSame('GET, HEAD, DELETE, OPTIONS', $response->header('Allow'));
     }
 
     public function testItRunsRouteMiddleware(): void

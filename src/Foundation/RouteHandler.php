@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
+use Orbel\Http\Resource;
 use Orbel\Routing\RouteMatch;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -35,9 +36,24 @@ final readonly class RouteHandler implements RequestHandlerInterface
         return match (true) {
             $result instanceof ResponseInterface => $result,
             $result === null => Json::noContent(),
-            $request->getMethod() === 'POST' => Json::created($result),
+            $request->getMethod() === 'POST' => $this->created($request, $result),
             default => Json::ok($result),
         };
+    }
+
+    /**
+     * `201 Created`, with the `Location` of the new item when it has an `id`: `POST /v1/users` → `/v1/users/3`.
+     */
+    private function created(ServerRequestInterface $request, mixed $result): ResponseInterface
+    {
+        $response = Json::created($result);
+        $id = $result instanceof Resource ? $result->toArray()['id'] ?? null : null;
+
+        if (!is_int($id) && !is_string($id)) {
+            return $response;
+        }
+
+        return $response->withHeader('Location', rtrim($request->getUri()->getPath(), '/') . '/' . $id);
     }
 
     /**

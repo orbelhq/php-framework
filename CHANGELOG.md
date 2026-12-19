@@ -13,6 +13,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Routing: `{id}` and any `{..._id}` parameter is an integer without `:int`: `/users/{id}`.
 - A `POST` action that returns data answers `201 Created`: `store()` returns the resource, no `Json::created()`.
 - Data: `create()` and `update()` of a repository take the validated `Input` as is: `create($input)`.
+- HTTP: `OPTIONS` on a route answers `204` with `Allow`; `HEAD` answers like `GET` without a body; a `201`
+  carries the `Location` of the new item when it has an `id`; `Allow` lists `HEAD` and `OPTIONS` too.
 
 ### Changed
 
