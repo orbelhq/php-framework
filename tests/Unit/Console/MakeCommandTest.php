@@ -59,14 +59,20 @@ final class MakeCommandTest extends TestCase
     {
         $this->make('test', ['BlogPost']);
 
-        self::assertStringContainsString("->get('/v1/blog-posts')", (string) file_get_contents($this->project . '/tests/Feature/BlogPostsTest.php'));
+        self::assertStringContainsString(
+            "->get('/v1/blog-posts')",
+            (string) file_get_contents($this->project . '/tests/Feature/BlogPostsTest.php'),
+        );
     }
 
     public function testAProjectCommandIsListedOnceDeclaredInComposerJson(): void
     {
         $this->make('command', ['SendReport']);
         require $this->project . '/src/Console/SendReportCommand.php';
-        file_put_contents($this->project . '/composer.json', Json::encode(['extra' => ['orbel' => ['commands' => ['App\\Console\\SendReportCommand']]]]));
+        file_put_contents(
+            $this->project . '/composer.json',
+            Json::encode(['extra' => ['orbel' => ['commands' => ['App\\Console\\SendReportCommand']]]]),
+        );
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
 

@@ -75,7 +75,9 @@ final class Validator
      */
     private function missingMessage(array $names, string $field, bool $present, mixed $value): array
     {
-        if (in_array('required', $names, true) && !($value === null && in_array('nullable', $names, true) && $present)) {
+        $nullAllowed = $value === null && $present && in_array('nullable', $names, true);
+
+        if (in_array('required', $names, true) && !$nullAllowed) {
             return [sprintf('The %s field is required.', $field)];
         }
 

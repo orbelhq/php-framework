@@ -32,12 +32,25 @@ final class MakeResourceCommandTest extends TestCase
         $printed = $this->make(['Lamp', 'name:string', 'price:float', '--json']);
 
         self::assertSame(
-            ['src/Lamps/Lamp.php', 'src/Lamps/LampRepository.php', 'src/Lamps/LampResource.php', 'src/Lamps/LampController.php'],
+            [
+                'src/Lamps/Lamp.php',
+                'src/Lamps/LampRepository.php',
+                'src/Lamps/LampResource.php',
+                'src/Lamps/LampController.php',
+            ],
             $printed['files'] ?? null,
         );
         self::assertIsString($printed['routes'] ?? null);
-        self::assertStringContainsString("\$router->post('/lamps', [LampController::class, 'store'])\n    ->rules(['name' => 'required|string', 'price' => 'required|numeric']);", $printed['routes']);
-        self::assertStringContainsString("\$router->patch('/lamps/{id:int}', [LampController::class, 'update'])\n    ->rules(['name' => 'string', 'price' => 'numeric']);", $printed['routes']);
+        self::assertStringContainsString(
+            "\$router->post('/lamps', [LampController::class, 'store'])\n"
+            . "    ->rules(['name' => 'required|string', 'price' => 'required|numeric']);",
+            $printed['routes'],
+        );
+        self::assertStringContainsString(
+            "\$router->patch('/lamps/{id:int}', [LampController::class, 'update'])\n"
+            . "    ->rules(['name' => 'string', 'price' => 'numeric']);",
+            $printed['routes'],
+        );
 
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
     }
@@ -53,9 +66,18 @@ final class MakeResourceCommandTest extends TestCase
         $printed = $this->make(['Lamp', '--eject', '--json']);
 
         self::assertIsString($printed['routes'] ?? null);
-        self::assertStringContainsString("->rules(['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);", $printed['routes']);
-        self::assertStringContainsString("->rules(['name' => 'string|max:80', 'price' => 'numeric|min:0']);", $printed['routes']);
-        self::assertStringContainsString("public string \$name,\n        public ?float \$price = null,", (string) file_get_contents($this->project . '/src/Lamps/Lamp.php'));
+        self::assertStringContainsString(
+            "->rules(['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);",
+            $printed['routes'],
+        );
+        self::assertStringContainsString(
+            "->rules(['name' => 'string|max:80', 'price' => 'numeric|min:0']);",
+            $printed['routes'],
+        );
+        self::assertStringContainsString(
+            "public string \$name,\n        public ?float \$price = null,",
+            (string) file_get_contents($this->project . '/src/Lamps/Lamp.php'),
+        );
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
     }
 
@@ -95,7 +117,10 @@ final class MakeResourceCommandTest extends TestCase
             PHP;
         file_put_contents($this->project . '/run.php', $script);
         $autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
-        $command = implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, $this->project . '/run.php', $autoload, $this->project]));
+        $command = implode(
+            ' ',
+            array_map(escapeshellarg(...), [PHP_BINARY, $this->project . '/run.php', $autoload, $this->project]),
+        );
 
         return Json::decode((string) shell_exec($command));
     }

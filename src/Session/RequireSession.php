@@ -44,7 +44,9 @@ final readonly class RequireSession implements MiddlewareInterface
 
     private static function bearer(ServerRequestInterface $request): ?string
     {
-        return preg_match('/^Bearer\s+(\S+)$/i', $request->getHeaderLine('Authorization'), $match) === 1 ? $match[1] : null;
+        $header = $request->getHeaderLine('Authorization');
+
+        return preg_match('/^Bearer\s+(\S+)$/i', $header, $match) === 1 ? $match[1] : null;
     }
 
     private function cookie(ServerRequestInterface $request): ?string

@@ -18,13 +18,31 @@ final class KernelTest extends TestCase
     {
         $project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
         mkdir($project . '/routes', recursive: true);
-        file_put_contents($project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');");
+        file_put_contents(
+            $project . '/routes/v1.php',
+            "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');",
+        );
 
-        [$exitCode, $printed] = $this->runKernel(static fn(Output $output): Kernel => new Kernel([new RoutesCommand(new AppLoader($project))], $output), ['orbel', 'routes', '--json']);
+        [$exitCode, $printed] = $this->runKernel(
+            static fn(Output $output): Kernel => new Kernel([new RoutesCommand(new AppLoader($project))], $output),
+            ['orbel', 'routes', '--json'],
+        );
 
         self::assertSame(0, $exitCode);
         self::assertSame(
-            ['routes' => [['method' => 'GET', 'path' => '/v1/ping', 'version' => 1, 'handler' => 'Closure', 'summary' => 'Ping', 'rules' => [], 'mcp' => false]]],
+            [
+                'routes' => [
+                    [
+                        'method' => 'GET',
+                        'path' => '/v1/ping',
+                        'version' => 1,
+                        'handler' => 'Closure',
+                        'summary' => 'Ping',
+                        'rules' => [],
+                        'mcp' => false,
+                    ],
+                ],
+            ],
             Json::decode($printed),
         );
         unlink($project . '/routes/v1.php');
@@ -36,10 +54,15 @@ final class KernelTest extends TestCase
     {
         $project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
         mkdir($project . '/vendor/composer', recursive: true);
-        $installed = ['packages' => [['name' => 'acme/hello', 'extra' => ['orbel' => ['commands' => [HelloCommand::class]]]]]];
+        $installed = [
+            'packages' => [['name' => 'acme/hello', 'extra' => ['orbel' => ['commands' => [HelloCommand::class]]]]],
+        ];
         file_put_contents($project . '/vendor/composer/installed.json', json_encode($installed));
 
-        [$exitCode, $printed] = $this->runKernel(static fn(Output $output): Kernel => Kernel::default($project, $output), ['orbel', 'hello']);
+        [$exitCode, $printed] = $this->runKernel(
+            static fn(Output $output): Kernel => Kernel::default($project, $output),
+            ['orbel', 'hello'],
+        );
 
         self::assertSame(0, $exitCode);
         self::assertSame('Hello from ' . $project . PHP_EOL, $printed);
@@ -51,7 +74,10 @@ final class KernelTest extends TestCase
 
     public function testUnknownCommandsFail(): void
     {
-        [$exitCode, $printed] = $this->runKernel(static fn(Output $output): Kernel => new Kernel([], $output), ['orbel', 'deploy']);
+        [$exitCode, $printed] = $this->runKernel(
+            static fn(Output $output): Kernel => new Kernel([], $output),
+            ['orbel', 'deploy'],
+        );
 
         self::assertSame(1, $exitCode);
         self::assertStringContainsString('Unknown command "deploy".', $printed);

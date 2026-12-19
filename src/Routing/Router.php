@@ -7,6 +7,7 @@ namespace Orbel\Routing;
 use Closure;
 use Orbel\Data\ResourceActions;
 use Orbel\Http\HttpException;
+use Orbel\Validation\Rule;
 
 /**
  * Collects routes and matches requests.
@@ -93,7 +94,9 @@ final class Router
                 'index' => $this->get($name, $actions->index())->summary('List ' . $name),
                 'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name),
                 'store' => $this->post($name, $actions->store())->summary('Create in ' . $name)->rules($rules),
-                'update' => $this->patch($item, $actions->update())->summary('Update in ' . $name)->rules(self::optional($rules)),
+                'update' => $this->patch($item, $actions->update())
+                    ->summary('Update in ' . $name)
+                    ->rules(Rule::optional($rules)),
                 'destroy' => $this->delete($item, $actions->destroy())->summary('Delete from ' . $name),
             };
         }
@@ -151,7 +154,9 @@ final class Router
             throw new HttpException(404, sprintf('No route matches "%s".', $path));
         }
 
-        throw new HttpException(405, sprintf('Method %s is not allowed on "%s".', $method, $path), headers: ['Allow' => implode(', ', $allowed)]);
+        $detail = sprintf('Method %s is not allowed on "%s".', $method, $path);
+
+        throw new HttpException(405, $detail, headers: ['Allow' => implode(', ', $allowed)]);
     }
 
     /**
@@ -217,18 +222,6 @@ final class Router
         }
 
         return $allowed;
-    }
-
-    /**
-     * The rules of a partial update: every field becomes optional.
-     *
-     * @param array<string, string> $rules
-     *
-     * @return array<string, string>
-     */
-    private static function optional(array $rules): array
-    {
-        return array_map(static fn(string $rule): string => implode('|', array_diff(explode('|', $rule), ['required'])), $rules);
     }
 
     private static function normalize(string $path): string

@@ -39,7 +39,8 @@ final readonly class TestResponse
     public function assertStatus(int $status): self
     {
         $body = (string) $this->response->getBody();
-        Assert::assertSame($status, $this->status(), sprintf('Expected status %d, got %d: %s', $status, $this->status(), $body));
+        $message = sprintf('Expected status %d, got %d: %s', $status, $this->status(), $body);
+        Assert::assertSame($status, $this->status(), $message);
 
         return $this;
     }

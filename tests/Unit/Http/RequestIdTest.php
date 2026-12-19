@@ -37,7 +37,10 @@ final class RequestIdTest extends TestCase
 
     public function testAnUnsafeIdOfTheClientIsReplaced(): void
     {
-        $id = (new TestClient(self::app()))->get('/v1/ping', ['X-Request-Id' => '<script>alert(1)</script>'])->header('X-Request-Id');
+        $id = (new TestClient(self::app()))->get(
+            '/v1/ping',
+            ['X-Request-Id' => '<script>alert(1)</script>'],
+        )->header('X-Request-Id');
 
         self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $id);
         self::assertSame(str_repeat('a', 64), RequestId::from(self::request(str_repeat('a', 64)))->value);

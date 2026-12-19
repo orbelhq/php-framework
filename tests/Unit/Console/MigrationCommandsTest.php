@@ -34,12 +34,18 @@ final class MigrationCommandsTest extends TestCase
     {
         $make = new MakeMigrationCommand($this->project);
 
-        self::assertSame("Created: database/migrations/0001_create_orders.sql\nWrite its SQL, then run orbel migrate.\n", $this->execute($make, ['create_orders']));
+        self::assertSame(
+            "Created: database/migrations/0001_create_orders.sql\nWrite its SQL, then run orbel migrate.\n",
+            $this->execute($make, ['create_orders']),
+        );
         file_put_contents($this->project . '/database/migrations/0007_create_tags.sql', '');
         $printed = Json::decode($this->execute($make, ['add_total_to_orders', '--json']));
 
         self::assertSame(['database/migrations/0008_add_total_to_orders.sql'], $printed['files']);
-        self::assertStringStartsWith('-- add_total_to_orders:', (string) file_get_contents($this->project . '/database/migrations/0008_add_total_to_orders.sql'));
+        self::assertStringStartsWith(
+            '-- add_total_to_orders:',
+            (string) file_get_contents($this->project . '/database/migrations/0008_add_total_to_orders.sql'),
+        );
     }
 
     public function testMakeMigrationRefusesANameThatIsNotSnakeCase(): void
@@ -54,9 +60,15 @@ final class MigrationCommandsTest extends TestCase
         self::assertSame("No migration in database/migrations.\n", $this->execute($status, []));
 
         mkdir($this->project . '/database/migrations', 0o777, true);
-        file_put_contents($this->project . '/database/migrations/0001_create_tags.sql', 'CREATE TABLE tags (id INTEGER PRIMARY KEY);');
+        file_put_contents(
+            $this->project . '/database/migrations/0001_create_tags.sql',
+            'CREATE TABLE tags (id INTEGER PRIMARY KEY);',
+        );
         $this->execute(new MigrateCommand($this->project), []);
-        file_put_contents($this->project . '/database/migrations/0002_create_orders.sql', 'CREATE TABLE orders (id INTEGER PRIMARY KEY);');
+        file_put_contents(
+            $this->project . '/database/migrations/0002_create_orders.sql',
+            'CREATE TABLE orders (id INTEGER PRIMARY KEY);',
+        );
 
         $migrations = Json::decode($this->execute($status, ['--json']))['migrations'];
         self::assertIsArray($migrations);

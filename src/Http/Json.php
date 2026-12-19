@@ -13,7 +13,8 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class Json
 {
-    private const FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
+    private const FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+        | JSON_PRESERVE_ZERO_FRACTION;
 
     public static function ok(mixed $data, int $status = 200): ResponseInterface
     {

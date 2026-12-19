@@ -126,7 +126,7 @@ final readonly class Kernel
         try {
             return $command->run($arguments, $this->output);
         } catch (Throwable $error) {
-            $arguments->json() ? $this->output->json(['error' => $error->getMessage()]) : $this->output->line('Error: ' . $error->getMessage());
+            $this->output->result($arguments, ['error' => $error->getMessage()], 'Error: ' . $error->getMessage());
 
             return 1;
         }
@@ -134,10 +134,15 @@ final readonly class Kernel
 
     private function list(?string $unknown, Arguments $arguments): int
     {
-        $commands = array_map(static fn(Command $command): array => ['name' => $command->name(), 'description' => $command->description()], array_values($this->commands));
+        $describe = static fn(Command $command): array => [
+            'name' => $command->name(),
+            'description' => $command->description(),
+        ];
+        $commands = array_map($describe, array_values($this->commands));
 
         if ($arguments->json()) {
-            $this->output->json(['version' => Application::VERSION, 'commands' => $commands, 'error' => $unknown === null ? null : 'Unknown command ' . $unknown]);
+            $error = $unknown === null ? null : 'Unknown command ' . $unknown;
+            $this->output->json(['version' => Application::VERSION, 'commands' => $commands, 'error' => $error]);
 
             return $unknown === null ? 0 : 1;
         }
@@ -147,7 +152,10 @@ final readonly class Kernel
         }
 
         $this->output->line('Orbel ' . Application::VERSION);
-        $this->output->table(array_map(static fn(array $command): array => ['  ' . $command['name'], $command['description']], $commands));
+        $this->output->table(array_map(
+            static fn(array $command): array => ['  ' . $command['name'], $command['description']],
+            $commands,
+        ));
 
         return $unknown === null ? 0 : 1;
     }

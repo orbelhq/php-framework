@@ -64,7 +64,8 @@ final readonly class RouteTools implements Tools
 
         foreach (array_keys($route->pattern->parameters) as $parameter) {
             $value = $arguments[$parameter] ?? '';
-            $path = (string) preg_replace('/\{' . $parameter . '(:[a-z]+)?\}/', rawurlencode(is_scalar($value) ? (string) $value : ''), $path);
+            $segment = rawurlencode(is_scalar($value) ? (string) $value : '');
+            $path = (string) preg_replace('/\{' . $parameter . '(:[a-z]+)?\}/', $segment, $path);
             unset($arguments[$parameter]);
         }
 

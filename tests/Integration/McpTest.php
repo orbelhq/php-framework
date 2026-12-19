@@ -24,7 +24,10 @@ final class McpTest extends TestCase
         $app->routes(static function (Router $router): void {
             $router->version(1, static function (Router $router): void {
                 $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user')->mcp();
-                $router->post('/users', [UserController::class, 'store'])->summary('Create a user')->rules(['name' => 'required|string|max:80'])->mcp();
+                $router->post(
+                    '/users',
+                    [UserController::class, 'store'],
+                )->summary('Create a user')->rules(['name' => 'required|string|max:80'])->mcp();
                 $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
             });
         });
@@ -41,7 +44,11 @@ final class McpTest extends TestCase
                 'name' => 'get_v1_users_id',
                 'title' => 'Show a user',
                 'description' => 'Show a user',
-                'inputSchema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => ['id' => ['type' => 'integer']],
+                    'required' => ['id'],
+                ],
                 'annotations' => ['readOnlyHint' => true],
             ],
             [
@@ -71,7 +78,10 @@ final class McpTest extends TestCase
 
     public function testValidationErrorsAreToolErrors(): void
     {
-        $result = $this->rpc('tools/call', ['name' => 'post_v1_users', 'arguments' => ['name' => '']])->json()['result'];
+        $result = $this->rpc(
+            'tools/call',
+            ['name' => 'post_v1_users', 'arguments' => ['name' => '']],
+        )->json()['result'];
 
         self::assertIsArray($result);
         self::assertTrue($result['isError']);
@@ -119,7 +129,10 @@ final class McpTest extends TestCase
     {
         $app = new Application(new Container(), new Router(), new VersionPolicy());
 
-        self::assertSame(404, (new TestClient($app))->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->status());
+        self::assertSame(
+            404,
+            (new TestClient($app))->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->status(),
+        );
     }
 
     /**
@@ -127,7 +140,10 @@ final class McpTest extends TestCase
      */
     private function rpc(string $method, array $params = []): TestResponse
     {
-        $response = $this->client->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]);
+        $response = $this->client->post(
+            '/mcp',
+            ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params],
+        );
 
         self::assertSame(200, $response->status());
 

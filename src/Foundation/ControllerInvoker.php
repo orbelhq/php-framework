@@ -54,8 +54,12 @@ final readonly class ControllerInvoker
     /**
      * @return list<mixed>
      */
-    private function arguments(ReflectionFunctionAbstract $function, RouteMatch $match, ServerRequestInterface $request, Input $input): array
-    {
+    private function arguments(
+        ReflectionFunctionAbstract $function,
+        RouteMatch $match,
+        ServerRequestInterface $request,
+        Input $input,
+    ): array {
         $context = [Input::class => $input, ServerRequestInterface::class => $request, RouteMatch::class => $match];
 
         foreach ($request->getAttributes() as $name => $value) {

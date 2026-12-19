@@ -16,6 +16,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `orbel cache:clear` clears the cache of the application.
 - `WorkerRunner` reads `MAX_REQUESTS` itself: `public/index.php` is `(new WorkerRunner($app))->run()`.
 
+- Console: `Output::result()` prints the JSON or the text of a command, by `--json`; `Rule::optional()` gives the
+  rules of a partial update, shared by `resource()` and `make:resource --eject`.
+- Style: every line of `src` and `tests` stays within 120 columns (PER-CS 2.0), checked by CI.
+
 ### Removed
 
 - `Orbel\Http\JsonResource`: a resource extends `Orbel\Http\Resource`.

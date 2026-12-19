@@ -24,31 +24,62 @@ final class McpCommandTest extends TestCase
 
         self::assertCount(2, $responses);
         self::assertSame(
-            ['protocolVersion' => '2025-06-18', 'capabilities' => ['tools' => []], 'serverInfo' => ['name' => 'orbel', 'version' => Application::VERSION]],
+            [
+                'protocolVersion' => '2025-06-18',
+                'capabilities' => ['tools' => []],
+                'serverInfo' => ['name' => 'orbel', 'version' => Application::VERSION],
+            ],
             $responses[0]['result'],
         );
         self::assertSame(
-            ['tools' => [['name' => 'hello', 'description' => 'Say hello', 'inputSchema' => ['type' => 'object', 'properties' => []]]]],
+            [
+                'tools' => [
+                    [
+                        'name' => 'hello',
+                        'description' => 'Say hello',
+                        'inputSchema' => ['type' => 'object', 'properties' => []],
+                    ],
+                ],
+            ],
             $responses[1]['result'],
         );
     }
 
     public function testAnUnknownProtocolVersionGetsTheLatestOne(): void
     {
-        $responses = $this->exchange([['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '1999-01-01']]]);
+        $responses = $this->exchange(
+            [
+                [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'initialize',
+                    'params' => ['protocolVersion' => '1999-01-01'],
+                ],
+            ],
+        );
 
         self::assertSame(
-            ['protocolVersion' => '2025-11-25', 'capabilities' => ['tools' => []], 'serverInfo' => ['name' => 'orbel', 'version' => Application::VERSION]],
+            [
+                'protocolVersion' => '2025-11-25',
+                'capabilities' => ['tools' => []],
+                'serverInfo' => ['name' => 'orbel', 'version' => Application::VERSION],
+            ],
             $responses[0]['result'],
         );
     }
 
     public function testCallingAToolReturnsWhatTheCommandPrints(): void
     {
-        $responses = $this->exchange([['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'hello']]]);
+        $responses = $this->exchange(
+            [['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'hello']]],
+        );
 
         self::assertSame(
-            ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['content' => [['type' => 'text', 'text' => 'Hello from /project']], 'isError' => false]],
+            [
+                'jsonrpc' => '2.0',
+                'id' => 7,
+                'result' => ['content' => [['type' => 'text', 'text' => 'Hello from /project']], 'isError' => false],
+            ],
             $responses[0],
         );
     }
@@ -78,9 +109,13 @@ final class McpCommandTest extends TestCase
         fwrite($input, implode(PHP_EOL, array_map(Json::encode(...), $messages)) . PHP_EOL);
         rewind($input);
 
-        $exitCode = (new McpCommand(['hello' => new HelloCommand('/project')], $input))->run(Arguments::parse([]), new Output($output));
+        $command = new McpCommand(['hello' => new HelloCommand('/project')], $input);
+        $exitCode = $command->run(Arguments::parse([]), new Output($output));
         rewind($output);
-        $lines = array_filter(explode(PHP_EOL, (string) stream_get_contents($output)), static fn(string $line): bool => $line !== '');
+        $lines = array_filter(
+            explode(PHP_EOL, (string) stream_get_contents($output)),
+            static fn(string $line): bool => $line !== '',
+        );
 
         self::assertSame(0, $exitCode);
 

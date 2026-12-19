@@ -43,9 +43,10 @@ final readonly class MakeMigrationCommand implements Command
             mkdir($directory, 0o777, true);
         }
 
-        file_put_contents($this->basePath . '/' . $file, sprintf("-- %s: applied once by orbel migrate, in a transaction.\n", $name));
+        $sql = sprintf("-- %s: applied once by orbel migrate, in a transaction.\n", $name);
+        file_put_contents($this->basePath . '/' . $file, $sql);
         $next = 'Write its SQL, then run orbel migrate.';
-        $arguments->json() ? $output->json(['files' => [$file], 'next' => $next]) : $output->line('Created: ' . $file . PHP_EOL . $next);
+        $output->result($arguments, ['files' => [$file], 'next' => $next], 'Created: ' . $file . PHP_EOL . $next);
 
         return 0;
     }

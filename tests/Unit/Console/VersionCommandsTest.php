@@ -23,7 +23,10 @@ final class VersionCommandsTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-versions-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', recursive: true);
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => ['pong' => true]);");
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            "<?php \$router->get('/ping', static fn (): array => ['pong' => true]);",
+        );
     }
 
     protected function tearDown(): void
@@ -63,7 +66,10 @@ final class VersionCommandsTest extends TestCase
         self::assertSame('Thu, 01 Jul 2027 00:00:00 GMT', $v1->header('Sunset'));
         self::assertSame('', $client->get('/v2/ping')->header('Sunset'));
         self::assertNotSame('', $client->get('/v2/ping')->header('Deprecation'));
-        self::assertStringContainsString("1 => ['deprecation' => '", (string) file_get_contents($this->project . '/config/versions.php'));
+        self::assertStringContainsString(
+            "1 => ['deprecation' => '",
+            (string) file_get_contents($this->project . '/config/versions.php'),
+        );
     }
 
     public function testDeprecateRefusesAnUnknownVersionOrDate(): void

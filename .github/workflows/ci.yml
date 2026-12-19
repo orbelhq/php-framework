@@ -41,6 +41,11 @@ jobs:
       - name: Code style
         run: vendor/bin/php-cs-fixer check --diff --show-progress=none
 
+      - name: Line length
+        run: |
+          # PER-CS 2.0: lines stay within 120 columns.
+          ! grep -rnE '^.{121,}' --include='*.php' src tests
+
       - name: Static analysis
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 

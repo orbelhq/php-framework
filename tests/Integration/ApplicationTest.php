@@ -32,7 +32,11 @@ final class ApplicationTest extends TestCase
                 $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
             });
         });
-        $app->versions()->deprecate(1, new DateTimeImmutable('2027-01-01T00:00:00Z'), new DateTimeImmutable('2027-07-01T00:00:00Z'));
+        $app->versions()->deprecate(
+            1,
+            new DateTimeImmutable('2027-01-01T00:00:00Z'),
+            new DateTimeImmutable('2027-07-01T00:00:00Z'),
+        );
 
         $this->client = new TestClient($app);
     }
@@ -64,7 +68,10 @@ final class ApplicationTest extends TestCase
 
         self::assertSame(404, $response->status());
         self::assertSame('application/problem+json', $response->header('Content-Type'));
-        self::assertSame(['type' => 'about:blank', 'title' => 'Not Found', 'status' => 404, 'detail' => 'User 9 does not exist.'], $response->json());
+        self::assertSame(
+            ['type' => 'about:blank', 'title' => 'Not Found', 'status' => 404, 'detail' => 'User 9 does not exist.'],
+            $response->json(),
+        );
     }
 
     public function testItValidatesTheBodyAndReturns422(): void

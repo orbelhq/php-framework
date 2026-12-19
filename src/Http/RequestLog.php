@@ -15,8 +15,12 @@ final readonly class RequestLog
 {
     public function __construct(private string $file = 'php://stderr') {}
 
-    public function write(ServerRequestInterface $request, ResponseInterface $response, RequestId $id, float $milliseconds): void
-    {
+    public function write(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        RequestId $id,
+        float $milliseconds,
+    ): void {
         $line = sprintf(
             "%s %s %s %d %.1f ms %s\n",
             gmdate('H:i:s'),

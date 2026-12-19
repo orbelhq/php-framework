@@ -47,7 +47,8 @@ final readonly class AiInstallCommand implements Command
             }
         }
 
-        $arguments->json() ? $output->json(['files' => $files]) : $output->line(sprintf('Installed %d skill files in %s.', count($files), implode(' and ', self::TARGETS)));
+        $text = sprintf('Installed %d skill files in %s.', count($files), implode(' and ', self::TARGETS));
+        $output->result($arguments, ['files' => $files], $text);
 
         return 0;
     }
@@ -58,7 +59,8 @@ final readonly class AiInstallCommand implements Command
     private function skillFiles(string $source): array
     {
         $files = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS));
+        $directory = new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS);
+        $iterator = new RecursiveIteratorIterator($directory);
 
         /** @var SplFileInfo $file */
         foreach ($iterator as $file) {

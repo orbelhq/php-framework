@@ -53,7 +53,8 @@ final readonly class SeedCommand implements Command
             array_keys($counts),
             $counts,
         );
-        $output->line($lines === [] ? 'Nothing to seed: add a file to database/seeds.' : 'Seeded ' . implode(', ', $lines));
+        $empty = 'Nothing to seed: add a file to database/seeds.';
+        $output->line($lines === [] ? $empty : 'Seeded ' . implode(', ', $lines));
 
         return 0;
     }

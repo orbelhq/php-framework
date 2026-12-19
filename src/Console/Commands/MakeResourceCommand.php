@@ -10,6 +10,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Foundation\AppLoader;
+use Orbel\Validation\Rule;
 use RuntimeException;
 
 final readonly class MakeResourceCommand implements Command
@@ -34,7 +35,8 @@ final readonly class MakeResourceCommand implements Command
 
     public function description(): string
     {
-        return 'Create a domain: orbel make:resource Product name:string price:float (--eject: from $router->resource())';
+        return 'Create a domain: orbel make:resource Product name:string price:float '
+            . '(--eject: from $router->resource())';
     }
 
     public function run(Arguments $arguments, Output $output): int
@@ -42,7 +44,9 @@ final readonly class MakeResourceCommand implements Command
         $name = $arguments->first() ?? '';
 
         if (preg_match('/^[A-Z][A-Za-z0-9]*$/', $name) !== 1) {
-            throw new InvalidArgumentException('Give a model name in PascalCase: orbel make:resource Product name:string');
+            throw new InvalidArgumentException(
+                'Give a model name in PascalCase: orbel make:resource Product name:string',
+            );
         }
 
         $eject = $arguments->has('eject');
@@ -57,7 +61,9 @@ final readonly class MakeResourceCommand implements Command
         }
 
         $output->line('Created: ' . implode(', ', $files));
-        $output->line($eject ? 'Replace the $router->resource() line of the routes file with:' : 'Add the routes to a routes file, such as routes/v1.php:');
+        $output->line($eject
+            ? 'Replace the $router->resource() line of the routes file with:'
+            : 'Add the routes to a routes file, such as routes/v1.php:');
         $output->line();
         $output->line($routes);
 
@@ -77,7 +83,9 @@ final readonly class MakeResourceCommand implements Command
             [$field, $type] = array_pad(explode(':', $definition, 2), 2, 'string');
 
             if (preg_match('/^[a-z][a-z0-9_]*$/', $field) !== 1 || !isset(self::TYPES[$type])) {
-                throw new InvalidArgumentException(sprintf('Invalid field "%s": use name:string, name:int, name:float or name:bool.', $definition));
+                $message = 'Invalid field "%s": use name:string, name:int, name:float or name:bool.';
+
+                throw new InvalidArgumentException(sprintf($message, $definition));
             }
             $rules[$field] = 'required|' . self::TYPES[$type];
         }
@@ -95,12 +103,16 @@ final readonly class MakeResourceCommand implements Command
         $path = '/' . strtolower($name) . 's';
 
         foreach ((new AppLoader($this->basePath))->load()->router()->routes() as $route) {
-            if ($route->method === 'POST' && $route->handler instanceof Closure && str_ends_with($route->path(), $path)) {
+            $stores = $route->method === 'POST' && $route->handler instanceof Closure;
+
+            if ($stores && str_ends_with($route->path(), $path)) {
                 return $route->getRules();
             }
         }
 
-        throw new RuntimeException(sprintf("No \$router->resource('%s', ...) with a store action in the routes.", substr($path, 1)));
+        $message = "No \$router->resource('%s', ...) with a store action in the routes.";
+
+        throw new RuntimeException(sprintf($message, substr($path, 1)));
     }
 
     /**
@@ -152,7 +164,8 @@ final readonly class MakeResourceCommand implements Command
             $parts = explode('|', $rule);
             $type = self::phpType($parts);
             $required = in_array('required', $parts, true);
-            $properties[$required ? 0 : 1] .= sprintf($required ? "        public %s $%s,\n" : "        public ?%s $%s = null,\n", $type, $field);
+            $property = $required ? "        public %s $%s,\n" : "        public ?%s $%s = null,\n";
+            $properties[$required ? 0 : 1] .= sprintf($property, $type, $field);
             $resourceFields .= sprintf("            '%s' => \$this->%s,\n", $field, $field);
         }
 
@@ -189,7 +202,6 @@ final readonly class MakeResourceCommand implements Command
     {
         $path = '/' . strtolower($name) . 's';
         $controller = sprintf('[%sController::class, ', $name);
-        $optional = array_map(static fn(string $rule): string => implode('|', array_diff(explode('|', $rule), ['required'])), $rules);
 
         return implode("\n", [
             sprintf('use App\\%ss\\%sController;', $name, $name),
@@ -197,7 +209,12 @@ final readonly class MakeResourceCommand implements Command
             sprintf("\$router->get('%s', %s'index']);", $path, $controller),
             sprintf("\$router->get('%s/{id:int}', %s'show']);", $path, $controller),
             sprintf("\$router->post('%s', %s'store'])\n    ->rules(%s);", $path, $controller, self::export($rules)),
-            sprintf("\$router->patch('%s/{id:int}', %s'update'])\n    ->rules(%s);", $path, $controller, self::export($optional)),
+            sprintf(
+                "\$router->patch('%s/{id:int}', %s'update'])\n    ->rules(%s);",
+                $path,
+                $controller,
+                self::export(Rule::optional($rules)),
+            ),
             sprintf("\$router->delete('%s/{id:int}', %s'destroy']);", $path, $controller),
         ]);
     }
@@ -207,7 +224,12 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function export(array $rules): string
     {
-        $items = array_map(static fn(string $field, string $rule): string => var_export($field, true) . ' => ' . var_export($rule, true), array_keys($rules), $rules);
+        $item = static fn(string $field, string $rule): string => sprintf(
+            '%s => %s',
+            var_export($field, true),
+            var_export($rule, true),
+        );
+        $items = array_map($item, array_keys($rules), $rules);
 
         return '[' . implode(', ', $items) . ']';
     }

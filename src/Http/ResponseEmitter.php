@@ -14,7 +14,8 @@ final class ResponseEmitter
     public function emit(ResponseInterface $response): void
     {
         $status = $response->getStatusCode();
-        header(sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $response->getReasonPhrase()), true, $status);
+        $statusLine = sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $response->getReasonPhrase());
+        header($statusLine, true, $status);
 
         foreach ($response->getHeaders() as $name => $values) {
             foreach ($values as $value) {
