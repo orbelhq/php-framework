@@ -12,10 +12,8 @@ use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Http\ProblemDetails;
-use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
-use Orbel\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -110,31 +108,13 @@ final class Application implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         try {
-            return $this->dispatch($request);
+            $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
+            $middleware = array_map($dispatcher->resolve(...), $this->middleware);
+
+            return (new Pipeline($middleware, $dispatcher))->handle($this->versions->resolve($request));
         } catch (Throwable $error) {
             return ProblemDetails::fromThrowable($error, $this->debug);
         }
-    }
-
-    private function dispatch(ServerRequestInterface $request): ResponseInterface
-    {
-        $request = $this->versions->resolve($request);
-        $match = $this->router->match($request->getMethod(), $request->getUri()->getPath());
-        $request = $request->withAttribute(RouteMatch::class, $match);
-
-        $middleware = array_map($this->resolveMiddleware(...), [...$this->middleware, ...$match->route->getMiddleware()]);
-        $invoker = new ControllerInvoker($this->container, new Validator());
-        $pipeline = new Pipeline($middleware, new RouteHandler($invoker));
-
-        return $this->versions->decorate($pipeline->handle($request), $match->route->version());
-    }
-
-    /**
-     * @param class-string<MiddlewareInterface>|MiddlewareInterface $middleware
-     */
-    private function resolveMiddleware(string|MiddlewareInterface $middleware): MiddlewareInterface
-    {
-        return $middleware instanceof MiddlewareInterface ? $middleware : $this->container->make($middleware);
     }
 
     /**

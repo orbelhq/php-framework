@@ -112,6 +112,14 @@ final class ApplicationTest extends TestCase
         self::assertSame('yes', $this->client->get('/v1/ping')->header('X-Orbel-Test'));
     }
 
+    public function testGlobalMiddlewareAlsoSeeErrors(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->middleware(AddHeader::class);
+
+        self::assertSame('yes', (new TestClient($app))->get('/v1/missing')->header('X-Orbel-Test'));
+    }
+
     public function testItHidesInternalErrorsOutsideDebug(): void
     {
         $response = $this->client->get('/v1/boom');

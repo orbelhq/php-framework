@@ -11,6 +11,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Cache: `Cache` implements PSR-16 with one file per key in `storage/cache`, shared by every worker.
   A controller or a service asks for `Cache` (or `CacheInterface`); `remember($key, $ttl, $compute)`
   computes a value once. `orbel cache:clear` empties it.
+- CORS: the `Cors` middleware answers preflight requests and adds the CORS headers to every response,
+  errors included. `$app->middleware(Cors::class)` allows any origin; `new Cors(['https://app.example.com'])`
+  allows a list.
+
+### Changed
+
+- Global middleware run before the route is matched and receive the `404`, `405` and `422` responses.
+  Route middleware are unchanged.
 
 ## [0.2.1] - 2026-12-18
 
