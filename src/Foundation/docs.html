@@ -138,7 +138,7 @@ function typeOf(schema = {}) {
 }
 
 function constraints(schema = {}) {
-  const notes = [];
+  const notes = schema.description ? [schema.description] : [];
   if (schema.enum) notes.push('One of: ' + schema.enum.join(', '));
   if (schema.minimum !== undefined) notes.push('Minimum ' + schema.minimum);
   if (schema.maximum !== undefined) notes.push('Maximum ' + schema.maximum);
@@ -202,7 +202,7 @@ function renderDoc(method, path, operation) {
     doc.append(el('h3', 'Parameters'),
       fieldRows(parameters.map((p) => [p.name, p.schema, p.required, p.in])));
   }
-  const body = operation.requestBody?.content?.['application/json']?.schema;
+  const body = bodySchema(operation).schema;
   if (body) {
     const required = body.required ?? [];
     doc.append(el('h3', 'Body'), fieldRows(Object.entries(body.properties ?? {})
@@ -224,11 +224,19 @@ function renderDoc(method, path, operation) {
   doc.append(list);
 }
 
+function bodySchema(operation) {
+  const content = operation.requestBody?.content ?? {};
+  const form = content['multipart/form-data']?.schema;
+  return form ? { form: true, schema: form } : { form: false, schema: content['application/json']?.schema };
+}
+
 function curl(method, url, headers, body) {
   const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
   const parts = ['curl', '-X', method, quote(location.origin + url)];
   for (const [name, value] of Object.entries(headers)) parts.push('-H', quote(name + ': ' + value));
-  if (body) parts.push('-d', quote(body));
+  if (body instanceof FormData) {
+    for (const [name, value] of body) parts.push('-F', quote(name + '=' + (value instanceof File ? '@' + value.name : value)));
+  } else if (body) parts.push('-d', quote(body));
   return parts.join(' ');
 }
 
@@ -253,9 +261,22 @@ function renderConsole(method, path, operation) {
     inputs.push(field);
     form.append(label);
   }
-  const schema = operation.requestBody?.content?.['application/json']?.schema;
+  const { form: multipart, schema } = bodySchema(operation);
   let editor = null;
-  if (schema) {
+  const formFields = [];
+  if (schema && multipart) {
+    for (const [name, field] of Object.entries(schema.properties ?? {})) {
+      const label = el('label', undefined, 'field');
+      label.append(el('code', name));
+      const control = el('input');
+      control.name = name;
+      if (field.format === 'binary') control.type = 'file';
+      else control.value = sample(field, name);
+      label.append(control);
+      formFields.push(control);
+      form.append(label);
+    }
+  } else if (schema) {
     const example = Object.fromEntries(Object.entries(schema.properties ?? {}).map(([n, s]) => [n, sample(s, n)]));
     const label = el('label', undefined, 'field');
     label.append(el('code', 'Body'));
@@ -275,7 +296,12 @@ function renderConsole(method, path, operation) {
     const token = document.getElementById('token').value.trim();
     if (token) headers.Authorization = 'Bearer ' + token;
     if (editor) headers['Content-Type'] = 'application/json';
-    return { url: full + (String(query) ? '?' + query : ''), headers, body: editor?.value };
+    let body = editor?.value;
+    if (formFields.length) {
+      body = new FormData();
+      for (const control of formFields) body.append(control.name, control.files?.[0] ?? control.value);
+    }
+    return { url: full + (String(query) ? '?' + query : ''), headers, body };
   };
   const refresh = () => { target.textContent = request().url; };
   form.addEventListener('input', refresh);

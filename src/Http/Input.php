@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use Psr\Http\Message\UploadedFileInterface;
+
 /**
  * The validated input of a request: only the fields declared in the route rules.
  */
@@ -51,5 +53,15 @@ final readonly class Input
         $value = $this->values[$key] ?? null;
 
         return is_bool($value) ? $value : $default;
+    }
+
+    /**
+     * An uploaded file of a `multipart/form-data` request, validated with `file` or `image`.
+     */
+    public function file(string $key): ?UploadedFileInterface
+    {
+        $value = $this->values[$key] ?? null;
+
+        return $value instanceof UploadedFileInterface ? $value : null;
     }
 }

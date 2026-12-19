@@ -12,6 +12,7 @@ use Orbel\Routing\RouteMatch;
 use Orbel\Validation\Rule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
@@ -68,6 +69,16 @@ final readonly class RouteHandler implements RequestHandlerInterface
             return Rule::query($request->getQueryParams(), $rules);
         }
 
+        if (str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')) {
+            $form = $request->getParsedBody();
+
+            $sent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface
+                || $file->getError() !== UPLOAD_ERR_NO_FILE;
+            $files = array_filter($request->getUploadedFiles(), $sent);
+
+            return Rule::query([...is_array($form) ? $form : [], ...$files], $rules);
+        }
+
         $body = (string) $request->getBody();
 
         if (trim($body) === '') {
@@ -75,7 +86,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         }
 
         if (!str_contains($request->getHeaderLine('Content-Type'), 'json')) {
-            throw new HttpException(415, 'Send the request body as application/json.');
+            throw new HttpException(415, 'Send the body as application/json, or multipart/form-data with files.');
         }
 
         return Json::decode($body);

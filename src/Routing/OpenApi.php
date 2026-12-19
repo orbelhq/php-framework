@@ -28,6 +28,8 @@ final readonly class OpenApi
         'numeric' => 'number',
         'boolean' => 'boolean',
         'array' => 'array',
+        'file' => 'string',
+        'image' => 'string',
     ];
 
     private const PROBLEM = ['$ref' => '#/components/responses/Problem'];
@@ -101,7 +103,8 @@ final readonly class OpenApi
         }
 
         if ($hasBody) {
-            $content = ['application/json' => ['schema' => self::body($rules)]];
+            $files = preg_grep('/(^|\|)(file|image)(\||$)/', $rules) !== [];
+            $content = [$files ? 'multipart/form-data' : 'application/json' => ['schema' => self::body($rules)]];
             $operation['requestBody'] = ['required' => true, 'content' => $content];
         }
 
@@ -164,7 +167,10 @@ final readonly class OpenApi
      */
     private static function format(array $rules): array
     {
-        foreach (['email' => 'email', 'url' => 'uri', 'date' => 'date', 'uuid' => 'uuid'] as $rule => $format) {
+        $formats = ['email' => 'email', 'url' => 'uri', 'date' => 'date', 'uuid' => 'uuid'];
+        $formats += ['file' => 'binary', 'image' => 'binary'];
+
+        foreach ($formats as $rule => $format) {
             if (isset($rules[$rule])) {
                 return ['format' => $format];
             }
@@ -176,10 +182,14 @@ final readonly class OpenApi
     /**
      * @param array<string, string> $rules
      *
-     * @return array<string, int|float>
+     * @return array<string, int|float|string>
      */
     private static function bounds(?string $type, array $rules): array
     {
+        if (isset($rules['file']) || isset($rules['image'])) {
+            return isset($rules['max']) ? ['description' => sprintf('At most %s KB', $rules['max'])] : [];
+        }
+
         $keys = match ($type) {
             'string' => ['minLength', 'maxLength'],
             'array' => ['minItems', 'maxItems'],

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Validation;
 
 use DateTimeImmutable;
+use finfo;
 use InvalidArgumentException;
+use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * One parsed rule such as `max:80`. Each check returns an error message, or null when the value passes.
@@ -14,8 +16,10 @@ final readonly class Rule
 {
     private const NAMES = [
         'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'uuid',
-        'min', 'max', 'in', 'unique',
+        'min', 'max', 'in', 'unique', 'file', 'image',
     ];
+
+    private const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
@@ -80,8 +84,8 @@ final readonly class Rule
     }
 
     /**
-     * Turns the query string values of `integer`, `numeric` and `boolean` fields into their types, since a query
-     * string only holds text: `?user_id=3` gives `3`, `?active=true` gives `true`. Other values stay as they are.
+     * Turns the values of `integer`, `numeric` and `boolean` fields into their types, since a query string or a form
+     * only holds text: `?user_id=3` gives `3`, `?active=true` gives `true`. Other values stay as they are.
      *
      * @param array<mixed> $query
      * @param array<string, string> $rules
@@ -125,6 +129,8 @@ final readonly class Rule
             'boolean' => is_bool($value),
             'array' => is_array($value),
             'email', 'url', 'date', 'uuid' => is_string($value) && $this->hasFormat($value),
+            'file' => self::isFile($value),
+            'image' => self::isFile($value) && in_array(self::mimeType($value), self::IMAGES, true),
             'in' => in_array($value, $this->arguments, true),
             default => true,
         };
@@ -141,6 +147,8 @@ final readonly class Rule
             'url' => 'must be a valid http or https URL',
             'date' => 'must be a date such as 2026-12-31',
             'uuid' => 'must be a UUID',
+            'file' => 'must be an uploaded file',
+            'image' => 'must be a JPEG, PNG, GIF or WebP image',
             'in' => 'must be one of: ' . implode(', ', $this->arguments),
             default => 'must be a' . ($this->name === 'array' ? 'n ' : ' ') . $this->name,
         };
@@ -154,6 +162,22 @@ final readonly class Rule
             'date' => self::isDate($value),
             default => preg_match(self::UUID, $value) === 1,
         };
+    }
+
+    /**
+     * @phpstan-assert-if-true UploadedFileInterface $value
+     */
+    private static function isFile(mixed $value): bool
+    {
+        return $value instanceof UploadedFileInterface && $value->getError() === UPLOAD_ERR_OK;
+    }
+
+    /**
+     * The type read from the content, never the one the client sent.
+     */
+    private static function mimeType(UploadedFileInterface $file): string
+    {
+        return (string) (new finfo(FILEINFO_MIME_TYPE))->buffer((string) $file->getStream());
     }
 
     private static function isDate(string $value): bool
@@ -192,6 +216,7 @@ final readonly class Rule
             is_string($value) => mb_strlen($value),
             is_int($value), is_float($value) => $value,
             is_array($value) => count($value),
+            $value instanceof UploadedFileInterface => (int) ceil(($value->getSize() ?? 0) / 1024),
             default => null,
         };
     }
@@ -201,6 +226,7 @@ final readonly class Rule
         return match (true) {
             is_string($value) => 'characters',
             is_array($value) => 'items',
+            $value instanceof UploadedFileInterface => 'KB',
             default => '',
         };
     }
