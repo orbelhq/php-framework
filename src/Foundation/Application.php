@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
+use Nyholm\Psr7\Stream;
 use Orbel\Cache\Cache;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
@@ -139,6 +140,10 @@ final class Application implements RequestHandlerInterface
         $response = $this->dispatch($request->withAttribute(RequestId::class, $id))
             ->withHeader(RequestId::HEADER, $id->value)
             ->withHeader('X-Content-Type-Options', 'nosniff');
+
+        if ($request->getMethod() === 'HEAD') {
+            $response = $response->withBody(Stream::create(''));
+        }
         $this->log?->write($request, $response, $id, (hrtime(true) - $start) / 1e6);
 
         return $response;

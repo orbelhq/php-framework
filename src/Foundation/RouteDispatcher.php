@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Orbel\Container\Container;
+use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
@@ -40,6 +41,12 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
 
     private function dispatch(ServerRequestInterface $request): ResponseInterface
     {
+        $allowed = $request->getMethod() === 'OPTIONS' ? $this->router->allowed($request->getUri()->getPath()) : [];
+
+        if ($allowed !== []) {
+            return Json::noContent()->withHeader('Allow', implode(', ', $allowed));
+        }
+
         $match = $this->router->match($request->getMethod(), $request->getUri()->getPath());
         $request = $request->withAttribute(RouteMatch::class, $match);
 

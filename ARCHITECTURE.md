@@ -31,7 +31,10 @@ What a controller returns decides the response, in `RouteHandler`:
 | --- | --- |
 | A `ResponseInterface` | Sent as is |
 | `null` (a `void` action) | `204 No Content` |
-| Anything else (a `Resource`, an array, a scalar) | `201` for a `POST`, `200` otherwise, with `{"data": ...}` |
+| Anything else (a `Resource`, an array, a scalar) | `201` for a `POST` (with `Location` when it has an `id`), `200` otherwise, with `{"data": ...}` |
+
+`HEAD` runs the `GET` route and drops the body; `OPTIONS` answers `204` with `Allow`; a known path with
+another method answers `405` with `Allow`.
 
 ## Modules
 
