@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Orbel\Container\Container;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Routing\RouteMatch;
@@ -15,6 +16,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -35,8 +37,25 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         try {
             return $this->dispatch($request);
         } catch (Throwable $error) {
+            $this->report($error);
+
             return ProblemDetails::fromThrowable($error, $this->debug);
         }
+    }
+
+    /**
+     * Logs an unexpected error, the cause of a `500`, with the file and line it comes from.
+     */
+    public function report(Throwable $error): void
+    {
+        $logger = $this->container->has(LoggerInterface::class) ? $this->container->get(LoggerInterface::class) : null;
+
+        if ($error instanceof HttpException || !$logger instanceof LoggerInterface) {
+            return;
+        }
+
+        $at = $error->getFile() . ':' . $error->getLine();
+        $logger->error($error::class . ': ' . $error->getMessage(), ['at' => $at]);
     }
 
     private function dispatch(ServerRequestInterface $request): ResponseInterface

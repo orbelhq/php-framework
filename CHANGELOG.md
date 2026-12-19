@@ -8,6 +8,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- Log: `Orbel\Log\Logger`, a PSR-3 logger injected as `LoggerInterface`, writes one readable line per message to
+  the standard error (shown by `orbel serve` and `orbel logs`): `2026-12-19 21:00:01 INFO User 3 created`.
+  `LOG_LEVEL` sets the lowest level written (`debug` by default). Every unexpected error, the cause of a `500`,
+  is logged with its file and line, also in production; the development request log goes through it.
+
 - Data: `Repository::get($id)` returns the model or answers `404` with `User 7 does not exist.`, so a
   controller action fits on one line.
 - Routing: `{id}` and any `{..._id}` parameter is an integer without `:int`: `/users/{id}`.

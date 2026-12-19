@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Log;
+
+use Orbel\Container\Container;
+use Orbel\Foundation\Application;
+use Orbel\Log\Logger;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Testing\TestClient;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\InvalidArgumentException;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
+
+final class LoggerTest extends TestCase
+{
+    private string $file;
+
+    protected function setUp(): void
+    {
+        $this->file = sys_get_temp_dir() . '/orbel-logger-' . bin2hex(random_bytes(4));
+    }
+
+    protected function tearDown(): void
+    {
+        if (is_file($this->file)) {
+            unlink($this->file);
+        }
+    }
+
+    #[Test]
+    public function itWritesOneLinePerMessageWithItsContext(): void
+    {
+        $logger = new Logger('debug', $this->file);
+
+        $logger->info('User {id} created', ['id' => 3, 'email' => 'ada@example.com']);
+        $logger->warning('Disk almost full');
+
+        $lines = file($this->file, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($lines);
+        self::assertMatchesRegularExpression(
+            '#^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO User 3 created \{"email":"ada@example.com"\}$#',
+            $lines[0],
+        );
+        self::assertStringEndsWith(' WARNING Disk almost full', $lines[1]);
+    }
+
+    #[Test]
+    public function itLeavesOutMessagesBelowTheLevel(): void
+    {
+        $logger = new Logger('warning', $this->file);
+
+        $logger->info('Hidden');
+        $logger->error('Shown');
+
+        self::assertStringEndsWith(" ERROR Shown\n", (string) file_get_contents($this->file));
+    }
+
+    #[Test]
+    public function anUnknownLevelIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Logger('verbose');
+    }
+
+    #[Test]
+    public function anUnexpectedErrorIsLoggedButAnHttpErrorIsNot(): void
+    {
+        $container = new Container();
+        $container->instance(LoggerInterface::class, new Logger('debug', $this->file));
+        $app = new Application($container, new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->get('/boom', static fn(): never => throw new RuntimeException('Disk is full'));
+        });
+        $client = new TestClient($app);
+
+        self::assertSame(500, $client->get('/boom')->status());
+        self::assertSame(404, $client->get('/missing')->status());
+        $log = (string) file_get_contents($this->file);
+        self::assertStringContainsString(' ERROR RuntimeException: Disk is full {"at":"', $log);
+        self::assertSame(1, substr_count($log, "\n"));
+    }
+}
