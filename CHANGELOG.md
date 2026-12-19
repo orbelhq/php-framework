@@ -49,6 +49,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
   simple values (`name()`, `email()`, `word()`, `sentence()`, `number()`, `boolean()`, `date()`, `pick()`), the
   same on every run. `--json` for machines.
 
+- Http: every response carries `X-Request-Id`: the id sent by the client when it is a safe token (64 letters,
+  digits, `.`, `_` or `-` at most), a new random id otherwise. A controller receives it as a `RequestId`
+  argument, and `Cors` exposes the header.
+- Http: with `APP_DEBUG=true`, the server writes one line per request on `stderr`, such as
+  `19:40:01 GET /v1/users 200 3.1 ms 9f2c1ab3e4d5f607`, without the query string. `$app->log(new RequestLog($file))`
+  writes them elsewhere.
+
 ### Changed
 
 - Console: `orbel make:test` writes `$this->get('/v1/products')->assertOk()`.

@@ -12,6 +12,8 @@ use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Http\ProblemDetails;
+use Orbel\Http\RequestId;
+use Orbel\Http\RequestLog;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
@@ -31,6 +33,8 @@ final class Application implements RequestHandlerInterface
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
     private array $middleware = [];
+
+    private ?RequestLog $log = null;
 
     public function __construct(
         private readonly Container $container,
@@ -73,6 +77,10 @@ final class Application implements RequestHandlerInterface
         $app = new self($container, new Router(), $versions, $config->bool('app.debug'));
         $app->loadRoutes($basePath . '/routes');
 
+        if ($config->bool('app.debug') && PHP_SAPI !== 'cli') {
+            $app->log(new RequestLog());
+        }
+
         return $app;
     }
 
@@ -99,6 +107,14 @@ final class Application implements RequestHandlerInterface
         $this->middleware = [...$this->middleware, ...array_values($middleware)];
     }
 
+    /**
+     * Writes one line per request to the log, such as `php://stderr`.
+     */
+    public function log(RequestLog $log): void
+    {
+        $this->log = $log;
+    }
+
     public function container(): Container
     {
         return $this->container;
@@ -115,6 +131,17 @@ final class Application implements RequestHandlerInterface
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $start = hrtime(true);
+        $id = RequestId::from($request);
+        $response = $this->dispatch($request->withAttribute(RequestId::class, $id))
+            ->withHeader(RequestId::HEADER, $id->value);
+        $this->log?->write($request, $response, $id, (hrtime(true) - $start) / 1e6);
+
+        return $response;
+    }
+
+    private function dispatch(ServerRequestInterface $request): ResponseInterface
     {
         try {
             $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
