@@ -17,6 +17,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   headers of the MCP request (its middleware and validation included) and returns its response; an
   error status is a tool error. `GET` routes are marked read-only. `$router->resource(...)->mcp(['index', 'show'])`
   exposes some actions of a resource. `orbel routes --json` tells which routes are exposed.
+- Console: `orbel make:controller`, `make:middleware`, `make:command` and `make:test` create one class
+  at its place (`src/Orders/OrderController.php`, `src/Http/`, `src/Console/`, `tests/Feature/`), ready
+  for `orbel check`. A project lists its own commands in its `composer.json`, under
+  `extra.orbel.commands`, as packages do.
 
 ## [0.2.3] - 2026-12-19
 

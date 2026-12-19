@@ -53,7 +53,7 @@ others together.
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted in the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
-| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of `make:resource`; `McpCommand` is the development MCP server |
+| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands; `McpCommand` is the development MCP server |
 | `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |
 
 Other folders:
@@ -119,9 +119,9 @@ lives in its own module and is registered the same way.
 ### A command
 
 A command implements `Orbel\Console\Command` (`name()`, `description()`, `run()`). A core command is
-added to the list in `Kernel::default()` (`src/Console/Kernel.php`). A package adds its own without
-touching the core: it lists the classes in its `composer.json`, and the kernel builds each one with
-the project path.
+added to the list in `Kernel::default()` (`src/Console/Kernel.php`). A package, or the project itself
+(`orbel make:command`), adds its own without touching the core: it lists the classes in its
+`composer.json`, and the kernel builds each one with the project path.
 
 ```json
 {
