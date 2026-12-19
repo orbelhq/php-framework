@@ -48,6 +48,7 @@ others together.
 | `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
+| `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens; only their SHA-256 hash is stored, in the cache |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of `make:resource` |
 | `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |
@@ -84,9 +85,10 @@ rule has a JSON schema equivalent, add it to `OpenApi::field()` (`src/Routing/Op
 ### A controller argument
 
 `ControllerInvoker::argument()` fills each controller parameter in this order: a route parameter of
-the same name, `Input`, `ServerRequestInterface` or `RouteMatch`, a class from the container, then
-the default value. To inject a new per-request object, add it to the `$context` array of
-`ControllerInvoker::arguments()`.
+the same name, `Input`, `ServerRequestInterface`, `RouteMatch` or a request attribute named after its
+class, `Page`, a class from the container, then the default value. To inject a new per-request object,
+a middleware stores it as a request attribute named after its class, as `RequireSession` does with
+`Session`.
 
 ### An HTTP error
 

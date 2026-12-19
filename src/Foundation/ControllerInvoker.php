@@ -58,6 +58,12 @@ final readonly class ControllerInvoker
     {
         $context = [Input::class => $input, ServerRequestInterface::class => $request, RouteMatch::class => $match];
 
+        foreach ($request->getAttributes() as $name => $value) {
+            if (is_object($value) && is_a($value, (string) $name)) {
+                $context[$name] ??= $value;
+            }
+        }
+
         return array_map(
             fn(ReflectionParameter $parameter): mixed => $this->argument($parameter, $match->parameters, $context),
             $function->getParameters(),
@@ -66,7 +72,7 @@ final readonly class ControllerInvoker
 
     /**
      * @param array<string, int|string> $parameters
-     * @param array<class-string, object> $context
+     * @param array<object> $context objects keyed by class name
      */
     private function argument(ReflectionParameter $parameter, array $parameters, array $context): mixed
     {
