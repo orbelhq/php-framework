@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\{{plural}};
 
-use Orbel\Http\HttpException;
 use Orbel\Http\Input;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
@@ -25,10 +24,7 @@ final readonly class {{name}}Controller
 
     public function show(int $id): {{name}}Resource
     {
-        ${{variable}} = $this->{{variablePlural}}->find($id)
-            ?? throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
-
-        return {{name}}Resource::make(${{variable}});
+        return {{name}}Resource::make($this->{{variablePlural}}->get($id));
     }
 
     public function store(Input $input): ResponseInterface
@@ -38,18 +34,11 @@ final readonly class {{name}}Controller
 
     public function update(int $id, Input $input): {{name}}Resource
     {
-        ${{variable}} = $this->{{variablePlural}}->update($id, $input->all())
-            ?? throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
-
-        return {{name}}Resource::make(${{variable}});
+        return {{name}}Resource::make($this->{{variablePlural}}->update($id, $input->all()));
     }
 
-    public function destroy(int $id): null
+    public function destroy(int $id): void
     {
-        if (!$this->{{variablePlural}}->delete($id)) {
-            throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
-        }
-
-        return null;
+        $this->{{variablePlural}}->delete($id);
     }
 }

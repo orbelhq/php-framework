@@ -53,14 +53,12 @@ final readonly class UserController
 
     public function show(int $id): UserResource
     {
-        $user = $this->users->find($id) ?? throw new HttpException(404, "User $id does not exist.");
-
-        return new UserResource($user);
+        return UserResource::make($this->users->get($id));
     }
 
     public function store(Input $input): ResponseInterface
     {
-        return Json::created(new UserResource($this->users->create($input->all())));
+        return Json::created(UserResource::make($this->users->create($input->all())));
     }
 }
 ```
@@ -70,7 +68,7 @@ What Orbel does for you:
 - An invalid body gets a `422` response that lists every failing field.
 - `{id:int}` reaches the controller as an `int`, and `UserRepository` is injected automatically.
 - The result is wrapped in `{"data": ...}`.
-- A `404` or any other error is returned as an RFC 9457 problem details response.
+- `get()` answers `404` when the user does not exist; any error is returned as an RFC 9457 problem details response.
 
 ## Features
 
