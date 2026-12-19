@@ -169,6 +169,12 @@ final class Application implements RequestHandlerInterface
             return Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
         }
 
+        $docs = $this->debug ? (new ApiDocs($this))->handle($request) : null;
+
+        if ($docs !== null) {
+            return $docs;
+        }
+
         $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
 
         try {

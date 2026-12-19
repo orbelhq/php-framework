@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use Orbel\Config\Config;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Foundation\ApiDocs;
 use Orbel\Foundation\AppLoader;
-use Orbel\Routing\OpenApi;
 use RuntimeException;
 
 final readonly class OpenApiCommand implements Command
@@ -28,12 +27,8 @@ final readonly class OpenApiCommand implements Command
 
     public function run(Arguments $arguments, Output $output): int
     {
-        $app = $this->loader->load();
-        $container = $app->container();
-        $config = $container->has(Config::class) ? $container->make(Config::class) : new Config([]);
-        $openApi = new OpenApi($config->string('app.name', 'Orbel API'), $config->string('app.version', '1.0.0'));
         $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
-        $document = json_encode($openApi->document($app->router()->routes()), $flags);
+        $document = json_encode((new ApiDocs($this->loader->load()))->document(), $flags);
         $file = $arguments->options['output'] ?? null;
 
         if (!is_string($file)) {

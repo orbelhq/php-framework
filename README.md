@@ -86,7 +86,7 @@ What Orbel does for you:
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
 | Log | `LoggerInterface` injected anywhere: `$logger->info('User {id} created', ['id' => 3])`, one line per message on the standard error; every `500` is logged |
 | Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `STORAGE_DRIVER=database`; `orbel db:seed` fills them with the fake rows of `database/seeds/*.php` |
-| OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
+| OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors; in development, `/docs` lets you read and try every endpoint |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Health | `GET /health` answers `200` with `{"data": {"status": "ok"}}`, before the middleware, for load balancers and containers |
 | Request ID | `X-Request-Id` on every response (the client's when it is a safe token), `RequestId` in the controller; in debug, one log line per request on `stderr` |

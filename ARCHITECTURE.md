@@ -9,6 +9,7 @@ it. Read it before your first change. The rules a change must follow are in [CON
 public/index.php (project)
   └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request
       └─ Application::handle Foundation: catches every error and renders it as problem details
+          ├─ ApiDocs                  Foundation: `GET /docs` and `/openapi.json`, in development only
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
           └─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
               ├─ McpEndpoint          Foundation: `POST /mcp`, each tool call is a request to its route below
@@ -44,7 +45,7 @@ others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
+| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |

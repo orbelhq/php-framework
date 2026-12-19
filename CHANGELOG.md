@@ -18,6 +18,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Routing: query string values of `integer`, `numeric` and `boolean` fields get their types (`?user_id=3`).
 - Validation: `unique:users` refuses a value another row of the table already has (`The email field is already
   taken.`); the item being updated (`{id}`) keeps its own value. List filters leave it out.
+- Docs: in development (`APP_DEBUG=true`), `GET /docs` is a page to read and try every endpoint, with a Bearer
+  token field, and `GET /openapi.json` serves the OpenAPI document. Both answer 404 in production.
 
 ### Changed
 
