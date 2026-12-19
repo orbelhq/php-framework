@@ -45,6 +45,8 @@ final readonly class Kernel
             new Commands\AboutCommand($basePath),
             $check,
             $routes,
+            new Commands\VersionNewCommand($basePath),
+            new Commands\VersionDeprecateCommand($basePath),
             new Commands\MigrateCommand($basePath),
             new Commands\MigrateStatusCommand($basePath),
             new Commands\CacheClearCommand($basePath),

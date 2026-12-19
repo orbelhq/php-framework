@@ -30,6 +30,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   starts them; the three pass their options and arguments to `docker compose` (`orbel logs --follow api`).
 - Console: `orbel about` shows the versions of Orbel and PHP, the environment, debug, the database
   driver and the number of routes; `--json` for machines.
+- Versions: `orbel version:new` starts the next API version, `routes/v2.php`, as a copy of the last one.
+  `orbel version:deprecate 1 --sunset=2027-07-01` writes the deprecation in `config/versions.php`, which
+  the application reads: each v1 response then carries `Deprecation` and `Sunset`.
 
 ### Changed
 
