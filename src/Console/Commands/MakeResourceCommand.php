@@ -207,15 +207,15 @@ final readonly class MakeResourceCommand implements Command
             sprintf('use App\\%ss\\%sController;', $name, $name),
             '',
             sprintf("\$router->get('%s', %s'index']);", $path, $controller),
-            sprintf("\$router->get('%s/{id:int}', %s'show']);", $path, $controller),
+            sprintf("\$router->get('%s/{id}', %s'show']);", $path, $controller),
             sprintf("\$router->post('%s', %s'store'])\n    ->rules(%s);", $path, $controller, self::export($rules)),
             sprintf(
-                "\$router->patch('%s/{id:int}', %s'update'])\n    ->rules(%s);",
+                "\$router->patch('%s/{id}', %s'update'])\n    ->rules(%s);",
                 $path,
                 $controller,
                 self::export(Rule::optional($rules)),
             ),
-            sprintf("\$router->delete('%s/{id:int}', %s'destroy']);", $path, $controller),
+            sprintf("\$router->delete('%s/{id}', %s'destroy']);", $path, $controller),
         ]);
     }
 

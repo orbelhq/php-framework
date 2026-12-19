@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Http\HttpException;
+use Orbel\Http\Input;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 use ReflectionClass;
@@ -76,28 +77,29 @@ abstract class Repository
     }
 
     /**
-     * Stores a new row, such as validated input, and returns it as a model.
+     * Stores a new row, such as the validated input, and returns it as a model.
      *
-     * @param array<string, mixed> $values
+     * @param Input|array<string, mixed> $values
      *
      * @return T
      */
-    public function create(array $values): object
+    public function create(Input|array $values): object
     {
-        return $this->build($this->table->insert($values));
+        return $this->build($this->table->insert($values instanceof Input ? $values->all() : $values));
     }
 
     /**
      * Changes the given fields of a model and returns it.
      *
-     * @param array<string, mixed> $values
+     * @param Input|array<string, mixed> $values
      *
      * @return T
      *
      * @throws HttpException 404 when it does not exist
      */
-    public function update(int $id, array $values): object
+    public function update(int $id, Input|array $values): object
     {
+        $values = $values instanceof Input ? $values->all() : $values;
         $row = $this->table->update($id, $values) ?? throw $this->notFound($id);
 
         return $this->build($row);

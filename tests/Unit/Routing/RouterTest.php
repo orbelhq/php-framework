@@ -57,6 +57,14 @@ final class RouterTest extends TestCase
         self::assertNull((new PathPattern('/users/{id:int}'))->match('/users/abc'));
     }
 
+    public function testIdParametersAreIntegersByDefault(): void
+    {
+        self::assertSame(['user_id' => 7, 'id' => 3], (new PathPattern('/users/{user_id}/posts/{id}'))
+            ->match('/users/7/posts/3'));
+        self::assertNull((new PathPattern('/users/{id}'))->match('/users/abc'));
+        self::assertSame(['name' => 'ada'], (new PathPattern('/users/{name}'))->match('/users/ada'));
+    }
+
     public function testUnknownParameterTypesFailFast(): void
     {
         $this->expectException(InvalidArgumentException::class);

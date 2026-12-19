@@ -47,7 +47,7 @@ final class MakeResourceCommandTest extends TestCase
             $printed['routes'],
         );
         self::assertStringContainsString(
-            "\$router->patch('/lamps/{id:int}', [LampController::class, 'update'])\n"
+            "\$router->patch('/lamps/{id}', [LampController::class, 'update'])\n"
             . "    ->rules(['name' => 'string', 'price' => 'numeric']);",
             $printed['routes'],
         );

@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\{{plural}};
 
 use Orbel\Http\Input;
-use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
-use Psr\Http\Message\ResponseInterface;
 
 final readonly class {{name}}Controller
 {
@@ -27,14 +25,14 @@ final readonly class {{name}}Controller
         return {{name}}Resource::make($this->{{variablePlural}}->get($id));
     }
 
-    public function store(Input $input): ResponseInterface
+    public function store(Input $input): {{name}}Resource
     {
-        return Json::created({{name}}Resource::make($this->{{variablePlural}}->create($input->all())));
+        return {{name}}Resource::make($this->{{variablePlural}}->create($input));
     }
 
     public function update(int $id, Input $input): {{name}}Resource
     {
-        return {{name}}Resource::make($this->{{variablePlural}}->update($id, $input->all()));
+        return {{name}}Resource::make($this->{{variablePlural}}->update($id, $input));
     }
 
     public function destroy(int $id): void

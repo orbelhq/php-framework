@@ -29,9 +29,9 @@ What a controller returns decides the response, in `RouteHandler`:
 
 | Return value | Response |
 | --- | --- |
-| A `ResponseInterface` (for example `Json::created(...)`) | Sent as is |
-| `null` | `204 No Content` |
-| Anything else (a `Resource`, an array, a scalar) | `200` with `{"data": ...}` |
+| A `ResponseInterface` | Sent as is |
+| `null` (a `void` action) | `204 No Content` |
+| Anything else (a `Resource`, an array, a scalar) | `201` for a `POST`, `200` otherwise, with `{"data": ...}` |
 
 ## Modules
 
@@ -74,7 +74,7 @@ Each entry names the file to change and the test to add with it.
 
 ### A route parameter type
 
-Types such as `{id:int}` or `{slug:slug}` are regular expressions in `PathPattern::TYPES`
+`{id}` and `{..._id}` are integers by default. Types such as `{slug:slug}` are regular expressions in `PathPattern::TYPES`
 (`src/Routing/PathPattern.php`). Add the type there, then cover it in `tests/Unit/Routing/RouterTest.php`.
 A value reaches the controller as a string, except `int`: if a new type needs a conversion, add it to
 `PathPattern::match()`.
