@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-19
+
 ### Fixed
 
 - `make:resource` and `make:api` write routes like the skeleton's: a summary on each, the filters and `sort` on
@@ -289,7 +291,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/orbelhq/php-framework/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/orbelhq/php-framework/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/orbelhq/php-framework/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/orbelhq/php-framework/compare/v0.5.0...v0.5.1
