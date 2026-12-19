@@ -30,6 +30,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   and injects the `Session` into the controller; `Sessions::end()` logs out. Only a SHA-256 hash of
   the token is stored, in the cache, for `SESSION_LIFETIME` seconds (2 hours by default).
 - A controller receives any request attribute named after its class, as it receives a service.
+- Rate limiting: the `Throttle` middleware allows 60 requests per minute and per IP address by default
+  (`new Throttle($cache, 120, 60)` for another limit), answers `429` with `Retry-After` beyond it and
+  adds `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` to every response.
 
 ## [0.2.1] - 2026-12-18
 

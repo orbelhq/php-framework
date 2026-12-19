@@ -85,6 +85,7 @@ What Orbel does for you:
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller |
+| Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
 | Data | `Repository` and models stored in JSON files, for prototypes |
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
 | Errors | `application/problem+json` (RFC 9457) for every error |
@@ -95,7 +96,7 @@ What Orbel does for you:
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `orbel new`, `serve`, `up`, `check`, `routes`, `migrate`, `make:resource`, with `--json` output; packages can add their own commands |
 
-Planned next: rate limiting and SQL storage for resources,
+Planned next: SQL storage for resources,
 then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements

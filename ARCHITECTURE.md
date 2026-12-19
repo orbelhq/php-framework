@@ -49,6 +49,7 @@ others together.
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens; only their SHA-256 hash is stored, in the cache |
+| `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted in the cache |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of `make:resource` |
 | `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |
