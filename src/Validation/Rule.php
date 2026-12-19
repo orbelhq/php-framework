@@ -40,16 +40,32 @@ final readonly class Rule
 
     public function check(mixed $value): ?string
     {
+        if ($this->name === 'min' || $this->name === 'max') {
+            return $this->checkSize($value);
+        }
+
+        $passes = match ($this->name) {
+            'string' => is_string($value),
+            'integer' => is_int($value),
+            'numeric' => is_int($value) || is_float($value),
+            'boolean' => is_bool($value),
+            'array' => is_array($value),
+            'email' => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+            'in' => in_array($value, $this->arguments, true),
+            default => true,
+        };
+
+        return $passes ? null : $this->message();
+    }
+
+    private function message(): string
+    {
         return match ($this->name) {
-            'string' => is_string($value) ? null : 'must be a string',
-            'integer' => is_int($value) ? null : 'must be an integer',
-            'numeric' => is_int($value) || is_float($value) ? null : 'must be a number',
-            'boolean' => is_bool($value) ? null : 'must be a boolean',
-            'array' => is_array($value) ? null : 'must be an array',
-            'email' => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false ? null : 'must be a valid email address',
-            'in' => in_array($value, $this->arguments, true) ? null : 'must be one of: ' . implode(', ', $this->arguments),
-            'min', 'max' => $this->checkSize($value),
-            default => null,
+            'integer' => 'must be an integer',
+            'numeric' => 'must be a number',
+            'email' => 'must be a valid email address',
+            'in' => 'must be one of: ' . implode(', ', $this->arguments),
+            default => 'must be a' . ($this->name === 'array' ? 'n ' : ' ') . $this->name,
         };
     }
 

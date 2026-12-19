@@ -58,20 +58,26 @@ final class Hydrator
             return $value;
         }
 
-        $name = $type->getName();
-
         try {
-            return match (true) {
-                $name === 'int' && is_numeric($value) => (int) $value,
-                $name === 'float' && is_numeric($value) => (float) $value,
-                $name === 'bool' && is_scalar($value) => (bool) $value,
-                $name === 'array' && is_string($value) => json_decode($value, true, 512, JSON_THROW_ON_ERROR),
-                $name === DateTimeImmutable::class && is_string($value) => new DateTimeImmutable($value),
-                is_subclass_of($name, BackedEnum::class) && (is_int($value) || is_string($value)) => $name::from($value),
-                default => $value,
-            };
+            return self::cast($type->getName(), $value);
         } catch (Exception $error) {
             throw new DatabaseException(sprintf('Column "%s" cannot be converted: %s', $parameter->getName(), $error->getMessage()), previous: $error);
         }
+    }
+
+    /**
+     * @throws Exception when the value does not fit the type
+     */
+    private static function cast(string $name, mixed $value): mixed
+    {
+        return match (true) {
+            $name === 'int' && is_numeric($value) => (int) $value,
+            $name === 'float' && is_numeric($value) => (float) $value,
+            $name === 'bool' && is_scalar($value) => (bool) $value,
+            $name === 'array' && is_string($value) => json_decode($value, true, 512, JSON_THROW_ON_ERROR),
+            $name === DateTimeImmutable::class && is_string($value) => new DateTimeImmutable($value),
+            is_subclass_of($name, BackedEnum::class) && (is_int($value) || is_string($value)) => $name::from($value),
+            default => $value,
+        };
     }
 }

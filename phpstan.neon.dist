@@ -6,6 +6,19 @@ parameters:
     paths:
         - src
         - tests
+    excludePaths:
+        - tests/PHPStan/Data
     scanFiles:
         - stubs/frankenphp.php
     treatPhpDocTypesAsCertain: false
+
+rules:
+    - Orbel\Tests\PHPStan\FileSizeRule
+
+services:
+    -
+        class: Orbel\Tests\PHPStan\FunctionSizeRule
+        arguments:
+            directory: %currentWorkingDirectory%/src
+        tags:
+            - phpstan.rules.rule

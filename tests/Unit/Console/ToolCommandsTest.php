@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use InvalidArgumentException;
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Commands\CacheClearCommand;
+use Orbel\Console\Commands\CheckCommand;
+use Orbel\Console\Commands\NewCommand;
+use Orbel\Console\Commands\OpenApiCommand;
+use Orbel\Console\Output;
+use Orbel\Console\ProcessRunner;
+use Orbel\Foundation\AppLoader;
+use Orbel\Http\Json;
+use PHPUnit\Framework\TestCase;
+
+final class ToolCommandsTest extends TestCase
+{
+    private string $project;
+
+    protected function setUp(): void
+    {
+        $this->project = sys_get_temp_dir() . '/orbel-tools-' . bin2hex(random_bytes(4));
+        mkdir($this->project . '/vendor/bin', recursive: true);
+        mkdir($this->project . '/routes');
+        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');");
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->project));
+    }
+
+    public function testCheckRunsEachToolAndFailsWhenOneFails(): void
+    {
+        $this->tool('php-cs-fixer', 'echo styled');
+        $this->tool('phpstan', 'echo analysed');
+        $this->tool('phpunit', 'echo "1 test failed"; exit 1');
+        $check = new CheckCommand(new ProcessRunner($this->project));
+
+        [$exitCode, $printed] = $this->execute($check, ['--json']);
+        $steps = Json::decode($printed)['steps'] ?? null;
+
+        self::assertSame(1, $exitCode);
+        self::assertIsArray($steps);
+        self::assertSame(['passed' => false, 'exit_code' => 1, 'output' => '1 test failed'], array_diff_key((array) $steps[2], ['name' => 0]));
+        self::assertSame([1, "✓ style\n✓ analyse\n✗ tests\n1 test failed\n"], $this->execute($check, []));
+    }
+
+    public function testOpenApiPrintsOrWritesTheDocument(): void
+    {
+        $openApi = new OpenApiCommand(new AppLoader($this->project));
+        $document = Json::decode($this->execute($openApi, [])[1]);
+        $file = $this->project . '/openapi.json';
+
+        self::assertSame('3.1.0', $document['openapi'] ?? null);
+        self::assertSame([0, '{"written":"' . $file . '"}' . "\n"], $this->execute($openApi, ['--output=' . $file, '--json']));
+        self::assertSame($document, Json::decode((string) file_get_contents($file)));
+    }
+
+    public function testCacheClearEmptiesTheCacheFolder(): void
+    {
+        mkdir($this->project . '/storage/cache', recursive: true);
+        file_put_contents($this->project . '/storage/cache/entry.cache', 'cached');
+
+        self::assertSame([0, "Cache cleared.\n"], $this->execute(new CacheClearCommand($this->project), []));
+        self::assertFileDoesNotExist($this->project . '/storage/cache/entry.cache');
+    }
+
+    public function testNewNeedsAValidFolderName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->execute(new NewCommand(new ProcessRunner($this->project)), ['../outside']);
+    }
+
+    private function tool(string $name, string $script): void
+    {
+        file_put_contents($this->project . '/vendor/bin/' . $name, "#!/bin/sh\n" . $script . "\n");
+        chmod($this->project . '/vendor/bin/' . $name, 0o755);
+    }
+
+    /**
+     * @param list<string> $argv
+     *
+     * @return array{int, string}
+     */
+    private function execute(Command $command, array $argv): array
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+        $exitCode = $command->run(Arguments::parse($argv), new Output($stream));
+        rewind($stream);
+
+        return [$exitCode, (string) stream_get_contents($stream)];
+    }
+}
