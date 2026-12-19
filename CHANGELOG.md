@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- AI: `orbel ai:install` copies the skills of `.ai/skills` to `.claude/skills` and `.agents/skills`,
+  the folders that AI coding agents read. Run it again after a skill changes: it replaces the copies.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
