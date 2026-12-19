@@ -11,7 +11,7 @@ use Orbel\Http\Paginated;
 use ReflectionClass;
 
 /**
- * Stores one model in its table (a JSON file, or SQL with `ORBEL_STORAGE=database`). A project repository only
+ * Stores one model in its table (a JSON file, or SQL with `STORAGE_DRIVER=database`). A project repository only
  * names its model:
  *
  * ```php
@@ -73,7 +73,7 @@ abstract class Repository
      */
     public function paginate(Page $page): Paginated
     {
-        return $this->table->page($page)->map($this->build(...));
+        return $this->table->paginate($page)->map($this->build(...));
     }
 
     /**

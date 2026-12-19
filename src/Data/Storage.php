@@ -9,7 +9,7 @@ use Orbel\Database\Database;
 
 /**
  * Where resources and repositories keep their rows. By default each table is a JSON file in `data/`:
- * `users` is `data/users.json`. With `ORBEL_STORAGE=database`, it is the SQL table `users`.
+ * `users` is `data/users.json`. With `STORAGE_DRIVER=database`, it is the SQL table `users`.
  */
 final readonly class Storage
 {

@@ -6,7 +6,7 @@ namespace Orbel\Tests\Unit\Cache;
 
 use DateInterval;
 use Orbel\Cache\Cache;
-use Orbel\Cache\InvalidKey;
+use Orbel\Cache\InvalidKeyException;
 use Orbel\Foundation\Application;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
@@ -81,7 +81,7 @@ final class CacheTest extends TestCase
 
     public function testRejectsReservedCharacters(): void
     {
-        $this->expectException(InvalidKey::class);
+        $this->expectException(InvalidKeyException::class);
 
         $this->cache->get('users:1');
     }

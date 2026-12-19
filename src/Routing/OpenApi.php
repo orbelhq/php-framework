@@ -41,7 +41,7 @@ final readonly class OpenApi
         $paths = [];
 
         foreach ($routes as $route) {
-            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->path());
+            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->getPath());
             $paths[$path][strtolower($route->method)] = $this->operation($route);
         }
 

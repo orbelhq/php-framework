@@ -15,6 +15,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Data: `create()` and `update()` of a repository take the validated `Input` as is: `create($input)`.
 - HTTP: `OPTIONS` on a route answers `204` with `Allow`; `HEAD` answers like `GET` without a body; a `201`
   carries the `Location` of the new item when it has an `id`; `Allow` lists `HEAD` and `OPTIONS` too.
+- Names follow one rule each: environment variables are prefixed by their topic (`STORAGE_DRIVER` and
+  `STORAGE_PATH`, like `APP_*`, `DB_*` and `SESSION_*`); a command class is named after its command
+  (`DbSeedCommand` for `db:seed`); an exception ends in `Exception` (`Orbel\Cache\InvalidKeyException`); the
+  development MCP tools are named after their commands (`routes`, `openapi`, `check`); a table pages with
+  `paginate()`, like a repository; the read accessors of `Route` start with `get` (`getPath()`, `getVersion()`,
+  `getHandlerName()`, `getToolName()`), its fluent setters do not.
 
 ### Changed
 

@@ -7,7 +7,7 @@ namespace App\{{plural}};
 use Orbel\Data\Repository;
 
 /**
- * Stores {{lowerPlural}} in storage/data/{{lowerPlural}}.json, or in the SQL table {{lowerPlural}} with ORBEL_STORAGE=database.
+ * Stores {{lowerPlural}} in storage/data/{{lowerPlural}}.json, or in the SQL table {{lowerPlural}} with STORAGE_DRIVER=database.
  *
  * @extends Repository<{{name}}>
  */

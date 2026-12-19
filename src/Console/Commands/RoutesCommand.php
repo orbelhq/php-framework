@@ -60,9 +60,9 @@ final readonly class RoutesCommand implements Command
     {
         return [
             'method' => $route->method,
-            'path' => $route->path(),
-            'version' => $route->version(),
-            'handler' => $route->handlerName(),
+            'path' => $route->getPath(),
+            'version' => $route->getVersion(),
+            'handler' => $route->getHandlerName(),
             'summary' => $route->getSummary(),
             'rules' => $route->getRules(),
             'mcp' => $route->isMcp(),

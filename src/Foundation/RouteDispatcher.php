@@ -54,7 +54,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         $invoker = new ControllerInvoker($this->container, new Validator());
         $pipeline = new Pipeline($middleware, new RouteHandler($invoker));
 
-        return $this->versions->decorate($pipeline->handle($request), $match->route->version());
+        return $this->versions->decorate($pipeline->handle($request), $match->route->getVersion());
     }
 
     /**

@@ -158,7 +158,7 @@ final readonly class Cache implements CacheInterface
     private function file(string $key): string
     {
         if ($key === '' || strpbrk($key, '{}()/\@:') !== false) {
-            throw new InvalidKey(sprintf('Invalid cache key "%s".', $key));
+            throw new InvalidKeyException(sprintf('Invalid cache key "%s".', $key));
         }
 
         return sprintf('%s/%s.cache', $this->directory, hash('xxh128', $key));

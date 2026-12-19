@@ -20,7 +20,7 @@ final readonly class SqlTable implements Table
         return $this->db->find($this->name, $id);
     }
 
-    public function page(Page $page): Paginated
+    public function paginate(Page $page): Paginated
     {
         return $this->db->paginate(sprintf('SELECT * FROM %s ORDER BY id', $this->name), [], $page);
     }

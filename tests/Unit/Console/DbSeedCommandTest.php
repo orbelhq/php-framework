@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Arguments;
-use Orbel\Console\Commands\SeedCommand;
+use Orbel\Console\Commands\DbSeedCommand;
 use Orbel\Console\Output;
 use Orbel\Data\Fake;
 use Orbel\Http\Json;
 use PHPUnit\Framework\TestCase;
 
-final class SeedCommandTest extends TestCase
+final class DbSeedCommandTest extends TestCase
 {
     private string $project;
 
@@ -94,7 +94,7 @@ final class SeedCommandTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        self::assertSame(0, (new SeedCommand($this->project))->run(Arguments::parse($argv), new Output($stream)));
+        self::assertSame(0, (new DbSeedCommand($this->project))->run(Arguments::parse($argv), new Output($stream)));
         rewind($stream);
 
         return (string) stream_get_contents($stream);

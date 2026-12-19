@@ -14,7 +14,7 @@ use Orbel\Foundation\AppLoader;
 /**
  * `orbel db:seed`: runs the files of `database/seeds`, in name order, to fill the tables with fake rows.
  */
-final readonly class SeedCommand implements Command
+final readonly class DbSeedCommand implements Command
 {
     public function __construct(private string $basePath) {}
 

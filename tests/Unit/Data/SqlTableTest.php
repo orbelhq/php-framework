@@ -26,7 +26,7 @@ final class SqlTableTest extends TestCase
         self::assertSame(['id' => 1, 'name' => 'new'], $this->table->insert(['id' => 9, 'name' => 'new']));
         self::assertSame(['id' => 1, 'name' => 'sale'], $this->table->update(1, ['name' => 'sale']));
         self::assertSame(['id' => 1, 'name' => 'sale'], $this->table->update(1, []));
-        self::assertSame([['id' => 1, 'name' => 'sale']], $this->table->page(new Page(1, 20))->items);
+        self::assertSame([['id' => 1, 'name' => 'sale']], $this->table->paginate(new Page(1, 20))->items);
         self::assertTrue($this->table->delete(1));
         self::assertNull($this->table->find(1));
     }

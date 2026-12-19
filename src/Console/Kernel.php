@@ -51,14 +51,14 @@ final readonly class Kernel
             new Commands\VersionDeprecateCommand($basePath),
             new Commands\MigrateCommand($basePath),
             new Commands\MigrateStatusCommand($basePath),
-            new Commands\SeedCommand($basePath),
+            new Commands\DbSeedCommand($basePath),
             new Commands\CacheClearCommand($basePath),
             $openApi,
             new Commands\MakeResourceCommand($basePath),
             ...array_map(static fn(string $kind): Command => new Commands\MakeCommand($basePath, $kind), self::MAKE),
             new Commands\MakeMigrationCommand($basePath),
             new Commands\AiInstallCommand($basePath),
-            new Commands\McpCommand(['list-routes' => $routes, 'openapi' => $openApi, 'run-check' => $check]),
+            new Commands\McpCommand(['routes' => $routes, 'openapi' => $openApi, 'check' => $check]),
             ...self::packageCommands($basePath),
         ], $output);
     }
