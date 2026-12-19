@@ -22,6 +22,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   token field, and `GET /openapi.json` serves the OpenAPI document. Both answer 404 in production.
 - OpenAPI: a response that an action declares as a resource (`UserResource`, or `Paginated` with
   `@return Paginated<UserResource>`) is described with its fields and an example, rendered from a sample model.
+- Uploads: a `multipart/form-data` body is validated like JSON, with the `file` and `image` rules (`image` reads
+  the real type: JPEG, PNG, GIF or WebP) and `max:2048` in KB; `$input->file('photo')` returns it and
+  `Storage::upload($file, 'avatars')` stores it under `storage/uploads/avatars` with a random name. OpenAPI
+  describes the form with binary fields, and `/docs` sends files.
 
 ### Changed
 
