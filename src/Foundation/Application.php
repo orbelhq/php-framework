@@ -27,7 +27,7 @@ use Throwable;
  */
 final class Application implements RequestHandlerInterface
 {
-    public const VERSION = '0.2.3';
+    public const VERSION = '0.3.0';
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
     private array $middleware = [];
