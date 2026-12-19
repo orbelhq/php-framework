@@ -79,6 +79,10 @@
           {
             "context": "Duplication",
             "integration_id": 15368
+          },
+          {
+            "context": "Security",
+            "integration_id": 15368
           }
         ]
       }

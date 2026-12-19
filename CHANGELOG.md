@@ -6,6 +6,17 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `APP_DEBUG=true` is ignored when `APP_ENV=production`: a prototype put online by mistake with the dev
+  `.env` no longer shows exception messages and traces.
+- Every response carries `X-Content-Type-Options: nosniff`.
+- `Storage::table()` refuses a name that is not a plain identifier (such as `../users`), so a JSON table
+  can never be written outside `storage/data`.
+- Table and column names, and the client's `X-Request-Id`, are matched up to the end of the string: a
+  trailing new line is refused.
+- CI: a new `Security` job runs `composer audit` and the taint analysis of Psalm on `src/`.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

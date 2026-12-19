@@ -18,8 +18,15 @@ final readonly class Storage
      */
     public function __construct(private string $path, private ?Closure $database = null) {}
 
+    /**
+     * @throws ModelException when the name is not a plain identifier, such as `../users`
+     */
     public function table(string $name): Table
     {
+        if (preg_match(Database::IDENTIFIER, $name) !== 1) {
+            throw new ModelException(sprintf('"%s" is not a valid table name.', $name));
+        }
+
         if ($this->database !== null) {
             return new SqlTable(($this->database)(), $name);
         }
