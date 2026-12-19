@@ -75,10 +75,11 @@ final class Application implements RequestHandlerInterface
         $versions = new VersionPolicy();
         $versions->deprecateFromConfig($config->get('versions.deprecated'));
 
-        $app = new self($container, new Router(), $versions, $config->bool('app.debug'));
+        $debug = $config->bool('app.debug') && $env->get('APP_ENV', 'local') !== 'production';
+        $app = new self($container, new Router(), $versions, $debug);
         $app->loadRoutes($basePath . '/routes');
 
-        if ($config->bool('app.debug') && PHP_SAPI !== 'cli') {
+        if ($debug && PHP_SAPI !== 'cli') {
             $app->log(new RequestLog());
         }
 
@@ -136,7 +137,8 @@ final class Application implements RequestHandlerInterface
         $start = hrtime(true);
         $id = RequestId::from($request);
         $response = $this->dispatch($request->withAttribute(RequestId::class, $id))
-            ->withHeader(RequestId::HEADER, $id->value);
+            ->withHeader(RequestId::HEADER, $id->value)
+            ->withHeader('X-Content-Type-Options', 'nosniff');
         $this->log?->write($request, $response, $id, (hrtime(true) - $start) / 1e6);
 
         return $response;

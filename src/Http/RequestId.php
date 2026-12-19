@@ -14,7 +14,7 @@ final readonly class RequestId
 {
     public const HEADER = 'X-Request-Id';
 
-    private const SAFE = '/^[A-Za-z0-9._-]{1,64}$/';
+    private const SAFE = '/^[A-Za-z0-9._-]{1,64}\z/';
 
     public function __construct(public string $value) {}
 

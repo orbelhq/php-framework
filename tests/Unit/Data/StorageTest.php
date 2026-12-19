@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
+use Orbel\Data\ModelException;
 use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
 use Orbel\Foundation\Application;
@@ -35,6 +36,13 @@ final class StorageTest extends TestCase
         file_put_contents($this->project . '/.env', "ORBEL_STORAGE=database\nDB_DATABASE=:memory:\n");
 
         self::assertInstanceOf(SqlTable::class, $this->storage()->table('products'));
+    }
+
+    public function testATableNameOutsideTheDataFolderIsRefused(): void
+    {
+        $this->expectException(ModelException::class);
+
+        $this->storage()->table('../users');
     }
 
     private function storage(): Storage

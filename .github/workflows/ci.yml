@@ -110,6 +110,36 @@ jobs:
       - name: No duplicated code in src
         run: npx --yes jscpd@4.3.0 src --min-lines 10 --min-tokens 70 --threshold 1 --reporters console
 
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      - name: No known vulnerability in the dependencies
+        run: composer audit --no-interaction
+
+      - name: No tainted data reaches SQL, the shell, files or HTML (Psalm taint analysis)
+        env:
+          PSALM_VERSION: 6.0.0
+          PSALM_SHA256: ba24a93743e90c9f41099c87cd1e19817f6cc93dec98e5f7258ca16da554d231
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/psalm.phar" "https://github.com/vimeo/psalm/releases/download/$PSALM_VERSION/psalm.phar"
+          echo "$PSALM_SHA256  $RUNNER_TEMP/psalm.phar" | sha256sum --check
+          php "$RUNNER_TEMP/psalm.phar" -c psalm-taint.xml --taint-analysis --no-progress --no-cache
+
   single-commit:
     name: Single commit
     if: github.event_name == 'pull_request'

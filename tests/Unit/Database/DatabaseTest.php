@@ -85,6 +85,14 @@ final class DatabaseTest extends TestCase
     }
 
     #[Test]
+    public function anIdentifierWithATrailingNewLineIsRefused(): void
+    {
+        $this->expectException(DatabaseException::class);
+
+        $this->db->insert('products', ["name\n" => 'Lamp']);
+    }
+
+    #[Test]
     public function migrationsRunOnce(): void
     {
         $directory = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));

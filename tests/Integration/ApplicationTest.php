@@ -44,6 +44,7 @@ final class ApplicationTest extends TestCase
         self::assertSame(200, $response->status());
         self::assertSame(['data' => ['status' => 'ok']], $response->json());
         self::assertSame('no-store', $response->header('Cache-Control'));
+        self::assertSame('nosniff', $response->header('X-Content-Type-Options'));
         self::assertSame(200, $this->client->request('HEAD', '/health')->status());
         self::assertSame(404, $this->client->post('/health')->status());
     }

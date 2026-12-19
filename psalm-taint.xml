@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<psalm errorLevel="8" resolveFromConfigFile="false" findUnusedCode="false" findUnusedBaselineEntry="false">
+    <projectFiles>
+        <directory name="src"/>
+    </projectFiles>
+</psalm>
