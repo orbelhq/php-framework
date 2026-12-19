@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console\Commands;
+
+use InvalidArgumentException;
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+
+/**
+ * `orbel make:migration create_orders`: the next numbered SQL file of `database/migrations/`.
+ */
+final readonly class MakeMigrationCommand implements Command
+{
+    public function __construct(private string $basePath) {}
+
+    public function name(): string
+    {
+        return 'make:migration';
+    }
+
+    public function description(): string
+    {
+        return 'Create the next SQL file of database/migrations: orbel make:migration create_orders';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $name = $arguments->first() ?? '';
+
+        if (preg_match('/^[a-z][a-z0-9_]*$/', $name) !== 1) {
+            throw new InvalidArgumentException('Give a name in snake_case: orbel make:migration create_orders');
+        }
+
+        $directory = $this->basePath . '/database/migrations';
+        $files = glob($directory . '/*.sql');
+        $numbers = array_map(static fn(string $file): int => (int) basename($file), $files === false ? [] : $files);
+        $file = sprintf('database/migrations/%04d_%s.sql', max([0, ...$numbers]) + 1, $name);
+
+        if (!is_dir($directory)) {
+            mkdir($directory, 0o777, true);
+        }
+
+        file_put_contents($this->basePath . '/' . $file, sprintf("-- %s: applied once by orbel migrate, in a transaction.\n", $name));
+        $next = 'Write its SQL, then run orbel migrate.';
+        $arguments->json() ? $output->json(['files' => [$file], 'next' => $next]) : $output->line('Created: ' . $file . PHP_EOL . $next);
+
+        return 0;
+    }
+}
