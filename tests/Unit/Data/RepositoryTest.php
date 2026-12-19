@@ -8,6 +8,7 @@ use Orbel\Container\Container;
 use Orbel\Data\ModelException;
 use Orbel\Data\Storage;
 use Orbel\Http\Page;
+use Orbel\Tests\Unit\Database\Status;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +55,23 @@ final class RepositoryTest extends TestCase
         $this->expectExceptionMessage('needs the field "title"');
 
         (new PostRepository(new Storage($this->path)))->create(['published' => true]);
+    }
+
+    #[Test]
+    public function storedValuesAreConvertedToTheTypesOfTheModel(): void
+    {
+        $products = new ProductRepository(new Storage($this->path));
+        $product = $products->create([
+            'name' => 'Lamp',
+            'available' => true,
+            'status' => 'published',
+            'tags' => '["light"]',
+            'createdAt' => '2026-12-19',
+        ]);
+
+        self::assertSame(Status::Published, $product->status);
+        self::assertSame(['light'], $product->tags);
+        self::assertSame('2026-12-19', $product->createdAt->format('Y-m-d'));
     }
 
     #[Test]

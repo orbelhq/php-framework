@@ -31,7 +31,7 @@ What a controller returns decides the response, in `RouteHandler`:
 | --- | --- |
 | A `ResponseInterface` (for example `Json::created(...)`) | Sent as is |
 | `null` | `204 No Content` |
-| Anything else (a `Resource` or `JsonResource`, an array, a scalar) | `200` with `{"data": ...}` |
+| Anything else (a `Resource`, an array, a scalar) | `200` with `{"data": ...}` |
 
 ## Modules
 
@@ -42,11 +42,12 @@ others together.
 | Module | Main classes | Role |
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
-| `Http` | `Json`, `Resource`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
+| `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
-| `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
+| `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
-| `Data` | `Repository`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
+| `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
+| `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |

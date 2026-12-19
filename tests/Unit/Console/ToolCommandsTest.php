@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Commands\CacheClearCommand;
 use Orbel\Console\Commands\CheckCommand;
-use Orbel\Console\Commands\NewCommand;
 use Orbel\Console\Commands\OpenApiCommand;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
@@ -68,12 +66,6 @@ final class ToolCommandsTest extends TestCase
 
         self::assertSame([0, "Cache cleared.\n"], $this->execute(new CacheClearCommand($this->project), []));
         self::assertFileDoesNotExist($this->project . '/storage/cache/entry.cache');
-    }
-
-    public function testNewNeedsAValidFolderName(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->execute(new NewCommand(new ProcessRunner($this->project)), ['../outside']);
     }
 
     private function tool(string $name, string $script): void

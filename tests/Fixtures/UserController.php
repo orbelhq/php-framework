@@ -20,7 +20,7 @@ final readonly class UserController
      */
     public function index(Page $page): Paginated
     {
-        return $this->users->paginate($page);
+        return UserResource::collection($this->users->paginate($page));
     }
 
     public function show(int $id): UserResource
@@ -31,12 +31,12 @@ final readonly class UserController
             throw new HttpException(404, sprintf('User %d does not exist.', $id));
         }
 
-        return new UserResource($id, $user);
+        return UserResource::make($user);
     }
 
     public function store(Input $input): ResponseInterface
     {
-        return Json::created(new UserResource(3, $input->string('name')));
+        return Json::created(UserResource::make(new User(3, $input->string('name'))));
     }
 
     public function destroy(int $id): null

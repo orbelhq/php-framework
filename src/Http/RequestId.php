@@ -24,9 +24,4 @@ final readonly class RequestId
 
         return new self(preg_match(self::SAFE, $given) === 1 ? $given : bin2hex(random_bytes(8)));
     }
-
-    public function __toString(): string
-    {
-        return $this->value;
-    }
 }

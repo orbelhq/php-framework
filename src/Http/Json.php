@@ -64,7 +64,7 @@ final class Json
 
     private static function normalize(mixed $data): mixed
     {
-        if ($data instanceof JsonResource) {
+        if ($data instanceof Resource) {
             return $data->toArray();
         }
 

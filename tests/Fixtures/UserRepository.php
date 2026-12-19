@@ -12,18 +12,18 @@ final class UserRepository
     private const USERS = [1 => 'Ada', 2 => 'Grace'];
 
     /**
-     * @return Paginated<UserResource>
+     * @return Paginated<User>
      */
     public function paginate(Page $page): Paginated
     {
         $users = array_slice(self::USERS, $page->offset(), $page->size, true);
-        $items = array_map(static fn(int $id): UserResource => new UserResource($id, $users[$id]), array_keys($users));
+        $items = array_map(static fn(int $id): User => new User($id, $users[$id]), array_keys($users));
 
         return new Paginated($items, count(self::USERS), $page);
     }
 
-    public function find(int $id): ?string
+    public function find(int $id): ?User
     {
-        return self::USERS[$id] ?? null;
+        return isset(self::USERS[$id]) ? new User($id, self::USERS[$id]) : null;
     }
 }

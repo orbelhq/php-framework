@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Fixtures;
 
-use Orbel\Http\JsonResource;
+use Orbel\Http\Resource;
 
-final readonly class UserResource implements JsonResource
+/**
+ * @extends Resource<User>
+ */
+final class UserResource extends Resource
 {
-    public function __construct(private int $id, private string $name) {}
-
     public function toArray(): array
     {
         return ['id' => $this->id, 'name' => $this->name];

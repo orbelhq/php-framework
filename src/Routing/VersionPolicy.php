@@ -19,8 +19,6 @@ final class VersionPolicy
     /** @var array<int, array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}> */
     private array $deprecated = [];
 
-    public function __construct(private readonly ?int $defaultVersion = null) {}
-
     public function deprecate(int $version, DateTimeImmutable $deprecation, ?DateTimeImmutable $sunset = null): void
     {
         $this->deprecated[$version] = ['deprecation' => $deprecation, 'sunset' => $sunset];
@@ -54,13 +52,13 @@ final class VersionPolicy
         }
 
         $header = $request->getHeaderLine('Accept-Version');
-        $version = ctype_digit(ltrim($header, 'v')) && $header !== '' ? (int) ltrim($header, 'v') : $this->defaultVersion;
+        $version = ltrim($header, 'v');
 
-        if ($version === null) {
+        if ($version === '' || !ctype_digit($version)) {
             return $request;
         }
 
-        return $request->withUri($uri->withPath('/v' . $version . '/' . ltrim($uri->getPath(), '/')));
+        return $request->withUri($uri->withPath('/v' . (int) $version . '/' . ltrim($uri->getPath(), '/')));
     }
 
     public function decorate(ResponseInterface $response, ?int $version): ResponseInterface

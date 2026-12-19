@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Database\Database;
-use Orbel\Database\DatabaseException;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
@@ -14,15 +13,7 @@ use Orbel\Http\Paginated;
  */
 final readonly class SqlTable implements Table
 {
-    /**
-     * @throws DatabaseException when the name is not a valid table name
-     */
-    public function __construct(private Database $db, private string $name)
-    {
-        if (preg_match(Database::IDENTIFIER, $name) !== 1) {
-            throw new DatabaseException(sprintf('"%s" is not a valid table name.', $name));
-        }
-    }
+    public function __construct(private Database $db, private string $name) {}
 
     public function find(int $id): ?array
     {

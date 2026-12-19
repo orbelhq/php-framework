@@ -40,7 +40,6 @@ final readonly class Kernel
         $openApi = new Commands\OpenApiCommand(new AppLoader($basePath));
 
         return new self([
-            new Commands\NewCommand($runner),
             new Commands\ServeCommand($runner),
             new Commands\ComposeCommand($runner, 'up'),
             new Commands\ComposeCommand($runner, 'down'),

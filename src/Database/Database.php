@@ -6,6 +6,7 @@ namespace Orbel\Database;
 
 use Closure;
 use Orbel\Config\Env;
+use Orbel\Data\Hydrator;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 use PDO;

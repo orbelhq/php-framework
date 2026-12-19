@@ -17,7 +17,7 @@ final class ProductionTest extends TestCase
         $this->project = sys_get_temp_dir() . '/orbel-production-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/config', 0o777, true);
         mkdir($this->project . '/routes');
-        file_put_contents($this->project . '/config/app.php', "<?php\n\nreturn ['debug' => \$env->bool('APP_DEBUG')];\n");
+        file_put_contents($this->project . '/config/app.php', "<?php\n\nreturn ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n");
         file_put_contents($this->project . '/routes/v1.php', "<?php\n\n\$router->get('/boom', static fn(): never => throw new RuntimeException('secret'));\n");
     }
 

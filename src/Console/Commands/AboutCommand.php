@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
+use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
@@ -30,14 +31,16 @@ final readonly class AboutCommand implements Command
 
     public function run(Arguments $arguments, Output $output): int
     {
-        $env = Env::load($this->basePath . '/.env');
+        $app = (new AppLoader($this->basePath))->load();
+        $config = $app->container()->make(Config::class);
+        $env = $app->container()->make(Env::class);
         $about = [
             'orbel' => Application::VERSION,
             'php' => PHP_VERSION,
-            'environment' => $env->get('APP_ENV', 'production'),
-            'debug' => $env->bool('APP_DEBUG'),
+            'environment' => $config->string('app.env', 'production'),
+            'debug' => $config->bool('app.debug'),
             'database' => $env->get('DB_CONNECTION', 'sqlite'),
-            'routes' => count((new AppLoader($this->basePath))->load()->router()->routes()),
+            'routes' => count($app->router()->routes()),
         ];
 
         if ($arguments->json()) {
