@@ -3,6 +3,18 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 0.6 to 0.7
+
+Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.7` together. Only a custom storage table
+needs a change:
+
+- A class that implements `Orbel\Data\Table` adds `findMany(array $ids): array` (rows keyed by id) and takes
+  the query in `paginate(Page $page, array $query = [])`: equality filters on fields, and `sort` (`-id` for
+  descending). `JsonTable` and `SqlTable` already do.
+
+Everything else is new and optional: filters and `sort` on lists, the `url`, `date`, `uuid`, `unique`,
+`file` and `image` rules, `/docs`, response schemas in OpenAPI, file uploads and `orbel make:api`.
+
 ## From 0.5 to 0.6
 
 Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.6` together, then:
