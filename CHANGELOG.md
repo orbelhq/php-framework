@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Validation: `url` (http or https), `date` (`2026-12-31`) and `uuid` rules, described in OpenAPI with the
+  formats `uri`, `date` and `uuid`.
+
 ## [0.6.0] - 2026-12-19
 
 ### Added

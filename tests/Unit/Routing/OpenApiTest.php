@@ -17,7 +17,7 @@ final class OpenApiTest extends TestCase
             $router->get('/users', static fn(): array => [])->rules(['role' => 'nullable|in:admin,member']);
             $router->get('/users/{id:int}', static fn(): array => [])->summary('Show a user');
             $router->post('/users', static fn(): array => [])->rules(
-                ['email' => 'required|email', 'age' => 'integer|min:18'],
+                ['email' => 'required|email', 'age' => 'integer|min:18', 'site' => 'url'],
             );
         });
 
@@ -48,6 +48,7 @@ final class OpenApiTest extends TestCase
                         'properties' => [
                             'email' => ['type' => 'string', 'format' => 'email'],
                             'age' => ['type' => 'integer', 'minimum' => 18],
+                            'site' => ['type' => 'string', 'format' => 'uri'],
                         ],
                         'required' => ['email'],
                     ]]]],

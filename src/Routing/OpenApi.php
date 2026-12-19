@@ -21,6 +21,9 @@ final readonly class OpenApi
     private const TYPES = [
         'string' => 'string',
         'email' => 'string',
+        'url' => 'string',
+        'date' => 'string',
+        'uuid' => 'string',
         'integer' => 'integer',
         'numeric' => 'number',
         'boolean' => 'boolean',
@@ -148,10 +151,26 @@ final readonly class OpenApi
         }
 
         $schema = $type === null ? [] : ['type' => isset($rules['nullable']) ? [$type, 'null'] : $type];
-        $schema += isset($rules['email']) ? ['format' => 'email'] : [];
+        $schema += self::format($rules);
         $schema += isset($rules['in']) ? ['enum' => explode(',', $rules['in'])] : [];
 
         return ['required' => isset($rules['required']), 'schema' => $schema + self::bounds($type, $rules)];
+    }
+
+    /**
+     * @param array<string, string> $rules
+     *
+     * @return array{format?: string}
+     */
+    private static function format(array $rules): array
+    {
+        foreach (['email' => 'email', 'url' => 'uri', 'date' => 'date', 'uuid' => 'uuid'] as $rule => $format) {
+            if (isset($rules[$rule])) {
+                return ['format' => $format];
+            }
+        }
+
+        return [];
     }
 
     /**
