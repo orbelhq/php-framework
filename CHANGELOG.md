@@ -20,6 +20,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   taken.`); the item being updated (`{id}`) keeps its own value. List filters leave it out.
 - Docs: in development (`APP_DEBUG=true`), `GET /docs` is a page to read and try every endpoint, with a Bearer
   token field, and `GET /openapi.json` serves the OpenAPI document. Both answer 404 in production.
+- OpenAPI: a response that an action declares as a resource (`UserResource`, or `Paginated` with
+  `@return Paginated<UserResource>`) is described with its fields and an example, rendered from a sample model.
 
 ### Changed
 
