@@ -26,6 +26,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `orbel new` in the command line of a project: the global `orbel` command creates projects.
 - The unused default version of `VersionPolicy`, `RequestId::__toString()` and `Orbel\Validation\Size`.
 
+### Fixed
+
+- `orbel up` is described as starting the API and its services: there is no documentation service.
+
 ## [0.5.1] - 2026-12-19
 
 ### Security
