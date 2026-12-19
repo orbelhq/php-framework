@@ -200,7 +200,7 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * The `use` line of the controller and the five routes of a domain.
+     * The `use` line of the controller and the five routes of a domain, written like the skeleton's.
      *
      * @param array<string, string> $rules
      *
@@ -209,19 +209,22 @@ final readonly class MakeResourceCommand implements Command
     public static function routes(string $name, array $rules): array
     {
         $path = '/' . strtolower($name) . 's';
-        $controller = sprintf('[%sController::class, ', $name);
+        $one = strtolower($name);
+        $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
+            "\$router->%s('%s', [%sController::class, '%s'])\n    ->summary('%s')",
+            $method,
+            $uri,
+            $name,
+            $action,
+            $summary,
+        );
 
-        return [sprintf('use App\\%ss\\%sController;', $name, $name), implode("\n", [
-            sprintf("\$router->get('%s', %s'index']);", $path, $controller),
-            sprintf("\$router->get('%s/{id}', %s'show']);", $path, $controller),
-            sprintf("\$router->post('%s', %s'store'])\n    ->rules(%s);", $path, $controller, self::export($rules)),
-            sprintf(
-                "\$router->patch('%s/{id}', %s'update'])\n    ->rules(%s);",
-                $path,
-                $controller,
-                self::export(Rule::optional($rules)),
-            ),
-            sprintf("\$router->delete('%s/{id}', %s'destroy']);", $path, $controller),
+        return [sprintf('use App\\%ss\\%sController;', $name, $name), implode("\n\n", [
+            $route('get', $path, 'index', "List the {$one}s") . self::export(Rule::filters($rules)),
+            $route('get', $path . '/{id}', 'show', "Show a {$one}") . ';',
+            $route('post', $path, 'store', "Create a {$one}") . self::export($rules),
+            $route('patch', $path . '/{id}', 'update', "Change a {$one}") . self::export(Rule::optional($rules)),
+            $route('delete', $path . '/{id}', 'destroy', "Delete a {$one}") . ';',
         ])];
     }
 
@@ -230,13 +233,17 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function export(array $rules): string
     {
-        $item = static fn(string $field, string $rule): string => sprintf(
-            '%s => %s',
-            var_export($field, true),
-            var_export($rule, true),
-        );
-        $items = array_map($item, array_keys($rules), $rules);
+        if ($rules === []) {
+            return ';';
+        }
 
-        return '[' . implode(', ', $items) . ']';
+        $item = static fn(string $field, string $rule): string
+            => var_export($field, true) . ' => ' . var_export($rule, true);
+        $items = array_map($item, array_keys($rules), $rules);
+        $line = "\n    ->rules([" . implode(', ', $items) . ']);';
+
+        $lines = "\n    ->rules([\n        " . implode(",\n        ", $items) . ",\n    ]);";
+
+        return strlen($line) <= 120 ? $line : $lines;
     }
 }

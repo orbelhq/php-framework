@@ -30,6 +30,7 @@ final readonly class OpenApi
         'array' => 'array',
         'file' => 'string',
         'image' => 'string',
+        'in' => 'string',
     ];
 
     private const PROBLEM = ['$ref' => '#/components/responses/Problem'];
@@ -230,10 +231,9 @@ final readonly class OpenApi
      */
     private static function format(array $rules): array
     {
-        $formats = ['email' => 'email', 'url' => 'uri', 'date' => 'date', 'uuid' => 'uuid'];
-        $formats += ['file' => 'binary', 'image' => 'binary'];
+        $formats = ['email' => 'email', 'url' => 'uri', 'date' => 'date', 'uuid' => 'uuid', 'file' => 'binary'];
 
-        foreach ($formats as $rule => $format) {
+        foreach ($formats + ['image' => 'binary'] as $rule => $format) {
             if (isset($rules[$rule])) {
                 return ['format' => $format];
             }
@@ -278,7 +278,7 @@ final readonly class OpenApi
         $responses = match ($route->method) {
             'POST' => ['201' => ['description' => 'Created']],
             'DELETE' => ['204' => ['description' => 'No content']],
-            default => ['200' => ['description' => 'Success, in the `data` envelope']],
+            default => ['200' => ['description' => 'Success, in the data envelope']],
         };
         $schema = ResponseSchema::of($route->handler);
         $status = (string) array_key_first($responses);

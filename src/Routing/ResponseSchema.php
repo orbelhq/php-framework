@@ -121,6 +121,18 @@ final class ResponseSchema
     }
 
     /**
+     * A sample text: a person for `name`, an address for `email`, else the field name, such as `Title`.
+     */
+    private static function text(string $name, Fake $fake): string
+    {
+        return match (true) {
+            str_contains($name, 'email') => $fake->email(),
+            str_contains($name, 'name') => $fake->name(),
+            default => ucfirst(str_replace('_', ' ', $name)),
+        };
+    }
+
+    /**
      * @param class-string $model
      *
      * @return array<string, mixed>
@@ -139,7 +151,7 @@ final class ResponseSchema
                 'bool' => true,
                 'array' => '[]',
                 DateTimeImmutable::class => '2026-12-31T10:00:00+00:00',
-                'string' => str_contains($name, 'email') ? $fake->email() : $fake->name(),
+                'string' => self::text($name, $fake),
                 default => self::firstCase($type instanceof ReflectionNamedType ? $type->getName() : ''),
             };
         }

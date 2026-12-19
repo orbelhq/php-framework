@@ -43,15 +43,21 @@ final class MakeResourceCommandTest extends TestCase
         self::assertIsString($printed['routes'] ?? null);
         self::assertStringContainsString(
             "\$router->post('/lamps', [LampController::class, 'store'])\n"
+            . "    ->summary('Create a lamp')\n"
             . "    ->rules(['name' => 'required|string', 'price' => 'required|numeric']);",
             $printed['routes'],
         );
         self::assertStringContainsString(
             "\$router->patch('/lamps/{id}', [LampController::class, 'update'])\n"
+            . "    ->summary('Change a lamp')\n"
             . "    ->rules(['name' => 'string', 'price' => 'numeric']);",
             $printed['routes'],
         );
 
+        self::assertStringContainsString(
+            "    ->rules(['name' => 'string', 'price' => 'numeric', 'sort' => 'in:id,name,price,-id,-name,-price']);",
+            $printed['routes'],
+        );
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
     }
 
