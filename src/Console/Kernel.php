@@ -50,6 +50,7 @@ final readonly class Kernel
             new Commands\MakeCommand($basePath, 'middleware'),
             new Commands\MakeCommand($basePath, 'command'),
             new Commands\MakeCommand($basePath, 'test'),
+            new Commands\AiInstallCommand($basePath),
             new Commands\McpCommand(['list-routes' => $routes, 'openapi' => $openApi, 'run-check' => $check]),
             ...self::packageCommands($basePath),
         ], $output);
