@@ -10,14 +10,15 @@ use Orbel\Http\ResponseEmitter;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI.
+ * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A worker restarts
+ * after `MAX_REQUESTS` requests (0, the default, for never).
  */
 final readonly class WorkerRunner
 {
     public function __construct(
         private Application $app,
         private ResponseEmitter $emitter = new ResponseEmitter(),
-        private int $maxRequests = 0,
+        private ?int $maxRequests = null,
     ) {}
 
     public function run(): void
@@ -32,7 +33,9 @@ final readonly class WorkerRunner
             return;
         }
 
-        for ($served = 0; $this->maxRequests === 0 || $served < $this->maxRequests; ++$served) {
+        $max = $this->maxRequests ?? self::maxRequests();
+
+        for ($served = 0; $max === 0 || $served < $max; ++$served) {
             $keepRunning = frankenphp_handle_request($handle);
             gc_collect_cycles();
 
@@ -40,6 +43,13 @@ final readonly class WorkerRunner
                 return;
             }
         }
+    }
+
+    private static function maxRequests(): int
+    {
+        $value = $_SERVER['MAX_REQUESTS'] ?? 0;
+
+        return is_numeric($value) ? (int) $value : 0;
     }
 
     private function createRequest(): ServerRequestInterface

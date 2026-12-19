@@ -61,7 +61,7 @@ final class RequestIdTest extends TestCase
         $app = new Application(new Container(), new Router(), new VersionPolicy());
         $app->routes(static function (Router $router): void {
             $router->version(1, static function (Router $router): void {
-                $router->get('/ping', static fn(RequestId $id): ResponseInterface => Json::ok(['id' => (string) $id]));
+                $router->get('/ping', static fn(RequestId $id): ResponseInterface => Json::ok(['id' => $id->value]));
             });
         });
 

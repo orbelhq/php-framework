@@ -75,7 +75,7 @@ final class Application implements RequestHandlerInterface
         $versions = new VersionPolicy();
         $versions->deprecateFromConfig($config->get('versions.deprecated'));
 
-        $debug = $config->bool('app.debug') && $env->get('APP_ENV', 'local') !== 'production';
+        $debug = $config->bool('app.debug') && $config->string('app.env', 'production') !== 'production';
         $app = new self($container, new Router(), $versions, $debug);
         $app->loadRoutes($basePath . '/routes');
 

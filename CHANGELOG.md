@@ -6,6 +6,22 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Data: a repository builds its models with `Orbel\Data\Hydrator` (moved from `Orbel\Database`), like
+  `Database::select()`: integers, booleans, dates, backed enums and JSON arrays are converted, so a model reads
+  the same from a JSON file and from SQL. A missing or wrong field raises `ModelException`.
+- Debug: `APP_DEBUG` is ignored unless `app.env` (from `APP_ENV`) is other than `production`; `orbel about`
+  reads the same settings.
+- `orbel cache:clear` clears the cache of the application.
+- `WorkerRunner` reads `MAX_REQUESTS` itself: `public/index.php` is `(new WorkerRunner($app))->run()`.
+
+### Removed
+
+- `Orbel\Http\JsonResource`: a resource extends `Orbel\Http\Resource`.
+- `orbel new` in the command line of a project: the global `orbel` command creates projects.
+- The unused default version of `VersionPolicy`, `RequestId::__toString()` and `Orbel\Validation\Size`.
+
 ## [0.5.1] - 2026-12-19
 
 ### Security

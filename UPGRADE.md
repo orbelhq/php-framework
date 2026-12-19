@@ -3,6 +3,16 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 0.5 to 1.0
+
+- A resource that implements `Orbel\Http\JsonResource` extends `Orbel\Http\Resource` instead: drop its
+  constructor, read the fields as `$this->email`, and build it with `UserResource::make($user)`.
+- `Orbel\Database\Hydrator` is now `Orbel\Data\Hydrator`, and raises `ModelException`.
+- `config/app.php` must give `'env' => $env->get('APP_ENV', 'production')`, as the skeleton does: debug is
+  only allowed when it is not `production`.
+- `public/index.php` can drop its `MAX_REQUESTS` lines: `(new WorkerRunner($app))->run();`.
+- Create projects with the global `orbel new`, not with `./orbel new`.
+
 ## From 0.4 to 0.5
 
 Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.5` together. Nothing breaks; these changes

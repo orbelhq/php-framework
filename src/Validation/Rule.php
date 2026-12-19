@@ -72,7 +72,7 @@ final readonly class Rule
     private function checkSize(mixed $value): ?string
     {
         $limit = (float) ($this->arguments[0] ?? 0);
-        $size = Size::of($value);
+        $size = self::size($value);
 
         if ($size === null) {
             return null;
@@ -80,6 +80,28 @@ final readonly class Rule
 
         $passes = $this->name === 'min' ? $size >= $limit : $size <= $limit;
 
-        return $passes ? null : rtrim(sprintf('must be %s %s %s', $this->name === 'min' ? 'at least' : 'at most', $this->arguments[0] ?? '0', Size::unit($value)));
+        return $passes ? null : rtrim(sprintf('must be %s %s %s', $this->name === 'min' ? 'at least' : 'at most', $this->arguments[0] ?? '0', self::unit($value)));
+    }
+
+    /**
+     * The size compared by `min` and `max`: string length, number value or array count.
+     */
+    private static function size(mixed $value): int|float|null
+    {
+        return match (true) {
+            is_string($value) => mb_strlen($value),
+            is_int($value), is_float($value) => $value,
+            is_array($value) => count($value),
+            default => null,
+        };
+    }
+
+    private static function unit(mixed $value): string
+    {
+        return match (true) {
+            is_string($value) => 'characters',
+            is_array($value) => 'items',
+            default => '',
+        };
     }
 }

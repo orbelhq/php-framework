@@ -7,7 +7,6 @@ namespace Orbel\Data;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 use ReflectionClass;
-use TypeError;
 
 /**
  * Stores one model in its table (a JSON file, or SQL with `ORBEL_STORAGE=database`). A project repository only names its model:
@@ -89,33 +88,12 @@ abstract class Repository
     }
 
     /**
-     * Builds the model from a row: keys match the constructor parameters.
-     *
      * @param array<string, mixed> $row
      *
      * @return T
-     *
-     * @throws ModelException when a required field is missing or has the wrong type
      */
     private function build(array $row): object
     {
-        $class = new ReflectionClass($this->model);
-        $arguments = [];
-
-        foreach ($class->getConstructor()?->getParameters() ?? [] as $parameter) {
-            $name = $parameter->getName();
-
-            if (array_key_exists($name, $row)) {
-                $arguments[$name] = $row[$name];
-            } elseif (!$parameter->isDefaultValueAvailable()) {
-                throw ModelException::missing($this->model, $name);
-            }
-        }
-
-        try {
-            return $class->newInstanceArgs($arguments);
-        } catch (TypeError $error) {
-            throw ModelException::invalid($this->model, $error);
-        }
+        return Hydrator::hydrate($this->model, $row);
     }
 }

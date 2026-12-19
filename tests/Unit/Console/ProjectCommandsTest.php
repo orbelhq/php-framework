@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ProjectCommandsTest extends TestCase
 {
+    private const APP_CONFIG = "<?php\n\nreturn ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n";
+
     private string $project;
 
     private string $path = '';
@@ -37,6 +39,8 @@ final class ProjectCommandsTest extends TestCase
     public function testAboutShowsTheVersionsAndSettings(): void
     {
         file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
+        mkdir($this->project . '/config');
+        file_put_contents($this->project . '/config/app.php', self::APP_CONFIG);
         file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => []);");
 
         self::assertSame([

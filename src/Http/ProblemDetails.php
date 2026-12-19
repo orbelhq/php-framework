@@ -59,7 +59,7 @@ final class ProblemDetails
         return new Response($status, $headers, $body);
     }
 
-    public static function title(int $status): string
+    private static function title(int $status): string
     {
         return self::TITLES[$status] ?? 'Error';
     }

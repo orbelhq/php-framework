@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Database;
+namespace Orbel\Data;
 
 use BackedEnum;
 use DateTimeImmutable;
@@ -13,8 +13,9 @@ use ReflectionParameter;
 use TypeError;
 
 /**
- * Turns a row into an object: columns match the constructor parameters by name. Integers,
- * floats, booleans, dates (`DateTimeImmutable`), backed enums and JSON arrays are converted.
+ * Turns a row into a model: keys match the constructor parameters by name. Integers, floats,
+ * booleans, dates (`DateTimeImmutable`), backed enums and JSON arrays are converted, so a model
+ * reads the same from a JSON file and from SQL.
  */
 final class Hydrator
 {
@@ -26,7 +27,7 @@ final class Hydrator
      *
      * @return T
      *
-     * @throws DatabaseException when a column is missing or cannot be converted
+     * @throws ModelException when a field is missing or cannot be converted
      */
     public static function hydrate(string $class, array $row): object
     {
@@ -39,14 +40,14 @@ final class Hydrator
             if (array_key_exists($name, $row)) {
                 $arguments[$name] = self::convert($parameter, $row[$name]);
             } elseif (!$parameter->isDefaultValueAvailable()) {
-                throw new DatabaseException(sprintf('%s needs the column "%s".', $class, $name));
+                throw ModelException::missing($class, $name);
             }
         }
 
         try {
             return $reflection->newInstanceArgs($arguments);
         } catch (TypeError $error) {
-            throw new DatabaseException(sprintf('Cannot build %s: %s', $class, $error->getMessage()), previous: $error);
+            throw ModelException::invalid($class, $error);
         }
     }
 
@@ -61,7 +62,9 @@ final class Hydrator
         try {
             return self::cast($type->getName(), $value);
         } catch (Exception $error) {
-            throw new DatabaseException(sprintf('Column "%s" cannot be converted: %s', $parameter->getName(), $error->getMessage()), previous: $error);
+            $message = sprintf('The field "%s" cannot be converted: %s', $parameter->getName(), $error->getMessage());
+
+            throw new ModelException($message, 0, $error);
         }
     }
 

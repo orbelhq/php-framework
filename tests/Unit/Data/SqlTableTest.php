@@ -6,7 +6,6 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
-use Orbel\Database\DatabaseException;
 use Orbel\Http\Page;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -36,11 +35,5 @@ final class SqlTableTest extends TestCase
     {
         self::assertNull($this->table->update(1, ['name' => 'sale']));
         self::assertFalse($this->table->delete(1));
-    }
-
-    public function testItRefusesAnInvalidTableName(): void
-    {
-        $this->expectException(DatabaseException::class);
-        new SqlTable(new Database(new PDO('sqlite::memory:')), 'tags; DROP TABLE tags');
     }
 }

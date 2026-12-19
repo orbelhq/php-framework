@@ -29,7 +29,7 @@ use LogicException;
  *
  * @mixin T
  */
-abstract class Resource implements JsonResource
+abstract class Resource
 {
     /**
      * @param T $model
@@ -59,6 +59,13 @@ abstract class Resource implements JsonResource
 
         return array_map(static fn(object $model): static => new static($model), $models);
     }
+
+    /**
+     * The JSON fields of the resource. Keys are snake_case.
+     *
+     * @return array<string, mixed>
+     */
+    abstract public function toArray(): array;
 
     /**
      * Reads a property of the model: the only magic method of Orbel, read-only and without state.
