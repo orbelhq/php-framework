@@ -10,6 +10,7 @@ use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class MakeResourceCommandTest extends TestCase
 {
@@ -36,8 +37,33 @@ final class MakeResourceCommandTest extends TestCase
         );
         self::assertIsString($printed['routes'] ?? null);
         self::assertStringContainsString("\$router->post('/lamps', [LampController::class, 'store'])\n    ->rules(['name' => 'required|string', 'price' => 'required|numeric']);", $printed['routes']);
+        self::assertStringContainsString("\$router->patch('/lamps/{id:int}', [LampController::class, 'update'])\n    ->rules(['name' => 'string', 'price' => 'numeric']);", $printed['routes']);
 
-        self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 9.5], $this->runGeneratedCode());
+        self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
+    }
+
+    public function testEjectTurnsADeclaredResourceIntoCode(): void
+    {
+        mkdir($this->project . '/routes');
+        file_put_contents($this->project . '/routes/v1.php', <<<'PHP'
+            <?php
+            $router->resource('lamps', ['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);
+            PHP);
+
+        $printed = $this->make(['Lamp', '--eject', '--json']);
+
+        self::assertIsString($printed['routes'] ?? null);
+        self::assertStringContainsString("->rules(['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);", $printed['routes']);
+        self::assertStringContainsString("->rules(['name' => 'string|max:80', 'price' => 'numeric|min:0']);", $printed['routes']);
+        self::assertStringContainsString("public string \$name,\n        public ?float \$price = null,", (string) file_get_contents($this->project . '/src/Lamps/Lamp.php'));
+        self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
+    }
+
+    public function testEjectNeedsTheResourceInTheRoutes(): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        $this->make(['Lamp', '--eject']);
     }
 
     public function testItRejectsAnInvalidName(): void
@@ -63,7 +89,9 @@ final class MakeResourceCommandTest extends TestCase
             }
             $lamps = new App\Lamps\LampRepository(new Orbel\Data\Storage($argv[2] . '/storage'));
             $lamps->create(['name' => 'Arc', 'price' => 9.5]);
-            echo json_encode((new App\Lamps\LampController($lamps))->show(1)->toArray());
+            $controller = new App\Lamps\LampController($lamps);
+            $controller->update(1, new Orbel\Http\Input(['price' => 12.5]));
+            echo json_encode($controller->show(1)->toArray());
             PHP;
         file_put_contents($this->project . '/run.php', $script);
         $autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
