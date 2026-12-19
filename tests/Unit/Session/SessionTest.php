@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Session;
+
+use Orbel\Cache\Cache;
+use Orbel\Container\Container;
+use Orbel\Foundation\Application;
+use Orbel\Http\Json;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Session\RequireSession;
+use Orbel\Session\Session;
+use Orbel\Session\Sessions;
+use Orbel\Testing\TestClient;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\SimpleCache\CacheInterface;
+
+final class SessionTest extends TestCase
+{
+    private Cache $cache;
+
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->cache = new Cache(sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4)));
+        $container = new Container();
+        $container->instance(CacheInterface::class, $this->cache);
+        $app = new Application($container, new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->post('/sessions', static fn(Sessions $sessions): ResponseInterface => Json::created(['token' => $sessions->start(['user_id' => 7])->token]));
+            $router->get('/me', static fn(Session $session): array => ['user_id' => $session->get('user_id')])->middleware(RequireSession::class);
+            $router->delete('/sessions', static fn(Session $session, Sessions $sessions): null => $sessions->end($session))->middleware(RequireSession::class);
+        });
+        $this->client = new TestClient($app);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->cache->clear();
+    }
+
+    public function testATokenOpensTheSessionUntilItEnds(): void
+    {
+        $created = $this->client->post('/sessions')->json()['data'] ?? null;
+        self::assertIsArray($created);
+        $token = $created['token'] ?? null;
+        self::assertIsString($token);
+        $headers = ['Authorization' => 'Bearer ' . $token];
+
+        self::assertSame(['data' => ['user_id' => 7]], $this->client->get('/me', $headers)->json());
+        self::assertSame(204, $this->client->delete('/sessions', $headers)->status());
+        self::assertSame(401, $this->client->get('/me', $headers)->status());
+    }
+
+    public function testRequestsWithoutAValidTokenGet401(): void
+    {
+        $missing = $this->client->get('/me');
+        $invalid = $this->client->get('/me', ['Authorization' => 'Bearer nope']);
+
+        self::assertSame(401, $missing->status());
+        self::assertSame('Bearer', $missing->header('WWW-Authenticate'));
+        self::assertSame('The token is invalid or expired.', $invalid->json()['detail'] ?? null);
+    }
+
+    public function testOnlyAHashOfTheTokenIsStored(): void
+    {
+        $session = (new Sessions($this->cache))->start(['user_id' => 7]);
+
+        self::assertFalse($this->cache->has($session->token));
+        self::assertTrue($this->cache->has('session.' . hash('sha256', $session->token)));
+    }
+}

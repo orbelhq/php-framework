@@ -14,6 +14,7 @@ use Orbel\Database\Database;
 use Orbel\Http\ProblemDetails;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
+use Orbel\Session\Sessions;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -59,6 +60,8 @@ final class Application implements RequestHandlerInterface
         $container->instance(Storage::class, new Storage($storage));
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
+        $lifetime = $env->int('SESSION_LIFETIME', 7200);
+        $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime));
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
 
         $app = new self($container, new Router(), new VersionPolicy(), $config->bool('app.debug'));

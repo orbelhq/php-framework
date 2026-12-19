@@ -25,6 +25,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `orbel serve` serves the API with PHP alone, without Docker (`--host`, `--port`, default `127.0.0.1:8000`).
 - `orbel make:resource Product name:string price:float` creates the domain `src/Products/` (model,
   repository, resource, controller with `index`, `show`, `store`, `destroy`) and prints its routes.
+- Session: `Sessions::start($data)` returns a `Session` with an opaque token for
+  `Authorization: Bearer <token>`; the `RequireSession` middleware answers `401` without a valid token
+  and injects the `Session` into the controller; `Sessions::end()` logs out. Only a SHA-256 hash of
+  the token is stored, in the cache, for `SESSION_LIFETIME` seconds (2 hours by default).
+- A controller receives any request attribute named after its class, as it receives a service.
 
 ## [0.2.1] - 2026-12-18
 
