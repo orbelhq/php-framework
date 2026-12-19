@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Cache: `Cache` implements PSR-16 with one file per key in `storage/cache`, shared by every worker.
+  A controller or a service asks for `Cache` (or `CacheInterface`); `remember($key, $ttl, $compute)`
+  computes a value once. `orbel cache:clear` empties it.
+
 ## [0.2.1] - 2026-12-18
 
 ### Added

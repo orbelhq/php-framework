@@ -44,6 +44,7 @@ others together.
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
+| `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`) |
 | `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |

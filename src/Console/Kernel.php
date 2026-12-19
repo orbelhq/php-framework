@@ -39,6 +39,7 @@ final readonly class Kernel
             new Commands\CheckCommand($runner),
             new Commands\RoutesCommand(new AppLoader($basePath)),
             new Commands\MigrateCommand($basePath),
+            new Commands\CacheClearCommand($basePath),
             ...self::packageCommands($basePath),
         ], $output);
     }

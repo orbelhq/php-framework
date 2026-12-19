@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
+use Orbel\Cache\Cache;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
@@ -19,6 +20,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
 /**
@@ -54,7 +56,11 @@ final class Application implements RequestHandlerInterface
         $container = new Container();
         $container->instance(Env::class, $env);
         $container->instance(Config::class, $config);
-        $container->instance(Storage::class, new Storage($env->get('ORBEL_STORAGE_PATH', $basePath . '/storage')));
+        $storage = $env->get('ORBEL_STORAGE_PATH', $basePath . '/storage');
+        $cache = new Cache($storage . '/cache');
+        $container->instance(Storage::class, new Storage($storage));
+        $container->instance(Cache::class, $cache);
+        $container->instance(CacheInterface::class, $cache);
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
 
         $app = new self($container, new Router(), new VersionPolicy(), $config->bool('app.debug'));
