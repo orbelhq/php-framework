@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use Orbel\Testing\TestClient;
 use Tests\TestCase;
 
 final class {{plural}}Test extends TestCase
 {
     public function testTheListOf{{plural}}IsServed(): void
     {
-        $response = (new TestClient($this->app()))->get('/v1/{{route}}');
-
-        self::assertSame(200, $response->status());
+        $this->get('/v1/{{route}}')->assertOk();
     }
 }

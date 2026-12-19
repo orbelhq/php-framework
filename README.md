@@ -90,6 +90,7 @@ What Orbel does for you:
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
+| Tests | `Orbel\Testing\TestCase`: a fresh application and storage per test, `$this->get('/v1/users')->assertOk()`, `assertCreated()`, `assertJsonPath('data.email', ...)` |
 | CORS | `Cors` middleware: allowed origins, preflight requests, headers on errors too |
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |

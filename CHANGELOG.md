@@ -38,9 +38,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `@extends Resource<User>`; `$this->model` is the model itself). `UserResource::make($user)` wraps one
   model, `UserResource::collection($models)` a list or a page, which keeps its pagination.
   `JsonResource` keeps working.
+- Testing: `Orbel\Testing\TestCase`, the base class of project tests. Each test gets a fresh application with
+  an empty storage folder, and `$this->get()`, `post()`, `patch()` and `delete()` send requests to it. The
+  assertions of `TestResponse` chain: `assertStatus()`, `assertOk()`, `assertCreated()`, `assertNoContent()`,
+  `assertNotFound()`, `assertUnprocessable()`, `assertJson()`, `assertJsonPath('data.email', ...)` and
+  `assertHeader()`.
 
 ### Changed
 
+- Console: `orbel make:test` writes `$this->get('/v1/products')->assertOk()`.
 - Console: `ComposeCommand` replaces `UpCommand`.
 - Console: `orbel make:resource` writes resources that extend `Resource`, and controllers that use
   `make()` and `collection()`.
