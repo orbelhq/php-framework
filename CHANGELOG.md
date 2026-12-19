@@ -10,6 +10,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - Validation: `url` (http or https), `date` (`2026-12-31`) and `uuid` rules, described in OpenAPI with the
   formats `uri`, `date` and `uuid`.
+- Data: lists filter and sort. `Repository::paginate($page, $input)` keeps the rows whose fields equal the
+  query values and sorts by `sort` (`-id` for descending); `$router->resource()` lists accept every field as a
+  filter and `sort` on `id` or any field: `GET /v1/products?price=35&sort=-id`. A sort outside those answers 422.
+- Data: `Repository::first(['email' => $email])` and `Repository::findMany([1, 2])`, the models keyed by id in
+  one read, to include related models without one query per row.
+- Routing: query string values of `integer`, `numeric` and `boolean` fields get their types (`?user_id=3`).
+
+### Changed
+
+- Data: `Table` adds `findMany()`, and `paginate()` takes the query; a custom table implements both.
 
 ## [0.6.0] - 2026-12-19
 

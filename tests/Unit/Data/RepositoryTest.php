@@ -132,4 +132,24 @@ final class RepositoryTest extends TestCase
         self::assertEquals([new Post(3, 'Three')], $page->items);
         self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2], $page->meta());
     }
+
+    #[Test]
+    public function itFiltersSortsAndFindsSeveralModels(): void
+    {
+        $posts = new PostRepository(new Storage($this->path));
+        $posts->create(['title' => 'One', 'published' => true]);
+        $posts->create(['title' => 'Two']);
+        $posts->create(['title' => 'Three', 'published' => true]);
+
+        $published = $posts->paginate(new Page(), ['published' => true, 'sort' => '-title']);
+
+        self::assertEquals([new Post(3, 'Three', true), new Post(1, 'One', true)], $published->items);
+        self::assertSame(2, $published->total);
+        self::assertEquals(new Post(2, 'Two'), $posts->first(['title' => 'Two']));
+        self::assertNull($posts->first(['title' => 'Four']));
+        self::assertEquals(
+            [1 => new Post(1, 'One', true), 3 => new Post(3, 'Three', true)],
+            $posts->findMany([3, 1, 9, 1]),
+        );
+    }
 }

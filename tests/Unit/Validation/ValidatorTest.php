@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Validation;
 
 use InvalidArgumentException;
+use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -89,6 +90,26 @@ final class ValidatorTest extends TestCase
         $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid'];
 
         self::assertSame($data, (new Validator())->validate($data, $rules)->all());
+    }
+
+    public function testQueryStringsGetTheTypesOfTheirRules(): void
+    {
+        $query = ['id' => '3', 'price' => '9.5', 'active' => 'true', 'name' => '12', 'page' => '2'];
+        $rules = ['id' => 'integer', 'price' => 'numeric', 'active' => 'boolean', 'name' => 'string'];
+
+        self::assertSame(
+            ['id' => 3, 'price' => 9.5, 'active' => true, 'name' => '12', 'page' => '2'],
+            Rule::query($query, $rules),
+        );
+        self::assertSame(['id' => 'x'], Rule::query(['id' => 'x'], $rules));
+    }
+
+    public function testAListFiltersOnEachFieldAndSortsOnThemOrTheId(): void
+    {
+        self::assertSame(
+            ['name' => 'string|max:80', 'sort' => 'in:id,name,-id,-name'],
+            Rule::filters(['name' => 'required|string|max:80']),
+        );
     }
 
     public function testUnknownRulesFailFast(): void

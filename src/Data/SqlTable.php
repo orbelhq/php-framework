@@ -20,9 +20,38 @@ final readonly class SqlTable implements Table
         return $this->db->find($this->name, $id);
     }
 
-    public function paginate(Page $page): Paginated
+    public function findMany(array $ids): array
     {
-        return $this->db->paginate(sprintf('SELECT * FROM %s ORDER BY id', $this->name), [], $page);
+        if ($ids === []) {
+            return [];
+        }
+
+        $marks = implode(', ', array_fill(0, count($ids), '?'));
+        $rows = $this->db->select(sprintf('SELECT * FROM %s WHERE id IN (%s)', $this->name, $marks), $ids);
+
+        $keyed = [];
+
+        foreach ($rows as $row) {
+            $keyed[is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0] = $row;
+        }
+
+        return $keyed;
+    }
+
+    public function paginate(Page $page, array $query = []): Paginated
+    {
+        $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
+        unset($query['sort']);
+        $where = array_map(static fn(string $name): string => Database::identifier($name) . ' = ?', array_keys($query));
+        $sql = sprintf(
+            'SELECT * FROM %s%s ORDER BY %s%s',
+            $this->name,
+            $where === [] ? '' : ' WHERE ' . implode(' AND ', $where),
+            Database::identifier(ltrim($sort, '-')),
+            str_starts_with($sort, '-') ? ' DESC' : '',
+        );
+
+        return $this->db->paginate($sql, array_values($query), $page);
     }
 
     public function insert(array $values): array

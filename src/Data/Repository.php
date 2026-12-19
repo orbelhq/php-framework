@@ -67,13 +67,42 @@ abstract class Repository
     }
 
     /**
-     * Returns one page of models, ordered by id.
+     * Returns the first model with these values, or null: `first(['email' => $email])`.
+     *
+     * @param array<string, mixed> $where
+     *
+     * @return T|null
+     */
+    public function first(array $where): ?object
+    {
+        return $this->paginate(new Page(1, 1), $where)->items[0] ?? null;
+    }
+
+    /**
+     * Returns the models of these ids, keyed by id, in one read: `$users->findMany([1, 2])[1]`.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, T>
+     */
+    public function findMany(array $ids): array
+    {
+        return array_map($this->build(...), $this->table->findMany(array_values(array_unique($ids))));
+    }
+
+    /**
+     * Returns one page of models. The query, such as the validated input of the list, filters by equal values and
+     * sorts by `sort` (`-id` for descending): `paginate($page, ['user_id' => 3])`.
+     *
+     * @param Input|array<string, mixed> $query
      *
      * @return Paginated<T>
      */
-    public function paginate(Page $page): Paginated
+    public function paginate(Page $page, Input|array $query = []): Paginated
     {
-        return $this->table->paginate($page)->map($this->build(...));
+        $rows = $this->table->paginate($page, $query instanceof Input ? $query->all() : $query);
+
+        return $rows->map($this->build(...));
     }
 
     /**
