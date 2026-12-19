@@ -57,6 +57,22 @@ final readonly class OpenApi
     }
 
     /**
+     * The JSON schema of everything a route reads: its path parameters and the fields of its rules.
+     *
+     * @return array<string, mixed>
+     */
+    public static function inputSchema(Route $route): array
+    {
+        $schema = self::body($route->getRules());
+        $parameters = array_map(static fn(string $type): array => self::PARAMETERS[$type], $route->pattern->parameters);
+        $properties = $parameters + (array) $schema['properties'];
+        $required = [...array_keys($parameters), ...(array) ($schema['required'] ?? [])];
+
+        return ['type' => 'object', 'properties' => $properties === [] ? new stdClass() : $properties]
+            + ($required === [] ? [] : ['required' => $required]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function operation(Route $route): array

@@ -24,7 +24,7 @@ final class KernelTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertSame(
-            ['routes' => [['method' => 'GET', 'path' => '/v1/ping', 'version' => 1, 'handler' => 'Closure', 'summary' => 'Ping', 'rules' => []]]],
+            ['routes' => [['method' => 'GET', 'path' => '/v1/ping', 'version' => 1, 'handler' => 'Closure', 'summary' => 'Ping', 'rules' => [], 'mcp' => false]]],
             Json::decode($printed),
         );
         unlink($project . '/routes/v1.php');

@@ -82,13 +82,14 @@ final class Router
      * @param array<string, string> $rules field => "required|string|max:80"
      * @param list<string> $only a subset of index, show, store, update and destroy
      */
-    public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): void
+    public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): ResourceRoutes
     {
         $actions = new ResourceActions($name);
         $item = $name . '/{id:int}';
+        $routes = [];
 
         foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {
-            match ($action) {
+            $routes[$action] = match ($action) {
                 'index' => $this->get($name, $actions->index())->summary('List ' . $name),
                 'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name),
                 'store' => $this->post($name, $actions->store())->summary('Create in ' . $name)->rules($rules),
@@ -96,6 +97,8 @@ final class Router
                 'destroy' => $this->delete($item, $actions->destroy())->summary('Delete from ' . $name),
             };
         }
+
+        return new ResourceRoutes($routes);
     }
 
     /**

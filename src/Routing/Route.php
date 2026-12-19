@@ -24,6 +24,8 @@ final class Route
 
     private ?int $version = null;
 
+    private bool $mcp = false;
+
     /**
      * @param array{class-string, string}|Closure $handler
      */
@@ -65,6 +67,31 @@ final class Route
         $this->middleware = [...$this->middleware, ...array_values($middleware)];
 
         return $this;
+    }
+
+    /**
+     * Exposes the route as a tool of the MCP endpoint `/mcp`, through the same middleware and validation.
+     */
+    public function mcp(): self
+    {
+        $this->mcp = true;
+
+        return $this;
+    }
+
+    public function isMcp(): bool
+    {
+        return $this->mcp;
+    }
+
+    /**
+     * The MCP tool name: the method and the path, such as `get_v1_products_id` for `GET /v1/products/{id:int}`.
+     */
+    public function toolName(): string
+    {
+        $path = (string) preg_replace('/:[a-z]+\}/', '}', $this->path());
+
+        return strtolower($this->method) . '_' . trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($path)), '_');
     }
 
     public function inVersion(int $version): self
