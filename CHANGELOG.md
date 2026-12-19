@@ -6,6 +6,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
+The first stable version: from now on, a minor release never breaks your code, and 1.x gets bug fixes until
+2028-06-20 and security fixes until 2028-12-20. Nothing changes from 0.7 except what is listed below.
+
+### Changed
+
+- `1.x` is the default branch, `main` is `2.x-dev`; 0.x is no longer supported.
+
 ### Security
 
 - `Storage::upload()` drops an extension that a web server could run or a browser execute (`.php`, `.phtml`,
@@ -296,7 +305,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/orbelhq/php-framework/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/orbelhq/php-framework/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/orbelhq/php-framework/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/orbelhq/php-framework/compare/v0.5.1...v0.6.0

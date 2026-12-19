@@ -29,4 +29,4 @@ update it when a module or an extension point changes.
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
 - Code, comments and messages in English. Commits follow Conventional Commits.
 - A pull request holds exactly one commit: squash before pushing for review (the `Single commit` check enforces it).
-- Fixes and features go to the default branch `0.x`; breaking changes to `main` (see `RELEASES.md`).
+- Fixes and features go to the default branch `1.x`; breaking changes to `main` (see `RELEASES.md`).
