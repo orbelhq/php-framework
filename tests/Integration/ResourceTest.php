@@ -6,10 +6,12 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
+use Orbel\Database\Database;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use PDO;
 use PHPUnit\Framework\TestCase;
 
 final class ResourceTest extends TestCase
@@ -21,8 +23,13 @@ final class ResourceTest extends TestCase
     protected function setUp(): void
     {
         $this->path = sys_get_temp_dir() . '/orbel-resource-' . bin2hex(random_bytes(4));
+        $this->client = self::client(new Storage($this->path));
+    }
+
+    private static function client(Storage $storage): TestClient
+    {
         $container = new Container();
-        $container->instance(Storage::class, new Storage($this->path));
+        $container->instance(Storage::class, $storage);
         $app = new Application($container, new Router(), new VersionPolicy(), debug: false);
         $app->routes(static function (Router $router): void {
             $router->version(1, static function (Router $router): void {
@@ -30,7 +37,8 @@ final class ResourceTest extends TestCase
                 $router->resource('tags', ['name' => 'required|string'], only: ['index', 'show']);
             });
         });
-        $this->client = new TestClient($app);
+
+        return new TestClient($app);
     }
 
     protected function tearDown(): void
@@ -47,18 +55,32 @@ final class ResourceTest extends TestCase
 
     public function testOneLineServesACompleteApi(): void
     {
-        $created = $this->client->post('/v1/products', ['name' => 'Lamp', 'price' => 40]);
+        self::assertCompleteApi($this->client);
+    }
+
+    public function testTheSqlStorageServesTheSameApi(): void
+    {
+        $db = new Database(new PDO('sqlite::memory:'));
+        $db->execute('CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, price INTEGER NOT NULL)');
+
+        self::assertCompleteApi(self::client(new Storage($this->path, static fn(): Database => $db)));
+        self::assertFileDoesNotExist($this->path . '/data/products.json');
+    }
+
+    private static function assertCompleteApi(TestClient $client): void
+    {
+        $created = $client->post('/v1/products', ['name' => 'Lamp', 'price' => 40]);
 
         self::assertSame(201, $created->status());
         self::assertSame(['data' => ['id' => 1, 'name' => 'Lamp', 'price' => 40]], $created->json());
-        self::assertSame(['id' => 1, 'name' => 'Lamp', 'price' => 40], $this->client->get('/v1/products/1')->json()['data']);
+        self::assertSame(['id' => 1, 'name' => 'Lamp', 'price' => 40], $client->get('/v1/products/1')->json()['data']);
 
-        $updated = $this->client->patch('/v1/products/1', ['price' => 35]);
+        $updated = $client->patch('/v1/products/1', ['price' => 35]);
 
         self::assertSame(['id' => 1, 'name' => 'Lamp', 'price' => 35], $updated->json()['data']);
-        self::assertSame(['page' => 1, 'per_page' => 20, 'total' => 1, 'last_page' => 1], $this->client->get('/v1/products')->json()['meta']);
-        self::assertSame(204, $this->client->delete('/v1/products/1')->status());
-        self::assertSame(404, $this->client->get('/v1/products/1')->status());
+        self::assertSame(['page' => 1, 'per_page' => 20, 'total' => 1, 'last_page' => 1], $client->get('/v1/products')->json()['meta']);
+        self::assertSame(204, $client->delete('/v1/products/1')->status());
+        self::assertSame(404, $client->get('/v1/products/1')->status());
     }
 
     public function testCreationIsValidated(): void

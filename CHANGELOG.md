@@ -11,6 +11,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Database: `orbel migrate:status` lists the SQL files of `database/migrations`, applied (with the UTC
   date) or pending. `orbel make:migration create_orders` creates the next numbered file,
   `database/migrations/0002_create_orders.sql`. Both accept `--json`.
+- Data: `ORBEL_STORAGE=database` stores the rows of `$router->resource()` and of repositories in the SQL
+  tables of the database (`DB_*` settings) instead of JSON files. A migration creates each table, with an
+  integer `id` primary key. The code of the project does not change.
 
 ## [0.4.1] - 2026-12-19
 

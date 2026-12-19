@@ -57,7 +57,9 @@ final class Application implements RequestHandlerInterface
         $container->instance(Config::class, $config);
         $storage = $env->get('ORBEL_STORAGE_PATH', $basePath . '/storage');
         $cache = new Cache($storage . '/cache');
-        $container->instance(Storage::class, new Storage($storage));
+        $database = static fn(): Database => $container->make(Database::class);
+        $sql = $env->get('ORBEL_STORAGE', 'json') === 'database';
+        $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
         $lifetime = $env->int('SESSION_LIFETIME', 7200);
