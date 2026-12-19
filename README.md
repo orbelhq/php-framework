@@ -27,7 +27,7 @@ Create a project from the skeleton, [`orbel/php`](https://github.com/orbelhq/php
 ```bash
 composer create-project orbel/php my-api
 cd my-api
-./orbel up
+orbel up
 ```
 
 Your API answers on http://localhost:8000.
