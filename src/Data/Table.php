@@ -18,11 +18,23 @@ interface Table
     public function find(int $id): ?array;
 
     /**
-     * Returns one page of rows, ordered by id, with the total number of rows.
+     * Returns the rows of these ids, keyed by id; an unknown id is left out.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findMany(array $ids): array;
+
+    /**
+     * Returns one page of rows with the total number of matching rows. The query holds `column => value`
+     * filters and `sort`, a column, descending when it starts with `-`: `['role' => 'admin', 'sort' => '-id']`.
+     *
+     * @param array<string, mixed> $query
      *
      * @return Paginated<array<string, mixed>>
      */
-    public function paginate(Page $page): Paginated;
+    public function paginate(Page $page, array $query = []): Paginated;
 
     /**
      * Stores a new row and returns it with its id.

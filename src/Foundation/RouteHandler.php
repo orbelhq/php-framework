@@ -9,6 +9,7 @@ use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Resource;
 use Orbel\Routing\RouteMatch;
+use Orbel\Validation\Rule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -31,7 +32,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
             throw new LogicException('The request has no matched route.');
         }
 
-        $result = $this->invoker->invoke($match, $request, $this->input($request));
+        $result = $this->invoker->invoke($match, $request, $this->input($request, $match->route->getRules()));
 
         return match (true) {
             $result instanceof ResponseInterface => $result,
@@ -57,12 +58,14 @@ final readonly class RouteHandler implements RequestHandlerInterface
     }
 
     /**
+     * @param array<string, string> $rules
+     *
      * @return array<mixed>
      */
-    private function input(ServerRequestInterface $request): array
+    private function input(ServerRequestInterface $request, array $rules): array
     {
         if (!in_array($request->getMethod(), self::BODY_METHODS, true)) {
-            return $request->getQueryParams();
+            return Rule::query($request->getQueryParams(), $rules);
         }
 
         $body = (string) $request->getBody();

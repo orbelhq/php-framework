@@ -99,7 +99,7 @@ final readonly class Database
     {
         [$condition, $params] = self::where($where);
 
-        $sql = sprintf('SELECT * FROM %s%s LIMIT 1', self::name($table), $condition);
+        $sql = sprintf('SELECT * FROM %s%s LIMIT 1', self::identifier($table), $condition);
 
         return $this->select($sql, $params, $class)[0] ?? null;
     }
@@ -128,7 +128,12 @@ final readonly class Database
     {
         [$condition, $params] = self::where($where);
 
-        $sql = sprintf('SELECT * FROM %s%s ORDER BY %s', self::name($table), $condition, self::name($orderBy));
+        $sql = sprintf(
+            'SELECT * FROM %s%s ORDER BY %s',
+            self::identifier($table),
+            $condition,
+            self::identifier($orderBy),
+        );
 
         return $this->select($sql, $params, $class);
     }
@@ -140,9 +145,10 @@ final readonly class Database
      */
     public function insert(string $table, array $values): int
     {
-        $columns = array_map(self::name(...), array_keys($values));
+        $columns = array_map(self::identifier(...), array_keys($values));
         $placeholders = implode(', ', array_fill(0, count($values), '?'));
-        $sql = sprintf('INSERT INTO %s (%s) VALUES (%s)', self::name($table), implode(', ', $columns), $placeholders);
+        $table = self::identifier($table);
+        $sql = sprintf('INSERT INTO %s (%s) VALUES (%s)', $table, implode(', ', $columns), $placeholders);
         $this->run($sql, array_values($values));
 
         return (int) $this->pdo->lastInsertId();
@@ -155,16 +161,16 @@ final readonly class Database
      */
     public function update(string $table, int $id, array $values): int
     {
-        $assign = static fn(string $column): string => self::name($column) . ' = ?';
+        $assign = static fn(string $column): string => self::identifier($column) . ' = ?';
         $set = implode(', ', array_map($assign, array_keys($values)));
-        $sql = sprintf('UPDATE %s SET %s WHERE id = ?', self::name($table), $set);
+        $sql = sprintf('UPDATE %s SET %s WHERE id = ?', self::identifier($table), $set);
 
         return $this->run($sql, [...array_values($values), $id])->rowCount();
     }
 
     public function delete(string $table, int $id): bool
     {
-        return $this->run(sprintf('DELETE FROM %s WHERE id = ?', self::name($table)), [$id])->rowCount() > 0;
+        return $this->run(sprintf('DELETE FROM %s WHERE id = ?', self::identifier($table)), [$id])->rowCount() > 0;
     }
 
     /**
@@ -242,7 +248,8 @@ final readonly class Database
             return ['', []];
         }
 
-        $conditions = array_map(static fn(string $column): string => self::name($column) . ' = ?', array_keys($where));
+        $condition = static fn(string $name): string => self::identifier($name) . ' = ?';
+        $conditions = array_map($condition, array_keys($where));
 
         return [' WHERE ' . implode(' AND ', $conditions), array_values($where)];
     }
@@ -250,7 +257,7 @@ final readonly class Database
     /**
      * Table and column names cannot be bound as parameters, so only plain identifiers are accepted.
      */
-    private static function name(string $identifier): string
+    public static function identifier(string $identifier): string
     {
         if (preg_match(self::IDENTIFIER, $identifier) !== 1) {
             throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $identifier));

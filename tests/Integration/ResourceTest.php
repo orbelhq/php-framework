@@ -11,6 +11,7 @@ use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use Orbel\Testing\TestResponse;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -85,8 +86,24 @@ final class ResourceTest extends TestCase
             ['page' => 1, 'per_page' => 20, 'total' => 1, 'last_page' => 1],
             $client->get('/v1/products')->json()['meta'],
         );
+        $client->post('/v1/products', ['name' => 'Desk', 'price' => 90]);
+        $client->post('/v1/products', ['name' => 'Chair', 'price' => 35]);
+
+        self::assertSame([3, 1], self::column($client->get('/v1/products?price=35&sort=-id'), 'id'));
+        self::assertSame(['Chair', 'Desk', 'Lamp'], self::column($client->get('/v1/products?sort=name'), 'name'));
+        self::assertSame(422, $client->get('/v1/products?sort=secret')->status());
         self::assertSame(204, $client->delete('/v1/products/1')->status());
         self::assertSame(404, $client->get('/v1/products/1')->status());
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function column(TestResponse $response, string $name): array
+    {
+        $data = $response->json()['data'];
+
+        return is_array($data) ? array_column($data, $name) : [];
     }
 
     public function testCreationIsValidated(): void

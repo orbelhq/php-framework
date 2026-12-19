@@ -91,7 +91,9 @@ final class Router
 
         foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {
             $routes[$action] = match ($action) {
-                'index' => $this->get($name, $actions->index())->summary('List ' . $name),
+                'index' => $this->get($name, $actions->index())
+                    ->summary('List ' . $name)
+                    ->rules(Rule::filters($rules)),
                 'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name),
                 'store' => $this->post($name, $actions->store())->summary('Create in ' . $name)->rules($rules),
                 'update' => $this->patch($item, $actions->update())

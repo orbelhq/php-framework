@@ -22,7 +22,8 @@ final readonly class ResourceActions
 
     public function index(): Closure
     {
-        return fn(Storage $storage, Page $page): Paginated => $storage->table($this->table)->paginate($page);
+        return fn(Storage $storage, Page $page, Input $input): Paginated => $storage->table($this->table)
+            ->paginate($page, $input->all());
     }
 
     public function show(): Closure

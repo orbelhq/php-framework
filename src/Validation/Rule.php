@@ -58,6 +58,55 @@ final readonly class Rule
         return array_map($optional, $rules);
     }
 
+    /**
+     * The query rules of a list: each field is an optional filter, and `sort` takes `id` or any field, `-` first
+     * for descending.
+     *
+     * @param array<string, string> $rules field => "required|string|max:80"
+     *
+     * @return array<string, string>
+     */
+    public static function filters(array $rules): array
+    {
+        $columns = ['id', ...array_keys($rules)];
+        $sorts = [...$columns, ...array_map(static fn(string $column): string => '-' . $column, $columns)];
+
+        return [...self::optional($rules), 'sort' => 'in:' . implode(',', $sorts)];
+    }
+
+    /**
+     * Turns the query string values of `integer`, `numeric` and `boolean` fields into their types, since a query
+     * string only holds text: `?user_id=3` gives `3`, `?active=true` gives `true`. Other values stay as they are.
+     *
+     * @param array<mixed> $query
+     * @param array<string, string> $rules
+     *
+     * @return array<mixed>
+     */
+    public static function query(array $query, array $rules): array
+    {
+        foreach ($rules as $field => $rule) {
+            if (isset($query[$field]) && is_string($query[$field])) {
+                $query[$field] = self::cast($query[$field], explode('|', $rule));
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private static function cast(string $value, array $names): int|float|bool|string
+    {
+        return match (true) {
+            in_array('integer', $names, true) && preg_match('/^-?[0-9]+\z/', $value) === 1 => (int) $value,
+            in_array('numeric', $names, true) && is_numeric($value) => 0 + $value,
+            in_array('boolean', $names, true) && in_array($value, ['true', 'false'], true) => $value === 'true',
+            default => $value,
+        };
+    }
+
     public function check(mixed $value): ?string
     {
         if ($this->name === 'min' || $this->name === 'max') {

@@ -30,20 +30,51 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * Returns one page of rows, ordered by id, with the total number of rows.
+     * @param list<int> $ids
+     *
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    public function findMany(array $ids): array
+    {
+        $rows = array_intersect_key($this->read(), array_flip($ids));
+
+        foreach ($rows as $id => $row) {
+            $rows[$id] = ['id' => $id, ...$row];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Returns one page of rows with the total number of matching rows; see Table::paginate() for the query.
+     *
+     * @param array<string, mixed> $query
      *
      * @return Paginated<array<string, mixed>>
      *
      * @throws JsonException when the file is corrupted
      */
-    public function paginate(Page $page): Paginated
+    public function paginate(Page $page, array $query = []): Paginated
     {
-        $rows = $this->read();
-        ksort($rows);
-        $slice = array_slice($rows, $page->offset(), $page->size, true);
-        $items = array_map(static fn(int $id): array => ['id' => $id, ...$slice[$id]], array_keys($slice));
+        $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
+        unset($query['sort']);
+        $rows = [];
 
-        return new Paginated($items, count($rows), $page);
+        foreach ($this->read() as $id => $row) {
+            $row = ['id' => $id, ...$row];
+
+            if (self::matches($row, $query)) {
+                $rows[] = $row;
+            }
+        }
+
+        $column = ltrim($sort, '-');
+        usort($rows, static fn(array $a, array $b): int => ($a[$column] ?? null) <=> ($b[$column] ?? null));
+        $rows = str_starts_with($sort, '-') ? array_reverse($rows) : $rows;
+
+        return new Paginated(array_slice($rows, $page->offset(), $page->size), count($rows), $page);
     }
 
     /**
@@ -128,6 +159,21 @@ final readonly class JsonTable implements Table
         }
 
         return $rows;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $query
+     */
+    private static function matches(array $row, array $query): bool
+    {
+        foreach ($query as $column => $value) {
+            if (($row[$column] ?? null) !== $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
