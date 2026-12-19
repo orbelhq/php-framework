@@ -26,6 +26,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   the real type: JPEG, PNG, GIF or WebP) and `max:2048` in KB; `$input->file('photo')` returns it and
   `Storage::upload($file, 'avatars')` stores it under `storage/uploads/avatars` with a random name. OpenAPI
   describes the form with binary fields, and `/docs` sends files.
+- Design first: `orbel make:api openapi.json` turns each resource of an OpenAPI document (`POST /v1/products`
+  with a JSON body) into a domain under `src/` and its five routes in `routes/v1.php`, with the rules of the
+  body; an existing domain is left as it is. `OpenApi::rules()` reads the rules back from a schema.
 
 ### Changed
 
