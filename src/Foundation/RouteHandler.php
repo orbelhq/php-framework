@@ -13,7 +13,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * The last handler of the pipeline: reads the input, calls the controller and builds the JSON response.
+ * The last handler of the pipeline: reads the input, calls the controller and builds the JSON response: `201` for
+ * what a `POST` returns, `200` for any other method, `204` when the controller returns nothing.
  */
 final readonly class RouteHandler implements RequestHandlerInterface
 {
@@ -34,6 +35,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         return match (true) {
             $result instanceof ResponseInterface => $result,
             $result === null => Json::noContent(),
+            $request->getMethod() === 'POST' => Json::created($result),
             default => Json::ok($result),
         };
     }

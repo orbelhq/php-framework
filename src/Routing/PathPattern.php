@@ -7,7 +7,8 @@ namespace Orbel\Routing;
 use InvalidArgumentException;
 
 /**
- * A compiled route path such as `/users/{id:int}`.
+ * A compiled route path such as `/users/{id}`. A parameter named `id` or ending in `_id` is an integer;
+ * any other is a string unless it names its type: `{slug:slug}`, `{key:uuid}`.
  */
 final readonly class PathPattern
 {
@@ -31,7 +32,7 @@ final readonly class PathPattern
         $regex = preg_replace_callback(
             '/\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}/',
             static function (array $match) use (&$parameters): string {
-                $type = $match[2] ?? 'string';
+                $type = $match[2] ?? self::defaultType($match[1]);
                 $parameters[$match[1]] = self::assertType($type);
 
                 return '(?P<' . $match[1] . '>' . self::TYPES[$type] . ')';
@@ -64,6 +65,11 @@ final readonly class PathPattern
         }
 
         return $values;
+    }
+
+    private static function defaultType(string $name): string
+    {
+        return $name === 'id' || str_ends_with($name, '_id') ? 'int' : 'string';
     }
 
     private static function assertType(string $type): string

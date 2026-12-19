@@ -41,7 +41,7 @@ $router->post('/users', [UserController::class, 'store'])
     ->summary('Create a user')
     ->rules(['email' => 'required|email', 'name' => 'required|string|max:80']);
 
-$router->get('/users/{id:int}', [UserController::class, 'show']);
+$router->get('/users/{id}', [UserController::class, 'show']);
 ```
 
 The controller receives typed parameters and returns a resource, the public shape of the data:
@@ -56,9 +56,9 @@ final readonly class UserController
         return UserResource::make($this->users->get($id));
     }
 
-    public function store(Input $input): ResponseInterface
+    public function store(Input $input): UserResource
     {
-        return Json::created(UserResource::make($this->users->create($input->all())));
+        return UserResource::make($this->users->create($input));
     }
 }
 ```
@@ -66,7 +66,7 @@ final readonly class UserController
 What Orbel does for you:
 
 - An invalid body gets a `422` response that lists every failing field.
-- `{id:int}` reaches the controller as an `int`, and `UserRepository` is injected automatically.
+- `{id}` reaches the controller as an `int`, a `POST` answers `201`, and `UserRepository` is injected automatically.
 - The result is wrapped in `{"data": ...}`.
 - `get()` answers `404` when the user does not exist; any error is returned as an RFC 9457 problem details response.
 

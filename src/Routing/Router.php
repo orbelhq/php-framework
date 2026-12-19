@@ -86,7 +86,7 @@ final class Router
     public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): ResourceRoutes
     {
         $actions = new ResourceActions($name);
-        $item = $name . '/{id:int}';
+        $item = $name . '/{id}';
         $routes = [];
 
         foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {

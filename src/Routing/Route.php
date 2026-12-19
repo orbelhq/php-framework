@@ -85,7 +85,7 @@ final class Route
     }
 
     /**
-     * The MCP tool name: the method and the path, such as `get_v1_products_id` for `GET /v1/products/{id:int}`.
+     * The MCP tool name: the method and the path, such as `get_v1_products_id` for `GET /v1/products/{id}`.
      */
     public function toolName(): string
     {

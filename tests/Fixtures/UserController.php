@@ -6,10 +6,8 @@ namespace Orbel\Tests\Fixtures;
 
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
-use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
-use Psr\Http\Message\ResponseInterface;
 
 final readonly class UserController
 {
@@ -34,9 +32,9 @@ final readonly class UserController
         return UserResource::make($user);
     }
 
-    public function store(Input $input): ResponseInterface
+    public function store(Input $input): UserResource
     {
-        return Json::created(UserResource::make(new User(3, $input->string('name'))));
+        return UserResource::make(new User(3, $input->string('name')));
     }
 
     public function destroy(int $id): null
