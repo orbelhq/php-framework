@@ -26,6 +26,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `HEAD` or `OPTIONS` must carry `$session->csrf()` in `X-CSRF-Token`, otherwise `403`. The bearer token
   works as before and needs no CSRF token.
 - Testing: `TestClient` reads the cookies of a `Cookie` header.
+- Console: `orbel down` and `orbel logs` stop the Docker services and show their logs, as `orbel up`
+  starts them; the three pass their options and arguments to `docker compose` (`orbel logs --follow api`).
+- Console: `orbel about` shows the versions of Orbel and PHP, the environment, debug, the database
+  driver and the number of routes; `--json` for machines.
+
+### Changed
+
+- Console: `ComposeCommand` replaces `UpCommand`.
 
 ## [0.4.1] - 2026-12-19
 

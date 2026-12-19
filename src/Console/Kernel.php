@@ -39,7 +39,10 @@ final readonly class Kernel
         return new self([
             new Commands\NewCommand($runner),
             new Commands\ServeCommand($runner),
-            new Commands\UpCommand($runner),
+            new Commands\ComposeCommand($runner, 'up'),
+            new Commands\ComposeCommand($runner, 'down'),
+            new Commands\ComposeCommand($runner, 'logs'),
+            new Commands\AboutCommand($basePath),
             $check,
             $routes,
             new Commands\MigrateCommand($basePath),
