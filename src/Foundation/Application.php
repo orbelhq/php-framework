@@ -114,7 +114,9 @@ final class Application implements RequestHandlerInterface
             $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
             $middleware = array_map($dispatcher->resolve(...), $this->middleware);
 
-            return (new Pipeline($middleware, $dispatcher))->handle($this->versions->resolve($request));
+            $handler = new McpEndpoint($this->router, $dispatcher);
+
+            return (new Pipeline($middleware, $handler))->handle($this->versions->resolve($request));
         } catch (Throwable $error) {
             return ProblemDetails::fromThrowable($error, $this->debug);
         }

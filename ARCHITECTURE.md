@@ -11,6 +11,7 @@ public/index.php (project)
       └─ Application::handle Foundation: catches every error and renders it as problem details
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
           └─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
+              ├─ McpEndpoint          Foundation: `POST /mcp`, each tool call is a request to its route below
               └─ RouteDispatcher      Foundation: renders every error below as problem details
                   ├─ Router::match            Routing: finds the route, or throws 404 / 405
                   ├─ Pipeline                 Foundation: route middleware (PSR-15)
@@ -40,9 +41,9 @@ others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
+| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
-| `Routing` | `Router`, `Route`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
+| `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
@@ -91,6 +92,14 @@ the same name, `Input`, `ServerRequestInterface`, `RouteMatch` or a request attr
 class, `Page`, a class from the container, then the default value. To inject a new per-request object,
 a middleware stores it as a request attribute named after its class, as `RequireSession` does with
 `Session`.
+
+### An MCP tool
+
+A route declared with `->mcp()` becomes a tool of `/mcp`: its name comes from `Route::toolName()`,
+its input schema from `OpenApi::inputSchema()` (path parameters and rules) and its result is the
+response of the route. A call goes through `RouteDispatcher` with the headers of the MCP request, so
+route middleware such as `RequireSession` protect a tool as they protect the route. Cover a change in
+`tests/Integration/McpTest.php`.
 
 ### An HTTP error
 

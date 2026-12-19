@@ -12,6 +12,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
   Its tools `list-routes`, `openapi` and `run-check` return what `orbel routes`, `orbel openapi` and
   `orbel check` print with `--json`. Declare it in the project's `.mcp.json` with the command
   `vendor/bin/orbel mcp`.
+- MCP: `->mcp()` exposes a route as a tool of the MCP endpoint `POST /mcp` (Streamable HTTP, JSON
+  responses). The tool takes the path parameters and the fields of the rules, runs the route with the
+  headers of the MCP request (its middleware and validation included) and returns its response; an
+  error status is a tool error. `GET` routes are marked read-only. `$router->resource(...)->mcp(['index', 'show'])`
+  exposes some actions of a resource. `orbel routes --json` tells which routes are exposed.
 
 ## [0.2.3] - 2026-12-19
 

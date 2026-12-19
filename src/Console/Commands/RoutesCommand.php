@@ -45,7 +45,7 @@ final readonly class RoutesCommand implements Command
     }
 
     /**
-     * @return array{method: string, path: string, version: ?int, handler: string, summary: string, rules: array<string, string>}
+     * @return array{method: string, path: string, version: ?int, handler: string, summary: string, rules: array<string, string>, mcp: bool}
      */
     private static function describe(Route $route): array
     {
@@ -56,6 +56,7 @@ final readonly class RoutesCommand implements Command
             'handler' => $route->handlerName(),
             'summary' => $route->getSummary(),
             'rules' => $route->getRules(),
+            'mcp' => $route->isMcp(),
         ];
     }
 }

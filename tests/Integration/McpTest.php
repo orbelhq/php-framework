@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Integration;
+
+use Orbel\Container\Container;
+use Orbel\Foundation\Application;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Testing\TestClient;
+use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\UserController;
+use PHPUnit\Framework\TestCase;
+
+final class McpTest extends TestCase
+{
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
+        $app->routes(static function (Router $router): void {
+            $router->version(1, static function (Router $router): void {
+                $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user')->mcp();
+                $router->post('/users', [UserController::class, 'store'])->summary('Create a user')->rules(['name' => 'required|string|max:80'])->mcp();
+                $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
+            });
+        });
+
+        $this->client = new TestClient($app);
+    }
+
+    public function testOnlyTheExposedRoutesAreListedWithTheirSchema(): void
+    {
+        $tools = $this->rpc('tools/list')->json()['result'];
+
+        self::assertSame(['tools' => [
+            [
+                'name' => 'get_v1_users_id',
+                'title' => 'Show a user',
+                'description' => 'Show a user',
+                'inputSchema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
+                'annotations' => ['readOnlyHint' => true],
+            ],
+            [
+                'name' => 'post_v1_users',
+                'title' => 'Create a user',
+                'description' => 'Create a user',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => ['name' => ['type' => 'string', 'maxLength' => 80]],
+                    'required' => ['name'],
+                ],
+                'annotations' => ['readOnlyHint' => false],
+            ],
+        ]], $tools);
+    }
+
+    public function testACallRunsTheRouteAndReturnsItsResponse(): void
+    {
+        $result = $this->rpc('tools/call', ['name' => 'get_v1_users_id', 'arguments' => ['id' => 1]])->json()['result'];
+
+        self::assertSame([
+            'content' => [['type' => 'text', 'text' => '{"data":{"id":1,"name":"Ada"}}']],
+            'isError' => false,
+            'structuredContent' => ['data' => ['id' => 1, 'name' => 'Ada']],
+        ], $result);
+    }
+
+    public function testValidationErrorsAreToolErrors(): void
+    {
+        $result = $this->rpc('tools/call', ['name' => 'post_v1_users', 'arguments' => ['name' => '']])->json()['result'];
+
+        self::assertIsArray($result);
+        self::assertTrue($result['isError']);
+        self::assertIsArray($result['structuredContent']);
+        self::assertSame(422, $result['structuredContent']['status']);
+    }
+
+    public function testRoutesWithoutMcpAreNotTools(): void
+    {
+        $response = $this->rpc('tools/call', ['name' => 'delete_v1_users_id', 'arguments' => ['id' => 1]]);
+
+        self::assertSame(['code' => -32602, 'message' => 'Unknown tool'], $response->json()['error']);
+    }
+
+    public function testNotificationsAreAccepted(): void
+    {
+        $response = $this->client->post('/mcp', ['jsonrpc' => '2.0', 'method' => 'notifications/initialized']);
+
+        self::assertSame(202, $response->status());
+    }
+
+    public function testTheEndpointOnlyAcceptsPost(): void
+    {
+        $response = $this->client->get('/mcp');
+
+        self::assertSame(405, $response->status());
+        self::assertSame('POST', $response->header('Allow'));
+    }
+
+    public function testTheEndpointRunsGlobalMiddleware(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->get('/ping', static fn(): array => [])->mcp();
+        });
+        $app->middleware(AddHeader::class);
+
+        $response = (new TestClient($app))->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping']);
+
+        self::assertSame(['jsonrpc' => '2.0', 'id' => 1, 'result' => []], $response->json());
+        self::assertSame('yes', $response->header('X-Orbel-Test'));
+    }
+
+    public function testWithoutExposedRoutesThereIsNoEndpoint(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+
+        self::assertSame(404, (new TestClient($app))->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->status());
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function rpc(string $method, array $params = []): TestResponse
+    {
+        $response = $this->client->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]);
+
+        self::assertSame(200, $response->status());
+
+        return $response;
+    }
+}
