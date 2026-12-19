@@ -22,6 +22,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - OpenAPI: `orbel openapi` prints the OpenAPI 3.1 document of the routes (`--output=public/openapi.json`
   writes it): path and query parameters, JSON bodies from the rules, `201`, `204`, `404` and `422`
   responses. The title and version come from `app.name` and `app.version`.
+- `orbel serve` serves the API with PHP alone, without Docker (`--host`, `--port`, default `127.0.0.1:8000`).
+- `orbel make:resource Product name:string price:float` creates the domain `src/Products/` (model,
+  repository, resource, controller with `index`, `show`, `store`, `destroy`) and prints its routes.
 
 ## [0.2.1] - 2026-12-18
 

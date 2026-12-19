@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use Orbel\Http\HttpException;
+use Orbel\Http\Input;
+use Orbel\Http\Json;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
+use Psr\Http\Message\ResponseInterface;
+
+final readonly class {{name}}Controller
+{
+    public function __construct(private {{name}}Repository ${{variablePlural}}) {}
+
+    /**
+     * @return Paginated<{{name}}Resource>
+     */
+    public function index(Page $page): Paginated
+    {
+        return $this->{{variablePlural}}->paginate($page)
+            ->map(static fn({{name}} ${{variable}}): {{name}}Resource => new {{name}}Resource(${{variable}}));
+    }
+
+    public function show(int $id): {{name}}Resource
+    {
+        ${{variable}} = $this->{{variablePlural}}->find($id)
+            ?? throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
+
+        return new {{name}}Resource(${{variable}});
+    }
+
+    public function store(Input $input): ResponseInterface
+    {
+        return Json::created(new {{name}}Resource($this->{{variablePlural}}->create($input->all())));
+    }
+
+    public function destroy(int $id): null
+    {
+        if (!$this->{{variablePlural}}->delete($id)) {
+            throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
+        }
+
+        return null;
+    }
+}

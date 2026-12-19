@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use Orbel\Data\Repository;
+
+/**
+ * Stores {{lowerPlural}} in storage/data/{{lowerPlural}}.json: enough to prototype without a database.
+ *
+ * @extends Repository<{{name}}>
+ */
+final class {{name}}Repository extends Repository
+{
+    protected string $model = {{name}}::class;
+}
