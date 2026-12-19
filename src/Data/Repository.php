@@ -69,6 +69,20 @@ abstract class Repository
         return $this->build($this->table->insert($values));
     }
 
+    /**
+     * Changes the given fields of a model and returns it, or null when it does not exist.
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return T|null
+     */
+    public function update(int $id, array $values): ?object
+    {
+        $row = $this->table->update($id, $values);
+
+        return $row === null ? null : $this->build($row);
+    }
+
     public function delete(int $id): bool
     {
         return $this->table->delete($id);

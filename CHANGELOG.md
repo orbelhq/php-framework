@@ -14,6 +14,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Data: `ORBEL_STORAGE=database` stores the rows of `$router->resource()` and of repositories in the SQL
   tables of the database (`DB_*` settings) instead of JSON files. A migration creates each table, with an
   integer `id` primary key. The code of the project does not change.
+- Console: `orbel make:resource Product --eject` turns `$router->resource('products', $rules)` into code:
+  `src/Products/` gets the model, repository, resource and controller of the same five actions, built
+  from the rules of the resource, and the command prints the routes that replace the `resource()` line.
+  The rows stay where they are.
+- Console: `orbel make:resource` now also creates the `update` action and prints its `PATCH` route.
+- Data: `Repository::update()` changes the given fields of a model and returns it.
 
 ## [0.4.1] - 2026-12-19
 

@@ -141,7 +141,8 @@ Every command accepts `--json` (`Arguments::json()`) so that tools and AI agents
 
 `Repository` and `$router->resource()` read and write rows through `Storage`, which returns a `Table`
 (`src/Data`): `JsonTable` by default, `SqlTable` with `ORBEL_STORAGE=database`. A new storage implements
-`Table` and is chosen in `Storage::table()`, so that a project switches storage without changing its code.
+`Table` and is chosen in `Storage::table()`; `Repository` (`find`, `paginate`, `create`, `update`, `delete`)
+stays the same, so that a project switches storage without changing its code.
 
 ### A new module
 

@@ -37,6 +37,14 @@ final readonly class {{name}}Controller
         return Json::created(new {{name}}Resource($this->{{variablePlural}}->create($input->all())));
     }
 
+    public function update(int $id, Input $input): {{name}}Resource
+    {
+        ${{variable}} = $this->{{variablePlural}}->update($id, $input->all())
+            ?? throw new HttpException(404, sprintf('{{name}} %d does not exist.', $id));
+
+        return new {{name}}Resource(${{variable}});
+    }
+
     public function destroy(int $id): null
     {
         if (!$this->{{variablePlural}}->delete($id)) {

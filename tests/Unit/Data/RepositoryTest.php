@@ -41,6 +41,8 @@ final class RepositoryTest extends TestCase
         self::assertEquals(new Post(1, 'Hello'), $created);
         self::assertEquals($created, $posts->find(1));
         self::assertFileExists($this->path . '/data/posts.json');
+        self::assertEquals(new Post(1, 'Hi'), $posts->update(1, ['title' => 'Hi']));
+        self::assertNull($posts->update(2, ['title' => 'Hi']));
         self::assertTrue($posts->delete(1));
         self::assertNull($posts->find(1));
     }
