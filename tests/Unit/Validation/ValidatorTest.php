@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Validation;
 
 use InvalidArgumentException;
+use Orbel\Data\JsonTable;
+use Orbel\Data\Table;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -107,9 +109,33 @@ final class ValidatorTest extends TestCase
     public function testAListFiltersOnEachFieldAndSortsOnThemOrTheId(): void
     {
         self::assertSame(
-            ['name' => 'string|max:80', 'sort' => 'in:id,name,-id,-name'],
-            Rule::filters(['name' => 'required|string|max:80']),
+            ['name' => 'string|max:80', 'email' => 'email', 'sort' => 'in:id,name,email,-id,-name,-email'],
+            Rule::filters(['name' => 'required|string|max:80', 'email' => 'unique:users|email']),
         );
+    }
+
+    public function testUniqueRefusesAValueAnotherRowHas(): void
+    {
+        $file = sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json';
+        $table = new JsonTable($file);
+        $table->insert(['email' => 'ada@orbelhq.com']);
+        $validator = new Validator(static fn(string $name): Table => $table);
+        $rules = ['email' => 'required|email|unique:users'];
+
+        $bob = ['email' => 'bob@orbelhq.com'];
+        $ada = ['email' => 'ada@orbelhq.com'];
+
+        self::assertSame($bob, $validator->validate($bob, $rules)->all());
+        self::assertSame($ada, $validator->validate($ada, $rules, 1)->all(), 'The row being updated keeps its value.');
+
+        try {
+            $validator->validate(['email' => 'ada@orbelhq.com'], $rules, 2);
+            self::fail('A taken email should be refused.');
+        } catch (ValidationException $error) {
+            self::assertSame(['email' => ['The email field is already taken.']], $error->errors());
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testUnknownRulesFailFast(): void

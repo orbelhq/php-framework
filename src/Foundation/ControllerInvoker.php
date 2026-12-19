@@ -30,7 +30,8 @@ final readonly class ControllerInvoker
      */
     public function invoke(RouteMatch $match, ServerRequestInterface $request, array $data): mixed
     {
-        $input = $this->validator->validate($data, $match->route->getRules());
+        $id = $match->parameters['id'] ?? null;
+        $input = $this->validator->validate($data, $match->route->getRules(), is_int($id) ? $id : null);
         $handler = $match->route->handler;
 
         if ($handler instanceof Closure) {

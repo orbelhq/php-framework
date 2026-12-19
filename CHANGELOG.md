@@ -16,6 +16,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Data: `Repository::first(['email' => $email])` and `Repository::findMany([1, 2])`, the models keyed by id in
   one read, to include related models without one query per row.
 - Routing: query string values of `integer`, `numeric` and `boolean` fields get their types (`?user_id=3`).
+- Validation: `unique:users` refuses a value another row of the table already has (`The email field is already
+  taken.`); the item being updated (`{id}`) keeps its own value. List filters leave it out.
 
 ### Changed
 
