@@ -54,7 +54,7 @@ others together.
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands; `McpCommand` is the development MCP server |
-| `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |
+| `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: sends requests to the application in memory and asserts on the responses |
 
 Other folders:
 

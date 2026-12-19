@@ -28,6 +28,9 @@
         "psr/http-server-middleware": "^1.0",
         "psr/simple-cache": "^3.0"
     },
+    "suggest": {
+        "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.4)"
+    },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
