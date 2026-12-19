@@ -59,15 +59,30 @@ final readonly class VersionDeprecateCommand implements Command
     {
         $file = $this->basePath . '/config/versions.php';
         $config = is_file($file) ? require $file : [];
+        $list = is_array($config) && is_array($config['deprecated'] ?? null) ? $config['deprecated'] : [];
         $deprecated = [];
 
-        foreach (is_array($config) && is_array($config['deprecated'] ?? null) ? $config['deprecated'] : [] as $version => $dates) {
-            if (is_int($version) && is_array($dates) && is_string($dates['deprecation'] ?? null)) {
-                $deprecated[$version] = ['deprecation' => $dates['deprecation'], 'sunset' => is_string($dates['sunset'] ?? null) ? $dates['sunset'] : null];
+        foreach ($list as $version => $dates) {
+            $dates = self::dates($dates);
+
+            if (is_int($version) && $dates !== null) {
+                $deprecated[$version] = $dates;
             }
         }
 
         return $deprecated;
+    }
+
+    /**
+     * @return ?array{deprecation: string, sunset: ?string}
+     */
+    private static function dates(mixed $dates): ?array
+    {
+        if (!is_array($dates) || !is_string($dates['deprecation'] ?? null)) {
+            return null;
+        }
+
+        return ['deprecation' => $dates['deprecation'], 'sunset' => is_string($dates['sunset'] ?? null) ? $dates['sunset'] : null];
     }
 
     /**

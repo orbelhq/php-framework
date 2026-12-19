@@ -71,6 +71,14 @@
           {
             "context": "Single commit",
             "integration_id": 15368
+          },
+          {
+            "context": "Coverage",
+            "integration_id": 15368
+          },
+          {
+            "context": "Duplication",
+            "integration_id": 15368
           }
         ]
       }

@@ -70,6 +70,46 @@ jobs:
       - name: Tests
         run: vendor/bin/phpunit --no-progress
 
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      - name: Tests with coverage
+        run: vendor/bin/phpunit --no-progress --coverage-clover build/clover.xml
+
+      - name: Line coverage is 90 % at least
+        run: |
+          php -r '$m = simplexml_load_file("build/clover.xml")->project->metrics;
+            $p = 100 * (int) $m["coveredstatements"] / (int) $m["statements"];
+            printf("Line coverage: %.2f %%, 90 %% at least\n", $p);
+            exit($p < 90 ? 1 : 0);'
+
+  duplication:
+    name: Duplication
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: No duplicated code in src
+        run: npx --yes jscpd@4.3.0 src --min-lines 10 --min-tokens 70 --threshold 1 --reporters console
+
   single-commit:
     name: Single commit
     if: github.event_name == 'pull_request'

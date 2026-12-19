@@ -50,7 +50,10 @@ php bin/orbel check   # style, static analysis and tests: must pass
 - PER Coding Style 2.0, `declare(strict_types=1)` everywhere, `final` classes by default.
 - No static mutable state, no global functions, no magic methods (except the read-only `Resource::__get()`): the core runs in worker mode.
 - A module only depends on `Http`, `Container` and PSR interfaces.
-- Functions under 30 lines, files under 300 lines, 4 parameters at most, 3 levels of nesting at most.
+- Functions under 30 lines, files under 300 lines, 4 parameters at most, a cyclomatic complexity of 10 at most,
+  3 levels of nesting at most: PHPStan checks them in `src/`.
+- Line coverage stays at 90 % at least, and `src/` has no duplicated block: the `Coverage` and `Duplication` jobs
+  of the CI check them.
 - Every behaviour change comes with a test.
 - A change to a module or an extension point updates [ARCHITECTURE.md](ARCHITECTURE.md).
 

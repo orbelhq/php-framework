@@ -97,6 +97,11 @@ final readonly class ControllerInvoker
             return $this->container->get($typeName);
         }
 
+        return $this->defaultValue($parameter);
+    }
+
+    private function defaultValue(ReflectionParameter $parameter): mixed
+    {
         if ($parameter->isDefaultValueAvailable()) {
             return $parameter->getDefaultValue();
         }

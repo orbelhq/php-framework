@@ -44,6 +44,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Console: `ComposeCommand` replaces `UpCommand`.
 - Console: `orbel make:resource` writes resources that extend `Resource`, and controllers that use
   `make()` and `collection()`.
+- CI: PHPStan now fails on a function of `src/` longer than 30 lines, with more than 4 parameters, a cyclomatic
+  complexity above 10 or a nesting deeper than 3, and on a file longer than 300 lines. The new `Coverage` job
+  fails under 90 % of covered lines, the `Duplication` job on a duplicated block of `src/`.
 
 ## [0.4.1] - 2026-12-19
 
