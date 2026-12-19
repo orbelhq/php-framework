@@ -40,6 +40,7 @@ final readonly class Kernel
             new Commands\RoutesCommand(new AppLoader($basePath)),
             new Commands\MigrateCommand($basePath),
             new Commands\CacheClearCommand($basePath),
+            new Commands\OpenApiCommand(new AppLoader($basePath)),
             ...self::packageCommands($basePath),
         ], $output);
     }

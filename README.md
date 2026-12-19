@@ -85,6 +85,7 @@ What Orbel does for you:
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Data | `Repository` and models stored in JSON files, for prototypes |
+| OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
 | CORS | `Cors` middleware: allowed origins, preflight requests, headers on errors too |
@@ -93,7 +94,7 @@ What Orbel does for you:
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `orbel new`, `up`, `check`, `routes`, with `--json` output; packages can add their own commands |
 
-Planned next: session, rate limiting, SQL storage for resources and OpenAPI,
+Planned next: session, rate limiting and SQL storage for resources,
 then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
