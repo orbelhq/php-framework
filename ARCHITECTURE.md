@@ -31,7 +31,7 @@ What a controller returns decides the response, in `RouteHandler`:
 | --- | --- |
 | A `ResponseInterface` (for example `Json::created(...)`) | Sent as is |
 | `null` | `204 No Content` |
-| Anything else (a `JsonResource`, an array, a scalar) | `200` with `{"data": ...}` |
+| Anything else (a `Resource` or `JsonResource`, an array, a scalar) | `200` with `{"data": ...}` |
 
 ## Modules
 
@@ -42,7 +42,7 @@ others together.
 | Module | Main classes | Role |
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
-| `Http` | `Json`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
+| `Http` | `Json`, `Resource`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |

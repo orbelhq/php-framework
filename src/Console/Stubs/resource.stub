@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\{{plural}};
 
-use Orbel\Http\JsonResource;
+use Orbel\Http\Resource;
 
 /**
- * The JSON shape of a {{lower}}.
+ * The JSON shape of a {{lower}}: `$this->name` reads the field of the {{lower}}.
+ *
+ * @extends Resource<{{name}}>
  */
-final readonly class {{name}}Resource implements JsonResource
+final class {{name}}Resource extends Resource
 {
-    public function __construct(private {{name}} ${{variable}}) {}
-
     public function toArray(): array
     {
         return [
-            'id' => $this->{{variable}}->id,
+            'id' => $this->id,
 {{fields}}        ];
     }
 }

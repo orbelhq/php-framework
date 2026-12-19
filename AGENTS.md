@@ -19,7 +19,8 @@ update it when a module or an extension point changes.
 
 - `declare(strict_types=1)` in every file, PER Coding Style 2.0, `final` classes, `readonly` when possible.
 - A blank line before every `if`, loop, `try`, `return` and `throw` that follows another instruction (PHP-CS-Fixer fixes it).
-- No static mutable state, no `$GLOBALS`, no magic methods, no facades: the app runs in FrankenPHP worker mode.
+- No static mutable state, no `$GLOBALS`, no magic methods (except the read-only
+  `Resource::__get()`), no facades: the app runs in FrankenPHP worker mode.
 - A module depends only on `Http`, `Container` and PSR interfaces, never on another module.
 - PHPStan level max with strict rules; never add a baseline or `@phpstan-ignore`.
 - Functions ≤ 30 lines, files ≤ 300 lines, ≤ 4 parameters, nesting ≤ 3, lines ≤ 120 characters.
