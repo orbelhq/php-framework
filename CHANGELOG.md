@@ -6,6 +6,18 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `make:resource` and `make:api` write routes like the skeleton's: a summary on each, the filters and `sort` on
+  the list, and rules on several lines past 120 columns. The generated `index()` passes the query to
+  `paginate()`, so the list of a new domain filters and sorts.
+- `make:api` keeps the `use` lines of the routes file in alphabetical order, so `orbel check` passes right after.
+- The example of a response shows the field name for a text field (`"title": "Title"`), a person only for a
+  `name` field.
+- A 422 says `The request is invalid.`, since the errors can come from the query string too.
+- OpenAPI gives the type `string` to a field that only has `in:` (such as `sort`), and the success description
+  no longer shows Markdown backticks on `/docs`.
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

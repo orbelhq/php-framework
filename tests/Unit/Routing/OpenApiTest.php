@@ -33,11 +33,11 @@ final class OpenApiTest extends TestCase
                             'name' => 'role',
                             'in' => 'query',
                             'required' => false,
-                            'schema' => ['enum' => ['admin', 'member']],
+                            'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member']],
                         ],
                     ],
                     'responses' => [
-                        '200' => ['description' => 'Success, in the `data` envelope'],
+                        '200' => ['description' => 'Success, in the data envelope'],
                         '422' => ['$ref' => '#/components/responses/Problem'],
                         'default' => ['$ref' => '#/components/responses/Problem'],
                     ],
@@ -66,7 +66,7 @@ final class OpenApiTest extends TestCase
                         ['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer']],
                     ],
                     'responses' => [
-                        '200' => ['description' => 'Success, in the `data` envelope'],
+                        '200' => ['description' => 'Success, in the data envelope'],
                         '404' => ['$ref' => '#/components/responses/Problem'],
                         'default' => ['$ref' => '#/components/responses/Problem'],
                     ],

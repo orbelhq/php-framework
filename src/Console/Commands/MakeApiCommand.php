@@ -102,10 +102,24 @@ final readonly class MakeApiCommand implements Command
         $file = sprintf('%s/routes/v%d.php', $this->basePath, $version);
         $code = is_file($file) ? (string) file_get_contents($file) : "<?php\n\ndeclare(strict_types=1);\n\n"
             . "use Orbel\\Routing\\Router;\n\n/** @var Router \$router */\n";
-        $code = (string) preg_replace('/^(use [^;]+;\n)(?!use )/m', '$1' . $use . "\n", $code, 1);
+        $code = self::addUse($code, $use);
 
         if (file_put_contents($file, rtrim($code) . "\n\n" . $routes . "\n") === false) {
             throw new RuntimeException(sprintf('Cannot write routes/v%d.php.', $version));
         }
+    }
+
+    /**
+     * Adds a `use` line to the block of imports, kept in alphabetical order.
+     */
+    private static function addUse(string $code, string $use): string
+    {
+        preg_match('/^(?:use [^;]+;\n)+/m', $code, $block, PREG_OFFSET_CAPTURE);
+        $lines = [...explode("\n", trim($block[0][0] ?? '')), $use];
+        sort($lines);
+        $lines = array_filter($lines, static fn(string $line): bool => $line !== '');
+        $imports = implode("\n", array_unique($lines)) . "\n";
+
+        return isset($block[0]) ? substr_replace($code, $imports, $block[0][1], strlen($block[0][0])) : $code;
     }
 }

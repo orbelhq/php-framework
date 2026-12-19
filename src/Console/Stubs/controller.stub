@@ -15,9 +15,9 @@ final readonly class {{name}}Controller
     /**
      * @return Paginated<{{name}}Resource>
      */
-    public function index(Page $page): Paginated
+    public function index(Page $page, Input $input): Paginated
     {
-        return {{name}}Resource::collection($this->{{variablePlural}}->paginate($page));
+        return {{name}}Resource::collection($this->{{variablePlural}}->paginate($page, $input));
     }
 
     public function show(int $id): {{name}}Resource

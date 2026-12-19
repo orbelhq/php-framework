@@ -58,11 +58,13 @@ final class MakeApiCommandTest extends TestCase
 
         $routes = (string) file_get_contents($this->project . '/routes/v1.php');
 
-        $uses = "use Orbel\\Routing\\Router;\nuse App\\Products\\ProductController;\n";
+        $uses = "use App\\Products\\ProductController;\nuse App\\Users\\UserController;\nuse Orbel\\Routing\\Router;\n";
 
         self::assertStringContainsString($uses, $routes);
         self::assertStringContainsString("\$router->post('/products', [ProductController::class, 'store'])", $routes);
-        self::assertStringEndsWith("delete('/products/{id}', [ProductController::class, 'destroy']);\n", $routes);
+        self::assertStringEndsWith("->summary('Delete a product');\n", $routes);
+        self::assertStringContainsString("    ->rules([\n        'name' => 'required|string|max:80',\n", $routes);
+        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
     }
 
     public function testAMissingDocumentIsReported(): void
