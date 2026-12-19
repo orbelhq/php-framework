@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+/**
+ * The endpoints of {{lowerPlural}}. Each method returns a {{name}}Resource, the JSON contract of the API.
+ */
+final readonly class {{name}}Controller
+{
+    public function __construct() {}
+}

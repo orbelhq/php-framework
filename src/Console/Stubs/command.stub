@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console;
+
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+
+final readonly class {{name}}Command implements Command
+{
+    public function __construct(private string $basePath) {}
+
+    public function name(): string
+    {
+        return '{{command}}';
+    }
+
+    public function description(): string
+    {
+        return 'Describe what {{command}} does';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $arguments->json() ? $output->json(['done' => true]) : $output->line('Done in ' . $this->basePath);
+
+        return 0;
+    }
+}

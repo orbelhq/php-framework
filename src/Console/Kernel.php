@@ -46,22 +46,26 @@ final readonly class Kernel
             new Commands\CacheClearCommand($basePath),
             $openApi,
             new Commands\MakeResourceCommand($basePath),
+            new Commands\MakeCommand($basePath, 'controller'),
+            new Commands\MakeCommand($basePath, 'middleware'),
+            new Commands\MakeCommand($basePath, 'command'),
+            new Commands\MakeCommand($basePath, 'test'),
             new Commands\McpCommand(['list-routes' => $routes, 'openapi' => $openApi, 'run-check' => $check]),
             ...self::packageCommands($basePath),
         ], $output);
     }
 
     /**
-     * Commands that installed packages declare in their composer.json, under `extra.orbel.commands`.
-     * Each one is built with the project path.
+     * Commands that the project and its installed packages declare in their composer.json, under
+     * `extra.orbel.commands`. Each one is built with the project path.
      *
      * @return list<Command>
      */
     private static function packageCommands(string $basePath): array
     {
-        $file = $basePath . '/vendor/composer/installed.json';
-        $installed = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
-        $packages = is_array($installed) && is_array($installed['packages'] ?? null) ? $installed['packages'] : [];
+        $installed = self::readJson($basePath . '/vendor/composer/installed.json');
+        $packages = is_array($installed['packages'] ?? null) ? $installed['packages'] : [];
+        $packages[] = self::readJson($basePath . '/composer.json');
         $commands = [];
 
         foreach ($packages as $package) {
@@ -73,6 +77,16 @@ final readonly class Kernel
         }
 
         return $commands;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function readJson(string $file): array
+    {
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($data) ? $data : [];
     }
 
     /**
