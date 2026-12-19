@@ -20,6 +20,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
   The rows stay where they are.
 - Console: `orbel make:resource` now also creates the `update` action and prints its `PATCH` route.
 - Data: `Repository::update()` changes the given fields of a model and returns it.
+- Session: with `SESSION_COOKIE=true`, `RequireSession` also accepts the `orbel_session` cookie, for
+  browsers. `Sessions::cookie($session)` gives its `Set-Cookie` header (`HttpOnly`, `Secure`,
+  `SameSite=Lax`), `Sessions::cookie(null)` removes it. A request sent with the cookie that is not `GET`,
+  `HEAD` or `OPTIONS` must carry `$session->csrf()` in `X-CSRF-Token`, otherwise `403`. The bearer token
+  works as before and needs no CSRF token.
+- Testing: `TestClient` reads the cookies of a `Cookie` header.
 
 ## [0.4.1] - 2026-12-19
 

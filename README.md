@@ -84,7 +84,7 @@ What Orbel does for you:
 | Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate`, `migrate:status` and `make:migration` for `database/migrations/*.sql` |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
-| Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller |
+| Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
 | Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `ORBEL_STORAGE=database` |
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
