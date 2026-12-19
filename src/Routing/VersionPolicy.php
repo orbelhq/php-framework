@@ -27,6 +27,22 @@ final class VersionPolicy
     }
 
     /**
+     * Deprecates the versions of `config/versions.php`, which `orbel version:deprecate` writes:
+     * `'deprecated' => [1 => ['deprecation' => '2026-12-19', 'sunset' => '2027-07-01']]`.
+     */
+    public function deprecateFromConfig(mixed $deprecated): void
+    {
+        foreach (is_array($deprecated) ? $deprecated : [] as $version => $dates) {
+            $deprecation = is_array($dates) ? $dates['deprecation'] ?? null : null;
+            $sunset = is_array($dates) ? $dates['sunset'] ?? null : null;
+
+            if (is_int($version) && is_string($deprecation)) {
+                $this->deprecate($version, new DateTimeImmutable($deprecation), is_string($sunset) ? new DateTimeImmutable($sunset) : null);
+            }
+        }
+    }
+
+    /**
      * Adds the `/v{n}` prefix from the `Accept-Version` header when the path has none.
      */
     public function resolve(ServerRequestInterface $request): ServerRequestInterface

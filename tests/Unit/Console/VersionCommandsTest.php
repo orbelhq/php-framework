@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use InvalidArgumentException;
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Commands\VersionDeprecateCommand;
+use Orbel\Console\Commands\VersionNewCommand;
+use Orbel\Console\Output;
+use Orbel\Foundation\Application;
+use Orbel\Testing\TestClient;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class VersionCommandsTest extends TestCase
+{
+    private string $project;
+
+    protected function setUp(): void
+    {
+        $this->project = sys_get_temp_dir() . '/orbel-versions-' . bin2hex(random_bytes(4));
+        mkdir($this->project . '/routes', recursive: true);
+        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => ['pong' => true]);");
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->project));
+    }
+
+    public function testNewCopiesTheLastVersion(): void
+    {
+        self::assertSame(
+            "Created: routes/v2.php\nChange in routes/v2.php only what breaks clients; v1 keeps working.\n",
+            $this->execute(new VersionNewCommand($this->project), []),
+        );
+        $this->execute(new VersionNewCommand($this->project), []);
+
+        self::assertFileEquals($this->project . '/routes/v1.php', $this->project . '/routes/v3.php');
+    }
+
+    public function testNewNeedsAFirstVersion(): void
+    {
+        unlink($this->project . '/routes/v1.php');
+
+        $this->expectException(RuntimeException::class);
+        $this->execute(new VersionNewCommand($this->project), []);
+    }
+
+    public function testDeprecateAnnouncesTheVersionInItsResponses(): void
+    {
+        $this->execute(new VersionNewCommand($this->project), []);
+        $this->execute(new VersionDeprecateCommand($this->project), ['2']);
+        $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=2027-07-01']);
+        $client = new TestClient(Application::create($this->project));
+
+        $v1 = $client->get('/v1/ping');
+
+        self::assertSame('@' . strtotime(gmdate('Y-m-d') . ' 00:00:00'), $v1->header('Deprecation'));
+        self::assertSame('Thu, 01 Jul 2027 00:00:00 GMT', $v1->header('Sunset'));
+        self::assertSame('', $client->get('/v2/ping')->header('Sunset'));
+        self::assertNotSame('', $client->get('/v2/ping')->header('Deprecation'));
+        self::assertStringContainsString("1 => ['deprecation' => '", (string) file_get_contents($this->project . '/config/versions.php'));
+    }
+
+    public function testDeprecateRefusesAnUnknownVersionOrDate(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->execute(new VersionDeprecateCommand($this->project), ['3']);
+    }
+
+    public function testDeprecateRefusesAnInvalidSunset(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=July']);
+    }
+
+    /**
+     * @param list<string> $argv
+     */
+    private function execute(Command $command, array $argv): string
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+        self::assertSame(0, $command->run(Arguments::parse($argv), new Output($stream)));
+        rewind($stream);
+
+        return (string) stream_get_contents($stream);
+    }
+}

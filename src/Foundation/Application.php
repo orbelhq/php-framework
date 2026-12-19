@@ -67,7 +67,10 @@ final class Application implements RequestHandlerInterface
         $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime, $cookies));
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
 
-        $app = new self($container, new Router(), new VersionPolicy(), $config->bool('app.debug'));
+        $versions = new VersionPolicy();
+        $versions->deprecateFromConfig($config->get('versions.deprecated'));
+
+        $app = new self($container, new Router(), $versions, $config->bool('app.debug'));
         $app->loadRoutes($basePath . '/routes');
 
         return $app;
