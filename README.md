@@ -95,9 +95,10 @@ What Orbel does for you:
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `orbel new`, `serve`, `up`, `check`, `routes`, `migrate`, `make:resource`, with `--json` output; packages can add their own commands |
+| AI tooling | `orbel mcp`: development MCP server on stdio, with the `list-routes`, `openapi` and `run-check` tools |
 
-Planned next: SQL storage for resources,
-then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
+Planned next: the API exposed as MCP tools on `/mcp`, the remaining `make:*` generators and SQL storage
+for resources. Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 

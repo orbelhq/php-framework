@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console\Commands;
+
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+use Orbel\Foundation\Application;
+use Orbel\Http\Json;
+use Orbel\Mcp\Server;
+use Orbel\Mcp\Tools;
+use Throwable;
+
+/**
+ * The development MCP server: AI agents that write the project call its tools over stdio (JSON-RPC 2.0,
+ * one message per line). Each tool runs an `orbel` command with `--json` and returns what it prints.
+ */
+final readonly class McpCommand implements Command, Tools
+{
+    /** @var resource */
+    private mixed $input;
+
+    /**
+     * @param array<string, Command> $tools the commands, by tool name
+     * @param resource|null $input
+     */
+    public function __construct(private array $tools, mixed $input = null)
+    {
+        $this->input = $input ?? STDIN;
+    }
+
+    public function name(): string
+    {
+        return 'mcp';
+    }
+
+    public function description(): string
+    {
+        return 'Start the development MCP server on stdio, for the AI agents that write the project';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $server = new Server(Application::VERSION, $this);
+
+        while (($line = fgets($this->input)) !== false) {
+            $response = $server->respond(json_decode($line, true));
+
+            if ($response !== null) {
+                $output->json($response);
+            }
+        }
+
+        return 0;
+    }
+
+    public function list(): array
+    {
+        $tools = [];
+
+        foreach ($this->tools as $name => $command) {
+            $tools[] = [
+                'name' => $name,
+                'description' => $command->description(),
+                'inputSchema' => ['type' => 'object', 'properties' => (object) []],
+            ];
+        }
+
+        return $tools;
+    }
+
+    public function call(string $name, array $arguments): ?array
+    {
+        $command = $this->tools[$name] ?? null;
+        $stream = fopen('php://memory', 'w+b');
+
+        if ($command === null || $stream === false) {
+            return null;
+        }
+
+        try {
+            $exitCode = $command->run(Arguments::parse(['--json']), new Output($stream));
+        } catch (Throwable $error) {
+            return Server::text(Json::encode(['error' => $error->getMessage()]), true);
+        }
+
+        return Server::text(trim((string) stream_get_contents($stream, offset: 0)), $exitCode !== 0);
+    }
+}
