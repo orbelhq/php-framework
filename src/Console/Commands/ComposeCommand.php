@@ -15,7 +15,7 @@ use Orbel\Console\ProcessRunner;
 final readonly class ComposeCommand implements Command
 {
     private const DESCRIPTIONS = [
-        'up' => 'Start the API and its documentation with Docker (docker compose up)',
+        'up' => 'Start the API and its services with Docker (docker compose up)',
         'down' => 'Stop and remove the Docker services of the project (docker compose down)',
         'logs' => 'Show the logs of the Docker services, such as orbel logs -f api (docker compose logs)',
     ];
