@@ -83,6 +83,7 @@ What Orbel does for you:
 | Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON |
 | Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate` for `database/migrations/*.sql` |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
+| Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Data | `Repository` and models stored in JSON files, for prototypes |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
@@ -91,13 +92,13 @@ What Orbel does for you:
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `orbel new`, `up`, `check`, `routes`, with `--json` output; packages can add their own commands |
 
-Planned next: cache, session, rate limiting, CORS, SQL storage for resources and OpenAPI,
+Planned next: session, rate limiting, CORS, SQL storage for resources and OpenAPI,
 then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
 - PHP 8.2 or later
-- Built on PSR-7 ([`nyholm/psr7`](https://github.com/Nyholm/psr7)), PSR-11, PSR-15 and PSR-17
+- Built on PSR-7 ([`nyholm/psr7`](https://github.com/Nyholm/psr7)), PSR-11, PSR-15, PSR-16 and PSR-17
 
 ## Versions and Support
 
