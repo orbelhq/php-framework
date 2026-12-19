@@ -46,7 +46,7 @@ others together.
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
-| `Data` | `Repository`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables |
+| `Data` | `Repository`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |

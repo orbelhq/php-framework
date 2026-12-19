@@ -44,6 +44,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `assertNotFound()`, `assertUnprocessable()`, `assertJson()`, `assertJsonPath('data.email', ...)` and
   `assertHeader()`.
 
+- Data: `orbel db:seed` runs the files of `database/seeds`, in name order, through the storage of the application
+  (JSON or SQL): `$seed->table('users', 10, fn(Fake $fake): array => ['name' => $fake->name()])`. `Fake` gives
+  simple values (`name()`, `email()`, `word()`, `sentence()`, `number()`, `boolean()`, `date()`, `pick()`), the
+  same on every run. `--json` for machines.
+
 ### Changed
 
 - Console: `orbel make:test` writes `$this->get('/v1/products')->assertOk()`.

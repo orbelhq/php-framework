@@ -86,7 +86,7 @@ What Orbel does for you:
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
-| Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `ORBEL_STORAGE=database` |
+| Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `ORBEL_STORAGE=database`; `orbel db:seed` fills them with the fake rows of `database/seeds/*.php` |
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
@@ -95,7 +95,7 @@ What Orbel does for you:
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
-| Command line | `orbel new`, `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `version:new`, `version:deprecate`, `migrate`, `migrate:status`, `make:migration`, `make:resource` (`--eject` turns a `resource()` into code), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
+| Command line | `orbel new`, `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `version:new`, `version:deprecate`, `migrate`, `migrate:status`, `make:migration`, `db:seed`, `make:resource` (`--eject` turns a `resource()` into code), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
 | AI tooling | `orbel mcp`: development MCP server on stdio, with the `list-routes`, `openapi` and `run-check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
 | API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
 
