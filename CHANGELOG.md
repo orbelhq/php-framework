@@ -6,6 +6,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-19
+
+### Fixed
+
+- `orbel` and `Application::VERSION` report the installed version again (0.2.2 still said 0.2.1).
+
+## [0.2.2] - 2026-12-19
+
 ### Added
 
 - Cache: `Cache` implements PSR-16 with one file per key in `storage/cache`, shared by every worker.
@@ -79,7 +87,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/orbelhq/php-framework/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/orbelhq/php-framework/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/orbelhq/php-framework/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/orbelhq/php-framework/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/orbelhq/php-framework/releases/tag/v0.1.0
