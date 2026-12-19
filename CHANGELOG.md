@@ -19,6 +19,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - Global middleware run before the route is matched and receive the `404`, `405` and `422` responses.
   Route middleware are unchanged.
+- OpenAPI: `orbel openapi` prints the OpenAPI 3.1 document of the routes (`--output=public/openapi.json`
+  writes it): path and query parameters, JSON bodies from the rules, `201`, `204`, `404` and `422`
+  responses. The title and version come from `app.name` and `app.version`.
 
 ## [0.2.1] - 2026-12-18
 

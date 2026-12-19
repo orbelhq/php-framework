@@ -42,7 +42,7 @@ others together.
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
-| `Routing` | `Router`, `Route`, `PathPattern`, `RouteMatch`, `VersionPolicy` | Route declaration and matching, typed parameters, API versions |
+| `Routing` | `Router`, `Route`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
@@ -78,7 +78,8 @@ A value reaches the controller as a string, except `int`: if a new type needs a 
 
 Rules are parsed from strings such as `required|string|max:80`. Add the name to `Rule::NAMES` and its
 check to `Rule::check()` (`src/Validation/Rule.php`); a check returns `null` when the value passes, or
-the end of the message (`must be ...`). Cover it in `tests/Unit/Validation/ValidatorTest.php`.
+the end of the message (`must be ...`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
+rule has a JSON schema equivalent, add it to `OpenApi::field()` (`src/Routing/OpenApi.php`).
 
 ### A controller argument
 
