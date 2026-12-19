@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
 ### Added
 
 - MCP: `orbel mcp` starts the development MCP server on stdio, for the AI agents that write a project.
@@ -103,7 +105,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/orbelhq/php-framework/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/orbelhq/php-framework/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/orbelhq/php-framework/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/orbelhq/php-framework/compare/v0.2.0...v0.2.1
