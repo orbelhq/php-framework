@@ -27,7 +27,7 @@ final readonly class CacheClearCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         (new AppLoader($this->basePath))->load()->container()->make(Cache::class)->clear();
-        $arguments->json() ? $output->json(['cleared' => true]) : $output->line('Cache cleared.');
+        $output->result($arguments, ['cleared' => true], 'Cache cleared.');
 
         return 0;
     }

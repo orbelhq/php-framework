@@ -35,7 +35,8 @@ final class VersionPolicy
             $sunset = is_array($dates) ? $dates['sunset'] ?? null : null;
 
             if (is_int($version) && is_string($deprecation)) {
-                $this->deprecate($version, new DateTimeImmutable($deprecation), is_string($sunset) ? new DateTimeImmutable($sunset) : null);
+                $sunsetDate = is_string($sunset) ? new DateTimeImmutable($sunset) : null;
+                $this->deprecate($version, new DateTimeImmutable($deprecation), $sunsetDate);
             }
         }
     }
@@ -72,7 +73,8 @@ final class VersionPolicy
         $response = $response->withHeader('Deprecation', '@' . $policy['deprecation']->getTimestamp());
 
         if ($policy['sunset'] !== null) {
-            $response = $response->withHeader('Sunset', $policy['sunset']->setTimezone(new DateTimeZone('UTC'))->format(self::HTTP_DATE));
+            $sunset = $policy['sunset']->setTimezone(new DateTimeZone('UTC'))->format(self::HTTP_DATE);
+            $response = $response->withHeader('Sunset', $sunset);
         }
 
         return $response;

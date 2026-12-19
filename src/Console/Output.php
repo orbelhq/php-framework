@@ -33,6 +33,14 @@ final class Output
     }
 
     /**
+     * Prints the result of a command: the data with `--json`, the text otherwise.
+     */
+    public function result(Arguments $arguments, mixed $data, string $text): void
+    {
+        $arguments->json() ? $this->json($data) : $this->line($text);
+    }
+
+    /**
      * @param list<list<string>> $rows
      */
     public function table(array $rows): void
@@ -46,7 +54,8 @@ final class Output
         }
 
         foreach ($rows as $row) {
-            $cells = array_map(static fn(string $cell, int $index): string => str_pad($cell, $widths[$index]), $row, array_keys($row));
+            $pad = static fn(string $cell, int $index): string => str_pad($cell, $widths[$index]);
+            $cells = array_map($pad, $row, array_keys($row));
             $this->line(rtrim(implode('  ', $cells)));
         }
     }

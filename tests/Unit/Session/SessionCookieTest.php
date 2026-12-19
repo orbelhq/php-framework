@@ -39,8 +39,14 @@ final class SessionCookieTest extends TestCase
         $response = $this->client($this->sessions)->post('/sessions');
         $cookie = $response->header('Set-Cookie');
 
-        self::assertMatchesRegularExpression('/^orbel_session=[0-9a-f]{64}; Path=\/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax$/', $cookie);
-        self::assertSame('orbel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax', $this->sessions->cookie(null));
+        self::assertMatchesRegularExpression(
+            '/^orbel_session=[0-9a-f]{64}; Path=\/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax$/',
+            $cookie,
+        );
+        self::assertSame(
+            'orbel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+            $this->sessions->cookie(null),
+        );
         $data = $response->json()['data'] ?? null;
         self::assertIsArray($data);
         self::assertIsString($data['csrf'] ?? null);
@@ -66,7 +72,10 @@ final class SessionCookieTest extends TestCase
     public function testTheCookieIsIgnoredUnlessEnabled(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
-        $response = $this->client(new Sessions($this->cache))->get('/me', ['Cookie' => 'orbel_session=' . $session->token]);
+        $response = $this->client(new Sessions($this->cache))->get(
+            '/me',
+            ['Cookie' => 'orbel_session=' . $session->token],
+        );
 
         self::assertSame(401, $response->status());
         self::assertSame('A bearer token is required.', $response->json()['detail'] ?? null);
@@ -81,9 +90,15 @@ final class SessionCookieTest extends TestCase
             $router->post('/sessions', static function (Sessions $sessions): ResponseInterface {
                 $session = $sessions->start(['user_id' => 7]);
 
-                return Json::created(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
+                return Json::created(['csrf' => $session->csrf()])->withHeader(
+                    'Set-Cookie',
+                    $sessions->cookie($session),
+                );
             });
-            $router->get('/me', static fn(Session $session): array => ['user_id' => $session->get('user_id')])->middleware(RequireSession::class);
+            $router->get(
+                '/me',
+                static fn(Session $session): array => ['user_id' => $session->get('user_id')],
+            )->middleware(RequireSession::class);
             $router->delete('/sessions', static function (Session $session, Sessions $sessions): ResponseInterface {
                 $sessions->end($session);
 

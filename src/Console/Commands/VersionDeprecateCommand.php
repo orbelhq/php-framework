@@ -35,7 +35,9 @@ final readonly class VersionDeprecateCommand implements Command
         $sunset = is_string($sunset) ? $sunset : null;
 
         if (!ctype_digit($version) || !is_file(sprintf('%s/routes/v%s.php', $this->basePath, $version))) {
-            throw new InvalidArgumentException(sprintf('No routes/v%s.php: give an existing version, such as 1.', $version));
+            $message = sprintf('No routes/v%s.php: give an existing version, such as 1.', $version);
+
+            throw new InvalidArgumentException($message);
         }
 
         if ($sunset !== null && preg_match(self::DATE, $sunset) !== 1) {
@@ -46,8 +48,10 @@ final readonly class VersionDeprecateCommand implements Command
         $deprecated[(int) $version] = ['deprecation' => gmdate('Y-m-d'), 'sunset' => $sunset];
         ksort($deprecated);
         $this->write($deprecated);
-        $next = sprintf('Every v%s response now carries the Deprecation header%s.', $version, $sunset === null ? '' : ' and Sunset ' . $sunset);
-        $arguments->json() ? $output->json(['files' => ['config/versions.php'], 'next' => $next]) : $output->line('Updated: config/versions.php' . PHP_EOL . $next);
+        $headers = $sunset === null ? '' : ' and Sunset ' . $sunset;
+        $next = sprintf('Every v%s response now carries the Deprecation header%s.', $version, $headers);
+        $file = 'config/versions.php';
+        $output->result($arguments, ['files' => [$file], 'next' => $next], 'Updated: ' . $file . PHP_EOL . $next);
 
         return 0;
     }
@@ -82,7 +86,9 @@ final readonly class VersionDeprecateCommand implements Command
             return null;
         }
 
-        return ['deprecation' => $dates['deprecation'], 'sunset' => is_string($dates['sunset'] ?? null) ? $dates['sunset'] : null];
+        $sunset = $dates['sunset'] ?? null;
+
+        return ['deprecation' => $dates['deprecation'], 'sunset' => is_string($sunset) ? $sunset : null];
     }
 
     /**
@@ -100,8 +106,10 @@ final readonly class VersionDeprecateCommand implements Command
             array_keys($deprecated),
             $deprecated,
         );
-        $php = "<?php\n\ndeclare(strict_types=1);\n\n// Written by orbel version:deprecate. Each response of a deprecated version carries the Deprecation\n"
-            . "// header (RFC 9745) and, with a sunset date, the Sunset header (RFC 8594).\nreturn [\n    'deprecated' => [\n"
+        $php = "<?php\n\ndeclare(strict_types=1);\n\n"
+            . "// Written by orbel version:deprecate. Each response of a deprecated version carries the Deprecation\n"
+            . "// header (RFC 9745) and, with a sunset date, the Sunset header (RFC 8594).\n"
+            . "return [\n    'deprecated' => [\n"
             . implode('', $lines) . "    ],\n];\n";
 
         if (!is_dir($this->basePath . '/config')) {

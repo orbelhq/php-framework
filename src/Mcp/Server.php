@@ -62,9 +62,10 @@ final readonly class Server
     private function initialize(array $params): array
     {
         $requested = $params['protocolVersion'] ?? null;
+        $supported = in_array($requested, self::PROTOCOL_VERSIONS, true);
 
         return [
-            'protocolVersion' => in_array($requested, self::PROTOCOL_VERSIONS, true) ? $requested : self::PROTOCOL_VERSIONS[0],
+            'protocolVersion' => $supported ? $requested : self::PROTOCOL_VERSIONS[0],
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => 'orbel', 'version' => $this->version],
         ];

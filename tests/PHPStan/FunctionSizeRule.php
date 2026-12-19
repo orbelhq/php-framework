@@ -65,8 +65,16 @@ final class FunctionSizeRule implements Rule
         $statements = $node->getStmts() ?? [];
         $checks = [
             'lines' => [$this->lines($statements), self::MAX_LINES, '%s has %d lines, %d at most.'],
-            'parameters' => [$name === '__construct()' ? 0 : count($node->getParams()), self::MAX_PARAMETERS, '%s has %d parameters, %d at most.'],
-            'complexity' => [1 + count((new NodeFinder())->find($statements, self::isBranch(...))), self::MAX_COMPLEXITY, '%s has a cyclomatic complexity of %d, %d at most.'],
+            'parameters' => [
+                $name === '__construct()' ? 0 : count($node->getParams()),
+                self::MAX_PARAMETERS,
+                '%s has %d parameters, %d at most.',
+            ],
+            'complexity' => [
+                1 + count((new NodeFinder())->find($statements, self::isBranch(...))),
+                self::MAX_COMPLEXITY,
+                '%s has a cyclomatic complexity of %d, %d at most.',
+            ],
             'nesting' => [self::nesting($statements), self::MAX_NESTING, '%s nests %d blocks, %d at most.'],
         ];
         $errors = [];

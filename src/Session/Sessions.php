@@ -15,9 +15,14 @@ final readonly class Sessions
 
     /**
      * @param int $lifetime seconds a session lasts after it starts
-     * @param bool $cookies whether {@see RequireSession} also reads the token from the session cookie (`SESSION_COOKIE`)
+     * @param bool $cookies whether {@see RequireSession} also reads the token from the session cookie
+     *                      (`SESSION_COOKIE`)
      */
-    public function __construct(private CacheInterface $cache, private int $lifetime = 7200, public bool $cookies = false) {}
+    public function __construct(
+        private CacheInterface $cache,
+        private int $lifetime = 7200,
+        public bool $cookies = false,
+    ) {}
 
     /**
      * Starts a session, for example after a login. Return its token to the client once.

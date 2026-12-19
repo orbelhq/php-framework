@@ -24,7 +24,10 @@ final class ToolCommandsTest extends TestCase
         $this->project = sys_get_temp_dir() . '/orbel-tools-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/vendor/bin', recursive: true);
         mkdir($this->project . '/routes');
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');");
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');",
+        );
     }
 
     protected function tearDown(): void
@@ -44,7 +47,10 @@ final class ToolCommandsTest extends TestCase
 
         self::assertSame(1, $exitCode);
         self::assertIsArray($steps);
-        self::assertSame(['passed' => false, 'exit_code' => 1, 'output' => '1 test failed'], array_diff_key((array) $steps[2], ['name' => 0]));
+        self::assertSame(
+            ['passed' => false, 'exit_code' => 1, 'output' => '1 test failed'],
+            array_diff_key((array) $steps[2], ['name' => 0]),
+        );
         self::assertSame([1, "✓ style\n✓ analyse\n✗ tests\n1 test failed\n"], $this->execute($check, []));
     }
 
@@ -55,7 +61,10 @@ final class ToolCommandsTest extends TestCase
         $file = $this->project . '/openapi.json';
 
         self::assertSame('3.1.0', $document['openapi'] ?? null);
-        self::assertSame([0, '{"written":"' . $file . '"}' . "\n"], $this->execute($openApi, ['--output=' . $file, '--json']));
+        self::assertSame(
+            [0, '{"written":"' . $file . '"}' . "\n"],
+            $this->execute($openApi, ['--output=' . $file, '--json']),
+        );
         self::assertSame($document, Json::decode((string) file_get_contents($file)));
     }
 

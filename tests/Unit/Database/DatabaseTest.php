@@ -21,7 +21,10 @@ final class DatabaseTest extends TestCase
     protected function setUp(): void
     {
         $this->db = new Database(new PDO('sqlite::memory:'));
-        $this->db->execute('CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, available INTEGER, status TEXT, tags TEXT, createdAt TEXT)');
+        $this->db->execute(
+            'CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, available INTEGER, status TEXT, tags TEXT, '
+            . 'createdAt TEXT)',
+        );
     }
 
     #[Test]
@@ -32,7 +35,10 @@ final class DatabaseTest extends TestCase
         self::assertSame(1, $id);
         self::assertSame(1, $this->db->update('products', $id, ['name' => 'Desk lamp']));
         self::assertSame('Desk lamp', $this->db->find('products', $id)['name'] ?? null);
-        self::assertSame([['id' => 1, 'name' => 'Desk lamp']], $this->db->select('SELECT id, name FROM products WHERE available = ?', [1]));
+        self::assertSame(
+            [['id' => 1, 'name' => 'Desk lamp']],
+            $this->db->select('SELECT id, name FROM products WHERE available = ?', [1]),
+        );
         self::assertNull($this->db->first('products', ['name' => 'Chair']));
         self::assertTrue($this->db->delete('products', $id));
         self::assertSame([], $this->db->all('products'));
@@ -41,11 +47,23 @@ final class DatabaseTest extends TestCase
     #[Test]
     public function rowsAreHydratedIntoTypedObjects(): void
     {
-        $this->db->insert('products', ['name' => 'Lamp', 'available' => 1, 'status' => 'published', 'tags' => '["light"]', 'createdAt' => '2026-12-18 10:00:00']);
+        $this->db->insert(
+            'products',
+            [
+                'name' => 'Lamp',
+                'available' => 1,
+                'status' => 'published',
+                'tags' => '["light"]',
+                'createdAt' => '2026-12-18 10:00:00',
+            ],
+        );
 
         $product = $this->db->find('products', 1, Product::class);
 
-        self::assertEquals(new Product(1, 'Lamp', true, Status::Published, ['light'], new DateTimeImmutable('2026-12-18 10:00:00')), $product);
+        self::assertEquals(
+            new Product(1, 'Lamp', true, Status::Published, ['light'], new DateTimeImmutable('2026-12-18 10:00:00')),
+            $product,
+        );
     }
 
     #[Test]
@@ -97,13 +115,19 @@ final class DatabaseTest extends TestCase
     {
         $directory = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
         mkdir($directory);
-        file_put_contents($directory . '/0001_create_tags.sql', 'CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT);');
+        file_put_contents(
+            $directory . '/0001_create_tags.sql',
+            'CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT);',
+        );
         $migrator = new Migrator($this->db, $directory);
 
         self::assertSame(['0001_create_tags.sql'], $migrator->migrate());
         self::assertSame([], $migrator->migrate());
         self::assertSame(1, $this->db->insert('tags', ['name' => 'new']));
-        self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string) $migrator->status()['0001_create_tags.sql']);
+        self::assertMatchesRegularExpression(
+            '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/',
+            (string) $migrator->status()['0001_create_tags.sql'],
+        );
 
         unlink($directory . '/0001_create_tags.sql');
         rmdir($directory);

@@ -9,7 +9,8 @@ use Orbel\Http\Paginated;
 use ReflectionClass;
 
 /**
- * Stores one model in its table (a JSON file, or SQL with `ORBEL_STORAGE=database`). A project repository only names its model:
+ * Stores one model in its table (a JSON file, or SQL with `ORBEL_STORAGE=database`). A project repository only
+ * names its model:
  *
  * ```php
  * // @extends Repository<User>

@@ -38,7 +38,10 @@ final class AiInstallCommandTest extends TestCase
             '.agents/skills/orbel-endpoint/SKILL.md',
             '.agents/skills/orbel-endpoint/references/route.md',
         ], $printed['files']);
-        self::assertFileEquals($this->project . '/.ai/skills/orbel-endpoint/SKILL.md', $this->project . '/.agents/skills/orbel-endpoint/SKILL.md');
+        self::assertFileEquals(
+            $this->project . '/.ai/skills/orbel-endpoint/SKILL.md',
+            $this->project . '/.agents/skills/orbel-endpoint/SKILL.md',
+        );
     }
 
     public function testReplacesAnOlderCopy(): void

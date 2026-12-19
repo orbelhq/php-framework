@@ -90,7 +90,7 @@ final readonly class OpenApi
 
         foreach ($hasBody ? [] : $rules as $name => $rule) {
             $field = self::field($rule);
-            $parameters[] = ['name' => $name, 'in' => 'query', 'required' => $field['required'], 'schema' => $field['schema']];
+            $parameters[] = ['name' => $name, 'in' => 'query', ...$field];
         }
 
         if ($parameters !== []) {
@@ -98,7 +98,8 @@ final readonly class OpenApi
         }
 
         if ($hasBody) {
-            $operation['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => self::body($rules)]]];
+            $content = ['application/json' => ['schema' => self::body($rules)]];
+            $operation['requestBody'] = ['required' => true, 'content' => $content];
         }
 
         return $operation + ['responses' => self::responses($route)];

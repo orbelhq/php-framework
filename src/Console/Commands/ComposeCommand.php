@@ -38,7 +38,7 @@ final readonly class ComposeCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $options = array_map(
-            static fn(string $name, string|bool $value): string => $value === true ? '--' . $name : '--' . $name . '=' . $value,
+            static fn(string $name, string|bool $value): string => '--' . $name . ($value === true ? '' : '=' . $value),
             array_keys($arguments->options),
             $arguments->options,
         );

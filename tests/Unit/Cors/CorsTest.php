@@ -34,13 +34,22 @@ final class CorsTest extends TestCase
     {
         $client = $this->client(new Cors());
 
-        self::assertSame('*', $client->get('/v1/users', ['Origin' => 'https://a.test'])->header('Access-Control-Allow-Origin'));
-        self::assertSame('*', $client->get('/v1/missing', ['Origin' => 'https://a.test'])->header('Access-Control-Allow-Origin'));
+        self::assertSame(
+            '*',
+            $client->get('/v1/users', ['Origin' => 'https://a.test'])->header('Access-Control-Allow-Origin'),
+        );
+        self::assertSame(
+            '*',
+            $client->get('/v1/missing', ['Origin' => 'https://a.test'])->header('Access-Control-Allow-Origin'),
+        );
     }
 
     public function testOtherOriginsGetNoCorsHeaders(): void
     {
-        $response = $this->client(new Cors(['https://app.example.com']))->get('/v1/users', ['Origin' => 'https://evil.test']);
+        $response = $this->client(new Cors(['https://app.example.com']))->get(
+            '/v1/users',
+            ['Origin' => 'https://evil.test'],
+        );
 
         self::assertSame(200, $response->status());
         self::assertSame('', $response->header('Access-Control-Allow-Origin'));

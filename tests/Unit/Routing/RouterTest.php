@@ -70,7 +70,10 @@ final class RouterTest extends TestCase
         $router->version(1, static function (Router $router): void {
             $router->resource('products', ['name' => 'required|string'])->mcp(['index', 'show']);
         });
-        $tools = array_map(static fn(Route $route): string => $route->toolName(), array_filter($router->routes(), static fn(Route $route): bool => $route->isMcp()));
+        $tools = array_map(
+            static fn(Route $route): string => $route->toolName(),
+            array_filter($router->routes(), static fn(Route $route): bool => $route->isMcp()),
+        );
 
         self::assertSame(['get_v1_products', 'get_v1_products_id'], array_values($tools));
     }

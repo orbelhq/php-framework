@@ -50,7 +50,10 @@ final readonly class AboutCommand implements Command
         }
 
         $output->table(array_map(
-            static fn(string $name, string|int|bool $value): array => [$name, is_bool($value) ? ($value ? 'yes' : 'no') : (string) $value],
+            static fn(string $name, string|int|bool $value): array => [
+                $name,
+                is_bool($value) ? ($value ? 'yes' : 'no') : (string) $value,
+            ],
             array_keys($about),
             $about,
         ));

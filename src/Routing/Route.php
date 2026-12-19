@@ -91,7 +91,9 @@ final class Route
     {
         $path = (string) preg_replace('/:[a-z]+\}/', '}', $this->path());
 
-        return strtolower($this->method) . '_' . trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($path)), '_');
+        $name = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($path)), '_');
+
+        return strtolower($this->method) . '_' . $name;
     }
 
     public function inVersion(int $version): self

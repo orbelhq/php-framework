@@ -47,7 +47,11 @@ final readonly class MigrateStatusCommand implements Command
         }
 
         $output->table(array_map(
-            static fn(string $name, ?string $appliedAt): array => [$appliedAt === null ? 'Pending' : 'Applied', $name, $appliedAt ?? ''],
+            static fn(string $name, ?string $appliedAt): array => [
+                $appliedAt === null ? 'Pending' : 'Applied',
+                $name,
+                $appliedAt ?? '',
+            ],
             array_keys($status),
             $status,
         ));

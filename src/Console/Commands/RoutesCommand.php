@@ -37,7 +37,8 @@ final readonly class RoutesCommand implements Command
         $rows = [['METHOD', 'PATH', 'VERSION', 'HANDLER', 'SUMMARY']];
 
         foreach ($routes as $route) {
-            $rows[] = [$route['method'], $route['path'], (string) ($route['version'] ?? '-'), $route['handler'], $route['summary']];
+            $version = (string) ($route['version'] ?? '-');
+            $rows[] = [$route['method'], $route['path'], $version, $route['handler'], $route['summary']];
         }
         $output->table($rows);
 
@@ -45,7 +46,15 @@ final readonly class RoutesCommand implements Command
     }
 
     /**
-     * @return array{method: string, path: string, version: ?int, handler: string, summary: string, rules: array<string, string>, mcp: bool}
+     * @return array{
+     *     method: string,
+     *     path: string,
+     *     version: ?int,
+     *     handler: string,
+     *     summary: string,
+     *     rules: array<string, string>,
+     *     mcp: bool,
+     * }
      */
     private static function describe(Route $route): array
     {

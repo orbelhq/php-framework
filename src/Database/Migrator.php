@@ -50,7 +50,9 @@ final readonly class Migrator
      */
     private function applied(): array
     {
-        $this->db->execute('CREATE TABLE IF NOT EXISTS migrations (name VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)');
+        $this->db->execute(
+            'CREATE TABLE IF NOT EXISTS migrations (name VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)',
+        );
         $rows = $this->db->select('SELECT name, applied_at FROM migrations');
 
         return array_filter(array_column($rows, 'applied_at', 'name'), is_string(...));

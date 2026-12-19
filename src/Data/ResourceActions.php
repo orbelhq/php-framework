@@ -40,8 +40,8 @@ final readonly class ResourceActions
 
     public function update(): Closure
     {
-        return fn(Storage $storage, int $id, Input $input): array => $storage->table($this->table)->update($id, $input->all())
-            ?? throw $this->notFound($id);
+        return fn(Storage $storage, int $id, Input $input): array => $storage->table($this->table)
+            ->update($id, $input->all()) ?? throw $this->notFound($id);
     }
 
     public function destroy(): Closure

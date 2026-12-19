@@ -36,7 +36,8 @@ final readonly class ProcessRunner
     public function stream(array $command): int
     {
         $exitCode = 0;
-        passthru('cd ' . escapeshellarg($this->basePath) . ' && ' . implode(' ', array_map(escapeshellarg(...), $command)), $exitCode);
+        $line = implode(' ', array_map(escapeshellarg(...), $command));
+        passthru('cd ' . escapeshellarg($this->basePath) . ' && ' . $line, $exitCode);
 
         return $exitCode;
     }

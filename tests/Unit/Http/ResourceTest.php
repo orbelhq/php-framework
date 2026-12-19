@@ -14,7 +14,10 @@ final class ResourceTest extends TestCase
 {
     public function testAResourceReadsTheFieldsOfItsModel(): void
     {
-        self::assertSame(['id' => 1, 'name' => 'ARC', 'same' => true], LampResource::make(new Lamp(1, 'Arc'))->toArray());
+        self::assertSame(
+            ['id' => 1, 'name' => 'ARC', 'same' => true],
+            LampResource::make(new Lamp(1, 'Arc'))->toArray(),
+        );
     }
 
     public function testAMissingPropertyIsAnErrorAtRuntimeAsForPhpStan(): void
@@ -33,7 +36,10 @@ final class ResourceTest extends TestCase
 
         self::assertEquals(LampResource::make($lamps[1]), $list[1]);
         self::assertSame(
-            ['data' => [['id' => 1, 'name' => 'ARC', 'same' => true], ['id' => 2, 'name' => 'DESK', 'same' => true]], 'meta' => ['page' => 1, 'per_page' => 2, 'total' => 42, 'last_page' => 21]],
+            [
+                'data' => [['id' => 1, 'name' => 'ARC', 'same' => true], ['id' => 2, 'name' => 'DESK', 'same' => true]],
+                'meta' => ['page' => 1, 'per_page' => 2, 'total' => 42, 'last_page' => 21],
+            ],
             Json::decode((string) Json::ok($page)->getBody()),
         );
     }

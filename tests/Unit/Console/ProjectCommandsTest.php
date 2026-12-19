@@ -16,7 +16,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ProjectCommandsTest extends TestCase
 {
-    private const APP_CONFIG = "<?php\n\nreturn ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n";
+    private const APP_CONFIG = "<?php\n\n"
+        . "return ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n";
 
     private string $project;
 
@@ -41,7 +42,10 @@ final class ProjectCommandsTest extends TestCase
         file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
         mkdir($this->project . '/config');
         file_put_contents($this->project . '/config/app.php', self::APP_CONFIG);
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn (): array => []);");
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            "<?php \$router->get('/ping', static fn (): array => []);",
+        );
 
         self::assertSame([
             'orbel' => Application::VERSION,
@@ -51,14 +55,20 @@ final class ProjectCommandsTest extends TestCase
             'database' => 'sqlite',
             'routes' => 1,
         ], Json::decode($this->execute(new AboutCommand($this->project), ['--json'])));
-        self::assertStringContainsString("environment  local\ndebug        yes\n", $this->execute(new AboutCommand($this->project), []));
+        self::assertStringContainsString(
+            "environment  local\ndebug        yes\n",
+            $this->execute(new AboutCommand($this->project), []),
+        );
     }
 
     public function testComposeCommandsPassTheirArgumentsToDockerCompose(): void
     {
         $bin = $this->project . '/bin';
         mkdir($bin);
-        file_put_contents($bin . '/docker', "#!/bin/sh\necho \"\$@\" > " . escapeshellarg($this->project . '/called') . "\n");
+        file_put_contents(
+            $bin . '/docker',
+            "#!/bin/sh\necho \"\$@\" > " . escapeshellarg($this->project . '/called') . "\n",
+        );
         chmod($bin . '/docker', 0o755);
         $this->path = (string) getenv('PATH');
         putenv('PATH=' . $bin . ':' . $this->path);

@@ -36,7 +36,8 @@ final class ProblemDetails
             return self::response($error->status(), $error->getMessage(), $error->extensions(), $error->headers());
         }
 
-        $extensions = $debug ? ['exception' => $error::class, 'trace' => explode("\n", $error->getTraceAsString())] : [];
+        $trace = explode("\n", $error->getTraceAsString());
+        $extensions = $debug ? ['exception' => $error::class, 'trace' => $trace] : [];
 
         return self::response(500, $debug ? $error->getMessage() : '', $extensions);
     }
@@ -45,8 +46,12 @@ final class ProblemDetails
      * @param array<string, mixed> $extensions
      * @param array<string, string> $headers
      */
-    public static function response(int $status, string $detail = '', array $extensions = [], array $headers = []): ResponseInterface
-    {
+    public static function response(
+        int $status,
+        string $detail = '',
+        array $extensions = [],
+        array $headers = [],
+    ): ResponseInterface {
         $problem = ['type' => 'about:blank', 'title' => self::title($status), 'status' => $status];
 
         if ($detail !== '') {

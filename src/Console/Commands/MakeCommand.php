@@ -68,9 +68,10 @@ final readonly class MakeCommand implements Command
         $kind = self::KINDS[$this->kind];
         $values = self::values($name);
         $file = strtr($kind['file'], $values);
-        $this->write($file, strtr((string) file_get_contents(dirname(__DIR__) . '/Stubs/' . $kind['stub'] . '.stub'), $values));
+        $stub = (string) file_get_contents(dirname(__DIR__) . '/Stubs/' . $kind['stub'] . '.stub');
+        $this->write($file, strtr($stub, $values));
         $next = strtr($kind['next'], $values);
-        $arguments->json() ? $output->json(['files' => [$file], 'next' => $next]) : $output->line('Created: ' . $file . PHP_EOL . $next);
+        $output->result($arguments, ['files' => [$file], 'next' => $next], 'Created: ' . $file . PHP_EOL . $next);
 
         return 0;
     }

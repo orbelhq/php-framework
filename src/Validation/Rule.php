@@ -11,7 +11,9 @@ use InvalidArgumentException;
  */
 final readonly class Rule
 {
-    private const NAMES = ['required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'min', 'max', 'in'];
+    private const NAMES = [
+        'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'min', 'max', 'in',
+    ];
 
     /**
      * @param list<string> $arguments
@@ -36,6 +38,20 @@ final readonly class Rule
         }
 
         return $parsed;
+    }
+
+    /**
+     * The rules of a partial update: every field becomes optional.
+     *
+     * @param array<string, string> $rules field => "required|string|max:80"
+     *
+     * @return array<string, string>
+     */
+    public static function optional(array $rules): array
+    {
+        $optional = static fn(string $rule): string => implode('|', array_diff(explode('|', $rule), ['required']));
+
+        return array_map($optional, $rules);
     }
 
     public function check(mixed $value): ?string
@@ -80,7 +96,13 @@ final readonly class Rule
 
         $passes = $this->name === 'min' ? $size >= $limit : $size <= $limit;
 
-        return $passes ? null : rtrim(sprintf('must be %s %s %s', $this->name === 'min' ? 'at least' : 'at most', $this->arguments[0] ?? '0', self::unit($value)));
+        if ($passes) {
+            return null;
+        }
+
+        $bound = $this->name === 'min' ? 'at least' : 'at most';
+
+        return rtrim(sprintf('must be %s %s %s', $bound, $this->arguments[0] ?? '0', self::unit($value)));
     }
 
     /**

@@ -46,7 +46,7 @@ final readonly class OpenApiCommand implements Command
             throw new RuntimeException(sprintf('Cannot write "%s".', $file));
         }
 
-        $arguments->json() ? $output->json(['written' => $file]) : $output->line('Written: ' . $file);
+        $output->result($arguments, ['written' => $file], 'Written: ' . $file);
 
         return 0;
     }

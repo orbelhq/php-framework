@@ -27,7 +27,10 @@ final class ValidatorTest extends TestCase
 
     public function testNullableAcceptsNull(): void
     {
-        self::assertSame(['bio' => null], (new Validator())->validate(['bio' => null], ['bio' => 'required|nullable|string'])->all());
+        self::assertSame(
+            ['bio' => null],
+            (new Validator())->validate(['bio' => null], ['bio' => 'required|nullable|string'])->all(),
+        );
     }
 
     /**

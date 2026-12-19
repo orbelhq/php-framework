@@ -37,11 +37,19 @@ final class SeedCommandTest extends TestCase
         mkdir($this->project . '/database/seeds', 0o777, true);
         file_put_contents($this->project . '/database/seeds/2_tags.php', <<<'PHP'
             <?php
-            $seed->table('tags', 2, static fn(Orbel\Data\Fake $fake, int $number): array => ['name' => 'tag ' . $number]);
+            $seed->table(
+                'tags',
+                2,
+                static fn(Orbel\Data\Fake $fake, int $number): array => ['name' => 'tag ' . $number],
+            );
             PHP);
         file_put_contents($this->project . '/database/seeds/1_users.php', <<<'PHP'
             <?php
-            $seed->table('users', 3, static fn(Orbel\Data\Fake $fake): array => ['name' => $fake->name(), 'email' => $fake->email()]);
+            $seed->table(
+                'users',
+                3,
+                static fn(Orbel\Data\Fake $fake): array => ['name' => $fake->name(), 'email' => $fake->email()],
+            );
             PHP);
 
         self::assertSame(['seeded' => ['users' => 3, 'tags' => 2]], Json::decode($this->execute(['--json'])));
@@ -57,8 +65,22 @@ final class SeedCommandTest extends TestCase
         $second = new Fake(7);
 
         self::assertSame(
-            [$first->name(), $first->email(), $first->sentence(3), $first->number(1, 5), $first->boolean(), $first->date()],
-            [$second->name(), $second->email(), $second->sentence(3), $second->number(1, 5), $second->boolean(), $second->date()],
+            [
+                $first->name(),
+                $first->email(),
+                $first->sentence(3),
+                $first->number(1, 5),
+                $first->boolean(),
+                $first->date(),
+            ],
+            [
+                $second->name(),
+                $second->email(),
+                $second->sentence(3),
+                $second->number(1, 5),
+                $second->boolean(),
+                $second->date(),
+            ],
         );
         self::assertMatchesRegularExpression('/^2026-\d{2}-\d{2}$/', $first->date());
         self::assertMatchesRegularExpression('/^[A-Z][a-z]+( [a-z]+){2}\.$/', $first->sentence(3));

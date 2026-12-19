@@ -40,12 +40,25 @@ final readonly class Database
     {
         $driver = $env->get('DB_CONNECTION', 'sqlite');
         $database = $env->get('DB_DATABASE');
+        $host = $env->get('DB_HOST', '127.0.0.1');
 
         $dsn = match ($driver) {
             'sqlite' => 'sqlite:' . $database,
-            'mysql' => sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $env->get('DB_HOST', '127.0.0.1'), $env->int('DB_PORT', 3306), $database),
-            'pgsql', 'postgres' => sprintf('pgsql:host=%s;port=%d;dbname=%s', $env->get('DB_HOST', '127.0.0.1'), $env->int('DB_PORT', 5432), $database),
-            default => throw new DatabaseException(sprintf('Unknown DB_CONNECTION "%s": use sqlite, mysql or pgsql.', $driver)),
+            'mysql' => sprintf(
+                'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+                $host,
+                $env->int('DB_PORT', 3306),
+                $database,
+            ),
+            'pgsql', 'postgres' => sprintf(
+                'pgsql:host=%s;port=%d;dbname=%s',
+                $host,
+                $env->int('DB_PORT', 5432),
+                $database,
+            ),
+            default => throw new DatabaseException(
+                sprintf('Unknown DB_CONNECTION "%s": use sqlite, mysql or pgsql.', $driver),
+            ),
         };
 
         $user = $env->get('DB_USERNAME');
@@ -67,7 +80,11 @@ final readonly class Database
         /** @var list<array<string, mixed>> $rows */
         $rows = $this->run($sql, $params)->fetchAll();
 
-        return $class === null ? $rows : array_map(static fn(array $row): object => Hydrator::hydrate($class, $row), $rows);
+        if ($class === null) {
+            return $rows;
+        }
+
+        return array_map(static fn(array $row): object => Hydrator::hydrate($class, $row), $rows);
     }
 
     /**
@@ -82,7 +99,9 @@ final readonly class Database
     {
         [$condition, $params] = self::where($where);
 
-        return $this->select(sprintf('SELECT * FROM %s%s LIMIT 1', self::name($table), $condition), $params, $class)[0] ?? null;
+        $sql = sprintf('SELECT * FROM %s%s LIMIT 1', self::name($table), $condition);
+
+        return $this->select($sql, $params, $class)[0] ?? null;
     }
 
     /**
@@ -109,7 +128,9 @@ final readonly class Database
     {
         [$condition, $params] = self::where($where);
 
-        return $this->select(sprintf('SELECT * FROM %s%s ORDER BY %s', self::name($table), $condition, self::name($orderBy)), $params, $class);
+        $sql = sprintf('SELECT * FROM %s%s ORDER BY %s', self::name($table), $condition, self::name($orderBy));
+
+        return $this->select($sql, $params, $class);
     }
 
     /**
@@ -121,7 +142,8 @@ final readonly class Database
     {
         $columns = array_map(self::name(...), array_keys($values));
         $placeholders = implode(', ', array_fill(0, count($values), '?'));
-        $this->run(sprintf('INSERT INTO %s (%s) VALUES (%s)', self::name($table), implode(', ', $columns), $placeholders), array_values($values));
+        $sql = sprintf('INSERT INTO %s (%s) VALUES (%s)', self::name($table), implode(', ', $columns), $placeholders);
+        $this->run($sql, array_values($values));
 
         return (int) $this->pdo->lastInsertId();
     }
@@ -133,9 +155,11 @@ final readonly class Database
      */
     public function update(string $table, int $id, array $values): int
     {
-        $set = implode(', ', array_map(static fn(string $column): string => self::name($column) . ' = ?', array_keys($values)));
+        $assign = static fn(string $column): string => self::name($column) . ' = ?';
+        $set = implode(', ', array_map($assign, array_keys($values)));
+        $sql = sprintf('UPDATE %s SET %s WHERE id = ?', self::name($table), $set);
 
-        return $this->run(sprintf('UPDATE %s SET %s WHERE id = ?', self::name($table), $set), [...array_values($values), $id])->rowCount();
+        return $this->run($sql, [...array_values($values), $id])->rowCount();
     }
 
     public function delete(string $table, int $id): bool

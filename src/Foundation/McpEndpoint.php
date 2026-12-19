@@ -39,6 +39,10 @@ final readonly class McpEndpoint implements RequestHandlerInterface
         $server = new Server(Application::VERSION, new RouteTools($routes, $this->next, $request));
         $response = $server->respond(json_decode((string) $request->getBody(), true));
 
-        return $response === null ? new Response(202) : new Response(200, ['Content-Type' => 'application/json'], Json::encode($response));
+        if ($response === null) {
+            return new Response(202);
+        }
+
+        return new Response(200, ['Content-Type' => 'application/json'], Json::encode($response));
     }
 }
