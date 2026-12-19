@@ -3,6 +3,10 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 0.3 to 0.4
+
+Nothing to change. Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.4` together.
+
 ## From 0.2 to 0.3
 
 Nothing to change. Update `orbel/framework` and `orbel/php` to `^0.3` together. `Router::resource()`

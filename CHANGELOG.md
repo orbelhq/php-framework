@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 ### Added
 
 - AI: `orbel ai:install` copies the skills of `.ai/skills` to `.claude/skills` and `.agents/skills`,
@@ -110,7 +112,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/orbelhq/php-framework/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/orbelhq/php-framework/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/orbelhq/php-framework/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/orbelhq/php-framework/compare/v0.2.1...v0.2.2
