@@ -42,7 +42,7 @@ others together.
 | Module | Main classes | Role |
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
-| `Http` | `Json`, `Resource`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
+| `Http` | `Json`, `Resource`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |

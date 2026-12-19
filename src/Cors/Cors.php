@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class Cors implements MiddlewareInterface
 {
     private const EXPOSED = 'Location, Deprecation, Sunset, Retry-After, '
-        . 'RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset';
+        . 'RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-Request-Id';
 
     /**
      * @param list<string> $origins allowed origins such as `https://app.example.com`, or `*` for any
