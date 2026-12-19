@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Database: `orbel migrate:status` lists the SQL files of `database/migrations`, applied (with the UTC
+  date) or pending. `orbel make:migration create_orders` creates the next numbered file,
+  `database/migrations/0002_create_orders.sql`. Both accept `--json`.
+
 ## [0.4.1] - 2026-12-19
 
 ### Fixed

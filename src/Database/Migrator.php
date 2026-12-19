@@ -17,14 +17,11 @@ final readonly class Migrator
      */
     public function migrate(): array
     {
-        $this->db->execute('CREATE TABLE IF NOT EXISTS migrations (name VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)');
-        $done = array_column($this->db->select('SELECT name FROM migrations'), 'name');
+        $done = $this->applied();
         $applied = [];
 
-        foreach ($this->files() as $file) {
-            $name = basename($file);
-
-            if (in_array($name, $done, true)) {
+        foreach ($this->files() as $name => $file) {
+            if (isset($done[$name])) {
                 continue;
             }
 
@@ -39,13 +36,38 @@ final readonly class Migrator
     }
 
     /**
-     * @return list<string>
+     * @return array<string, string|null> file name => when it was applied (UTC), null while pending
+     */
+    public function status(): array
+    {
+        $done = $this->applied();
+
+        return array_map(static fn(string $file): ?string => $done[basename($file)] ?? null, $this->files());
+    }
+
+    /**
+     * @return array<array-key, string> file name => when it was applied
+     */
+    private function applied(): array
+    {
+        $this->db->execute('CREATE TABLE IF NOT EXISTS migrations (name VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)');
+        $rows = $this->db->select('SELECT name, applied_at FROM migrations');
+
+        return array_filter(array_column($rows, 'applied_at', 'name'), is_string(...));
+    }
+
+    /**
+     * @return array<string, string> file name => path, in name order
      */
     private function files(): array
     {
-        $files = glob($this->directory . '/*.sql');
-        $files = $files === false ? [] : $files;
-        sort($files);
+        $paths = glob($this->directory . '/*.sql');
+        $files = [];
+
+        foreach ($paths === false ? [] : $paths as $file) {
+            $files[basename($file)] = $file;
+        }
+        ksort($files);
 
         return $files;
     }

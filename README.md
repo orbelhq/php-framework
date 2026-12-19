@@ -81,7 +81,7 @@ What Orbel does for you:
 | Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
 | Responses | `{"data": ...}` envelope, `JsonResource`, `201 Created`, `204 No Content` |
 | Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON |
-| Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate` for `database/migrations/*.sql` |
+| Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate`, `migrate:status` and `make:migration` for `database/migrations/*.sql` |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller |
@@ -94,7 +94,7 @@ What Orbel does for you:
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
-| Command line | `orbel new`, `serve`, `up`, `check`, `routes`, `migrate`, `make:resource`, `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
+| Command line | `orbel new`, `serve`, `up`, `check`, `routes`, `migrate`, `migrate:status`, `make:migration`, `make:resource`, `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
 | AI tooling | `orbel mcp`: development MCP server on stdio, with the `list-routes`, `openapi` and `run-check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
 | API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
 

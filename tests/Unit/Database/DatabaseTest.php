@@ -95,6 +95,7 @@ final class DatabaseTest extends TestCase
         self::assertSame(['0001_create_tags.sql'], $migrator->migrate());
         self::assertSame([], $migrator->migrate());
         self::assertSame(1, $this->db->insert('tags', ['name' => 'new']));
+        self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string) $migrator->status()['0001_create_tags.sql']);
 
         unlink($directory . '/0001_create_tags.sql');
         rmdir($directory);
