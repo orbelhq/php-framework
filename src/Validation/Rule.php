@@ -14,7 +14,7 @@ final readonly class Rule
 {
     private const NAMES = [
         'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'uuid',
-        'min', 'max', 'in',
+        'min', 'max', 'in', 'unique',
     ];
 
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
@@ -71,7 +71,12 @@ final readonly class Rule
         $columns = ['id', ...array_keys($rules)];
         $sorts = [...$columns, ...array_map(static fn(string $column): string => '-' . $column, $columns)];
 
-        return [...self::optional($rules), 'sort' => 'in:' . implode(',', $sorts)];
+        $filter = static fn(string $rule): string => implode('|', array_filter(
+            explode('|', $rule),
+            static fn(string $part): bool => !str_starts_with($part, 'unique:'),
+        ));
+
+        return [...array_map($filter, self::optional($rules)), 'sort' => 'in:' . implode(',', $sorts)];
     }
 
     /**

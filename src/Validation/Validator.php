@@ -4,26 +4,35 @@ declare(strict_types=1);
 
 namespace Orbel\Validation;
 
+use Closure;
+use Orbel\Data\Table;
 use Orbel\Http\Input;
+use Orbel\Http\Page;
 
 /**
  * Validates input against route rules and keeps only the declared fields.
  */
-final class Validator
+final readonly class Validator
 {
+    /**
+     * @param (Closure(string): Table)|null $tables the tables that `unique:users` reads
+     */
+    public function __construct(private ?Closure $tables = null) {}
+
     /**
      * @param array<mixed> $data
      * @param array<string, string> $rules
+     * @param int|null $id the row being updated, which `unique` does not count
      *
      * @throws ValidationException when at least one field is invalid
      */
-    public function validate(array $data, array $rules): Input
+    public function validate(array $data, array $rules, ?int $id = null): Input
     {
         $errors = [];
         $valid = [];
 
         foreach ($rules as $field => $fieldRules) {
-            $messages = $this->validateField($data, $field, Rule::parse($fieldRules));
+            $messages = $this->validateField($data, $field, Rule::parse($fieldRules), $id);
 
             if ($messages !== []) {
                 $errors[$field] = $messages;
@@ -45,7 +54,7 @@ final class Validator
      *
      * @return list<string>
      */
-    private function validateField(array $data, string $field, array $rules): array
+    private function validateField(array $data, string $field, array $rules, ?int $id): array
     {
         $names = array_map(static fn(Rule $rule): string => $rule->name, $rules);
         $present = array_key_exists($field, $data);
@@ -58,7 +67,7 @@ final class Validator
         $messages = [];
 
         foreach ($rules as $rule) {
-            $message = $rule->check($value);
+            $message = $rule->name === 'unique' ? $this->checkUnique($rule, $field, $value, $id) : $rule->check($value);
 
             if ($message !== null) {
                 $messages[] = sprintf('The %s field %s.', $field, $message);
@@ -82,5 +91,17 @@ final class Validator
         }
 
         return [];
+    }
+
+    private function checkUnique(Rule $rule, string $field, mixed $value, ?int $id): ?string
+    {
+        if ($this->tables === null) {
+            return null;
+        }
+
+        $rows = ($this->tables)($rule->arguments[0] ?? '')->paginate(new Page(1, 2), [$field => $value])->items;
+        $others = array_filter($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
+
+        return $others === [] ? null : 'is already taken';
     }
 }

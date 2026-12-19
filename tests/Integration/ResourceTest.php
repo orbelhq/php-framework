@@ -36,7 +36,7 @@ final class ResourceTest extends TestCase
             $router->version(1, static function (Router $router): void {
                 $router->resource(
                     'products',
-                    ['name' => 'required|string|max:120', 'price' => 'required|integer|min:0'],
+                    ['name' => 'required|string|max:120|unique:products', 'price' => 'required|integer|min:0'],
                 );
                 $router->resource('tags', ['name' => 'required|string'], only: ['index', 'show']);
             });
@@ -92,6 +92,8 @@ final class ResourceTest extends TestCase
         self::assertSame([3, 1], self::column($client->get('/v1/products?price=35&sort=-id'), 'id'));
         self::assertSame(['Chair', 'Desk', 'Lamp'], self::column($client->get('/v1/products?sort=name'), 'name'));
         self::assertSame(422, $client->get('/v1/products?sort=secret')->status());
+        self::assertSame(422, $client->post('/v1/products', ['name' => 'Desk', 'price' => 1])->status());
+        self::assertSame(200, $client->patch('/v1/products/2', ['name' => 'Desk'])->status());
         self::assertSame(204, $client->delete('/v1/products/1')->status());
         self::assertSame(404, $client->get('/v1/products/1')->status());
     }

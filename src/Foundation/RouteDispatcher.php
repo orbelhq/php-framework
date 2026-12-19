@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Orbel\Container\Container;
+use Orbel\Data\Storage;
+use Orbel\Data\Table;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
@@ -70,7 +72,8 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         $request = $request->withAttribute(RouteMatch::class, $match);
 
         $middleware = array_map($this->resolve(...), $match->route->getMiddleware());
-        $invoker = new ControllerInvoker($this->container, new Validator());
+        $tables = fn(string $name): Table => $this->container->make(Storage::class)->table($name);
+        $invoker = new ControllerInvoker($this->container, new Validator($tables));
         $pipeline = new Pipeline($middleware, new RouteHandler($invoker));
 
         return $this->versions->decorate($pipeline->handle($request), $match->route->getVersion());
