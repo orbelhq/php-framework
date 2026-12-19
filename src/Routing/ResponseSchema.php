@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Routing;
+
+use BackedEnum;
+use Closure;
+use DateTimeImmutable;
+use Orbel\Data\Fake;
+use Orbel\Data\Hydrator;
+use Orbel\Http\Json;
+use Orbel\Http\Paginated;
+use Orbel\Http\Resource;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
+use stdClass;
+use Throwable;
+
+/**
+ * The JSON schema of what an action returns, read from its return type: `UserResource`, or `Paginated` with
+ * `@return Paginated<UserResource>`. The resource renders a sample of its model, built from the model's
+ * constructor; the schema and its example come from that sample.
+ */
+final class ResponseSchema
+{
+    /**
+     * @param Closure|array{class-string, string} $handler
+     *
+     * @return array<string, mixed>|null the schema of the response body, or null when it cannot be known
+     */
+    public static function of(Closure|array $handler): ?array
+    {
+        if ($handler instanceof Closure) {
+            return null;
+        }
+
+        $method = new ReflectionMethod($handler[0], $handler[1]);
+        $type = $method->getReturnType();
+        $name = $type instanceof ReflectionNamedType ? $type->getName() : '';
+
+        if ($name === Paginated::class) {
+            preg_match('/@return\s+Paginated<\\\\?([\w\\\\]+)>/', (string) $method->getDocComment(), $match);
+            $item = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
+
+            return $item === null ? null : self::envelope(['type' => 'array', 'items' => $item], true);
+        }
+
+        $item = self::resource($name);
+
+        return $item === null ? null : self::envelope($item, false);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    private static function envelope(array $data, bool $paginated): array
+    {
+        $properties = ['data' => $data];
+
+        if ($paginated) {
+            $meta = ['page' => 1, 'per_page' => 20, 'total' => 1, 'last_page' => 1];
+            $properties['meta'] = self::schema($meta);
+        }
+
+        return ['type' => 'object', 'properties' => $properties];
+    }
+
+    /**
+     * @param class-string|string $class
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function resource(string $class): ?array
+    {
+        if (!is_subclass_of($class, Resource::class)) {
+            return null;
+        }
+
+        $model = self::model($class);
+
+        try {
+            $resource = $class::make(Hydrator::hydrate($model, self::sample($model)));
+            $sample = Json::decode(Json::encode($resource->toArray()));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return self::schema($sample) + ['examples' => [$sample]];
+    }
+
+    /**
+     * The model of a resource, named in `@extends Resource<User>`, or the resource name without `Resource`.
+     *
+     * @param class-string $class
+     *
+     * @return class-string
+     */
+    private static function model(string $class): string
+    {
+        $resource = new ReflectionClass($class);
+        $comment = (string) $resource->getDocComment();
+        preg_match('/@extends\s+\\\\?(?:[\w\\\\]+\\\\)?Resource<\\\\?([\w\\\\]+)>/', $comment, $match);
+        $name = $match[1] ?? substr($resource->getShortName(), 0, -strlen('Resource'));
+        $model = self::resolve($name, $resource);
+
+        return class_exists($model) ? $model : stdClass::class;
+    }
+
+    /**
+     * @param ReflectionClass<object> $context
+     */
+    private static function resolve(string $name, ReflectionClass $context): string
+    {
+        $sibling = $context->getNamespaceName() . '\\' . $name;
+
+        return class_exists($sibling) ? $sibling : $name;
+    }
+
+    /**
+     * @param class-string $model
+     *
+     * @return array<string, mixed>
+     */
+    private static function sample(string $model): array
+    {
+        $fake = new Fake();
+        $row = [];
+
+        foreach ((new ReflectionClass($model))->getConstructor()?->getParameters() ?? [] as $parameter) {
+            $type = $parameter->getType();
+            $name = $parameter->getName();
+            $row[$name] = match ($type instanceof ReflectionNamedType ? $type->getName() : 'string') {
+                'int' => 1,
+                'float' => 9.5,
+                'bool' => true,
+                'array' => '[]',
+                DateTimeImmutable::class => '2026-12-31T10:00:00+00:00',
+                'string' => str_contains($name, 'email') ? $fake->email() : $fake->name(),
+                default => self::firstCase($type instanceof ReflectionNamedType ? $type->getName() : ''),
+            };
+        }
+
+        return $row;
+    }
+
+    private static function firstCase(string $enum): int|string|null
+    {
+        return is_subclass_of($enum, BackedEnum::class) ? ($enum::cases()[0] ?? null)?->value : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function schema(mixed $value): array
+    {
+        return match (true) {
+            is_int($value) => ['type' => 'integer'],
+            is_float($value) => ['type' => 'number'],
+            is_bool($value) => ['type' => 'boolean'],
+            is_string($value) => ['type' => 'string'],
+            is_array($value) && array_is_list($value) => ['type' => 'array'],
+            is_array($value) => ['type' => 'object', 'properties' => array_map(self::schema(...), $value)],
+            default => ['type' => 'null'],
+        };
+    }
+}

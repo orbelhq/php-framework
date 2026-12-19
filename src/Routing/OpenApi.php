@@ -207,6 +207,12 @@ final readonly class OpenApi
             'DELETE' => ['204' => ['description' => 'No content']],
             default => ['200' => ['description' => 'Success, in the `data` envelope']],
         };
+        $schema = ResponseSchema::of($route->handler);
+        $status = (string) array_key_first($responses);
+
+        if ($schema !== null && $status !== '204') {
+            $responses[$status]['content'] = ['application/json' => ['schema' => $schema]];
+        }
 
         if ($route->pattern->parameters !== []) {
             $responses['404'] = self::PROBLEM;
