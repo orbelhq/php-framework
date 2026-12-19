@@ -29,6 +29,9 @@ final readonly class Kernel
         $this->commands = $indexed;
     }
 
+    /** The kinds of `orbel make:*` built from a stub. */
+    private const MAKE = ['controller', 'middleware', 'command', 'test'];
+
     public static function default(string $basePath, Output $output = new Output()): self
     {
         $runner = new ProcessRunner($basePath);
@@ -49,13 +52,11 @@ final readonly class Kernel
             new Commands\VersionDeprecateCommand($basePath),
             new Commands\MigrateCommand($basePath),
             new Commands\MigrateStatusCommand($basePath),
+            new Commands\SeedCommand($basePath),
             new Commands\CacheClearCommand($basePath),
             $openApi,
             new Commands\MakeResourceCommand($basePath),
-            new Commands\MakeCommand($basePath, 'controller'),
-            new Commands\MakeCommand($basePath, 'middleware'),
-            new Commands\MakeCommand($basePath, 'command'),
-            new Commands\MakeCommand($basePath, 'test'),
+            ...array_map(static fn(string $kind): Command => new Commands\MakeCommand($basePath, $kind), self::MAKE),
             new Commands\MakeMigrationCommand($basePath),
             new Commands\AiInstallCommand($basePath),
             new Commands\McpCommand(['list-routes' => $routes, 'openapi' => $openApi, 'run-check' => $check]),

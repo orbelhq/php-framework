@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console\Commands;
+
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+use Orbel\Data\Seeder;
+use Orbel\Data\Storage;
+use Orbel\Foundation\AppLoader;
+
+/**
+ * `orbel db:seed`: runs the files of `database/seeds`, in name order, to fill the tables with fake rows.
+ */
+final readonly class SeedCommand implements Command
+{
+    public function __construct(private string $basePath) {}
+
+    public function name(): string
+    {
+        return 'db:seed';
+    }
+
+    public function description(): string
+    {
+        return 'Fill the tables with the rows of database/seeds/*.php';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $storage = (new AppLoader($this->basePath))->load()->container()->make(Storage::class);
+        $seed = new Seeder($storage);
+        $files = glob($this->basePath . '/database/seeds/*.php');
+
+        foreach ($files === false ? [] : $files as $file) {
+            (static function (Seeder $seed, string $file): void {
+                require $file;
+            })($seed, $file);
+        }
+
+        $counts = $seed->counts();
+
+        if ($arguments->json()) {
+            $output->json(['seeded' => $counts]);
+
+            return 0;
+        }
+
+        $lines = array_map(
+            static fn(string $table, int $rows): string => sprintf('%s: %d rows', $table, $rows),
+            array_keys($counts),
+            $counts,
+        );
+        $output->line($lines === [] ? 'Nothing to seed: add a file to database/seeds.' : 'Seeded ' . implode(', ', $lines));
+
+        return 0;
+    }
+}
