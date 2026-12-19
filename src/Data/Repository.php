@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 use ReflectionClass;
@@ -20,7 +21,8 @@ use ReflectionClass;
  * }
  * ```
  *
- * The table is named after the model: `User` is stored in `users`.
+ * The table is named after the model: `User` is stored in `users`. `get()`, `update()` and `delete()` answer
+ * 404 when the id does not exist, so a controller has no check to write.
  *
  * @template T of object
  */
@@ -31,13 +33,17 @@ abstract class Repository
 
     private Table $table;
 
+    private string $name;
+
     public function __construct(Storage $storage)
     {
-        $name = (new ReflectionClass($this->model))->getShortName();
-        $this->table = $storage->table(strtolower($name) . 's');
+        $this->name = (new ReflectionClass($this->model))->getShortName();
+        $this->table = $storage->table(strtolower($this->name) . 's');
     }
 
     /**
+     * Returns the model, or null when it does not exist.
+     *
      * @return T|null
      */
     public function find(int $id): ?object
@@ -45,6 +51,18 @@ abstract class Repository
         $row = $this->table->find($id);
 
         return $row === null ? null : $this->build($row);
+    }
+
+    /**
+     * Returns the model.
+     *
+     * @return T
+     *
+     * @throws HttpException 404 when it does not exist
+     */
+    public function get(int $id): object
+    {
+        return $this->find($id) ?? throw $this->notFound($id);
     }
 
     /**
@@ -70,22 +88,29 @@ abstract class Repository
     }
 
     /**
-     * Changes the given fields of a model and returns it, or null when it does not exist.
+     * Changes the given fields of a model and returns it.
      *
      * @param array<string, mixed> $values
      *
-     * @return T|null
+     * @return T
+     *
+     * @throws HttpException 404 when it does not exist
      */
-    public function update(int $id, array $values): ?object
+    public function update(int $id, array $values): object
     {
-        $row = $this->table->update($id, $values);
+        $row = $this->table->update($id, $values) ?? throw $this->notFound($id);
 
-        return $row === null ? null : $this->build($row);
+        return $this->build($row);
     }
 
-    public function delete(int $id): bool
+    /**
+     * @throws HttpException 404 when it does not exist
+     */
+    public function delete(int $id): void
     {
-        return $this->table->delete($id);
+        if (!$this->table->delete($id)) {
+            throw $this->notFound($id);
+        }
     }
 
     /**
@@ -96,5 +121,10 @@ abstract class Repository
     private function build(array $row): object
     {
         return Hydrator::hydrate($this->model, $row);
+    }
+
+    private function notFound(int $id): HttpException
+    {
+        return new HttpException(404, sprintf('%s %d does not exist.', $this->name, $id));
     }
 }

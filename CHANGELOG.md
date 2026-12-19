@@ -6,7 +6,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Data: `Repository::get($id)` returns the model or answers `404` with `User 7 does not exist.`, so a
+  controller action fits on one line.
+
 ### Changed
+
+- Data: `Repository::update()` and `delete()` answer `404` when the id does not exist; `update()` always
+  returns the model and `delete()` returns nothing. `make:controller` and `make:resource` generate the short
+  form.
 
 - Data: a repository builds its models with `Orbel\Data\Hydrator` (moved from `Orbel\Database`), like
   `Database::select()`: integers, booleans, dates, backed enums and JSON arrays are converted, so a model reads

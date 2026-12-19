@@ -12,6 +12,9 @@ Patch releases never need one.
   only allowed when it is not `production`.
 - `public/index.php` can drop its `MAX_REQUESTS` lines: `(new WorkerRunner($app))->run();`.
 - Create projects with the global `orbel new`, not with `./orbel new`.
+- `Repository::update()` and `delete()` throw a `404` `HttpException` when the id does not exist, instead of
+  returning `null` and `false`: drop the `?? throw` and `if (!...)` checks of your controllers, and use
+  `$repository->get($id)` where you wrote `find($id) ?? throw ...`. A `destroy()` action can return `void`.
 
 ## From 0.4 to 0.5
 
