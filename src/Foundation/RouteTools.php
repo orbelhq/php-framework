@@ -31,7 +31,7 @@ final readonly class RouteTools implements Tools
     public function list(): array
     {
         return array_map(static fn(Route $route): array => [
-            'name' => $route->toolName(),
+            'name' => $route->getToolName(),
             'title' => $route->getSummary(),
             'description' => trim($route->getSummary() . "\n\n" . $route->getDescription()),
             'inputSchema' => OpenApi::inputSchema($route),
@@ -42,7 +42,7 @@ final readonly class RouteTools implements Tools
     public function call(string $name, array $arguments): ?array
     {
         foreach ($this->routes as $route) {
-            if ($route->toolName() === $name) {
+            if ($route->getToolName() === $name) {
                 $response = $this->handler->handle($this->request($route, $arguments));
                 $body = (string) $response->getBody();
                 $data = json_decode($body, true);
@@ -60,7 +60,7 @@ final readonly class RouteTools implements Tools
      */
     private function request(Route $route, array $arguments): ServerRequestInterface
     {
-        $path = $route->path();
+        $path = $route->getPath();
 
         foreach (array_keys($route->pattern->parameters) as $parameter) {
             $value = $arguments[$parameter] ?? '';

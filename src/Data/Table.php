@@ -22,7 +22,7 @@ interface Table
      *
      * @return Paginated<array<string, mixed>>
      */
-    public function page(Page $page): Paginated;
+    public function paginate(Page $page): Paginated;
 
     /**
      * Stores a new row and returns it with its id.

@@ -15,6 +15,10 @@ Patch releases never need one.
 - `Repository::update()` and `delete()` throw a `404` `HttpException` when the id does not exist, instead of
   returning `null` and `false`: drop the `?? throw` and `if (!...)` checks of your controllers, and use
   `$repository->get($id)` where you wrote `find($id) ?? throw ...`. A `destroy()` action can return `void`.
+- In `.env`, rename `ORBEL_STORAGE` to `STORAGE_DRIVER` and `ORBEL_STORAGE_PATH` to `STORAGE_PATH`.
+- `Orbel\Cache\InvalidKey` is `InvalidKeyException`; a custom `Table` implements `paginate()` instead of
+  `page()`; `Route::path()`, `version()`, `handlerName()` and `toolName()` are `getPath()`, `getVersion()`,
+  `getHandlerName()` and `getToolName()`; the MCP tools `list-routes` and `run-check` are `routes` and `check`.
 
 ## From 0.4 to 0.5
 

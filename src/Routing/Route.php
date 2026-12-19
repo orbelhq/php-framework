@@ -87,9 +87,9 @@ final class Route
     /**
      * The MCP tool name: the method and the path, such as `get_v1_products_id` for `GET /v1/products/{id}`.
      */
-    public function toolName(): string
+    public function getToolName(): string
     {
-        $path = (string) preg_replace('/:[a-z]+\}/', '}', $this->path());
+        $path = (string) preg_replace('/:[a-z]+\}/', '}', $this->getPath());
 
         $name = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($path)), '_');
 
@@ -103,12 +103,12 @@ final class Route
         return $this;
     }
 
-    public function path(): string
+    public function getPath(): string
     {
         return $this->pattern->path;
     }
 
-    public function version(): ?int
+    public function getVersion(): ?int
     {
         return $this->version;
     }
@@ -139,7 +139,7 @@ final class Route
         return $this->middleware;
     }
 
-    public function handlerName(): string
+    public function getHandlerName(): string
     {
         if ($this->handler instanceof Closure) {
             return 'Closure';

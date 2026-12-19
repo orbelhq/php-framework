@@ -51,7 +51,7 @@ others together.
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
-| `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
+| `Cache` | `Cache`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted in the cache |
@@ -144,7 +144,7 @@ Every command accepts `--json` (`Arguments::json()`) so that tools and AI agents
 ### A storage
 
 `Repository` and `$router->resource()` read and write rows through `Storage`, which returns a `Table`
-(`src/Data`): `JsonTable` by default, `SqlTable` with `ORBEL_STORAGE=database`. A new storage implements
+(`src/Data`): `JsonTable` by default, `SqlTable` with `STORAGE_DRIVER=database`. A new storage implements
 `Table` and is chosen in `Storage::table()`; `Repository` (`find`, `get`, `paginate`, `create`, `update`, `delete`)
 stays the same, so that a project switches storage without changing its code.
 

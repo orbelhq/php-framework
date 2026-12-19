@@ -181,9 +181,9 @@ final class Router
         $this->routes[] = $route;
 
         if ($route->pattern->isStatic) {
-            $this->static[$method][$route->path()] = $route;
+            $this->static[$method][$route->getPath()] = $route;
         } else {
-            $this->dynamic[$method][self::segments($route->path())][] = $route;
+            $this->dynamic[$method][self::segments($route->getPath())][] = $route;
         }
 
         return $route;

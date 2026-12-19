@@ -105,7 +105,7 @@ final readonly class MakeResourceCommand implements Command
         foreach ((new AppLoader($this->basePath))->load()->router()->routes() as $route) {
             $stores = $route->method === 'POST' && $route->handler instanceof Closure;
 
-            if ($stores && str_ends_with($route->path(), $path)) {
+            if ($stores && str_ends_with($route->getPath(), $path)) {
                 return $route->getRules();
             }
         }

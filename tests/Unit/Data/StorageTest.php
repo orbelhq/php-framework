@@ -33,7 +33,7 @@ final class StorageTest extends TestCase
 
     public function testTablesAreSqlWithTheDatabaseStorage(): void
     {
-        file_put_contents($this->project . '/.env', "ORBEL_STORAGE=database\nDB_DATABASE=:memory:\n");
+        file_put_contents($this->project . '/.env', "STORAGE_DRIVER=database\nDB_DATABASE=:memory:\n");
 
         self::assertInstanceOf(SqlTable::class, $this->storage()->table('products'));
     }

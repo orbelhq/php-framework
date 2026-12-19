@@ -36,7 +36,7 @@ final readonly class JsonTable implements Table
      *
      * @throws JsonException when the file is corrupted
      */
-    public function page(Page $page): Paginated
+    public function paginate(Page $page): Paginated
     {
         $rows = $this->read();
         ksort($rows);

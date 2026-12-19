@@ -24,7 +24,7 @@ final class RouterTest extends TestCase
         self::assertSame([], $router->match('GET', '/v2/users/')->parameters);
         $match = $router->match('GET', '/v2/users/42/posts/hello-world');
         self::assertSame(['id' => 42, 'slug' => 'hello-world'], $match->parameters);
-        self::assertSame(2, $match->route->version());
+        self::assertSame(2, $match->route->getVersion());
     }
 
     public function testHeadUsesGetRoutes(): void
@@ -49,7 +49,7 @@ final class RouterTest extends TestCase
             $router->post('/users', static fn(): null => null);
         });
 
-        self::assertSame('/admin/users', $router->routes()[0]->path());
+        self::assertSame('/admin/users', $router->routes()[0]->getPath());
     }
 
     public function testAnIntParameterRejectsText(): void
@@ -79,7 +79,7 @@ final class RouterTest extends TestCase
             $router->resource('products', ['name' => 'required|string'])->mcp(['index', 'show']);
         });
         $tools = array_map(
-            static fn(Route $route): string => $route->toolName(),
+            static fn(Route $route): string => $route->getToolName(),
             array_filter($router->routes(), static fn(Route $route): bool => $route->isMcp()),
         );
 

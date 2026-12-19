@@ -78,13 +78,13 @@ What Orbel does for you:
 | Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
 | Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
 | Responses | `{"data": ...}` envelope, `Resource` (`UserResource::make($user)`, `::collection($page)`), `201 Created`, `204 No Content` |
-| Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON or, with `ORBEL_STORAGE=database`, in SQL |
+| Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON or, with `STORAGE_DRIVER=database`, in SQL |
 | Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate`, `migrate:status` and `make:migration` for `database/migrations/*.sql` |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
-| Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `ORBEL_STORAGE=database`; `orbel db:seed` fills them with the fake rows of `database/seeds/*.php` |
+| Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `STORAGE_DRIVER=database`; `orbel db:seed` fills them with the fake rows of `database/seeds/*.php` |
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Health | `GET /health` answers `200` with `{"data": {"status": "ok"}}`, before the middleware, for load balancers and containers |
@@ -96,7 +96,7 @@ What Orbel does for you:
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `version:new`, `version:deprecate`, `migrate`, `migrate:status`, `make:migration`, `db:seed`, `make:resource` (`--eject` turns a `resource()` into code), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
-| AI tooling | `orbel mcp`: development MCP server on stdio, with the `list-routes`, `openapi` and `run-check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
+| AI tooling | `orbel mcp`: development MCP server on stdio, with the `routes`, `openapi` and `check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
 | API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
 
 Planned next: SQL storage for resources. Every release is listed in [CHANGELOG.md](CHANGELOG.md).

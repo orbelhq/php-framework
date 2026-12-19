@@ -61,10 +61,10 @@ final class Application implements RequestHandlerInterface
         $container = new Container();
         $container->instance(Env::class, $env);
         $container->instance(Config::class, $config);
-        $storage = $env->get('ORBEL_STORAGE_PATH', $basePath . '/storage');
+        $storage = $env->get('STORAGE_PATH', $basePath . '/storage');
         $cache = new Cache($storage . '/cache');
         $database = static fn(): Database => $container->make(Database::class);
-        $sql = $env->get('ORBEL_STORAGE', 'json') === 'database';
+        $sql = $env->get('STORAGE_DRIVER', 'json') === 'database';
         $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
