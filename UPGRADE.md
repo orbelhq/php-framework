@@ -3,6 +3,18 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 0.4 to 0.5
+
+Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.5` together. Nothing breaks; these changes
+are optional:
+
+- `UpCommand` is gone: `orbel up`, `down` and `logs` share `ComposeCommand`.
+- A resource can extend `Orbel\Http\Resource` instead of `JsonResource`: drop its constructor, read the
+  fields as `$this->email`, and build it with `UserResource::make($user)` or `UserResource::collection($page)`.
+- `tests/TestCase.php` can extend `Orbel\Testing\TestCase`, which creates the application and the storage
+  of each test and gives `$this->get('/v1/users')->assertOk()`.
+- Every response now carries `X-Request-Id`, and `GET /health` answers `200` before the middleware.
+
 ## From 0.3 to 0.4
 
 Nothing to change. Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.4` together.
