@@ -15,6 +15,11 @@ use Psr\Http\Message\UploadedFileInterface;
 final readonly class Storage
 {
     /**
+     * Extensions a web server could run or a browser could execute: an upload never keeps them.
+     */
+    private const RUNNABLE = '/^(php\d?|phtml|phar|pht|phps|cgi|pl|py|rb|sh|exe|html?|xhtml|svg|js|mjs)\z/';
+
+    /**
      * @param (Closure(): Database)|null $database the SQL database, null to use JSON files
      */
     public function __construct(private string $path, private ?Closure $database = null) {}
@@ -48,7 +53,8 @@ final readonly class Storage
         }
 
         $extension = strtolower(pathinfo((string) $file->getClientFilename(), PATHINFO_EXTENSION));
-        $extension = preg_match('/^[a-z0-9]{1,8}\z/', $extension) === 1 ? '.' . $extension : '';
+        $safe = preg_match('/^[a-z0-9]{1,8}\z/', $extension) === 1 && preg_match(self::RUNNABLE, $extension) !== 1;
+        $extension = $safe ? '.' . $extension : '';
         $relative = sprintf('uploads/%s/%s%s', $folder, bin2hex(random_bytes(8)), $extension);
 
         if (!is_dir(dirname($this->path . '/' . $relative))) {
