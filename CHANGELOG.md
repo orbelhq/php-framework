@@ -6,6 +6,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- MCP: `orbel mcp` starts the development MCP server on stdio, for the AI agents that write a project.
+  Its tools `list-routes`, `openapi` and `run-check` return what `orbel routes`, `orbel openapi` and
+  `orbel check` print with `--json`. Declare it in the project's `.mcp.json` with the command
+  `vendor/bin/orbel mcp`.
+
 ## [0.2.3] - 2026-12-19
 
 ### Fixed

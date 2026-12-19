@@ -32,17 +32,21 @@ final readonly class Kernel
     public static function default(string $basePath, Output $output = new Output()): self
     {
         $runner = new ProcessRunner($basePath);
+        $check = new Commands\CheckCommand($runner);
+        $routes = new Commands\RoutesCommand(new AppLoader($basePath));
+        $openApi = new Commands\OpenApiCommand(new AppLoader($basePath));
 
         return new self([
             new Commands\NewCommand($runner),
             new Commands\ServeCommand($runner),
             new Commands\UpCommand($runner),
-            new Commands\CheckCommand($runner),
-            new Commands\RoutesCommand(new AppLoader($basePath)),
+            $check,
+            $routes,
             new Commands\MigrateCommand($basePath),
             new Commands\CacheClearCommand($basePath),
-            new Commands\OpenApiCommand(new AppLoader($basePath)),
+            $openApi,
             new Commands\MakeResourceCommand($basePath),
+            new Commands\McpCommand(['list-routes' => $routes, 'openapi' => $openApi, 'run-check' => $check]),
             ...self::packageCommands($basePath),
         ], $output);
     }
