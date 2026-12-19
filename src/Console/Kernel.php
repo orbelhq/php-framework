@@ -55,6 +55,7 @@ final readonly class Kernel
             new Commands\CacheClearCommand($basePath),
             $openApi,
             new Commands\MakeResourceCommand($basePath),
+            new Commands\MakeApiCommand($basePath),
             ...array_map(static fn(string $kind): Command => new Commands\MakeCommand($basePath, $kind), self::MAKE),
             new Commands\MakeMigrationCommand($basePath),
             new Commands\AiInstallCommand($basePath),

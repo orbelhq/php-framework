@@ -17,7 +17,7 @@ final readonly class MakeResourceCommand implements Command
 {
     private const TYPES = ['string' => 'string', 'int' => 'integer', 'float' => 'numeric', 'bool' => 'boolean'];
 
-    private const PHP_TYPES = ['integer' => 'int', 'numeric' => 'float', 'boolean' => 'bool'];
+    private const PHP_TYPES = ['integer' => 'int', 'numeric' => 'float', 'boolean' => 'bool', 'array' => 'array'];
 
     private const FILES = [
         'model' => '',
@@ -52,7 +52,7 @@ final readonly class MakeResourceCommand implements Command
         $eject = $arguments->has('eject');
         $rules = $eject ? $this->resourceRules($name) : self::rules(array_slice($arguments->positional, 1));
         $files = $this->write($name, $rules);
-        $routes = self::routes($name, $rules);
+        $routes = implode("\n\n", self::routes($name, $rules));
 
         if ($arguments->json()) {
             $output->json(['files' => $files, 'routes' => $routes]);
@@ -116,11 +116,15 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * @param array<string, string> $rules
+     * Writes the model, repository, resource and controller of a domain, such as `src/Products/`.
+     *
+     * @param array<string, string> $rules field => validation rules of the creation
      *
      * @return list<string> the files created, relative to the project
+     *
+     * @throws RuntimeException when one of the files already exists
      */
-    private function write(string $name, array $rules): array
+    public function write(string $name, array $rules): array
     {
         $directory = sprintf('src/%ss', $name);
         $values = self::values($name, $rules);
@@ -196,16 +200,18 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
+     * The `use` line of the controller and the five routes of a domain.
+     *
      * @param array<string, string> $rules
+     *
+     * @return array{string, string}
      */
-    private static function routes(string $name, array $rules): string
+    public static function routes(string $name, array $rules): array
     {
         $path = '/' . strtolower($name) . 's';
         $controller = sprintf('[%sController::class, ', $name);
 
-        return implode("\n", [
-            sprintf('use App\\%ss\\%sController;', $name, $name),
-            '',
+        return [sprintf('use App\\%ss\\%sController;', $name, $name), implode("\n", [
             sprintf("\$router->get('%s', %s'index']);", $path, $controller),
             sprintf("\$router->get('%s/{id}', %s'show']);", $path, $controller),
             sprintf("\$router->post('%s', %s'store'])\n    ->rules(%s);", $path, $controller, self::export($rules)),
@@ -216,7 +222,7 @@ final readonly class MakeResourceCommand implements Command
                 self::export(Rule::optional($rules)),
             ),
             sprintf("\$router->delete('%s/{id}', %s'destroy']);", $path, $controller),
-        ]);
+        ])];
     }
 
     /**
