@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+/**
+ * A {{lower}}. Its JSON shape is {{name}}Resource, the public contract of the API.
+ */
+final readonly class {{name}}
+{
+    public function __construct(
+        public int $id,
+{{properties}}    ) {}
+}

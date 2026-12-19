@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use Orbel\Http\JsonResource;
+
+/**
+ * The JSON shape of a {{lower}}.
+ */
+final readonly class {{name}}Resource implements JsonResource
+{
+    public function __construct(private {{name}} ${{variable}}) {}
+
+    public function toArray(): array
+    {
+        return [
+            'id' => $this->{{variable}}->id,
+{{fields}}        ];
+    }
+}

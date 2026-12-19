@@ -35,12 +35,14 @@ final readonly class Kernel
 
         return new self([
             new Commands\NewCommand($runner),
+            new Commands\ServeCommand($runner),
             new Commands\UpCommand($runner),
             new Commands\CheckCommand($runner),
             new Commands\RoutesCommand(new AppLoader($basePath)),
             new Commands\MigrateCommand($basePath),
             new Commands\CacheClearCommand($basePath),
             new Commands\OpenApiCommand(new AppLoader($basePath)),
+            new Commands\MakeResourceCommand($basePath),
             ...self::packageCommands($basePath),
         ], $output);
     }

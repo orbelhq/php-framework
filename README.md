@@ -92,7 +92,7 @@ What Orbel does for you:
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
-| Command line | `orbel new`, `up`, `check`, `routes`, with `--json` output; packages can add their own commands |
+| Command line | `orbel new`, `serve`, `up`, `check`, `routes`, `migrate`, `make:resource`, with `--json` output; packages can add their own commands |
 
 Planned next: session, rate limiting and SQL storage for resources,
 then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
