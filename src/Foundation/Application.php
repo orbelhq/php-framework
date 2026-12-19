@@ -11,6 +11,7 @@ use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
+use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
@@ -143,6 +144,10 @@ final class Application implements RequestHandlerInterface
 
     private function dispatch(ServerRequestInterface $request): ResponseInterface
     {
+        if ($request->getUri()->getPath() === '/health' && in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+            return Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
+        }
+
         try {
             $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
             $middleware = array_map($dispatcher->resolve(...), $this->middleware);

@@ -56,6 +56,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `19:40:01 GET /v1/users 200 3.1 ms 9f2c1ab3e4d5f607`, without the query string. `$app->log(new RequestLog($file))`
   writes them elsewhere.
 
+- Http: `GET /health` (and `HEAD`) answers `200` with `{"data": {"status": "ok"}}` and `Cache-Control: no-store`,
+  before the global middleware, so probes of load balancers and containers are never throttled nor refused.
+
 ### Changed
 
 - Console: `orbel make:test` writes `$this->get('/v1/products')->assertOk()`.

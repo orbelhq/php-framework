@@ -37,6 +37,17 @@ final class ApplicationTest extends TestCase
         $this->client = new TestClient($app);
     }
 
+    public function testHealthAnswersOkWithoutARoute(): void
+    {
+        $response = $this->client->get('/health');
+
+        self::assertSame(200, $response->status());
+        self::assertSame(['data' => ['status' => 'ok']], $response->json());
+        self::assertSame('no-store', $response->header('Cache-Control'));
+        self::assertSame(200, $this->client->request('HEAD', '/health')->status());
+        self::assertSame(404, $this->client->post('/health')->status());
+    }
+
     public function testItReturnsAResourceInTheDataEnvelope(): void
     {
         $response = $this->client->get('/v1/users/1');
