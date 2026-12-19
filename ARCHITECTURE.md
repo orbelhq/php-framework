@@ -49,6 +49,7 @@ others together.
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
+| `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
 | `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
 | `Cache` | `Cache`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |

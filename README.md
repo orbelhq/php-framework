@@ -84,6 +84,7 @@ What Orbel does for you:
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
+| Log | `LoggerInterface` injected anywhere: `$logger->info('User {id} created', ['id' => 3])`, one line per message on the standard error; every `500` is logged |
 | Data | `Repository` and models stored in JSON files for prototypes, or in SQL tables with `STORAGE_DRIVER=database`; `orbel db:seed` fills them with the fake rows of `database/seeds/*.php` |
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors |
 | Errors | `application/problem+json` (RFC 9457) for every error |

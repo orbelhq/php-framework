@@ -9,6 +9,7 @@ use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
+use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
@@ -51,12 +52,15 @@ final class RequestIdTest extends TestCase
     {
         $file = sys_get_temp_dir() . '/orbel-log-' . bin2hex(random_bytes(4));
         $app = self::app();
-        $app->log(new RequestLog($file));
+        $app->log(new RequestLog(new Logger('debug', $file)));
         (new TestClient($app))->get('/v1/ping?token=secret', ['X-Request-Id' => 'r1']);
         $line = (string) file_get_contents($file);
         unlink($file);
 
-        self::assertMatchesRegularExpression('#^\d{2}:\d{2}:\d{2} GET /v1/ping 200 \d+\.\d ms r1\n$#', $line);
+        self::assertMatchesRegularExpression(
+            '#^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO GET /v1/ping 200 \d+\.\d ms r1\n$#',
+            $line,
+        );
     }
 
     private static function app(): Application

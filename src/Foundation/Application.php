@@ -16,6 +16,7 @@ use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
+use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
@@ -23,6 +24,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
@@ -61,6 +63,27 @@ final class Application implements RequestHandlerInterface
         $container = new Container();
         $container->instance(Env::class, $env);
         $container->instance(Config::class, $config);
+        self::services($container, $env, $basePath);
+
+        $versions = new VersionPolicy();
+        $versions->deprecateFromConfig($config->get('versions.deprecated'));
+
+        $debug = $config->bool('app.debug') && $config->string('app.env', 'production') !== 'production';
+        $app = new self($container, new Router(), $versions, $debug);
+        $app->loadRoutes($basePath . '/routes');
+
+        if ($debug && PHP_SAPI !== 'cli') {
+            $app->log(new RequestLog($container->make(LoggerInterface::class)));
+        }
+
+        return $app;
+    }
+
+    /**
+     * Registers the services read from `.env`: storage, cache, sessions, database and logger.
+     */
+    private static function services(Container $container, Env $env, string $basePath): void
+    {
         $storage = $env->get('STORAGE_PATH', $basePath . '/storage');
         $cache = new Cache($storage . '/cache');
         $database = static fn(): Database => $container->make(Database::class);
@@ -72,19 +95,9 @@ final class Application implements RequestHandlerInterface
         $cookies = $env->bool('SESSION_COOKIE');
         $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime, $cookies));
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
-
-        $versions = new VersionPolicy();
-        $versions->deprecateFromConfig($config->get('versions.deprecated'));
-
-        $debug = $config->bool('app.debug') && $config->string('app.env', 'production') !== 'production';
-        $app = new self($container, new Router(), $versions, $debug);
-        $app->loadRoutes($basePath . '/routes');
-
-        if ($debug && PHP_SAPI !== 'cli') {
-            $app->log(new RequestLog());
-        }
-
-        return $app;
+        $logger = new Logger($env->get('LOG_LEVEL', 'debug'));
+        $container->instance(Logger::class, $logger);
+        $container->instance(LoggerInterface::class, $logger);
     }
 
     /**
@@ -144,6 +157,7 @@ final class Application implements RequestHandlerInterface
         if ($request->getMethod() === 'HEAD') {
             $response = $response->withBody(Stream::create(''));
         }
+
         $this->log?->write($request, $response, $id, (hrtime(true) - $start) / 1e6);
 
         return $response;
@@ -155,14 +169,17 @@ final class Application implements RequestHandlerInterface
             return Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
         }
 
+        $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
+
         try {
-            $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
             $middleware = array_map($dispatcher->resolve(...), $this->middleware);
 
             $handler = new McpEndpoint($this->router, $dispatcher);
 
             return (new Pipeline($middleware, $handler))->handle($this->versions->resolve($request));
         } catch (Throwable $error) {
+            $dispatcher->report($error);
+
             return ProblemDetails::fromThrowable($error, $this->debug);
         }
     }
