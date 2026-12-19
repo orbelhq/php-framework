@@ -49,7 +49,7 @@ others together.
 | `Data` | `Repository`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables |
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
-| `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens; only their SHA-256 hash is stored, in the cache |
+| `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted in the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |

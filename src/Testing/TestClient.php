@@ -60,7 +60,8 @@ final readonly class TestClient
 
         $request = new ServerRequest($method, $uri, $headers, $body);
         parse_str($request->getUri()->getQuery(), $query);
+        parse_str(strtr($request->getHeaderLine('Cookie'), ['; ' => '&']), $cookies);
 
-        return new TestResponse($this->app->handle($request->withQueryParams($query)));
+        return new TestResponse($this->app->handle($request->withQueryParams($query)->withCookieParams($cookies)));
     }
 }

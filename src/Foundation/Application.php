@@ -63,7 +63,8 @@ final class Application implements RequestHandlerInterface
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
         $lifetime = $env->int('SESSION_LIFETIME', 7200);
-        $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime));
+        $cookies = $env->bool('SESSION_COOKIE');
+        $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime, $cookies));
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
 
         $app = new self($container, new Router(), new VersionPolicy(), $config->bool('app.debug'));

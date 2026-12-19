@@ -11,10 +11,13 @@ use Psr\SimpleCache\CacheInterface;
  */
 final readonly class Sessions
 {
+    public const COOKIE = 'orbel_session';
+
     /**
      * @param int $lifetime seconds a session lasts after it starts
+     * @param bool $cookies whether {@see RequireSession} also reads the token from the session cookie (`SESSION_COOKIE`)
      */
-    public function __construct(private CacheInterface $cache, private int $lifetime = 7200) {}
+    public function __construct(private CacheInterface $cache, private int $lifetime = 7200, public bool $cookies = false) {}
 
     /**
      * Starts a session, for example after a login. Return its token to the client once.
@@ -46,6 +49,20 @@ final readonly class Sessions
     public function end(Session $session): void
     {
         $this->cache->delete(self::key($session->token));
+    }
+
+    /**
+     * The `Set-Cookie` header that gives the session to a browser: `HttpOnly`, `Secure`, `SameSite=Lax`.
+     * Without a session, the header removes the cookie, for example on logout.
+     */
+    public function cookie(?Session $session): string
+    {
+        return sprintf(
+            '%s=%s; Path=/; Max-Age=%d; HttpOnly; Secure; SameSite=Lax',
+            self::COOKIE,
+            $session === null ? '' : $session->token,
+            $session === null ? 0 : $this->lifetime,
+        );
     }
 
     private static function key(string $token): string
