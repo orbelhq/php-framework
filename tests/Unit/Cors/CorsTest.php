@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Cors;
+
+use Orbel\Container\Container;
+use Orbel\Cors\Cors;
+use Orbel\Foundation\Application;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Testing\TestClient;
+use PHPUnit\Framework\TestCase;
+
+final class CorsTest extends TestCase
+{
+    public function testPreflightRequestsAreAnsweredWithoutReachingTheRoute(): void
+    {
+        $response = $this->client(new Cors(['https://app.example.com']))->request('OPTIONS', '/v1/users', headers: [
+            'Origin' => 'https://app.example.com',
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'Authorization, Content-Type',
+        ]);
+
+        self::assertSame(204, $response->status());
+        self::assertSame('https://app.example.com', $response->header('Access-Control-Allow-Origin'));
+        self::assertSame('POST', $response->header('Access-Control-Allow-Methods'));
+        self::assertSame('Authorization, Content-Type', $response->header('Access-Control-Allow-Headers'));
+        self::assertSame('600', $response->header('Access-Control-Max-Age'));
+        self::assertSame('Origin', $response->header('Vary'));
+    }
+
+    public function testResponsesAndErrorsCarryTheOrigin(): void
+    {
+        $client = $this->client(new Cors());
+
+        self::assertSame('*', $client->get('/v1/users', ['Origin' => 'https://a.test'])->header('Access-Control-Allow-Origin'));
+        self::assertSame('*', $client->get('/v1/missing', ['Origin' => 'https://a.test'])->header('Access-Control-Allow-Origin'));
+    }
+
+    public function testOtherOriginsGetNoCorsHeaders(): void
+    {
+        $response = $this->client(new Cors(['https://app.example.com']))->get('/v1/users', ['Origin' => 'https://evil.test']);
+
+        self::assertSame(200, $response->status());
+        self::assertSame('', $response->header('Access-Control-Allow-Origin'));
+    }
+
+    private function client(Cors $cors): TestClient
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->version(1, static function (Router $router): void {
+                $router->get('/users', static fn(): array => []);
+            });
+        });
+        $app->middleware($cors);
+
+        return new TestClient($app);
+    }
+}

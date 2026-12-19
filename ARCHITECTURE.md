@@ -10,11 +10,13 @@ public/index.php (project)
   └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request
       └─ Application::handle Foundation: catches every error and renders it as problem details
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
-          ├─ Router::match            Routing: finds the route, or throws 404 / 405
-          ├─ Pipeline                 Foundation: global middleware, then route middleware (PSR-15)
-          │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 otherwise)
-          │       └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
-          └─ VersionPolicy::decorate  Routing: adds `Deprecation` and `Sunset` headers
+          └─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
+              └─ RouteDispatcher      Foundation: renders every error below as problem details
+                  ├─ Router::match            Routing: finds the route, or throws 404 / 405
+                  ├─ Pipeline                 Foundation: route middleware (PSR-15)
+                  │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 otherwise)
+                  │       └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
+                  └─ VersionPolicy::decorate  Routing: adds `Deprecation` and `Sunset` headers
 ```
 
 `Application::create($basePath)` builds the application once per worker: it reads `.env` and
@@ -38,13 +40,14 @@ others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
+| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `Pipeline`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `JsonResource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
 | `Routing` | `Router`, `Route`, `PathPattern`, `RouteMatch`, `VersionPolicy` | Route declaration and matching, typed parameters, API versions |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
+| `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`) |
 | `Testing` | `TestClient`, `TestResponse` | Sends requests to the application in memory, for project tests |
@@ -94,8 +97,10 @@ turns it into `application/problem+json`. Add a title for a new status code to
 ### Middleware
 
 Middleware are plain PSR-15 classes. A project adds them with `$app->middleware(...)` (every route) or
-`->middleware(...)` on a route; a class name is built by the container. A feature that every project
-needs (CORS, rate limiting) lives in its own module and is registered the same way.
+`->middleware(...)` on a route; a class name is built by the container. Global middleware run before
+the route is matched and receive every response, errors included; route middleware run after it and
+can read the `RouteMatch` request attribute. A feature that every project needs (CORS, rate limiting)
+lives in its own module and is registered the same way.
 
 ### A command
 

@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Foundation;
+
+use Orbel\Container\Container;
+use Orbel\Http\ProblemDetails;
+use Orbel\Routing\RouteMatch;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Validation\Validator;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Throwable;
+
+/**
+ * Matches the route and runs its middleware and controller. Every error becomes a problem details
+ * response here, so that global middleware also see `404`, `405` and `422` responses.
+ */
+final readonly class RouteDispatcher implements RequestHandlerInterface
+{
+    public function __construct(
+        private Container $container,
+        private Router $router,
+        private VersionPolicy $versions,
+        private bool $debug,
+    ) {}
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        try {
+            return $this->dispatch($request);
+        } catch (Throwable $error) {
+            return ProblemDetails::fromThrowable($error, $this->debug);
+        }
+    }
+
+    private function dispatch(ServerRequestInterface $request): ResponseInterface
+    {
+        $match = $this->router->match($request->getMethod(), $request->getUri()->getPath());
+        $request = $request->withAttribute(RouteMatch::class, $match);
+
+        $middleware = array_map($this->resolve(...), $match->route->getMiddleware());
+        $invoker = new ControllerInvoker($this->container, new Validator());
+        $pipeline = new Pipeline($middleware, new RouteHandler($invoker));
+
+        return $this->versions->decorate($pipeline->handle($request), $match->route->version());
+    }
+
+    /**
+     * @param class-string<MiddlewareInterface>|MiddlewareInterface $middleware
+     */
+    public function resolve(string|MiddlewareInterface $middleware): MiddlewareInterface
+    {
+        return $middleware instanceof MiddlewareInterface ? $middleware : $this->container->make($middleware);
+    }
+}

@@ -87,12 +87,13 @@ What Orbel does for you:
 | Data | `Repository` and models stored in JSON files, for prototypes |
 | Errors | `application/problem+json` (RFC 9457) for every error |
 | Middleware | PSR-15, global or per route |
+| CORS | `Cors` middleware: allowed origins, preflight requests, headers on errors too |
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
 | Command line | `orbel new`, `up`, `check`, `routes`, with `--json` output; packages can add their own commands |
 
-Planned next: session, rate limiting, CORS, SQL storage for resources and OpenAPI,
+Planned next: session, rate limiting, SQL storage for resources and OpenAPI,
 then AI tooling (skills and an MCP server). Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
