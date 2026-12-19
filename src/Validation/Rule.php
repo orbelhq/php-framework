@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Validation;
 
+use DateTimeImmutable;
 use InvalidArgumentException;
 
 /**
@@ -12,8 +13,11 @@ use InvalidArgumentException;
 final readonly class Rule
 {
     private const NAMES = [
-        'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'min', 'max', 'in',
+        'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'uuid',
+        'min', 'max', 'in',
     ];
+
+    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     /**
      * @param list<string> $arguments
@@ -66,7 +70,7 @@ final readonly class Rule
             'numeric' => is_int($value) || is_float($value),
             'boolean' => is_bool($value),
             'array' => is_array($value),
-            'email' => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+            'email', 'url', 'date', 'uuid' => is_string($value) && $this->hasFormat($value),
             'in' => in_array($value, $this->arguments, true),
             default => true,
         };
@@ -80,9 +84,29 @@ final readonly class Rule
             'integer' => 'must be an integer',
             'numeric' => 'must be a number',
             'email' => 'must be a valid email address',
+            'url' => 'must be a valid http or https URL',
+            'date' => 'must be a date such as 2026-12-31',
+            'uuid' => 'must be a UUID',
             'in' => 'must be one of: ' . implode(', ', $this->arguments),
             default => 'must be a' . ($this->name === 'array' ? 'n ' : ' ') . $this->name,
         };
+    }
+
+    private function hasFormat(string $value): bool
+    {
+        return match ($this->name) {
+            'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+            'url' => preg_match('#^https?://#i', $value) === 1 && filter_var($value, FILTER_VALIDATE_URL) !== false,
+            'date' => self::isDate($value),
+            default => preg_match(self::UUID, $value) === 1,
+        };
+    }
+
+    private static function isDate(string $value): bool
+    {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value;
     }
 
     private function checkSize(mixed $value): ?string

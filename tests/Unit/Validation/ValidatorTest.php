@@ -50,6 +50,12 @@ final class ValidatorTest extends TestCase
 
         yield 'email' => [['name' => 'nope'], 'email', 'The name field must be a valid email address.'];
 
+        yield 'url' => [['name' => 'ftp://x.io'], 'url', 'The name field must be a valid http or https URL.'];
+
+        yield 'date' => [['name' => '2026-02-30'], 'date', 'The name field must be a date such as 2026-12-31.'];
+
+        yield 'uuid' => [['name' => '123'], 'uuid', 'The name field must be a UUID.'];
+
         yield 'in' => [['name' => 'c'], 'in:a,b', 'The name field must be one of: a, b.'];
 
         yield 'max string' => [['name' => 'abcd'], 'max:3', 'The name field must be at most 3 characters.'];
@@ -72,6 +78,17 @@ final class ValidatorTest extends TestCase
             self::assertSame(['name' => [$message]], $error->errors());
             self::assertSame(422, $error->status());
         }
+    }
+
+    public function testFormatsAcceptValidValues(): void
+    {
+        $data = [
+            'site' => 'https://orbelhq.com', 'day' => '2026-12-31',
+            'key' => '0b6c4a7e-3f1d-4c2a-9e8b-1a2b3c4d5e6f',
+        ];
+        $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid'];
+
+        self::assertSame($data, (new Validator())->validate($data, $rules)->all());
     }
 
     public function testUnknownRulesFailFast(): void
