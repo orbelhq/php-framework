@@ -46,7 +46,7 @@ others together.
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
-| `Data` | `Repository`, `Storage`, `JsonTable`, `ModelException` | Models stored in JSON files under `storage/data` |
+| `Data` | `Repository`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables |
 | `Cache` | `Cache`, `InvalidKey` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface` |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens; only their SHA-256 hash is stored, in the cache |
@@ -139,9 +139,9 @@ Every command accepts `--json` (`Arguments::json()`) so that tools and AI agents
 
 ### A storage
 
-`Repository` reads and writes its model through `Storage` and `JsonTable` (`src/Data`). A new storage
-keeps the same `Repository` API (`find`, `create`, `delete`) so that a project switches storage
-without changing its controllers.
+`Repository` and `$router->resource()` read and write rows through `Storage`, which returns a `Table`
+(`src/Data`): `JsonTable` by default, `SqlTable` with `ORBEL_STORAGE=database`. A new storage implements
+`Table` and is chosen in `Storage::table()`, so that a project switches storage without changing its code.
 
 ### A new module
 

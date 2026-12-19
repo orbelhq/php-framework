@@ -10,7 +10,7 @@ use ReflectionClass;
 use TypeError;
 
 /**
- * Stores one model in its JSON table. A project repository only names its model:
+ * Stores one model in its table (a JSON file, or SQL with `ORBEL_STORAGE=database`). A project repository only names its model:
  *
  * ```php
  * // @extends Repository<User>
@@ -29,7 +29,7 @@ abstract class Repository
     /** @var class-string<T> */
     protected string $model;
 
-    private JsonTable $table;
+    private Table $table;
 
     public function __construct(Storage $storage)
     {

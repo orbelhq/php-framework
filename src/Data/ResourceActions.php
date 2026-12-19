@@ -14,7 +14,7 @@ use Psr\Http\Message\ResponseInterface;
 
 /**
  * The five actions behind `$router->resource()`. Each one is a route handler that works on the
- * resource's JSON table; rows come back as they are stored, with their `id`.
+ * resource's table; rows come back as they are stored, with their `id`.
  */
 final readonly class ResourceActions
 {

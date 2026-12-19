@@ -13,7 +13,7 @@ use Orbel\Http\Paginated;
  *
  * Every row comes back with its `id`. {@see Repository} turns rows into models.
  */
-final readonly class JsonTable
+final readonly class JsonTable implements Table
 {
     public function __construct(private string $file) {}
 
