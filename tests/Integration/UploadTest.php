@@ -70,6 +70,15 @@ final class UploadTest extends TestCase
         self::assertSame(['path' => $path, 'title' => 'Me', 'rank' => 3], self::at($response->json(), 'data'));
     }
 
+    public function testAnUploadNeverKeepsARunnableExtension(): void
+    {
+        $response = $this->upload((string) base64_decode(self::PNG, true), 'shell.php');
+        $path = self::at($response->json(), 'data.path');
+
+        self::assertSame(201, $response->status());
+        self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}$#', is_string($path) ? $path : '');
+    }
+
     public function testAFileThatIsNotAnImageIsRefused(): void
     {
         $response = $this->upload('<?php echo 1;', 'photo.png');

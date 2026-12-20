@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `Storage::upload()` drops an extension that a web server could run or a browser execute (`.php`, `.phtml`,
+  `.phar`, `.html`, `.svg`, `.js`...): a valid image named `shell.php` is stored without extension.
+
 ## [0.7.1] - 2026-12-19
 
 ### Fixed
