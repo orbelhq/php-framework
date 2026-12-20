@@ -34,14 +34,14 @@ final class ProductionTest extends TestCase
 
     public function testDebugShowsTheErrorOutsideProduction(): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
+        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\nLOG_LEVEL=critical\n");
 
         self::assertSame('secret', $this->boom()['detail'] ?? null);
     }
 
     public function testDebugIsIgnoredInProduction(): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=production\nAPP_DEBUG=true\n");
+        file_put_contents($this->project . '/.env', "APP_ENV=production\nAPP_DEBUG=true\nLOG_LEVEL=critical\n");
         $body = $this->boom();
 
         self::assertArrayNotHasKey('detail', $body);
