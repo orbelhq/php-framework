@@ -60,6 +60,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `email|lowercase|unique:users` sees `Ada@example.com` and `ada@example.com` as one address. `unique` itself stays
   case-sensitive, as codes and identifiers need. Under concurrent requests only a `UNIQUE` index of the SQL table
   guarantees the value: write one in the migration of every `unique` field.
+- The OpenAPI document describes problem details in `components.schemas.Problem`: `type`, `title`, `status`,
+  `detail` and the `errors` of a 422, field => messages. A generated client gets their types.
 
 ### Changed
 
