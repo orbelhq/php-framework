@@ -75,6 +75,21 @@ final class SessionTest extends TestCase
         self::assertSame(401, $missing->status());
         self::assertSame('Bearer', $missing->header('WWW-Authenticate'));
         self::assertSame('The token is invalid or expired.', $invalid->json()['detail'] ?? null);
+        $challenge = 'Bearer error="invalid_token", error_description="The token is invalid or expired."';
+        self::assertSame($challenge, $invalid->header('WWW-Authenticate'));
+        self::assertSame('no-store', $invalid->header('Cache-Control'));
+    }
+
+    public function testASignedInResponseIsPrivate(): void
+    {
+        $created = $this->client->post('/sessions')->json()['data'] ?? null;
+        self::assertIsArray($created);
+        $token = $created['token'] ?? null;
+        self::assertIsString($token);
+
+        $response = $this->client->get('/me', ['Authorization' => 'Bearer ' . $token]);
+
+        self::assertSame('private, no-cache', $response->header('Cache-Control'));
     }
 
     public function testOnlyAHashOfTheTokenIsStored(): void

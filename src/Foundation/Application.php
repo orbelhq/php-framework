@@ -151,8 +151,13 @@ final class Application implements RequestHandlerInterface
         $start = hrtime(true);
         $id = RequestId::from($request);
         $response = $this->dispatch($request->withAttribute(RequestId::class, $id))
-            ->withHeader(RequestId::HEADER, $id->value)
-            ->withHeader('X-Content-Type-Options', 'nosniff');
+            ->withHeader(RequestId::HEADER, $id->value);
+
+        if (!$this->versions->isVersioned($request->getUri()->getPath())) {
+            $response = $response->withAddedHeader('Vary', 'Accept-Version');
+        }
+
+        $response = HttpSemantics::finish($request, $response);
 
         if ($request->getMethod() === 'HEAD') {
             $response = $response->withBody(Stream::create(''));

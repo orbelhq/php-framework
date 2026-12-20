@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class Cors implements MiddlewareInterface
 {
-    private const EXPOSED = 'Location, Deprecation, Sunset, Retry-After, '
+    private const EXPOSED = 'ETag, Location, Deprecation, Sunset, Retry-After, '
         . 'RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-Request-Id';
 
     /**
