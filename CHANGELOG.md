@@ -6,6 +6,25 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+The low risks left open by the attack of 1.0.2, closed where a fix made sense.
+
+- A `multipart/form-data` body is read only on a route with a `file` or `image` rule; the other routes answer `415`.
+  A web page of another site can post a form without a CORS preflight, and could write through any route without a
+  session of an API served on the developer's machine.
+- `/mcp` answers `415` unless the message is sent as `application/json`: a `text/plain` message, which needs no CORS
+  preflight either, could call a tool from another site.
+- `Throttle` counts the addresses of one IPv6 `/64` network together: a client that owns such a network had a new
+  limit, and a new cache file, for each of its addresses.
+- `Cors` adds `Vary: Origin` to the answers it gives to an origin that is not allowed, so that a shared cache never
+  serves them to an allowed origin.
+- An uploaded file is stored with the mode `0600`.
+
+### Fixed
+
+- With `STORAGE_DRIVER=database`, an `array` field is stored as JSON instead of the text `Array`.
+
 ## [1.0.3] - 2026-12-20
 
 ### Security

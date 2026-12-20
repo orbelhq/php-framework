@@ -31,6 +31,12 @@ final class SqlTableTest extends TestCase
         self::assertNull($this->table->find(1));
     }
 
+    public function testAnArrayIsStoredAsJson(): void
+    {
+        self::assertSame(['id' => 1, 'name' => '["a",{"b":1}]'], $this->table->insert(['name' => ['a', ['b' => 1]]]));
+        self::assertSame(['id' => 1, 'name' => '[]'], $this->table->update(1, ['name' => []]));
+    }
+
     public function testAMissingRowIsNull(): void
     {
         self::assertNull($this->table->update(1, ['name' => 'sale']));

@@ -103,6 +103,14 @@ final class McpTest extends TestCase
         self::assertSame(202, $response->status());
     }
 
+    public function testTheEndpointOnlyReadsJson(): void
+    {
+        // A web page of another site can send text/plain without a CORS preflight.
+        $message = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+
+        self::assertSame(415, $this->client->post('/mcp', $message, ['Content-Type' => 'text/plain'])->status());
+    }
+
     public function testTheEndpointOnlyAcceptsPost(): void
     {
         $response = $this->client->get('/mcp');

@@ -23,12 +23,6 @@ final readonly class RouteHandler implements RequestHandlerInterface
 {
     private const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
-    /**
-     * `application/json` or a `+json` type. A looser match would accept `text/plain; json`, which a web page of
-     * another site can send without a CORS preflight.
-     */
-    private const JSON = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
-
     public function __construct(private ControllerInvoker $invoker) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -76,13 +70,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         }
 
         if (str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')) {
-            $form = $request->getParsedBody();
-
-            $sent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface
-                || $file->getError() !== UPLOAD_ERR_NO_FILE;
-            $files = array_filter($request->getUploadedFiles(), $sent);
-
-            return Rule::query([...is_array($form) ? $form : [], ...$files], $rules);
+            return $this->form($request, $rules);
         }
 
         $body = Json::body($request);
@@ -91,10 +79,32 @@ final readonly class RouteHandler implements RequestHandlerInterface
             return [];
         }
 
-        if (preg_match(self::JSON, trim($request->getHeaderLine('Content-Type'))) !== 1) {
+        if (!Json::sentBy($request)) {
             throw new HttpException(415, 'Send the body as application/json, or multipart/form-data with files.');
         }
 
         return Json::decode($body);
+    }
+
+    /**
+     * The fields and files of a form, only on a route that takes a file: a web page of another site can post a
+     * form without a CORS preflight, so the other routes refuse it.
+     *
+     * @param array<string, string> $rules
+     *
+     * @return array<mixed>
+     */
+    private function form(ServerRequestInterface $request, array $rules): array
+    {
+        if (preg_grep('/(^|\|)(file|image)(\||$)/', $rules) === []) {
+            throw new HttpException(415, 'Send the body as application/json: this route takes no file.');
+        }
+
+        $form = $request->getParsedBody();
+        $sent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface
+            || $file->getError() !== UPLOAD_ERR_NO_FILE;
+        $files = array_filter($request->getUploadedFiles(), $sent);
+
+        return Rule::query([...is_array($form) ? $form : [], ...$files], $rules);
     }
 }

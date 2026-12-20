@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Database\Database;
+use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
@@ -58,7 +59,9 @@ final readonly class SqlTable implements Table
     {
         unset($values['id']);
 
-        return $this->db->find($this->name, $this->db->insert($this->name, $values)) ?? ['id' => null, ...$values];
+        $id = $this->db->insert($this->name, self::columns($values));
+
+        return $this->db->find($this->name, $id) ?? ['id' => null, ...$values];
     }
 
     public function update(int $id, array $values): ?array
@@ -66,7 +69,7 @@ final readonly class SqlTable implements Table
         unset($values['id']);
 
         if ($values !== [] && $this->find($id) !== null) {
-            $this->db->update($this->name, $id, $values);
+            $this->db->update($this->name, $id, self::columns($values));
         }
 
         return $this->find($id);
@@ -75,5 +78,17 @@ final readonly class SqlTable implements Table
     public function delete(int $id): bool
     {
         return $this->db->delete($this->name, $id);
+    }
+
+    /**
+     * A column holds text: an array is stored as JSON, which a model reads back as an array.
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return array<string, mixed>
+     */
+    private static function columns(array $values): array
+    {
+        return array_map(static fn(mixed $value): mixed => is_array($value) ? Json::encode($value) : $value, $values);
     }
 }

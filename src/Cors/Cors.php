@@ -29,7 +29,10 @@ final readonly class Cors implements MiddlewareInterface
         $origin = $this->allowedOrigin($request->getHeaderLine('Origin'));
 
         if ($origin === null) {
-            return $handler->handle($request);
+            $response = $handler->handle($request);
+
+            // A shared cache must not serve this answer, without CORS headers, to an allowed origin.
+            return in_array('*', $this->origins, true) ? $response : $response->withAddedHeader('Vary', 'Origin');
         }
 
         if ($request->getMethod() === 'OPTIONS' && $request->hasHeader('Access-Control-Request-Method')) {

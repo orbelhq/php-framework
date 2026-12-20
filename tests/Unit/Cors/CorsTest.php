@@ -55,6 +55,14 @@ final class CorsTest extends TestCase
         self::assertSame('', $response->header('Access-Control-Allow-Origin'));
     }
 
+    public function testAnAnswerToAnotherOriginStillVariesOnTheOrigin(): void
+    {
+        $client = $this->client(new Cors(['https://app.example.com']));
+
+        self::assertSame('Origin', $client->get('/v1/users', ['Origin' => 'https://evil.test'])->header('Vary'));
+        self::assertSame('Origin', $client->get('/v1/users')->header('Vary'));
+    }
+
     private function client(Cors $cors): TestClient
     {
         $app = new Application(new Container(), new Router(), new VersionPolicy());
