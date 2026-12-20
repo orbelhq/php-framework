@@ -6,9 +6,12 @@ namespace Orbel\Tests\Unit\Routing;
 
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
+use Orbel\Cors\Cors;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
+use Orbel\Session\RequireSession;
+use Orbel\Throttle\Throttle;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -47,6 +50,29 @@ final class RouterEdgesTest extends TestCase
 
         self::assertSame(['/health'], self::paths($router));
         self::assertNull($router->routes()[0]->getVersion());
+    }
+
+    public function testAFailedGroupGivesBackThePrefixOfItsVersion(): void
+    {
+        $router = new Router();
+        $router->version(1, static function (Router $router): void {
+            try {
+                $router->group('admin', static fn(): never => throw new RuntimeException('typo'));
+            } catch (RuntimeException) {
+                $router->get('health', static fn(): null => null);
+            }
+        });
+
+        self::assertSame(['/v1/health'], self::paths($router));
+    }
+
+    public function testMiddlewaresAddUpInTheOrderTheyAreGiven(): void
+    {
+        $route = (new Router())->get('health', static fn(): null => null)
+            ->middleware(Cors::class, RequireSession::class)
+            ->middleware(Throttle::class);
+
+        self::assertSame([Cors::class, RequireSession::class, Throttle::class], $route->getMiddleware());
     }
 
     public function testAResourceNamesEachRouteAndIgnoresUnknownActions(): void
