@@ -8,6 +8,7 @@ use BackedEnum;
 use DateTimeImmutable;
 use Exception;
 use ReflectionClass;
+use ReflectionEnum;
 use ReflectionNamedType;
 use ReflectionParameter;
 use TypeError;
@@ -62,7 +63,7 @@ final class Hydrator
 
         try {
             return self::cast($type->getName(), $value);
-        } catch (Exception|ValueError $error) {
+        } catch (Exception|TypeError|ValueError $error) {
             $message = sprintf('The field "%s" cannot be converted: %s', $parameter->getName(), $error->getMessage());
 
             throw new ModelException($message, 0, $error);
@@ -70,7 +71,7 @@ final class Hydrator
     }
 
     /**
-     * @throws Exception|ValueError when the value does not fit the type
+     * @throws Exception|TypeError|ValueError when the value does not fit the type
      */
     private static function cast(string $name, mixed $value): mixed
     {
@@ -80,8 +81,21 @@ final class Hydrator
             $name === 'bool' && is_scalar($value) => (bool) $value,
             $name === 'array' && is_string($value) => json_decode($value, true, 512, JSON_THROW_ON_ERROR),
             $name === DateTimeImmutable::class && is_string($value) => new DateTimeImmutable($value),
-            is_subclass_of($name, BackedEnum::class) && (is_int($value) || is_string($value)) => $name::from($value),
+            is_subclass_of($name, BackedEnum::class) && (is_int($value) || is_string($value))
+                => $name::from(self::backing($name, $value)),
             default => $value,
         };
+    }
+
+    /**
+     * The value of a backed enum case: SQL drivers can give the integer of an `int` enum as text, such as `"2"`.
+     *
+     * @param class-string<BackedEnum> $enum
+     */
+    private static function backing(string $enum, int|string $value): int|string
+    {
+        $isInt = (string) (new ReflectionEnum($enum))->getBackingType() === 'int';
+
+        return $isInt && is_numeric($value) ? (int) $value : $value;
     }
 }

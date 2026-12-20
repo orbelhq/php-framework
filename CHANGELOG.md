@@ -50,6 +50,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A model field typed with an `int` backed enum reads its case from the text of a SQL driver (`"2"`), instead of
+  failing with a `TypeError`. A value that is no case of the enum is a `ModelException`, like any other field that
+  cannot be converted.
 - `orbel make:api` writes the routes at the path of the document: `/v1/order_items` gives `/order_items`, not
   `/orderitems`. The summaries of `make:api` and `make:resource` name the model in words with the right article:
   `Show an order item`, `List the solar panels`.
