@@ -15,13 +15,20 @@ final class ETag
     private const GZIP = '-gzip';
 
     /**
-     * The `ETag` the response already has, or a strong tag computed from its body.
+     * The `ETag` the response already has, or a strong tag of its body: the first 128 bits of its SHA-256, in
+     * base64url, so that it changes with every change of the JSON.
      */
     public static function of(ResponseInterface $response): string
     {
         $tag = $response->getHeaderLine('ETag');
 
-        return $tag !== '' ? $tag : '"' . hash('xxh128', (string) $response->getBody()) . '"';
+        if ($tag !== '') {
+            return $tag;
+        }
+
+        $digest = substr(hash('sha256', (string) $response->getBody(), true), 0, 16);
+
+        return '"' . rtrim(strtr(base64_encode($digest), '+/', '-_'), '=') . '"';
     }
 
     /**

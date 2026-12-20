@@ -21,6 +21,9 @@ final readonly class IfMatch implements MiddlewareInterface
 {
     private const WRITES = ['PUT', 'PATCH', 'DELETE'];
 
+    private const CHANGED = 'The resource changed since its ETag was read: '
+        . 'read it again, then send its new ETag in If-Match.';
+
     public function __construct(private RequestHandlerInterface $routes) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -35,8 +38,12 @@ final readonly class IfMatch implements MiddlewareInterface
             ->withParsedBody(null)->withUploadedFiles([]);
         $current = $this->routes->handle($read);
 
-        if ($current->getStatusCode() !== 200 || !ETag::match($header, ETag::of($current))) {
-            throw new HttpException(412, 'The resource changed since you read it: read it again, then retry.');
+        if ($current->getStatusCode() !== 200) {
+            throw new HttpException(412, 'The resource of If-Match does not exist.');
+        }
+
+        if (!ETag::match($header, ETag::of($current))) {
+            throw new HttpException(412, self::CHANGED);
         }
 
         return $handler->handle($request);
