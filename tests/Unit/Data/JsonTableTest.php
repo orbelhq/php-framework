@@ -28,6 +28,22 @@ final class JsonTableTest extends TestCase
     }
 
     #[Test]
+    public function rowsWithTheSameSortValueFollowTheirId(): void
+    {
+        $table = new JsonTable($this->file);
+
+        foreach (['b', 'a', 'b', 'b'] as $name) {
+            $table->insert(['name' => $name]);
+        }
+
+        $ids = static fn(array $rows): array => array_column($rows, 'id');
+
+        self::assertSame([1, 3, 4, 2], $ids($table->paginate(new Page(1, 20), ['sort' => '-name'])->items));
+        self::assertSame([2, 1, 3, 4], $ids($table->paginate(new Page(1, 20), ['sort' => 'name'])->items));
+        self::assertSame([4, 3, 2, 1], $ids($table->paginate(new Page(1, 20), ['sort' => '-id'])->items));
+    }
+
+    #[Test]
     public function itInsertsFindsAndDeletesRows(): void
     {
         $table = new JsonTable($this->file);

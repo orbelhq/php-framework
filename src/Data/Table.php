@@ -29,6 +29,7 @@ interface Table
     /**
      * Returns one page of rows with the total number of matching rows. The query holds `column => value`
      * filters and `sort`, a column, descending when it starts with `-`: `['role' => 'admin', 'sort' => '-id']`.
+     * Rows with the same value follow their id, so the pages never repeat or skip a row, whatever the storage.
      *
      * @param array<string, mixed> $query
      *

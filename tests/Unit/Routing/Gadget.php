@@ -19,5 +19,6 @@ final readonly class Gadget
         public array $tags,
         public DateTimeImmutable $releasedAt,
         public Status $status,
+        public ?string $note = null,
     ) {}
 }

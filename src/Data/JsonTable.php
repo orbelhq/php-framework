@@ -79,8 +79,12 @@ final readonly class JsonTable implements Table
         }
 
         $column = ltrim($sort, '-');
-        usort($rows, static fn(array $a, array $b): int => ($a[$column] ?? null) <=> ($b[$column] ?? null));
-        $rows = str_starts_with($sort, '-') ? array_reverse($rows) : $rows;
+        $direction = str_starts_with($sort, '-') ? -1 : 1;
+        usort($rows, static function (array $a, array $b) use ($column, $direction): int {
+            $order = $direction * (($a[$column] ?? null) <=> ($b[$column] ?? null));
+
+            return $order !== 0 ? $order : $a['id'] <=> $b['id'];
+        });
 
         return new Paginated(array_slice($rows, $page->offset(), $page->size), count($rows), $page);
     }

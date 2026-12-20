@@ -22,7 +22,17 @@ final class ResponseSchemaShapeTest extends TestCase
             'tags' => ['type' => 'array'],
             'released_at' => ['type' => 'string'],
             'status' => ['type' => 'string'],
+            'note' => ['type' => ['string', 'null']],
+            'label' => ['type' => 'string'],
         ], self::at($schema, 'properties.data.properties'));
+    }
+
+    public function testAFieldStaysOfItsTypeWhenTheResourceCannotRenderANullModelField(): void
+    {
+        self::assertSame(
+            ['text' => ['type' => 'string']],
+            self::at(ResponseSchema::of([GadgetController::class, 'memo']), 'properties.data.properties'),
+        );
     }
 
     public function testThePageMetaHasItsFourCounts(): void

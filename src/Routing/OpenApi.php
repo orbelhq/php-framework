@@ -35,7 +35,11 @@ final readonly class OpenApi
 
     private const PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
-    public function __construct(private string $title, private string $version) {}
+    public function __construct(
+        private string $title,
+        private string $version,
+        private VersionPolicy $versions = new VersionPolicy(),
+    ) {}
 
     /**
      * @param list<Route> $routes
@@ -71,7 +75,7 @@ final readonly class OpenApi
     {
         $schema = self::body($route->getRules());
         $parameters = array_map(static fn(string $type): array => self::PARAMETERS[$type], $route->pattern->parameters);
-        $properties = $parameters + (array) $schema['properties'];
+        $properties = $parameters + (array) $schema['properties'] + Pagination::parameters($route->handler);
         $required = [...array_keys($parameters), ...(array) ($schema['required'] ?? [])];
 
         return ['type' => 'object', 'properties' => $properties === [] ? new stdClass() : $properties]
@@ -85,19 +89,10 @@ final readonly class OpenApi
     {
         $texts = ['summary' => $route->getSummary(), 'description' => $route->getDescription()];
         $operation = array_filter($texts, static fn(string $text): bool => $text !== '');
-        $parameters = [];
-
-        foreach ($route->pattern->parameters as $name => $type) {
-            $parameters[] = ['name' => $name, 'in' => 'path', 'required' => true, 'schema' => self::PARAMETERS[$type]];
-        }
-
+        $operation += $this->versions->isDeprecated($route->getVersion()) ? ['deprecated' => true] : [];
         $rules = $route->getRules();
         $hasBody = $rules !== [] && in_array($route->method, ['POST', 'PUT', 'PATCH'], true);
-
-        foreach ($hasBody ? [] : $rules as $name => $rule) {
-            $field = self::field($rule);
-            $parameters[] = ['name' => $name, 'in' => 'query', ...$field];
-        }
+        $parameters = self::parameters($route, $hasBody ? [] : $rules);
 
         if ($parameters !== []) {
             $operation['parameters'] = $parameters;
@@ -110,6 +105,32 @@ final readonly class OpenApi
         }
 
         return $operation + ['responses' => self::responses($route)];
+    }
+
+    /**
+     * The path parameters, the query fields of the rules, then `page` and `per_page` on a paginated list.
+     *
+     * @param array<string, string> $query
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function parameters(Route $route, array $query): array
+    {
+        $parameters = [];
+
+        foreach ($route->pattern->parameters as $name => $type) {
+            $parameters[] = ['name' => $name, 'in' => 'path', 'required' => true, 'schema' => self::PARAMETERS[$type]];
+        }
+
+        foreach ($query as $name => $rule) {
+            $parameters[] = ['name' => $name, 'in' => 'query', ...self::field($rule)];
+        }
+
+        foreach (Pagination::parameters($route->handler) as $name => $schema) {
+            $parameters[] = ['name' => $name, 'in' => 'query', 'required' => false, 'schema' => $schema];
+        }
+
+        return $parameters;
     }
 
     /**
@@ -143,58 +164,7 @@ final readonly class OpenApi
      */
     public static function rules(array $schema): array
     {
-        $required = is_array($schema['required'] ?? null) ? $schema['required'] : [];
-        $rules = [];
-
-        foreach (is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $field) {
-            $parts = in_array($name, $required, true) ? ['required'] : [];
-            $rules[(string) $name] = implode('|', [...$parts, ...self::fieldRules(is_array($field) ? $field : [])]);
-        }
-
-        return $rules;
-    }
-
-    /**
-     * @param array<array-key, mixed> $field
-     *
-     * @return list<string>
-     */
-    private static function fieldRules(array $field): array
-    {
-        $types = self::strings($field['type'] ?? 'string');
-        $type = array_values(array_diff($types, ['null']))[0] ?? 'string';
-        $rules = [...in_array('null', $types, true) ? ['nullable'] : [], self::typeRule($type, $field)];
-        $bounds = ['min' => ['minLength', 'minimum', 'minItems'], 'max' => ['maxLength', 'maximum', 'maxItems']];
-
-        foreach ($bounds as $rule => $keys) {
-            foreach ($keys as $key) {
-                $rules = is_numeric($field[$key] ?? null) ? [...$rules, $rule . ':' . $field[$key]] : $rules;
-            }
-        }
-
-        $enum = self::strings($field['enum'] ?? []);
-
-        return $enum === [] ? $rules : [...$rules, 'in:' . implode(',', $enum)];
-    }
-
-    /** @return list<string> The scalar values of a schema keyword: `"string"` or `["string", "null"]`. */
-    private static function strings(mixed $value): array
-    {
-        $scalars = array_filter((array) $value, static fn(mixed $item): bool => is_scalar($item));
-
-        return array_values(array_map(static fn(mixed $item): string => (string) $item, $scalars));
-    }
-
-    /**
-     * @param array<array-key, mixed> $field
-     */
-    private static function typeRule(string $type, array $field): string
-    {
-        $formats = ['email' => 'email', 'uri' => 'url', 'date' => 'date', 'uuid' => 'uuid', 'binary' => 'file'];
-        $types = ['integer' => 'integer', 'number' => 'numeric', 'boolean' => 'boolean', 'array' => 'array'];
-        $format = $field['format'] ?? null;
-
-        return is_string($format) && isset($formats[$format]) ? $formats[$format] : $types[$type] ?? 'string';
+        return SchemaRules::of($schema);
     }
 
     /**
@@ -285,6 +255,10 @@ final readonly class OpenApi
 
         if ($schema !== null && $status !== '204') {
             $responses[$status]['content'] = ['application/json' => ['schema' => $schema]];
+        }
+
+        if (Pagination::parameters($route->handler) !== []) {
+            $responses['400'] = self::PROBLEM;
         }
 
         if ($route->pattern->parameters !== []) {

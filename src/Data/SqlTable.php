@@ -53,12 +53,14 @@ final readonly class SqlTable implements Table
         $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
         unset($query['sort']);
         $where = array_map(static fn(string $name): string => Database::identifier($name) . ' = ?', array_keys($query));
+        $column = Database::identifier(ltrim($sort, '-'));
         $sql = sprintf(
-            'SELECT * FROM %s%s ORDER BY %s%s',
+            'SELECT * FROM %s%s ORDER BY %s%s%s',
             $this->name,
             $where === [] ? '' : ' WHERE ' . implode(' AND ', $where),
-            Database::identifier(ltrim($sort, '-')),
+            $column,
             str_starts_with($sort, '-') ? ' DESC' : '',
+            $column === 'id' ? '' : ', id',
         );
 
         return $this->db->paginate($sql, array_values($query), $page);

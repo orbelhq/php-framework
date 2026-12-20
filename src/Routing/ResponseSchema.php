@@ -81,15 +81,58 @@ final class ResponseSchema
         }
 
         $model = self::model($class);
+        $sample = self::render($class, $model, false);
 
-        try {
-            $resource = $class::make(Hydrator::hydrate($model, self::sample($model)));
-            $sample = Json::decode(Json::encode($resource->toArray()));
-        } catch (Throwable) {
+        if ($sample === null) {
             return null;
         }
 
-        return self::schema($sample) + ['examples' => [$sample]];
+        return self::nullable(self::schema($sample), self::render($class, $model, true)) + ['examples' => [$sample]];
+    }
+
+    /**
+     * The JSON of the resource for a sample model, with `null` in the nullable fields of the model when asked.
+     *
+     * @param class-string<Resource<object>> $class
+     * @param class-string $model
+     */
+    private static function render(string $class, string $model, bool $nulls): mixed
+    {
+        try {
+            $resource = $class::make(Hydrator::hydrate($model, self::sample($model, $nulls)));
+
+            return Json::decode(Json::encode($resource->toArray()));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Adds `null` to the type of each field that the resource renders as `null` when its model allows it.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    private static function nullable(array $schema, mixed $empty): array
+    {
+        $properties = $schema['properties'] ?? null;
+
+        if (!is_array($properties) || !is_array($empty)) {
+            return $schema;
+        }
+
+        foreach ($properties as $key => $field) {
+            $type = is_array($field) ? $field['type'] ?? 'null' : 'null';
+
+            if ($type !== 'null' && array_key_exists($key, $empty) && $empty[$key] === null) {
+                $properties[$key] = ['type' => [$type, 'null']] + (array) $field;
+            }
+        }
+
+        $schema['properties'] = $properties;
+
+        return $schema;
     }
 
     /**
@@ -137,7 +180,7 @@ final class ResponseSchema
      *
      * @return array<string, mixed>
      */
-    private static function sample(string $model): array
+    private static function sample(string $model, bool $nulls): array
     {
         $fake = new Fake();
         $row = [];
@@ -145,6 +188,13 @@ final class ResponseSchema
         foreach ((new ReflectionClass($model))->getConstructor()?->getParameters() ?? [] as $parameter) {
             $type = $parameter->getType();
             $name = $parameter->getName();
+
+            if ($nulls && $parameter->allowsNull()) {
+                $row[$name] = null;
+
+                continue;
+            }
+
             $row[$name] = match ($type instanceof ReflectionNamedType ? $type->getName() : 'string') {
                 'int' => 1,
                 'float' => 9.5,

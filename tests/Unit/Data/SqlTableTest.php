@@ -13,13 +13,15 @@ use PHPUnit\Framework\TestCase;
 
 final class SqlTableTest extends TestCase
 {
+    private Database $db;
+
     private SqlTable $table;
 
     protected function setUp(): void
     {
-        $db = new Database(new PDO('sqlite::memory:'));
-        $db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL)');
-        $this->table = new SqlTable($db, 'tags');
+        $this->db = new Database(new PDO('sqlite::memory:'));
+        $this->db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL)');
+        $this->table = new SqlTable($this->db, 'tags');
     }
 
     public function testItStoresRowsWithTheirId(): void
@@ -30,6 +32,21 @@ final class SqlTableTest extends TestCase
         self::assertSame([['id' => 1, 'name' => 'sale']], $this->table->paginate(new Page(1, 20))->items);
         self::assertTrue($this->table->delete(1));
         self::assertNull($this->table->find(1));
+    }
+
+    public function testRowsWithTheSameSortValueFollowTheirId(): void
+    {
+        $this->table->insert(['name' => 'b']);
+        $this->table->insert(['name' => 'a']);
+        $this->table->insert(['name' => 'b']);
+        $this->table->insert(['name' => 'b']);
+        $ids = static fn(array $rows): array => array_column($rows, 'id');
+
+        $this->db->execute('CREATE INDEX tags_name ON tags (name)');
+
+        self::assertSame([1, 3, 4, 2], $ids($this->table->paginate(new Page(1, 20), ['sort' => '-name'])->items));
+        self::assertSame([2, 1, 3, 4], $ids($this->table->paginate(new Page(1, 20), ['sort' => 'name'])->items));
+        self::assertSame([4, 3, 2, 1], $ids($this->table->paginate(new Page(1, 20), ['sort' => '-id'])->items));
     }
 
     public function testAnArrayIsStoredAsJson(): void

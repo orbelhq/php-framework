@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Routing;
+
+use Closure;
+use Orbel\Http\Page;
+use ReflectionFunction;
+use ReflectionMethod;
+use ReflectionNamedType;
+
+/**
+ * The `?page=` and `?per_page=` query parameters of an action that reads a `Page`, for the OpenAPI document and the
+ * MCP tools: a client sees how to reach the next page.
+ */
+final class Pagination
+{
+    /**
+     * @param Closure|array{class-string, string} $handler
+     *
+     * @return array<string, array<string, int|string>> name => JSON schema, empty when the action is not paginated
+     */
+    public static function parameters(Closure|array $handler): array
+    {
+        $function = $handler instanceof Closure ? new ReflectionFunction($handler) : new ReflectionMethod(...$handler);
+
+        foreach ($function->getParameters() as $parameter) {
+            $type = $parameter->getType();
+
+            if ($type instanceof ReflectionNamedType && $type->getName() === Page::class) {
+                return [
+                    'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+                    'per_page' => [
+                        'type' => 'integer',
+                        'minimum' => 1,
+                        'maximum' => Page::MAX_SIZE,
+                        'default' => Page::DEFAULT_SIZE,
+                    ],
+                ];
+            }
+        }
+
+        return [];
+    }
+}
