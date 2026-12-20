@@ -10,7 +10,8 @@ use DateTimeImmutable;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * PSR-16 cache stored in files, one per key, under `storage/cache`. Shared by every worker.
+ * PSR-16 cache stored in files, one per key, under `storage/cache`. Shared by every worker. Expired entries are
+ * deleted when read, and by `prune()`.
  */
 final readonly class Cache implements CacheInterface
 {
@@ -38,6 +39,10 @@ final readonly class Cache implements CacheInterface
         $file = $this->file($key);
         $temporary = $file . '.' . bin2hex(random_bytes(4));
         $expires = $seconds === null ? 0 : time() + $seconds;
+
+        if (random_int(1, 1000) === 1) {
+            $this->prune();
+        }
 
         return file_put_contents($temporary, serialize([$expires, $value])) !== false && rename($temporary, $file);
     }
@@ -71,6 +76,23 @@ final readonly class Cache implements CacheInterface
         $file = $this->file($key);
 
         return !is_file($file) || unlink($file);
+    }
+
+    /**
+     * Deletes the expired and damaged entries: a key that is never read again would otherwise stay on disk. The
+     * cache runs it on one write in a thousand, like the garbage collection of PHP sessions.
+     */
+    public function prune(): void
+    {
+        $files = glob($this->directory . '/*.cache');
+
+        foreach ($files === false ? [] : $files as $file) {
+            $entry = self::entry($file);
+
+            if ($entry === null || self::expired($entry)) {
+                @unlink($file);
+            }
+        }
     }
 
     public function clear(): bool
@@ -139,20 +161,40 @@ final readonly class Cache implements CacheInterface
     private function read(string $key): ?array
     {
         $file = $this->file($key);
-        $contents = is_file($file) ? @file_get_contents($file) : false;
-        $entry = $contents === false ? false : unserialize($contents);
+        $entry = self::entry($file);
 
-        if (!is_array($entry) || !is_int($entry[0] ?? null) || !array_key_exists(1, $entry)) {
-            return null;
-        }
-
-        if ($entry[0] !== 0 && $entry[0] <= time()) {
+        if ($entry === null || self::expired($entry)) {
             @unlink($file);
 
             return null;
         }
 
+        return $entry;
+    }
+
+    /**
+     * The entry of a cache file; null when the file is missing or damaged.
+     *
+     * @return array{int, mixed}|null
+     */
+    private static function entry(string $file): ?array
+    {
+        $contents = is_file($file) ? @file_get_contents($file) : false;
+        $entry = $contents === false ? false : @unserialize($contents);
+
+        if (!is_array($entry) || !is_int($entry[0] ?? null) || !array_key_exists(1, $entry)) {
+            return null;
+        }
+
         return [$entry[0], $entry[1]];
+    }
+
+    /**
+     * @param array{int, mixed} $entry
+     */
+    private static function expired(array $entry): bool
+    {
+        return $entry[0] !== 0 && $entry[0] <= time();
     }
 
     private function file(string $key): string
