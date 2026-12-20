@@ -22,7 +22,7 @@ use ReflectionClass;
  * }
  * ```
  *
- * The table is named after the model: `User` is stored in `users`, `Category` in `categories`. `get()`,
+ * The table is named after the model: `User` is stored in `users`, `OrderItem` in `order_items`. `get()`,
  * `update()` and `delete()` answer 404 when the id does not exist, so a controller has no check to write.
  *
  * @template T of object
@@ -39,7 +39,7 @@ abstract class Repository
     public function __construct(Storage $storage)
     {
         $this->name = (new ReflectionClass($this->model))->getShortName();
-        $this->table = $storage->table(strtolower(Plural::of($this->name)));
+        $this->table = $storage->table(Plural::table($this->name));
     }
 
     /**

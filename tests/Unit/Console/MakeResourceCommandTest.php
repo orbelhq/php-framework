@@ -87,6 +87,21 @@ final class MakeResourceCommandTest extends TestCase
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
     }
 
+    public function testAnEjectedResourceOfTwoWordsKeepsItsPathAndTable(): void
+    {
+        mkdir($this->project . '/routes');
+        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->resource('order_items', []);");
+
+        $printed = $this->make(['OrderItem', '--eject', '--json']);
+
+        self::assertIsString($printed['routes'] ?? null);
+        self::assertStringContainsString("\$router->get('/order_items/{id}'", $printed['routes']);
+        self::assertStringContainsString(
+            'storage/data/order_items.json',
+            (string) file_get_contents($this->project . '/src/OrderItems/OrderItemRepository.php'),
+        );
+    }
+
     public function testEjectTellsWhichLineToReplace(): void
     {
         mkdir($this->project . '/routes');

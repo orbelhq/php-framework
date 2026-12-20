@@ -53,7 +53,8 @@ final readonly class MakeResourceCommand implements Command
         $eject = $arguments->has('eject');
         $rules = $eject ? $this->resourceRules($name) : self::rules(array_slice($arguments->positional, 1));
         $files = $this->write($name, $rules);
-        $routes = implode("\n\n", self::routes($name, $rules));
+        // An ejected resource keeps its path, which is its table: `$router->resource('order_items', ...)`.
+        $routes = implode("\n\n", self::routes($name, $rules, $eject ? '/' . Plural::table($name) : null));
 
         if ($arguments->json()) {
             $output->json(['files' => $files, 'routes' => $routes]);
@@ -101,7 +102,7 @@ final readonly class MakeResourceCommand implements Command
      */
     private function resourceRules(string $name): array
     {
-        $path = '/' . strtolower(Plural::of($name));
+        $path = '/' . Plural::table($name);
 
         foreach ((new AppLoader($this->basePath))->load()->router()->routes() as $route) {
             $stores = $route->method === 'POST' && $route->handler instanceof Closure;
@@ -194,7 +195,7 @@ final readonly class MakeResourceCommand implements Command
             '{{name}}' => $name,
             '{{plural}}' => Plural::of($name),
             '{{lower}}' => strtolower($name),
-            '{{lowerPlural}}' => strtolower(Plural::of($name)),
+            '{{lowerPlural}}' => Plural::table($name),
             '{{variable}}' => $variable,
             '{{variablePlural}}' => Plural::of($variable),
             '{{properties}}' => implode('', $properties),
@@ -226,7 +227,7 @@ final readonly class MakeResourceCommand implements Command
      */
     public static function routes(string $name, array $rules, ?string $path = null): array
     {
-        $path ??= '/' . strtolower(Plural::of($name));
+        $path ??= '/' . Plural::route($name);
         $one = strtolower((string) preg_replace('/(?<!^)[A-Z]/', ' $0', $name));
         $a = in_array($one[0], ['a', 'e', 'i', 'o'], true) ? 'an' : 'a';
         $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
@@ -239,7 +240,7 @@ final readonly class MakeResourceCommand implements Command
         );
 
         return [sprintf('use App\\%s\\%sController;', Plural::of($name), $name), implode("\n\n", [
-            $route('get', $path, 'index', "List the {$one}s") . self::export(Rule::filters($rules)),
+            $route('get', $path, 'index', 'List the ' . Plural::of($one)) . self::export(Rule::filters($rules)),
             $route('get', $path . '/{id}', 'show', "Show {$a} {$one}") . ';',
             $route('post', $path, 'store', "Create {$a} {$one}") . self::export($rules),
             $route('patch', $path . '/{id}', 'update', "Change {$a} {$one}") . self::export(Rule::optional($rules)),

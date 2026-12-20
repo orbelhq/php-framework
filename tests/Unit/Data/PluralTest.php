@@ -40,6 +40,13 @@ final class PluralTest extends TestCase
         self::assertSame($word, Plural::singular($plural));
     }
 
+    public function testAModelGivesItsTableInSnakeCaseAndItsRouteInKebabCase(): void
+    {
+        self::assertSame('order_items', Plural::table('OrderItem'));
+        self::assertSame('order-items', Plural::route('OrderItem'));
+        self::assertSame('categories', Plural::table('Category'));
+    }
+
     public function testAWordWithoutAnSIsAlreadySingular(): void
     {
         self::assertSame('data', Plural::singular('data'));

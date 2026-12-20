@@ -1,6 +1,6 @@
 use App\SolarPanels\SolarPanelController;
 
-$router->get('/solarpanels', [SolarPanelController::class, 'index'])
+$router->get('/solar-panels', [SolarPanelController::class, 'index'])
     ->summary('List the solar panels')
     ->rules([
         'title' => 'string',
@@ -9,16 +9,16 @@ $router->get('/solarpanels', [SolarPanelController::class, 'index'])
         'sort' => 'in:id,title,watts,ready,-id,-title,-watts,-ready',
     ]);
 
-$router->get('/solarpanels/{id}', [SolarPanelController::class, 'show'])
+$router->get('/solar-panels/{id}', [SolarPanelController::class, 'show'])
     ->summary('Show a solar panel');
 
-$router->post('/solarpanels', [SolarPanelController::class, 'store'])
+$router->post('/solar-panels', [SolarPanelController::class, 'store'])
     ->summary('Create a solar panel')
     ->rules(['title' => 'required|string', 'watts' => 'required|integer', 'ready' => 'required|boolean']);
 
-$router->patch('/solarpanels/{id}', [SolarPanelController::class, 'update'])
+$router->patch('/solar-panels/{id}', [SolarPanelController::class, 'update'])
     ->summary('Change a solar panel')
     ->rules(['title' => 'string', 'watts' => 'integer', 'ready' => 'boolean']);
 
-$router->delete('/solarpanels/{id}', [SolarPanelController::class, 'destroy'])
+$router->delete('/solar-panels/{id}', [SolarPanelController::class, 'destroy'])
     ->summary('Delete a solar panel');
