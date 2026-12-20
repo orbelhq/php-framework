@@ -9,6 +9,7 @@ use Orbel\Http\HttpException;
 use Orbel\Routing\PathPattern;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
 use PHPUnit\Framework\TestCase;
 
 final class RouterTest extends TestCase
@@ -55,6 +56,22 @@ final class RouterTest extends TestCase
     public function testAnIntParameterRejectsText(): void
     {
         self::assertNull((new PathPattern('/users/{id:int}'))->match('/users/abc'));
+    }
+
+    public function testAPathEndsAtItsLastCharacterNotBeforeANewline(): void
+    {
+        self::assertNull((new PathPattern('/users/{id}'))->match("/users/5\n"));
+        self::assertNull((new PathPattern('/users'))->match("/users\n"));
+        self::assertFalse((new VersionPolicy())->isVersioned("/v1\n"));
+        self::assertTrue((new VersionPolicy())->isVersioned('/v1'));
+    }
+
+    public function testAStringParameterStaysEncodedAndAnIntegerMustFit(): void
+    {
+        self::assertSame(['name' => 'a%20b%2Fc'], (new PathPattern('/files/{name}'))->match('/files/a%20b%2Fc'));
+        self::assertNull((new PathPattern('/users/{id}'))->match('/users/99999999999999999999'));
+        self::assertSame(['id' => PHP_INT_MAX], (new PathPattern('/users/{id}'))->match('/users/09223372036854775807'));
+        self::assertSame(['id' => 7], (new PathPattern('/users/{id}'))->match('/users/007'));
     }
 
     public function testIdParametersAreIntegersByDefault(): void

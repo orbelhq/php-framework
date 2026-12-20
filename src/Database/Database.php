@@ -33,38 +33,17 @@ final readonly class Database
     }
 
     /**
-     * Connects with `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`,
-     * `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
+     * Connects with `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
+     * `DB_USERNAME`, `DB_PASSWORD`, and TLS with `DB_SSL_MODE` and `DB_SSL_CA` (see {@see Dsn}).
      */
     public static function fromEnv(Env $env): self
     {
-        $driver = $env->get('DB_CONNECTION', 'sqlite');
-        $database = $env->get('DB_DATABASE');
-        $host = $env->get('DB_HOST', '127.0.0.1');
-
-        $dsn = match ($driver) {
-            'sqlite' => 'sqlite:' . $database,
-            'mysql' => sprintf(
-                'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
-                $host,
-                $env->int('DB_PORT', 3306),
-                $database,
-            ),
-            'pgsql', 'postgres' => sprintf(
-                'pgsql:host=%s;port=%d;dbname=%s',
-                $host,
-                $env->int('DB_PORT', 5432),
-                $database,
-            ),
-            default => throw new DatabaseException(
-                sprintf('Unknown DB_CONNECTION "%s": use sqlite, mysql or pgsql.', $driver),
-            ),
-        };
-
+        $source = Dsn::fromEnv($env);
         $user = $env->get('DB_USERNAME');
         $password = $env->get('DB_PASSWORD');
+        $password = $password === '' ? null : $password;
 
-        return new self(new PDO($dsn, $user === '' ? null : $user, $password === '' ? null : $password));
+        return new self(new PDO($source->dsn, $user === '' ? null : $user, $password, $source->options));
     }
 
     /**

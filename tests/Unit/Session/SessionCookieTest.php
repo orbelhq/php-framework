@@ -40,11 +40,11 @@ final class SessionCookieTest extends TestCase
         $cookie = $response->header('Set-Cookie');
 
         self::assertMatchesRegularExpression(
-            '/^orbel_session=[0-9a-f]{64}; Path=\/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax$/',
+            '/^__Host-orbel_session=[0-9a-f]{64}; Path=\/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax$/',
             $cookie,
         );
         self::assertSame(
-            'orbel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+            '__Host-orbel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
             $this->sessions->cookie(null),
         );
         $data = $response->json()['data'] ?? null;
@@ -56,7 +56,7 @@ final class SessionCookieTest extends TestCase
     {
         $session = $this->sessions->start(['user_id' => 7]);
         $client = $this->client($this->sessions);
-        $cookie = ['Cookie' => 'theme=dark; orbel_session=' . $session->token];
+        $cookie = ['Cookie' => 'theme=dark; __Host-orbel_session=' . $session->token];
 
         self::assertSame(['data' => ['user_id' => 7]], $client->get('/me', $cookie)->json());
         self::assertSame(403, $client->delete('/sessions', $cookie)->status());
@@ -67,6 +67,15 @@ final class SessionCookieTest extends TestCase
         self::assertSame(204, $logout->status());
         self::assertSame($this->sessions->cookie(null), $logout->header('Set-Cookie'));
         self::assertSame(401, $client->get('/me', $cookie)->status());
+    }
+
+    public function testTheCookieOfAnOlderVersionStillOpensTheSession(): void
+    {
+        $session = $this->sessions->start(['user_id' => 7]);
+        $response = $this->client($this->sessions)->get('/me', ['Cookie' => 'orbel_session=' . $session->token]);
+
+        self::assertSame(['data' => ['user_id' => 7]], $response->json());
+        self::assertSame('private, no-cache', $response->header('Cache-Control'));
     }
 
     public function testTheCookieIsIgnoredUnlessEnabled(): void

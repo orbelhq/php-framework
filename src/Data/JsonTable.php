@@ -198,7 +198,7 @@ final readonly class JsonTable implements Table
     {
         $directory = dirname($this->file);
 
-        if (!is_dir($directory) && !@mkdir($directory, 0o775, true) && !is_dir($directory)) {
+        if (!is_dir($directory) && !@mkdir($directory, 0o700, true) && !is_dir($directory)) {
             throw new RuntimeException(sprintf('The folder "%s" cannot be created.', $directory));
         }
 
@@ -207,6 +207,9 @@ final readonly class JsonTable implements Table
         if ($file === false || !flock($file, LOCK_EX)) {
             throw new RuntimeException(sprintf('The table "%s" cannot be opened.', $this->file));
         }
+
+        // The rows are readable by their owner only, whatever the umask; a file of another owner keeps its mode.
+        @chmod($this->file, 0o600);
 
         return $file;
     }

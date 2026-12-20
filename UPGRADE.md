@@ -3,6 +3,19 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 1.1 to 1.2
+
+Update `orbel/framework` to `^1.2`. Nothing breaks; check these changes:
+
+- The session cookie is now `__Host-orbel_session`. A session started under 1.1 still works: its `orbel_session`
+  cookie is read until 2.0. A client that reads or sets the cookie by name takes the new one.
+- Cache entries written by 1.1 are read as misses, then deleted: values are computed again once.
+- An upload under a name outside the list of known types loses its extension, and an image takes the extension
+  of its content.
+- `orbel make:api` refuses an `openapi.json` with a property named `id`, or not `[a-z_][a-z0-9_]*`.
+- A `Throttle` given another PSR-16 cache counts without a lock; give it `Orbel\Cache\Cache`, or a cache with
+  `increment(string $key, int $seconds): int`, for an exact count across workers.
+
 ## From 0.7 to 1.0
 
 Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^1.0` together. Nothing else changes: 1.0 is

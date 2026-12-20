@@ -21,6 +21,18 @@ final readonly class MakeApiCommand implements Command
 {
     private const PATH = '#^/v(\d+)/([a-z][a-z0-9_]*)s$#';
 
+    /**
+     * A field name that can be written as a PHP property and an array key, never as code.
+     */
+    private const FIELD = '/^[a-z_][a-z0-9_]*\z/i';
+
+    /**
+     * An enum value cannot hold what separates rules (`|`) or values (`,`), nor a control character.
+     */
+    private const ENUM_VALUE = '/^[^|,\x00-\x1f\x7f]+\z/';
+
+    private const BOUNDS = ['minLength', 'minimum', 'minItems', 'maxLength', 'maximum', 'maxItems'];
+
     public function __construct(private string $basePath) {}
 
     public function name(): string
@@ -78,11 +90,71 @@ final readonly class MakeApiCommand implements Command
 
             if (preg_match(self::PATH, (string) $path, $match) === 1 && is_array($schema)) {
                 $name = str_replace(' ', '', ucwords(str_replace('_', ' ', $match[2])));
-                $resources[] = [(int) $match[1], $name, OpenApi::rules($schema)];
+                $resources[] = [(int) $match[1], $name, OpenApi::rules(self::checked((string) $path, $schema))];
             }
         }
 
         return $resources;
+    }
+
+    /**
+     * The schema of a request body, once each field name, enum value and bound is safe to write as code.
+     *
+     * @param array<array-key, mixed> $schema
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException naming the first field that is not, before any file is written
+     */
+    private static function checked(string $path, array $schema): array
+    {
+        foreach (is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $field) {
+            self::checkField($path, (string) $name, is_array($field) ? $field : []);
+        }
+
+        return $schema;
+    }
+
+    /**
+     * @param array<array-key, mixed> $field
+     */
+    private static function checkField(string $path, string $name, array $field): void
+    {
+        if (preg_match(self::FIELD, $name) !== 1 || strtolower($name) === 'id') {
+            throw self::unsafe($path, $name, 'is not a valid field name ([a-z_][a-z0-9_]*, not id)');
+        }
+
+        $enum = is_array($field['enum'] ?? null) ? $field['enum'] : [];
+
+        if (array_filter($enum, self::isSafeValue(...)) !== $enum) {
+            throw self::unsafe($path, $name, 'has an enum value with |, a comma or a control character');
+        }
+
+        foreach (self::BOUNDS as $bound) {
+            if (!self::isNumber($field[$bound] ?? 0)) {
+                throw self::unsafe($path, $name, sprintf('has a %s that is not a number', $bound));
+            }
+        }
+    }
+
+    private static function isSafeValue(mixed $value): bool
+    {
+        return is_scalar($value) && preg_match(self::ENUM_VALUE, (string) $value) === 1;
+    }
+
+    private static function isNumber(mixed $value): bool
+    {
+        return is_int($value) || (is_float($value) && is_finite($value));
+    }
+
+    private static function unsafe(string $path, string $field, string $problem): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf(
+            'The field %s of POST %s %s: nothing was written.',
+            json_encode($field, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            $path,
+            $problem,
+        ));
     }
 
     /**

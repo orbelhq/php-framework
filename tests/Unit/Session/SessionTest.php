@@ -99,4 +99,15 @@ final class SessionTest extends TestCase
         self::assertFalse($this->cache->has($session->token));
         self::assertTrue($this->cache->has('session.' . hash('sha256', $session->token)));
     }
+
+    public function testRotationGivesANewTokenAndEndsTheOldOne(): void
+    {
+        $sessions = new Sessions($this->cache);
+        $old = $sessions->start(['user_id' => 7]);
+        $new = $sessions->rotate($old);
+
+        self::assertNotSame($old->token, $new->token);
+        self::assertNull($sessions->find($old->token));
+        self::assertSame(['user_id' => 7], $sessions->find($new->token)?->data);
+    }
 }

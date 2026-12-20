@@ -168,6 +168,35 @@ final class ValidatorTest extends TestCase
         }
     }
 
+    public function testUniqueNeverAsksTheStorageAboutAnArrayOrAValueThatFailedItsOtherRules(): void
+    {
+        $asked = [];
+        $validator = new Validator(static function (string $name) use (&$asked): Table {
+            $asked[] = $name;
+
+            return new JsonTable(sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json');
+        });
+        $errors = static function (array $data, string $rules) use ($validator): array {
+            try {
+                $validator->validate($data, ['email' => $rules]);
+
+                return [];
+            } catch (ValidationException $error) {
+                return $error->errors();
+            }
+        };
+
+        self::assertSame(
+            ['email' => ['The email field must be a string or a number.']],
+            $errors(['email' => ['ada@orbelhq.com']], 'required|unique:users'),
+        );
+        self::assertSame(
+            ['email' => ['The email field must be a valid email address.']],
+            $errors(['email' => 'not an email'], 'required|email|unique:users'),
+        );
+        self::assertSame([], $asked);
+    }
+
     public function testUnknownRulesFailFast(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Database\Database;
+use Orbel\Database\DatabaseException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
@@ -14,7 +15,15 @@ use Orbel\Http\Paginated;
  */
 final readonly class SqlTable implements Table
 {
-    public function __construct(private Database $db, private string $name) {}
+    private string $name;
+
+    /**
+     * @throws DatabaseException when the name is not a plain identifier: it is written into SQL
+     */
+    public function __construct(private Database $db, string $name)
+    {
+        $this->name = Database::identifier($name);
+    }
 
     public function find(int $id): ?array
     {

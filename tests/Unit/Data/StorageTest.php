@@ -11,6 +11,7 @@ use Orbel\Data\ModelException;
 use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
 use Orbel\Foundation\Application;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class StorageTest extends TestCase
@@ -53,6 +54,42 @@ final class StorageTest extends TestCase
 
         $this->expectExceptionObject(new ModelException('"../avatars" is not a valid folder name.'));
         $this->storage()->upload($file, '../avatars');
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function uploads(): array
+    {
+        $png = (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+            true,
+        );
+
+        return [
+            'a document keeps its extension' => ['report.PDF', 'text', '.pdf'],
+            'a page loses it' => ['page.phtm', '<html></html>', ''],
+            'a script loses it' => ['run.php85', '<?php echo 1;', ''],
+            'an image takes the extension of its content' => ['photo.php', $png, '.png'],
+            'a name without extension stays without' => ['README', 'text', ''],
+        ];
+    }
+
+    #[DataProvider('uploads')]
+    public function testAnUploadKeepsOnlyAnExtensionOfTheList(string $name, string $content, string $extension): void
+    {
+        $file = new UploadedFile(Stream::create($content), strlen($content), UPLOAD_ERR_OK, $name);
+        $umask = umask(0o022);
+
+        try {
+            $path = $this->storage()->upload($file, 'files');
+        } finally {
+            umask($umask);
+        }
+
+        $pattern = '#^uploads/files/[0-9a-f]{16}' . preg_quote($extension, '#') . '\z#';
+        self::assertMatchesRegularExpression($pattern, $path);
+        self::assertSame(0o700, fileperms($this->project . '/storage/uploads/files') & 0o777);
     }
 
     private function storage(): Storage

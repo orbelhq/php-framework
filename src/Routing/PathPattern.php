@@ -42,11 +42,13 @@ final readonly class PathPattern
 
         $this->parameters = $parameters;
         $this->isStatic = $parameters === [];
-        $this->regex = '#^' . $regex . '$#';
+        $this->regex = '#^' . $regex . '\z#';
     }
 
     /**
      * Matches a path with parameters; the router finds a static path in its table, without the pattern.
+     *
+     * An integer beyond `PHP_INT_MAX` does not match.
      *
      * @return array<string, int|string>|null the typed parameters, or null when the path does not match
      */
@@ -59,7 +61,13 @@ final readonly class PathPattern
         $values = [];
 
         foreach ($this->parameters as $name => $type) {
-            $values[$name] = $type === 'int' ? (int) $matches[$name] : $matches[$name];
+            $value = $matches[$name];
+
+            if ($type === 'int' && (int) $value === PHP_INT_MAX && ltrim($value, '0') !== (string) PHP_INT_MAX) {
+                return null;
+            }
+
+            $values[$name] = $type === 'int' ? (int) $value : $value;
         }
 
         return $values;

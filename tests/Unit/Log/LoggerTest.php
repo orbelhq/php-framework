@@ -50,6 +50,22 @@ final class LoggerTest extends TestCase
     }
 
     #[Test]
+    public function aValueCannotWriteALineOfItsOwn(): void
+    {
+        $logger = new Logger('debug', $this->file);
+
+        $logger->info("User {name} created\r", ['name' => "x\n2026-01-01 00:00:00 ERROR forged\t\x1b[31m"]);
+
+        $lines = file($this->file, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($lines);
+        self::assertCount(1, $lines);
+        self::assertStringEndsWith(
+            ' INFO User x\n2026-01-01 00:00:00 ERROR forged\t\x1b[31m created\r',
+            $lines[0],
+        );
+    }
+
+    #[Test]
     public function itLeavesOutMessagesBelowTheLevel(): void
     {
         $logger = new Logger('warning', $this->file);

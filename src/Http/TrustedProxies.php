@@ -123,7 +123,7 @@ final readonly class TrustedProxies
     /**
      * The packed form of an address, an IPv4 address mapped in IPv6 as IPv4; null for anything else.
      */
-    private static function pack(string $address): ?string
+    public static function pack(string $address): ?string
     {
         $packed = @inet_pton($address);
 

@@ -6,13 +6,50 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `orbel make:api` refuses an `openapi.json` whose property names are not plain identifiers (`[a-z_][a-z0-9_]*`,
+  not `id`), whose enum values hold `|`, a comma or a control character, or whose bounds are not numbers: such a
+  document wrote PHP code into the generated model. Nothing is written when one field is refused.
+  `orbel make:resource` refuses the same field names.
+- `Throttle` no longer takes a lock file in the shared temporary folder, which another user of the machine could
+  hold to answer `500` to every request. It counts with `Cache::increment()`, under a lock in the cache folder
+  (mode `0600`). An IPv4 address written as `::ffff:a.b.c.d` shares the counter of `a.b.c.d`.
+- The folders of `storage/` are created `0700`, and the cache, JSON table and upload files are `0600`. A cache
+  file is named by the SHA-256 of its key, and the entry stores its key: an entry of another key is a miss.
+  Entries written by an older version are misses too, and are deleted by `Cache::prune()`.
+- An upload keeps its extension only when it is on a list of documents, images, media and archives; an image
+  takes the extension of its content (`.png`, `.jpg`, `.gif`, `.webp`).
+- An `/mcp` tool call with a missing, empty or non-scalar path argument, or whose arguments would reach another
+  route, is a tool error instead of a request to that route.
+- `unique` runs only when the other rules of the field pass and the value is a string or a number: an array no
+  longer reaches the storage.
+- The logger escapes control characters of a message and its placeholders: a value can no longer write a log line
+  of its own.
+- `/docs` answers `frame-ancestors 'none'` in its `Content-Security-Policy`.
+- A `412` to `If-Match` has the same message whether the resource changed or does not exist.
+- `SqlTable` checks its table name, like `Database` checks every identifier.
+
+### Added
+
+- `Cache::increment()`, a counter shared by every worker under a lock.
+- `Sessions::rotate()` gives a session a new token, and ends the old one: call it when a user signs in or changes
+  privileges.
+- `DB_SSL_MODE` (PostgreSQL) and `DB_SSL_CA` (PostgreSQL and MySQL, which then checks the server certificate) turn
+  on TLS to the database server. TLS stays off when they are not set.
+
 ### Changed
+
+- The session cookie is `__Host-orbel_session`: the browser sends it only to the host that set it, over HTTPS.
+  The cookie `orbel_session` of 1.1 is still read until 2.0.
 
 - With `APP_DEBUG`, `WorkerRunner` logs each request: the HTTP server does it, rather than `Application::create()`
   reading the SAPI. `Application::debug()` tells whether the application runs in debug.
 
 ### Fixed
 
+- An `int` path parameter beyond `PHP_INT_MAX` is a `404` rather than a wrong id.
+- A path ending in a newline no longer matches a route, nor counts as versioned (`\z` instead of `$`).
 - A stored value that is not a case of the backed enum of its model field raises a `ModelException`, like any other
   field that cannot be converted, instead of a `ValueError`.
 

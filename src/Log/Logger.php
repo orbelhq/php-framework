@@ -16,7 +16,8 @@ use Throwable;
  * `2026-12-19 21:00:01 INFO User 3 created {"email":"ada@example.com"}`
  *
  * A controller or a service asks for it by type, `LoggerInterface $logger`, then calls `$logger->info(...)`.
- * `{name}` in the message is replaced by the context value of that name; the other values follow as JSON.
+ * `{name}` in the message is replaced by the context value of that name; the other values follow as JSON. Control
+ * characters are escaped, so that a value never writes a line of its own.
  * Messages below `LOG_LEVEL` (`debug` by default) are left out.
  */
 final class Logger extends AbstractLogger
@@ -44,7 +45,8 @@ final class Logger extends AbstractLogger
             return;
         }
 
-        $line = sprintf('%s %s %s', gmdate('Y-m-d H:i:s'), strtoupper($level), self::interpolate($message, $context));
+        $message = self::escape(self::interpolate($message, $context));
+        $line = sprintf('%s %s %s', gmdate('Y-m-d H:i:s'), strtoupper($level), $message);
         file_put_contents($this->file, $line . "\n", FILE_APPEND);
     }
 
@@ -70,6 +72,23 @@ final class Logger extends AbstractLogger
         $json = json_encode($rest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
 
         return $rest === [] || $json === false ? $message : $message . ' ' . $json;
+    }
+
+    /**
+     * Writes the control characters of a message as escapes (`\n`, `\x1b`...): a value cannot start a forged line.
+     */
+    private static function escape(string $message): string
+    {
+        return (string) preg_replace_callback(
+            '/[\x00-\x1f\x7f]/',
+            static fn(array $match): string => match ($match[0]) {
+                "\n" => '\n',
+                "\r" => '\r',
+                "\t" => '\t',
+                default => sprintf('\x%02x', ord($match[0])),
+            },
+            $message,
+        );
     }
 
     private static function rank(string $level): int

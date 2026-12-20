@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
+use Orbel\Database\DatabaseException;
 use Orbel\Http\Page;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +36,14 @@ final class SqlTableTest extends TestCase
     {
         self::assertSame(['id' => 1, 'name' => '["a",{"b":1}]'], $this->table->insert(['name' => ['a', ['b' => 1]]]));
         self::assertSame(['id' => 1, 'name' => '[]'], $this->table->update(1, ['name' => []]));
+    }
+
+    public function testATableNameThatIsNotAnIdentifierIsRefused(): void
+    {
+        $message = '"tags; DROP TABLE tags" is not a valid table or column name.';
+        $this->expectExceptionObject(new DatabaseException($message));
+
+        new SqlTable(new Database(new PDO('sqlite::memory:')), 'tags; DROP TABLE tags');
     }
 
     public function testAMissingRowIsNull(): void

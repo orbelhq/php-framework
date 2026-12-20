@@ -135,6 +135,20 @@ final class MakeResourceCommandTest extends TestCase
         $this->print(['Note']);
     }
 
+    public function testAFieldThatIsNotAPlainNameIsNeverWritten(): void
+    {
+        foreach (['x = null) {} } phpinfo(); class Y { function z($a', 'id'] as $field) {
+            try {
+                (new MakeResourceCommand($this->project))->write('Note', [$field => 'string']);
+                self::fail('The field should be refused.');
+            } catch (InvalidArgumentException $error) {
+                self::assertSame(sprintf('"%s" cannot be a field of a model.', $field), $error->getMessage());
+            }
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src');
+    }
+
     public function testItRejectsAnUnknownFieldType(): void
     {
         $this->expectExceptionObject(new InvalidArgumentException(

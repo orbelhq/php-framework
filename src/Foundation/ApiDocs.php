@@ -61,7 +61,10 @@ final readonly class ApiDocs
         $nonce = bin2hex(random_bytes(16));
         $html = str_replace('{{nonce}}', $nonce, (string) file_get_contents(__DIR__ . '/docs.html'));
         $source = sprintf("'nonce-%s'", $nonce);
-        $policy = sprintf("default-src 'none'; script-src %s; style-src %1\$s; connect-src 'self'", $source);
+        $policy = sprintf(
+            "default-src 'none'; script-src %s; style-src %1\$s; connect-src 'self'; frame-ancestors 'none'",
+            $source,
+        );
 
         return new Response(200, self::NO_STORE + [
             'Content-Type' => 'text/html; charset=utf-8',
