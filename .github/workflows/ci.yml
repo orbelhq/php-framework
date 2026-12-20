@@ -96,12 +96,12 @@ jobs:
       - name: Tests with coverage
         run: vendor/bin/phpunit --no-progress --coverage-clover build/clover.xml
 
-      - name: Line coverage is 90 % at least
+      - name: Line coverage is 100 %
         run: |
           php -r '$m = simplexml_load_file("build/clover.xml")->project->metrics;
-            $p = 100 * (int) $m["coveredstatements"] / (int) $m["statements"];
-            printf("Line coverage: %.2f %%, 90 %% at least\n", $p);
-            exit($p < 90 ? 1 : 0);'
+            $missed = (int) $m["statements"] - (int) $m["coveredstatements"];
+            printf("Line coverage: %d of %d lines, 100 %% required\n", $m["coveredstatements"], $m["statements"]);
+            exit($missed > 0 ? 1 : 0);'
 
   duplication:
     name: Duplication

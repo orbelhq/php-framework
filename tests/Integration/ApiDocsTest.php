@@ -48,4 +48,9 @@ final class ApiDocsTest extends TestCase
         self::assertSame(404, $client->get('/docs')->status());
         self::assertSame(404, $client->get('/openapi.json')->status());
     }
+
+    public function testOnlyGetAndHeadReachThem(): void
+    {
+        self::assertSame(404, self::client(debug: true)->post('/docs')->status());
+    }
 }

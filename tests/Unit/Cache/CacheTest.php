@@ -8,6 +8,7 @@ use DateInterval;
 use Orbel\Cache\Cache;
 use Orbel\Cache\InvalidKeyException;
 use Orbel\Foundation\Application;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
 
@@ -85,6 +86,20 @@ final class CacheTest extends TestCase
 
         self::assertNull($this->cache->get('expired'));
         self::assertFileDoesNotExist($expired);
+    }
+
+    #[RunInSeparateProcess]
+    public function testOneWriteInAThousandPrunesTheCache(): void
+    {
+        require dirname(__DIR__, 2) . '/Fixtures/Overrides/random.php';
+        $expired = sprintf('%s/%s.cache', $this->directory, hash('xxh128', 'expired'));
+        mkdir($this->directory);
+        file_put_contents($expired, serialize([time() - 1, 'value']));
+
+        $this->cache->set('new', 'value');
+
+        self::assertFileDoesNotExist($expired);
+        self::assertSame('value', $this->cache->get('new'));
     }
 
     public function testRememberComputesOnlyOnce(): void
