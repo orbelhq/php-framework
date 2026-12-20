@@ -125,7 +125,7 @@ final readonly class Rule
         $passes = match ($this->name) {
             'string' => is_string($value),
             'integer' => is_int($value),
-            'numeric' => is_int($value) || is_float($value),
+            'numeric' => is_int($value) || (is_float($value) && is_finite($value)),
             'boolean' => is_bool($value),
             'array' => is_array($value),
             'email', 'url', 'date', 'uuid' => is_string($value) && $this->hasFormat($value),

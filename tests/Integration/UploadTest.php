@@ -16,6 +16,7 @@ use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class UploadTest extends TestCase
@@ -70,9 +71,14 @@ final class UploadTest extends TestCase
         self::assertSame(['path' => $path, 'title' => 'Me', 'rank' => 3], self::at($response->json(), 'data'));
     }
 
-    public function testAnUploadNeverKeepsARunnableExtension(): void
+    #[TestWith(['shell.php'])]
+    #[TestWith(['page.shtml'])]
+    #[TestWith(['page.xht'])]
+    #[TestWith(['feed.xml'])]
+    #[TestWith(['.htaccess'])]
+    public function testAnUploadNeverKeepsARunnableExtension(string $name): void
     {
-        $response = $this->upload((string) base64_decode(self::PNG, true), 'shell.php');
+        $response = $this->upload((string) base64_decode(self::PNG, true), $name);
         $path = self::at($response->json(), 'data.path');
 
         self::assertSame(201, $response->status());

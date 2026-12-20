@@ -7,12 +7,15 @@ namespace Orbel\Http;
 use JsonException;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Pure helpers that turn data into JSON responses. Successful bodies use one envelope: `{"data": ...}`.
  */
 final class Json
 {
+    public const MAX_BODY = 1_048_576;
+
     private const FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -41,6 +44,31 @@ final class Json
     public static function encode(mixed $value): string
     {
         return json_encode($value, self::FLAGS);
+    }
+
+    /**
+     * The body of a request, 1 MB at most: a larger one is never read whole.
+     *
+     * @throws HttpException 413 when the body is larger
+     */
+    public static function body(ServerRequestInterface $request): string
+    {
+        $stream = $request->getBody();
+        $body = '';
+
+        if ($stream->isSeekable()) {
+            $stream->rewind();
+        }
+
+        while (!$stream->eof() && strlen($body) <= self::MAX_BODY) {
+            $body .= $stream->read(8192);
+        }
+
+        if (strlen($body) > self::MAX_BODY) {
+            throw new HttpException(413, 'The request body is larger than 1 MB.');
+        }
+
+        return $body;
     }
 
     /**

@@ -37,7 +37,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
         }
 
         $server = new Server(Application::VERSION, new RouteTools($routes, $this->next, $request));
-        $response = $server->respond(json_decode((string) $request->getBody(), true));
+        $response = $server->respond(json_decode(Json::body($request), true));
 
         if ($response === null) {
             return new Response(202);

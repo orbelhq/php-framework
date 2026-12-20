@@ -6,6 +6,24 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+Found by attacking a project built from the skeleton (accounts, sessions, notes, uploads, JSON files and SQLite).
+
+- An optional field no longer accepts `null` without the `nullable` rule, and an empty string now goes through the
+  rules of its field. `PATCH /v1/users/1` with `{"name": null}` stored the `null`, and every later read of that user
+  and of the list answered `500`; `{"email": ""}` stored an empty email in spite of the `email` rule.
+- A JSON body is limited to 1 MB and answers `413` beyond it, on the routes and on `/mcp`. A 60 MB body was read and
+  stored, and each request on that table then loaded it again.
+- A `JsonTable` changes its file under a lock, and a reader waits for the end of a write. With several workers,
+  concurrent creations lost rows (28 kept out of 31 answers `201`) and readers got a `500` on a file half written.
+- Only `application/json` and `+json` types are read as JSON. `text/plain; json` was accepted, a type that a web
+  page of another site can send without a CORS preflight.
+- `?page=` answers `400` when its offset does not fit in an integer, instead of `500`.
+- The `numeric` rule refuses infinite numbers such as `1e999`, which could not be stored as JSON (`500`).
+- An upload no longer keeps the extensions `shtml`, `xht`, `xml`, `xsl`, `asp`, `aspx`, `jsp`, `cfm`, `bat`, `cmd`,
+  `com`, `jar`, `swf` and `htaccess`, which some web servers run or browsers execute.
+
 ## [1.0.2] - 2026-12-20
 
 ### Fixed

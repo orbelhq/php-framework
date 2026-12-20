@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use JsonException;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
+use RuntimeException;
 
 /**
  * A table stored in a JSON file, keyed by an integer id: enough to prototype without a database.
@@ -95,13 +96,19 @@ final readonly class JsonTable implements Table
      */
     public function insert(array $values): array
     {
-        $rows = $this->read();
-        $id = $rows === [] ? 1 : max(array_keys($rows)) + 1;
-        unset($values['id']);
-        $rows[$id] = $values;
-        $this->write($rows);
+        $file = $this->open();
 
-        return ['id' => $id, ...$values];
+        try {
+            $rows = self::rows($file);
+            $id = $rows === [] ? 1 : max(array_keys($rows)) + 1;
+            unset($values['id']);
+            $rows[$id] = $values;
+            self::write($file, $rows);
+
+            return ['id' => $id, ...$values];
+        } finally {
+            fclose($file);
+        }
     }
 
     /**
@@ -115,17 +122,23 @@ final readonly class JsonTable implements Table
      */
     public function update(int $id, array $values): ?array
     {
-        $rows = $this->read();
+        $file = $this->open();
 
-        if (!isset($rows[$id])) {
-            return null;
+        try {
+            $rows = self::rows($file);
+
+            if (!isset($rows[$id])) {
+                return null;
+            }
+
+            unset($values['id']);
+            $rows[$id] = [...$rows[$id], ...$values];
+            self::write($file, $rows);
+
+            return ['id' => $id, ...$rows[$id]];
+        } finally {
+            fclose($file);
         }
-
-        unset($values['id']);
-        $rows[$id] = [...$rows[$id], ...$values];
-        $this->write($rows);
-
-        return ['id' => $id, ...$rows[$id]];
     }
 
     /**
@@ -133,16 +146,22 @@ final readonly class JsonTable implements Table
      */
     public function delete(int $id): bool
     {
-        $rows = $this->read();
+        $file = $this->open();
 
-        if (!isset($rows[$id])) {
-            return false;
+        try {
+            $rows = self::rows($file);
+
+            if (!isset($rows[$id])) {
+                return false;
+            }
+
+            $rows[$id] = null;
+            self::write($file, $rows);
+
+            return true;
+        } finally {
+            fclose($file);
         }
-
-        $rows[$id] = null;
-        $this->write($rows);
-
-        return true;
     }
 
     /**
@@ -154,11 +173,55 @@ final readonly class JsonTable implements Table
      */
     private function read(): array
     {
-        if (!is_file($this->file)) {
+        $file = is_file($this->file) ? fopen($this->file, 'r') : false;
+
+        if ($file === false) {
             return [];
         }
 
-        $decoded = json_decode((string) file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
+        try {
+            flock($file, LOCK_SH);
+
+            return self::rows($file);
+        } finally {
+            fclose($file);
+        }
+    }
+
+    /**
+     * Opens the file to change it, under a lock shared by every worker of the machine: two requests never read the
+     * same rows and write over each other, and a reader never sees half a file. Closing the file releases the lock.
+     *
+     * @return resource
+     */
+    private function open()
+    {
+        $directory = dirname($this->file);
+
+        if (!is_dir($directory) && !@mkdir($directory, 0o775, true) && !is_dir($directory)) {
+            throw new RuntimeException(sprintf('The folder "%s" cannot be created.', $directory));
+        }
+
+        $file = @fopen($this->file, 'c+');
+
+        if ($file === false || !flock($file, LOCK_EX)) {
+            throw new RuntimeException(sprintf('The table "%s" cannot be opened.', $this->file));
+        }
+
+        return $file;
+    }
+
+    /**
+     * @param resource $file
+     *
+     * @return array<int, array<string, mixed>|null>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private static function rows($file): array
+    {
+        $contents = (string) stream_get_contents($file, null, 0);
+        $decoded = $contents === '' ? [] : json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
         $rows = [];
 
         foreach (is_array($decoded) ? $decoded : [] as $id => $row) {
@@ -202,18 +265,17 @@ final readonly class JsonTable implements Table
     }
 
     /**
+     * @param resource $file
      * @param array<int, array<string, mixed>|null> $rows
      *
      * @throws JsonException
      */
-    private function write(array $rows): void
+    private static function write($file, array $rows): void
     {
-        $directory = dirname($this->file);
+        $json = json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 
-        if (!is_dir($directory)) {
-            mkdir($directory, 0o775, true);
+        if (!ftruncate($file, 0) || !rewind($file) || fwrite($file, $json) === false) {
+            throw new RuntimeException('The table cannot be written.');
         }
-
-        file_put_contents($this->file, json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT), LOCK_EX);
     }
 }

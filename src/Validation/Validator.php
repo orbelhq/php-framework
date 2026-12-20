@@ -57,11 +57,11 @@ final readonly class Validator
     private function validateField(array $data, string $field, array $rules, ?int $id): array
     {
         $names = array_map(static fn(Rule $rule): string => $rule->name, $rules);
-        $present = array_key_exists($field, $data);
         $value = $data[$field] ?? null;
+        $empty = $this->emptyMessages($data, $field, $names);
 
-        if (!$present || $value === null || $value === '') {
-            return $this->missingMessage($names, $field, $present, $value);
+        if ($empty !== null) {
+            return $empty;
         }
 
         $messages = [];
@@ -78,19 +78,28 @@ final readonly class Validator
     }
 
     /**
+     * The messages of a field that is missing, null or an empty required one, or null when its rules must run.
+     * An optional field accepts `null` only with `nullable`, and an empty string only when its rules do.
+     *
+     * @param array<mixed> $data
      * @param list<string> $names
      *
-     * @return list<string>
+     * @return list<string>|null
      */
-    private function missingMessage(array $names, string $field, bool $present, mixed $value): array
+    private function emptyMessages(array $data, string $field, array $names): ?array
     {
-        $nullAllowed = $value === null && $present && in_array('nullable', $names, true);
+        $value = $data[$field] ?? null;
+        $nullable = array_key_exists($field, $data) && in_array('nullable', $names, true);
 
-        if (in_array('required', $names, true) && !$nullAllowed) {
+        if ((($value === null && !$nullable) || $value === '') && in_array('required', $names, true)) {
             return [sprintf('The %s field is required.', $field)];
         }
 
-        return [];
+        if ($value !== null) {
+            return null;
+        }
+
+        return array_key_exists($field, $data) && !$nullable ? [sprintf('The %s field must not be null.', $field)] : [];
     }
 
     private function checkUnique(Rule $rule, string $field, mixed $value, ?int $id): ?string

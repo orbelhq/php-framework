@@ -23,6 +23,12 @@ final readonly class RouteHandler implements RequestHandlerInterface
 {
     private const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
+    /**
+     * `application/json` or a `+json` type. A looser match would accept `text/plain; json`, which a web page of
+     * another site can send without a CORS preflight.
+     */
+    private const JSON = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
+
     public function __construct(private ControllerInvoker $invoker) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -79,13 +85,13 @@ final readonly class RouteHandler implements RequestHandlerInterface
             return Rule::query([...is_array($form) ? $form : [], ...$files], $rules);
         }
 
-        $body = (string) $request->getBody();
+        $body = Json::body($request);
 
         if (trim($body) === '') {
             return [];
         }
 
-        if (!str_contains($request->getHeaderLine('Content-Type'), 'json')) {
+        if (preg_match(self::JSON, trim($request->getHeaderLine('Content-Type'))) !== 1) {
             throw new HttpException(415, 'Send the body as application/json, or multipart/form-data with files.');
         }
 

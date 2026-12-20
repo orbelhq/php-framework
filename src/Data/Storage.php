@@ -17,7 +17,8 @@ final readonly class Storage
     /**
      * Extensions a web server could run or a browser could execute: an upload never keeps them.
      */
-    private const RUNNABLE = '/^(php\d?|phtml|phar|pht|phps|cgi|pl|py|rb|sh|exe|html?|xhtml|svg|js|mjs)\z/';
+    private const RUNNABLE = '/^(php\d?|phtml|phar|pht|phps|cgi|pl|py|rb|sh|exe|bat|cmd|com|jar|aspx?|jspx?|cfm'
+        . '|s?html?|xht(ml?)?|xml|xslt?|svg|js|mjs|swf|htaccess)\z/';
 
     /**
      * @param (Closure(): Database)|null $database the SQL database, null to use JSON files
