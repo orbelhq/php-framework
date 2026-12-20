@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Data\Plural;
 use Orbel\Foundation\AppLoader;
 use Orbel\Validation\Rule;
 use RuntimeException;
@@ -100,7 +101,7 @@ final readonly class MakeResourceCommand implements Command
      */
     private function resourceRules(string $name): array
     {
-        $path = '/' . strtolower($name) . 's';
+        $path = '/' . strtolower(Plural::of($name));
 
         foreach ((new AppLoader($this->basePath))->load()->router()->routes() as $route) {
             $stores = $route->method === 'POST' && $route->handler instanceof Closure;
@@ -128,7 +129,7 @@ final readonly class MakeResourceCommand implements Command
     public function write(string $name, array $rules): array
     {
         self::assertFields(array_keys($rules));
-        $directory = sprintf('src/%ss', $name);
+        $directory = 'src/' . Plural::of($name);
         $values = self::values($name, $rules);
         $created = [];
 
@@ -191,11 +192,11 @@ final readonly class MakeResourceCommand implements Command
 
         return [
             '{{name}}' => $name,
-            '{{plural}}' => $name . 's',
+            '{{plural}}' => Plural::of($name),
             '{{lower}}' => strtolower($name),
-            '{{lowerPlural}}' => strtolower($name) . 's',
+            '{{lowerPlural}}' => strtolower(Plural::of($name)),
             '{{variable}}' => $variable,
-            '{{variablePlural}}' => $variable . 's',
+            '{{variablePlural}}' => Plural::of($variable),
             '{{properties}}' => implode('', $properties),
             '{{fields}}' => $resourceFields,
         ];
@@ -225,7 +226,7 @@ final readonly class MakeResourceCommand implements Command
      */
     public static function routes(string $name, array $rules, ?string $path = null): array
     {
-        $path ??= '/' . strtolower($name) . 's';
+        $path ??= '/' . strtolower(Plural::of($name));
         $one = strtolower((string) preg_replace('/(?<!^)[A-Z]/', ' $0', $name));
         $a = in_array($one[0], ['a', 'e', 'i', 'o'], true) ? 'an' : 'a';
         $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
@@ -237,7 +238,7 @@ final readonly class MakeResourceCommand implements Command
             $summary,
         );
 
-        return [sprintf('use App\\%ss\\%sController;', $name, $name), implode("\n\n", [
+        return [sprintf('use App\\%s\\%sController;', Plural::of($name), $name), implode("\n\n", [
             $route('get', $path, 'index', "List the {$one}s") . self::export(Rule::filters($rules)),
             $route('get', $path . '/{id}', 'show', "Show {$a} {$one}") . ';',
             $route('post', $path, 'store', "Create {$a} {$one}") . self::export($rules),

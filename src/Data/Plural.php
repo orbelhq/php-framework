@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Data;
+
+/**
+ * The English plural that names a table, a folder and a route after a model, and back: `User` is `users`,
+ * `Category` is `categories`, `Address` is `addresses`.
+ */
+final class Plural
+{
+    public static function of(string $word): string
+    {
+        return match (true) {
+            preg_match('/[^aeiou]y\z/i', $word) === 1 => substr($word, 0, -1) . 'ies',
+            preg_match('/(s|x|z|ch|sh)\z/i', $word) === 1 => $word . 'es',
+            default => $word . 's',
+        };
+    }
+
+    /**
+     * The word that `of()` turns into this plural: `categories` is `category`, `boxes` is `box`, `statuses` is
+     * `status`. `-es` goes only when `of()` would add it back.
+     */
+    public static function singular(string $plural): string
+    {
+        return match (true) {
+            preg_match('/[^aeiou]ies\z/i', $plural) === 1 => substr($plural, 0, -3) . 'y',
+            str_ends_with($plural, 'es') && self::of(substr($plural, 0, -2)) === $plural => substr($plural, 0, -2),
+            str_ends_with($plural, 's') => substr($plural, 0, -1),
+            default => $plural,
+        };
+    }
+}

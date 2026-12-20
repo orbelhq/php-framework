@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Data\Plural;
 use RuntimeException;
 
 /**
@@ -100,9 +101,9 @@ final readonly class MakeCommand implements Command
 
         return [
             '{{name}}' => $name,
-            '{{plural}}' => $name . 's',
-            '{{lowerPlural}}' => strtolower($name) . 's',
-            '{{route}}' => $kebab . 's',
+            '{{plural}}' => Plural::of($name),
+            '{{lowerPlural}}' => strtolower(Plural::of($name)),
+            '{{route}}' => Plural::of($kebab),
             '{{command}}' => $kebab,
         ];
     }

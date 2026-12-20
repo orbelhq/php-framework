@@ -81,6 +81,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A model ending in a consonant and `y` is stored and routed under its English plural: `Category` is the table
+  `categories`, the folder `src/Categories` and the route `/categories`, instead of `categorys`; `Address` is
+  `addresses`. `orbel make:api` names the model of `/v1/categories` `Category` and of `/v1/statuses` `Status`,
+  instead of `Categorie` and `Statuse`. A project that stored a `Category` in 1.1 renames
+  `storage/data/categorys.json` (or its SQL table) to `categories`.
 - `orbel migrate` works on PostgreSQL: recording a migration no longer asks `lastval()`, which failed on the
   `migrations` table and silently undid the whole migration. `Database::insert()` reads the new id with
   `RETURNING` on PostgreSQL, and returns `0` for a table without an `id` column.
