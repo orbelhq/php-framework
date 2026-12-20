@@ -41,6 +41,20 @@ final class ResponseSchemaTest extends TestCase
         self::assertNull(ResponseSchema::of([UserController::class, 'destroy']));
     }
 
+    public function testTheSampleFillsEachTypeOfField(): void
+    {
+        self::assertSame(
+            ['price' => 9.5, 'available' => true, 'tags' => [], 'released_at' => '2026-12-31T10:00:00+00:00',
+                'status' => 'draft'],
+            self::at(ResponseSchema::of([GadgetController::class, 'show']), 'properties.data.examples.0'),
+        );
+    }
+
+    public function testAModelThatNoSampleCanBuildHasNoSchema(): void
+    {
+        self::assertNull(ResponseSchema::of([GadgetController::class, 'part']));
+    }
+
     private static function at(mixed $value, string $path): mixed
     {
         foreach (explode('.', $path) as $key) {

@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Container;
 use Orbel\Container\Container;
 use Orbel\Container\ContainerException;
 use Orbel\Container\NotFoundException;
+use Orbel\Data\Repository;
 use Orbel\Tests\Fixtures\UserController;
 use Orbel\Tests\Fixtures\UserRepository;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +46,26 @@ final class ContainerTest extends TestCase
         $this->expectException(ContainerException::class);
 
         (new Container())->get(MiddlewareInterface::class);
+    }
+
+    public function testAnAbstractClassNeedsAFactory(): void
+    {
+        $this->expectExceptionObject(
+            new ContainerException('"' . Repository::class . '" cannot be instantiated; register a factory for it.'),
+        );
+
+        (new Container())->get(Repository::class);
+    }
+
+    public function testMakeRefusesAServiceOfAnotherClass(): void
+    {
+        $container = new Container();
+        $container->set(UserRepository::class, static fn(): string => 'not a repository');
+
+        $this->expectExceptionObject(
+            new ContainerException('Service "' . UserRepository::class . '" is not an instance of that class.'),
+        );
+        $container->make(UserRepository::class);
     }
 
     public function testCircularDependenciesAreReported(): void

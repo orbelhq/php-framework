@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Integration;
 
 use DateTimeImmutable;
+use Nyholm\Psr7\ServerRequest;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +19,8 @@ use RuntimeException;
 
 final class ApplicationTest extends TestCase
 {
+    private Application $app;
+
     private TestClient $client;
 
     protected function setUp(): void
@@ -38,6 +42,7 @@ final class ApplicationTest extends TestCase
             new DateTimeImmutable('2027-07-01T00:00:00Z'),
         );
 
+        $this->app = $app;
         $this->client = new TestClient($app);
     }
 
@@ -122,6 +127,22 @@ final class ApplicationTest extends TestCase
         $app = $this->client;
         $raw = $app->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => 'text/plain']);
         self::assertSame(415, $raw->status());
+    }
+
+    public function testABodyThatIsNotAJsonObjectIsA400(): void
+    {
+        $send = fn(string $body): TestResponse => new TestResponse($this->app->handle(
+            new ServerRequest('POST', '/v1/users', ['Content-Type' => 'application/json'], $body),
+        ));
+
+        self::assertSame([400, 'The request body is not valid JSON.'], [
+            $send('{"name":')->status(),
+            $send('{"name":')->json()['detail'] ?? null,
+        ]);
+        self::assertSame([400, 'The request body must be a JSON object.'], [
+            $send('"Ada"')->status(),
+            $send('"Ada"')->json()['detail'] ?? null,
+        ]);
     }
 
     public function testOnlyAJsonMediaTypeIsReadAsJson(): void

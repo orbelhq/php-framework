@@ -77,6 +77,16 @@ final class CacheTest extends TestCase
         self::assertSame('value', $this->cache->get('forever'));
     }
 
+    public function testReadingAnExpiredEntryDeletesItsFile(): void
+    {
+        $expired = sprintf('%s/%s.cache', $this->directory, hash('xxh128', 'expired'));
+        mkdir($this->directory);
+        file_put_contents($expired, serialize([time() - 1, 'value']));
+
+        self::assertNull($this->cache->get('expired'));
+        self::assertFileDoesNotExist($expired);
+    }
+
     public function testRememberComputesOnlyOnce(): void
     {
         self::assertSame(1, $this->cache->remember('count', 60, static fn(): int => 1));

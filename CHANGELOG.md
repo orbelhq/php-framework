@@ -27,6 +27,8 @@ Every response follows the HTTP RFCs; a header the response already sets is kept
 
 - The cache deletes its expired and damaged entries with `Cache::prune()`, which it runs on one write in a thousand:
   a key that is never read again, such as the counter of a client that left, no longer stays on disk.
+- A stored value that is not a case of the backed enum of its model field raises a `ModelException`, like any other
+  field that cannot be converted, instead of a `ValueError`.
 
 ### Security
 

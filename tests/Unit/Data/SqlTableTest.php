@@ -42,4 +42,17 @@ final class SqlTableTest extends TestCase
         self::assertNull($this->table->update(1, ['name' => 'sale']));
         self::assertFalse($this->table->delete(1));
     }
+
+    public function testFindManyReadsTheRowsOfTheIdsInOneQuery(): void
+    {
+        foreach (['a', 'b', 'c'] as $name) {
+            $this->table->insert(['name' => $name]);
+        }
+
+        self::assertSame(
+            [1 => ['id' => 1, 'name' => 'a'], 3 => ['id' => 3, 'name' => 'c']],
+            $this->table->findMany([3, 1, 9]),
+        );
+        self::assertSame([], $this->table->findMany([]));
+    }
 }

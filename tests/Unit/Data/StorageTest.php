@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Data;
 
+use Nyholm\Psr7\Stream;
+use Nyholm\Psr7\UploadedFile;
 use Orbel\Data\JsonTable;
 use Orbel\Data\ModelException;
 use Orbel\Data\SqlTable;
@@ -43,6 +45,14 @@ final class StorageTest extends TestCase
         $this->expectException(ModelException::class);
 
         $this->storage()->table('../users');
+    }
+
+    public function testAnUploadFolderOutsideTheUploadsIsRefused(): void
+    {
+        $file = new UploadedFile(Stream::create('photo'), 5, UPLOAD_ERR_OK, 'photo.png');
+
+        $this->expectExceptionObject(new ModelException('"../avatars" is not a valid folder name.'));
+        $this->storage()->upload($file, '../avatars');
     }
 
     private function storage(): Storage

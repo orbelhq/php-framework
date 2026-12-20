@@ -8,6 +8,7 @@ use Orbel\Data\JsonTable;
 use Orbel\Http\Page;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class JsonTableTest extends TestCase
 {
@@ -72,5 +73,51 @@ final class JsonTableTest extends TestCase
         $table = new JsonTable($this->file);
 
         self::assertNull($table->find(1));
+    }
+
+    #[Test]
+    public function aFolderThatCannotBeCreatedIsReported(): void
+    {
+        mkdir(dirname($this->file));
+        touch(dirname($this->file) . '/data');
+        $table = new JsonTable(dirname($this->file) . '/data/rows.json');
+
+        try {
+            $this->expectExceptionObject(
+                new RuntimeException(sprintf('The folder "%s" cannot be created.', dirname($this->file) . '/data')),
+            );
+            $table->insert(['name' => 'Ada']);
+        } finally {
+            unlink(dirname($this->file) . '/data');
+            rmdir(dirname($this->file));
+        }
+    }
+
+    #[Test]
+    public function aTableThatCannotBeOpenedIsReported(): void
+    {
+        mkdir($this->file, recursive: true);
+
+        try {
+            $message = sprintf('The table "%s" cannot be opened.', $this->file);
+            $this->expectExceptionObject(new RuntimeException($message));
+            (new JsonTable($this->file))->insert(['name' => 'Ada']);
+        } finally {
+            rmdir($this->file);
+            rmdir(dirname($this->file));
+        }
+    }
+
+    #[Test]
+    public function aTableThatCannotBeWrittenIsReported(): void
+    {
+        stream_wrapper_register(ReadOnlyDisk::SCHEME, ReadOnlyDisk::class);
+
+        try {
+            $this->expectExceptionObject(new RuntimeException('The table cannot be written.'));
+            (new JsonTable(ReadOnlyDisk::SCHEME . '://data/rows.json'))->insert(['name' => 'Ada']);
+        } finally {
+            stream_wrapper_unregister(ReadOnlyDisk::SCHEME);
+        }
     }
 }

@@ -46,14 +46,12 @@ final readonly class PathPattern
     }
 
     /**
+     * Matches a path with parameters; the router finds a static path in its table, without the pattern.
+     *
      * @return array<string, int|string>|null the typed parameters, or null when the path does not match
      */
     public function match(string $path): ?array
     {
-        if ($this->isStatic) {
-            return $path === $this->path ? [] : null;
-        }
-
         if (preg_match($this->regex, $path, $matches) !== 1) {
             return null;
         }

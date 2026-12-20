@@ -89,4 +89,36 @@ final class OpenApiTest extends TestCase
             json_encode($document, JSON_THROW_ON_ERROR),
         );
     }
+
+    public function testItDescribesUntypedFieldsDeletionsAndResponseBodies(): void
+    {
+        $router = new Router();
+        $router->put('/gadgets/{id:int}', [GadgetController::class, 'show'])
+            ->description('Replaces every field.')
+            ->rules(['tags' => 'required|array|min:1|max:5', 'note' => 'nullable|max:200']);
+        $router->delete('/gadgets/{id:int}', [GadgetController::class, 'show']);
+
+        $document = (new OpenApi('API', '1'))->document($router->routes());
+        $put = 'paths./gadgets/{id}.put.';
+
+        self::assertSame(
+            ['tags' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 5], 'note' => []],
+            self::at($document, $put . 'requestBody.content.application/json.schema.properties'),
+        );
+        self::assertSame('Replaces every field.', self::at($document, $put . 'description'));
+        self::assertIsArray(self::at($document, $put . 'responses.200.content'));
+        self::assertSame(
+            ['description' => 'No content'],
+            self::at($document, 'paths./gadgets/{id}.delete.responses.204'),
+        );
+    }
+
+    private static function at(mixed $value, string $path): mixed
+    {
+        foreach (explode('.', $path) as $key) {
+            $value = is_array($value) ? $value[$key] ?? null : null;
+        }
+
+        return $value;
+    }
 }
