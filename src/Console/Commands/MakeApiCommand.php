@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Data\Plural;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use RuntimeException;
@@ -19,7 +20,7 @@ use RuntimeException;
  */
 final readonly class MakeApiCommand implements Command
 {
-    private const PATH = '#^/v(\d+)/([a-z][a-z0-9_]*)s$#';
+    private const PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)$#';
 
     /**
      * A field name that can be written as a PHP property and an array key, never as code.
@@ -58,7 +59,7 @@ final readonly class MakeApiCommand implements Command
         $resources = new MakeResourceCommand($this->basePath);
 
         foreach (self::resources(Json::decode((string) file_get_contents($path))) as [$version, $name, $rules, $uri]) {
-            if (is_dir(sprintf('%s/src/%ss', $this->basePath, $name))) {
+            if (is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)))) {
                 $result['skipped'][] = $name;
 
                 continue;
@@ -90,9 +91,9 @@ final readonly class MakeApiCommand implements Command
             $schema = self::dig($item, ['post', 'requestBody', 'content', 'application/json', 'schema']);
 
             if (preg_match(self::PATH, (string) $path, $match) === 1 && is_array($schema)) {
-                $name = str_replace(' ', '', ucwords(str_replace('_', ' ', $match[2])));
+                $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($match[2]))));
                 $rules = OpenApi::rules(self::checked((string) $path, $schema));
-                $resources[] = [(int) $match[1], $name, $rules, sprintf('/%ss', $match[2])];
+                $resources[] = [(int) $match[1], $name, $rules, '/' . $match[2]];
             }
         }
 

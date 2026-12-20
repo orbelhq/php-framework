@@ -75,6 +75,21 @@ final class MakeApiOutputTest extends TestCase
         self::assertStringContainsString("->summary('List the order items')", $routes);
     }
 
+    public function testAPluralInIesNamesItsModelInY(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/categories' => self::post(['name' => ['type' => 'string']]),
+        ]]));
+
+        $this->make([]);
+
+        self::assertFileExists($this->project . '/src/Categories/CategoryController.php');
+        self::assertStringContainsString(
+            "\$router->get('/categories/{id}', [CategoryController::class, 'show'])",
+            (string) file_get_contents($this->project . '/routes/v1.php'),
+        );
+    }
+
     public function testADocumentWithoutNewResourceCreatesNothing(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => []]));
