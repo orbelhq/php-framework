@@ -50,6 +50,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- `orbel make:api` writes the routes at the path of the document: `/v1/order_items` gives `/order_items`, not
+  `/orderitems`. The summaries of `make:api` and `make:resource` name the model in words with the right article:
+  `Show an order item`, `List the solar panels`.
 - An `int` path parameter beyond `PHP_INT_MAX` is a `404` rather than a wrong id.
 - A path ending in a newline no longer matches a route, nor counts as versioned (`\z` instead of `$`).
 - A stored value that is not a case of the backed enum of its model field raises a `ModelException`, like any other
