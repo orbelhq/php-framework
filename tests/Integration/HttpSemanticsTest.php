@@ -139,6 +139,27 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame(412, $this->client->delete('/v1/search?q=orbel', ['If-Match' => '"other"'])->status());
     }
 
+    public function testIfNoneMatchOnAWriteAnswers412WhenTheResourceMatches(): void
+    {
+        $tag = $this->client->get('/v1/note')->header('ETag');
+
+        foreach (['*', $tag, 'W/' . $tag, '"other", ' . $tag] as $header) {
+            $refused = $this->put(['If-None-Match' => $header]);
+
+            self::assertSame(412, $refused->status());
+            self::assertSame(
+                'If-None-Match matches the current resource: it was not changed.',
+                $refused->json()['detail'] ?? null,
+            );
+        }
+
+        self::assertSame(200, $this->put(['If-None-Match' => '"other"'])->status());
+        self::assertSame(
+            $this->client->delete('/v1/draft')->status(),
+            $this->client->delete('/v1/draft', ['If-None-Match' => '*'])->status(),
+        );
+    }
+
     /**
      * @param array<string, string> $headers
      */

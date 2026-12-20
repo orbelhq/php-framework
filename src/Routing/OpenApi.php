@@ -23,6 +23,7 @@ final readonly class OpenApi
         'email' => 'string',
         'url' => 'string',
         'date' => 'string',
+        'datetime' => 'string',
         'uuid' => 'string',
         'integer' => 'integer',
         'numeric' => 'number',
@@ -201,9 +202,12 @@ final readonly class OpenApi
      */
     private static function format(array $rules): array
     {
-        $formats = ['email' => 'email', 'url' => 'uri', 'date' => 'date', 'uuid' => 'uuid', 'file' => 'binary'];
+        $formats = [
+            'email' => 'email', 'url' => 'uri', 'date' => 'date', 'datetime' => 'date-time', 'uuid' => 'uuid',
+            'file' => 'binary', 'image' => 'binary',
+        ];
 
-        foreach ($formats + ['image' => 'binary'] as $rule => $format) {
+        foreach ($formats as $rule => $format) {
             if (isset($rules[$rule])) {
                 return ['format' => $format];
             }

@@ -28,6 +28,26 @@ final class CorsTest extends TestCase
         self::assertSame('Authorization, Content-Type', $response->header('Access-Control-Allow-Headers'));
         self::assertSame('600', $response->header('Access-Control-Max-Age'));
         self::assertSame('Origin', $response->header('Vary'));
+        self::assertSame('', $response->header('Access-Control-Allow-Credentials'));
+    }
+
+    public function testTheListedOriginsMaySendTheSessionCookieWhenAsked(): void
+    {
+        $client = $this->client(new Cors(['https://app.example.com'], credentials: true));
+        $origin = ['Origin' => 'https://app.example.com'];
+        $method = ['Access-Control-Request-Method' => 'PATCH'];
+        $preflight = $client->request('OPTIONS', '/v1/users', headers: $origin + $method);
+
+        self::assertSame('true', $client->get('/v1/users', $origin)->header('Access-Control-Allow-Credentials'));
+        self::assertSame('true', $preflight->header('Access-Control-Allow-Credentials'));
+        $other = $client->get('/v1/users', ['Origin' => 'https://evil.test']);
+
+        self::assertSame('', $other->header('Access-Control-Allow-Credentials'));
+
+        $any = $this->client(new Cors(credentials: true))->get('/v1/users', $origin);
+
+        self::assertSame('*', $any->header('Access-Control-Allow-Origin'));
+        self::assertSame('', $any->header('Access-Control-Allow-Credentials'));
     }
 
     public function testResponsesAndErrorsCarryTheOrigin(): void

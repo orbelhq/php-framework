@@ -21,6 +21,7 @@ final class OpenApiRulesTest extends TestCase
                 'title' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 80, 'enum' => ['a', 1, null, []]],
                 'tags' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 3],
                 'site' => ['format' => 'uri'],
+                'starts_at' => ['type' => 'string', 'format' => 'date-time'],
                 'photo' => ['type' => 'string', 'format' => 'binary'],
                 'price' => ['type' => 'number', 'minimum' => 1.5],
                 'secret' => ['type' => 'string', 'format' => 'password'],
@@ -33,6 +34,7 @@ final class OpenApiRulesTest extends TestCase
             'title' => 'required|string|min:2|max:80|in:a,1',
             'tags' => 'array|min:1|max:3',
             'site' => 'url',
+            'starts_at' => 'datetime',
             'photo' => 'file',
             'price' => 'numeric|min:1.5',
             'secret' => 'string',
@@ -46,6 +48,7 @@ final class OpenApiRulesTest extends TestCase
         $router->post('/items', [GadgetController::class, 'show'])->rules([
             'price' => 'required|numeric|min:1.5|max:10',
             'slot' => 'in:10:30,11:00',
+            'at' => 'datetime',
         ]);
         $router->post('/photos', static fn(): array => [])->rules(['photo' => 'image|max:512']);
 
@@ -57,6 +60,7 @@ final class OpenApiRulesTest extends TestCase
             'properties' => [
                 'price' => ['type' => 'number', 'minimum' => 1.5, 'maximum' => 10],
                 'slot' => ['type' => 'string', 'enum' => ['10:30', '11:00']],
+                'at' => ['type' => 'string', 'format' => 'date-time'],
             ],
             'required' => ['price'],
         ], $body);

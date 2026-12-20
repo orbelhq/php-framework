@@ -14,7 +14,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Answers `412` when a write carries an `If-Match` that the current representation does not match (RFC 9110
- * §13.1.1), which prevents lost updates. The current representation is the `GET` of the same path, with the same
+ * §13.1.1), which prevents lost updates, or an `If-None-Match` that it matches, such as `*` on a resource that
+ * exists (§13.1.2). The current representation is the `GET` of the same path, with the same
  * headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`. The `GET`
  * runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is the answer, so that
  * `If-Match` never shows what the `GET` route keeps from the client.
@@ -34,28 +35,46 @@ final readonly class IfMatch implements MiddlewareInterface
     private const CHANGED = 'If-Match does not match the current resource: '
         . 'read it again, then send its new ETag in If-Match.';
 
+    private const EXISTS = 'If-None-Match matches the current resource: it was not changed.';
+
     public function __construct(private RequestHandlerInterface $routes) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $header = $request->getHeaderLine('If-Match');
+        $ifMatch = $request->getHeaderLine('If-Match');
+        $ifNoneMatch = $request->getHeaderLine('If-None-Match');
 
-        if ($header === '' || !in_array($request->getMethod(), self::WRITES, true)) {
+        if ($ifMatch . $ifNoneMatch === '' || !in_array($request->getMethod(), self::WRITES, true)) {
             return $handler->handle($request);
         }
 
-        $read = $request->withMethod('GET')->withoutHeader('If-Match')->withBody(Stream::create(''))
-            ->withParsedBody(null)->withUploadedFiles([]);
+        $read = $request->withMethod('GET')->withoutHeader('If-Match')->withoutHeader('If-None-Match')
+            ->withBody(Stream::create(''))->withParsedBody(null)->withUploadedFiles([]);
         $current = $this->routes->handle($read);
 
         if (in_array($current->getStatusCode(), self::REFUSALS, true)) {
             return $current;
         }
 
-        if ($current->getStatusCode() !== 200 || !ETag::match($header, ETag::of($current))) {
+        $tag = $current->getStatusCode() === 200 ? ETag::of($current) : null;
+        self::assertPreconditions($ifMatch, $ifNoneMatch, $tag);
+
+        return $handler->handle($request);
+    }
+
+    /**
+     * @param string|null $tag the ETag of the current representation, null when there is none
+     *
+     * @throws HttpException 412 when a precondition is false
+     */
+    private static function assertPreconditions(string $ifMatch, string $ifNoneMatch, ?string $tag): void
+    {
+        if ($ifMatch !== '' && ($tag === null || !ETag::match($ifMatch, $tag))) {
             throw new HttpException(412, self::CHANGED);
         }
 
-        return $handler->handle($request);
+        if ($ifNoneMatch !== '' && $tag !== null && ETag::noneMatch($ifNoneMatch, $tag)) {
+            throw new HttpException(412, self::EXISTS);
+        }
     }
 }

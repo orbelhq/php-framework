@@ -56,7 +56,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
         $tools = array_values(array_filter($routes, fn(Route $route): bool => $this->callable($route, $request)));
         $handler = new Pipeline($this->middleware, $this->dispatcher);
         $server = new Server(Application::VERSION, new RouteTools($tools, $handler, $request, $this->router));
-        $response = $server->respond(json_decode(Json::body($request), true));
+        $response = $server->answer(Json::body($request));
 
         if ($response === null) {
             return new Response(202);

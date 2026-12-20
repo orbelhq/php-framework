@@ -65,6 +65,13 @@ final class ValidatorTest extends TestCase
 
         yield 'date' => [['name' => '2026-02-30'], 'date', 'The name field must be a date such as 2026-12-31.'];
 
+        $datetime = 'The name field must be a date and time such as 2026-12-31T20:00:00Z.';
+
+        foreach (['text', '2026-12-31', '2026-02-30T10:00:00Z', '2026-12-31T24:00:00Z', '2026-12-31T20:00:00',
+            '2026-12-31T20:00:00+25:00', '2026-12-31 20:00:00Z', "2026-12-31T20:00:00Z\n"] as $value) {
+            yield 'datetime ' . $value => [['name' => $value], 'datetime', $datetime];
+        }
+
         yield 'uuid' => [['name' => '123'], 'uuid', 'The name field must be a UUID.'];
 
         yield 'in' => [['name' => 'c'], 'in:a,b', 'The name field must be one of: a, b.'];
@@ -118,8 +125,9 @@ final class ValidatorTest extends TestCase
         $data = [
             'site' => 'https://orbelhq.com', 'day' => '2026-12-31',
             'key' => '0b6c4a7e-3f1d-4c2a-9e8b-1a2b3c4d5e6f',
+            'at' => '2026-12-31T20:00:00Z', 'local' => '2026-12-31t23:59:59.123456+01:30',
         ];
-        $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid'];
+        $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid', 'at' => 'datetime', 'local' => 'datetime'];
 
         self::assertSame($data, (new Validator())->validate($data, $rules)->all());
     }
