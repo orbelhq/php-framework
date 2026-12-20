@@ -74,7 +74,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         $middleware = array_map($this->resolve(...), $match->route->getMiddleware());
         $tables = fn(string $name): Table => $this->container->make(Storage::class)->table($name);
         $invoker = new ControllerInvoker($this->container, new Validator($tables));
-        $pipeline = new Pipeline($middleware, new RouteHandler($invoker));
+        $pipeline = new Pipeline([...$middleware, new IfMatch($this)], new RouteHandler($invoker));
 
         return $this->versions->decorate($pipeline->handle($request), $match->route->getVersion());
     }

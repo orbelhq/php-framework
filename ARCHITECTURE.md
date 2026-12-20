@@ -15,10 +15,11 @@ public/index.php (project)
               ├─ McpEndpoint          Foundation: `POST /mcp`, each tool call is a request to its route below
               └─ RouteDispatcher      Foundation: renders every error below as problem details
                   ├─ Router::match            Routing: finds the route, or throws 404 / 405
-                  ├─ Pipeline                 Foundation: route middleware (PSR-15)
+                  ├─ Pipeline                 Foundation: route middleware (PSR-15), then `IfMatch` (412)
                   │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 otherwise)
                   │       └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
                   └─ VersionPolicy::decorate  Routing: adds `Deprecation` and `Sunset` headers
+          └─ HttpSemantics::finish    Foundation: `Cache-Control`, security headers, `ETag` and `304`, gzip
 ```
 
 `Application::create($basePath)` builds the application once per worker: it reads `.env` and
@@ -37,6 +38,18 @@ What a controller returns decides the response, in `RouteHandler`:
 `HEAD` runs the `GET` route and drops the body; `OPTIONS` answers `204` with `Allow`; a known path with
 another method answers `405` with `Allow`.
 
+`HttpSemantics` finishes every response by the HTTP RFCs and keeps any of these headers a response already has:
+
+| Rule | Behaviour |
+| --- | --- |
+| Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401` |
+| Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag` of its body; a matching `If-None-Match` answers `304` without a body |
+| Lost updates (RFC 9110 §13.1.1) | `IfMatch`: a `PUT`, `PATCH` or `DELETE` with `If-Match` runs the `GET` of the same path first and answers `412` unless its `ETag` matches |
+| Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
+| Versions | `Vary: Accept-Version` on a path without `/vN` |
+| Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
+| Bearer tokens (RFC 6750 §3) | `WWW-Authenticate: Bearer` without a token, `Bearer error="invalid_token"` with a wrong one |
+
 ## Modules
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). A module
@@ -45,8 +58,8 @@ others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `RouteHandler`, `ControllerInvoker` | Builds the app and runs the request flow above |
-| `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, sending the response |
+| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
+| `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
 | `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |

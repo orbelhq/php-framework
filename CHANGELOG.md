@@ -6,6 +6,23 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+Every response follows the HTTP RFCs; a header the response already sets is kept.
+
+- A `200` to `GET` or `HEAD` has a strong `ETag`; a matching `If-None-Match` answers `304 Not Modified` (RFC 9110).
+- A `PUT`, `PATCH` or `DELETE` with `If-Match` answers `412 Precondition Failed` unless the `ETag` of the `GET` of
+  the same path matches: two clients can no longer overwrite each other's changes.
+- A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`.
+- `Cache-Control: no-cache` by default, `private, no-cache` for a signed-in request, `no-store` for a `401`.
+- `Vary: Accept-Version` on a path without `/vN`.
+- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `Referrer-Policy: no-referrer`.
+- `Cors` exposes `ETag`.
+
+### Changed
+
+- A wrong or expired bearer token answers `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).
+
 ## [1.0.4] - 2026-12-20
 
 ### Security

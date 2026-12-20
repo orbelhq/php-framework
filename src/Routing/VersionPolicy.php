@@ -48,7 +48,7 @@ final class VersionPolicy
     {
         $uri = $request->getUri();
 
-        if (preg_match('#^/v[0-9]+(/|$)#', $uri->getPath()) === 1) {
+        if ($this->isVersioned($uri->getPath())) {
             return $request;
         }
 
@@ -60,6 +60,14 @@ final class VersionPolicy
         }
 
         return $request->withUri($uri->withPath('/v' . (int) $version . '/' . ltrim($uri->getPath(), '/')));
+    }
+
+    /**
+     * Whether the path starts with a version, such as `/v1/users`. Any other path depends on `Accept-Version`.
+     */
+    public function isVersioned(string $path): bool
+    {
+        return preg_match('#^/v[0-9]+(/|$)#', $path) === 1;
     }
 
     public function decorate(ResponseInterface $response, ?int $version): ResponseInterface
