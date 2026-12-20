@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A `JsonTable` no longer gives the id of a deleted row to the next row, like an auto-increment key in SQL: a client
+  holding `/v1/products/2` could otherwise read or change a different product after a delete. The deleted id stays
+  in the file as `null`; files written before keep working.
+
 ## [1.0.0] - 2026-12-20
 
 The first stable version: from now on, a minor release never breaks your code, and 1.x gets bug fixes until

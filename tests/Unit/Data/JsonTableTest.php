@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
+use Orbel\Http\Page;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -36,6 +37,10 @@ final class JsonTableTest extends TestCase
         self::assertTrue($table->delete(2));
         self::assertFalse($table->delete(2));
         self::assertNull($table->find(2));
+        self::assertSame([], $table->findMany([2]));
+        self::assertSame(1, $table->paginate(new Page(1, 20))->total);
+        // A deleted id is never given again, as with an auto-increment key in SQL.
+        self::assertSame(['id' => 3, 'name' => 'Grace'], $table->insert(['name' => 'Grace']));
     }
 
     #[Test]
