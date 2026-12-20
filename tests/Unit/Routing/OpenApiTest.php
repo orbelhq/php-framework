@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
+use DateTimeImmutable;
+use Orbel\Http\Page;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
 
 final class OpenApiTest extends TestCase
@@ -111,6 +115,53 @@ final class OpenApiTest extends TestCase
             ['description' => 'No content'],
             self::at($document, 'paths./gadgets/{id}.delete.responses.204'),
         );
+    }
+
+    public function testAPaginatedListTellsHowToReachEachPage(): void
+    {
+        $router = new Router();
+        $router->get('/users', [UserController::class, 'index'])->rules(['name' => 'string']);
+        $router->get('/tags', static fn(Page $page): array => []);
+        $router->get('/users/{id:int}', [UserController::class, 'show']);
+
+        $document = (new OpenApi('API', '1'))->document($router->routes());
+        $page = ['name' => 'page', 'in' => 'query', 'required' => false, 'schema' => [
+            'type' => 'integer', 'minimum' => 1, 'default' => 1,
+        ]];
+        $perPage = ['name' => 'per_page', 'in' => 'query', 'required' => false, 'schema' => [
+            'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20,
+        ]];
+
+        self::assertSame(
+            ['name', 'page', 'per_page'],
+            array_column((array) self::at($document, 'paths./users.get.parameters'), 'name'),
+        );
+        self::assertSame([$page, $perPage], self::at($document, 'paths./tags.get.parameters'));
+        self::assertSame([200, 400, 'default'], array_keys((array) self::at($document, 'paths./tags.get.responses')));
+        self::assertSame(['id'], array_column((array) self::at($document, 'paths./users/{id}.get.parameters'), 'name'));
+        self::assertSame(
+            [200, 404, 'default'],
+            array_keys((array) self::at($document, 'paths./users/{id}.get.responses')),
+        );
+    }
+
+    public function testTheOperationsOfADeprecatedVersionAreDeprecated(): void
+    {
+        $router = new Router();
+        $users = static function (Router $router): void {
+            $router->get('/users', static fn(): array => []);
+        };
+        $router->version(1, $users);
+        $router->version(2, $users);
+        $router->get('/health', static fn(): array => []);
+        $versions = new VersionPolicy();
+        $versions->deprecate(1, new DateTimeImmutable('2026-12-01'));
+
+        $document = (new OpenApi('API', '1', $versions))->document($router->routes());
+
+        self::assertTrue(self::at($document, 'paths./v1/users.get.deprecated'));
+        self::assertNull(self::at($document, 'paths./v2/users.get.deprecated'));
+        self::assertNull(self::at($document, 'paths./health.get.deprecated'));
     }
 
     private static function at(mixed $value, string $path): mixed

@@ -7,7 +7,7 @@ namespace App\{{plural}};
 use Orbel\Http\Resource;
 
 /**
- * The JSON shape of a {{lower}}: `$this->name` reads the field of the {{lower}}.
+ * The JSON shape of one {{lower}}: `$this->id` reads the field of the {{lower}}.
  *
  * @extends Resource<{{name}}>
  */

@@ -24,6 +24,11 @@ final class VersionPolicy
         $this->deprecated[$version] = ['deprecation' => $deprecation, 'sunset' => $sunset];
     }
 
+    public function isDeprecated(?int $version): bool
+    {
+        return $version !== null && isset($this->deprecated[$version]);
+    }
+
     /**
      * Deprecates the versions of `config/versions.php`, which `orbel version:deprecate` writes:
      * `'deprecated' => [1 => ['deprecation' => '2026-12-19', 'sunset' => '2027-07-01']]`.

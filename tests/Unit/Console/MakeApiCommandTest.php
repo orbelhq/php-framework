@@ -69,6 +69,31 @@ final class MakeApiCommandTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
     }
 
+    public function testAListIsTypedForPhpStanAndIsNeitherAFilterNorASort(): void
+    {
+        $router = new Router();
+        $router->version(1, static function (Router $router): void {
+            $router->post('/posts', static fn(): array => [])
+                ->rules(['title' => 'required|string', 'tags' => 'required|array|max:5', 'links' => 'array']);
+        });
+        file_put_contents(
+            $this->project . '/openapi.json',
+            Json::encode((new OpenApi('Blog', '1.0.0'))->document($router->routes())),
+        );
+        file_put_contents($this->project . '/routes/v1.php', "<?php\n\ndeclare(strict_types=1);\n");
+
+        $this->make(['--json']);
+        $model = (string) file_get_contents($this->project . '/src/Posts/Post.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+
+        self::assertStringContainsString("        /** @var array<mixed> */\n        public array \$tags,\n", $model);
+        self::assertStringContainsString(
+            "        /** @var array<mixed>|null */\n        public ?array \$links = null,\n",
+            $model,
+        );
+        self::assertStringContainsString("'title' => 'string', 'sort' => 'in:id,title,-id,-title'", $routes);
+    }
+
     /**
      * @return array<string, array{array<string, mixed>, string}>
      */

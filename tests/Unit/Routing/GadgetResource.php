@@ -19,6 +19,8 @@ final class GadgetResource extends Resource
             'tags' => $this->model->tags,
             'released_at' => $this->model->releasedAt->format(DATE_ATOM),
             'status' => $this->model->status->value,
+            'note' => $this->model->note,
+            'label' => $this->model->note ?? 'No note',
         ];
     }
 }

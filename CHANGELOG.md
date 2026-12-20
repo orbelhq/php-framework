@@ -33,6 +33,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 ### Added
 
 - `Cache::increment()`, a counter shared by every worker under a lock.
+- `VersionPolicy::isDeprecated()` tells whether a version is deprecated.
 - `Sessions::rotate()` gives a session a new token, and ends the old one: call it when a user signs in or changes
   privileges.
 - `DB_SSL_MODE` (PostgreSQL) and `DB_SSL_CA` (PostgreSQL and MySQL, which then checks the server certificate) turn
@@ -50,6 +51,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A paginated list declares `page` and `per_page` in the OpenAPI document, in `/docs` and in the input of its MCP
+  tool, with the `400` of a page out of range: a client or an agent sees how to reach the next page.
+- A field that the model allows to be `null` has the type `["string", "null"]` in the response schema: the
+  responses no longer break the published contract when the field is empty.
+- The operations of a deprecated version are `deprecated: true` in the OpenAPI document.
+- A sort keeps rows of the same value in the order of their id, in a JSON file as in SQL: `?sort=-price` gives
+  the same pages with both storages, and a SQL server can no longer repeat or skip a row from one page to the next.
+- A list field (`array`), a file or an image is no longer a filter nor a sort of a list. `orbel make:api` types a
+  list field with `@var array<mixed>`, so the generated model passes `orbel check`.
 - A model field typed with an `int` backed enum reads its case from the text of a SQL driver (`"2"`), instead of
   failing with a `TypeError`. A value that is no case of the enum is a `ModelException`, like any other field that
   cannot be converted.

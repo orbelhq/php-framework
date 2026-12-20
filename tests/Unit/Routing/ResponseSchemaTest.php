@@ -45,7 +45,7 @@ final class ResponseSchemaTest extends TestCase
     {
         self::assertSame(
             ['price' => 9.5, 'available' => true, 'tags' => [], 'released_at' => '2026-12-31T10:00:00+00:00',
-                'status' => 'draft'],
+                'status' => 'draft', 'note' => 'Note', 'label' => 'Note'],
             self::at(ResponseSchema::of([GadgetController::class, 'show']), 'properties.data.examples.0'),
         );
     }

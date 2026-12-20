@@ -29,6 +29,7 @@ final class McpTest extends TestCase
                     [UserController::class, 'store'],
                 )->summary('Create a user')->rules(['name' => 'required|string|max:80'])->mcp();
                 $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
+                $router->get('/users', [UserController::class, 'index'])->summary('List the users')->mcp();
             });
         });
 
@@ -61,6 +62,19 @@ final class McpTest extends TestCase
                     'required' => ['name'],
                 ],
                 'annotations' => ['readOnlyHint' => false],
+            ],
+            [
+                'name' => 'get_v1_users',
+                'title' => 'List the users',
+                'description' => 'List the users',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+                        'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
+                    ],
+                ],
+                'annotations' => ['readOnlyHint' => true],
             ],
         ]], $tools);
     }

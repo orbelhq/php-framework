@@ -64,7 +64,7 @@ final readonly class Rule
 
     /**
      * The query rules of a list: each field is an optional filter, and `sort` takes `id` or any field, `-` first
-     * for descending.
+     * for descending. A list, a file or an image is neither a filter nor a sort: a query string cannot match it.
      *
      * @param array<string, string> $rules field => "required|string|max:80"
      *
@@ -72,6 +72,10 @@ final readonly class Rule
      */
     public static function filters(array $rules): array
     {
+        $rules = array_filter($rules, static fn(string $rule): bool => array_intersect(
+            explode('|', $rule),
+            ['array', 'file', 'image'],
+        ) === []);
         $columns = ['id', ...array_keys($rules)];
         $sorts = [...$columns, ...array_map(static fn(string $column): string => '-' . $column, $columns)];
 

@@ -60,7 +60,7 @@ others together.
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, sending the response |
-| `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi` | Route declaration and matching, typed parameters, API versions, the OpenAPI document |
+| `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `ResponseSchema`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
@@ -102,7 +102,8 @@ A value reaches the controller as a string, except `int`: if a new type needs a 
 Rules are parsed from strings such as `required|string|max:80`. Add the name to `Rule::NAMES` and its
 check to `Rule::check()` (`src/Validation/Rule.php`); a check returns `null` when the value passes, or
 the end of the message (`must be ...`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
-rule has a JSON schema equivalent, add it to `OpenApi::field()` (`src/Routing/OpenApi.php`).
+rule has a JSON schema equivalent, add it to `OpenApi::field()` (`src/Routing/OpenApi.php`), and the reverse
+to `SchemaRules` for `orbel make:api`.
 
 ### A controller argument
 
@@ -115,7 +116,8 @@ a middleware stores it as a request attribute named after its class, as `Require
 ### An MCP tool
 
 A route declared with `->mcp()` becomes a tool of `/mcp`: its name comes from `Route::toolName()`,
-its input schema from `OpenApi::inputSchema()` (path parameters and rules) and its result is the
+its input schema from `OpenApi::inputSchema()` (path parameters, rules, and `page` and `per_page` when the
+action reads a `Page`) and its result is the
 response of the route. A call goes through `RouteDispatcher` with the headers of the MCP request, so
 route middleware such as `RequireSession` protect a tool as they protect the route. Cover a change in
 `tests/Integration/McpTest.php`.
