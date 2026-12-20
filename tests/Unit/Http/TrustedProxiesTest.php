@@ -50,6 +50,20 @@ final class TrustedProxiesTest extends TestCase
         self::assertSame('192.0.2.1', (new TrustedProxies())->clientIp($request));
     }
 
+    public function testARangeCanEndInsideAByte(): void
+    {
+        $proxies = new TrustedProxies('172.16.0.0/12');
+        $behind = static fn(string $proxy): ServerRequest => new ServerRequest(
+            'GET',
+            '/',
+            ['X-Forwarded-For' => '198.51.100.7'],
+            serverParams: ['REMOTE_ADDR' => $proxy],
+        );
+
+        self::assertSame('198.51.100.7', $proxies->clientIp($behind('172.31.255.1')));
+        self::assertSame('172.32.0.1', $proxies->clientIp($behind('172.32.0.1')));
+    }
+
     /**
      * @return iterable<string, array{string}>
      */

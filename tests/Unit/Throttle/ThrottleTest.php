@@ -101,6 +101,19 @@ final class ThrottleTest extends TestCase
         unlink($file);
     }
 
+    public function testALockThatCannotBeTakenAnswers500(): void
+    {
+        $lock = sys_get_temp_dir() . '/orbel-throttle.lock';
+        @unlink($lock);
+        mkdir($lock);
+
+        try {
+            self::assertSame(500, $this->client(new Throttle($this->cache))->get('/ping')->status());
+        } finally {
+            rmdir($lock);
+        }
+    }
+
     public function testConcurrentWorkersCannotPassTheLimit(): void
     {
         $workers = array_map(fn(): mixed => $this->worker(), range(1, 20));

@@ -82,6 +82,8 @@ final class ValidatorTest extends TestCase
         yield 'empty choice' => [['name' => ''], 'in:a,b', 'The name field must be one of: a, b.'];
 
         yield 'infinite number' => [['name' => INF], 'numeric', 'The name field must be a number.'];
+
+        yield 'text as a file' => [['name' => 'photo.png'], 'file', 'The name field must be an uploaded file.'];
     }
 
     /**
@@ -97,6 +99,18 @@ final class ValidatorTest extends TestCase
             self::assertSame(['name' => [$message]], $error->errors());
             self::assertSame(422, $error->status());
         }
+    }
+
+    public function testASizeRuleIgnoresAValueWithoutSize(): void
+    {
+        self::assertSame(['name' => true], (new Validator())->validate(['name' => true], ['name' => 'max:3'])->all());
+    }
+
+    public function testUniqueIsNotCheckedWithoutTables(): void
+    {
+        $data = ['email' => 'ada@orbelhq.com'];
+
+        self::assertSame($data, (new Validator())->validate($data, ['email' => 'unique:users'])->all());
     }
 
     public function testFormatsAcceptValidValues(): void

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Database;
 
 use DateTimeImmutable;
+use Orbel\Config\Env;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
 use Orbel\Http\Page;
 use PDO;
+use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -131,5 +134,36 @@ final class DatabaseTest extends TestCase
 
         unlink($directory . '/0001_create_tags.sql');
         rmdir($directory);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function servers(): array
+    {
+        return ['mysql' => ['mysql'], 'pgsql' => ['pgsql'], 'postgres' => ['postgres']];
+    }
+
+    #[Test]
+    #[DataProvider('servers')]
+    public function aDatabaseServerIsReachedAtItsHostAndPort(string $driver): void
+    {
+        $env = new Env(
+            ['DB_CONNECTION' => $driver, 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '1', 'DB_DATABASE' => 'shop'],
+        );
+
+        // Nothing listens on port 1: the driver of the server tries it and refuses the connection.
+        $this->expectException(PDOException::class);
+        Database::fromEnv($env);
+    }
+
+    #[Test]
+    public function anUnknownConnectionIsRefused(): void
+    {
+        $this->expectExceptionObject(
+            new DatabaseException('Unknown DB_CONNECTION "oracle": use sqlite, mysql or pgsql.'),
+        );
+
+        Database::fromEnv(new Env(['DB_CONNECTION' => 'oracle']));
     }
 }

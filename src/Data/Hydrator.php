@@ -11,6 +11,7 @@ use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
 use TypeError;
+use ValueError;
 
 /**
  * Turns a row into a model: keys match the constructor parameters by name. Integers, floats,
@@ -61,7 +62,7 @@ final class Hydrator
 
         try {
             return self::cast($type->getName(), $value);
-        } catch (Exception $error) {
+        } catch (Exception|ValueError $error) {
             $message = sprintf('The field "%s" cannot be converted: %s', $parameter->getName(), $error->getMessage());
 
             throw new ModelException($message, 0, $error);
@@ -69,7 +70,7 @@ final class Hydrator
     }
 
     /**
-     * @throws Exception when the value does not fit the type
+     * @throws Exception|ValueError when the value does not fit the type
      */
     private static function cast(string $name, mixed $value): mixed
     {
