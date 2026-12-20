@@ -14,8 +14,11 @@ use Orbel\Http\Page;
  */
 final readonly class Validator
 {
+    /** The rules that read the storage: `unique:users`, `exists:venues`. */
+    private const STORAGE_RULES = ['unique', 'exists'];
+
     /**
-     * @param (Closure(string): Table)|null $tables the tables that `unique:users` reads
+     * @param (Closure(string): Table)|null $tables the tables that `unique:users` and `exists:venues` read
      */
     public function __construct(private ?Closure $tables = null) {}
 
@@ -69,17 +72,32 @@ final readonly class Validator
         }
 
         $messages = [];
-        $unique = [];
+        $stored = [];
 
         foreach ($rules as $rule) {
-            $message = $rule->name === 'unique' ? null : $rule->check($value);
-            $unique = $rule->name === 'unique' ? [...$unique, $rule] : $unique;
+            $reads = in_array($rule->name, self::STORAGE_RULES, true);
+            $message = $reads ? null : $rule->check($value);
+            $stored = $reads ? [...$stored, $rule] : $stored;
             $messages = $message === null ? $messages : [...$messages, sprintf('The %s field %s.', $field, $message)];
         }
 
         // The storage is only asked about a value that passed every other rule of its field.
-        foreach ($messages === [] ? $unique : [] as $rule) {
-            $message = $this->checkUnique($rule, $field, $value, $id);
+        return $messages === [] ? $this->storageMessages($stored, $field, $value, $id) : $messages;
+    }
+
+    /**
+     * @param list<Rule> $rules
+     *
+     * @return list<string>
+     */
+    private function storageMessages(array $rules, string $field, mixed $value, ?int $id): array
+    {
+        $messages = [];
+
+        foreach ($rules as $rule) {
+            $message = $rule->name === 'unique'
+                ? $this->checkUnique($rule, $field, $value, $id)
+                : $this->checkExists($rule, $value);
             $messages = $message === null ? $messages : [...$messages, sprintf('The %s field %s.', $field, $message)];
         }
 
@@ -125,5 +143,22 @@ final readonly class Validator
         $others = array_filter($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
 
         return $others === [] ? null : 'is already taken';
+    }
+
+    /**
+     * `exists:venues`: the value is the id of a row of that table, such as the `venue_id` of an event. Give the field
+     * `integer` too: a form or a query string only holds text, which `integer` turns into a number.
+     */
+    private function checkExists(Rule $rule, mixed $value): ?string
+    {
+        $table = $rule->arguments[0] ?? '';
+
+        if ($this->tables === null) {
+            return null;
+        }
+
+        $found = is_int($value) && $value > 0 && ($this->tables)($table)->find($value) !== null;
+
+        return $found ? null : sprintf('must be the id of a row of %s', $table);
     }
 }

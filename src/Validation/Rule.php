@@ -16,7 +16,7 @@ final readonly class Rule
 {
     private const NAMES = [
         'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'datetime',
-        'uuid', 'min', 'max', 'in', 'unique', 'file', 'image', 'lowercase',
+        'uuid', 'min', 'max', 'in', 'unique', 'exists', 'file', 'image', 'lowercase',
     ];
 
     private const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -85,7 +85,7 @@ final readonly class Rule
 
         $filter = static fn(string $rule): string => implode('|', array_filter(
             explode('|', $rule),
-            static fn(string $part): bool => !str_starts_with($part, 'unique:'),
+            static fn(string $part): bool => !str_starts_with($part, 'unique:') && !str_starts_with($part, 'exists:'),
         ));
 
         return [...array_map($filter, self::optional($rules)), 'sort' => 'in:' . implode(',', $sorts)];

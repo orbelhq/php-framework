@@ -65,6 +65,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - The routes of `$router->resource()` describe what they answer in the OpenAPI document and `/docs`: the rows,
   with their `id` and the fields of the rules, in the data envelope (and `meta` for the list).
   `Route::responseSchema()` gives the schema of any closure route, whose return type cannot tell it.
+- The `exists:venues` rule takes only the id of a row of that table, such as the `venue_id` of an event: a missing
+  row is a 422 on the field, instead of a reference to nothing in JSON or a foreign key error in SQL. Give the field
+  `integer` too. List filters leave it out, as they do `unique`.
 
 ### Changed
 
