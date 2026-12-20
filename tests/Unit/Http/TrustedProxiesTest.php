@@ -74,6 +74,8 @@ final class TrustedProxiesTest extends TestCase
         yield 'a prefix too long' => ['10.0.0.0/33'];
 
         yield 'a prefix that is not a number' => ['10.0.0.0/x'];
+
+        yield 'two prefixes' => ['10.0.0.0/8/1'];
     }
 
     #[DataProvider('wrongEntries')]
@@ -82,5 +84,38 @@ final class TrustedProxiesTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         new TrustedProxies($ranges);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function ranges(): iterable
+    {
+        yield 'a /14 that ends inside the second byte' => ['10.0.0.0/14', '10.3.255.1', true];
+
+        yield 'the first bit past a /12' => ['10.0.0.0/12', '10.16.0.1', false];
+
+        yield 'another first byte under a /12' => ['10.0.0.0/12', '11.0.0.1', false];
+
+        yield 'a full IPv4 address' => ['10.0.0.1/32', '10.0.0.1', true];
+
+        yield 'an IPv6 address that ends like an IPv4 one' => ['10.0.0.0/8', '2001:db8::a01:203', false];
+
+        yield 'an IPv4-compatible IPv6 address' => ['10.0.0.0/8', '::a01:203', false];
+
+        yield 'a remote address that is not one' => ['10.0.0.0/8', '', false];
+    }
+
+    #[DataProvider('ranges')]
+    public function testARangeTrustsItsAddressesOnly(string $ranges, string $remote, bool $trusted): void
+    {
+        $request = new ServerRequest(
+            'GET',
+            '/',
+            ['X-Forwarded-For' => '198.51.100.7'],
+            serverParams: ['REMOTE_ADDR' => $remote],
+        );
+
+        self::assertSame($trusted ? '198.51.100.7' : $remote, (new TrustedProxies($ranges))->clientIp($request));
     }
 }

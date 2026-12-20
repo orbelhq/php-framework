@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Validation;
+
+use Nyholm\Psr7\Stream;
+use Nyholm\Psr7\UploadedFile;
+use Orbel\Data\JsonTable;
+use Orbel\Data\Table;
+use Orbel\Validation\Rule;
+use Orbel\Validation\ValidationException;
+use Orbel\Validation\Validator;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The edges of each rule: the limit itself, the unit of a size, the start of a format.
+ */
+final class RuleLimitsTest extends TestCase
+{
+    public function testMinAndMaxAcceptTheLimitItself(): void
+    {
+        $data = ['name' => 'Ada', 'age' => 18, 'score' => 10.0, 'tags' => ['a', 'b'], 'city' => 'Pécs'];
+        $rules = [
+            'name' => 'min:3|max:3', 'age' => 'integer|min:18', 'score' => 'numeric|max:10', 'tags' => 'max:2',
+            'city' => 'max:4',
+        ];
+
+        self::assertSame($data, (new Validator())->validate($data, $rules)->all());
+    }
+
+    public function testAFloatIsMeasuredByItsValue(): void
+    {
+        self::assertSame(
+            ['score' => ['The score field must be at most 10.']],
+            $this->errors(['score' => 10.5], 'max:10'),
+        );
+    }
+
+    public function testAFileIsMeasuredInStartedKilobytes(): void
+    {
+        self::assertSame([], $this->errors(['photo' => self::file(1024)], 'file|max:1'));
+        self::assertSame(
+            ['photo' => ['The photo field must be at most 1 KB.']],
+            $this->errors(['photo' => self::file(1025)], 'file|max:1'),
+        );
+        self::assertSame(
+            ['photo' => ['The photo field must be at most 1 KB.']],
+            $this->errors(['photo' => self::file(1500)], 'file|max:1'),
+        );
+    }
+
+    public function testANumberRuleTakesAnInteger(): void
+    {
+        self::assertSame([], $this->errors(['price' => 5], 'numeric'));
+    }
+
+    public function testAURLStartsWithItsScheme(): void
+    {
+        self::assertSame([], $this->errors(['site' => 'HTTPS://ORBELHQ.COM'], 'url'));
+        self::assertSame(
+            ['site' => ['The site field must be a valid http or https URL.']],
+            $this->errors(['site' => 'javascript://https://orbelhq.com'], 'url'),
+        );
+    }
+
+    public function testARuleReadsItsArgumentsAfterTheFirstColon(): void
+    {
+        self::assertSame([], $this->errors(['time' => '10:30'], 'string| in:10:30,11:00 '));
+    }
+
+    public function testEveryFailingRuleHasItsMessage(): void
+    {
+        self::assertSame(
+            ['name' => [
+                'The name field must be at least 5 characters.',
+                'The name field must be a valid email address.',
+            ]],
+            $this->errors(['name' => 'ab'], 'string|min:5|email'),
+        );
+    }
+
+    public function testAQueryKeepsTheTextItsRulesDoNotRead(): void
+    {
+        self::assertSame(
+            ['id' => 'a12', 'name' => 'true'],
+            Rule::query(['id' => 'a12', 'name' => 'true'], ['id' => 'integer', 'name' => 'string']),
+        );
+    }
+
+    public function testUniqueSeesAnotherRowBesideTheOneBeingUpdated(): void
+    {
+        $file = sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json';
+        $table = new JsonTable($file);
+        $table->insert(['email' => 'ada@orbelhq.com']);
+        $table->insert(['email' => 'ada@orbelhq.com']);
+        $validator = new Validator(static fn(string $name): Table => $table);
+
+        try {
+            $validator->validate(['email' => 'ada@orbelhq.com'], ['email' => 'unique:users'], 1);
+            self::fail('Row 2 holds the email too.');
+        } catch (ValidationException $error) {
+            self::assertSame(['email' => ['The email field is already taken.']], $error->errors());
+        } finally {
+            unlink($file);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, list<string>>
+     */
+    private function errors(array $data, string $rules): array
+    {
+        try {
+            (new Validator())->validate($data, [(string) array_key_first($data) => $rules]);
+
+            return [];
+        } catch (ValidationException $error) {
+            return $error->errors();
+        }
+    }
+
+    private static function file(int $bytes): UploadedFile
+    {
+        return new UploadedFile(Stream::create(str_repeat('a', $bytes)), $bytes, UPLOAD_ERR_OK);
+    }
+}
