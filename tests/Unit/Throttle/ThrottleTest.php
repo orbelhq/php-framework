@@ -14,12 +14,12 @@ use Orbel\Http\TrustedProxies;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\ArrayCache;
 use Orbel\Throttle\Throttle;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Psr\SimpleCache\CacheInterface;
 
 final class ThrottleTest extends TestCase
 {
@@ -130,63 +130,14 @@ final class ThrottleTest extends TestCase
 
     public function testAnotherPsr16CacheCountsWithoutALock(): void
     {
-        $cache = new class implements CacheInterface {
+        $cache = new class extends ArrayCache {
             public bool $full = false;
-
-            /** @var array<string, mixed> */
-            private array $values = [];
-
-            public function get(string $key, mixed $default = null): mixed
-            {
-                return $this->values[$key] ?? $default;
-            }
 
             public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
             {
-                $this->values[$key] = $value;
+                parent::set($key, $value, $ttl);
 
                 return !$this->full;
-            }
-
-            public function delete(string $key): bool
-            {
-                return true;
-            }
-
-            public function clear(): bool
-            {
-                return true;
-            }
-
-            /**
-             * @param iterable<string> $keys
-             *
-             * @return iterable<string, mixed>
-             */
-            public function getMultiple(iterable $keys, mixed $default = null): iterable
-            {
-                return [];
-            }
-
-            /**
-             * @param iterable<mixed, mixed> $values
-             */
-            public function setMultiple(iterable $values, null|int|DateInterval $ttl = null): bool
-            {
-                return true;
-            }
-
-            /**
-             * @param iterable<string> $keys
-             */
-            public function deleteMultiple(iterable $keys): bool
-            {
-                return true;
-            }
-
-            public function has(string $key): bool
-            {
-                return false;
             }
         };
         $client = $this->client(new Throttle($cache, requests: 1, seconds: 3600));
