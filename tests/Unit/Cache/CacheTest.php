@@ -60,6 +60,23 @@ final class CacheTest extends TestCase
         self::assertSame('value', $this->cache->get('later'));
     }
 
+    public function testPruneDeletesOnlyExpiredAndDamagedEntries(): void
+    {
+        $this->cache->set('later', 'value', 60);
+        $this->cache->set('forever', 'value');
+        $expired = sprintf('%s/%s.cache', $this->directory, hash('xxh128', 'expired'));
+        $damaged = $this->directory . '/damaged.cache';
+        file_put_contents($expired, serialize([time() - 1, 'value']));
+        file_put_contents($damaged, 'not serialized');
+
+        $this->cache->prune();
+
+        self::assertFileDoesNotExist($expired);
+        self::assertFileDoesNotExist($damaged);
+        self::assertSame('value', $this->cache->get('later'));
+        self::assertSame('value', $this->cache->get('forever'));
+    }
+
     public function testRememberComputesOnlyOnce(): void
     {
         self::assertSame(1, $this->cache->remember('count', 60, static fn(): int => 1));
