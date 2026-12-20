@@ -109,7 +109,7 @@ Planned next: SQL storage for resources. Every release is listed in [CHANGELOG.m
 
 ## Versions and Support
 
-Orbel follows Semantic Versioning. The default branch `0.x` holds the current version and `main` the
+Orbel follows Semantic Versioning. The default branch `1.x` holds the current version and `main` the
 next major one. The support policy, deprecations and release steps are in [RELEASES.md](RELEASES.md);
 upgrade notes are in [UPGRADE.md](UPGRADE.md).
 

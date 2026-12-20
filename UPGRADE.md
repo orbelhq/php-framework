@@ -3,6 +3,12 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 0.7 to 1.0
+
+Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^1.0` together. Nothing else changes: 1.0 is
+0.7 made stable. From now on, a minor release adds features without breaking your code, and a deprecated
+feature keeps working until the next major version.
+
 ## From 0.6 to 0.7
 
 Update `orbel/framework`, `orbel/php` and `orbel/capsule` to `^0.7` together. Only a custom storage table
