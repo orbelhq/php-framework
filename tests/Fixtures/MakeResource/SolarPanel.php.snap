@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\SolarPanels;
+
+/**
+ * A solarpanel. Its JSON shape is SolarPanelResource, the public contract of the API.
+ */
+final readonly class SolarPanel
+{
+    public function __construct(
+        public int $id,
+        public string $title,
+        public int $watts,
+        public bool $ready,
+    ) {}
+}

@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\SolarPanels;
+
+use Orbel\Http\Input;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
+
+final readonly class SolarPanelController
+{
+    public function __construct(private SolarPanelRepository $solarPanels) {}
+
+    /**
+     * @return Paginated<SolarPanelResource>
+     */
+    public function index(Page $page, Input $input): Paginated
+    {
+        return SolarPanelResource::collection($this->solarPanels->paginate($page, $input));
+    }
+
+    public function show(int $id): SolarPanelResource
+    {
+        return SolarPanelResource::make($this->solarPanels->get($id));
+    }
+
+    public function store(Input $input): SolarPanelResource
+    {
+        return SolarPanelResource::make($this->solarPanels->create($input));
+    }
+
+    public function update(int $id, Input $input): SolarPanelResource
+    {
+        return SolarPanelResource::make($this->solarPanels->update($id, $input));
+    }
+
+    public function destroy(int $id): void
+    {
+        $this->solarPanels->delete($id);
+    }
+}

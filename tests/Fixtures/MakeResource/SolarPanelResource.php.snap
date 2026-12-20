@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\SolarPanels;
+
+use Orbel\Http\Resource;
+
+/**
+ * The JSON shape of a solarpanel: `$this->name` reads the field of the solarpanel.
+ *
+ * @extends Resource<SolarPanel>
+ */
+final class SolarPanelResource extends Resource
+{
+    public function toArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'watts' => $this->watts,
+            'ready' => $this->ready,
+        ];
+    }
+}
