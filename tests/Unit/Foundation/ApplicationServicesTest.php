@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Foundation;
+
+use Nyholm\Psr7\ServerRequest;
+use Orbel\Container\Container;
+use Orbel\Foundation\Application;
+use Orbel\Http\RequestLog;
+use Orbel\Http\TrustedProxies;
+use Orbel\Log\Logger;
+use Orbel\Routing\Router;
+use Orbel\Routing\VersionPolicy;
+use Orbel\Session\Sessions;
+use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\CollectingLogger;
+use Orbel\Tests\Fixtures\TraceMiddleware;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
+
+final class ApplicationServicesTest extends TestCase
+{
+    private string $project;
+
+    protected function setUp(): void
+    {
+        $this->project = sys_get_temp_dir() . '/orbel-app-' . bin2hex(random_bytes(4));
+        mkdir($this->project . '/routes', recursive: true);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->project));
+    }
+
+    public function testTheApplicationSharesItsOwnPartsThroughTheContainer(): void
+    {
+        $container = new Container();
+        $router = new Router();
+        $versions = new VersionPolicy();
+        $app = new Application($container, $router, $versions);
+
+        self::assertFalse($app->debug());
+        self::assertSame($app, $container->get(Application::class));
+        self::assertSame($container, $container->get(Container::class));
+        self::assertSame($router, $container->get(Router::class));
+        self::assertSame($versions, $container->get(VersionPolicy::class));
+    }
+
+    public function testOneLoggerServesBothItsClassAndThePsrInterface(): void
+    {
+        $container = Application::create($this->project)->container();
+
+        self::assertInstanceOf(Logger::class, $container->get(Logger::class));
+        self::assertSame($container->get(Logger::class), $container->get(LoggerInterface::class));
+    }
+
+    public function testSessionsLastTwoHoursByDefaultAndReadNoCookie(): void
+    {
+        $sessions = Application::create($this->project)->container()->get(Sessions::class);
+        self::assertInstanceOf(Sessions::class, $sessions);
+        self::assertFalse($sessions->cookies);
+        $this->assertSessionLasts(7200, $sessions);
+    }
+
+    public function testSessionsFollowTheEnvironment(): void
+    {
+        file_put_contents($this->project . '/.env', "SESSION_LIFETIME=60\nSESSION_COOKIE=true\n");
+        $sessions = Application::create($this->project)->container()->get(Sessions::class);
+        self::assertInstanceOf(Sessions::class, $sessions);
+        self::assertTrue($sessions->cookies);
+        $this->assertSessionLasts(60, $sessions);
+    }
+
+    public function testTrustedProxiesAreReadFromTheEnvironment(): void
+    {
+        file_put_contents($this->project . '/.env', "TRUSTED_PROXIES=10.0.0.0/8\n");
+        $proxies = Application::create($this->project)->container()->get(TrustedProxies::class);
+        self::assertInstanceOf(TrustedProxies::class, $proxies);
+        $request = new ServerRequest(
+            'GET',
+            '/',
+            ['X-Forwarded-For' => '203.0.113.5'],
+            serverParams: ['REMOTE_ADDR' => '10.0.0.1'],
+        );
+
+        self::assertSame('203.0.113.5', $proxies->clientIp($request));
+    }
+
+    public function testRoutesCanBeLoadedFromAnotherFolder(): void
+    {
+        mkdir($this->project . '/extra');
+        file_put_contents($this->project . '/extra/v3.php', "<?php \$router->get('/ping', static fn(): array => []);");
+        $app = Application::create($this->project);
+        $app->loadRoutes($this->project . '/extra');
+
+        self::assertSame(200, (new TestClient($app))->get('/v3/ping')->status());
+    }
+
+    public function testMiddlewaresAddedInSeveralCallsRunInTheOrderTheyWereAdded(): void
+    {
+        $app = $this->appWithPing();
+        $app->middleware(new TraceMiddleware('first'));
+        $app->middleware(new TraceMiddleware('second'), new TraceMiddleware('third'));
+
+        self::assertSame(
+            'third, second, first',
+            (new TestClient($app))->get('/v1/ping')->header('X-Trace'),
+        );
+    }
+
+    public function testTheRequestLogGivesTheDurationInMilliseconds(): void
+    {
+        $app = $this->appWithPing();
+        $logger = new CollectingLogger();
+        $app->log(new RequestLog($logger));
+        (new TestClient($app))->get('/v1/ping');
+
+        self::assertCount(1, $logger->lines);
+        self::assertSame(1, preg_match('#^info GET /v1/ping 200 (\d+\.\d) ms \S+$#', $logger->lines[0], $match));
+        self::assertLessThan(5000.0, (float) ($match[1] ?? 'INF'));
+    }
+
+    public function testAnErrorOutsideTheRoutesIsReportedToTheLogger(): void
+    {
+        $app = $this->appWithPing();
+        $logger = new CollectingLogger();
+        $app->container()->instance(LoggerInterface::class, $logger);
+        $app->middleware(new class implements MiddlewareInterface {
+            public function process(
+                \Psr\Http\Message\ServerRequestInterface $request,
+                \Psr\Http\Server\RequestHandlerInterface $handler,
+            ): \Psr\Http\Message\ResponseInterface {
+                throw new RuntimeException('The middleware broke.');
+            }
+        });
+
+        self::assertSame(500, (new TestClient($app))->get('/v1/ping')->status());
+        self::assertCount(1, $logger->lines);
+        self::assertStringContainsString('The middleware broke.', $logger->lines[0]);
+    }
+
+    private function appWithPing(): Application
+    {
+        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn(): array => []);");
+
+        return Application::create($this->project);
+    }
+
+    private function assertSessionLasts(int $seconds, Sessions $sessions): void
+    {
+        $before = time();
+        $sessions->start(['user' => 1]);
+        $after = time();
+        $files = glob($this->project . '/storage/cache/*');
+        self::assertIsArray($files);
+        self::assertCount(1, $files);
+        $entry = unserialize((string) file_get_contents($files[0]));
+        self::assertIsArray($entry);
+
+        self::assertGreaterThanOrEqual($before + $seconds, $entry[0]);
+        self::assertLessThanOrEqual($after + $seconds, $entry[0]);
+    }
+}

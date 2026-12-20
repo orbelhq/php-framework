@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use Orbel\Console\Kernel;
+use Orbel\Console\Output;
+use Orbel\Foundation\Application;
+use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\EchoCommand;
+use Orbel\Tests\Fixtures\HelloCommand;
+use PHPUnit\Framework\TestCase;
+
+final class KernelOutputTest extends TestCase
+{
+    public function testTheListShowsTheVersionThenOneIndentedLinePerCommand(): void
+    {
+        $kernel = new Kernel([new HelloCommand('/project'), new EchoCommand('/project')], $this->capture());
+
+        self::assertSame(0, $kernel->run(['orbel']));
+        self::assertSame(
+            'Orbel ' . Application::VERSION . PHP_EOL
+            . '  hello  Say hello' . PHP_EOL
+            . '  echo   Print the arguments' . PHP_EOL,
+            $this->printed(),
+        );
+    }
+
+    public function testTheJsonListGivesTheCommandsAsAList(): void
+    {
+        $kernel = new Kernel([new HelloCommand('/project')], $this->capture());
+
+        self::assertSame(0, $kernel->run(['orbel', '--json']));
+        self::assertSame(
+            [
+                'version' => Application::VERSION,
+                'commands' => [['name' => 'hello', 'description' => 'Say hello']],
+                'error' => null,
+            ],
+            Json::decode($this->printed()),
+        );
+    }
+
+    public function testACommandReceivesOnlyTheArgumentsAfterItsName(): void
+    {
+        $kernel = new Kernel([new EchoCommand('/project')], $this->capture());
+
+        self::assertSame(0, $kernel->run(['orbel', 'echo', 'one', 'two']));
+        self::assertSame('project: one two' . PHP_EOL, $this->printed());
+    }
+
+    public function testEveryCommandClassOfTheProjectIsAddedAndOtherEntriesAreIgnored(): void
+    {
+        $project = sys_get_temp_dir() . '/orbel-kernel-' . bin2hex(random_bytes(4));
+        mkdir($project);
+        $commands = [42, 'stdClass', HelloCommand::class, EchoCommand::class];
+        $composer = ['extra' => ['orbel' => ['commands' => $commands]]];
+        file_put_contents($project . '/composer.json', json_encode($composer));
+
+        $kernel = Kernel::default($project, $this->capture());
+
+        self::assertSame(0, $kernel->run(['orbel', 'hello']));
+        self::assertSame(0, $kernel->run(['orbel', 'echo', 'hi']));
+        self::assertSame(
+            'Hello from ' . $project . PHP_EOL . basename($project) . ': hi' . PHP_EOL,
+            $this->printed(),
+        );
+        unlink($project . '/composer.json');
+        rmdir($project);
+    }
+
+    /** @var resource */
+    private $stream;
+
+    private function capture(): Output
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+        $this->stream = $stream;
+
+        return new Output($stream);
+    }
+
+    private function printed(): string
+    {
+        rewind($this->stream);
+
+        return (string) stream_get_contents($this->stream);
+    }
+}
