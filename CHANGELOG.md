@@ -19,6 +19,12 @@ Every response follows the HTTP RFCs; a header the response already sets is kept
 - `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `Referrer-Policy: no-referrer`.
 - `Cors` exposes `ETag`.
 
+### Security
+
+- `TRUSTED_PROXIES` (`10.0.0.0/8,192.168.1.10`) names the proxies in front of the API: behind them, `Throttle` counts
+  each client by the last address of `X-Forwarded-For` that is not a trusted proxy, instead of counting every client
+  as the proxy. With none, the header is never read, so that a client cannot forge its address.
+
 ### Changed
 
 - A wrong or expired bearer token answers `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).

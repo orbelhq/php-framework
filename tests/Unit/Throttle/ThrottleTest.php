@@ -9,6 +9,7 @@ use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
+use Orbel\Http\TrustedProxies;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
@@ -55,21 +56,32 @@ final class ThrottleTest extends TestCase
     public function testTheAddressesOfOneIpv6NetworkShareACounter(): void
     {
         $throttle = new Throttle($this->cache, requests: 1, seconds: 3600);
-        $handler = new class implements RequestHandlerInterface {
-            public function handle(ServerRequestInterface $request): ResponseInterface
-            {
-                return new Response(200);
-            }
-        };
-        $from = static fn(string $address): int => $throttle->process(
+        $from = fn(string $address): int => $this->statusOf(
+            $throttle,
             new ServerRequest('GET', '/ping', serverParams: ['REMOTE_ADDR' => $address]),
-            $handler,
-        )->getStatusCode();
+        );
 
         self::assertSame(200, $from('2001:db8:1:2::1'));
         self::assertSame(429, $from('2001:db8:1:2:ffff::9'));
         self::assertSame(200, $from('2001:db8:1:3::1'));
         self::assertSame(200, $from('203.0.113.9'));
+    }
+
+    public function testBehindATrustedProxyEachForwardedClientHasItsOwnCounter(): void
+    {
+        $throttle = new Throttle($this->cache, 1, 3600, new TrustedProxies('10.0.0.0/8'));
+        $from = fn(string $remote, string $forwarded): int => $this->statusOf(
+            $throttle,
+            new ServerRequest('GET', '/ping', ['X-Forwarded-For' => $forwarded], null, '1.1', [
+                'REMOTE_ADDR' => $remote,
+            ]),
+        );
+
+        self::assertSame(200, $from('10.0.0.1', '198.51.100.1'));
+        self::assertSame(200, $from('10.0.0.1', '198.51.100.2'));
+        self::assertSame(429, $from('10.0.0.2', '198.51.100.1'));
+        self::assertSame(200, $from('203.0.113.9', '198.51.100.3'));
+        self::assertSame(429, $from('203.0.113.9', '198.51.100.4'));
     }
 
     public function testEachLimitHasItsOwnCounter(): void
@@ -150,5 +162,17 @@ final class ThrottleTest extends TestCase
         $app->middleware($throttle);
 
         return new TestClient($app);
+    }
+
+    private function statusOf(Throttle $throttle, ServerRequestInterface $request): int
+    {
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response(200);
+            }
+        };
+
+        return $throttle->process($request, $handler)->getStatusCode();
     }
 }

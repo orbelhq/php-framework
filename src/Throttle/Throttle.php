@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Throttle;
 
 use Orbel\Http\ProblemDetails;
+use Orbel\Http\TrustedProxies;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -13,19 +14,25 @@ use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 
 /**
- * Limits each client (by IP address) to `$requests` per window of `$seconds`, counted in the cache.
- * Beyond it, answers `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the cache
- * fails, the request answers `500` and the error is logged.
+ * Limits each client (by IP address) to `$requests` per window of `$seconds`, counted in the cache. Behind a load
+ * balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address. Beyond the limit, answers
+ * `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the cache fails, the request
+ * answers `500` and the error is logged.
  */
 final readonly class Throttle implements MiddlewareInterface
 {
-    public function __construct(private CacheInterface $cache, private int $requests = 60, private int $seconds = 60) {}
+    public function __construct(
+        private CacheInterface $cache,
+        private int $requests = 60,
+        private int $seconds = 60,
+        private TrustedProxies $proxies = new TrustedProxies(),
+    ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $now = time();
         $window = intdiv($now, $this->seconds);
-        $client = hash('sha256', self::client($request));
+        $client = hash('sha256', self::client($this->proxies->clientIp($request)));
         $key = sprintf('throttle.%d.%d.%s.%d', $this->requests, $this->seconds, $client, $window);
         $count = $this->count($key);
         $reset = ($window + 1) * $this->seconds - $now;
@@ -71,10 +78,8 @@ final readonly class Throttle implements MiddlewareInterface
         return ProblemDetails::response(429, $detail, headers: ['Retry-After' => (string) $reset]);
     }
 
-    private static function client(ServerRequestInterface $request): string
+    private static function client(string $address): string
     {
-        $address = $request->getServerParams()['REMOTE_ADDR'] ?? '';
-        $address = is_string($address) ? $address : '';
         $packed = @inet_pton($address);
 
         // One IPv6 client owns a whole /64: counting each address would give it a limit without end.
