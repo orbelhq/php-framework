@@ -95,6 +95,18 @@ final class UploadTest extends TestCase
         self::assertSame($errors, self::at($response->json(), 'errors'));
     }
 
+    public function testARouteWithAFileNamesTheFormInItsRefusal(): void
+    {
+        $request = new ServerRequest('POST', '/v1/avatars', ['Content-Type' => 'text/plain']);
+        $response = new TestResponse($this->app->handle($request));
+
+        self::assertSame(415, $response->status());
+        self::assertSame(
+            'Send the body as application/json, or multipart/form-data with files.',
+            $response->json()['detail'] ?? null,
+        );
+    }
+
     public function testOpenApiDescribesAFormWithABinaryField(): void
     {
         $document = (new OpenApi('Shop', '1.0.0'))->document($this->app->router()->routes());

@@ -69,8 +69,16 @@ final readonly class RouteHandler implements RequestHandlerInterface
             return Rule::query($request->getQueryParams(), $rules);
         }
 
-        if (str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')) {
+        $type = trim($request->getHeaderLine('Content-Type'));
+        $files = preg_grep('/(^|\|)(file|image)(\||$)/', $rules) !== [];
+
+        if ($files && str_contains($type, 'multipart/form-data')) {
             return $this->form($request, $rules);
+        }
+
+        // A declared type that is not JSON is refused even without a body: a form of another site always declares one.
+        if ($type !== '' && !Json::sentBy($request)) {
+            throw self::unsupported($files);
         }
 
         $body = Json::body($request);
@@ -79,11 +87,21 @@ final readonly class RouteHandler implements RequestHandlerInterface
             return [];
         }
 
-        if (!Json::sentBy($request)) {
-            throw new HttpException(415, 'Send the body as application/json, or multipart/form-data with files.');
+        if ($type === '') {
+            throw self::unsupported($files);
         }
 
         return Json::decode($body);
+    }
+
+    /**
+     * The `415` of a body that is neither JSON nor, on a route that takes a file, a form.
+     */
+    private static function unsupported(bool $files): HttpException
+    {
+        return new HttpException(415, $files
+            ? 'Send the body as application/json, or multipart/form-data with files.'
+            : 'Send the body as application/json.');
     }
 
     /**
@@ -96,10 +114,6 @@ final readonly class RouteHandler implements RequestHandlerInterface
      */
     private function form(ServerRequestInterface $request, array $rules): array
     {
-        if (preg_grep('/(^|\|)(file|image)(\||$)/', $rules) === []) {
-            throw new HttpException(415, 'Send the body as application/json: this route takes no file.');
-        }
-
         $form = $request->getParsedBody();
         $sent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface
             || $file->getError() !== UPLOAD_ERR_NO_FILE;

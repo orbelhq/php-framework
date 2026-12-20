@@ -15,11 +15,18 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Answers `412` when a write carries an `If-Match` that the current representation does not match (RFC 9110
  * §13.1.1), which prevents lost updates. The current representation is the `GET` of the same path, with the same
- * headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`.
+ * headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`. The `GET`
+ * runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is the answer, so that
+ * `If-Match` never shows what the `GET` route keeps from the client.
  */
 final readonly class IfMatch implements MiddlewareInterface
 {
     private const WRITES = ['PUT', 'PATCH', 'DELETE'];
+
+    /**
+     * The answers of the `GET` route that are given as they are: the client may not read it, or asked it wrongly.
+     */
+    private const REFUSALS = [401, 403, 422];
 
     /**
      * One message whether the resource changed or does not exist: a `412` never tells which.
@@ -40,6 +47,10 @@ final readonly class IfMatch implements MiddlewareInterface
         $read = $request->withMethod('GET')->withoutHeader('If-Match')->withBody(Stream::create(''))
             ->withParsedBody(null)->withUploadedFiles([]);
         $current = $this->routes->handle($read);
+
+        if (in_array($current->getStatusCode(), self::REFUSALS, true)) {
+            return $current;
+        }
 
         if ($current->getStatusCode() !== 200 || !ETag::match($header, ETag::of($current))) {
             throw new HttpException(412, self::CHANGED);

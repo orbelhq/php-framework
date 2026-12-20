@@ -13,6 +13,13 @@ Update `orbel/framework` to `^1.2`. Nothing breaks; check these changes:
 - An upload under a name outside the list of known types loses its extension, and an image takes the extension
   of its content.
 - `orbel make:api` refuses an `openapi.json` with a property named `id`, or not `[a-z_][a-z0-9_]*`.
+- A client that sends a body with a `Content-Type` other than JSON gets `415`, even with an empty body: send
+  `application/json`, or no `Content-Type` at all with no body.
+- An MCP client that sends an `Origin` must send the one of the API's `Host`, or gets `403`. A global `Throttle`
+  counts each tool call twice: once for `/mcp` and once for the route. Session tools are listed only with a session.
+- In debug, open the API on `localhost` or a loopback address, not on a name that resolves to it: other `Host`
+  values answer `421` to a client of the same computer.
+- `SESSION_LIFETIME` must be 1 or more: the application no longer starts with 0 or a negative value.
 - A `Throttle` given another PSR-16 cache counts without a lock; give it `Orbel\Cache\Cache`, or a cache with
   `increment(string $key, int $seconds): int`, for an exact count across workers.
 

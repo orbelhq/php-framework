@@ -29,6 +29,19 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `/docs` answers `frame-ancestors 'none'` in its `Content-Security-Policy`.
 - A `412` to `If-Match` has the same message whether the resource changed or does not exist.
 - `SqlTable` checks its table name, like `Database` checks every identifier.
+- A body with a declared `Content-Type` that is not JSON answers `415` even when it is empty, as a form of
+  another site always declares one. On a route without a file, the detail is `Send the body as application/json.`
+- `POST /mcp` answers `403` to an `Origin` other than its own `Host`: a page of another site, or of a DNS name
+  rebound to a local API, never calls a tool.
+- An `/mcp` tool call runs the global middleware again, then the route: a middleware of `$app->middleware()` that
+  guards a path guards the tool of that path too. A `Throttle` counts such a call twice.
+- `tools/list` lists a route that requires a session only to a request that has one; calling it without one is
+  the JSON-RPC error `-32602`.
+- `If-Match` reads the `GET` route as a `GET` request would: its `401`, `403` or `422` is the answer, never a
+  comparison with what the client may not read.
+- In debug, a request of this computer (`REMOTE_ADDR` on loopback) to a `Host` other than `localhost` or a
+  loopback address answers `421` (DNS rebinding).
+- `SESSION_LIFETIME` below 1 stops the application at startup: it kept the sessions forever.
 
 ### Added
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
+use InvalidArgumentException;
 use Nyholm\Psr7\Stream;
 use Orbel\Cache\Cache;
 use Orbel\Config\Config;
@@ -88,7 +89,7 @@ final class Application implements RequestHandlerInterface
         $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
-        $lifetime = $env->int('SESSION_LIFETIME', 7200);
+        $lifetime = self::lifetime($env);
         $cookies = $env->bool('SESSION_COOKIE');
         $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime, $cookies));
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
@@ -96,6 +97,22 @@ final class Application implements RequestHandlerInterface
         $container->instance(Logger::class, $logger);
         $container->instance(LoggerInterface::class, $logger);
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
+    }
+
+    /**
+     * `SESSION_LIFETIME`, checked at startup: a lifetime below one second would keep the sessions forever.
+     */
+    private static function lifetime(Env $env): int
+    {
+        $lifetime = $env->int('SESSION_LIFETIME', 7200);
+
+        if ($lifetime < 1) {
+            throw new InvalidArgumentException(
+                sprintf('SESSION_LIFETIME must be 1 second or more, not %d.', $lifetime),
+            );
+        }
+
+        return $lifetime;
     }
 
     /**
@@ -176,6 +193,10 @@ final class Application implements RequestHandlerInterface
 
     private function dispatch(ServerRequestInterface $request): ResponseInterface
     {
+        if ($this->debug && LocalOnly::misdirected($request)) {
+            return ProblemDetails::response(421, LocalOnly::DETAIL);
+        }
+
         if ($request->getUri()->getPath() === '/health' && in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
             return Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
         }
@@ -191,7 +212,7 @@ final class Application implements RequestHandlerInterface
         try {
             $middleware = array_map($dispatcher->resolve(...), $this->middleware);
 
-            $handler = new McpEndpoint($this->router, $dispatcher);
+            $handler = new McpEndpoint($this->router, $dispatcher, $middleware);
 
             return (new Pipeline($middleware, $handler))->handle($this->versions->resolve($request));
         } catch (Throwable $error) {

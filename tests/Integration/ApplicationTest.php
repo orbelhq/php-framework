@@ -121,12 +121,22 @@ final class ApplicationTest extends TestCase
 
     public function testItRejectsANonJsonBody(): void
     {
-        $response = $this->client->request('POST', '/v1/users', null, ['Content-Type' => 'text/plain']);
-        self::assertSame(422, $response->status());
+        $raw = $this->client->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => 'text/plain']);
 
-        $app = $this->client;
-        $raw = $app->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => 'text/plain']);
-        self::assertSame(415, $raw->status());
+        self::assertSame([415, 'Send the body as application/json.'], [$raw->status(), $raw->json()['detail'] ?? null]);
+    }
+
+    public function testADeclaredTypeThatIsNotJsonIsRefusedEvenWithoutABody(): void
+    {
+        // A form of another site always declares its type, and needs no CORS preflight.
+        $empty = $this->client->request('POST', '/v1/users', null, ['Content-Type' => 'text/plain']);
+        $untyped = new TestResponse($this->app->handle(new ServerRequest('POST', '/v1/users', [], '{"name":"x"}')));
+
+        $json = 'Send the body as application/json.';
+        self::assertSame([415, $json], [$empty->status(), $empty->json()['detail'] ?? null]);
+        self::assertSame(415, $untyped->status());
+        self::assertSame(422, $this->client->request('POST', '/v1/users')->status());
+        self::assertSame(204, $this->client->delete('/v1/users/1', ['Content-Type' => 'application/json'])->status());
     }
 
     public function testABodyThatIsNotAJsonObjectIsA400(): void
@@ -162,7 +172,10 @@ final class ApplicationTest extends TestCase
         // A web page of another site can post a form without a CORS preflight.
         $type = ['Content-Type' => 'multipart/form-data; boundary=x'];
 
-        self::assertSame(415, $this->client->request('POST', '/v1/users', null, $type)->status());
+        $response = $this->client->request('POST', '/v1/users', null, $type);
+
+        $json = 'Send the body as application/json.';
+        self::assertSame([415, $json], [$response->status(), $response->json()['detail'] ?? null]);
     }
 
     public function testABodyAboveOneMegabyteIsRefused(): void

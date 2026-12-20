@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use ArrayObject;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
@@ -11,6 +12,7 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\RecordPaths;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
 
@@ -184,6 +186,44 @@ final class McpTest extends TestCase
 
         self::assertSame(['jsonrpc' => '2.0', 'id' => 1, 'result' => []], $response->json());
         self::assertSame('yes', $response->header('X-Orbel-Test'));
+    }
+
+    public function testTheEndpointOnlyTakesMessagesFromItsOwnOrigin(): void
+    {
+        $send = fn(string $origin): TestResponse => $this->client->post(
+            '/mcp',
+            ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'],
+            ['Host' => 'api.example.com:8000', 'Origin' => $origin],
+        );
+        $foreign = $send('https://evil.example');
+
+        self::assertSame(403, $foreign->status());
+        self::assertSame('MCP messages from another origin are refused.', $foreign->json()['detail'] ?? null);
+        self::assertSame(403, $send('null')->status());
+        self::assertSame(403, $send('http://api.example.com:9000')->status());
+        self::assertSame(403, $send('http://api.example.com')->status());
+        self::assertSame(200, $send('http://API.example.com:8000')->status());
+        self::assertSame(200, $this->rpc('ping')->status());
+        $message = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
+        self::assertSame(403, $this->client->post('/mcp', $message, ['Origin' => 'null'])->status());
+    }
+
+    public function testAToolCallGoesThroughTheGlobalMiddlewareAgain(): void
+    {
+        /** @var ArrayObject<int, string> $paths */
+        $paths = new ArrayObject();
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->get('/admin', static fn(): array => ['secret' => true])->mcp();
+        });
+        $app->middleware(new RecordPaths($paths));
+        $message = ['name' => 'get_admin', 'arguments' => []];
+
+        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => $message];
+        (new TestClient($app))->post('/mcp', $call);
+
+        // A middleware that guards a path also guards the tool of the route on that path.
+        self::assertSame(['/mcp', '/admin'], $paths->getArrayCopy());
     }
 
     public function testWithoutExposedRoutesThereIsNoEndpoint(): void
