@@ -211,6 +211,51 @@ final class CacheTest extends TestCase
         self::assertFalse($this->cache->has('c'));
     }
 
+    public function testEachWriteAndDeleteReportsItsSuccess(): void
+    {
+        self::assertTrue($this->cache->setMultiple(['a' => 1, 5 => 'five']));
+        self::assertSame('five', $this->cache->get('5'));
+        self::assertTrue($this->cache->delete('a'));
+        self::assertTrue($this->cache->delete('missing'));
+        self::assertTrue($this->cache->deleteMultiple(['5', 'missing']));
+        self::assertTrue($this->cache->clear());
+    }
+
+    public function testAWriteThatFailsMakesTheWholeBatchFail(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'orbel-cache-');
+        $cache = new Cache($file . '/cache');
+
+        try {
+            self::assertFalse($cache->setMultiple(['a' => 1, 'b' => 2]));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testANullOrPastTimeToLiveDeletesTheKey(): void
+    {
+        $this->cache->set('a', 1);
+        $this->cache->set('b', 1);
+
+        self::assertTrue($this->cache->set('a', 2, 0));
+        self::assertTrue($this->cache->set('b', 2, -5));
+        self::assertSame(['a' => null, 'b' => null], $this->cache->getMultiple(['a', 'b']));
+    }
+
+    public function testAnEntryExpiresAtItsSecondAndNeedsAnExpiryAndAValue(): void
+    {
+        mkdir($this->directory);
+
+        $entries = ['now' => [time(), 'value', 'now'], 'no-value' => [0], 'text' => ['soon', 'value', 'text']];
+
+        foreach ($entries as $key => $entry) {
+            file_put_contents(sprintf('%s/%s.cache', $this->directory, hash('sha256', $key)), serialize($entry));
+
+            self::assertSame('none', $this->cache->get($key, 'none'), $key);
+        }
+    }
+
     public function testRejectsReservedCharacters(): void
     {
         $this->expectException(InvalidKeyException::class);
