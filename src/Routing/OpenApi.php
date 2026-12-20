@@ -36,6 +36,23 @@ final readonly class OpenApi
 
     private const PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
+    /** The problem details that every error answers (RFC 9457); `errors` comes with a 422. */
+    private const PROBLEM_SCHEMA = [
+        'type' => 'object',
+        'required' => ['type', 'title', 'status'],
+        'properties' => [
+            'type' => ['type' => 'string', 'examples' => ['about:blank']],
+            'title' => ['type' => 'string', 'examples' => ['Unprocessable Content']],
+            'status' => ['type' => 'integer', 'examples' => [422]],
+            'detail' => ['type' => 'string', 'examples' => ['The request is invalid.']],
+            'errors' => [
+                'type' => 'object',
+                'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'examples' => [['email' => ['The email field is required.']]],
+            ],
+        ],
+    ];
+
     public function __construct(
         private string $title,
         private string $version,
@@ -60,10 +77,15 @@ final readonly class OpenApi
             'openapi' => '3.1.0',
             'info' => ['title' => $this->title, 'version' => $this->version],
             'paths' => $paths === [] ? new stdClass() : $paths,
-            'components' => ['responses' => ['Problem' => [
-                'description' => 'An error, as problem details (RFC 9457)',
-                'content' => ['application/problem+json' => ['schema' => ['type' => 'object']]],
-            ]]],
+            'components' => [
+                'schemas' => ['Problem' => self::PROBLEM_SCHEMA],
+                'responses' => ['Problem' => [
+                    'description' => 'An error, as problem details (RFC 9457)',
+                    'content' => ['application/problem+json' => [
+                        'schema' => ['$ref' => '#/components/schemas/Problem'],
+                    ]],
+                ]],
+            ],
         ];
     }
 

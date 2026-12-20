@@ -78,10 +78,16 @@ final class OpenApiRulesTest extends TestCase
     {
         $document = (new OpenApi('API', '1'))->document((new Router())->routes());
 
-        self::assertSame(['responses' => ['Problem' => [
-            'description' => 'An error, as problem details (RFC 9457)',
-            'content' => ['application/problem+json' => ['schema' => ['type' => 'object']]],
-        ]]], $document['components']);
+        $problem = ['$ref' => '#/components/schemas/Problem'];
+
+        $content = 'components.responses.Problem.content.application/problem+json';
+
+        self::assertSame($problem, self::at($document, $content . '.schema'));
+        self::assertSame(['type', 'title', 'status'], self::at($document, 'components.schemas.Problem.required'));
+        self::assertSame(
+            ['type' => 'array', 'items' => ['type' => 'string']],
+            self::at($document, 'components.schemas.Problem.properties.errors.additionalProperties'),
+        );
     }
 
     private static function at(mixed $value, string $path): mixed
