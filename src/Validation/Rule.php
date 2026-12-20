@@ -16,7 +16,7 @@ final readonly class Rule
 {
     private const NAMES = [
         'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'datetime',
-        'uuid', 'min', 'max', 'in', 'unique', 'file', 'image',
+        'uuid', 'min', 'max', 'in', 'unique', 'file', 'image', 'lowercase',
     ];
 
     private const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -120,8 +120,24 @@ final readonly class Rule
             in_array('integer', $names, true) && preg_match('/^-?[0-9]+\z/', $value) === 1 => (int) $value,
             in_array('numeric', $names, true) && is_numeric($value) => 0 + $value,
             in_array('boolean', $names, true) && in_array($value, ['true', 'false'], true) => $value === 'true',
-            default => $value,
+            default => self::normalize($value, $names),
         };
+    }
+
+    /**
+     * `lowercase` stores, compares and filters a text in lowercase: `Ada@Example.com` is `ada@example.com`, so
+     * `unique` sees one address whatever its case. Other values stay as they are.
+     *
+     * @template T
+     *
+     * @param T $value
+     * @param list<string> $names
+     *
+     * @return T|string
+     */
+    public static function normalize(mixed $value, array $names): mixed
+    {
+        return is_string($value) && in_array('lowercase', $names, true) ? mb_strtolower($value) : $value;
     }
 
     public function check(mixed $value): ?string

@@ -56,6 +56,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   privileges.
 - `DB_SSL_MODE` (PostgreSQL) and `DB_SSL_CA` (PostgreSQL and MySQL, which then checks the server certificate) turn
   on TLS to the database server. TLS stays off when they are not set.
+- The `lowercase` rule keeps a text in lowercase, in the stored value, for `unique` and in list filters:
+  `email|lowercase|unique:users` sees `Ada@example.com` and `ada@example.com` as one address. `unique` itself stays
+  case-sensitive, as codes and identifiers need. Under concurrent requests only a `UNIQUE` index of the SQL table
+  guarantees the value: write one in the migration of every `unique` field.
 
 ### Changed
 

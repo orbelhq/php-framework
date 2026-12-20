@@ -32,6 +32,10 @@ final readonly class Validator
         $valid = [];
 
         foreach ($rules as $field => $fieldRules) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = Rule::normalize($data[$field], explode('|', $fieldRules));
+            }
+
             $messages = $this->validateField($data, $field, Rule::parse($fieldRules), $id);
 
             if ($messages !== []) {
