@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### Added
 
 Every response follows the HTTP RFCs; a header the response already sets is kept.
@@ -391,7 +393,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/orbelhq/php-framework/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/orbelhq/php-framework/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/orbelhq/php-framework/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/orbelhq/php-framework/compare/v1.0.1...v1.0.2
