@@ -12,6 +12,7 @@ use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class MakeApiCommandTest extends TestCase
 {
@@ -72,6 +73,15 @@ final class MakeApiCommandTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         $this->make(['nowhere.json']);
+    }
+
+    public function testARoutesFileThatCannotBeWrittenIsReported(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
+        mkdir($this->project . '/routes/v1.php');
+
+        $this->expectExceptionObject(new RuntimeException('Cannot write routes/v1.php.'));
+        $this->make(['--json']);
     }
 
     /**

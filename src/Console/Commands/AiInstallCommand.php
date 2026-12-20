@@ -78,7 +78,7 @@ final readonly class AiInstallCommand implements Command
         $destination = $this->basePath . '/' . $relative;
         $directory = dirname($destination);
 
-        if (!is_dir($directory) && !mkdir($directory, 0o755, true) || !copy($file, $destination)) {
+        if (!is_dir($directory) && !@mkdir($directory, 0o755, true) || !@copy($file, $destination)) {
             throw new RuntimeException(sprintf('Cannot write %s.', $relative));
         }
 

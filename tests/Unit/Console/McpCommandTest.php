@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Arguments;
+use Orbel\Console\Command;
 use Orbel\Console\Commands\McpCommand;
+use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Output;
 use Orbel\Foundation\Application;
+use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\HelloCommand;
 use PHPUnit\Framework\TestCase;
@@ -95,21 +98,47 @@ final class McpCommandTest extends TestCase
         self::assertSame(['code' => -32602, 'message' => 'Unknown tool'], $responses[1]['error']);
     }
 
+    public function testAToolThatThrowsReturnsItsErrorAndAnInvalidLineIsRejected(): void
+    {
+        $project = sys_get_temp_dir() . '/orbel-mcp-' . bin2hex(random_bytes(4));
+        mkdir($project . '/bootstrap', recursive: true);
+        file_put_contents($project . '/bootstrap/app.php', "<?php return 'not an application';");
+        $tools = ['routes' => new RoutesCommand(new AppLoader($project))];
+
+        $responses = $this->exchange(
+            [['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'routes']], 'not json'],
+            $tools,
+        );
+        exec('rm -rf ' . escapeshellarg($project));
+
+        $error = Json::encode(['error' => 'bootstrap/app.php must return an Orbel\\Foundation\\Application.']);
+        self::assertSame(
+            ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true],
+            $responses[0]['result'],
+        );
+        self::assertSame(
+            ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid request']],
+            $responses[1],
+        );
+    }
+
     /**
-     * @param list<array<string, mixed>> $messages
+     * @param list<array<string, mixed>|string> $messages a string is sent as is
+     * @param array<string, Command> $tools
      *
      * @return list<array<mixed>>
      */
-    private function exchange(array $messages): array
+    private function exchange(array $messages, array $tools = []): array
     {
         $input = fopen('php://memory', 'w+');
         $output = fopen('php://memory', 'w+');
         self::assertIsResource($input);
         self::assertIsResource($output);
-        fwrite($input, implode(PHP_EOL, array_map(Json::encode(...), $messages)) . PHP_EOL);
+        $encode = static fn(array|string $message): string => is_string($message) ? $message : Json::encode($message);
+        fwrite($input, implode(PHP_EOL, array_map($encode, $messages)) . PHP_EOL);
         rewind($input);
 
-        $command = new McpCommand(['hello' => new HelloCommand('/project')], $input);
+        $command = new McpCommand($tools === [] ? ['hello' => new HelloCommand('/project')] : $tools, $input);
         $exitCode = $command->run(Arguments::parse([]), new Output($output));
         rewind($output);
         $lines = array_filter(

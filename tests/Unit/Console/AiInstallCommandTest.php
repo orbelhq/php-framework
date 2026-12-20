@@ -61,6 +61,14 @@ final class AiInstallCommandTest extends TestCase
         $this->install([]);
     }
 
+    public function testFailsWhenAnAgentFolderCannotBeWritten(): void
+    {
+        file_put_contents($this->project . '/.claude', 'a file, not a folder');
+
+        $this->expectExceptionObject(new RuntimeException('Cannot write .claude/skills/orbel-endpoint/SKILL.md.'));
+        $this->install([]);
+    }
+
     /**
      * @param list<string> $argv
      */

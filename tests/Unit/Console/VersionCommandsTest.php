@@ -72,6 +72,22 @@ final class VersionCommandsTest extends TestCase
         );
     }
 
+    public function testDeprecateDropsTheEntriesOfTheConfigThatAreNotDates(): void
+    {
+        mkdir($this->project . '/config');
+        file_put_contents(
+            $this->project . '/config/versions.php',
+            "<?php return ['deprecated' => [3 => 'soon', 4 => ['sunset' => '2027-07-01']]];",
+        );
+
+        $this->execute(new VersionDeprecateCommand($this->project), ['1']);
+
+        self::assertSame(
+            ['deprecated' => [1 => ['deprecation' => gmdate('Y-m-d'), 'sunset' => null]]],
+            require $this->project . '/config/versions.php',
+        );
+    }
+
     public function testDeprecateRefusesAnUnknownVersionOrDate(): void
     {
         $this->expectException(InvalidArgumentException::class);
