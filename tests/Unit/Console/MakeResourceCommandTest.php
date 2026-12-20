@@ -87,6 +87,17 @@ final class MakeResourceCommandTest extends TestCase
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
     }
 
+    public function testEjectTellsWhichLineToReplace(): void
+    {
+        mkdir($this->project . '/routes');
+        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->resource('notes', []);");
+
+        self::assertStringContainsString(
+            "\nReplace the \$router->resource() line of the routes file with:\n\n",
+            $this->print(['Note', '--eject']),
+        );
+    }
+
     public function testEjectNeedsTheResourceInTheRoutes(): void
     {
         $this->expectException(RuntimeException::class);
@@ -99,6 +110,38 @@ final class MakeResourceCommandTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         $this->make(['lamp']);
+    }
+
+    public function testWithoutFieldsTheRoutesHaveNoRulesAndArePrinted(): void
+    {
+        $printed = $this->print(['Note']);
+
+        self::assertStringStartsWith(
+            'Created: src/Notes/Note.php, src/Notes/NoteRepository.php, src/Notes/NoteResource.php, '
+            . "src/Notes/NoteController.php\nAdd the routes to a routes file, such as routes/v1.php:\n\n",
+            $printed,
+        );
+        self::assertStringContainsString(
+            "\$router->post('/notes', [NoteController::class, 'store'])\n    ->summary('Create a note');\n",
+            $printed,
+        );
+    }
+
+    public function testAnExistingDomainIsNotOverwritten(): void
+    {
+        $this->print(['Note']);
+
+        $this->expectExceptionObject(new RuntimeException('src/Notes/Note.php already exists.'));
+        $this->print(['Note']);
+    }
+
+    public function testItRejectsAnUnknownFieldType(): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            'Invalid field "body:text": use name:string, name:int, name:float or name:bool.',
+        ));
+
+        $this->print(['Note', 'body:text']);
     }
 
     /**
@@ -144,5 +187,19 @@ final class MakeResourceCommandTest extends TestCase
         rewind($stream);
 
         return Json::decode((string) stream_get_contents($stream));
+    }
+
+    /**
+     * @param list<string> $argv
+     */
+    private function print(array $argv): string
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+        $exitCode = (new MakeResourceCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        self::assertSame(0, $exitCode);
+        rewind($stream);
+
+        return (string) stream_get_contents($stream);
     }
 }

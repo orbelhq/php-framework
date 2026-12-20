@@ -9,11 +9,14 @@ use Orbel\Console\Command;
 use Orbel\Console\Commands\CacheClearCommand;
 use Orbel\Console\Commands\CheckCommand;
 use Orbel\Console\Commands\OpenApiCommand;
+use Orbel\Console\Commands\RoutesCommand;
+use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class ToolCommandsTest extends TestCase
 {
@@ -75,6 +78,45 @@ final class ToolCommandsTest extends TestCase
 
         self::assertSame([0, "Cache cleared.\n"], $this->execute(new CacheClearCommand($this->project), []));
         self::assertFileDoesNotExist($this->project . '/storage/cache/entry.cache');
+    }
+
+    public function testRoutesAreListedAsATable(): void
+    {
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');\n"
+            . "\$router->put('/users/{id}', [Orbel\\Tests\\Fixtures\\UserController::class, 'show']);",
+        );
+
+        self::assertSame(
+            [
+                0,
+                "METHOD  PATH            VERSION  HANDLER                                   SUMMARY\n"
+                . "GET     /v1/ping        1        Closure                                   Ping\n"
+                . "PUT     /v1/users/{id}  1        Orbel\\Tests\\Fixtures\\UserController@show\n",
+            ],
+            $this->execute(new RoutesCommand(new AppLoader($this->project)), []),
+        );
+    }
+
+    public function testOpenApiReportsAFileItCannotWrite(): void
+    {
+        mkdir($this->project . '/openapi.json');
+        $file = $this->project . '/openapi.json';
+
+        $this->expectExceptionObject(new RuntimeException(sprintf('Cannot write "%s".', $file)));
+        $this->execute(new OpenApiCommand(new AppLoader($this->project)), ['--output=' . $file]);
+    }
+
+    public function testServeStartsThePhpServerOnTheGivenAddress(): void
+    {
+        $serve = new ServeCommand(new ProcessRunner($this->project));
+
+        // The project has no public/ folder, so the PHP server stops at once with exit code 1.
+        self::assertSame(
+            [1, "Orbel API on http://0.0.0.0:8080 (Ctrl+C to stop)\n"],
+            $this->execute($serve, ['--host=0.0.0.0', '--port=8080']),
+        );
     }
 
     private function tool(string $name, string $script): void

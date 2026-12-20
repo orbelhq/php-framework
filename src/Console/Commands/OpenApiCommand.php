@@ -37,7 +37,7 @@ final readonly class OpenApiCommand implements Command
             return 0;
         }
 
-        if (file_put_contents($file, $document . PHP_EOL) === false) {
+        if (@file_put_contents($file, $document . PHP_EOL) === false) {
             throw new RuntimeException(sprintf('Cannot write "%s".', $file));
         }
 

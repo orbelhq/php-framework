@@ -104,7 +104,7 @@ final readonly class MakeApiCommand implements Command
             . "use Orbel\\Routing\\Router;\n\n/** @var Router \$router */\n";
         $code = self::addUse($code, $use);
 
-        if (file_put_contents($file, rtrim($code) . "\n\n" . $routes . "\n") === false) {
+        if (@file_put_contents($file, rtrim($code) . "\n\n" . $routes . "\n") === false) {
             throw new RuntimeException(sprintf('Cannot write routes/v%d.php.', $version));
         }
     }

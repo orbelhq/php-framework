@@ -80,6 +80,19 @@ final class MigrationCommandsTest extends TestCase
         );
     }
 
+    public function testMigrateListsTheAppliedFilesAsJson(): void
+    {
+        mkdir($this->project . '/database/migrations', 0o777, true);
+        file_put_contents(
+            $this->project . '/database/migrations/0001_create_tags.sql',
+            'CREATE TABLE tags (id INTEGER PRIMARY KEY);',
+        );
+        $migrate = new MigrateCommand($this->project);
+
+        self::assertSame(['applied' => ['0001_create_tags.sql']], Json::decode($this->execute($migrate, ['--json'])));
+        self::assertSame(['applied' => []], Json::decode($this->execute($migrate, ['--json'])));
+    }
+
     /**
      * @param list<string> $argv
      */
