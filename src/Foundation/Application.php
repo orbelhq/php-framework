@@ -16,6 +16,7 @@ use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
+use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
@@ -80,7 +81,7 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Registers the services read from `.env`: storage, cache, sessions, database and logger.
+     * Registers the services read from `.env`: storage, cache, sessions, database, logger and trusted proxies.
      */
     private static function services(Container $container, Env $env, string $basePath): void
     {
@@ -98,6 +99,7 @@ final class Application implements RequestHandlerInterface
         $logger = new Logger($env->get('LOG_LEVEL', 'debug'));
         $container->instance(Logger::class, $logger);
         $container->instance(LoggerInterface::class, $logger);
+        $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
     }
 
     /**
