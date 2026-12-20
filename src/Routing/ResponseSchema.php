@@ -62,8 +62,8 @@ final class ResponseSchema
         $properties = ['data' => $data];
 
         if ($paginated) {
-            $meta = ['page' => 1, 'per_page' => 20, 'total' => 1, 'last_page' => 1];
-            $properties['meta'] = self::schema($meta);
+            $counts = array_fill_keys(['page', 'per_page', 'total', 'last_page'], ['type' => 'integer']);
+            $properties['meta'] = ['type' => 'object', 'properties' => $counts];
         }
 
         return ['type' => 'object', 'properties' => $properties];
