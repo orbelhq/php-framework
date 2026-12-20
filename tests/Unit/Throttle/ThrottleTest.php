@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Throttle;
 
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
@@ -12,6 +14,9 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Throttle\Throttle;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 final class ThrottleTest extends TestCase
 {
@@ -45,6 +50,26 @@ final class ThrottleTest extends TestCase
         self::assertSame('0', $third->header('RateLimit-Remaining'));
         self::assertSame($third->header('RateLimit-Reset'), $third->header('Retry-After'));
         self::assertGreaterThan(0, (int) $third->header('Retry-After'));
+    }
+
+    public function testTheAddressesOfOneIpv6NetworkShareACounter(): void
+    {
+        $throttle = new Throttle($this->cache, requests: 1, seconds: 3600);
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response(200);
+            }
+        };
+        $from = static fn(string $address): int => $throttle->process(
+            new ServerRequest('GET', '/ping', serverParams: ['REMOTE_ADDR' => $address]),
+            $handler,
+        )->getStatusCode();
+
+        self::assertSame(200, $from('2001:db8:1:2::1'));
+        self::assertSame(429, $from('2001:db8:1:2:ffff::9'));
+        self::assertSame(200, $from('2001:db8:1:3::1'));
+        self::assertSame(200, $from('203.0.113.9'));
     }
 
     public function testEachLimitHasItsOwnCounter(): void

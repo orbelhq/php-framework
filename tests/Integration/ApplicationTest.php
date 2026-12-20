@@ -136,6 +136,14 @@ final class ApplicationTest extends TestCase
         self::assertSame(201, $send('application/vnd.api+json'));
     }
 
+    public function testAFormIsRefusedOnARouteWithoutAFile(): void
+    {
+        // A web page of another site can post a form without a CORS preflight.
+        $type = ['Content-Type' => 'multipart/form-data; boundary=x'];
+
+        self::assertSame(415, $this->client->request('POST', '/v1/users', null, $type)->status());
+    }
+
     public function testABodyAboveOneMegabyteIsRefused(): void
     {
         $response = $this->client->post('/v1/users', ['name' => str_repeat('a', 1_048_577)]);

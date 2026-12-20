@@ -74,7 +74,10 @@ final readonly class Throttle implements MiddlewareInterface
     private static function client(ServerRequestInterface $request): string
     {
         $address = $request->getServerParams()['REMOTE_ADDR'] ?? '';
+        $address = is_string($address) ? $address : '';
+        $packed = @inet_pton($address);
 
-        return is_string($address) ? $address : '';
+        // One IPv6 client owns a whole /64: counting each address would give it a limit without end.
+        return is_string($packed) && strlen($packed) === 16 ? bin2hex(substr($packed, 0, 8)) : $address;
     }
 }

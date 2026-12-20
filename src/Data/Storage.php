@@ -63,6 +63,7 @@ final readonly class Storage
         }
 
         $file->moveTo($this->path . '/' . $relative);
+        chmod($this->path . '/' . $relative, 0o600);
 
         return $relative;
     }

@@ -68,6 +68,7 @@ final class UploadTest extends TestCase
         self::assertSame(201, $response->status());
         self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', $path);
         self::assertFileExists($this->path . '/' . $path);
+        self::assertSame(0o600, fileperms($this->path . '/' . $path) & 0o777);
         self::assertSame(['path' => $path, 'title' => 'Me', 'rank' => 3], self::at($response->json(), 'data'));
     }
 

@@ -36,6 +36,10 @@ final readonly class McpEndpoint implements RequestHandlerInterface
             return ProblemDetails::response(405, 'Send MCP messages with POST.', headers: ['Allow' => 'POST']);
         }
 
+        if (!Json::sentBy($request)) {
+            return ProblemDetails::response(415, 'Send MCP messages as application/json.');
+        }
+
         $server = new Server(Application::VERSION, new RouteTools($routes, $this->next, $request));
         $response = $server->respond(json_decode(Json::body($request), true));
 

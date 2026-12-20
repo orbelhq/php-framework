@@ -16,6 +16,8 @@ final class Json
 {
     public const MAX_BODY = 1_048_576;
 
+    private const MEDIA_TYPE = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
+
     private const FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -44,6 +46,15 @@ final class Json
     public static function encode(mixed $value): string
     {
         return json_encode($value, self::FLAGS);
+    }
+
+    /**
+     * Whether the request says its body is `application/json` or a `+json` type. A looser match would accept
+     * `text/plain; json`, which a web page of another site can send without a CORS preflight.
+     */
+    public static function sentBy(ServerRequestInterface $request): bool
+    {
+        return preg_match(self::MEDIA_TYPE, trim($request->getHeaderLine('Content-Type'))) === 1;
     }
 
     /**
