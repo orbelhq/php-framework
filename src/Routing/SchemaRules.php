@@ -66,7 +66,10 @@ final class SchemaRules
      */
     private static function typeRule(string $type, array $field): string
     {
-        $formats = ['email' => 'email', 'uri' => 'url', 'date' => 'date', 'uuid' => 'uuid', 'binary' => 'file'];
+        $formats = [
+            'email' => 'email', 'uri' => 'url', 'date' => 'date', 'date-time' => 'datetime', 'uuid' => 'uuid',
+            'binary' => 'file',
+        ];
         $types = ['integer' => 'integer', 'number' => 'numeric', 'boolean' => 'boolean', 'array' => 'array'];
         $format = $field['format'] ?? null;
 

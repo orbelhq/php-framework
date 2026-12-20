@@ -46,7 +46,7 @@ final readonly class McpCommand implements Command, Tools
         $server = new Server(Application::VERSION, $this);
 
         while (($line = fgets($this->input)) !== false) {
-            $response = $server->respond(json_decode($line, true));
+            $response = $server->answer($line);
 
             if ($response !== null) {
                 $output->json($response);

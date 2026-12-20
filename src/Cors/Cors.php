@@ -21,8 +21,14 @@ final readonly class Cors implements MiddlewareInterface
 
     /**
      * @param list<string> $origins allowed origins such as `https://app.example.com`, or `*` for any
+     * @param bool $credentials lets the listed origins send the session cookie (`SESSION_COOKIE=true`): the browser
+     *                          sends it only with `Access-Control-Allow-Credentials`, never to `*`
      */
-    public function __construct(private array $origins = ['*'], private int $maxAge = 600) {}
+    public function __construct(
+        private array $origins = ['*'],
+        private int $maxAge = 600,
+        private bool $credentials = false,
+    ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -61,7 +67,13 @@ final readonly class Cors implements MiddlewareInterface
     {
         $response = $response->withHeader('Access-Control-Allow-Origin', $origin);
 
-        return $origin === '*' ? $response : $response->withAddedHeader('Vary', 'Origin');
+        if ($origin === '*') {
+            return $response;
+        }
+
+        $response = $this->credentials ? $response->withHeader('Access-Control-Allow-Credentials', 'true') : $response;
+
+        return $response->withAddedHeader('Vary', 'Origin');
     }
 
     /**

@@ -47,6 +47,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - `Cache::increment()`, a counter shared by every worker under a lock.
 - `VersionPolicy::isDeprecated()` tells whether a version is deprecated.
+- The `datetime` rule takes a date and time of RFC 3339 with its offset, such as `2026-12-31T20:00:00Z`. It is the
+  `date-time` format of the OpenAPI document, both ways: `orbel make:api` validates such a field instead of taking
+  any text.
+- `new Cors([...], credentials: true)` lets the listed origins send the session cookie: it answers
+  `Access-Control-Allow-Credentials: true`, which a browser needs to send the cookie. Never to `*`.
 - `Sessions::rotate()` gives a session a new token, and ends the old one: call it when a user signs in or changes
   privileges.
 - `DB_SSL_MODE` (PostgreSQL) and `DB_SSL_CA` (PostgreSQL and MySQL, which then checks the server certificate) turn
@@ -64,6 +69,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A `PUT`, `PATCH` or `DELETE` with an `If-None-Match` that matches the current resource, such as `*` on a resource
+  that exists, answers `412` (RFC 9110 §13.1.2) instead of changing it.
+- A response that sets a cookie, such as the one that starts a session, is `Cache-Control: no-store`.
+- `/mcp` and `orbel mcp` answer a body that is not JSON with the parse error `-32700`, and a message without
+  `"jsonrpc": "2.0"` with `-32600` (JSON-RPC 2.0).
+- The `X-Powered-By` header of PHP, which gives its version, is no longer sent.
 - A paginated list declares `page` and `per_page` in the OpenAPI document, in `/docs` and in the input of its MCP
   tool, with the `400` of a page out of range: a client or an agent sees how to reach the next page.
 - A field that the model allows to be `null` has the type `["string", "null"]` in the response schema: the

@@ -106,7 +106,11 @@ final class McpCommandTest extends TestCase
         $tools = ['routes' => new RoutesCommand(new AppLoader($project))];
 
         $responses = $this->exchange(
-            [['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'routes']], 'not json'],
+            [
+                ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'routes']],
+                'not json',
+                ['id' => 4, 'method' => 'tools/list'],
+            ],
             $tools,
         );
         exec('rm -rf ' . escapeshellarg($project));
@@ -117,8 +121,12 @@ final class McpCommandTest extends TestCase
             $responses[0]['result'],
         );
         self::assertSame(
-            ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid request']],
+            ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32700, 'message' => 'Parse error']],
             $responses[1],
+        );
+        self::assertSame(
+            ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid request']],
+            $responses[2],
         );
     }
 

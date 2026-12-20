@@ -13,6 +13,7 @@ final class ResponseEmitter
 {
     public function emit(ResponseInterface $response): void
     {
+        header_remove('X-Powered-By'); // the PHP version helps an attacker only
         $status = $response->getStatusCode();
         $statusLine = sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $response->getReasonPhrase());
         header($statusLine, true, $status);

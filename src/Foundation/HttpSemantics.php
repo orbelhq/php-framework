@@ -65,12 +65,13 @@ final class HttpSemantics
     }
 
     /**
-     * `no-store` for a `401`; `private, no-cache` for a signed-in request, which a shared cache must not keep;
-     * `no-cache` otherwise: a client may keep the response but checks it with its `ETag` before using it.
+     * `no-store` for a `401` and for a response that sets a cookie, such as the token of a new session;
+     * `private, no-cache` for a signed-in request, which a shared cache must not keep; `no-cache` otherwise: a client
+     * may keep the response but checks it with its `ETag` before using it.
      */
     private static function cacheControl(ServerRequestInterface $request, ResponseInterface $response): string
     {
-        if ($response->getStatusCode() === 401) {
+        if ($response->getStatusCode() === 401 || $response->hasHeader('Set-Cookie')) {
             return 'no-store';
         }
 

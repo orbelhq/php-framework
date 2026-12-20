@@ -47,6 +47,7 @@ final class SessionCookieTest extends TestCase
             '__Host-orbel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
             $this->sessions->cookie(null),
         );
+        self::assertSame('no-store', $response->header('Cache-Control'));
         $data = $response->json()['data'] ?? null;
         self::assertIsArray($data);
         self::assertIsString($data['csrf'] ?? null);

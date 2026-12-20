@@ -22,13 +22,29 @@ final readonly class Server
     }
 
     /**
+     * Answers a JSON-RPC message as sent: text that is not JSON is a parse error (-32700).
+     *
+     * @return array<string, mixed>|null null for a notification, which gets no response
+     */
+    public function answer(string $json): ?array
+    {
+        $message = json_decode($json, true);
+
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return self::error(null, -32700, 'Parse error');
+        }
+
+        return $this->respond($message);
+    }
+
+    /**
      * @param mixed $message a decoded JSON-RPC message
      *
      * @return array<string, mixed>|null null for a notification, which gets no response
      */
     public function respond(mixed $message): ?array
     {
-        if (!is_array($message) || !is_string($message['method'] ?? null)) {
+        if (!self::isMessage($message)) {
             return self::error(null, -32600, 'Invalid request');
         }
 
@@ -82,6 +98,16 @@ final readonly class Server
         $arguments = $params['arguments'] ?? [];
 
         return is_string($name) ? $this->tools->call($name, is_array($arguments) ? $arguments : []) : null;
+    }
+
+    /**
+     * A JSON-RPC 2.0 request or notification: `{"jsonrpc": "2.0", "method": "..."}`.
+     *
+     * @phpstan-assert-if-true array{method: string, id?: mixed, params?: mixed, jsonrpc: '2.0'} $message
+     */
+    private static function isMessage(mixed $message): bool
+    {
+        return is_array($message) && ($message['jsonrpc'] ?? null) === '2.0' && is_string($message['method'] ?? null);
     }
 
     /**

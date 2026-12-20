@@ -15,13 +15,17 @@ use Psr\Http\Message\UploadedFileInterface;
 final readonly class Rule
 {
     private const NAMES = [
-        'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'uuid',
-        'min', 'max', 'in', 'unique', 'file', 'image',
+        'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'datetime',
+        'uuid', 'min', 'max', 'in', 'unique', 'file', 'image',
     ];
 
     private const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
+
+    /** A date and time of RFC 3339 with its offset: `2026-12-31T20:00:00Z`, `2026-12-31T20:00:00.5+01:00`. */
+    private const DATETIME = '/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3])(:[0-5]\d){2}(\.\d+)?'
+        . '(Z|[+-]([01]\d|2[0-3]):[0-5]\d)\z/i';
 
     /**
      * @param list<string> $arguments
@@ -132,7 +136,7 @@ final readonly class Rule
             'numeric' => is_int($value) || (is_float($value) && is_finite($value)),
             'boolean' => is_bool($value),
             'array' => is_array($value),
-            'email', 'url', 'date', 'uuid' => is_string($value) && $this->hasFormat($value),
+            'email', 'url', 'date', 'datetime', 'uuid' => is_string($value) && $this->hasFormat($value),
             'file' => self::isFile($value),
             'image' => self::isFile($value) && in_array(self::mimeType($value), self::IMAGES, true),
             'in' => in_array($value, $this->arguments, true),
@@ -150,6 +154,7 @@ final readonly class Rule
             'email' => 'must be a valid email address',
             'url' => 'must be a valid http or https URL',
             'date' => 'must be a date such as 2026-12-31',
+            'datetime' => 'must be a date and time such as 2026-12-31T20:00:00Z',
             'uuid' => 'must be a UUID',
             'file' => 'must be an uploaded file',
             'image' => 'must be a JPEG, PNG, GIF or WebP image',
@@ -164,6 +169,7 @@ final readonly class Rule
             'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
             'url' => preg_match('#^https?://#i', $value) === 1 && filter_var($value, FILTER_VALIDATE_URL) !== false,
             'date' => self::isDate($value),
+            'datetime' => preg_match(self::DATETIME, $value, $match) === 1 && self::isDate($match[1]),
             default => preg_match(self::UUID, $value) === 1,
         };
     }
