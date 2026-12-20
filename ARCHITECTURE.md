@@ -9,14 +9,15 @@ it. Read it before your first change. The rules a change must follow are in [CON
 public/index.php (project)
   └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request, logs it in debug
       └─ Application::handle Foundation: catches every error and renders it as problem details
+          ├─ LocalOnly                Foundation: in debug, `421` to a request of this computer to another `Host`
           ├─ ApiDocs                  Foundation: `GET /docs` and `/openapi.json`, in development only
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
           └─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
-              ├─ McpEndpoint          Foundation: `POST /mcp`, each tool call is a request to its route below
+              ├─ McpEndpoint          Foundation: `POST /mcp` (JSON, same origin), each tool call runs the global middleware again
               └─ RouteDispatcher      Foundation: renders every error below as problem details
                   ├─ Router::match            Routing: finds the route, or throws 404 / 405
                   ├─ Pipeline                 Foundation: route middleware (PSR-15), then `IfMatch` (412)
-                  │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 otherwise)
+                  │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 for any other declared type)
                   │       └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
                   └─ VersionPolicy::decorate  Routing: adds `Deprecation` and `Sunset` headers
           └─ HttpSemantics::finish    Foundation: `Cache-Control`, security headers, `ETag` and `304`, gzip
@@ -44,7 +45,7 @@ another method answers `405` with `Allow`.
 | --- | --- |
 | Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401` |
 | Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url; a matching `If-None-Match` answers `304` without a body |
-| Lost updates (RFC 9110 §13.1.1) | `IfMatch`: a `PUT`, `PATCH` or `DELETE` with `If-Match` runs the `GET` of the same path first and answers `412` unless its `ETag` matches |
+| Lost updates (RFC 9110 §13.1.1) | `IfMatch`: a `PUT`, `PATCH` or `DELETE` with `If-Match` runs the `GET` of the same path first, as a `GET` request would, and answers its `401`, `403` or `422`, or `412` unless its `ETag` matches |
 | Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
 | Versions | `Vary: Accept-Version` on a path without `/vN` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
@@ -58,7 +59,7 @@ others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
+| `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `LocalOnly`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `RequestId`, `RequestLog` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `ResponseSchema`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |
@@ -117,9 +118,11 @@ a middleware stores it as a request attribute named after its class, as `Require
 
 A route declared with `->mcp()` becomes a tool of `/mcp`: its name comes from `Route::toolName()`,
 its input schema from `OpenApi::inputSchema()` (path parameters, rules, and `page` and `per_page` when the
-action reads a `Page`) and its result is the
-response of the route. A call goes through `RouteDispatcher` with the headers of the MCP request, so
-route middleware such as `RequireSession` protect a tool as they protect the route. Cover a change in
+action reads a `Page`) and its result is the response of the route. A call goes through the global middleware and
+`RouteDispatcher` again, with the headers of the MCP request, so global and route middleware such as
+`RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once for `/mcp` and once
+for the route. A route that requires a session is only listed, and only called, for a request that has one. `/mcp`
+takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host` (`403`). Cover a change in
 `tests/Integration/McpTest.php`.
 
 ### An HTTP error

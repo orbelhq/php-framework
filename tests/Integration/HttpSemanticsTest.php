@@ -13,6 +13,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\Refuse;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -35,6 +36,12 @@ final class HttpSemanticsTest extends TestCase
                     return ['text' => $note['text']];
                 })->rules(['text' => 'required|string']);
                 $router->delete('/draft', static fn(): null => null);
+                $router->get('/secret', static fn(): array => ['text' => 'hidden'])->middleware(new Refuse(401));
+                $router->put('/secret', static fn(): array => ['text' => 'changed']);
+                $router->get('/locked', static fn(): array => [])->middleware(new Refuse(403));
+                $router->delete('/locked', static fn(): null => null);
+                $router->get('/search', static fn(): array => [])->rules(['q' => 'required|string']);
+                $router->delete('/search', static fn(): null => null);
                 $router->get('/large', static fn(): array => ['text' => str_repeat('orbel ', 400)]);
                 $router->get('/own', static fn(): ResponseInterface => new Response(
                     200,
@@ -118,6 +125,18 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame(412, $missing->status());
         // The same answer whether the resource changed or does not exist.
         self::assertSame($changed, $missing->json()['detail'] ?? null);
+    }
+
+    public function testIfMatchReadsTheGetRouteAsAGetRequestWould(): void
+    {
+        $secret = $this->client->request('PUT', '/v1/secret', ['text' => 'x'], ['If-Match' => '*']);
+        $search = $this->client->delete('/v1/search', ['If-Match' => '*']);
+
+        // The GET route keeps its content from this client: If-Match answers its 401, never its ETag.
+        self::assertSame([401, 'Bearer'], [$secret->status(), $secret->header('WWW-Authenticate')]);
+        self::assertSame(422, $search->status());
+        self::assertSame(403, $this->client->delete('/v1/locked', ['If-Match' => '*'])->status());
+        self::assertSame(412, $this->client->delete('/v1/search?q=orbel', ['If-Match' => '"other"'])->status());
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Foundation;
 
+use InvalidArgumentException;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
@@ -16,6 +17,7 @@ use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\TraceMiddleware;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
@@ -73,6 +75,27 @@ final class ApplicationServicesTest extends TestCase
         self::assertInstanceOf(Sessions::class, $sessions);
         self::assertTrue($sessions->cookies);
         $this->assertSessionLasts(60, $sessions);
+    }
+
+    #[TestWith(['0'])]
+    #[TestWith(['-5'])]
+    public function testASessionLifetimeBelowOneSecondStopsTheApplication(string $lifetime): void
+    {
+        file_put_contents($this->project . '/.env', "SESSION_LIFETIME={$lifetime}\n");
+
+        $this->expectExceptionObject(
+            new InvalidArgumentException(sprintf('SESSION_LIFETIME must be 1 second or more, not %d.', $lifetime)),
+        );
+
+        Application::create($this->project);
+    }
+
+    public function testASessionLifetimeOfOneSecondIsAccepted(): void
+    {
+        file_put_contents($this->project . '/.env', "SESSION_LIFETIME=1\n");
+        $sessions = Application::create($this->project)->container()->get(Sessions::class);
+        self::assertInstanceOf(Sessions::class, $sessions);
+        $this->assertSessionLasts(1, $sessions);
     }
 
     public function testTrustedProxiesAreReadFromTheEnvironment(): void

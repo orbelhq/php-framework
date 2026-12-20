@@ -24,20 +24,28 @@ final readonly class RequireSession implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $bearer = self::bearer($request);
-        $token = $bearer ?? $this->cookie($request);
-        $session = $token === null ? null : $this->sessions->find($token);
+        $session = $this->find($request);
 
         if ($session === null) {
-            throw self::unauthorized($token === null);
+            throw self::unauthorized(self::bearer($request) === null && $this->cookie($request) === null);
         }
 
-        if ($bearer === null && !in_array($request->getMethod(), self::SAFE_METHODS, true)
+        if (self::bearer($request) === null && !in_array($request->getMethod(), self::SAFE_METHODS, true)
             && !hash_equals($session->csrf(), $request->getHeaderLine('X-CSRF-Token'))) {
             throw new HttpException(403, 'The X-CSRF-Token header is missing or does not match the session.');
         }
 
         return $handler->handle($request->withAttribute(Session::class, $session));
+    }
+
+    /**
+     * The valid session of the request, from its bearer token or, with `SESSION_COOKIE=true`, its cookie.
+     */
+    public function find(ServerRequestInterface $request): ?Session
+    {
+        $token = self::bearer($request) ?? $this->cookie($request);
+
+        return $token === null ? null : $this->sessions->find($token);
     }
 
     /**
