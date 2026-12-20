@@ -25,6 +25,23 @@ use Throwable;
  */
 final class ResponseSchema
 {
+    /** The problem details that every error answers (RFC 9457); `errors` comes with a 422. */
+    public const PROBLEM = [
+        'type' => 'object',
+        'required' => ['type', 'title', 'status'],
+        'properties' => [
+            'type' => ['type' => 'string', 'examples' => ['about:blank']],
+            'title' => ['type' => 'string', 'examples' => ['Unprocessable Content']],
+            'status' => ['type' => 'integer', 'examples' => [422]],
+            'detail' => ['type' => 'string', 'examples' => ['The request is invalid.']],
+            'errors' => [
+                'type' => 'object',
+                'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'examples' => [['email' => ['The email field is required.']]],
+            ],
+        ],
+    ];
+
     /**
      * @param Closure|array{class-string, string} $handler
      *
@@ -50,6 +67,25 @@ final class ResponseSchema
         $item = self::resource($name);
 
         return $item === null ? null : self::envelope($item, false);
+    }
+
+    /**
+     * The schema of the rows that `Router::resource()` answers: their `id` and the fields of their rules.
+     *
+     * @param array<string, string> $rules
+     *
+     * @return array<string, mixed>
+     */
+    public static function rows(array $rules, bool $paginated): array
+    {
+        $fields = OpenApi::body($rules);
+        $row = [
+            'type' => 'object',
+            'required' => ['id', ...(array) ($fields['required'] ?? [])],
+            'properties' => ['id' => ['type' => 'integer']] + (array) $fields['properties'],
+        ];
+
+        return self::envelope($paginated ? ['type' => 'array', 'items' => $row] : $row, $paginated);
     }
 
     /**

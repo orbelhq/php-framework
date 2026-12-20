@@ -36,23 +36,6 @@ final readonly class OpenApi
 
     private const PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
-    /** The problem details that every error answers (RFC 9457); `errors` comes with a 422. */
-    private const PROBLEM_SCHEMA = [
-        'type' => 'object',
-        'required' => ['type', 'title', 'status'],
-        'properties' => [
-            'type' => ['type' => 'string', 'examples' => ['about:blank']],
-            'title' => ['type' => 'string', 'examples' => ['Unprocessable Content']],
-            'status' => ['type' => 'integer', 'examples' => [422]],
-            'detail' => ['type' => 'string', 'examples' => ['The request is invalid.']],
-            'errors' => [
-                'type' => 'object',
-                'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
-                'examples' => [['email' => ['The email field is required.']]],
-            ],
-        ],
-    ];
-
     public function __construct(
         private string $title,
         private string $version,
@@ -78,7 +61,7 @@ final readonly class OpenApi
             'info' => ['title' => $this->title, 'version' => $this->version],
             'paths' => $paths === [] ? new stdClass() : $paths,
             'components' => [
-                'schemas' => ['Problem' => self::PROBLEM_SCHEMA],
+                'schemas' => ['Problem' => ResponseSchema::PROBLEM],
                 'responses' => ['Problem' => [
                     'description' => 'An error, as problem details (RFC 9457)',
                     'content' => ['application/problem+json' => [
@@ -161,7 +144,7 @@ final readonly class OpenApi
      *
      * @return array<string, mixed>
      */
-    private static function body(array $rules): array
+    public static function body(array $rules): array
     {
         $properties = [];
         $required = [];
@@ -276,7 +259,7 @@ final readonly class OpenApi
             'DELETE' => ['204' => ['description' => 'No content']],
             default => ['200' => ['description' => 'Success, in the data envelope']],
         };
-        $schema = ResponseSchema::of($route->handler);
+        $schema = $route->getResponseSchema() ?? ResponseSchema::of($route->handler);
         $status = (string) array_key_first($responses);
 
         if ($schema !== null && $status !== '204') {
