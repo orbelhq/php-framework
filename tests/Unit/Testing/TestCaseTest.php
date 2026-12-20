@@ -60,6 +60,34 @@ final class TestCaseTest extends TestCase
         $this->get('/v1/notes')->assertJsonPath('data.missing', 1);
     }
 
+    public function testTheStorageIsATemporaryFolderRemovedAfterTheTest(): void
+    {
+        $before = $this->storages();
+        self::assertSame($this->app(), $this->app());
+        $this->client()->post('/v1/notes', ['title' => 'Buy milk'])->assertCreated();
+        $created = array_values(array_diff($this->storages(), $before));
+
+        self::assertCount(1, $created);
+        self::assertMatchesRegularExpression('#/orbel-test-[0-9a-f]{12}$#', $created[0]);
+        self::assertFileExists($created[0] . '/data/notes.json');
+        self::assertDirectoryDoesNotExist(self::$project . '/storage');
+
+        $this->tearDown();
+
+        self::assertDirectoryDoesNotExist($created[0]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function storages(): array
+    {
+        $folders = glob(sys_get_temp_dir() . '/orbel-test-*');
+        self::assertIsArray($folders);
+
+        return $folders;
+    }
+
     protected function basePath(): string
     {
         return self::$project;
