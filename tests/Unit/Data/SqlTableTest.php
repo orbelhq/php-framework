@@ -7,8 +7,10 @@ namespace Orbel\Tests\Unit\Data;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
+use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use PDO;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 
 final class SqlTableTest extends TestCase
@@ -80,5 +82,37 @@ final class SqlTableTest extends TestCase
             $this->table->findMany([3, 1, 9]),
         );
         self::assertSame([], $this->table->findMany([]));
+    }
+
+    public function testAnInsertRefusedByAConstraintIsAConflict(): void
+    {
+        $labels = $this->uniqueLabels();
+        $labels->insert(['name' => 'php']);
+
+        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $labels->insert(['name' => 'php']);
+    }
+
+    public function testAnUpdateRefusedByAConstraintIsAConflict(): void
+    {
+        $labels = $this->uniqueLabels();
+        $labels->insert(['name' => 'php']);
+        $labels->insert(['name' => 'go']);
+
+        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $labels->update(2, ['name' => 'php']);
+    }
+
+    public function testAnotherDatabaseErrorIsNotAConflict(): void
+    {
+        $this->expectException(PDOException::class);
+        $this->table->insert(['color' => 'red']);
+    }
+
+    private function uniqueLabels(): SqlTable
+    {
+        $this->db->execute('CREATE TABLE labels (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)');
+
+        return new SqlTable($this->db, 'labels');
     }
 }

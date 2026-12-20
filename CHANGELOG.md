@@ -69,6 +69,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- `orbel migrate` works on PostgreSQL: recording a migration no longer asks `lastval()`, which failed on the
+  `migrations` table and silently undid the whole migration. `Database::insert()` reads the new id with
+  `RETURNING` on PostgreSQL, and returns `0` for a table without an `id` column.
+- `orbel migrate` works on MySQL: MySQL commits by itself on `CREATE`, `ALTER` and `DROP`, and `Database::transaction()`
+  no longer fails with "There is no active transaction". Such a statement cannot be taken back on MySQL: a failing
+  migration can leave its first statements applied.
+- `false` is written as `0` (and `true` as `1`): PostgreSQL refused the empty string PDO sent for a boolean column,
+  so `orbel db:seed` and every write of a boolean failed there.
+- A write that a constraint of the SQL table refuses (`UNIQUE`, foreign key, `NOT NULL`) answers `409` instead of
+  `500` with the SQL error, such as two requests that create the same email at the same time.
 - A `PUT`, `PATCH` or `DELETE` with an `If-None-Match` that matches the current resource, such as `*` on a resource
   that exists, answers `412` (RFC 9110 §13.1.2) instead of changing it.
 - A response that sets a cookie, such as the one that starts a session, is `Cache-Control: no-store`.
