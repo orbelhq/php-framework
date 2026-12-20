@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+final class BlogPostsTest extends TestCase
+{
+    public function testTheListOfBlogPostsIsServed(): void
+    {
+        $this->get('/v1/blog-posts')->assertOk();
+    }
+}

@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console;
+
+use Orbel\Console\Arguments;
+use Orbel\Console\Command;
+use Orbel\Console\Output;
+
+final readonly class SendReportCommand implements Command
+{
+    public function __construct(private string $basePath) {}
+
+    public function name(): string
+    {
+        return 'send-report';
+    }
+
+    public function description(): string
+    {
+        return 'Describe what send-report does';
+    }
+
+    public function run(Arguments $arguments, Output $output): int
+    {
+        $arguments->json() ? $output->json(['done' => true]) : $output->line('Done in ' . $this->basePath);
+
+        return 0;
+    }
+}

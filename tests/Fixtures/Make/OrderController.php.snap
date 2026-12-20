@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Orders;
+
+/**
+ * The endpoints of orders. Each method returns a OrderResource, the JSON contract of the API.
+ */
+final readonly class OrderController
+{
+    public function __construct() {}
+}

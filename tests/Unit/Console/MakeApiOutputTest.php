@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use InvalidArgumentException;
+use Orbel\Console\Arguments;
+use Orbel\Console\Commands\MakeApiCommand;
+use Orbel\Console\Output;
+use Orbel\Http\Json;
+use PHPUnit\Framework\TestCase;
+
+final class MakeApiOutputTest extends TestCase
+{
+    private string $project;
+
+    protected function setUp(): void
+    {
+        $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
+        mkdir($this->project . '/routes', 0o777, true);
+        mkdir($this->project . '/src/Users', 0o777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->project));
+    }
+
+    public function testItWritesEachVersionedResourceAndSaysWhatItSkipped(): void
+    {
+        file_put_contents($this->project . '/api.json', Json::encode(['paths' => [
+            '/v1/users' => self::post(['name' => ['type' => 'string']]),
+            '/v1/products' => self::post(['name' => ['type' => 'string']], ['name']),
+            '/v2/order_items' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
+            '/v2/ping' => ['get' => []],
+            '/health' => self::post(['ok' => ['type' => 'boolean']]),
+        ]]));
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            "<?php\n\ndeclare(strict_types=1);\n\n"
+            . "use App\\Products\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
+            . "\$router->get('/ping', static fn(): array => []);\n\n\n",
+        );
+
+        self::assertSame(
+            [0, "Created: Product, OrderItem (already there: User)\n"],
+            $this->make(['api.json']),
+        );
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
+        self::assertFileExists($this->project . '/src/OrderItems/OrderItemController.php');
+        self::assertStringStartsWith(
+            "<?php\n\ndeclare(strict_types=1);\n\n"
+            . "use App\\OrderItems\\OrderItemController;\nuse Orbel\\Routing\\Router;\n\n"
+            . "/** @var Router \$router */\n\n\$router->get(",
+            (string) file_get_contents($this->project . '/routes/v2.php'),
+        );
+        self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
+    }
+
+    public function testADocumentWithoutNewResourceCreatesNothing(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => []]));
+
+        self::assertSame([0, "Created: nothing\n"], $this->make([]));
+    }
+
+    public function testNoCaseOfIdCanBeAField(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/notes' => self::post(['ID' => ['type' => 'integer']]),
+        ]]));
+
+        $this->expectExceptionObject(new InvalidArgumentException(
+            'The field "ID" of POST /v1/notes is not a valid field name ([a-z_][a-z0-9_]*, not id): '
+            . 'nothing was written.',
+        ));
+
+        $this->make([]);
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     * @param list<string> $required
+     *
+     * @return array<string, mixed>
+     */
+    private static function post(array $properties, array $required = []): array
+    {
+        $schema = ['type' => 'object', 'properties' => $properties];
+        $schema += $required === [] ? [] : ['required' => $required];
+
+        return ['post' => ['requestBody' => ['content' => ['application/json' => ['schema' => $schema]]]]];
+    }
+
+    /**
+     * @param list<string> $argv
+     *
+     * @return array{int, string}
+     */
+    private function make(array $argv): array
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+        $exitCode = (new MakeApiCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+
+        return [$exitCode, (string) stream_get_contents($stream, offset: 0)];
+    }
+}
