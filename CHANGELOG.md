@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
 ### Fixed
 
 - A `JsonTable` no longer gives the id of a deleted row to the next row, like an auto-increment key in SQL: a client
@@ -311,7 +313,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/orbelhq/php-framework/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/orbelhq/php-framework/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/orbelhq/php-framework/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/orbelhq/php-framework/compare/v0.6.0...v0.7.0
