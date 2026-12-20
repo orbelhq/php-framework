@@ -73,10 +73,6 @@ final class Application implements RequestHandlerInterface
         $app = new self($container, new Router(), $versions, $debug);
         $app->loadRoutes($basePath . '/routes');
 
-        if ($debug && PHP_SAPI !== 'cli') {
-            $app->log(new RequestLog($container->make(LoggerInterface::class)));
-        }
-
         return $app;
     }
 
@@ -131,6 +127,14 @@ final class Application implements RequestHandlerInterface
     public function log(RequestLog $log): void
     {
         $this->log = $log;
+    }
+
+    /**
+     * True outside production with `APP_DEBUG`: errors show their detail, `/docs` is served and requests are logged.
+     */
+    public function debug(): bool
+    {
+        return $this->debug;
     }
 
     public function container(): Container

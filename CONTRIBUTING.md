@@ -52,8 +52,10 @@ php bin/orbel check   # style, static analysis and tests: must pass
 - A module only depends on `Http`, `Container` and PSR interfaces.
 - Functions under 30 lines, files under 300 lines, 4 parameters at most, a cyclomatic complexity of 10 at most,
   3 levels of nesting at most: PHPStan checks them in `src/`.
-- Line coverage stays at 90 % at least, and `src/` has no duplicated block: the `Coverage` and `Duplication` jobs
-  of the CI check them.
+- Line coverage stays at 100 %, without excluding code, and `src/` has no duplicated block: the `Coverage` and
+  `Duplication` jobs of the CI check them. What only the server or the system does (`header()`, the FrankenPHP
+  worker, a zlib failure, a random draw) is replaced, in a test that runs in its own process, by a function of the
+  same name in the namespace of the code: see `tests/Fixtures/Overrides`.
 - Every behaviour change comes with a test.
 - A change to a module or an extension point updates [ARCHITECTURE.md](ARCHITECTURE.md).
 

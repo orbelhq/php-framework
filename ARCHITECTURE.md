@@ -7,7 +7,7 @@ it. Read it before your first change. The rules a change must follow are in [CON
 
 ```text
 public/index.php (project)
-  └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request
+  └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request, logs it in debug
       └─ Application::handle Foundation: catches every error and renders it as problem details
           ├─ ApiDocs                  Foundation: `GET /docs` and `/openapi.json`, in development only
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path

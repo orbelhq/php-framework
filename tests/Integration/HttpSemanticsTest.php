@@ -13,6 +13,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
@@ -121,6 +122,18 @@ final class HttpSemanticsTest extends TestCase
     private function put(array $headers = []): TestResponse
     {
         return $this->client->request('PUT', '/v1/note', ['text' => 'second'], $headers);
+    }
+
+    #[RunInSeparateProcess]
+    public function testABodyThatZlibCannotCompressIsSentAsIs(): void
+    {
+        require dirname(__DIR__) . '/Fixtures/Overrides/zlib.php';
+
+        $response = $this->client->get('/v1/large', ['Accept-Encoding' => 'gzip']);
+
+        self::assertSame(200, $response->status());
+        self::assertSame('', $response->header('Content-Encoding'));
+        self::assertSame(['data' => ['text' => str_repeat('orbel ', 400)]], $response->json());
     }
 
     private function gzip(string $acceptEncoding, string $ifNoneMatch = ''): TestResponse

@@ -25,7 +25,8 @@ update it when a module or an extension point changes.
 - PHPStan level max with strict rules; never add a baseline or `@phpstan-ignore`.
 - Functions ≤ 30 lines, files ≤ 300 lines, ≤ 4 parameters, cyclomatic complexity ≤ 10, nesting ≤ 3, lines ≤ 120
   characters. The rules of `tests/PHPStan` check them in `src/`.
-- Line coverage stays at 90 % at least (`Coverage` job) and `src/` has no duplicated block (`Duplication` job).
+- Line coverage stays at 100 % (`Coverage` job): every line of `src/` runs in a test that checks its behaviour, with
+  no exclusion. `src/` has no duplicated block (`Duplication` job).
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
 - Code, comments and messages in English. Commits follow Conventional Commits.
 - A pull request holds exactly one commit: squash before pushing for review (the `Single commit` check enforces it).
