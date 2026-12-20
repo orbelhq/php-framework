@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Closure;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
+use PDOException;
 
 /**
  * A table of the SQL database, with an integer `id` primary key. Its migration creates it.
  */
 final readonly class SqlTable implements Table
 {
+    public const CONFLICT = 'The data conflicts with a stored row, such as a value that must be unique.';
+
     private string $name;
 
     /**
@@ -70,7 +75,7 @@ final readonly class SqlTable implements Table
     {
         unset($values['id']);
 
-        $id = $this->db->insert($this->name, self::columns($values));
+        $id = self::guard(fn(): int => $this->db->insert($this->name, self::columns($values)));
 
         return $this->db->find($this->name, $id) ?? ['id' => null, ...$values];
     }
@@ -80,7 +85,7 @@ final readonly class SqlTable implements Table
         unset($values['id']);
 
         if ($values !== [] && $this->find($id) !== null) {
-            $this->db->update($this->name, $id, self::columns($values));
+            self::guard(fn(): int => $this->db->update($this->name, $id, self::columns($values)));
         }
 
         return $this->find($id);
@@ -89,6 +94,25 @@ final readonly class SqlTable implements Table
     public function delete(int $id): bool
     {
         return $this->db->delete($this->name, $id);
+    }
+
+    /**
+     * A write refused by a constraint of the table (UNIQUE, foreign key, NOT NULL: SQLSTATE class 23) is a 409, such as
+     * two requests that create the same email at the same time, after both passed the `unique` rule.
+     *
+     * @param Closure(): int $write
+     */
+    private static function guard(Closure $write): int
+    {
+        try {
+            return $write();
+        } catch (PDOException $error) {
+            if (!str_starts_with((string) $error->getCode(), '23')) {
+                throw $error;
+            }
+
+            throw new HttpException(409, self::CONFLICT, previous: $error);
+        }
     }
 
     /**

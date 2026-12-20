@@ -118,7 +118,7 @@ final readonly class Database
     }
 
     /**
-     * Inserts a row and returns its id.
+     * Inserts a row and returns its id, 0 for a table without an `id` column (such as `migrations`).
      *
      * @param array<string, mixed> $values column => value
      */
@@ -128,9 +128,17 @@ final readonly class Database
         $placeholders = implode(', ', array_fill(0, count($values), '?'));
         $table = self::identifier($table);
         $sql = sprintf('INSERT INTO %s (%s) VALUES (%s)', $table, implode(', ', $columns), $placeholders);
-        $this->run($sql, array_values($values));
 
-        return (int) $this->pdo->lastInsertId();
+        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'pgsql') {
+            $this->run($sql, array_values($values));
+
+            return (int) $this->pdo->lastInsertId();
+        }
+
+        // PostgreSQL: lastval() fails, and aborts the transaction, on a table without a sequence (`migrations`).
+        $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch();
+
+        return is_array($row) && is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0;
     }
 
     /**
@@ -187,11 +195,17 @@ final readonly class Database
 
         try {
             $result = $callback($this);
-            $this->pdo->commit();
+
+            // MySQL commits by itself on CREATE, ALTER and DROP: there is then no transaction left to commit.
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
 
             return $result;
         } catch (Throwable $error) {
-            $this->pdo->rollBack();
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
 
             throw $error;
         }
@@ -211,7 +225,11 @@ final readonly class Database
     private function run(string $sql, array $params): PDOStatement
     {
         $statement = $this->pdo->prepare($sql);
-        $statement->execute($params);
+        // PDO sends false as an empty string, which PostgreSQL refuses in a boolean column: send 1 and 0.
+        $statement->execute(array_map(
+            static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
+            $params,
+        ));
 
         return $statement;
     }

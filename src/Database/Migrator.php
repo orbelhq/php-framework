@@ -6,7 +6,8 @@ namespace Orbel\Database;
 
 /**
  * Applies the SQL files of `database/migrations/` in name order (`0001_create_products.sql`),
- * each in a transaction, and records the applied ones in the `migrations` table.
+ * each in a transaction, and records the applied ones in the `migrations` table. MySQL commits by itself on `CREATE`,
+ * `ALTER` and `DROP`: there, a file that fails can leave its first statements applied.
  */
 final readonly class Migrator
 {
