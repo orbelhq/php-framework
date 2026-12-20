@@ -11,7 +11,8 @@ use Orbel\Http\Paginated;
 /**
  * A table stored in a JSON file, keyed by an integer id: enough to prototype without a database.
  *
- * Every row comes back with its `id`. {@see Repository} turns rows into models.
+ * Every row comes back with its `id`. {@see Repository} turns rows into models. A deleted row stays in the file as
+ * `null`, so that its id is never given to a new row, as with an auto-increment key in SQL.
  */
 final readonly class JsonTable implements Table
 {
@@ -38,10 +39,12 @@ final readonly class JsonTable implements Table
      */
     public function findMany(array $ids): array
     {
-        $rows = array_intersect_key($this->read(), array_flip($ids));
+        $rows = [];
 
-        foreach ($rows as $id => $row) {
-            $rows[$id] = ['id' => $id, ...$row];
+        foreach (array_intersect_key($this->read(), array_flip($ids)) as $id => $row) {
+            if ($row !== null) {
+                $rows[$id] = ['id' => $id, ...$row];
+            }
         }
 
         return $rows;
@@ -63,6 +66,10 @@ final readonly class JsonTable implements Table
         $rows = [];
 
         foreach ($this->read() as $id => $row) {
+            if ($row === null) {
+                continue;
+            }
+
             $row = ['id' => $id, ...$row];
 
             if (self::matches($row, $query)) {
@@ -132,14 +139,16 @@ final readonly class JsonTable implements Table
             return false;
         }
 
-        unset($rows[$id]);
+        $rows[$id] = null;
         $this->write($rows);
 
         return true;
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * The rows of the file, by id; a deleted row is null.
+     *
+     * @return array<int, array<string, mixed>|null>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -153,8 +162,8 @@ final readonly class JsonTable implements Table
         $rows = [];
 
         foreach (is_array($decoded) ? $decoded : [] as $id => $row) {
-            if (is_array($row)) {
-                $rows[(int) $id] = self::fields($row);
+            if (is_array($row) || $row === null) {
+                $rows[(int) $id] = $row === null ? null : self::fields($row);
             }
         }
 
@@ -193,7 +202,7 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * @param array<int, array<string, mixed>> $rows
+     * @param array<int, array<string, mixed>|null> $rows
      *
      * @throws JsonException
      */
