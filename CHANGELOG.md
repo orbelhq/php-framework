@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-20
+
 ### Fixed
 
 - `Throttle` counts the requests under a lock shared by every worker of the machine: concurrent requests of one
@@ -320,7 +322,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/orbelhq/php-framework/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/orbelhq/php-framework/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/orbelhq/php-framework/compare/v0.7.1...v1.0.0
 [0.7.1]: https://github.com/orbelhq/php-framework/compare/v0.7.0...v0.7.1
