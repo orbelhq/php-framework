@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\SolarPanels;
+
+use Orbel\Data\Repository;
+
+/**
+ * Stores solarpanels in storage/data/solarpanels.json, or in the SQL table solarpanels with STORAGE_DRIVER=database.
+ *
+ * @extends Repository<SolarPanel>
+ */
+final class SolarPanelRepository extends Repository
+{
+    protected string $model = SolarPanel::class;
+}
