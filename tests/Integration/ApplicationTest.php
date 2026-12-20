@@ -124,6 +124,26 @@ final class ApplicationTest extends TestCase
         self::assertSame(415, $raw->status());
     }
 
+    public function testOnlyAJsonMediaTypeIsReadAsJson(): void
+    {
+        $send = fn(string $type): int => $this->client
+            ->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => $type])->status();
+
+        // A web page of another site can send text/plain without a CORS preflight.
+        self::assertSame(415, $send('text/plain; json'));
+        self::assertSame(415, $send('text/json'));
+        self::assertSame(201, $send('application/json; charset=utf-8'));
+        self::assertSame(201, $send('application/vnd.api+json'));
+    }
+
+    public function testABodyAboveOneMegabyteIsRefused(): void
+    {
+        $response = $this->client->post('/v1/users', ['name' => str_repeat('a', 1_048_577)]);
+
+        self::assertSame(413, $response->status());
+        self::assertSame('Content Too Large', $response->json()['title']);
+    }
+
     public function testItResolvesTheVersionFromTheAcceptVersionHeader(): void
     {
         self::assertSame(200, $this->client->get('/users/2', ['Accept-Version' => '1'])->status());
@@ -180,5 +200,12 @@ final class ApplicationTest extends TestCase
     public function testItRejectsAPageSizeAboveTheMaximum(): void
     {
         self::assertSame(400, $this->client->get('/v1/users?per_page=101')->status());
+    }
+
+    public function testItRejectsAPageWhoseOffsetOverflows(): void
+    {
+        self::assertSame(400, $this->client->get('/v1/users?page=9223372036854775807')->status());
+        self::assertSame(400, $this->client->get('/v1/users?page=99999999999999999999')->status());
+        self::assertSame(200, $this->client->get('/v1/users?page=92233720368547758&per_page=100')->status());
     }
 }

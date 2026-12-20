@@ -19,7 +19,7 @@ final readonly class Page
 
     public function __construct(public int $number = 1, public int $size = self::DEFAULT_SIZE)
     {
-        if ($number < 1 || $size < 1 || $size > self::MAX_SIZE) {
+        if ($size < 1 || $size > self::MAX_SIZE || $number < 1 || $number > intdiv(PHP_INT_MAX, $size)) {
             throw new HttpException(400, sprintf('Use page >= 1 and per_page between 1 and %d.', self::MAX_SIZE));
         }
     }

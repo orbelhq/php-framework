@@ -44,6 +44,29 @@ final class JsonTableTest extends TestCase
     }
 
     #[Test]
+    public function concurrentWritersNeverLoseARow(): void
+    {
+        $code = <<<'PHP'
+            require $argv[1] . '/vendor/autoload.php';
+            $table = new Orbel\Data\JsonTable($argv[2]);
+            for ($i = 0; $i < 25; ++$i) {
+                $table->insert(['name' => 'row']);
+                $table->paginate(new Orbel\Http\Page());
+            }
+            PHP;
+        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->file];
+        $workers = array_map(static fn(): mixed => proc_open($command, [], $pipes), range(1, 4));
+
+        foreach ($workers as $worker) {
+            self::assertIsResource($worker);
+            self::assertSame(0, proc_close($worker));
+        }
+
+        self::assertSame(100, (new JsonTable($this->file))->paginate(new Page())->total);
+        self::assertSame(['id' => 101, 'name' => 'last'], (new JsonTable($this->file))->insert(['name' => 'last']));
+    }
+
+    #[Test]
     public function itStartsEmptyWithoutAFile(): void
     {
         $table = new JsonTable($this->file);

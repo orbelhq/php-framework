@@ -36,6 +36,14 @@ final class ValidatorTest extends TestCase
         );
     }
 
+    public function testAnOptionalStringMayBeEmptied(): void
+    {
+        $validator = new Validator();
+
+        self::assertSame(['bio' => ''], $validator->validate(['bio' => ''], ['bio' => 'string|max:80'])->all());
+        self::assertSame(['bio' => null], $validator->validate(['bio' => null], ['bio' => 'nullable|email'])->all());
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string, string}>
      */
@@ -66,6 +74,14 @@ final class ValidatorTest extends TestCase
         yield 'min number' => [['name' => 2], 'min:5', 'The name field must be at least 5.'];
 
         yield 'max array' => [['name' => [1, 2]], 'max:1', 'The name field must be at most 1 items.'];
+
+        yield 'null without nullable' => [['name' => null], 'string|max:80', 'The name field must not be null.'];
+
+        yield 'empty email' => [['name' => ''], 'email', 'The name field must be a valid email address.'];
+
+        yield 'empty choice' => [['name' => ''], 'in:a,b', 'The name field must be one of: a, b.'];
+
+        yield 'infinite number' => [['name' => INF], 'numeric', 'The name field must be a number.'];
     }
 
     /**
