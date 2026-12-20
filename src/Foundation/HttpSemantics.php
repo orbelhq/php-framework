@@ -74,7 +74,9 @@ final class HttpSemantics
             return 'no-store';
         }
 
-        $signedIn = $request->hasHeader('Authorization') || isset($request->getCookieParams()[Sessions::COOKIE]);
+        $cookies = $request->getCookieParams();
+        $signedIn = $request->hasHeader('Authorization')
+            || isset($cookies[Sessions::COOKIE]) || isset($cookies[Sessions::LEGACY_COOKIE]);
 
         return $signedIn ? 'private, no-cache' : 'no-cache';
     }

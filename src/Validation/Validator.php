@@ -65,13 +65,18 @@ final readonly class Validator
         }
 
         $messages = [];
+        $unique = [];
 
         foreach ($rules as $rule) {
-            $message = $rule->name === 'unique' ? $this->checkUnique($rule, $field, $value, $id) : $rule->check($value);
+            $message = $rule->name === 'unique' ? null : $rule->check($value);
+            $unique = $rule->name === 'unique' ? [...$unique, $rule] : $unique;
+            $messages = $message === null ? $messages : [...$messages, sprintf('The %s field %s.', $field, $message)];
+        }
 
-            if ($message !== null) {
-                $messages[] = sprintf('The %s field %s.', $field, $message);
-            }
+        // The storage is only asked about a value that passed every other rule of its field.
+        foreach ($messages === [] ? $unique : [] as $rule) {
+            $message = $this->checkUnique($rule, $field, $value, $id);
+            $messages = $message === null ? $messages : [...$messages, sprintf('The %s field %s.', $field, $message)];
         }
 
         return $messages;
@@ -104,6 +109,10 @@ final readonly class Validator
 
     private function checkUnique(Rule $rule, string $field, mixed $value, ?int $id): ?string
     {
+        if (!is_scalar($value)) {
+            return 'must be a string or a number';
+        }
+
         if ($this->tables === null) {
             return null;
         }

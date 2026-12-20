@@ -108,12 +108,16 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame(200, $first->status());
         self::assertSame(412, $stale->status());
         self::assertSame('Precondition Failed', $stale->json()['title'] ?? null);
-        $changed = 'The resource changed since its ETag was read: read it again, then send its new ETag in If-Match.';
+        $changed = 'If-Match does not match the current resource: read it again, then send its new ETag in If-Match.';
         self::assertSame($changed, $stale->json()['detail'] ?? null);
         self::assertSame(['data' => ['text' => 'second']], $this->client->get('/v1/note')->json());
         self::assertSame(200, $this->put(['If-Match' => '*'])->status());
         self::assertSame(200, $this->put()->status());
-        self::assertSame(412, $this->client->delete('/v1/draft', ['If-Match' => '*'])->status());
+        $missing = $this->client->delete('/v1/draft', ['If-Match' => '*']);
+
+        self::assertSame(412, $missing->status());
+        // The same answer whether the resource changed or does not exist.
+        self::assertSame($changed, $missing->json()['detail'] ?? null);
     }
 
     /**

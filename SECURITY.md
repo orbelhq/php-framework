@@ -24,12 +24,18 @@ Orbel is built to prototype and design APIs; these defaults keep a prototype saf
   request body.
 - A JSON body is limited to 1 MB, a list to 100 items per page, and `null` is refused unless the field is
   `nullable`.
-- Session tokens are 256 random bits; only their SHA-256 hash is stored. Cookie sessions are `HttpOnly`,
-  `Secure`, `SameSite=Lax`, and unsafe requests need the CSRF token of the session.
+- Session tokens are 256 random bits; only their SHA-256 hash is stored. The cookie `__Host-orbel_session` is
+  `HttpOnly`, `Secure`, `SameSite=Lax`, and unsafe requests need the CSRF token of the session. Call
+  `Sessions::rotate()` when a user signs in again or gets new privileges.
 - Errors never show their message or trace unless `APP_DEBUG=true`, and never when `APP_ENV=production`.
-- `Throttle` counts by `REMOTE_ADDR`, which a client cannot forge.
+- `Throttle` counts by `REMOTE_ADDR`, which a client cannot forge, or by the address `TrustedProxies` gives behind
+  a proxy you trust. An IPv6 client counts by its /64.
+- An upload keeps only an extension of a known document, image, media or archive type; never a script or a page.
+- `orbel make:api` writes nothing from an `openapi.json` whose names, enum values or bounds are not plain values.
 - `/mcp` runs each tool through the route, its middleware and its validation, like any HTTP request.
-- The files of `storage/` (JSON rows, cache, sessions) are trusted: keep that folder out of reach of other
-  users of the machine.
+- The files of `storage/` (JSON rows, cache, sessions, uploads) are created readable by their owner only
+  (`0700` folders, `0600` files), and are trusted: the cache unserializes any value, as PSR-16 stores objects.
+  Keep that folder out of reach of other users of the machine.
+- TLS to a database on another machine is off until `DB_SSL_MODE` or `DB_SSL_CA` is set in `.env`.
 
 The CI runs PHPStan at max level, `composer audit` and the taint analysis of Psalm on every change.

@@ -40,7 +40,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
             return ProblemDetails::response(415, 'Send MCP messages as application/json.');
         }
 
-        $server = new Server(Application::VERSION, new RouteTools($routes, $this->next, $request));
+        $server = new Server(Application::VERSION, new RouteTools($routes, $this->next, $request, $this->router));
         $response = $server->respond(json_decode(Json::body($request), true));
 
         if ($response === null) {

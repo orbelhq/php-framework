@@ -123,9 +123,11 @@ final readonly class MakeResourceCommand implements Command
      * @return list<string> the files created, relative to the project
      *
      * @throws RuntimeException when one of the files already exists
+     * @throws InvalidArgumentException when a field name is not a plain identifier, or is `id`, which every model has
      */
     public function write(string $name, array $rules): array
     {
+        self::assertFields(array_keys($rules));
         $directory = sprintf('src/%ss', $name);
         $values = self::values($name, $rules);
         $created = [];
@@ -151,6 +153,18 @@ final readonly class MakeResourceCommand implements Command
         }
 
         return array_map(fn(string $path): string => substr($path, strlen($this->basePath) + 1), array_keys($created));
+    }
+
+    /**
+     * @param list<array-key> $fields
+     */
+    private static function assertFields(array $fields): void
+    {
+        foreach ($fields as $field) {
+            if (preg_match('/^[a-z_][a-z0-9_]*\z/i', (string) $field) !== 1 || strtolower((string) $field) === 'id') {
+                throw new InvalidArgumentException(sprintf('"%s" cannot be a field of a model.', $field));
+            }
+        }
     }
 
     /**

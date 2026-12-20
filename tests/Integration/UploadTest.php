@@ -77,13 +77,13 @@ final class UploadTest extends TestCase
     #[TestWith(['page.xht'])]
     #[TestWith(['feed.xml'])]
     #[TestWith(['.htaccess'])]
-    public function testAnUploadNeverKeepsARunnableExtension(string $name): void
+    public function testAnImageTakesTheExtensionOfItsContentNeverARunnableOne(string $name): void
     {
         $response = $this->upload((string) base64_decode(self::PNG, true), $name);
         $path = self::at($response->json(), 'data.path');
 
         self::assertSame(201, $response->status());
-        self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}$#', is_string($path) ? $path : '');
+        self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', is_string($path) ? $path : '');
     }
 
     public function testAFileThatIsNotAnImageIsRefused(): void

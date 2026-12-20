@@ -11,7 +11,17 @@ use Psr\SimpleCache\CacheInterface;
  */
 final readonly class Sessions
 {
-    public const COOKIE = 'orbel_session';
+    /**
+     * The `__Host-` prefix binds the cookie to this host, over HTTPS and on every path: no subdomain can set it.
+     */
+    public const COOKIE = '__Host-orbel_session';
+
+    /**
+     * The name of the cookie before 1.2, still read so that signed-in browsers stay signed in; removed in 2.0.
+     *
+     * @deprecated 1.2 read {@see self::COOKIE}
+     */
+    public const LEGACY_COOKIE = 'orbel_session';
 
     /**
      * @param int $lifetime seconds a session lasts after it starts
@@ -46,6 +56,17 @@ final readonly class Sessions
         }
 
         return new Session($token, $data);
+    }
+
+    /**
+     * Gives the session a new token and ends the old one, for example after a login or a change of password: a token
+     * that leaked before stops working. Return the new token, or the new cookie, to the client.
+     */
+    public function rotate(Session $session): Session
+    {
+        $this->end($session);
+
+        return $this->start($session->data);
     }
 
     /**

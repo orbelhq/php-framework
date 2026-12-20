@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Throttle;
 
+use DateInterval;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\SimpleCache\CacheInterface;
 
 final class ThrottleTest extends TestCase
 {
@@ -103,15 +105,112 @@ final class ThrottleTest extends TestCase
 
     public function testALockThatCannotBeTakenAnswers500(): void
     {
-        $lock = sys_get_temp_dir() . '/orbel-throttle.lock';
-        @unlink($lock);
-        mkdir($lock);
+        $directory = sys_get_temp_dir() . '/orbel-throttle-' . bin2hex(random_bytes(4));
+        mkdir($directory . '/cache', 0o700, true);
+
+        foreach (range(0, 255) as $byte) {
+            mkdir(sprintf('%s/cache/%02x.lock', $directory, $byte));
+        }
 
         try {
-            self::assertSame(500, $this->client(new Throttle($this->cache))->get('/ping')->status());
+            $throttle = new Throttle(new Cache($directory . '/cache'));
+            self::assertSame(500, $this->client($throttle)->get('/ping')->status());
         } finally {
-            rmdir($lock);
+            exec('rm -rf ' . escapeshellarg($directory));
         }
+    }
+
+    public function testNoLockFileIsLeftInTheSharedTemporaryFolder(): void
+    {
+        @unlink(sys_get_temp_dir() . '/orbel-throttle.lock');
+        $this->client(new Throttle($this->cache))->get('/ping');
+
+        self::assertFileDoesNotExist(sys_get_temp_dir() . '/orbel-throttle.lock');
+    }
+
+    public function testAnotherPsr16CacheCountsWithoutALock(): void
+    {
+        $cache = new class implements CacheInterface {
+            public bool $full = false;
+
+            /** @var array<string, mixed> */
+            private array $values = [];
+
+            public function get(string $key, mixed $default = null): mixed
+            {
+                return $this->values[$key] ?? $default;
+            }
+
+            public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
+            {
+                $this->values[$key] = $value;
+
+                return !$this->full;
+            }
+
+            public function delete(string $key): bool
+            {
+                return true;
+            }
+
+            public function clear(): bool
+            {
+                return true;
+            }
+
+            /**
+             * @param iterable<string> $keys
+             *
+             * @return iterable<string, mixed>
+             */
+            public function getMultiple(iterable $keys, mixed $default = null): iterable
+            {
+                return [];
+            }
+
+            /**
+             * @param iterable<mixed, mixed> $values
+             */
+            public function setMultiple(iterable $values, null|int|DateInterval $ttl = null): bool
+            {
+                return true;
+            }
+
+            /**
+             * @param iterable<string> $keys
+             */
+            public function deleteMultiple(iterable $keys): bool
+            {
+                return true;
+            }
+
+            public function has(string $key): bool
+            {
+                return false;
+            }
+        };
+        $client = $this->client(new Throttle($cache, requests: 1, seconds: 3600));
+
+        self::assertSame(200, $client->get('/ping')->status());
+        self::assertSame(429, $client->get('/ping')->status());
+
+        $cache->full = true;
+
+        self::assertSame(500, $client->get('/ping')->status());
+    }
+
+    public function testAnIpv4AddressMappedInIpv6SharesTheCounterOfItsIpv4Form(): void
+    {
+        $throttle = new Throttle($this->cache, requests: 1, seconds: 3600);
+        $from = static fn(string $address): ServerRequest => new ServerRequest(
+            'GET',
+            '/ping',
+            serverParams: ['REMOTE_ADDR' => $address],
+        );
+
+        self::assertSame(200, $this->statusOf($throttle, $from('203.0.113.9')));
+        self::assertSame(429, $this->statusOf($throttle, $from('::ffff:203.0.113.9')));
+        self::assertSame(200, $this->statusOf($throttle, $from('not an address')));
     }
 
     public function testConcurrentWorkersCannotPassTheLimit(): void

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Stream;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Mcp\Server;
 use Orbel\Mcp\Tools;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Route;
+use Orbel\Routing\Router;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -26,6 +28,7 @@ final readonly class RouteTools implements Tools
         private array $routes,
         private RequestHandlerInterface $handler,
         private ServerRequestInterface $request,
+        private Router $router,
     ) {}
 
     public function list(): array
@@ -43,7 +46,13 @@ final readonly class RouteTools implements Tools
     {
         foreach ($this->routes as $route) {
             if ($route->getToolName() === $name) {
-                $response = $this->handler->handle($this->request($route, $arguments));
+                $request = $this->request($route, $arguments);
+
+                if (is_string($request)) {
+                    return Server::text($request, true);
+                }
+
+                $response = $this->handler->handle($request);
                 $body = (string) $response->getBody();
                 $data = json_decode($body, true);
 
@@ -56,17 +65,28 @@ final readonly class RouteTools implements Tools
     }
 
     /**
+     * The request of a tool call to its route, or the error when a path argument is missing, empty or not a scalar,
+     * or when the path would reach another route.
+     *
      * @param array<mixed> $arguments
      */
-    private function request(Route $route, array $arguments): ServerRequestInterface
+    private function request(Route $route, array $arguments): ServerRequestInterface|string
     {
         $path = $route->getPath();
 
         foreach (array_keys($route->pattern->parameters) as $parameter) {
-            $value = $arguments[$parameter] ?? '';
-            $segment = rawurlencode(is_scalar($value) ? (string) $value : '');
-            $path = (string) preg_replace('/\{' . $parameter . '(:[a-z]+)?\}/', $segment, $path);
+            $value = $arguments[$parameter] ?? null;
+
+            if (!is_scalar($value) || (string) $value === '') {
+                return sprintf('The argument "%s" is required: a string or a number, not empty.', $parameter);
+            }
+
+            $path = (string) preg_replace('/\{' . $parameter . '(:[a-z]+)?\}/', rawurlencode((string) $value), $path);
             unset($arguments[$parameter]);
+        }
+
+        if (!$this->reaches($route, $path)) {
+            return sprintf('The arguments of %s do not match its path %s.', $route->getToolName(), $route->getPath());
         }
 
         $inQuery = $route->method === 'GET';
@@ -78,5 +98,17 @@ final readonly class RouteTools implements Tools
             ->withQueryParams($inQuery ? $arguments : [])
             ->withHeader('Content-Type', 'application/json')
             ->withBody(Stream::create($inQuery || $arguments === [] ? '' : Json::encode($arguments)));
+    }
+
+    /**
+     * Whether the router sends this path to the route of the tool, and to no other.
+     */
+    private function reaches(Route $route, string $path): bool
+    {
+        try {
+            return $this->router->match($route->method, $path)->route === $route;
+        } catch (HttpException) {
+            return false;
+        }
     }
 }

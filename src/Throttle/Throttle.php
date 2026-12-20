@@ -46,29 +46,26 @@ final readonly class Throttle implements MiddlewareInterface
     }
 
     /**
-     * Adds the request to the hits of the client and returns them, under a lock shared by every worker of the
-     * machine, so that concurrent requests cannot read the same count.
+     * Adds the request to the hits of the client and returns them. The cache of Orbel counts under its own lock,
+     * shared by every worker of the machine, so that concurrent requests cannot read the same count; another
+     * PSR-16 cache counts without a lock, and needs its own way to be exact (a Redis `INCR`, for example).
      */
     private function count(string $key): int
     {
-        $lock = @fopen(sys_get_temp_dir() . '/orbel-throttle.lock', 'c');
+        if (method_exists($this->cache, 'increment')) {
+            $count = $this->cache->increment($key, $this->seconds);
 
-        if ($lock === false || !flock($lock, LOCK_EX)) {
-            throw new RuntimeException('The rate limit lock cannot be taken.');
+            return is_int($count) ? $count : throw new RuntimeException('The cache counted something else.');
         }
 
-        try {
-            $count = $this->cache->get($key, 0);
-            $count = (is_int($count) ? $count : 0) + 1;
+        $count = $this->cache->get($key, 0);
+        $count = (is_int($count) ? $count : 0) + 1;
 
-            if (!$this->cache->set($key, $count, $this->seconds)) {
-                throw new RuntimeException('The rate limit cannot be stored in the cache.');
-            }
-
-            return $count;
-        } finally {
-            fclose($lock);
+        if (!$this->cache->set($key, $count, $this->seconds)) {
+            throw new RuntimeException('The rate limit cannot be stored in the cache.');
         }
+
+        return $count;
     }
 
     private static function tooMany(int $reset): ResponseInterface
@@ -78,11 +75,18 @@ final readonly class Throttle implements MiddlewareInterface
         return ProblemDetails::response(429, $detail, headers: ['Retry-After' => (string) $reset]);
     }
 
+    /**
+     * The address of a client, an IPv4 address mapped in IPv6 (`::ffff:1.2.3.4`) as IPv4, and an IPv6 address as
+     * its /64 network: one IPv6 client owns a whole /64, and counting each address would give it a limit without end.
+     */
     private static function client(string $address): string
     {
-        $packed = @inet_pton($address);
+        $packed = TrustedProxies::pack($address);
 
-        // One IPv6 client owns a whole /64: counting each address would give it a limit without end.
-        return is_string($packed) && strlen($packed) === 16 ? bin2hex(substr($packed, 0, 8)) : $address;
+        return match (true) {
+            $packed === null => $address,
+            strlen($packed) === 16 => bin2hex(substr($packed, 0, 8)),
+            default => (string) inet_ntop($packed),
+        };
     }
 }

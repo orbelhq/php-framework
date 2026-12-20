@@ -89,11 +89,50 @@ final class McpTest extends TestCase
         self::assertSame(422, $result['structuredContent']['status']);
     }
 
+    public function testAnArgumentThatNoRouteAcceptsIsAToolError(): void
+    {
+        $call = ['name' => 'get_v1_users_id', 'arguments' => ['id' => 'abc']];
+        $result = $this->rpc('tools/call', $call)->json()['result'];
+        $error = 'The arguments of get_v1_users_id do not match its path /v1/users/{id:int}.';
+
+        self::assertSame(['content' => [['type' => 'text', 'text' => $error]], 'isError' => true], $result);
+    }
+
     public function testRoutesWithoutMcpAreNotTools(): void
     {
         $response = $this->rpc('tools/call', ['name' => 'delete_v1_users_id', 'arguments' => ['id' => 1]]);
 
         self::assertSame(['code' => -32602, 'message' => 'Unknown tool'], $response->json()['error']);
+    }
+
+    public function testAToolCallReachesTheRouteOfItsToolOnly(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->get('/v1/items/{name}', static fn(string $name): array => ['item' => $name])->mcp();
+            $router->get('/v1/items', static fn(): array => ['route' => 'list, not a tool']);
+            $router->get('/v1/items/new', static fn(): array => ['route' => 'form, not a tool']);
+        });
+        $client = new TestClient($app);
+        $call = static fn(array $arguments): mixed => $client->post('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => ['name' => 'get_v1_items_name', 'arguments' => $arguments],
+        ])->json()['result'] ?? null;
+        $required = 'The argument "name" is required: a string or a number, not empty.';
+
+        foreach ([[], ['name' => ''], ['name' => null], ['name' => ['lamp']]] as $arguments) {
+            $expected = ['content' => [['type' => 'text', 'text' => $required]], 'isError' => true];
+            self::assertSame($expected, $call($arguments));
+        }
+
+        $other = 'The arguments of get_v1_items_name do not match its path /v1/items/{name}.';
+        $expected = ['content' => [['type' => 'text', 'text' => $other]], 'isError' => true];
+        self::assertSame($expected, $call(['name' => 'new']));
+        $found = $call(['name' => 'a lamp/b']);
+        self::assertIsArray($found);
+        self::assertSame(['data' => ['item' => 'a%20lamp%2Fb']], $found['structuredContent'] ?? null);
     }
 
     public function testNotificationsAreAccepted(): void

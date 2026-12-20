@@ -64,7 +64,8 @@ final readonly class RequireSession implements MiddlewareInterface
 
     private function cookie(ServerRequestInterface $request): ?string
     {
-        $token = $request->getCookieParams()[Sessions::COOKIE] ?? null;
+        $cookies = $request->getCookieParams();
+        $token = $cookies[Sessions::COOKIE] ?? $cookies[Sessions::LEGACY_COOKIE] ?? null;
 
         return $this->sessions->cookies && is_string($token) && $token !== '' ? $token : null;
     }

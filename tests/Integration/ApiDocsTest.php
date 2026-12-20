@@ -38,6 +38,7 @@ final class ApiDocsTest extends TestCase
         $policy = $page->header('Content-Security-Policy');
 
         self::assertMatchesRegularExpression("/script-src 'nonce-[0-9a-f]{32}'/", $policy);
+        self::assertStringEndsWith("; frame-ancestors 'none'", $policy);
         self::assertStringNotContainsString('{{nonce}}', (string) $page->response->getBody());
     }
 

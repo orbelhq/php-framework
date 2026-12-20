@@ -67,7 +67,7 @@ final class VersionPolicy
      */
     public function isVersioned(string $path): bool
     {
-        return preg_match('#^/v[0-9]+(/|$)#', $path) === 1;
+        return preg_match('#^/v[0-9]+(/|\z)#', $path) === 1;
     }
 
     public function decorate(ResponseInterface $response, ?int $version): ResponseInterface

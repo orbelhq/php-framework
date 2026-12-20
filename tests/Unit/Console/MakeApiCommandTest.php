@@ -11,6 +11,7 @@ use Orbel\Console\Output;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -66,6 +67,80 @@ final class MakeApiCommandTest extends TestCase
         self::assertStringEndsWith("->summary('Delete a product');\n", $routes);
         self::assertStringContainsString("    ->rules([\n        'name' => 'required|string|max:80',\n", $routes);
         self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function trapped(): array
+    {
+        $code = "x = null) {} } file_put_contents('/tmp/orbel-pwned', 'x'); class Y { function z(\$a";
+
+        return [
+            'code in a name' => [[$code => ['type' => 'string']], 'is not a valid field name'],
+            'a quote in a name' => [
+                ["a' => 1] + [phpinfo()] + ['b" => ['type' => 'string']],
+                'is not a valid field name',
+            ],
+            'the id' => [['id' => ['type' => 'integer']], 'is not a valid field name'],
+            'a rule in an enum' => [['role' => ['type' => 'string', 'enum' => ['user', 'admin|unique:users']]], 'enum'],
+            'a comma in an enum' => [['role' => ['type' => 'string', 'enum' => ['a,b']]], 'enum'],
+            'a newline in an enum' => [['role' => ['type' => 'string', 'enum' => ["a\nb"]]], 'enum'],
+            'an object in an enum' => [['role' => ['type' => 'string', 'enum' => [['a']]]], 'enum'],
+            'a bound that is text' => [['name' => ['type' => 'string', 'maxLength' => '80|unique:users']], 'maxLength'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     */
+    #[DataProvider('trapped')]
+    public function testADocumentThatWouldWriteCodeWritesNothing(array $properties, string $problem): void
+    {
+        $document = ['paths' => [
+            '/v1/parts' => ['post' => ['requestBody' => ['content' => ['application/json' => [
+                'schema' => ['type' => 'object', 'properties' => ['label' => ['type' => 'string']]],
+            ]]]]],
+            '/v1/gadgets' => ['post' => ['requestBody' => ['content' => ['application/json' => [
+                'schema' => ['type' => 'object', 'properties' => $properties],
+            ]]]]],
+        ]];
+        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+
+        try {
+            $this->make(['--json']);
+            self::fail('The document should be refused.');
+        } catch (InvalidArgumentException $error) {
+            self::assertStringContainsString($problem, $error->getMessage());
+            self::assertStringContainsString('nothing was written', $error->getMessage());
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src');
+        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+    }
+
+    public function testQuotesAndBackslashesOfADocumentStayText(): void
+    {
+        $schema = ['type' => 'object', 'properties' => [
+            'mood' => ['type' => 'string', 'enum' => ["it's\\", 'say "hi"']],
+        ]];
+        $document = ['paths' => ['/v1/notes' => ['post' => [
+            'summary' => "Create a note: it's \\ \"quoted\"",
+            'requestBody' => ['content' => ['application/json' => ['schema' => $schema]]],
+        ]]]];
+        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+
+        self::assertSame(['created' => ['Note'], 'skipped' => []], $this->make(['--json']));
+
+        $files = [$this->project . '/routes/v1.php', ...(array) glob($this->project . '/src/Notes/*.php')];
+
+        foreach ($files as $file) {
+            exec('php -l ' . escapeshellarg((string) $file) . ' 2>&1', $output, $status);
+            self::assertSame(0, $status, implode("\n", $output));
+        }
+
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+        self::assertStringContainsString('mood', $routes);
     }
 
     public function testAMissingDocumentIsReported(): void

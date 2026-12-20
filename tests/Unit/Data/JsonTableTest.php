@@ -45,6 +45,21 @@ final class JsonTableTest extends TestCase
     }
 
     #[Test]
+    public function itsFileAndFolderAreReadableByTheirOwnerOnly(): void
+    {
+        $umask = umask(0o022);
+
+        try {
+            (new JsonTable($this->file))->insert(['name' => 'Ada']);
+        } finally {
+            umask($umask);
+        }
+
+        self::assertSame(0o600, fileperms($this->file) & 0o777);
+        self::assertSame(0o700, fileperms(dirname($this->file)) & 0o777);
+    }
+
+    #[Test]
     public function concurrentWritersNeverLoseARow(): void
     {
         $code = <<<'PHP'
