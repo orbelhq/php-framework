@@ -27,6 +27,8 @@ update it when a module or an extension point changes.
   characters. The rules of `tests/PHPStan` check them in `src/`.
 - Line coverage stays at 100 % (`Coverage` job): every line of `src/` runs in a test that checks its behaviour, with
   no exclusion. `src/` has no duplicated block (`Duplication` job).
+- The tests kill at least 85 % of the mutants of the lines a pull request changes in `src/` (`Mutation` job,
+  Infection, `infection.json5`). A surviving mutant means a test that does not check the result: assert it.
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
 - Code, comments and messages in English. Commits follow Conventional Commits.
 - A pull request holds exactly one commit: squash before pushing for review (the `Single commit` check enforces it).

@@ -1,0 +1,14 @@
+{
+    // Mutation testing: `php infection.phar` changes the code of src/ (a mutant) and checks that a test fails.
+    "source": {
+        "directories": ["src"]
+    },
+    "timeout": 20,
+    "logs": {
+        "text": "build/infection.log",
+        "summary": "build/infection-summary.log"
+    },
+    "mutators": {
+        "@default": true
+    }
+}

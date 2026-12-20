@@ -103,6 +103,39 @@ jobs:
             printf("Line coverage: %d of %d lines, 100 %% required\n", $m["coveredstatements"], $m["statements"]);
             exit($missed > 0 ? 1 : 0);'
 
+  mutation:
+    name: Mutation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      # Infection mutates the lines of src/ that the pull request changes; the tests must kill 85 % of the mutants.
+      - name: Tests kill the mutants of the changed lines (85 % at least)
+        env:
+          INFECTION_VERSION: 0.35.16
+          INFECTION_SHA256: 151ebb47ad0d5b74529c35cc774d370e33f94496e337ba05f7e166452fdaa649
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/infection.phar" \
+            "https://github.com/infection/infection/releases/download/$INFECTION_VERSION/infection.phar"
+          echo "$INFECTION_SHA256  $RUNNER_TEMP/infection.phar" | sha256sum --check
+          php "$RUNNER_TEMP/infection.phar" --threads=max --no-progress --git-diff-lines \
+            --git-diff-base="origin/$BASE_REF" --min-msi=85 --logger-github
+
   duplication:
     name: Duplication
     runs-on: ubuntu-latest

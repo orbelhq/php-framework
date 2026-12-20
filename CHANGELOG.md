@@ -10,6 +10,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - With `APP_DEBUG`, `WorkerRunner` logs each request: the HTTP server does it, rather than `Application::create()`
   reading the SAPI. `Application::debug()` tells whether the application runs in debug.
+- CI: a new `Mutation` job runs Infection on the lines of `src/` that a pull request changes and requires 85 % of
+  killed mutants; a weekly workflow mutates the whole of `src/`.
 
 ### Fixed
 

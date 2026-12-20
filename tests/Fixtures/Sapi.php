@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures;
 
 /**
- * What the fake SAPI of `Overrides/sapi.php` received: the headers sent and the FrankenPHP requests served.
+ * What the fakes of `Overrides/` received: the headers sent, the FrankenPHP requests served and the commands that
+ * `passthru()` would have run.
  */
 final class Sapi
 {
@@ -16,4 +17,7 @@ final class Sapi
     public static array $keepRunning = [];
 
     public static int $requests = 0;
+
+    /** @var list<string> each command line given to `passthru()` */
+    public static array $commands = [];
 }

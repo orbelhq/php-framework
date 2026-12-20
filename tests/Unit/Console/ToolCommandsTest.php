@@ -15,6 +15,8 @@ use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\Sapi;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -108,15 +110,21 @@ final class ToolCommandsTest extends TestCase
         $this->execute(new OpenApiCommand(new AppLoader($this->project)), ['--output=' . $file]);
     }
 
+    #[RunInSeparateProcess]
     public function testServeStartsThePhpServerOnTheGivenAddress(): void
     {
-        $serve = new ServeCommand(new ProcessRunner($this->project));
+        require dirname(__DIR__, 2) . '/Fixtures/Overrides/passthru.php';
 
-        // The project has no public/ folder, so the PHP server stops at once with exit code 1.
+        $serve = new ServeCommand(new ProcessRunner($this->project));
+        $server = implode(' ', array_map(escapeshellarg(...), [
+            PHP_BINARY, '-S', '0.0.0.0:8080', '-t', 'public', 'public/index.php',
+        ]));
+
         self::assertSame(
-            [1, "Orbel API on http://0.0.0.0:8080 (Ctrl+C to stop)\n"],
+            [0, "Orbel API on http://0.0.0.0:8080 (Ctrl+C to stop)\n"],
             $this->execute($serve, ['--host=0.0.0.0', '--port=8080']),
         );
+        self::assertSame(['cd ' . escapeshellarg($this->project) . ' && ' . $server], Sapi::$commands);
     }
 
     private function tool(string $name, string $script): void

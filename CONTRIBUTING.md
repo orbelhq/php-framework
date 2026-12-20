@@ -56,6 +56,10 @@ php bin/orbel check   # style, static analysis and tests: must pass
   `Duplication` jobs of the CI check them. What only the server or the system does (`header()`, the FrankenPHP
   worker, a zlib failure, a random draw) is replaced, in a test that runs in its own process, by a function of the
   same name in the namespace of the code: see `tests/Fixtures/Overrides`.
+- The `Mutation` job runs [Infection](https://infection.github.io) on the lines of `src/` that the pull request
+  changes: the tests must kill 85 % of the mutants at least. Locally, with the phar of Infection:
+  `php infection.phar --git-diff-lines --git-diff-base=origin/1.x --min-msi=85`. The `Mutation` workflow mutates
+  the whole of `src/` every Monday; its log lists the mutants that survive.
 - Every behaviour change comes with a test.
 - A change to a module or an extension point updates [ARCHITECTURE.md](ARCHITECTURE.md).
 

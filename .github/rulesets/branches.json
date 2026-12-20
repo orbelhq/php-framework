@@ -83,6 +83,10 @@
           {
             "context": "Security",
             "integration_id": 15368
+          },
+          {
+            "context": "Mutation",
+            "integration_id": 15368
           }
         ]
       }
