@@ -6,6 +6,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `Throttle` counts the requests under a lock shared by every worker of the machine: concurrent requests of one
+  client could read the same count and pass the limit (7 to 12 requests out of 5 with several workers).
+- `Throttle` answers `500` and logs the error when the cache cannot store the count, instead of letting every
+  request through without a limit.
+
 ## [1.0.1] - 2026-12-20
 
 ### Fixed

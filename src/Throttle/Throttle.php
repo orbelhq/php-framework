@@ -10,10 +10,12 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\SimpleCache\CacheInterface;
+use RuntimeException;
 
 /**
  * Limits each client (by IP address) to `$requests` per window of `$seconds`, counted in the cache.
- * Beyond it, answers `429` with `Retry-After`. Every response carries the `RateLimit-*` headers.
+ * Beyond it, answers `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the cache
+ * fails, the request answers `500` and the error is logged.
  */
 final readonly class Throttle implements MiddlewareInterface
 {
@@ -25,9 +27,7 @@ final readonly class Throttle implements MiddlewareInterface
         $window = intdiv($now, $this->seconds);
         $client = hash('sha256', self::client($request));
         $key = sprintf('throttle.%d.%d.%s.%d', $this->requests, $this->seconds, $client, $window);
-        $count = $this->cache->get($key, 0);
-        $count = (is_int($count) ? $count : 0) + 1;
-        $this->cache->set($key, $count, $this->seconds);
+        $count = $this->count($key);
         $reset = ($window + 1) * $this->seconds - $now;
 
         $response = $count > $this->requests ? self::tooMany($reset) : $handler->handle($request);
@@ -36,6 +36,32 @@ final readonly class Throttle implements MiddlewareInterface
             ->withHeader('RateLimit-Limit', (string) $this->requests)
             ->withHeader('RateLimit-Remaining', (string) max(0, $this->requests - $count))
             ->withHeader('RateLimit-Reset', (string) $reset);
+    }
+
+    /**
+     * Adds the request to the hits of the client and returns them, under a lock shared by every worker of the
+     * machine, so that concurrent requests cannot read the same count.
+     */
+    private function count(string $key): int
+    {
+        $lock = @fopen(sys_get_temp_dir() . '/orbel-throttle.lock', 'c');
+
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new RuntimeException('The rate limit lock cannot be taken.');
+        }
+
+        try {
+            $count = $this->cache->get($key, 0);
+            $count = (is_int($count) ? $count : 0) + 1;
+
+            if (!$this->cache->set($key, $count, $this->seconds)) {
+                throw new RuntimeException('The rate limit cannot be stored in the cache.');
+            }
+
+            return $count;
+        } finally {
+            fclose($lock);
+        }
     }
 
     private static function tooMany(int $reset): ResponseInterface
