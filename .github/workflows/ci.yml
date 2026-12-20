@@ -75,6 +75,61 @@ jobs:
       - name: Tests
         run: vendor/bin/phpunit --no-progress
 
+  servers:
+    name: Database servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: orbel
+          POSTGRES_USER: orbel
+          POSTGRES_PASSWORD: orbel
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: orbel
+          MYSQL_USER: orbel
+          MYSQL_PASSWORD: orbel
+          MYSQL_ROOT_PASSWORD: orbel
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: orbel
+      DB_USERNAME: orbel
+      DB_PASSWORD: orbel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: pdo_pgsql, pdo_mysql
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      # SQLite runs in every other job; these tests reach a real server.
+      - name: PostgreSQL
+        run: vendor/bin/phpunit --no-progress tests/Servers
+        env:
+          DB_CONNECTION: pgsql
+          DB_PORT: '5432'
+
+      - name: MySQL
+        run: vendor/bin/phpunit --no-progress tests/Servers
+        env:
+          DB_CONNECTION: mysql
+          DB_PORT: '3306'
+
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
