@@ -217,13 +217,15 @@ final readonly class MakeResourceCommand implements Command
      * The `use` line of the controller and the five routes of a domain, written like the skeleton's.
      *
      * @param array<string, string> $rules
+     * @param ?string $path such as `/order_items`, by default the model name in lowercase with an `s`: `/orderitems`
      *
      * @return array{string, string}
      */
-    public static function routes(string $name, array $rules): array
+    public static function routes(string $name, array $rules, ?string $path = null): array
     {
-        $path = '/' . strtolower($name) . 's';
-        $one = strtolower($name);
+        $path ??= '/' . strtolower($name) . 's';
+        $one = strtolower((string) preg_replace('/(?<!^)[A-Z]/', ' $0', $name));
+        $a = in_array($one[0], ['a', 'e', 'i', 'o'], true) ? 'an' : 'a';
         $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
             "\$router->%s('%s', [%sController::class, '%s'])\n    ->summary('%s')",
             $method,
@@ -235,10 +237,10 @@ final readonly class MakeResourceCommand implements Command
 
         return [sprintf('use App\\%ss\\%sController;', $name, $name), implode("\n\n", [
             $route('get', $path, 'index', "List the {$one}s") . self::export(Rule::filters($rules)),
-            $route('get', $path . '/{id}', 'show', "Show a {$one}") . ';',
-            $route('post', $path, 'store', "Create a {$one}") . self::export($rules),
-            $route('patch', $path . '/{id}', 'update', "Change a {$one}") . self::export(Rule::optional($rules)),
-            $route('delete', $path . '/{id}', 'destroy', "Delete a {$one}") . ';',
+            $route('get', $path . '/{id}', 'show', "Show {$a} {$one}") . ';',
+            $route('post', $path, 'store', "Create {$a} {$one}") . self::export($rules),
+            $route('patch', $path . '/{id}', 'update', "Change {$a} {$one}") . self::export(Rule::optional($rules)),
+            $route('delete', $path . '/{id}', 'destroy', "Delete {$a} {$one}") . ';',
         ])];
     }
 

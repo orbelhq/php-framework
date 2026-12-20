@@ -58,6 +58,23 @@ final class MakeApiOutputTest extends TestCase
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
 
+    public function testTheRoutesKeepThePathOfTheDocument(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/order_items' => self::post(['qty' => ['type' => 'integer']]),
+        ]]));
+
+        $this->make([]);
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+
+        self::assertStringContainsString(
+            "\$router->get('/order_items/{id}', [OrderItemController::class, 'show'])\n"
+            . "    ->summary('Show an order item');",
+            $routes,
+        );
+        self::assertStringContainsString("->summary('List the order items')", $routes);
+    }
+
     public function testADocumentWithoutNewResourceCreatesNothing(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => []]));

@@ -57,7 +57,7 @@ final readonly class MakeApiCommand implements Command
         $result = ['created' => [], 'skipped' => []];
         $resources = new MakeResourceCommand($this->basePath);
 
-        foreach (self::resources(Json::decode((string) file_get_contents($path))) as [$version, $name, $rules]) {
+        foreach (self::resources(Json::decode((string) file_get_contents($path))) as [$version, $name, $rules, $uri]) {
             if (is_dir(sprintf('%s/src/%ss', $this->basePath, $name))) {
                 $result['skipped'][] = $name;
 
@@ -65,7 +65,7 @@ final readonly class MakeApiCommand implements Command
             }
 
             $resources->write($name, $rules);
-            $this->addRoutes($version, ...MakeResourceCommand::routes($name, $rules));
+            $this->addRoutes($version, ...MakeResourceCommand::routes($name, $rules, $uri));
             $result['created'][] = $name;
         }
 
@@ -79,7 +79,8 @@ final readonly class MakeApiCommand implements Command
     /**
      * @param array<mixed> $document
      *
-     * @return list<array{int, string, array<string, string>}> version, model name and rules of each resource
+     * @return list<array{int, string, array<string, string>, string}> version, model name, rules and path of each
+     *     resource, the path as the document writes it without its version: `/order_items`
      */
     private static function resources(array $document): array
     {
@@ -90,7 +91,8 @@ final readonly class MakeApiCommand implements Command
 
             if (preg_match(self::PATH, (string) $path, $match) === 1 && is_array($schema)) {
                 $name = str_replace(' ', '', ucwords(str_replace('_', ' ', $match[2])));
-                $resources[] = [(int) $match[1], $name, OpenApi::rules(self::checked((string) $path, $schema))];
+                $rules = OpenApi::rules(self::checked((string) $path, $schema));
+                $resources[] = [(int) $match[1], $name, $rules, sprintf('/%ss', $match[2])];
             }
         }
 
