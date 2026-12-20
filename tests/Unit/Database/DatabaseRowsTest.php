@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Database;
+
+use Orbel\Database\Database;
+use Orbel\Database\Migrator;
+use Orbel\Http\Page;
+use PDO;
+use PHPUnit\Framework\TestCase;
+
+final class DatabaseRowsTest extends TestCase
+{
+    private Database $db;
+
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        $this->db = new Database(new PDO('sqlite::memory:'));
+        $this->db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT, uses INTEGER)');
+        $this->directory = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
+        mkdir($this->directory);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->directory));
+    }
+
+    public function testAnUpdateChangesEveryGivenColumn(): void
+    {
+        $id = $this->db->insert('tags', ['name' => 'php', 'uses' => 1]);
+
+        self::assertSame(1, $this->db->update('tags', $id, ['name' => 'go', 'uses' => 2]));
+        self::assertSame(['id' => 1, 'name' => 'go', 'uses' => 2], $this->db->find('tags', $id));
+    }
+
+    public function testAPageCanBeHydratedIntoObjects(): void
+    {
+        foreach (['php', 'go', 'rust'] as $uses => $name) {
+            $this->db->insert('tags', ['name' => $name, 'uses' => $uses]);
+        }
+
+        $page = $this->db->paginate('SELECT * FROM tags ORDER BY id', [], new Page(1, 2), Tag::class);
+
+        self::assertEquals([new Tag(1, 'php', 0), new Tag(2, 'go', 1)], $page->items);
+        self::assertSame(3, $page->total);
+    }
+
+    public function testEveryNewMigrationIsAppliedAfterTheOnesAlreadyApplied(): void
+    {
+        $this->migration('0001_create_posts.sql', 'CREATE TABLE posts (id INTEGER PRIMARY KEY);');
+        $migrator = new Migrator($this->db, $this->directory);
+        $migrator->migrate();
+        $this->migration('0002_create_users.sql', 'CREATE TABLE users (id INTEGER PRIMARY KEY);');
+        $this->migration('0003_create_likes.sql', 'CREATE TABLE likes (id INTEGER PRIMARY KEY);');
+
+        self::assertSame(['0002_create_users.sql', '0003_create_likes.sql'], $migrator->migrate());
+        self::assertSame(1, $this->db->insert('likes', ['id' => 1]));
+    }
+
+    private function migration(string $name, string $sql): void
+    {
+        file_put_contents($this->directory . '/' . $name, $sql);
+    }
+}
