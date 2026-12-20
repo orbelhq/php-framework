@@ -62,6 +62,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   guarantees the value: write one in the migration of every `unique` field.
 - The OpenAPI document describes problem details in `components.schemas.Problem`: `type`, `title`, `status`,
   `detail` and the `errors` of a 422, field => messages. A generated client gets their types.
+- The routes of `$router->resource()` describe what they answer in the OpenAPI document and `/docs`: the rows,
+  with their `id` and the fields of the rules, in the data envelope (and `meta` for the list).
+  `Route::responseSchema()` gives the schema of any closure route, whose return type cannot tell it.
 
 ### Changed
 

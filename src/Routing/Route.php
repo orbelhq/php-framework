@@ -26,6 +26,9 @@ final class Route
 
     private bool $mcp = false;
 
+    /** @var array<string, mixed>|null */
+    private ?array $responseSchema = null;
+
     /**
      * @param array{class-string, string}|Closure $handler
      */
@@ -40,6 +43,26 @@ final class Route
         $this->summary = $summary;
 
         return $this;
+    }
+
+    /**
+     * The JSON schema of the response body, for a closure whose return type does not tell it.
+     *
+     * @param array<string, mixed> $schema
+     */
+    public function responseSchema(array $schema): self
+    {
+        $this->responseSchema = $schema;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getResponseSchema(): ?array
+    {
+        return $this->responseSchema;
     }
 
     public function description(string $description): self

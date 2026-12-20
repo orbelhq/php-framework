@@ -93,7 +93,8 @@ final class Router
             $routes[$action] = match ($action) {
                 'index' => $this->get($name, $actions->index())
                     ->summary('List ' . $name)
-                    ->rules(Rule::filters($rules)),
+                    ->rules(Rule::filters($rules))
+                    ->responseSchema(ResponseSchema::rows($rules, true)),
                 'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name),
                 'store' => $this->post($name, $actions->store())->summary('Create in ' . $name)->rules($rules),
                 'update' => $this->patch($item, $actions->update())
@@ -101,6 +102,10 @@ final class Router
                     ->rules(Rule::optional($rules)),
                 'destroy' => $this->delete($item, $actions->destroy())->summary('Delete from ' . $name),
             };
+
+            if (in_array($action, ['show', 'store', 'update'], true)) {
+                $routes[$action]->responseSchema(ResponseSchema::rows($rules, false));
+            }
         }
 
         return new ResourceRoutes($routes);
