@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-20
+
 ### Security
 
 Found by attacking a project built from the skeleton (accounts, sessions, notes, uploads, JSON files and SQLite).
@@ -340,7 +342,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/orbelhq/php-framework/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/orbelhq/php-framework/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/orbelhq/php-framework/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/orbelhq/php-framework/compare/v0.7.1...v1.0.0
