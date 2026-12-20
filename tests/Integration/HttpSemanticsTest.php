@@ -62,7 +62,7 @@ final class HttpSemanticsTest extends TestCase
         $tag = $this->client->get('/v1/note')->header('ETag');
         $response = $this->client->get('/v1/note', ['If-None-Match' => 'W/"other", ' . $tag]);
 
-        self::assertMatchesRegularExpression('/^"[0-9a-f]{32}"$/', $tag);
+        self::assertMatchesRegularExpression('/^"[A-Za-z0-9_-]{22}"$/', $tag);
         self::assertSame(304, $response->status());
         self::assertSame($tag, $response->header('ETag'));
         self::assertSame('', (string) $response->response->getBody());
@@ -107,6 +107,8 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame(200, $first->status());
         self::assertSame(412, $stale->status());
         self::assertSame('Precondition Failed', $stale->json()['title'] ?? null);
+        $changed = 'The resource changed since its ETag was read: read it again, then send its new ETag in If-Match.';
+        self::assertSame($changed, $stale->json()['detail'] ?? null);
         self::assertSame(['data' => ['text' => 'second']], $this->client->get('/v1/note')->json());
         self::assertSame(200, $this->put(['If-Match' => '*'])->status());
         self::assertSame(200, $this->put()->status());

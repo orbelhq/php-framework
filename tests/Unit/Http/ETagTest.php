@@ -12,7 +12,7 @@ final class ETagTest extends TestCase
 {
     public function testItIsAStrongTagOfTheBodyUnlessTheResponseHasOne(): void
     {
-        self::assertSame('"' . hash('xxh128', '{}') . '"', ETag::of(new Response(200, [], '{}')));
+        self::assertSame('"RBNvo1WzZ4oRRq0W9-hkng"', ETag::of(new Response(200, [], '{}')));
         self::assertSame('"v7"', ETag::of(new Response(200, ['ETag' => '"v7"'], '{}')));
         self::assertSame('"v7-gzip"', ETag::gzip('"v7"'));
         self::assertSame('W/', ETag::gzip('W/'));
