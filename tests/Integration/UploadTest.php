@@ -16,6 +16,7 @@ use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\JsonPath;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -66,14 +67,14 @@ final class UploadTest extends TestCase
     public function testAnImageIsStoredUnderARandomName(): void
     {
         $response = $this->upload((string) base64_decode(self::PNG, true), '../../evil.png');
-        $path = self::at($response->json(), 'data.path');
+        $path = JsonPath::at($response->json(), 'data.path');
         $path = is_string($path) ? $path : '';
 
         self::assertSame(201, $response->status());
         self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', $path);
         self::assertFileExists($this->path . '/' . $path);
         self::assertSame(0o600, fileperms($this->path . '/' . $path) & 0o777);
-        self::assertSame(['path' => $path, 'title' => 'Me', 'rank' => 3], self::at($response->json(), 'data'));
+        self::assertSame(['path' => $path, 'title' => 'Me', 'rank' => 3], JsonPath::at($response->json(), 'data'));
     }
 
     #[TestWith(['shell.php'])]
@@ -84,7 +85,7 @@ final class UploadTest extends TestCase
     public function testAnImageTakesTheExtensionOfItsContentNeverARunnableOne(string $name): void
     {
         $response = $this->upload((string) base64_decode(self::PNG, true), $name);
-        $path = self::at($response->json(), 'data.path');
+        $path = JsonPath::at($response->json(), 'data.path');
 
         self::assertSame(201, $response->status());
         self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', is_string($path) ? $path : '');
@@ -96,7 +97,7 @@ final class UploadTest extends TestCase
         $errors = ['photo' => ['The photo field must be a JPEG, PNG, GIF or WebP image.']];
 
         self::assertSame(422, $response->status());
-        self::assertSame($errors, self::at($response->json(), 'errors'));
+        self::assertSame($errors, JsonPath::at($response->json(), 'errors'));
     }
 
     public function testARouteWithAFileNamesTheFormInItsRefusal(): void
@@ -113,23 +114,14 @@ final class UploadTest extends TestCase
 
     public function testOpenApiDescribesAFormWithABinaryField(): void
     {
-        $document = new OpenApi('Shop', '1.0.0')->document($this->app->router->routes);
-        $content = self::at($document['paths'], '/v1/avatars.post.requestBody.content');
+        $document = new OpenApi()->document($this->app->router->routes, 'Shop', '1.0.0');
+        $content = JsonPath::at($document['paths'], '/v1/avatars.post.requestBody.content');
 
         self::assertSame(['multipart/form-data'], array_keys(is_array($content) ? $content : []));
         self::assertSame(
             ['type' => 'string', 'format' => 'binary', 'description' => 'At most 100 KB'],
-            self::at($content, 'multipart/form-data.schema.properties.photo'),
+            JsonPath::at($content, 'multipart/form-data.schema.properties.photo'),
         );
-    }
-
-    private static function at(mixed $value, string $path): mixed
-    {
-        foreach (explode('.', $path) as $key) {
-            $value = is_array($value) ? $value[$key] ?? null : null;
-        }
-
-        return $value;
     }
 
     private function upload(string $content, string $name): TestResponse

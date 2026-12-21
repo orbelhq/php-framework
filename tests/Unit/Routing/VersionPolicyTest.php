@@ -10,6 +10,7 @@ use Orbel\Routing\VersionPolicy;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class VersionPolicyTest extends TestCase
 {
@@ -75,5 +76,11 @@ final class VersionPolicyTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage("Write config/versions.php as 'deprecated' => [1 => ['deprecation' =>");
         new VersionPolicy()->deprecateFromConfig($deprecated);
+    }
+
+    public function testAnObjectInPlaceOfTheVersionsStopsTheApplication(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new VersionPolicy()->deprecateFromConfig(new stdClass());
     }
 }

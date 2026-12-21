@@ -21,10 +21,10 @@ final readonly class ResourceRoutes
      */
     public function mcp(?array $only = null): self
     {
-        foreach ($this->routes as $action => $route) {
-            if ($only === null || in_array($action, $only, true)) {
-                $route->mcp();
-            }
+        $exposed = $only === null ? $this->routes : array_intersect_key($this->routes, array_flip($only));
+
+        foreach ($exposed as $route) {
+            $route->mcp();
         }
 
         return $this;

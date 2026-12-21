@@ -22,14 +22,7 @@ final class RouterEdgesTest extends TestCase
     public function testNestedGroupsAddTheirPrefixesInOrderThenEnd(): void
     {
         $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->group('/shop/', static function (Router $router): void {
-                $router->group('admin', static function (Router $router): void {
-                    $router->get('users', static fn(): null => null);
-                });
-                $router->get('carts', static fn(): null => null);
-            });
-        });
+        $router->version(1, self::shop(...));
         $router->get('health', static fn(): null => null);
 
         self::assertSame(['/v1/shop/admin/users', '/v1/shop/carts', '/health'], self::paths($router));
@@ -40,9 +33,7 @@ final class RouterEdgesTest extends TestCase
         $router = new Router();
 
         try {
-            $router->version(1, static function (Router $router): void {
-                $router->group('admin', static fn(): never => throw new RuntimeException('typo'));
-            });
+            $router->version(1, self::failingAdmin(...));
         } catch (RuntimeException) {
             $router->get('health', static fn(): null => null);
         }
@@ -54,13 +45,7 @@ final class RouterEdgesTest extends TestCase
     public function testAFailedGroupGivesBackThePrefixOfItsVersion(): void
     {
         $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            try {
-                $router->group('admin', static fn(): never => throw new RuntimeException('typo'));
-            } catch (RuntimeException) {
-                $router->get('health', static fn(): null => null);
-            }
-        });
+        $router->version(1, self::recoveredAdmin(...));
 
         self::assertSame(['/v1/health'], self::paths($router));
     }
@@ -114,5 +99,35 @@ final class RouterEdgesTest extends TestCase
     private static function paths(Router $router): array
     {
         return array_map(static fn(Route $route): string => $route->path, $router->routes);
+    }
+
+    private static function shop(Router $router): void
+    {
+        $router->group('/shop/', self::shopRoutes(...));
+    }
+
+    private static function shopRoutes(Router $router): void
+    {
+        $router->group('admin', self::adminRoutes(...));
+        $router->get('carts', static fn(): null => null);
+    }
+
+    private static function adminRoutes(Router $router): void
+    {
+        $router->get('users', static fn(): null => null);
+    }
+
+    private static function failingAdmin(Router $router): void
+    {
+        $router->group('admin', static fn(): never => throw new RuntimeException('typo'));
+    }
+
+    private static function recoveredAdmin(Router $router): void
+    {
+        try {
+            self::failingAdmin($router);
+        } catch (RuntimeException) {
+            $router->get('health', static fn(): null => null);
+        }
     }
 }

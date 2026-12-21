@@ -26,6 +26,14 @@ use ValueError;
  */
 final class ResponseSchema
 {
+    /** The JSON schema type of a scalar value of PHP. */
+    private const array JSON_TYPES = [
+        'int' => 'integer',
+        'float' => 'number',
+        'bool' => 'boolean',
+        'string' => 'string',
+    ];
+
     /** The problem details that every error answers (RFC 9457); `errors` comes with a 422. */
     public const array PROBLEM = [
         'type' => 'object',
@@ -50,22 +58,39 @@ final class ResponseSchema
      */
     public static function of(Closure|array $handler): ?array
     {
-        if ($handler instanceof Closure) {
-            return null;
-        }
+        return $handler instanceof Closure ? null : self::ofMethod(new ReflectionMethod($handler[0], $handler[1]));
+    }
 
-        $method = new ReflectionMethod($handler[0], $handler[1]);
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function ofMethod(ReflectionMethod $method): ?array
+    {
         $type = $method->getReturnType();
         $name = $type instanceof ReflectionNamedType ? $type->getName() : '';
 
-        if ($name === Paginated::class) {
-            preg_match('/@return\s+Paginated<\\\\?([\w\\\\]+)>/', (string) $method->getDocComment(), $match);
-            $schema = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
+        return $name === Paginated::class ? self::paginated($method) : self::single($name);
+    }
 
-            return $schema === null ? null : self::page($schema);
-        }
+    /**
+     * The page of the resource named in `@return Paginated<UserResource>`.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function paginated(ReflectionMethod $method): ?array
+    {
+        preg_match('/@return\s+Paginated<\\\\?([\w\\\\]+)>/', (string) $method->getDocComment(), $match);
+        $schema = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
 
-        $schema = self::resource($name);
+        return $schema === null ? null : self::page($schema);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function single(string $class): ?array
+    {
+        $schema = self::resource($class);
 
         return $schema === null ? null : self::one($schema);
     }
@@ -101,7 +126,7 @@ final class ResponseSchema
      */
     private static function fields(array $rules): array
     {
-        $fields = OpenApi::body($rules);
+        $fields = FieldSchema::body($rules);
 
         return [
             'type' => 'object',
@@ -142,21 +167,26 @@ final class ResponseSchema
      */
     private static function resource(string $class): ?array
     {
-        if (!is_subclass_of($class, Resource::class)) {
-            return null;
-        }
+        return is_subclass_of($class, Resource::class) ? self::described($class) : null;
+    }
 
+    /**
+     * The schema of the JSON that the resource renders for a sample of its model, with that JSON as its example.
+     *
+     * @param class-string<Resource<object>> $class
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function described(string $class): ?array
+    {
         $model = self::model($class);
         $row = ModelSample::of($model);
         $sample = self::render($class, $model, $row);
 
-        if ($sample === null) {
-            return null;
-        }
-
-        $empty = self::render($class, $model, ModelSample::blank($model, $row));
-
-        return self::nullable(self::schema($sample), $empty) + ['examples' => [$sample]];
+        return $sample === null
+            ? null
+            : NullableFields::of(self::schema($sample), self::render($class, $model, ModelSample::blank($model, $row)))
+                + ['examples' => [$sample]];
     }
 
     /**
@@ -177,35 +207,6 @@ final class ResponseSchema
         } catch (Exception|TypeError|ValueError) {
             return null;
         }
-    }
-
-    /**
-     * Adds `null` to the type of each field that the resource renders as `null` when its model allows it.
-     *
-     * @param array<string, mixed> $schema
-     * @param array<array-key, mixed>|null $empty the JSON of the model with its nullable fields at `null`
-     *
-     * @return array<string, mixed>
-     */
-    private static function nullable(array $schema, ?array $empty): array
-    {
-        $properties = $schema['properties'] ?? null;
-
-        if (!is_array($properties) || $empty === null) {
-            return $schema;
-        }
-
-        foreach ($properties as $key => $field) {
-            $type = is_array($field) ? $field['type'] ?? 'null' : 'null';
-
-            if ($type !== 'null' && array_key_exists($key, $empty) && $empty[$key] === null) {
-                $properties[$key] = ['type' => [$type, 'null']] + (array) $field;
-            }
-        }
-
-        $schema['properties'] = $properties;
-
-        return $schema;
     }
 
     /**
@@ -241,14 +242,22 @@ final class ResponseSchema
      */
     private static function schema(mixed $value): array
     {
-        return match (true) {
-            is_int($value) => ['type' => 'integer'],
-            is_float($value) => ['type' => 'number'],
-            is_bool($value) => ['type' => 'boolean'],
-            is_string($value) => ['type' => 'string'],
-            is_array($value) && array_is_list($value) => ['type' => 'array'],
-            is_array($value) => ['type' => 'object', 'properties' => array_map(self::schema(...), $value)],
-            default => ['type' => 'null'],
-        };
+        return is_array($value)
+            ? self::arraySchema($value)
+            : ['type' => self::JSON_TYPES[get_debug_type($value)] ?? 'null'];
+    }
+
+    /**
+     * A list is an array; any other array is an object, described field by field.
+     *
+     * @param array<array-key, mixed> $value
+     *
+     * @return array<string, mixed>
+     */
+    private static function arraySchema(array $value): array
+    {
+        return array_is_list($value)
+            ? ['type' => 'array']
+            : ['type' => 'object', 'properties' => array_map(self::schema(...), $value)];
     }
 }

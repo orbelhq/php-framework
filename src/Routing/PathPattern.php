@@ -56,23 +56,40 @@ final readonly class PathPattern
      */
     public function match(string $path): ?array
     {
-        if (preg_match($this->regex, $path, $matches) !== 1) {
-            return null;
-        }
+        return preg_match($this->regex, $path, $matches) === 1 ? $this->values($matches) : null;
+    }
 
+    /**
+     * @param array<array-key, string> $matches
+     *
+     * @return array<string, int|string>|null null when an integer is beyond `PHP_INT_MAX`
+     */
+    private function values(array $matches): ?array
+    {
         $values = [];
 
         foreach ($this->parameters as $name => $type) {
-            $value = $matches[$name];
-
-            if ($type === 'int' && (int) $value === PHP_INT_MAX && ltrim($value, '0') !== (string) PHP_INT_MAX) {
-                return null;
-            }
-
-            $values[$name] = $type === 'int' ? (int) $value : $value;
+            $values[$name] = self::typed($type, $matches[$name]);
         }
 
-        return $values;
+        $typed = array_filter($values, static fn(int|string|null $value): bool => $value !== null);
+
+        return count($typed) === count($values) ? $typed : null;
+    }
+
+    private static function typed(string $type, string $value): int|string|null
+    {
+        return $type === 'int' ? self::integer($value) : $value;
+    }
+
+    /**
+     * The integer of the digits, or null beyond `PHP_INT_MAX`, which `(int)` would give instead.
+     */
+    private static function integer(string $digits): ?int
+    {
+        $integer = (int) $digits;
+
+        return $integer === PHP_INT_MAX && ltrim($digits, '0') !== (string) PHP_INT_MAX ? null : $integer;
     }
 
     private static function defaultType(string $name): string

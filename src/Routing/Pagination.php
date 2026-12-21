@@ -7,6 +7,7 @@ namespace Orbel\Routing;
 use Closure;
 use Orbel\Http\Page;
 use ReflectionFunction;
+use ReflectionFunctionAbstract;
 use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -36,13 +37,21 @@ final class Pagination
      */
     public static function parameters(Closure|array $handler): array
     {
-        $function = $handler instanceof Closure ? new ReflectionFunction($handler) : new ReflectionMethod(...$handler);
-        $paginated = array_any(
-            $function->getParameters(),
-            static fn(ReflectionParameter $parameter): bool => $parameter->getType() instanceof ReflectionNamedType
-                && $parameter->getType()->getName() === Page::class,
-        );
+        return array_any(self::reflection($handler)->getParameters(), self::isPage(...)) ? self::PARAMETERS : [];
+    }
 
-        return $paginated ? self::PARAMETERS : [];
+    /**
+     * @param Closure|array{class-string, string} $handler
+     */
+    private static function reflection(Closure|array $handler): ReflectionFunctionAbstract
+    {
+        return $handler instanceof Closure ? new ReflectionFunction($handler) : new ReflectionMethod(...$handler);
+    }
+
+    private static function isPage(ReflectionParameter $parameter): bool
+    {
+        $type = $parameter->getType();
+
+        return $type instanceof ReflectionNamedType && $type->getName() === Page::class;
     }
 }

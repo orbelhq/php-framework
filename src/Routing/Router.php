@@ -89,31 +89,36 @@ final class Router
      */
     public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): ResourceRoutes
     {
-        $actions = new ResourceActions($name);
-        $member = $name . '/{id}';
+        $declarations = $this->resourceRoutes(new ResourceActions($name), $rules);
+        $actions = array_intersect(self::RESOURCE_ACTIONS, $only);
+        $routes = array_map(static fn(string $action): Route => $declarations[$action]($name), $actions);
+
+        return new ResourceRoutes(array_combine($actions, $routes));
+    }
+
+    /**
+     * The declaration of each action of a resource, from the name of the resource.
+     *
+     * @param array<string, string> $rules
+     *
+     * @return array<string, Closure(string): Route>
+     */
+    private function resourceRoutes(ResourceActions $actions, array $rules): array
+    {
         $row = ResponseSchema::row($rules);
-        $routes = [];
 
-        foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {
-            $routes[$action] = match ($action) {
-                'index' => $this->get($name, $actions->index())
-                    ->summary('List ' . $name)
-                    ->rules(Rule::filters($rules))
-                    ->responseSchema(ResponseSchema::rows($rules)),
-                'show' => $this->get($member, $actions->show())->summary('Show one of ' . $name)->responseSchema($row),
-                'store' => $this->post($name, $actions->store())
-                    ->summary('Create in ' . $name)
-                    ->rules($rules)
-                    ->responseSchema($row),
-                'update' => $this->patch($member, $actions->update())
-                    ->summary('Update in ' . $name)
-                    ->rules(Rule::optional($rules))
-                    ->responseSchema($row),
-                'destroy' => $this->delete($member, $actions->destroy())->summary('Delete from ' . $name),
-            };
-        }
-
-        return new ResourceRoutes($routes);
+        return [
+            'index' => fn(string $name): Route => $this->get($name, $actions->index())->summary('List ' . $name)
+                ->rules(Rule::filters($rules))->responseSchema(ResponseSchema::rows($rules)),
+            'show' => fn(string $name): Route => $this->get($name . '/{id}', $actions->show())
+                ->summary('Show one of ' . $name)->responseSchema($row),
+            'store' => fn(string $name): Route => $this->post($name, $actions->store())->summary('Create in ' . $name)
+                ->rules($rules)->responseSchema($row),
+            'update' => fn(string $name): Route => $this->patch($name . '/{id}', $actions->update())
+                ->summary('Update in ' . $name)->rules(Rule::optional($rules))->responseSchema($row),
+            'destroy' => fn(string $name): Route => $this->delete($name . '/{id}', $actions->destroy())
+                ->summary('Delete from ' . $name),
+        ];
     }
 
     /**
@@ -154,64 +159,8 @@ final class Router
     public function match(string $method, string $path): RouteMatch
     {
         $path = self::normalize($path);
-        $match = $this->find($method === 'HEAD' ? 'GET' : $method, $path);
 
-        if ($match !== null) {
-            return $match;
-        }
-
-        $allowed = $this->allowed($path);
-
-        if ($allowed === []) {
-            throw new HttpException(404, sprintf('No route matches "%s".', $path));
-        }
-
-        $detail = sprintf('Method %s is not allowed on "%s".', $method, $path);
-
-        throw new HttpException(405, $detail, headers: ['Allow' => implode(', ', $allowed)]);
-    }
-
-    /**
-     * @param array{class-string, string}|Closure $handler
-     */
-    private function add(string $method, string $path, array|Closure $handler): Route
-    {
-        $pattern = new PathPattern(self::normalize($this->prefix . '/' . $path));
-        $route = new Route($method, $pattern, $handler, $this->version);
-
-        if (isset($this->declared[$method][$route->path])) {
-            throw new LogicException(sprintf('The route %s %s is declared twice.', $method, $route->path));
-        }
-
-        $this->declared[$method][$route->path] = true;
-        $this->routes[] = $route;
-
-        if ($route->pattern->isStatic) {
-            $this->static[$method][$route->path] = $route;
-        } else {
-            $this->dynamic[$method][self::segments($route->path)][] = $route;
-        }
-
-        return $route;
-    }
-
-    private function find(string $method, string $path): ?RouteMatch
-    {
-        $route = $this->static[$method][$path] ?? null;
-
-        if ($route !== null) {
-            return new RouteMatch($route, []);
-        }
-
-        foreach ($this->dynamic[$method][self::segments($path)] ?? [] as $candidate) {
-            $parameters = $candidate->pattern->match($path);
-
-            if ($parameters !== null) {
-                return new RouteMatch($candidate, $parameters);
-            }
-        }
-
-        return null;
+        return $this->find($method === 'HEAD' ? 'GET' : $method, $path) ?? throw $this->missing($method, $path);
     }
 
     /**
@@ -222,15 +171,97 @@ final class Router
     public function allowed(string $path): array
     {
         $path = self::normalize($path);
-        $allowed = [];
-
-        foreach (array_keys($this->static + $this->dynamic) as $method) {
-            if ($this->find($method, $path) !== null) {
-                $allowed = [...$allowed, $method, ...($method === 'GET' ? ['HEAD'] : [])];
-            }
-        }
+        $methods = array_filter(
+            array_keys($this->static + $this->dynamic),
+            fn(string $method): bool => $this->find($method, $path) !== null,
+        );
+        $allowed = array_merge(...array_map(self::withHead(...), array_values($methods)));
 
         return $allowed === [] ? [] : [...$allowed, 'OPTIONS'];
+    }
+
+    /**
+     * 404 when no route has the path, 405 with the methods it allows otherwise.
+     */
+    private function missing(string $method, string $path): HttpException
+    {
+        $allowed = $this->allowed($path);
+
+        return $allowed === []
+            ? new HttpException(404, sprintf('No route matches "%s".', $path))
+            : new HttpException(405, sprintf('Method %s is not allowed on "%s".', $method, $path), headers: [
+                'Allow' => implode(', ', $allowed),
+            ]);
+    }
+
+    /**
+     * @param array{class-string, string}|Closure $handler
+     */
+    private function add(string $method, string $path, array|Closure $handler): Route
+    {
+        $pattern = new PathPattern(self::normalize($this->prefix . '/' . $path));
+        $route = new Route($method, $pattern, $handler, $this->version);
+        $this->refuseTwice($route);
+        $this->routes[] = $route;
+        $this->index($route);
+
+        return $route;
+    }
+
+    /**
+     * @throws LogicException when the method and path of the route are already declared
+     */
+    private function refuseTwice(Route $route): void
+    {
+        if (isset($this->declared[$route->method][$route->path])) {
+            throw new LogicException(sprintf('The route %s %s is declared twice.', $route->method, $route->path));
+        }
+
+        $this->declared[$route->method][$route->path] = true;
+    }
+
+    /**
+     * Files the route in the hash map of static paths, or among the dynamic paths of its segment count.
+     */
+    private function index(Route $route): void
+    {
+        if ($route->pattern->isStatic) {
+            $this->static[$route->method][$route->path] = $route;
+
+            return;
+        }
+
+        $this->dynamic[$route->method][self::segments($route->path)][] = $route;
+    }
+
+    private function find(string $method, string $path): ?RouteMatch
+    {
+        $route = $this->static[$method][$path] ?? null;
+
+        return $route === null ? $this->findDynamic($method, $path) : new RouteMatch($route, []);
+    }
+
+    /**
+     * The first dynamic route of the method that matches the path, among those with as many segments: O(k) for k
+     * such routes.
+     */
+    private function findDynamic(string $method, string $path): ?RouteMatch
+    {
+        $candidates = $this->dynamic[$method][self::segments($path)] ?? [];
+        $route = array_find(
+            $candidates,
+            static fn(Route $candidate): bool => $candidate->pattern->match($path) !== null,
+        );
+
+        return $route === null ? null : new RouteMatch($route, (array) $route->pattern->match($path));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function withHead(string $method): array
+    {
+        return $method === 'GET' ? ['GET', 'HEAD'] : [$method];
     }
 
     private static function normalize(string $path): string

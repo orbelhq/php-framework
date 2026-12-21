@@ -72,22 +72,52 @@ final readonly class Server
      */
     private function reply(array $message): array
     {
-        $params = is_array($message['params'] ?? null) ? $message['params'] : [];
-        $result = match ($message['method']) {
-            'initialize' => $this->initialize($params),
-            'ping' => (object) [],
-            'tools/list' => ['tools' => $this->tools->list()],
-            'tools/call' => $this->call($params),
-            default => null,
-        };
+        $result = $this->result($message['method'], self::params($message));
 
-        if ($result === null) {
-            return $message['method'] === 'tools/call'
-                ? self::error($message['id'], self::INVALID_PARAMS, 'Unknown tool')
-                : self::error($message['id'], self::METHOD_NOT_FOUND, 'Method not found: ' . $message['method']);
-        }
+        return $result === null
+            ? self::unanswered($message)
+            : ['jsonrpc' => '2.0', 'id' => $message['id'], 'result' => $result];
+    }
 
-        return ['jsonrpc' => '2.0', 'id' => $message['id'], 'result' => $result];
+    /**
+     * The result of the method, or null for a method or a tool that does not exist.
+     *
+     * @param array<mixed> $params
+     */
+    private function result(string $method, array $params): mixed
+    {
+        $methods = [
+            'initialize' => fn(): array => $this->initialize($params),
+            'ping' => static fn(): object => (object) [],
+            'tools/list' => fn(): array => ['tools' => $this->tools->list()],
+            'tools/call' => fn(): ?array => $this->call($params),
+        ];
+
+        return isset($methods[$method]) ? $methods[$method]() : null;
+    }
+
+    /**
+     * @param array{method: string, id: mixed, params?: mixed, jsonrpc: '2.0'} $message
+     *
+     * @return array<mixed>
+     */
+    private static function params(array $message): array
+    {
+        return is_array($message['params'] ?? null) ? $message['params'] : [];
+    }
+
+    /**
+     * The error of a request without a result: an unknown tool, or an unknown method.
+     *
+     * @param array{method: string, id: mixed, params?: mixed, jsonrpc: '2.0'} $message
+     *
+     * @return array<string, mixed>
+     */
+    private static function unanswered(array $message): array
+    {
+        return $message['method'] === 'tools/call'
+            ? self::error($message['id'], self::INVALID_PARAMS, 'Unknown tool')
+            : self::error($message['id'], self::METHOD_NOT_FOUND, 'Method not found: ' . $message['method']);
     }
 
     /**
@@ -115,9 +145,20 @@ final readonly class Server
     private function call(array $params): ?array
     {
         $name = $params['name'] ?? null;
+
+        return is_string($name) ? $this->tools->call($name, self::arguments($params)) : null;
+    }
+
+    /**
+     * @param array<mixed> $params
+     *
+     * @return array<mixed>
+     */
+    private static function arguments(array $params): array
+    {
         $arguments = $params['arguments'] ?? [];
 
-        return is_string($name) ? $this->tools->call($name, is_array($arguments) ? $arguments : []) : null;
+        return is_array($arguments) ? $arguments : [];
     }
 
     /**
@@ -127,7 +168,23 @@ final readonly class Server
      */
     private static function isMessage(mixed $message): bool
     {
-        return is_array($message) && ($message['jsonrpc'] ?? null) === '2.0' && is_string($message['method'] ?? null);
+        return is_array($message) && self::hasVersion($message) && self::hasMethod($message);
+    }
+
+    /**
+     * @param array<mixed> $message
+     */
+    private static function hasVersion(array $message): bool
+    {
+        return ($message['jsonrpc'] ?? null) === '2.0';
+    }
+
+    /**
+     * @param array<mixed> $message
+     */
+    private static function hasMethod(array $message): bool
+    {
+        return is_string($message['method'] ?? null);
     }
 
     /**

@@ -30,6 +30,16 @@ final class SchemaRules
         'array' => 'array',
     ];
 
+    /** JSON schema keyword => the rule of its bound, in the order of the rules */
+    private const array BOUNDS = [
+        'minLength' => 'min',
+        'minimum' => 'min',
+        'minItems' => 'min',
+        'maxLength' => 'max',
+        'maximum' => 'max',
+        'maxItems' => 'max',
+    ];
+
     /**
      * Turns the JSON schema of a request body back into validation rules, the reverse of the document.
      *
@@ -39,15 +49,34 @@ final class SchemaRules
      */
     public static function of(array $schema): array
     {
-        $required = is_array($schema['required'] ?? null) ? $schema['required'] : [];
-        $rules = [];
+        $required = self::arrayOf($schema['required'] ?? null);
+        $properties = self::arrayOf($schema['properties'] ?? null);
+        $rules = array_map(
+            static fn(int|string $name, mixed $field): string => self::rulesOf(
+                in_array($name, $required, true),
+                self::arrayOf($field),
+            ),
+            array_keys($properties),
+            $properties,
+        );
 
-        foreach (is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $field) {
-            $parts = in_array($name, $required, true) ? ['required'] : [];
-            $rules[(string) $name] = implode('|', [...$parts, ...self::fieldRules(is_array($field) ? $field : [])]);
-        }
+        return array_combine(array_map(strval(...), array_keys($properties)), $rules);
+    }
 
-        return $rules;
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function arrayOf(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
+    }
+
+    /**
+     * @param array<array-key, mixed> $field
+     */
+    private static function rulesOf(bool $required, array $field): string
+    {
+        return implode('|', [...$required ? ['required'] : [], ...self::fieldRules($field)]);
     }
 
     /**
@@ -59,18 +88,58 @@ final class SchemaRules
     {
         $types = self::strings($field['type'] ?? 'string');
         $type = array_values(array_diff($types, ['null']))[0] ?? 'string';
-        $rules = [...in_array('null', $types, true) ? ['nullable'] : [], self::typeRule($type, $field)];
-        $bounds = ['min' => ['minLength', 'minimum', 'minItems'], 'max' => ['maxLength', 'maximum', 'maxItems']];
 
-        foreach ($bounds as $rule => $keys) {
-            foreach ($keys as $key) {
-                $rules = is_numeric($field[$key] ?? null) ? [...$rules, $rule . ':' . $field[$key]] : $rules;
-            }
-        }
+        return [
+            ...self::nullable($types),
+            self::typeRule($type, $field),
+            ...self::bounds($field),
+            ...self::enum($field),
+        ];
+    }
 
+    /**
+     * @param list<string> $types
+     *
+     * @return list<string>
+     */
+    private static function nullable(array $types): array
+    {
+        return in_array('null', $types, true) ? ['nullable'] : [];
+    }
+
+    /**
+     * The `min` and `max` rules of the numeric bounds of a field.
+     *
+     * @param array<array-key, mixed> $field
+     *
+     * @return list<string>
+     */
+    private static function bounds(array $field): array
+    {
+        $rules = array_map(
+            static fn(string $key, string $rule): ?string => self::bound($rule, $field[$key] ?? null),
+            array_keys(self::BOUNDS),
+            self::BOUNDS,
+        );
+
+        return array_values(array_filter($rules, is_string(...)));
+    }
+
+    private static function bound(string $rule, mixed $value): ?string
+    {
+        return is_numeric($value) ? $rule . ':' . $value : null;
+    }
+
+    /**
+     * @param array<array-key, mixed> $field
+     *
+     * @return list<string>
+     */
+    private static function enum(array $field): array
+    {
         $enum = self::strings($field['enum'] ?? []);
 
-        return $enum === [] ? $rules : [...$rules, 'in:' . implode(',', $enum)];
+        return $enum === [] ? [] : ['in:' . implode(',', $enum)];
     }
 
     /** @return list<string> The scalar values of a schema keyword: `"string"` or `["string", "null"]`. */
@@ -86,12 +155,21 @@ final class SchemaRules
      */
     private static function typeRule(string $type, array $field): string
     {
+        return self::formatRule($field) ?? self::TYPES[$type] ?? 'string';
+    }
+
+    /**
+     * @param array<array-key, mixed> $field
+     */
+    private static function formatRule(array $field): ?string
+    {
         $format = $field['format'] ?? null;
 
-        if (is_string($format) && isset(self::FORMATS[$format])) {
-            return self::FORMATS[$format];
-        }
+        return is_string($format) ? self::formatNamed($format) : null;
+    }
 
-        return self::TYPES[$type] ?? 'string';
+    private static function formatNamed(string $format): ?string
+    {
+        return self::FORMATS[$format] ?? null;
     }
 }

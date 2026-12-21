@@ -37,9 +37,9 @@ final readonly class ApiDocs
         }
 
         $name = $config->string('app.name', 'Orbel API');
-        $openApi = new OpenApi($name, $config->string('app.version', '1.0.0'), $this->app->versions);
+        $openApi = new OpenApi($this->app->versions);
 
-        return $openApi->document($this->app->router->routes);
+        return $openApi->document($this->app->router->routes, $name, $config->string('app.version', '1.0.0'));
     }
 
     /**

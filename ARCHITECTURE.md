@@ -65,7 +65,7 @@ together.
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `LocalOnly`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `Sapi`, `PhpSapi`, `RequestId`, `RequestLog`, `MimeType`, `InertBody`, `Date`, `Blocks` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, `YYYY-MM-DD` dates, sending the response |
-| `Routing` | `Router`, `Route`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `ResponseSchema`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
+| `Routing` | `Router`, `Route`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `FieldSchema`, `ResponseSchema`, `NullableFields`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `Formats`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
@@ -111,7 +111,8 @@ A value reaches the controller as a string, except `int`: if a new type needs a 
 
 Rules are parsed from strings such as `required|string|max:80`. Add the name to `Rule::NAMES`, its check
 to `Rule::passes()` and the end of its message (`must be ...`) to `Rule::MESSAGES` (`src/Validation/Rule.php`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
-rule has a JSON schema equivalent, add it to `OpenApi::field()` (`src/Routing/OpenApi.php`), and the reverse
+rule has a JSON schema equivalent, add it to `FieldSchema::TYPES` or `FieldSchema::FORMATS`
+(`src/Routing/FieldSchema.php`), and the reverse
 to `SchemaRules` for `orbel make:api`.
 
 ### A controller argument

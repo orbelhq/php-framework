@@ -21,68 +21,37 @@ final readonly class OpenApi
         'uuid' => ['type' => 'string', 'format' => 'uuid'],
     ];
 
-    private const array TYPES = [
-        'string' => 'string',
-        'email' => 'string',
-        'url' => 'string',
-        'date' => 'string',
-        'datetime' => 'string',
-        'uuid' => 'string',
-        'integer' => 'integer',
-        'numeric' => 'number',
-        'boolean' => 'boolean',
-        'array' => 'array',
-        'file' => 'string',
-        'image' => 'string',
-        'in' => 'string',
-    ];
-
-    /** rule => JSON schema format */
-    private const array FORMATS = [
-        'email' => 'email',
-        'url' => 'uri',
-        'date' => 'date',
-        'datetime' => 'date-time',
-        'uuid' => 'uuid',
-        'file' => 'binary',
-        'image' => 'binary',
-    ];
-
     private const array PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
-    public function __construct(
-        private string $title,
-        private string $version,
-        private VersionPolicy $versions = new VersionPolicy(),
-    ) {}
+    /** The status and description of the success of a method; any other method answers `200`. */
+    private const array SUCCESS = ['POST' => ['201', 'Created'], 'DELETE' => ['204', 'No content']];
+
+    private const array COMPONENTS = [
+        'schemas' => ['Problem' => ResponseSchema::PROBLEM],
+        'responses' => ['Problem' => [
+            'description' => 'An error, as problem details (RFC 9457)',
+            'content' => ['application/problem+json' => [
+                'schema' => ['$ref' => '#/components/schemas/Problem'],
+            ]],
+        ]],
+    ];
+
+    public function __construct(private VersionPolicy $versions = new VersionPolicy()) {}
 
     /**
      * @param list<Route> $routes
      *
      * @return array<string, mixed>
      */
-    public function document(array $routes): array
+    public function document(array $routes, string $title, string $version): array
     {
-        $paths = [];
-
-        foreach ($routes as $route) {
-            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->path);
-            $paths[$path][strtolower($route->method)] = $this->operation($route);
-        }
+        $paths = $this->paths($routes);
 
         return [
             'openapi' => '3.1.0',
-            'info' => ['title' => $this->title, 'version' => $this->version],
+            'info' => ['title' => $title, 'version' => $version],
             'paths' => $paths === [] ? new stdClass() : $paths,
-            'components' => [
-                'schemas' => ['Problem' => ResponseSchema::PROBLEM],
-                'responses' => ['Problem' => [
-                    'description' => 'An error, as problem details (RFC 9457)',
-                    'content' => ['application/problem+json' => [
-                        'schema' => ['$ref' => '#/components/schemas/Problem'],
-                    ]],
-                ]],
-            ],
+            'components' => self::COMPONENTS,
         ];
     }
 
@@ -93,13 +62,32 @@ final readonly class OpenApi
      */
     public static function inputSchema(Route $route): array
     {
-        $schema = self::body($route->rules);
+        $schema = FieldSchema::body($route->rules);
         $parameters = array_map(static fn(string $type): array => self::PARAMETERS[$type], $route->pattern->parameters);
-        $properties = $parameters + (array) $schema['properties'] + Pagination::parameters($route->handler);
-        $required = [...array_keys($parameters), ...(array) ($schema['required'] ?? [])];
+        $properties = $parameters + $schema['properties'] + Pagination::parameters($route->handler);
+        $required = [...array_keys($parameters), ...$schema['required'] ?? []];
 
         return ['type' => 'object', 'properties' => $properties === [] ? new stdClass() : $properties]
-            + ($required === [] ? [] : ['required' => $required]);
+            + FieldSchema::required($required);
+    }
+
+    /**
+     * The operations of the routes, by path with its parameters written `{id}`, then by method.
+     *
+     * @param list<Route> $routes
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     */
+    private function paths(array $routes): array
+    {
+        $paths = [];
+
+        foreach ($routes as $route) {
+            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->path);
+            $paths[$path][strtolower($route->method)] = $this->operation($route);
+        }
+
+        return $paths;
     }
 
     /**
@@ -108,49 +96,79 @@ final readonly class OpenApi
     private function operation(Route $route): array
     {
         $texts = ['summary' => $route->summary, 'description' => $route->description];
-        $operation = array_filter($texts, static fn(string $text): bool => $text !== '');
-        $operation += $this->versions->isDeprecated($route->version) ? ['deprecated' => true] : [];
-        $rules = $route->rules;
-        $hasBody = $rules !== [] && in_array($route->method, ['POST', 'PUT', 'PATCH'], true);
-        $parameters = self::parameters($route, $hasBody ? [] : $rules);
+        $hasBody = $route->rules !== [] && in_array($route->method, ['POST', 'PUT', 'PATCH'], true);
 
-        if ($parameters !== []) {
-            $operation['parameters'] = $parameters;
-        }
-
-        if ($hasBody) {
-            $files = Rule::takeFiles($rules);
-            $content = [$files ? 'multipart/form-data' : 'application/json' => ['schema' => self::body($rules)]];
-            $operation['requestBody'] = ['required' => true, 'content' => $content];
-        }
-
-        return $operation + ['responses' => self::responses($route)];
+        return array_filter($texts, static fn(string $text): bool => $text !== '')
+            + $this->deprecation($route)
+            + self::parameters($route, $hasBody)
+            + ($hasBody ? ['requestBody' => self::requestBody($route->rules)] : [])
+            + ['responses' => self::responses($route)];
     }
 
     /**
-     * The path parameters, the query fields of the rules, then `page` and `per_page` on a paginated list.
+     * @return array{deprecated?: true}
+     */
+    private function deprecation(Route $route): array
+    {
+        return $this->versions->isDeprecated($route->version) ? ['deprecated' => true] : [];
+    }
+
+    /**
+     * The path parameters, the query fields of the rules when they are no body, then `page` and `per_page` on a
+     * paginated list.
      *
+     * @return array{parameters?: list<array<string, mixed>>}
+     */
+    private static function parameters(Route $route, bool $hasBody): array
+    {
+        $query = $hasBody ? [] : $route->rules;
+        $parameters = [
+            ...self::pathParameters($route),
+            ...self::queryParameters($query),
+            ...self::pageParameters($route),
+        ];
+
+        return $parameters === [] ? [] : ['parameters' => $parameters];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function pathParameters(Route $route): array
+    {
+        $types = $route->pattern->parameters;
+        $parameter = static fn(string $name, string $type): array => [
+            'name' => $name, 'in' => 'path', 'required' => true, 'schema' => self::PARAMETERS[$type],
+        ];
+
+        return array_map($parameter, array_keys($types), $types);
+    }
+
+    /**
      * @param array<string, string> $query
      *
      * @return list<array<string, mixed>>
      */
-    private static function parameters(Route $route, array $query): array
+    private static function queryParameters(array $query): array
     {
-        $parameters = [];
+        $parameter = static fn(string $name, string $rule): array => [
+            'name' => $name, 'in' => 'query', ...FieldSchema::field($rule),
+        ];
 
-        foreach ($route->pattern->parameters as $name => $type) {
-            $parameters[] = ['name' => $name, 'in' => 'path', 'required' => true, 'schema' => self::PARAMETERS[$type]];
-        }
+        return array_map($parameter, array_keys($query), $query);
+    }
 
-        foreach ($query as $name => $rule) {
-            $parameters[] = ['name' => $name, 'in' => 'query', ...self::field($rule)];
-        }
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function pageParameters(Route $route): array
+    {
+        $schemas = Pagination::parameters($route->handler);
+        $parameter = static fn(string $name, array $schema): array => [
+            'name' => $name, 'in' => 'query', 'required' => false, 'schema' => $schema,
+        ];
 
-        foreach (Pagination::parameters($route->handler) as $name => $schema) {
-            $parameters[] = ['name' => $name, 'in' => 'query', 'required' => false, 'schema' => $schema];
-        }
-
-        return $parameters;
+        return array_map($parameter, array_keys($schemas), $schemas);
     }
 
     /**
@@ -158,125 +176,63 @@ final readonly class OpenApi
      *
      * @return array<string, mixed>
      */
-    public static function body(array $rules): array
+    private static function requestBody(array $rules): array
     {
-        $properties = [];
-        $required = [];
+        $type = Rule::takeFiles($rules) ? 'multipart/form-data' : 'application/json';
 
-        foreach ($rules as $name => $rule) {
-            $field = self::field($rule);
-            $properties[$name] = $field['schema'];
-
-            if ($field['required']) {
-                $required[] = $name;
-            }
-        }
-
-        return ['type' => 'object', 'properties' => $properties] + ($required === [] ? [] : ['required' => $required]);
+        return ['required' => true, 'content' => [$type => ['schema' => FieldSchema::body($rules)]]];
     }
 
     /**
-     * Turns `required|string|max:80` into a JSON schema.
+     * The success of the route, with its body unless it has none, then the errors it can answer.
      *
-     * @return array{required: bool, schema: array<string, mixed>}
-     */
-    private static function field(string $rule): array
-    {
-        $rules = [];
-
-        foreach (Rule::parse($rule) as $part) {
-            $rules[$part->name] = implode(',', $part->arguments);
-        }
-
-        $name = array_find_key(self::TYPES, static fn(string $type, string $name): bool => isset($rules[$name]));
-        $type = $name === null ? null : self::TYPES[$name];
-
-        $schema = $type === null ? [] : ['type' => isset($rules['nullable']) ? [$type, 'null'] : $type];
-        $schema += self::format($rules);
-        $schema += isset($rules['in']) ? ['enum' => explode(',', $rules['in'])] : [];
-
-        return ['required' => isset($rules['required']), 'schema' => $schema + self::bounds($type, $rules)];
-    }
-
-    /**
-     * @param array<string, string> $rules
-     *
-     * @return array{format?: string}
-     */
-    private static function format(array $rules): array
-    {
-        $rule = array_find_key(self::FORMATS, static fn(string $format, string $rule): bool => isset($rules[$rule]));
-
-        return $rule === null ? [] : ['format' => self::FORMATS[$rule]];
-    }
-
-    /**
-     * @param array<string, string> $rules
-     *
-     * @return array<string, int|float|string>
-     */
-    private static function bounds(?string $type, array $rules): array
-    {
-        if (isset($rules['file']) || isset($rules['image'])) {
-            return self::fileBounds($rules);
-        }
-
-        $keys = match ($type) {
-            'string' => ['minLength', 'maxLength'],
-            'array' => ['minItems', 'maxItems'],
-            'integer', 'number' => ['minimum', 'maximum'],
-            default => null,
-        };
-        $bounds = [];
-
-        foreach ($keys === null ? [] : ['min' => $keys[0], 'max' => $keys[1]] as $rule => $key) {
-            if (isset($rules[$rule]) && is_numeric($rules[$rule])) {
-                $bounds[$key] = $rules[$rule] + 0;
-            }
-        }
-
-        return $bounds;
-    }
-
-    /**
-     * @param array<string, string> $rules
-     *
-     * @return array<string, string>
-     */
-    private static function fileBounds(array $rules): array
-    {
-        return isset($rules['max']) ? ['description' => sprintf('At most %s KB', $rules['max'])] : [];
-    }
-
-    /**
      * @return array<int|string, mixed> status codes as keys
      */
     private static function responses(Route $route): array
     {
-        $responses = match ($route->method) {
-            'POST' => ['201' => ['description' => 'Created']],
-            'DELETE' => ['204' => ['description' => 'No content']],
-            default => ['200' => ['description' => 'Success, in the data envelope']],
-        };
+        [$status, $description] = self::SUCCESS[$route->method] ?? ['200', 'Success, in the data envelope'];
+        $success = ['description' => $description] + self::content($route, $status);
+
+        return [$status => $success] + self::errors($route) + ['default' => self::PROBLEM];
+    }
+
+    /**
+     * The body of the success: none for a `204`, nor for a handler whose answer has no known schema.
+     *
+     * @return array{content?: array<string, mixed>}
+     */
+    private static function content(Route $route, string $status): array
+    {
         $schema = $route->responseSchema ?? ResponseSchema::of($route->handler);
-        $status = (string) array_key_first($responses);
 
-        if ($schema !== null && $status !== '204') {
-            $responses[$status]['content'] = ['application/json' => ['schema' => $schema]];
-        }
+        return $status === '204' ? [] : self::jsonContent($schema);
+    }
 
-        if (Pagination::parameters($route->handler) !== []) {
-            $responses['400'] = self::PROBLEM;
-        }
+    /**
+     * @param array<string, mixed>|null $schema
+     *
+     * @return array{content?: array<string, mixed>}
+     */
+    private static function jsonContent(?array $schema): array
+    {
+        return $schema === null ? [] : ['content' => ['application/json' => ['schema' => $schema]]];
+    }
 
-        if ($route->pattern->parameters !== []) {
-            $responses['404'] = self::PROBLEM;
-        }
+    /**
+     * `400` for a bad page, `404` for a missing path parameter, `422` for invalid fields.
+     *
+     * @return array<int, array<string, string>> by status
+     */
+    private static function errors(Route $route): array
+    {
+        $answers = [
+            '400' => Pagination::parameters($route->handler) !== [],
+            '404' => $route->pattern->parameters !== [],
+            '422' => $route->rules !== [],
+        ];
 
-        if ($route->rules !== []) {
-            $responses['422'] = self::PROBLEM;
-        }
+        $answered = array_filter($answers, static fn(bool $answers): bool => $answers);
 
-        return $responses + ['default' => self::PROBLEM];
+        return array_map(static fn(): array => self::PROBLEM, $answered);
     }
 }
