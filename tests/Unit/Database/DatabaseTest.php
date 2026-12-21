@@ -98,13 +98,7 @@ final class DatabaseTest extends TestCase
     public function aTransactionInsideAnotherJoinsIt(): void
     {
         try {
-            $this->db->transaction(static function (Database $db): void {
-                $db->transaction(static fn(Database $db): int => $db->insert('products', ['name' => 'Lamp']));
-
-                self::assertCount(1, $db->all('products'));
-
-                throw new RuntimeException('stop');
-            });
+            $this->db->transaction(self::insertInAnInnerTransactionThenStop(...));
         } catch (RuntimeException $error) {
             self::assertSame('stop', $error->getMessage());
         }
@@ -116,11 +110,7 @@ final class DatabaseTest extends TestCase
     public function aFailedTransactionIsRolledBack(): void
     {
         try {
-            $this->db->transaction(static function (Database $db): void {
-                $db->insert('products', ['name' => 'Lamp']);
-
-                throw new RuntimeException('stop');
-            });
+            $this->db->transaction(self::insertThenStop(...));
         } catch (RuntimeException) {
         }
 
@@ -192,5 +182,21 @@ final class DatabaseTest extends TestCase
         );
 
         Database::fromEnv(new Env(['DB_CONNECTION' => 'oracle']));
+    }
+
+    private static function insertInAnInnerTransactionThenStop(Database $db): never
+    {
+        $db->transaction(static fn(Database $db): int => $db->insert('products', ['name' => 'Lamp']));
+
+        self::assertCount(1, $db->all('products'));
+
+        throw new RuntimeException('stop');
+    }
+
+    private static function insertThenStop(Database $db): never
+    {
+        $db->insert('products', ['name' => 'Lamp']);
+
+        throw new RuntimeException('stop');
     }
 }

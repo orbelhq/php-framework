@@ -35,7 +35,7 @@ final readonly class Hydrator
     /** @var list<ReflectionParameter> */
     private array $parameters;
 
-    /** @var array<string, Closure(mixed): mixed> the conversion of each typed field, by name */
+    /** @var array<string, (Closure(mixed): mixed)|null> the conversion of each field, by name; null keeps its value */
     private array $casts;
 
     /**
@@ -45,18 +45,9 @@ final readonly class Hydrator
     {
         $this->reflection = new ReflectionClass($class);
         $this->parameters = $this->reflection->getConstructor()?->getParameters() ?? [];
-        $casts = [];
-
-        foreach ($this->parameters as $parameter) {
-            $type = $parameter->getType();
-            $cast = $type instanceof ReflectionNamedType ? self::cast($type->getName()) : null;
-
-            if ($cast !== null) {
-                $casts[$parameter->getName()] = $cast;
-            }
-        }
-
-        $this->casts = $casts;
+        $name = static fn(ReflectionParameter $parameter): string => $parameter->getName();
+        $names = array_map($name, $this->parameters);
+        $this->casts = array_combine($names, array_map(self::castOf(...), $this->parameters));
     }
 
     /**
@@ -68,18 +59,41 @@ final readonly class Hydrator
      */
     public function hydrate(array $row): object
     {
-        $arguments = [];
+        $argument = fn(ReflectionParameter $parameter): array => $this->argument($parameter, $row);
 
-        foreach ($this->parameters as $parameter) {
-            $name = $parameter->getName();
+        return $this->instantiate(array_merge(...array_map($argument, $this->parameters)));
+    }
 
-            if (array_key_exists($name, $row)) {
-                $arguments[$name] = $this->convert($name, $row[$name]);
-            } elseif (!$parameter->isDefaultValueAvailable()) {
-                throw ModelException::missing($this->class, $name);
-            }
-        }
+    /**
+     * The argument of a parameter, by name, converted from the row; none when the row leaves out a parameter that
+     * has a default value.
+     *
+     * @param array<array-key, mixed> $row
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ModelException when the field is missing or cannot be converted
+     */
+    private function argument(ReflectionParameter $parameter, array $row): array
+    {
+        $name = $parameter->getName();
 
+        return match (true) {
+            array_key_exists($name, $row) => [$name => $this->convert($name, $row[$name])],
+            $parameter->isDefaultValueAvailable() => [],
+            default => throw ModelException::missing($this->class, $name),
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     *
+     * @return T
+     *
+     * @throws ModelException when an argument does not fit its parameter
+     */
+    private function instantiate(array $arguments): object
+    {
         try {
             return $this->reflection->newInstanceArgs($arguments);
         } catch (TypeError $error) {
@@ -91,17 +105,35 @@ final readonly class Hydrator
     {
         $cast = $this->casts[$name] ?? null;
 
-        if ($value === null || $cast === null) {
-            return $value;
-        }
+        return $cast === null ? $value : self::converted($name, $cast, $value);
+    }
 
+    /**
+     * The value through the conversion of its field; null stays null.
+     *
+     * @param Closure(mixed): mixed $cast
+     *
+     * @throws ModelException when the value cannot be converted
+     */
+    private static function converted(string $name, Closure $cast, mixed $value): mixed
+    {
         try {
-            return $cast($value);
+            return $value === null ? null : $cast($value);
         } catch (Exception|TypeError|ValueError $error) {
             $message = sprintf('The field "%s" cannot be converted: %s', $name, $error->getMessage());
 
             throw new ModelException($message, 0, $error);
         }
+    }
+
+    /**
+     * @return (Closure(mixed): mixed)|null
+     */
+    private static function castOf(ReflectionParameter $parameter): ?Closure
+    {
+        $type = $parameter->getType();
+
+        return $type instanceof ReflectionNamedType ? self::cast($type->getName()) : null;
     }
 
     /**
@@ -111,16 +143,41 @@ final readonly class Hydrator
      */
     private static function cast(string $type): ?Closure
     {
-        return match (true) {
-            $type === 'int' => static fn(mixed $value): mixed => is_numeric($value) && fmod((float) $value, 1.0) !== 0.0
-                ? throw new ValueError('the number is not an integer')
-                : $value,
-            $type === 'array' => static fn(mixed $value): mixed => is_string($value) ? Json::parse($value) : $value,
-            $type === DateTimeImmutable::class
-                => static fn(mixed $value): mixed => is_string($value) ? new DateTimeImmutable($value) : $value,
-            is_subclass_of($type, BackedEnum::class) => self::backed($type),
-            default => null,
-        };
+        $casts = [
+            'int' => self::integer(...),
+            'array' => self::decoded(...),
+            DateTimeImmutable::class => self::date(...),
+        ];
+
+        return $casts[$type] ?? self::enumCast($type);
+    }
+
+    /**
+     * @return (Closure(mixed): mixed)|null
+     */
+    private static function enumCast(string $type): ?Closure
+    {
+        return is_subclass_of($type, BackedEnum::class) ? self::backed($type) : null;
+    }
+
+    /**
+     * A number with a fraction is refused: PHP would drop the fraction of `7.5` given to an `int` parameter.
+     */
+    private static function integer(mixed $value): mixed
+    {
+        return is_numeric($value) && fmod((float) $value, 1.0) !== 0.0
+            ? throw new ValueError('the number is not an integer')
+            : $value;
+    }
+
+    private static function decoded(mixed $value): mixed
+    {
+        return is_string($value) ? Json::parse($value) : $value;
+    }
+
+    private static function date(mixed $value): mixed
+    {
+        return is_string($value) ? new DateTimeImmutable($value) : $value;
     }
 
     /**
@@ -136,7 +193,15 @@ final readonly class Hydrator
         $isInt = (string) new ReflectionEnum($enum)->getBackingType() === 'int';
 
         return static fn(mixed $value): mixed => is_int($value) || is_string($value)
-            ? $enum::from($isInt && is_numeric($value) ? (int) $value : $value)
+            ? self::enumCase($enum, $isInt, $value)
             : $value;
+    }
+
+    /**
+     * @param class-string<BackedEnum> $enum
+     */
+    private static function enumCase(string $enum, bool $isInt, int|string $value): BackedEnum
+    {
+        return $enum::from($isInt && is_numeric($value) ? (int) $value : $value);
     }
 }

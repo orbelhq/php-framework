@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Closure;
 use JsonException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
@@ -60,17 +61,10 @@ final readonly class JsonTable implements Table
     #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
-        $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
-        unset($query['sort']);
-        $rows = array_values(array_filter($this->read(), static fn(array $row): bool => self::matches($row, $query)));
-
-        $column = ltrim($sort, '-');
-        $direction = str_starts_with($sort, '-') ? -1 : 1;
-        usort($rows, static function (array $a, array $b) use ($column, $direction): int {
-            $order = $direction * (($a[$column] ?? null) <=> ($b[$column] ?? null));
-
-            return $order !== 0 ? $order : $a['id'] <=> $b['id'];
-        });
+        $list = new ListQuery($query);
+        $matches = static fn(array $row): bool => JsonRows::matches($row, $list->filters);
+        $rows = array_filter($this->read(), $matches);
+        usort($rows, JsonRows::order($list));
 
         return new Paginated(array_slice($rows, $page->offset(), $page->size), count($rows), $page);
     }
@@ -113,23 +107,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function update(int $id, array $values): ?array
     {
-        $file = $this->open();
-
-        try {
-            $rows = self::rows($file);
-
-            if (!isset($rows[$id])) {
-                return null;
-            }
-
-            unset($values['id']);
-            $rows[$id] = [...$rows[$id], ...$values];
-            $file->rewrite(self::encode($rows));
-
-            return ['id' => $id, ...$rows[$id]];
-        } finally {
-            $file->close();
-        }
+        return $this->changing(static fn(OpenFile $file): ?array => self::updated($file, $id, $values));
     }
 
     /**
@@ -138,22 +116,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function delete(int $id): bool
     {
-        $file = $this->open();
-
-        try {
-            $rows = self::rows($file);
-
-            if (!isset($rows[$id])) {
-                return false;
-            }
-
-            $rows[$id] = null;
-            $file->rewrite(self::encode($rows));
-
-            return true;
-        } finally {
-            $file->close();
-        }
+        return $this->changing(static fn(OpenFile $file): bool => self::deleted($file, $id));
     }
 
     /**
@@ -167,23 +130,88 @@ final readonly class JsonTable implements Table
      */
     private function append(array $added): int
     {
+        return $this->changing(static fn(OpenFile $file): int => self::appended($file, $added));
+    }
+
+    /**
+     * Runs the change on the file, open under its lock, and closes it.
+     *
+     * @template R
+     *
+     * @param Closure(OpenFile): R $change
+     *
+     * @return R
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private function changing(Closure $change): mixed
+    {
         $file = $this->open();
 
         try {
-            $rows = self::rows($file);
-            $id = $rows === [] ? 0 : max(array_keys($rows));
-
-            foreach ($added as $values) {
-                unset($values['id']);
-                $rows[++$id] = $values;
-            }
-
-            $file->rewrite(self::encode($rows));
-
-            return $id;
+            return $change($file);
         } finally {
             $file->close();
         }
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     *
+     * @return array<array-key, mixed>|null
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private static function updated(OpenFile $file, int $id, array $values): ?array
+    {
+        $rows = JsonRows::rows($file);
+
+        if (!isset($rows[$id])) {
+            return null;
+        }
+
+        unset($values['id']);
+        $rows[$id] = [...$rows[$id], ...$values];
+        $file->rewrite(JsonRows::encode($rows));
+
+        return ['id' => $id, ...$rows[$id]];
+    }
+
+    /**
+     * @throws JsonException when the file is corrupted
+     */
+    private static function deleted(OpenFile $file, int $id): bool
+    {
+        $rows = JsonRows::rows($file);
+
+        if (!isset($rows[$id])) {
+            return false;
+        }
+
+        $rows[$id] = null;
+        $file->rewrite(JsonRows::encode($rows));
+
+        return true;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $added
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private static function appended(OpenFile $file, array $added): int
+    {
+        $rows = JsonRows::rows($file);
+        $id = $rows === [] ? 0 : max(array_keys($rows));
+
+        foreach ($added as $values) {
+            unset($values['id']);
+            $rows[++$id] = $values;
+        }
+
+        $file->rewrite(JsonRows::encode($rows));
+
+        return $id;
     }
 
     /**
@@ -197,21 +225,20 @@ final readonly class JsonTable implements Table
     {
         $file = Files::openToRead($this->file);
 
-        if ($file === null) {
-            return [];
-        }
+        return $file === null ? [] : self::stored($file);
+    }
 
+    /**
+     * @return array<int, array<array-key, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private static function stored(OpenFile $file): array
+    {
         try {
             $file->lock(LOCK_SH);
-            $stored = [];
 
-            foreach (self::rows($file) as $id => $row) {
-                if ($row !== null) {
-                    $stored[$id] = ['id' => $id, ...$row];
-                }
-            }
-
-            return $stored;
+            return JsonRows::withIds(JsonRows::rows($file));
         } finally {
             $file->close();
         }
@@ -230,46 +257,4 @@ final readonly class JsonTable implements Table
         return $file;
     }
 
-    /**
-     * @return array<int, array<array-key, mixed>|null>
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    private static function rows(OpenFile $file): array
-    {
-        $contents = $file->contents();
-        $decoded = $contents === '' ? [] : Json::parse($contents);
-        $rows = [];
-
-        foreach (is_array($decoded) ? $decoded : [] as $id => $row) {
-            if (is_array($row) || $row === null) {
-                $rows[(int) $id] = $row;
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
-     * @param array<array-key, mixed> $row
-     * @param array<string, mixed> $query
-     */
-    private static function matches(array $row, array $query): bool
-    {
-        foreach ($query as $column => $value) {
-            if (($row[$column] ?? null) !== $value) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param array<int, array<array-key, mixed>|null> $rows
-     */
-    private static function encode(array $rows): string
-    {
-        return json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
-    }
 }

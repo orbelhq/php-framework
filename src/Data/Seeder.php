@@ -24,16 +24,18 @@ final class Seeder
      */
     public function table(string $name, int $count, Closure $row): void
     {
-        $rows = [];
+        $numbers = $count > 0 ? range(1, $count) : [];
+        $this->insert($name, array_map(fn(int $number): array => $row($this->fake, $number), $numbers));
+        $this->counts[$name] = ($this->counts[$name] ?? 0) + max(0, $count);
+    }
 
-        for ($number = 1; $number <= $count; $number++) {
-            $rows[] = $row($this->fake, $number);
-        }
-
+    /**
+     * @param list<array<string, mixed>> $rows
+     */
+    private function insert(string $name, array $rows): void
+    {
         if ($rows !== []) {
             $this->storage->table($name)->insertMany($rows);
         }
-
-        $this->counts[$name] = ($this->counts[$name] ?? 0) + max(0, $count);
     }
 }

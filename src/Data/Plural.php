@@ -54,11 +54,23 @@ final class Plural
      */
     public static function singular(string $plural): string
     {
+        return preg_match('/[^aeiou]ies\z/i', $plural) === 1 ? substr($plural, 0, -3) . 'y' : self::withoutS($plural);
+    }
+
+    private static function withoutS(string $plural): string
+    {
         return match (true) {
-            preg_match('/[^aeiou]ies\z/i', $plural) === 1 => substr($plural, 0, -3) . 'y',
-            str_ends_with($plural, 'es') && self::of(substr($plural, 0, -2)) === $plural => substr($plural, 0, -2),
+            self::takesEs($plural) => substr($plural, 0, -2),
             str_ends_with($plural, 's') => substr($plural, 0, -1),
             default => $plural,
         };
+    }
+
+    /**
+     * Whether `of()` adds `-es` to the word left without it: `boxes` is `box`, `statuses` is `status`.
+     */
+    private static function takesEs(string $plural): bool
+    {
+        return str_ends_with($plural, 'es') && self::of(substr($plural, 0, -2)) === $plural;
     }
 }

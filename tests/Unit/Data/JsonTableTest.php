@@ -48,13 +48,21 @@ final class JsonTableTest extends TestCase
     }
 
     #[Test]
-    public function itInsertsFindsAndDeletesRows(): void
+    public function itInsertsAndFindsRows(): void
     {
         $table = new JsonTable($this->file);
 
         self::assertSame(['id' => 1, 'name' => 'Ada'], $table->insert(['name' => 'Ada']));
         self::assertSame(['id' => 2, 'name' => 'Linus'], $table->insert(['id' => 9, 'name' => 'Linus']));
         self::assertSame(['id' => 2, 'name' => 'Linus'], $table->find(2));
+    }
+
+    #[Test]
+    public function aDeletedRowIsGoneAndItsIdNeverComesBack(): void
+    {
+        $table = new JsonTable($this->file);
+        $table->insertMany([['name' => 'Ada'], ['name' => 'Linus']]);
+
         self::assertTrue($table->delete(2));
         self::assertFalse($table->delete(2));
         self::assertNull($table->find(2));
