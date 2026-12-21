@@ -84,6 +84,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A request body that is a JSON list, such as `[1, 2]` or `[]`, answers `400` like any other body that is not a JSON
+  object, instead of reaching the rules as numbered fields. `TestClient` sends `[]` as the object `{}`.
+- Every problem document carries the reason phrase of its status (RFC 9110 §15, RFC 6585) as its `title`, such as
+  `Gone` for 410 or `Not Implemented` for 501, instead of `Error`; an unregistered status takes the phrase of its
+  class (`499` is a `Bad Request`).
 - A model ending in a consonant and `y` is stored and routed under its English plural: `Category` is the table
   `categories`, the folder `src/Categories` and the route `/categories`, instead of `categorys`; `Address` is
   `addresses`. `orbel make:api` names the model of `/v1/categories` `Category` and of `/v1/statuses` `Status`,

@@ -153,6 +153,15 @@ final class ApplicationTest extends TestCase
             $send('"Ada"')->status(),
             $send('"Ada"')->json()['detail'] ?? null,
         ]);
+
+        foreach (['[1, 2]', '[]', " \n[]"] as $list) {
+            self::assertSame([400, 'The request body must be a JSON object.'], [
+                $send($list)->status(),
+                $send($list)->json()['detail'] ?? null,
+            ]);
+        }
+
+        self::assertSame(422, $send(" \t\r\n{}")->status());
     }
 
     public function testOnlyAJsonMediaTypeIsReadAsJson(): void
