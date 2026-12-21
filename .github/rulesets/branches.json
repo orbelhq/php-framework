@@ -13,7 +13,6 @@
     "ref_name": {
       "include": [
         "~DEFAULT_BRANCH",
-        "refs/heads/main",
         "refs/heads/*.x"
       ],
       "exclude": []

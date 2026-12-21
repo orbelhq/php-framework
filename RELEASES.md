@@ -70,9 +70,10 @@ The supported PHP versions of a release are those tested in its CI matrix (8.4 a
 `.github/rulesets/` holds the GitHub rulesets of the repository, applied through Settings > Rules >
 Rulesets > New ruleset > Import a ruleset:
 
-- `branches.json` protects the default branch, `main` and every `N.x` branch: no deletion, no force
-  push, changes land through a pull request with resolved threads, and the CI must pass on every
-  PHP version.
+- `main.json` protects `main`: no deletion, no force push, changes land through a pull request with
+  resolved threads, and the CI must pass on every PHP version.
+- `branches.json` protects the default branch and every `N.x` branch the same way, and also requires
+  the `Legacy` check that those branches still run.
 - `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
 
 Repository admins can bypass both rulesets in an emergency.
