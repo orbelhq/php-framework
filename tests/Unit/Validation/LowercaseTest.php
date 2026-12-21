@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Validation;
 
 use Orbel\Data\JsonTable;
 use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\UnreadTables;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -15,7 +16,8 @@ final class LowercaseTest extends TestCase
 {
     public function testTheValueIsKeptInLowercase(): void
     {
-        $input = new Validator()->validate(['email' => 'Ada@OrbelHQ.com'], ['email' => 'required|email|lowercase']);
+        $validator = new Validator(UnreadTables::get());
+        $input = $validator->validate(['email' => 'Ada@OrbelHQ.com'], ['email' => 'required|email|lowercase']);
 
         self::assertSame(['email' => 'ada@orbelhq.com'], $input->all());
     }
@@ -45,7 +47,7 @@ final class LowercaseTest extends TestCase
             ['email' => 'éva@orbelhq.com', 'name' => 'Éva'],
             Rule::query(['email' => 'ÉVA@OrbelHQ.com', 'name' => 'Éva'], $rules),
         );
-        $input = new Validator()->validate(['tags' => ['X']], ['tags' => 'array|lowercase']);
+        $input = new Validator(UnreadTables::get())->validate(['tags' => ['X']], ['tags' => 'array|lowercase']);
 
         self::assertSame(['tags' => ['X']], $input->all());
     }

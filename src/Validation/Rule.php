@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Validation;
 
 use DateTimeImmutable;
-use finfo;
 use InvalidArgumentException;
+use Orbel\Http\MimeType;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
@@ -174,7 +174,7 @@ final readonly class Rule
             'array' => is_array($value),
             'email', 'url', 'date', 'datetime', 'uuid' => is_string($value) && $this->hasFormat($value),
             'file' => self::isFile($value),
-            'image' => self::isFile($value) && in_array(self::mimeType($value), self::IMAGES, true),
+            'image' => self::isFile($value) && in_array(MimeType::of($value), self::IMAGES, true),
             'in' => in_array($value, $this->arguments, true),
             default => true,
         };
@@ -216,14 +216,6 @@ final readonly class Rule
     private static function isFile(mixed $value): bool
     {
         return $value instanceof UploadedFileInterface && $value->getError() === UPLOAD_ERR_OK;
-    }
-
-    /**
-     * The type read from the content, never the one the client sent.
-     */
-    private static function mimeType(UploadedFileInterface $file): string
-    {
-        return (string) new finfo(FILEINFO_MIME_TYPE)->buffer((string) $file->getStream());
     }
 
     private static function isDate(string $value): bool

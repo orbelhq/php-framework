@@ -46,6 +46,8 @@ these changes:
 - `Seeder::$counts` lists the rows inserted per table: write `$seed->counts` in place of `$seed->counts()`.
 - A repository declares its model as a property, `protected string $model = User::class;`, as `make:resource`
   writes it: one that only assigns it in a constructor no longer loads.
+- `new Validator()` takes the tables that `unique` and `exists` read: `new Validator(fn(string $name): Table
+  => $storage->table($name))`.
 
 ## From 0.7 to 1.0
 

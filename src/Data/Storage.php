@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Closure;
-use finfo;
 use Orbel\Database\Database;
+use Orbel\Http\MimeType;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
@@ -82,9 +82,9 @@ final readonly class Storage
 
     private static function extension(UploadedFileInterface $file): string
     {
-        $type = new finfo(FILEINFO_MIME_TYPE)->buffer((string) $file->getStream());
+        $type = MimeType::of($file);
 
-        if (is_string($type) && isset(self::IMAGES[$type])) {
+        if (isset(self::IMAGES[$type])) {
             return '.' . self::IMAGES[$type];
         }
 

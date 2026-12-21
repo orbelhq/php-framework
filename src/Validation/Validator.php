@@ -18,9 +18,9 @@ final readonly class Validator
     private const array STORAGE_RULES = ['unique', 'exists'];
 
     /**
-     * @param (Closure(string): Table)|null $tables the tables that `unique:users` and `exists:venues` read
+     * @param Closure(string): Table $tables the tables that `unique:users` and `exists:venues` read
      */
-    public function __construct(private ?Closure $tables = null) {}
+    public function __construct(private Closure $tables) {}
 
     /**
      * @param array<mixed> $data
@@ -135,10 +135,6 @@ final readonly class Validator
             return 'must be a string or a number';
         }
 
-        if ($this->tables === null) {
-            return null;
-        }
-
         $rows = ($this->tables)($rule->arguments[0] ?? '')->paginate(new Page(1, 2), [$field => $value])->items;
         $taken = array_any($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
 
@@ -152,10 +148,6 @@ final readonly class Validator
     private function checkExists(Rule $rule, mixed $value): ?string
     {
         $table = $rule->arguments[0] ?? '';
-
-        if ($this->tables === null) {
-            return null;
-        }
 
         $found = is_int($value) && $value > 0 && ($this->tables)($table)->find($value) !== null;
 
