@@ -59,6 +59,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `orbel cache:prune` deletes the expired entries of the cache, for a server other than a FrankenPHP worker: run it
+  from cron (see UPGRADE.md).
 - `Json::parse()` decodes any JSON value, with objects as arrays, and throws on invalid JSON; `Json::decode()`
   still requires an object or an array.
 - `Cache::increment()`, a counter shared by every worker under a lock.
@@ -87,6 +89,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- The cache no longer prunes itself on a random write: pruning reads every file of `storage/cache`, which a
+  request must not wait for. A FrankenPHP worker prunes after a response, once every 15
+  minutes for all the workers; `orbel cache:prune` does it under another server.
 - The response schema of an action, in `orbel openapi` and `/docs`, is still left out when the model or the resource
   refuses its sample with an exception, a `TypeError` or a `ValueError`, but any other `Error`, such as a call on
   `null` in `toArray()`, now goes on: it is a bug of the application, not a missing schema. The sample texts are
@@ -134,6 +139,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A cache file holding an object that its class no longer accepts after a deploy is read as damaged and deleted,
+  instead of throwing from every read and stopping a prune at that file.
 - The type of an upload is read from its first 8 KB even when its stream answers a read with fewer bytes, as a
   PSR-7 stream may: it used to be read from that first answer only.
 - The `Deprecation` and `Sunset` dates of `config/versions.php` are midnight UTC whatever the timezone of the

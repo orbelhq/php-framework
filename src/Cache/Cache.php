@@ -15,7 +15,8 @@ use Psr\SimpleCache\CacheInterface;
 
 /**
  * PSR-16 cache stored in files, one per key, under `storage/cache`. Shared by every worker. Expired entries are
- * deleted when read, and by `prune()`. The folder is created `0700` and each file `0600`: sessions live here.
+ * deleted when read, and by `prune()` (`orbel cache:prune`). The folder is created `0700` and each file `0600`:
+ * sessions live here.
  * A file is named by the SHA-256 of its key and holds an {@see Entry} with the key, which a read checks.
  *
  * Values are stored with `serialize()`: PSR-16 caches any serializable value, objects included, so `unserialize()`
@@ -116,8 +117,8 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
-     * Deletes the expired and damaged entries: a key that is never read again would otherwise stay on disk. The
-     * cache runs it on one write in a hundred, like the garbage collection of PHP sessions.
+     * Deletes the expired and damaged entries: a key that is never read again would otherwise stay on disk.
+     * `orbel cache:prune` runs it, out of the requests: it reads every file of the cache.
      *
      * @return bool false when an entry could not be read or deleted: it is left for the next prune
      *
@@ -199,10 +200,6 @@ final readonly class Cache implements CacheInterface, Counter
     {
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);
         Files::replace($this->file($entry->key), $entry->encode(), Files::PRIVATE_FILE);
-
-        if (random_int(1, 100) === 1) {
-            $this->prune();
-        }
     }
 
     /**

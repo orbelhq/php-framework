@@ -55,6 +55,11 @@ these changes:
   (`data:`, `php://`...), a NUL byte or `..`; `DB_HOST` takes a host name or an IP address, not a socket folder.
   The application stops at startup otherwise, as it does for a `;` or whitespace in `DB_DATABASE` (MySQL,
   PostgreSQL), `DB_SSL_MODE` or `DB_SSL_CA` (PostgreSQL).
+- The cache no longer prunes on a write. A FrankenPHP worker, the default, prunes after a response once every
+  15 minutes for all the workers. Under another server, add `*/15 * * * * cd /path/to/app && php orbel cache:prune`
+  to the crontab of the user that runs the application (the cache folder is readable by that user only), or
+  `docker compose exec -T api php orbel cache:prune` from the host: otherwise the entries of keys never read again,
+  such as rate limits and sessions of clients gone, stay on disk.
 - `Cache::remember()` returns `mixed`: check the type of the value before using it, such as
   `is_array($totals) ? $totals : []`.
 - A row of `Database` and of a `Table` is typed `array<array-key, mixed>`: a column named by a number, such as

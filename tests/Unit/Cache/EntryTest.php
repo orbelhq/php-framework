@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 final class EntryTest extends TestCase
 {
+    /** A date that `unserialize()` refuses with an `Error`, as a class changed by a deploy would. */
+    public const string UNSERIALIZABLE = 'O:17:"DateTimeImmutable":1:{s:4:"date";i:5;}';
+
     public function testAnEncodedEntryDecodesToTheSameEntry(): void
     {
         $entry = Entry::decode(new Entry('name', ['a' => 1], 0)->encode());
@@ -27,6 +30,13 @@ final class EntryTest extends TestCase
     public function testAnotherSerializedValueIsNoEntry(): void
     {
         $serialized = serialize(['name', 'value']);
+
+        self::assertNull(Entry::decode(hash('xxh128', $serialized) . $serialized));
+    }
+
+    public function testAValueThatCannotBeUnserializedIsNoEntry(): void
+    {
+        $serialized = self::UNSERIALIZABLE;
 
         self::assertNull(Entry::decode(hash('xxh128', $serialized) . $serialized));
     }

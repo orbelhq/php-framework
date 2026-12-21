@@ -6,6 +6,7 @@ namespace Orbel\Cache;
 
 use DateInterval;
 use DateTimeImmutable;
+use Throwable;
 
 /**
  * One value of the cache, with its key and its expiry time (0 for never), as a cache file holds it: the XXH128
@@ -39,7 +40,8 @@ final readonly class Entry
     }
 
     /**
-     * The entry of the contents of a cache file; null when they are damaged, or written by 1.1 without their hash.
+     * The entry of the contents of a cache file; null when they are damaged, written by 1.1 without their hash, or
+     * hold an object that its class no longer accepts after a deploy: any error of `unserialize()` is a damaged file.
      */
     public static function decode(string $contents): ?self
     {
@@ -49,7 +51,11 @@ final readonly class Entry
             return null;
         }
 
-        $entry = unserialize($serialized);
+        try {
+            $entry = unserialize($serialized);
+        } catch (Throwable) {
+            return null;
+        }
 
         return $entry instanceof self ? $entry : null;
     }

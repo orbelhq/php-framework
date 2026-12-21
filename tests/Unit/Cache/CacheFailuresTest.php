@@ -10,6 +10,7 @@ use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Tests\Fixtures\FailingStream;
+use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -103,21 +104,10 @@ final class CacheFailuresTest extends TestCase
 
     public function testPruneLeavesAnEntryItCannotDeleteAndSaysSo(): void
     {
-        if (posix_geteuid() === 0) {
-            self::markTestSkipped('The superuser deletes any file.');
-        }
-
-        $damaged = $this->directory . '/damaged.cache';
-        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        Files::write($damaged, 'not an entry');
-        chmod($this->directory, 0o500);
-
-        try {
+        UndeletableEntry::in($this->directory, function (string $entry): void {
             self::assertFalse($this->cache->prune());
-            self::assertFileExists($damaged);
-        } finally {
-            chmod($this->directory, 0o700);
-        }
+            self::assertFileExists($entry);
+        });
     }
 
     public function testAnEntryThatCannotBeReadIsACacheError(): void

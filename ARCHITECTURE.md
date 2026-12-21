@@ -69,7 +69,7 @@ others together.
 | `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
 | `Filesystem` | `Files`, `Folders`, `OpenFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, and the modes of `storage/` |
-| `Cache` | `Cache`, `Entry`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; `increment()` counts under a lock |
+| `Cache` | `Cache`, `Entry`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; `increment()` counts under a lock; an expired entry leaves when read, or when `WorkerRunner` or `orbel cache:prune` prunes |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |

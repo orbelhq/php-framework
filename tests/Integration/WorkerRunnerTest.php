@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use Orbel\Cache\Cache;
+use Orbel\Cache\Entry;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
@@ -12,6 +15,7 @@ use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Tests\Fixtures\Sapi;
+use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +51,7 @@ final class WorkerRunnerTest extends TestCase
     {
         $this->expectOutputString(self::HEALTH);
 
-        new WorkerRunner(self::app())->run();
+        new WorkerRunner($this->app())->run();
     }
 
     #[RunInSeparateProcess]
@@ -56,7 +60,7 @@ final class WorkerRunnerTest extends TestCase
         require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
-        new WorkerRunner(self::app(), maxRequests: 3)->run();
+        new WorkerRunner($this->app(), maxRequests: 3)->run();
 
         self::assertSame(3, Sapi::$requests);
     }
@@ -68,7 +72,7 @@ final class WorkerRunnerTest extends TestCase
         $_SERVER['MAX_REQUESTS'] = '2';
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
-        new WorkerRunner(self::app())->run();
+        new WorkerRunner($this->app())->run();
 
         self::assertSame(2, Sapi::$requests);
     }
@@ -80,18 +84,95 @@ final class WorkerRunnerTest extends TestCase
         Sapi::$keepRunning = [true, false];
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
-        new WorkerRunner(self::app())->run();
+        new WorkerRunner($this->app())->run();
 
         self::assertSame(2, Sapi::$requests);
     }
 
     #[RunInSeparateProcess]
+    public function testOneWorkerPrunesTheCacheAfterItsFirstResponse(): void
+    {
+        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        $expired = $this->expired();
+        $this->expectOutputString(str_repeat(self::HEALTH, 2));
+        $window = intdiv(time(), 900);
+
+        new WorkerRunner($this->app(), maxRequests: 1)->run();
+
+        self::assertFileDoesNotExist($expired);
+
+        $cache = new Cache($this->directory . '/cache');
+
+        foreach ([$window, $window + 1] as $count) {
+            $cache->increment('orbel.cache.pruned.' . $count, 900);
+        }
+        $expired = $this->expired();
+        new WorkerRunner($this->app(), maxRequests: 1)->run();
+
+        self::assertFileExists($expired);
+    }
+
+    #[RunInSeparateProcess]
+    public function testAWorkerChecksThePruneOnlyOnceInItsInterval(): void
+    {
+        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        $this->expectOutputString(str_repeat(self::HEALTH, 3));
+
+        $window = intdiv(time(), 900);
+        new WorkerRunner($this->app(), maxRequests: 3)->run();
+
+        $cache = new Cache($this->directory . '/cache');
+        $count = $cache->get('orbel.cache.pruned.' . $window) ?? $cache->get('orbel.cache.pruned.' . ($window + 1));
+        self::assertSame(1, $count);
+    }
+
+    #[RunInSeparateProcess]
+    public function testAWorkerLogsAnEntryItCannotPruneAndKeepsServing(): void
+    {
+        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        $this->expectOutputString(str_repeat(self::HEALTH, 2));
+        [$app, $log] = $this->loggedApp();
+
+        UndeletableEntry::in($this->directory . '/cache', static function () use ($app): void {
+            new WorkerRunner($app, maxRequests: 2)->run();
+        });
+
+        $logged = (string) file_get_contents($log);
+        self::assertStringContainsString('ERROR The cache prune could not be counted: Cannot open', $logged);
+        self::assertStringContainsString('{"exception":"Orbel\\\\Filesystem\\\\FilesystemException: ', $logged);
+        self::assertStringContainsString('WARNING Some expired cache entries are left for the next prune.', $logged);
+    }
+
+    #[RunInSeparateProcess]
+    public function testAWorkerThatCannotReadTheCountLogsItAndStillPrunes(): void
+    {
+        if (posix_geteuid() === 0) {
+            self::markTestSkipped('The superuser reads any file.');
+        }
+
+        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        $this->expectOutputString(self::HEALTH);
+        [$app, $log] = $this->loggedApp();
+        $expired = $this->expired();
+        $window = intdiv(time(), 900);
+
+        foreach ([$window, $window + 1] as $count) {
+            $file = sprintf('%s/cache/%s.cache', $this->directory, hash('sha256', 'orbel.cache.pruned.' . $count));
+            Files::write($file, 'unreadable');
+            chmod($file, 0o000);
+        }
+
+        new WorkerRunner($app, maxRequests: 1)->run();
+
+        self::assertFileDoesNotExist($expired);
+        $logged = (string) file_get_contents($log);
+        self::assertStringContainsString('ERROR The cache prune could not be counted: Cannot read', $logged);
+    }
+
+    #[RunInSeparateProcess]
     public function testInDebugEachRequestIsLogged(): void
     {
-        mkdir($this->directory);
-        $log = $this->directory . '/log';
-        $app = self::app(debug: true);
-        $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
+        [$app, $log] = $this->loggedApp(debug: true);
         $this->expectOutputString(self::HEALTH);
 
         new WorkerRunner($app)->run();
@@ -99,8 +180,33 @@ final class WorkerRunnerTest extends TestCase
         self::assertStringContainsString('GET /health 200', (string) file_get_contents($log));
     }
 
-    private static function app(bool $debug = false): Application
+    private function expired(): string
     {
-        return new Application(new Container(), new Router(), new VersionPolicy(), $debug);
+        $file = sprintf('%s/cache/%s.cache', $this->directory, hash('sha256', 'old'));
+        Folders::create(dirname($file), Folders::PRIVATE_FOLDER);
+        Files::write($file, new Entry('old', 'value', time() - 1)->encode());
+
+        return $file;
+    }
+
+    /**
+     * @return array{Application, string} the application, and the file of its log
+     */
+    private function loggedApp(bool $debug = false): array
+    {
+        $log = $this->directory . '/log';
+        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
+        $app = $this->app($debug);
+        $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
+
+        return [$app, $log];
+    }
+
+    private function app(bool $debug = false): Application
+    {
+        $container = new Container();
+        $container->instance(Cache::class, new Cache($this->directory . '/cache'));
+
+        return new Application($container, new Router(), new VersionPolicy(), $debug);
     }
 }
