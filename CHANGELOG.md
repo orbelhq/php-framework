@@ -59,6 +59,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Json::parse()` decodes any JSON value, with objects as arrays, and throws on invalid JSON; `Json::decode()`
+  still requires an object or an array.
 - `Cache::increment()`, a counter shared by every worker under a lock.
 - `VersionPolicy::isDeprecated()` tells whether a version is deprecated.
 - The `datetime` rule takes a date and time of RFC 3339 with its offset, such as `2026-12-31T20:00:00Z`. It is the
@@ -132,6 +134,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- The type of an upload is read from its first 8 KB even when its stream answers a read with fewer bytes, as a
+  PSR-7 stream may: it used to be read from that first answer only.
 - The `Deprecation` and `Sunset` dates of `config/versions.php` are midnight UTC whatever the timezone of the
   server. An entry that is not a version with `YYYY-MM-DD` dates, such as `tomorrow` or `2027-02-30`, stops the
   application with the expected shape, instead of being read as another date or of failing without one, as does a

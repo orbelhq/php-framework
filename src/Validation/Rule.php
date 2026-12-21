@@ -23,6 +23,9 @@ final readonly class Rule
 
     private const array IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
+    /** A `max` or `min` of a file counts kilobytes. */
+    private const int BYTES_PER_KILOBYTE = 1024;
+
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     /** A date and time of RFC 3339 with its offset: `2026-12-31T20:00:00Z`, `2026-12-31T20:00:00.5+01:00`. */
@@ -247,7 +250,7 @@ final readonly class Rule
             is_string($value) => mb_strlen($value),
             is_int($value), is_float($value) => $value,
             is_array($value) => count($value),
-            $value instanceof UploadedFileInterface => (int) ceil(($value->getSize() ?? 0) / 1024),
+            $value instanceof UploadedFileInterface => (int) ceil(($value->getSize() ?? 0) / self::BYTES_PER_KILOBYTE),
             default => null,
         };
     }

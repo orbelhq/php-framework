@@ -19,6 +19,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class JsonBodyTest extends TestCase
 {
+    public function testAnyJsonValueIsParsedWithObjectsAsArrays(): void
+    {
+        self::assertSame(7, Json::parse('7'));
+        self::assertSame(['a' => [1]], Json::parse('{"a": [1]}'));
+        $this->expectException(JsonException::class);
+        Json::parse('{');
+    }
+
     public function testABodyOfExactlyOneMegabyteIsRead(): void
     {
         $body = str_repeat('a', Json::MAX_BODY);

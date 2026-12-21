@@ -8,6 +8,7 @@ use JsonException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Filesystem\OpenFile;
+use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 use Override;
@@ -208,7 +209,7 @@ final readonly class JsonTable implements Table
     private static function rows(OpenFile $file): array
     {
         $contents = $file->contents();
-        $decoded = $contents === '' ? [] : json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+        $decoded = $contents === '' ? [] : Json::parse($contents);
         $rows = [];
 
         foreach (is_array($decoded) ? $decoded : [] as $id => $row) {

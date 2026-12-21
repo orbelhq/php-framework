@@ -32,8 +32,7 @@ final class MimeType
             return self::UNKNOWN;
         }
 
-        $stream->rewind();
-        $head = $stream->read(self::HEAD_BYTES);
+        $head = Blocks::head($stream, self::HEAD_BYTES);
         $stream->rewind();
         $type = new finfo(FILEINFO_MIME_TYPE)->buffer($head);
 

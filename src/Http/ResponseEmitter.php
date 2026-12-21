@@ -45,7 +45,7 @@ final class ResponseEmitter
         $body->rewind();
 
         while (!$body->eof()) {
-            echo $body->read(8192);
+            echo $body->read(Blocks::SIZE);
         }
     }
 

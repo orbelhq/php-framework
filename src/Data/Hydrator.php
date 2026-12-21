@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use BackedEnum;
 use DateTimeImmutable;
 use Exception;
+use Orbel\Http\Json;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionNamedType;
@@ -81,7 +82,7 @@ final class Hydrator
             $name === 'int' && is_numeric($value) => (int) $value,
             $name === 'float' && is_numeric($value) => (float) $value,
             $name === 'bool' && is_scalar($value) => (bool) $value,
-            $name === 'array' && is_string($value) => json_decode($value, true, 512, JSON_THROW_ON_ERROR),
+            $name === 'array' && is_string($value) => Json::parse($value),
             $name === DateTimeImmutable::class && is_string($value) => new DateTimeImmutable($value),
             is_subclass_of($name, BackedEnum::class) && (is_int($value) || is_string($value))
                 => $name::from(self::backing($name, $value)),

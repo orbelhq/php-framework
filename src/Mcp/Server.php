@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Mcp;
 
 use JsonException;
+use Orbel\Http\Json;
 
 /**
  * Answers the JSON-RPC 2.0 messages of the Model Context Protocol, whatever the transport.
@@ -42,7 +43,7 @@ final readonly class Server
     public function answer(string $json): ?array
     {
         try {
-            $message = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            $message = Json::parse($json);
         } catch (JsonException) {
             return self::error(null, self::PARSE_ERROR, 'Parse error');
         }

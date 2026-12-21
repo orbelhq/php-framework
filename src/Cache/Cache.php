@@ -23,6 +23,9 @@ use Psr\SimpleCache\CacheInterface;
  */
 final readonly class Cache implements CacheInterface, Counter
 {
+    /** The hexadecimal digits of the SHA-256 of a key that name its lock: 256 lock files. */
+    private const int LOCK_NAME_LENGTH = 2;
+
     public function __construct(private string $directory) {}
 
     /**
@@ -273,14 +276,14 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
-     * Takes one of 256 lock files, chosen by the key: two keys rarely wait for each other.
+     * Takes one of the lock files, chosen by the key: two keys rarely wait for each other.
      *
      * @throws FilesystemException when it cannot be taken
      */
     private function lock(string $key): OpenFile
     {
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        $name = substr(hash('sha256', $key), 0, 2);
+        $name = substr(hash('sha256', $key), 0, self::LOCK_NAME_LENGTH);
         $lock = Files::open(sprintf('%s/%s.lock', $this->directory, $name), Files::PRIVATE_FILE);
         $lock->lock(LOCK_EX);
 
