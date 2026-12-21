@@ -29,7 +29,7 @@ final readonly class Server
     /**
      * @return array{content: list<array{type: string, text: string}>, isError: bool}
      */
-    public static function text(string $text, bool $isError = false): array
+    public static function text(string $text, bool $isError): array
     {
         return ['content' => [['type' => 'text', 'text' => $text]], 'isError' => $isError];
     }

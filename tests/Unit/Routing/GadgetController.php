@@ -18,6 +18,26 @@ final class GadgetController
         throw new LogicException('Only its return type is read.');
     }
 
+    public function broken(): BrokenResource
+    {
+        throw new LogicException('Only its return type is read.');
+    }
+
+    public function diary(): DiaryResource
+    {
+        throw new LogicException('Only its return type is read.');
+    }
+
+    public function level(): LevelResource
+    {
+        throw new LogicException('Only its return type is read.');
+    }
+
+    public function shout(): ShoutResource
+    {
+        throw new LogicException('Only its return type is read.');
+    }
+
     public function part(): PartResource
     {
         throw new LogicException('Only its return type is read.');

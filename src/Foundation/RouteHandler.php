@@ -26,6 +26,10 @@ final readonly class RouteHandler implements RequestHandlerInterface
 {
     private const array BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
+    private const string JSON = 'Send the body as application/json.';
+
+    private const string JSON_OR_FORM = 'Send the body as application/json, or multipart/form-data with files.';
+
     public function __construct(private ControllerInvoker $invoker) {}
 
     #[Override]
@@ -75,6 +79,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
 
         $type = trim($request->getHeaderLine('Content-Type'));
         $files = Rule::takeFiles($rules);
+        $expected = $files ? self::JSON_OR_FORM : self::JSON;
 
         if ($files && str_contains($type, 'multipart/form-data')) {
             return $this->form($request, $rules);
@@ -82,7 +87,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
 
         // A declared type that is not JSON is refused even without a body: a form of another site always declares one.
         if ($type !== '' && !Json::sentBy($request)) {
-            throw self::unsupported($files);
+            throw new HttpException(415, $expected);
         }
 
         $body = Json::body($request);
@@ -92,20 +97,10 @@ final readonly class RouteHandler implements RequestHandlerInterface
         }
 
         if ($type === '') {
-            throw self::unsupported($files);
+            throw new HttpException(415, $expected);
         }
 
         return Json::decodeBody($body);
-    }
-
-    /**
-     * The `415` of a body that is neither JSON nor, on a route that takes a file, a form.
-     */
-    private static function unsupported(bool $files): HttpException
-    {
-        return new HttpException(415, $files
-            ? 'Send the body as application/json, or multipart/form-data with files.'
-            : 'Send the body as application/json.');
     }
 
     /**

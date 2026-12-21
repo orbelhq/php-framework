@@ -97,6 +97,18 @@ final class SessionCookieTest extends TestCase
         self::assertSame('A bearer token is required.', $response->json()['detail'] ?? null);
     }
 
+    public function testTheBearerTokenComesBeforeTheCookie(): void
+    {
+        $session = $this->sessions->start(['user_id' => 7]);
+        $response = $this->client($this->sessions)->get('/me', [
+            'Authorization' => 'Bearer nope',
+            'Cookie' => Sessions::COOKIE . '=' . $session->token,
+        ]);
+
+        self::assertSame(401, $response->status());
+        self::assertSame('The token is invalid or expired.', $response->json()['detail'] ?? null);
+    }
+
     private function client(Sessions $sessions): TestClient
     {
         $container = new Container();

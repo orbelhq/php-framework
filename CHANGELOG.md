@@ -85,6 +85,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- The response schema of an action, in `orbel openapi` and `/docs`, is still left out when the model or the resource
+  refuses its sample with an exception, a `TypeError` or a `ValueError`, but any other `Error`, such as a call on
+  `null` in `toArray()`, now goes on: it is a bug of the application, not a missing schema. The sample texts are
+  fixed: `Ada Lovelace` for a name and `ada@example.com` for an email.
 - A file that cannot be created, read, locked or written raises `Orbel\Filesystem\FilesystemException`, which names
   the file and the reason, instead of a warning hidden by `@` and a message without its cause. `Cache::set()`,
   `delete()` and `clear()` still answer `false`; `get()`, `has()`, `getMultiple()` and `remember()` raise

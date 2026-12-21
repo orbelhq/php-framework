@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
+use Error;
 use Orbel\Routing\ResponseSchema;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
@@ -53,6 +54,42 @@ final class ResponseSchemaTest extends TestCase
     public function testAModelThatNoSampleCanBuildHasNoSchema(): void
     {
         self::assertNull(ResponseSchema::of([GadgetController::class, 'part']));
+        self::assertNull(ResponseSchema::of([GadgetController::class, 'diary']));
+        self::assertNull(ResponseSchema::of([GadgetController::class, 'level']));
+    }
+
+    public function testAFieldThatTheResourceNeedsStaysOfItsType(): void
+    {
+        self::assertSame(
+            ['type' => 'string'],
+            self::at(ResponseSchema::of([GadgetController::class, 'shout']), 'properties.data.properties.text'),
+        );
+    }
+
+    public function testABugOfTheResourceIsNotHidden(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('A bug of the application.');
+        ResponseSchema::of([GadgetController::class, 'broken']);
+    }
+
+    public function testTheRowsOfARouteResourceComeAloneOrAsAPage(): void
+    {
+        $rules = ['title' => 'required|string'];
+        $row = [
+            'type' => 'object',
+            'required' => ['id', 'title'],
+            'properties' => ['id' => ['type' => 'integer'], 'title' => ['type' => 'string']],
+        ];
+
+        self::assertSame(['type' => 'object', 'properties' => ['data' => $row]], ResponseSchema::row($rules));
+        $page = ResponseSchema::rows($rules);
+
+        self::assertSame('object', self::at($page, 'type'));
+        self::assertSame(['type' => 'array', 'items' => $row], self::at($page, 'properties.data'));
+        $counts = (array) self::at($page, 'properties.meta.properties');
+
+        self::assertSame(['page', 'per_page', 'total', 'last_page'], array_keys($counts));
     }
 
     private static function at(mixed $value, string $path): mixed

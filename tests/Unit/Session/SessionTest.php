@@ -74,6 +74,17 @@ final class SessionTest extends TestCase
         self::assertSame(401, $this->client->get('/me', $headers)->status());
     }
 
+    public function testTheSchemeIsCaseInsensitiveAndStartsTheHeader(): void
+    {
+        $created = $this->client->post('/sessions')->json()['data'] ?? null;
+        self::assertIsArray($created);
+        $token = $created['token'] ?? null;
+        self::assertIsString($token);
+
+        self::assertSame(200, $this->client->get('/me', ['Authorization' => 'bearer ' . $token])->status());
+        self::assertSame(401, $this->client->get('/me', ['Authorization' => 'Basic Bearer ' . $token])->status());
+    }
+
     public function testRequestsWithoutAValidTokenGet401(): void
     {
         $missing = $this->client->get('/me');
