@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Cache;
 
 use Orbel\Cache\Cache;
 use Orbel\Cache\CacheException;
+use Orbel\Cache\Entry;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
@@ -47,6 +48,36 @@ final class CacheFailuresTest extends TestCase
             $this->cache->increment('hits', 60);
         } finally {
             rmdir($lock);
+        }
+    }
+
+    public function testAValueIsNotStoredWithoutTheLockOfItsKey(): void
+    {
+        $lock = sprintf('%s/%s.lock', $this->directory, substr(hash('sha256', 'key'), 0, 2));
+        mkdir($lock, 0o700, true);
+
+        try {
+            self::assertFalse($this->cache->set('key', 'value'));
+            self::assertFileDoesNotExist(sprintf('%s/%s.cache', $this->directory, hash('sha256', 'key')));
+        } finally {
+            rmdir($lock);
+        }
+    }
+
+    public function testAnExpiredEntryIsNotDeletedWithoutTheLockOfItsKey(): void
+    {
+        $hash = hash('sha256', 'key');
+        $file = sprintf('%s/%s.cache', $this->directory, $hash);
+        $lock = sprintf('%s/%s.lock', $this->directory, substr($hash, 0, 2));
+        mkdir($lock, 0o700, true);
+        Files::write($file, new Entry('key', 'value', time() - 1)->encode());
+
+        try {
+            $this->expectException(CacheException::class);
+            $this->cache->get('key');
+        } finally {
+            rmdir($lock);
+            self::assertFileExists($file);
         }
     }
 

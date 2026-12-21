@@ -8,7 +8,6 @@ use Closure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7Server\ServerRequestCreator;
 use Orbel\Cache\Cache;
-use Orbel\Cache\CacheException;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\RequestLog;
 use Orbel\Http\ResponseEmitter;
@@ -114,7 +113,7 @@ final readonly class WorkerRunner
     {
         try {
             return $work();
-        } catch (CacheException|FilesystemException $error) {
+        } catch (FilesystemException $error) {
             $context = ['message' => $error->getMessage(), 'exception' => $error];
             $this->logger()->error($failure . ': {message}', $context);
 

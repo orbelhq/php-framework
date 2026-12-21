@@ -153,6 +153,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A cache read that finds an entry expired reads it again under the lock of its key before deleting it, and a
+  write takes that lock: an entry that another worker stored meanwhile is no longer deleted.
 - A row inserted in an SQL table whose `id` is not an integer primary key raises a `DatabaseException`, instead of
   returning a row with a null `id`; the row stays stored, so fix the migration and delete it.
 - A cache file holding an object that its class no longer accepts after a deploy is read as damaged and deleted,
