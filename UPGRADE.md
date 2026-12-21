@@ -43,6 +43,9 @@ these changes:
   `handlerName` as read-only properties, and `Router::$routes` lists the routes, in place of their getters.
 - `Json::decode()` decodes any JSON object or array and throws `JsonException` otherwise; read a request body
   with `Json::decodeBody()`, which answers `400`.
+- `Seeder::$counts` lists the rows inserted per table: write `$seed->counts` in place of `$seed->counts()`.
+- A repository declares its model as a property, `protected string $model = User::class;`, as `make:resource`
+  writes it: one that only assigns it in a constructor no longer loads.
 
 ## From 0.7 to 1.0
 

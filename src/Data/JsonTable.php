@@ -29,9 +29,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function find(int $id): ?array
     {
-        $row = $this->read()[$id] ?? null;
-
-        return $row === null ? null : ['id' => $id, ...$row];
+        return $this->read()[$id] ?? null;
     }
 
     /**
@@ -44,15 +42,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function findMany(array $ids): array
     {
-        $rows = [];
-
-        foreach (array_intersect_key($this->read(), array_flip($ids)) as $id => $row) {
-            if ($row !== null) {
-                $rows[$id] = ['id' => $id, ...$row];
-            }
-        }
-
-        return $rows;
+        return array_intersect_key($this->read(), array_flip($ids));
     }
 
     /**
@@ -69,19 +59,7 @@ final readonly class JsonTable implements Table
     {
         $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
         unset($query['sort']);
-        $rows = [];
-
-        foreach ($this->read() as $id => $row) {
-            if ($row === null) {
-                continue;
-            }
-
-            $row = ['id' => $id, ...$row];
-
-            if (self::matches($row, $query)) {
-                $rows[] = $row;
-            }
-        }
+        $rows = array_values(array_filter($this->read(), static fn(array $row): bool => self::matches($row, $query)));
 
         $column = ltrim($sort, '-');
         $direction = str_starts_with($sort, '-') ? -1 : 1;
@@ -177,9 +155,9 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * The rows of the file, by id; a deleted row is null.
+     * The stored rows of the file, by id, each with its `id`; a deleted row is left out.
      *
-     * @return array<int, array<string, mixed>|null>
+     * @return array<int, array<string, mixed>>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -193,8 +171,15 @@ final readonly class JsonTable implements Table
 
         try {
             flock($file, LOCK_SH);
+            $stored = [];
 
-            return self::rows($file);
+            foreach (self::rows($file) as $id => $row) {
+                if ($row !== null) {
+                    $stored[$id] = ['id' => $id, ...$row];
+                }
+            }
+
+            return $stored;
         } finally {
             fclose($file);
         }

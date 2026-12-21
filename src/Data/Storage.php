@@ -68,13 +68,14 @@ final readonly class Storage
         }
 
         $relative = sprintf('uploads/%s/%s%s', $folder, bin2hex(random_bytes(8)), self::extension($file));
+        $target = $this->path . '/' . $relative;
 
-        if (!is_dir(dirname($this->path . '/' . $relative))) {
-            mkdir(dirname($this->path . '/' . $relative), 0o700, true);
+        if (!is_dir(dirname($target))) {
+            mkdir(dirname($target), 0o700, true);
         }
 
-        $file->moveTo($this->path . '/' . $relative);
-        chmod($this->path . '/' . $relative, 0o600);
+        $file->moveTo($target);
+        chmod($target, 0o600);
 
         return $relative;
     }

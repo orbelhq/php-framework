@@ -29,8 +29,8 @@ use ReflectionClass;
  */
 abstract class Repository
 {
-    /** @var class-string<T> */
-    protected string $model;
+    /** @var class-string<T> the model class, declared by the project repository */
+    abstract protected string $model { get; }
 
     private Table $table;
 
@@ -100,9 +100,7 @@ abstract class Repository
      */
     public function paginate(Page $page, Input|array $query = []): Paginated
     {
-        $rows = $this->table->paginate($page, $query instanceof Input ? $query->all() : $query);
-
-        return $rows->map($this->build(...));
+        return $this->table->paginate($page, self::values($query))->map($this->build(...));
     }
 
     /**
@@ -114,7 +112,7 @@ abstract class Repository
      */
     public function create(Input|array $values): object
     {
-        return $this->build($this->table->insert($values instanceof Input ? $values->all() : $values));
+        return $this->build($this->table->insert(self::values($values)));
     }
 
     /**
@@ -128,8 +126,7 @@ abstract class Repository
      */
     public function update(int $id, Input|array $values): object
     {
-        $values = $values instanceof Input ? $values->all() : $values;
-        $row = $this->table->update($id, $values) ?? throw $this->notFound($id);
+        $row = $this->table->update($id, self::values($values)) ?? throw $this->notFound($id);
 
         return $this->build($row);
     }
@@ -142,6 +139,16 @@ abstract class Repository
         if (!$this->table->delete($id)) {
             throw $this->notFound($id);
         }
+    }
+
+    /**
+     * @param Input|array<string, mixed> $values
+     *
+     * @return array<string, mixed>
+     */
+    private static function values(Input|array $values): array
+    {
+        return $values instanceof Input ? $values->all() : $values;
     }
 
     /**

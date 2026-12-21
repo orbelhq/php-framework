@@ -46,7 +46,7 @@ final readonly class DbSeedCommand implements Command
             })($seed, $file);
         }
 
-        $counts = $seed->counts();
+        $counts = $seed->counts;
 
         if ($arguments->json()) {
             $output->json(['seeded' => $counts]);
