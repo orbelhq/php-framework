@@ -93,7 +93,7 @@ final class MakeApiCommandTest extends TestCase
         });
         file_put_contents(
             $this->project . '/openapi.json',
-            Json::encode(new OpenApi('Blog', '1.0.0')->document($router->routes)),
+            Json::encode(new OpenApi()->document($router->routes, 'Blog', '1.0.0')),
         );
         file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes());
 
@@ -253,7 +253,7 @@ final class MakeApiCommandTest extends TestCase
             $router->post('/users', static fn(): array => [])->rules(['name' => 'required|string']);
         });
 
-        return new OpenApi('Shop', '1.0.0')->document($router->routes);
+        return new OpenApi()->document($router->routes, 'Shop', '1.0.0');
     }
 
     /**

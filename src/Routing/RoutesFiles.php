@@ -22,13 +22,21 @@ final class RoutesFiles
         $files = [];
 
         foreach (Files::matching($directory . '/v*.php') as $file) {
-            if (preg_match('/^v(0|[1-9][0-9]*)\.php\z/', basename($file), $match) === 1) {
-                $files[(int) $match[1]] = $file;
-            }
+            $files += self::versioned($file);
         }
 
         ksort($files);
 
         return $files;
+    }
+
+    /**
+     * @return array<int, string> the file by its version, or nothing for a file of another name
+     */
+    private static function versioned(string $file): array
+    {
+        $matched = preg_match('/^v(0|[1-9][0-9]*)\.php\z/', basename($file), $match) === 1;
+
+        return $matched ? [(int) $match[1] => $file] : [];
     }
 }

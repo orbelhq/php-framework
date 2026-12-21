@@ -18,6 +18,15 @@ use ReflectionParameter;
  */
 final class ModelSample
 {
+    /** The sample value of a field, by its type; a text and an enum take theirs from the field. */
+    private const array SAMPLES = [
+        'int' => 1,
+        'float' => 9.5,
+        'bool' => true,
+        'array' => '[]',
+        DateTimeImmutable::class => '2026-12-31T10:00:00+00:00',
+    ];
+
     /**
      * @param class-string $model
      *
@@ -25,23 +34,10 @@ final class ModelSample
      */
     public static function of(string $model): array
     {
-        $row = [];
+        $parameters = self::parameters($model);
+        $names = array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $parameters);
 
-        foreach (self::parameters($model) as $parameter) {
-            $type = $parameter->getType();
-            $name = $parameter->getName();
-            $row[$name] = match ($type instanceof ReflectionNamedType ? $type->getName() : 'string') {
-                'int' => 1,
-                'float' => 9.5,
-                'bool' => true,
-                'array' => '[]',
-                DateTimeImmutable::class => '2026-12-31T10:00:00+00:00',
-                'string' => self::text($name),
-                default => self::firstCase($type instanceof ReflectionNamedType ? $type->getName() : ''),
-            };
-        }
-
-        return $row;
+        return array_combine($names, array_map(self::sample(...), $parameters));
     }
 
     /**
@@ -54,13 +50,30 @@ final class ModelSample
      */
     public static function blank(string $model, array $row): array
     {
-        foreach (self::parameters($model) as $parameter) {
-            if ($parameter->allowsNull()) {
-                $row[$parameter->getName()] = null;
-            }
-        }
+        $allowsNull = static fn(ReflectionParameter $field): bool => $field->allowsNull();
+        $nullable = array_filter(self::parameters($model), $allowsNull);
+        $names = array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $nullable);
 
-        return $row;
+        return array_replace($row, array_fill_keys($names, null));
+    }
+
+    private static function sample(ReflectionParameter $parameter): mixed
+    {
+        $type = self::typeName($parameter);
+
+        $named = $type === 'string' ? self::text($parameter->getName()) : self::firstCase($type);
+
+        return self::SAMPLES[$type] ?? $named;
+    }
+
+    /**
+     * The name of the type of the parameter; a field of no type or of a union of types is a text.
+     */
+    private static function typeName(ReflectionParameter $parameter): string
+    {
+        $type = $parameter->getType();
+
+        return $type instanceof ReflectionNamedType ? $type->getName() : 'string';
     }
 
     /**

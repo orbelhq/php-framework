@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Routing;
 
 use Orbel\Routing\ResponseSchema;
+use Orbel\Tests\Fixtures\JsonPath;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +15,7 @@ final class ResponseSchemaShapeTest extends TestCase
     {
         $schema = ResponseSchema::of([GadgetController::class, 'show']);
 
-        self::assertSame('object', self::at($schema, 'type'));
+        self::assertSame('object', JsonPath::at($schema, 'type'));
         self::assertSame([
             'price' => ['type' => 'number'],
             'available' => ['type' => 'boolean'],
@@ -23,14 +24,14 @@ final class ResponseSchemaShapeTest extends TestCase
             'status' => ['type' => 'string'],
             'note' => ['type' => ['string', 'null']],
             'label' => ['type' => 'string'],
-        ], self::at($schema, 'properties.data.properties'));
+        ], JsonPath::at($schema, 'properties.data.properties'));
     }
 
     public function testAFieldStaysOfItsTypeWhenTheResourceCannotRenderANullModelField(): void
     {
         self::assertSame(
             ['text' => ['type' => 'string']],
-            self::at(ResponseSchema::of([GadgetController::class, 'memo']), 'properties.data.properties'),
+            JsonPath::at(ResponseSchema::of([GadgetController::class, 'memo']), 'properties.data.properties'),
         );
     }
 
@@ -46,7 +47,7 @@ final class ResponseSchemaShapeTest extends TestCase
                 'total' => $integer,
                 'last_page' => $integer,
             ]],
-            self::at($schema, 'properties.meta'),
+            JsonPath::at($schema, 'properties.meta'),
         );
     }
 
@@ -56,7 +57,7 @@ final class ResponseSchemaShapeTest extends TestCase
             'type' => 'object',
             'properties' => ['kind' => ['type' => 'string'], 'gone' => ['type' => 'null']],
             'examples' => [['kind' => 'sensor', 'gone' => null]],
-        ], self::at(ResponseSchema::of([SampleController::class, 'sensor']), 'properties.data'));
+        ], JsonPath::at(ResponseSchema::of([SampleController::class, 'sensor']), 'properties.data'));
     }
 
     public function testTheModelNamedByExtendsGetsSampleTexts(): void
@@ -65,16 +66,7 @@ final class ResponseSchemaShapeTest extends TestCase
 
         self::assertSame(
             [$sample],
-            self::at(ResponseSchema::of([SampleController::class, 'profile']), 'properties.data.examples'),
+            JsonPath::at(ResponseSchema::of([SampleController::class, 'profile']), 'properties.data.examples'),
         );
-    }
-
-    private static function at(mixed $value, string $path): mixed
-    {
-        foreach (explode('.', $path) as $key) {
-            $value = is_array($value) ? $value[$key] ?? null : null;
-        }
-
-        return $value;
     }
 }

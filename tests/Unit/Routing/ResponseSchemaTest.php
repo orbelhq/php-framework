@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Routing;
 
 use Error;
 use Orbel\Routing\ResponseSchema;
+use Orbel\Tests\Fixtures\JsonPath;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
 
@@ -21,19 +22,19 @@ final class ResponseSchemaTest extends TestCase
 
         self::assertNotNull($schema);
         self::assertSame(['data'], array_keys((array) $schema['properties']));
-        $resource = self::at($schema, 'properties.data');
+        $resource = JsonPath::at($schema, 'properties.data');
 
         self::assertSame($user, array_diff_key(is_array($resource) ? $resource : [], ['examples' => 1]));
-        self::assertSame(1, self::at($schema, 'properties.data.examples.0.id'));
-        self::assertIsString(self::at($schema, 'properties.data.examples.0.name'));
+        self::assertSame(1, JsonPath::at($schema, 'properties.data.examples.0.id'));
+        self::assertIsString(JsonPath::at($schema, 'properties.data.examples.0.name'));
     }
 
     public function testAPageListsItsRowsWithTheMeta(): void
     {
         $schema = ResponseSchema::of([UserController::class, 'index']);
 
-        self::assertSame('array', self::at($schema, 'properties.data.type'));
-        self::assertSame('integer', self::at($schema, 'properties.meta.properties.total.type'));
+        self::assertSame('array', JsonPath::at($schema, 'properties.data.type'));
+        self::assertSame('integer', JsonPath::at($schema, 'properties.meta.properties.total.type'));
     }
 
     public function testAClosureOrAnUnknownTypeHasNoSchema(): void
@@ -47,7 +48,7 @@ final class ResponseSchemaTest extends TestCase
         self::assertSame(
             ['price' => 9.5, 'available' => true, 'tags' => [], 'released_at' => '2026-12-31T10:00:00+00:00',
                 'status' => 'draft', 'note' => 'Note', 'label' => 'Note'],
-            self::at(ResponseSchema::of([GadgetController::class, 'show']), 'properties.data.examples.0'),
+            JsonPath::at(ResponseSchema::of([GadgetController::class, 'show']), 'properties.data.examples.0'),
         );
     }
 
@@ -62,7 +63,7 @@ final class ResponseSchemaTest extends TestCase
     {
         self::assertSame(
             ['type' => 'string'],
-            self::at(ResponseSchema::of([GadgetController::class, 'shout']), 'properties.data.properties.text'),
+            JsonPath::at(ResponseSchema::of([GadgetController::class, 'shout']), 'properties.data.properties.text'),
         );
     }
 
@@ -85,19 +86,10 @@ final class ResponseSchemaTest extends TestCase
         self::assertSame(['type' => 'object', 'properties' => ['data' => $row]], ResponseSchema::row($rules));
         $page = ResponseSchema::rows($rules);
 
-        self::assertSame('object', self::at($page, 'type'));
-        self::assertSame(['type' => 'array', 'items' => $row], self::at($page, 'properties.data'));
-        $counts = (array) self::at($page, 'properties.meta.properties');
+        self::assertSame('object', JsonPath::at($page, 'type'));
+        self::assertSame(['type' => 'array', 'items' => $row], JsonPath::at($page, 'properties.data'));
+        $counts = (array) JsonPath::at($page, 'properties.meta.properties');
 
         self::assertSame(['page', 'per_page', 'total', 'last_page'], array_keys($counts));
-    }
-
-    private static function at(mixed $value, string $path): mixed
-    {
-        foreach (explode('.', $path) as $key) {
-            $value = is_array($value) ? $value[$key] ?? null : null;
-        }
-
-        return $value;
     }
 }

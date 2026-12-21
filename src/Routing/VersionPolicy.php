@@ -44,11 +44,7 @@ final class VersionPolicy
      */
     public function deprecateFromConfig(mixed $deprecated): void
     {
-        if ($deprecated !== null && !is_array($deprecated)) {
-            throw self::invalid();
-        }
-
-        foreach ($deprecated ?? [] as $version => $dates) {
+        foreach (self::entries($deprecated) as $version => $dates) {
             $this->deprecateEntry($version, $dates);
         }
     }
@@ -59,19 +55,11 @@ final class VersionPolicy
     public function resolve(ServerRequestInterface $request): ServerRequestInterface
     {
         $uri = $request->getUri();
+        $version = $this->isVersioned($uri->getPath()) ? '' : ltrim($request->getHeaderLine('Accept-Version'), 'v');
 
-        if ($this->isVersioned($uri->getPath())) {
-            return $request;
-        }
-
-        $header = $request->getHeaderLine('Accept-Version');
-        $version = ltrim($header, 'v');
-
-        if ($version === '' || !ctype_digit($version)) {
-            return $request;
-        }
-
-        return $request->withUri($uri->withPath('/v' . (int) $version . '/' . ltrim($uri->getPath(), '/')));
+        return ctype_digit($version)
+            ? $request->withUri($uri->withPath('/v' . (int) $version . '/' . ltrim($uri->getPath(), '/')))
+            : $request;
     }
 
     /**
@@ -84,20 +72,43 @@ final class VersionPolicy
 
     public function decorate(ResponseInterface $response, ?int $version): ResponseInterface
     {
-        $policy = $version === null ? null : ($this->deprecated[$version] ?? null);
+        $policy = $this->policyOf($version);
 
-        if ($policy === null) {
-            return $response;
-        }
+        return $policy === null ? $response : self::announced($response, $policy);
+    }
 
+    /**
+     * @return array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}|null
+     */
+    private function policyOf(?int $version): ?array
+    {
+        return $version === null ? null : ($this->deprecated[$version] ?? null);
+    }
+
+    /**
+     * @param array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable} $policy
+     */
+    private static function announced(ResponseInterface $response, array $policy): ResponseInterface
+    {
         $response = $response->withHeader('Deprecation', '@' . $policy['deprecation']->getTimestamp());
+        $sunset = $policy['sunset'];
 
-        if ($policy['sunset'] !== null) {
-            $sunset = $policy['sunset']->setTimezone(new DateTimeZone('UTC'))->format(self::HTTP_DATE);
-            $response = $response->withHeader('Sunset', $sunset);
-        }
+        return $sunset === null ? $response : $response->withHeader('Sunset', self::httpDate($sunset));
+    }
 
-        return $response;
+    private static function httpDate(DateTimeImmutable $date): string
+    {
+        return $date->setTimezone(new DateTimeZone('UTC'))->format(self::HTTP_DATE);
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException when the versions are not a list of entries
+     */
+    private static function entries(mixed $deprecated): array
+    {
+        return $deprecated === null || is_array($deprecated) ? (array) $deprecated : throw self::invalid();
     }
 
     /**
@@ -109,15 +120,32 @@ final class VersionPolicy
             throw self::invalid();
         }
 
-        $deprecation = Date::parse($dates['deprecation'] ?? null) ?? throw self::invalid();
-        $sunset = $dates['sunset'] ?? null;
-        $sunset = $sunset === null ? null : Date::parse($sunset) ?? throw self::invalid();
+        $this->deprecateDates($version, $dates);
+    }
 
-        if ($sunset !== null && $sunset < $deprecation) {
-            throw self::invalid();
-        }
+    /**
+     * @param array<array-key, mixed> $dates
+     */
+    private function deprecateDates(int $version, array $dates): void
+    {
+        $deprecation = self::date($dates['deprecation'] ?? null);
 
-        $this->deprecate($version, $deprecation, $sunset);
+        $this->deprecate($version, $deprecation, self::sunset($dates['sunset'] ?? null, $deprecation));
+    }
+
+    private static function sunset(mixed $value, DateTimeImmutable $deprecation): ?DateTimeImmutable
+    {
+        return $value === null ? null : self::notBefore(self::date($value), $deprecation);
+    }
+
+    private static function notBefore(DateTimeImmutable $sunset, DateTimeImmutable $deprecation): DateTimeImmutable
+    {
+        return $sunset < $deprecation ? throw self::invalid() : $sunset;
+    }
+
+    private static function date(mixed $value): DateTimeImmutable
+    {
+        return Date::parse($value) ?? throw self::invalid();
     }
 
     private static function invalid(): InvalidArgumentException
