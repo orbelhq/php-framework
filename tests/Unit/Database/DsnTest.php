@@ -10,7 +10,6 @@ use Orbel\Database\DatabaseException;
 use Orbel\Database\Dsn;
 use Pdo\Mysql;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -89,14 +88,5 @@ final class DsnTest extends TestCase
             [Mysql::ATTR_SSL_CA => '/etc/ssl/db-ca.pem', Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true],
             Dsn::fromEnv($env)->options,
         );
-    }
-
-    #[RunInSeparateProcess]
-    public function testWithoutPdoMysqlNoTlsOptionIsGiven(): void
-    {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/pdo_mysql.php';
-        $env = new Env(['DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'shop', 'DB_SSL_CA' => '/etc/ssl/db-ca.pem']);
-
-        self::assertSame([], Dsn::fromEnv($env)->options);
     }
 }

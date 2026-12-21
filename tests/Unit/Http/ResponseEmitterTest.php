@@ -9,8 +9,7 @@ use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Stream;
 use Orbel\Http\ResponseEmitter;
 use Orbel\Http\UnsafeBodyException;
-use Orbel\Tests\Fixtures\Sapi;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use Orbel\Tests\Fixtures\RecordingSapi;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -18,16 +17,15 @@ use Psr\Http\Message\StreamInterface;
 
 final class ResponseEmitterTest extends TestCase
 {
-    #[RunInSeparateProcess]
     public function testItSendsTheStatusLineEachHeaderValueAndTheBody(): void
     {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/sapi.php';
+        $sapi = new RecordingSapi();
         $headers = ['Vary' => ['Accept', 'Origin'], 'Content-Type' => 'application/json'];
         $response = new Response(201, [...$headers, 'X-Content-Type-Options' => 'nosniff'], '{}');
         $response->getBody()->getContents();
 
         $this->expectOutputString('{}');
-        new ResponseEmitter()->emit($response);
+        new ResponseEmitter($sapi)->emit($response);
 
         self::assertSame(
             [
@@ -37,27 +35,25 @@ final class ResponseEmitterTest extends TestCase
                 ['Content-Type: application/json', false, 0],
                 ['X-Content-Type-Options: nosniff', false, 0],
             ],
-            Sapi::$headers,
+            $sapi->headers,
         );
-        self::assertSame(['X-Powered-By'], Sapi::$removed);
+        self::assertSame(['X-Powered-By'], $sapi->removed);
     }
 
-    #[RunInSeparateProcess]
     public function testABodyWithoutNosniffSendsNothing(): void
     {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/sapi.php';
+        $sapi = new RecordingSapi();
 
         try {
-            new ResponseEmitter()->emit(new Response(200, ['Content-Type' => 'text/html'], '<script>'));
+            new ResponseEmitter($sapi)->emit(new Response(200, ['Content-Type' => 'text/html'], '<script>'));
             self::fail('A body without nosniff is refused.');
         } catch (UnsafeBodyException) {
-            self::assertSame([], Sapi::$headers);
+            self::assertSame([], $sapi->headers);
         }
 
         $this->expectOutputString('');
     }
 
-    #[RunInSeparateProcess]
     #[TestWith(['OK', "/\r\nSet-Cookie: session=forged", 'Location: /\\r\\nSet-Cookie: session=forged'])]
     #[TestWith(['OK', "/a\0b", 'Location: /a\\000b'])]
     #[TestWith(['OK', "/\nX: y", 'Location: /\\nX: y'])]
@@ -67,7 +63,7 @@ final class ResponseEmitterTest extends TestCase
         string $location,
         string $shown,
     ): void {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/sapi.php';
+        $sapi = new RecordingSapi();
         $response = self::createStub(ResponseInterface::class);
         $response->method('getBody')->willReturn(Stream::create(''));
         $response->method('getStatusCode')->willReturn(200);
@@ -76,7 +72,7 @@ final class ResponseEmitterTest extends TestCase
         $response->method('getHeaders')->willReturn(['Location' => [$location]]);
 
         try {
-            new ResponseEmitter()->emit($response);
+            new ResponseEmitter($sapi)->emit($response);
             self::fail('A header line with a line break or a NUL byte is refused.');
         } catch (LogicException $error) {
             self::assertSame(
@@ -85,13 +81,12 @@ final class ResponseEmitterTest extends TestCase
             );
         }
 
-        self::assertSame([], Sapi::$headers);
+        self::assertSame([], $sapi->headers);
     }
 
-    #[RunInSeparateProcess]
     public function testABodyThatCannotGoBackIsSentFromWhereItIs(): void
     {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/sapi.php';
+        $sapi = new RecordingSapi();
         $body = self::createMock(StreamInterface::class);
         $body->method('getSize')->willReturn(2);
         $body->method('isSeekable')->willReturn(false);
@@ -101,6 +96,6 @@ final class ResponseEmitterTest extends TestCase
         $headers = ['Content-Type' => 'application/json', 'X-Content-Type-Options' => 'nosniff'];
 
         $this->expectOutputString('{}');
-        new ResponseEmitter()->emit(new Response(200, $headers, $body));
+        new ResponseEmitter($sapi)->emit(new Response(200, $headers, $body));
     }
 }

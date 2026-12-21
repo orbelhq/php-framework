@@ -88,8 +88,7 @@ final class HttpSemantics
     {
         return !$response->hasHeader('Content-Encoding')
             && $response->getBody()->getSize() >= self::MIN_GZIP_BYTES
-            && preg_match(self::COMPRESSIBLE, $response->getHeaderLine('Content-Type')) === 1
-            && function_exists('gzencode');
+            && preg_match(self::COMPRESSIBLE, $response->getHeaderLine('Content-Type')) === 1;
     }
 
     /**
@@ -122,10 +121,7 @@ final class HttpSemantics
     private static function gzip(ResponseInterface $response): ResponseInterface
     {
         $body = gzencode((string) $response->getBody());
-
-        if ($body === false) {
-            return $response;
-        }
+        assert($body !== false, 'zlib compresses any string at the default level, unless it runs out of memory.');
 
         return $response->withBody(Stream::create($body))
             ->withHeader('Content-Encoding', 'gzip')

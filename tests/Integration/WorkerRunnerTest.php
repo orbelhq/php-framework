@@ -14,7 +14,7 @@ use Orbel\Foundation\WorkerRunner;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
-use Orbel\Tests\Fixtures\Sapi;
+use Orbel\Tests\Fixtures\FrankenPhp;
 use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -23,7 +23,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Each test runs in its own process: the runner reads the request from the globals of PHP, and a FrankenPHP worker
- * is the fake SAPI of `tests/Fixtures/Overrides/sapi.php`.
+ * is the function of `tests/Fixtures/frankenphp-worker.php`.
  */
 final class WorkerRunnerTest extends TestCase
 {
@@ -57,42 +57,42 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testAWorkerServesMaxRequestsThenStops(): void
     {
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
         new WorkerRunner($this->app(), maxRequests: 3)->run();
 
-        self::assertSame(3, Sapi::$requests);
+        self::assertSame(3, FrankenPhp::$requests);
     }
 
     #[RunInSeparateProcess]
     public function testTheServerGivesMaxRequests(): void
     {
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $_SERVER['MAX_REQUESTS'] = '2';
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
         new WorkerRunner($this->app())->run();
 
-        self::assertSame(2, Sapi::$requests);
+        self::assertSame(2, FrankenPhp::$requests);
     }
 
     #[RunInSeparateProcess]
     public function testAWorkerStopsWhenFrankenPhpEndsIt(): void
     {
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
-        Sapi::$keepRunning = [true, false];
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
+        FrankenPhp::$keepRunning = [true, false];
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
         new WorkerRunner($this->app())->run();
 
-        self::assertSame(2, Sapi::$requests);
+        self::assertSame(2, FrankenPhp::$requests);
     }
 
     #[RunInSeparateProcess]
     public function testOneWorkerPrunesTheCacheAfterItsFirstResponse(): void
     {
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $expired = $this->expired();
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
         $window = intdiv(time(), 900);
@@ -115,7 +115,7 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testAWorkerChecksThePruneOnlyOnceInItsInterval(): void
     {
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
         $window = intdiv(time(), 900);
@@ -129,7 +129,7 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testAWorkerLogsAnEntryItCannotPruneAndKeepsServing(): void
     {
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
         [$app, $log] = $this->loggedApp();
 
@@ -150,7 +150,7 @@ final class WorkerRunnerTest extends TestCase
             self::markTestSkipped('The superuser reads any file.');
         }
 
-        require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(self::HEALTH);
         [$app, $log] = $this->loggedApp();
         $expired = $this->expired();

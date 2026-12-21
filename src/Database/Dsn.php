@@ -83,11 +83,6 @@ final readonly class Dsn
      */
     private static function mysqlTls(string $ca): array
     {
-        // Without the pdo_mysql extension the class is missing, and PDO refuses the connection anyway.
-        if (!class_exists(Mysql::class)) {
-            return [];
-        }
-
         return [Mysql::ATTR_SSL_CA => $ca, Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true];
     }
 }

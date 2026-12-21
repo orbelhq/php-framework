@@ -8,8 +8,6 @@ parameters:
         - tests
     excludePaths:
         - tests/PHPStan/Data
-        # Stand-ins for PHP functions in the namespaces of src/, loaded by the tests that run in their own process.
-        - tests/Fixtures/Overrides
     scanFiles:
         - stubs/frankenphp.php
     treatPhpDocTypesAsCertain: false
