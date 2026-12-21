@@ -8,6 +8,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Security
 
+- `Validator` requires the tables that `unique` and `exists` read: without them both rules used to pass.
+- The type of an upload is read from its first 8 KB, once: a large file is no longer loaded in memory by the
+  `image` rule and again by `Storage::upload()`. An upload whose stream cannot be read twice is of no known type
+  (`application/octet-stream`).
 - `orbel make:api` refuses an `openapi.json` whose property names are not plain identifiers (`[a-z_][a-z0-9_]*`,
   not `id`), whose enum values hold `|`, a comma or a control character, or whose bounds are not numbers: such a
   document wrote PHP code into the generated model. Nothing is written when one field is refused.

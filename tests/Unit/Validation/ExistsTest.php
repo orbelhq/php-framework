@@ -69,11 +69,8 @@ final class ExistsTest extends TestCase
         }
     }
 
-    public function testWithoutTablesAndInListFiltersItIsNotChecked(): void
+    public function testAListFilterDoesNotCheckIt(): void
     {
-        $input = new Validator()->validate(['venue_id' => 9], ['venue_id' => 'exists:venues']);
-
-        self::assertSame(['venue_id' => 9], $input->all());
         self::assertSame('integer', Rule::filters(['venue_id' => 'required|integer|exists:venues'])['venue_id']);
     }
 }

@@ -8,6 +8,7 @@ use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\UploadedFile;
 use Orbel\Data\JsonTable;
 use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\UnreadTables;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -26,7 +27,7 @@ final class RuleLimitsTest extends TestCase
             'city' => 'max:4',
         ];
 
-        self::assertSame($data, new Validator()->validate($data, $rules)->all());
+        self::assertSame($data, new Validator(UnreadTables::get())->validate($data, $rules)->all());
     }
 
     public function testAFloatIsMeasuredByItsValue(): void
@@ -114,7 +115,7 @@ final class RuleLimitsTest extends TestCase
     private function errors(array $data, string $rules): array
     {
         try {
-            new Validator()->validate($data, [(string) array_key_first($data) => $rules]);
+            new Validator(UnreadTables::get())->validate($data, [(string) array_key_first($data) => $rules]);
 
             return [];
         } catch (ValidationException $error) {

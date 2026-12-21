@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Validation;
 use InvalidArgumentException;
 use Orbel\Data\JsonTable;
 use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\UnreadTables;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -17,7 +18,8 @@ final class ValidatorTest extends TestCase
 {
     public function testItKeepsOnlyDeclaredFields(): void
     {
-        $input = new Validator()->validate(['name' => 'Ada', 'role' => 'admin'], ['name' => 'required|string']);
+        $validator = new Validator(UnreadTables::get());
+        $input = $validator->validate(['name' => 'Ada', 'role' => 'admin'], ['name' => 'required|string']);
 
         self::assertSame(['name' => 'Ada'], $input->all());
         self::assertFalse($input->has('role'));
@@ -25,20 +27,20 @@ final class ValidatorTest extends TestCase
 
     public function testOptionalFieldsMayBeAbsent(): void
     {
-        self::assertSame([], new Validator()->validate([], ['age' => 'integer|min:0'])->all());
+        self::assertSame([], new Validator(UnreadTables::get())->validate([], ['age' => 'integer|min:0'])->all());
     }
 
     public function testNullableAcceptsNull(): void
     {
         self::assertSame(
             ['bio' => null],
-            new Validator()->validate(['bio' => null], ['bio' => 'required|nullable|string'])->all(),
+            new Validator(UnreadTables::get())->validate(['bio' => null], ['bio' => 'required|nullable|string'])->all(),
         );
     }
 
     public function testAnOptionalStringMayBeEmptied(): void
     {
-        $validator = new Validator();
+        $validator = new Validator(UnreadTables::get());
 
         self::assertSame(['bio' => ''], $validator->validate(['bio' => ''], ['bio' => 'string|max:80'])->all());
         self::assertSame(['bio' => null], $validator->validate(['bio' => null], ['bio' => 'nullable|email'])->all());
@@ -100,7 +102,7 @@ final class ValidatorTest extends TestCase
     public function testItReportsEachFailingRule(array $data, string $rules, string $message): void
     {
         try {
-            new Validator()->validate($data, ['name' => $rules]);
+            new Validator(UnreadTables::get())->validate($data, ['name' => $rules]);
             self::fail('Validation should fail.');
         } catch (ValidationException $error) {
             self::assertSame(['name' => [$message]], $error->errors);
@@ -110,14 +112,19 @@ final class ValidatorTest extends TestCase
 
     public function testASizeRuleIgnoresAValueWithoutSize(): void
     {
-        self::assertSame(['name' => true], new Validator()->validate(['name' => true], ['name' => 'max:3'])->all());
+        $validator = new Validator(UnreadTables::get());
+
+        self::assertSame(['name' => true], $validator->validate(['name' => true], ['name' => 'max:3'])->all());
     }
 
-    public function testUniqueIsNotCheckedWithoutTables(): void
+    public function testUniquePassesWhenNoRowHasTheValue(): void
     {
+        $file = sys_get_temp_dir() . '/orbel-users-' . bin2hex(random_bytes(4)) . '.json';
+        $validator = new Validator(static fn(string $name): Table => new JsonTable($file));
         $data = ['email' => 'ada@orbelhq.com'];
 
-        self::assertSame($data, new Validator()->validate($data, ['email' => 'unique:users'])->all());
+        self::assertSame($data, $validator->validate($data, ['email' => 'unique:users'])->all());
+        self::assertFileDoesNotExist($file);
     }
 
     public function testFormatsAcceptValidValues(): void
@@ -129,7 +136,7 @@ final class ValidatorTest extends TestCase
         ];
         $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid', 'at' => 'datetime', 'local' => 'datetime'];
 
-        self::assertSame($data, new Validator()->validate($data, $rules)->all());
+        self::assertSame($data, new Validator(UnreadTables::get())->validate($data, $rules)->all());
     }
 
     public function testQueryStringsGetTheTypesOfTheirRules(): void
@@ -209,6 +216,6 @@ final class ValidatorTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new Validator()->validate([], ['name' => 'required|uuidv9']);
+        new Validator(UnreadTables::get())->validate([], ['name' => 'required|uuidv9']);
     }
 }
