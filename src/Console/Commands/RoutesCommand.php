@@ -41,15 +41,21 @@ final readonly class RoutesCommand implements Command
             return 0;
         }
 
-        $rows = [['METHOD', 'PATH', 'VERSION', 'HANDLER', 'SUMMARY']];
-
-        foreach ($routes as $route) {
-            $version = (string) ($route['version'] ?? '-');
-            $rows[] = [$route['method'], $route['path'], $version, $route['handler'], $route['summary']];
-        }
-        $output->table($rows);
+        $output->table([['METHOD', 'PATH', 'VERSION', 'HANDLER', 'SUMMARY'], ...array_map(self::row(...), $routes)]);
 
         return 0;
+    }
+
+    /**
+     * @param array{method: string, path: string, version: ?int, handler: string, summary: string} $route
+     *
+     * @return list<string>
+     */
+    private static function row(array $route): array
+    {
+        $version = (string) ($route['version'] ?? '-');
+
+        return [$route['method'], $route['path'], $version, $route['handler'], $route['summary']];
     }
 
     /**

@@ -36,18 +36,22 @@ final class Stub
      */
     public static function create(string $basePath, array $files): array
     {
-        foreach (array_keys($files) as $file) {
-            if (is_file($basePath . '/' . $file)) {
-                throw new RuntimeException(sprintf('%s already exists.', $file));
-            }
+        $existing = array_find(array_keys($files), static fn(string $file): bool => is_file($basePath . '/' . $file));
+
+        if ($existing !== null) {
+            throw new RuntimeException(sprintf('%s already exists.', $existing));
         }
 
         foreach ($files as $file => $contents) {
-            $path = $basePath . '/' . $file;
-            Folders::create(dirname($path), Folders::PROJECT_FOLDER);
-            Files::write($path, $contents);
+            self::write($basePath . '/' . $file, $contents);
         }
 
         return array_keys($files);
+    }
+
+    private static function write(string $path, string $contents): void
+    {
+        Folders::create(dirname($path), Folders::PROJECT_FOLDER);
+        Files::write($path, $contents);
     }
 }

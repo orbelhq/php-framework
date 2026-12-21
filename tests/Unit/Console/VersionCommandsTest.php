@@ -65,20 +65,28 @@ final class VersionCommandsTest extends TestCase
         $this->execute(new VersionNewCommand($this->project), []);
     }
 
-    public function testDeprecateAnnouncesTheVersionInItsResponses(): void
+    public function testDeprecateAnnouncesTheVersionAndItsSunsetInItsResponses(): void
     {
         $before = self::today();
-        $this->execute(new VersionNewCommand($this->project), []);
-        $this->execute(new VersionDeprecateCommand($this->project), ['2']);
-        $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=2027-07-01']);
-        $client = new TestClient(Application::create($this->project));
 
-        $v1 = $client->get('/v1/ping');
+        $v1 = $this->deprecateTwoVersions()->get('/v1/ping');
 
         self::assertContains($v1->header('Deprecation'), [$before, self::today()]);
         self::assertSame('Thu, 01 Jul 2027 00:00:00 GMT', $v1->header('Sunset'));
-        self::assertSame('', $client->get('/v2/ping')->header('Sunset'));
-        self::assertNotSame('', $client->get('/v2/ping')->header('Deprecation'));
+    }
+
+    public function testDeprecateWithoutSunsetAnnouncesOnlyTheDeprecation(): void
+    {
+        $v2 = $this->deprecateTwoVersions()->get('/v2/ping');
+
+        self::assertSame('', $v2->header('Sunset'));
+        self::assertNotSame('', $v2->header('Deprecation'));
+    }
+
+    public function testDeprecateWritesTheVersionInTheConfig(): void
+    {
+        $this->deprecateTwoVersions();
+
         self::assertStringContainsString(
             "1 => ['deprecation' => '",
             (string) file_get_contents($this->project . '/config/versions.php'),
@@ -159,5 +167,14 @@ final class VersionCommandsTest extends TestCase
     private static function today(): string
     {
         return '@' . new DateTimeImmutable('today', new DateTimeZone('UTC'))->getTimestamp();
+    }
+
+    private function deprecateTwoVersions(): TestClient
+    {
+        $this->execute(new VersionNewCommand($this->project), []);
+        $this->execute(new VersionDeprecateCommand($this->project), ['2']);
+        $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=2027-07-01']);
+
+        return new TestClient(Application::create($this->project));
     }
 }

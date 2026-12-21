@@ -38,25 +38,36 @@ final readonly class AiInstallCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $source = $this->basePath . '/.ai/skills';
-
-        if (!is_dir($source)) {
-            throw new RuntimeException('No .ai/skills folder in the project.');
-        }
-
+        $source = $this->source();
         $skills = Folders::files($source);
-        $files = [];
-
-        foreach (self::TARGETS as $target) {
-            foreach ($skills as $relative) {
-                $files[] = $this->copy($source . '/' . $relative, $target . '/' . $relative);
-            }
-        }
-
+        $install = fn(string $target): array => $this->install($source, $skills, $target);
+        $files = array_merge(...array_map($install, self::TARGETS));
         $text = sprintf('Installed %d skill files in %s.', count($files), implode(' and ', self::TARGETS));
         $output->result($arguments, ['files' => $files], $text);
 
         return 0;
+    }
+
+    private function source(): string
+    {
+        $source = $this->basePath . '/.ai/skills';
+
+        return is_dir($source) ? $source : throw new RuntimeException('No .ai/skills folder in the project.');
+    }
+
+    /**
+     * Copies each skill file to the target folder.
+     *
+     * @param list<string> $skills the files of the skills, relative to the source
+     *
+     * @return list<string> the files written, relative to the project
+     */
+    private function install(string $source, array $skills, string $target): array
+    {
+        return array_map(
+            fn(string $relative): string => $this->copy($source . '/' . $relative, $target . '/' . $relative),
+            $skills,
+        );
     }
 
     private function copy(string $file, string $relative): string

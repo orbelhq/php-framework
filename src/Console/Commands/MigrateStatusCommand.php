@@ -34,35 +34,56 @@ final readonly class MigrateStatusCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $database = Database::fromEnv(Env::load($this->basePath . '/.env'));
-        $status = new Migrator($database, $this->basePath . '/database/migrations')->status();
+        $status = $this->status();
 
         if ($arguments->json()) {
-            $output->json(['migrations' => array_map(
-                static fn(string $name, ?string $appliedAt): array => ['name' => $name, 'applied_at' => $appliedAt],
-                array_keys($status),
-                $status,
-            )]);
+            $output->json(['migrations' => array_map(self::entry(...), array_keys($status), $status)]);
 
             return 0;
         }
 
+        self::print($status, $output);
+
+        return 0;
+    }
+
+    /**
+     * @return array<string, ?string> migration => when it was applied, null while it is pending
+     */
+    private function status(): array
+    {
+        $database = Database::fromEnv(Env::load($this->basePath . '/.env'));
+
+        return new Migrator($database, $this->basePath . '/database/migrations')->status();
+    }
+
+    /**
+     * @return array{name: string, applied_at: ?string}
+     */
+    private static function entry(string $name, ?string $appliedAt): array
+    {
+        return ['name' => $name, 'applied_at' => $appliedAt];
+    }
+
+    /**
+     * @param array<string, ?string> $status
+     */
+    private static function print(array $status, Output $output): void
+    {
         if ($status === []) {
             $output->line('No migration in database/migrations.');
 
-            return 0;
+            return;
         }
 
-        $output->table(array_map(
-            static fn(string $name, ?string $appliedAt): array => [
-                $appliedAt === null ? 'Pending' : 'Applied',
-                $name,
-                $appliedAt ?? '',
-            ],
-            array_keys($status),
-            $status,
-        ));
+        $output->table(array_map(self::row(...), array_keys($status), $status));
+    }
 
-        return 0;
+    /**
+     * @return list<string>
+     */
+    private static function row(string $name, ?string $appliedAt): array
+    {
+        return [$appliedAt === null ? 'Pending' : 'Applied', $name, $appliedAt ?? ''];
     }
 }

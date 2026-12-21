@@ -54,11 +54,7 @@ final readonly class McpCommand implements Command, Tools
         $server = new Server(Application::VERSION, $this);
 
         while (($line = fgets($this->input)) !== false) {
-            $response = $server->answer($line);
-
-            if ($response !== null) {
-                $output->json($response);
-            }
+            self::answer($server, $line, $output);
         }
 
         return 0;
@@ -85,10 +81,28 @@ final readonly class McpCommand implements Command, Tools
     {
         $command = $this->tools[$name] ?? null;
 
-        if ($command === null) {
-            return null;
-        }
+        return $command === null ? null : self::runTool($command);
+    }
 
+    /**
+     * Prints the answer to one message, if it is not a notification.
+     */
+    private static function answer(Server $server, string $line, Output $output): void
+    {
+        $response = $server->answer($line);
+
+        if ($response !== null) {
+            $output->json($response);
+        }
+    }
+
+    /**
+     * Runs the command with `--json`: its output is the text of the result, its failure an error.
+     *
+     * @return array{content: list<array{type: string, text: string}>, isError: bool}
+     */
+    private static function runTool(Command $command): array
+    {
         $stream = Files::attempt(static fn() => fopen('php://memory', 'w+b'), 'open a stream in memory');
 
         try {

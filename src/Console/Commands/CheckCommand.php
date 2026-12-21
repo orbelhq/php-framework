@@ -42,20 +42,9 @@ final readonly class CheckCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $steps = [$this->bypassStep()];
-
-        foreach (self::STEPS as $name => $command) {
-            $result = $this->runner->capture($command);
-            $steps[] = ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
-        }
-
+        $steps = [$this->bypassStep(), ...array_map($this->step(...), array_keys(self::STEPS), self::STEPS)];
         $passed = array_all($steps, static fn(array $step): bool => $step['passed']);
-
-        if ($arguments->json()) {
-            $output->json(['passed' => $passed, 'steps' => $steps]);
-        } else {
-            $this->report($steps, $output);
-        }
+        self::print($arguments, $output, $passed, $steps);
 
         return $passed ? 0 : 1;
     }
@@ -77,16 +66,44 @@ final readonly class CheckCommand implements Command
     }
 
     /**
+     * @param list<string> $command
+     *
+     * @return array{name: string, passed: bool, exit_code: int, output: string}
+     */
+    private function step(string $name, array $command): array
+    {
+        $result = $this->runner->capture($command);
+
+        return ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
+    }
+
+    /**
      * @param list<array{name: string, passed: bool, exit_code: int, output: string}> $steps
      */
-    private function report(array $steps, Output $output): void
+    private static function print(Arguments $arguments, Output $output, bool $passed, array $steps): void
     {
-        foreach ($steps as $step) {
-            $output->line(sprintf('%s %s', $step['passed'] ? '✓' : '✗', $step['name']));
+        if ($arguments->json()) {
+            $output->json(['passed' => $passed, 'steps' => $steps]);
 
-            if (!$step['passed']) {
-                $output->line($step['output']);
-            }
+            return;
+        }
+
+        foreach ($steps as $step) {
+            self::report($step, $output);
+        }
+    }
+
+    /**
+     * `✓ name`, or `✗ name` followed by the output of the step.
+     *
+     * @param array{name: string, passed: bool, exit_code: int, output: string} $step
+     */
+    private static function report(array $step, Output $output): void
+    {
+        $output->line(sprintf('%s %s', $step['passed'] ? '✓' : '✗', $step['name']));
+
+        if (!$step['passed']) {
+            $output->line($step['output']);
         }
     }
 }

@@ -34,8 +34,7 @@ final readonly class OpenApiCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
-        $document = json_encode(new ApiDocs($this->loader->load())->document(), $flags);
+        $document = $this->document();
         $file = $arguments->options['output'] ?? null;
 
         if (!is_string($file)) {
@@ -48,5 +47,12 @@ final readonly class OpenApiCommand implements Command
         $output->result($arguments, ['written' => $file], 'Written: ' . $file);
 
         return 0;
+    }
+
+    private function document(): string
+    {
+        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+
+        return json_encode(new ApiDocs($this->loader->load())->document(), $flags);
     }
 }

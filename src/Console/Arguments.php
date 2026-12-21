@@ -20,21 +20,22 @@ final readonly class Arguments
      */
     public static function parse(array $argv): self
     {
-        $positional = [];
-        $options = [];
+        $options = array_filter($argv, static fn(string $argument): bool => str_starts_with($argument, '--'));
+        $positional = array_values(array_diff_key($argv, $options));
 
-        foreach ($argv as $argument) {
-            if (!str_starts_with($argument, '--')) {
-                $positional[] = $argument;
+        return new self($positional, array_replace([], ...array_map(self::option(...), $options)));
+    }
 
-                continue;
-            }
+    /**
+     * `--name=value` as `[name => value]`, `--name` as `[name => true]`.
+     *
+     * @return array<array-key, string|true>
+     */
+    private static function option(string $argument): array
+    {
+        [$name, $value] = array_pad(explode('=', substr($argument, 2), 2), 2, true);
 
-            [$name, $value] = array_pad(explode('=', substr($argument, 2), 2), 2, true);
-            $options[$name] = $value;
-        }
-
-        return new self($positional, $options);
+        return [$name => $value];
     }
 
     public function has(string $option): bool

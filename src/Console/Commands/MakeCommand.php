@@ -66,19 +66,21 @@ final readonly class MakeCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $name = $arguments->first() ?? '';
-
-        if (preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) !== 1) {
-            throw new InvalidArgumentException('Give a name in PascalCase: orbel ' . $this->description());
-        }
-
         $kind = self::KINDS[$this->kind];
-        $values = self::values($name);
+        $values = self::values($this->className($arguments));
         $files = Stub::create($this->basePath, [strtr($kind['file'], $values) => Stub::render($kind['stub'], $values)]);
-        $next = strtr($kind['next'], $values);
-        $output->files($arguments, 'Created', $files, $next);
+        $output->files($arguments, 'Created', $files, strtr($kind['next'], $values));
 
         return 0;
+    }
+
+    private function className(Arguments $arguments): string
+    {
+        $name = $arguments->first() ?? '';
+
+        return preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) === 1
+            ? $name
+            : throw new InvalidArgumentException('Give a name in PascalCase: orbel ' . $this->description());
     }
 
     /**

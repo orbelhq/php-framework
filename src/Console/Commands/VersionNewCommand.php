@@ -36,15 +36,10 @@ final readonly class VersionNewCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $last = self::lastVersion($this->basePath . '/routes');
-
-        if ($last === null) {
-            throw new RuntimeException('No routes/v1.php: there is no version to start from.');
-        }
-
+        $last = self::lastVersion($this->basePath . '/routes')
+            ?? throw new RuntimeException('No routes/v1.php: there is no version to start from.');
         $file = sprintf('routes/v%d.php', $last + 1);
-        $from = sprintf('%s/routes/v%d.php', $this->basePath, $last);
-        Files::copy($from, $this->basePath . '/' . $file);
+        Files::copy(sprintf('%s/routes/v%d.php', $this->basePath, $last), $this->basePath . '/' . $file);
         $next = sprintf('Change in %s only what breaks clients; v%d keeps working.', $file, $last);
         $output->files($arguments, 'Created', [$file], $next);
 

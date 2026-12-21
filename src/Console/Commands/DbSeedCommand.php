@@ -40,14 +40,7 @@ final readonly class DbSeedCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $storage = new AppLoader($this->basePath)->load()->container->make(Storage::class);
-        $seed = new Seeder($storage);
-
-        foreach (Files::matching($this->basePath . '/database/seeds/*.php') as $file) {
-            PhpFile::closure($file, self::EXAMPLE)($seed);
-        }
-
-        $counts = $seed->counts;
+        $counts = $this->seed();
 
         if ($arguments->json()) {
             $output->json(['seeded' => $counts]);
@@ -55,14 +48,38 @@ final readonly class DbSeedCommand implements Command
             return 0;
         }
 
+        $output->line(self::summary($counts));
+
+        return 0;
+    }
+
+    /**
+     * Runs each seed file.
+     *
+     * @return array<string, int> the rows added, by table
+     */
+    private function seed(): array
+    {
+        $seed = new Seeder(new AppLoader($this->basePath)->load()->container->make(Storage::class));
+
+        foreach (Files::matching($this->basePath . '/database/seeds/*.php') as $file) {
+            PhpFile::closure($file, self::EXAMPLE)($seed);
+        }
+
+        return $seed->counts;
+    }
+
+    /**
+     * @param array<string, int> $counts
+     */
+    private static function summary(array $counts): string
+    {
         $lines = array_map(
             static fn(string $table, int $rows): string => sprintf('%s: %d rows', $table, $rows),
             array_keys($counts),
             $counts,
         );
-        $empty = 'Nothing to seed: add a file to database/seeds.';
-        $output->line($lines === [] ? $empty : 'Seeded ' . implode(', ', $lines));
 
-        return 0;
+        return $lines === [] ? 'Nothing to seed: add a file to database/seeds.' : 'Seeded ' . implode(', ', $lines);
     }
 }

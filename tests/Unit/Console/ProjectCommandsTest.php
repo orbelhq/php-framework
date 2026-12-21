@@ -41,16 +41,7 @@ final class ProjectCommandsTest extends TestCase
 
     public function testAboutShowsTheVersionsAndSettings(): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
-        mkdir($this->project . '/config');
-        file_put_contents(
-            $this->project . '/config/app.php',
-            ProjectFile::config("['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')]"),
-        );
-        file_put_contents(
-            $this->project . '/routes/v1.php',
-            ProjectFile::routes("\$router->get('/ping', static fn (): array => []);"),
-        );
+        $this->writeLocalProject();
 
         self::assertSame([
             'orbel' => Application::VERSION,
@@ -68,6 +59,38 @@ final class ProjectCommandsTest extends TestCase
 
     public function testComposeCommandsPassTheirArgumentsToDockerCompose(): void
     {
+        $this->fakeDocker();
+        $runner = new SystemRunner($this->project);
+
+        $this->execute(new ComposeCommand($runner, 'logs'), ['--follow', '--tail=20', 'api']);
+        self::assertStringEqualsFile($this->project . '/called', "compose logs --follow --tail=20 api\n");
+
+        $this->execute(new ComposeCommand($runner, 'down'), []);
+        self::assertStringEqualsFile($this->project . '/called', "compose down\n");
+    }
+
+    /**
+     * A local project in debug, with one route.
+     */
+    private function writeLocalProject(): void
+    {
+        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
+        mkdir($this->project . '/config');
+        file_put_contents(
+            $this->project . '/config/app.php',
+            ProjectFile::config("['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')]"),
+        );
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            ProjectFile::routes("\$router->get('/ping', static fn (): array => []);"),
+        );
+    }
+
+    /**
+     * A `docker` first in the `PATH` that writes its arguments to the file `called`.
+     */
+    private function fakeDocker(): void
+    {
         $bin = $this->project . '/bin';
         mkdir($bin);
         file_put_contents(
@@ -77,13 +100,6 @@ final class ProjectCommandsTest extends TestCase
         chmod($bin . '/docker', 0o755);
         $this->path = (string) getenv('PATH');
         putenv('PATH=' . $bin . ':' . $this->path);
-        $runner = new SystemRunner($this->project);
-
-        $this->execute(new ComposeCommand($runner, 'logs'), ['--follow', '--tail=20', 'api']);
-        self::assertStringEqualsFile($this->project . '/called', "compose logs --follow --tail=20 api\n");
-
-        $this->execute(new ComposeCommand($runner, 'down'), []);
-        self::assertStringEqualsFile($this->project . '/called', "compose down\n");
     }
 
     /**
