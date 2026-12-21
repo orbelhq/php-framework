@@ -45,7 +45,7 @@ another method answers `405` with `Allow`.
 | --- | --- |
 | Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401` |
 | Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url; a matching `If-None-Match` answers `304` without a body |
-| Lost updates (RFC 9110 §13.1.1) | `IfMatch`: a `PUT`, `PATCH` or `DELETE` with `If-Match` runs the `GET` of the same path first, as a `GET` request would, and answers its `401`, `403` or `422`, or `412` unless its `ETag` matches |
+| Writes based on an older representation (RFC 9110 §13.1.1) | `IfMatch`: a `PUT`, `PATCH` or `DELETE` with `If-Match` runs the `GET` of the same path first, as a `GET` request would, and answers its `401`, `403` or `422`, or `412` unless its `ETag` matches. Two writes that overlap in time can both pass this check: only a condition in the storage write itself, such as a version compared in the same statement, refuses the second |
 | Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
 | Versions | `Vary: Accept-Version` on a path without `/vN` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |

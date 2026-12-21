@@ -16,7 +16,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A worker restarts
- * after `MAX_REQUESTS` requests (0, the default, for never). In debug, each request is logged.
+ * after `MAX_REQUESTS` requests (0, the default, for never): the `$maxRequests` argument, else the environment
+ * variable, which FrankenPHP puts in `$_SERVER`; the `env` of its worker directive sets one. In debug, each
+ * request is logged.
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
  * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
