@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Throttle;
 
+use InvalidArgumentException;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
@@ -17,6 +18,7 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Throttle\Throttle;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -39,6 +41,24 @@ final class ThrottleTest extends TestCase
     protected function tearDown(): void
     {
         Folders::remove($this->directory);
+    }
+
+    #[TestWith([0, 60])]
+    #[TestWith([60, 0])]
+    public function testAThrottleNeedsOneRequestInOneSecondAtLeast(int $requests, int $seconds): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            sprintf('A throttle allows 1 request or more in 1 second or more, not %d in %d.', $requests, $seconds),
+        ));
+
+        new Throttle($this->cache, $requests, $seconds);
+    }
+
+    public function testOneRequestInOneSecondIsALimit(): void
+    {
+        $client = $this->client(new Throttle($this->cache, requests: 1, seconds: 1));
+
+        self::assertSame('1', $client->get('/ping')->header('RateLimit-Limit'));
     }
 
     public function testRequestsBeyondTheLimitGet429(): void

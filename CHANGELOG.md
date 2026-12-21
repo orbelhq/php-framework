@@ -6,6 +6,19 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `in` lists a number written as its text: `integer|in:1,2` accepts `2`, which it refused before; a boolean is
+  never listed.
+- Only the files named `routes/v{n}.php` are versions: `v1-draft.php` is no longer loaded as version 1, nor
+  `vnext.php` as version 0. `orbel version:new` reads the versions the same way.
+- An SQL insert of a row with only default values, such as `{}` on a resource whose fields are all optional,
+  writes it instead of failing on a syntax error.
+- A route declared twice, same method and path, stops the application with `The route GET /users is declared
+  twice.`: the second one no longer replaces the first while both stay in OpenAPI and MCP.
+- `Throttle` refuses a window of 0 seconds, which divided by zero on every request, and a limit of 0 requests,
+  which answered `429` to every request.
+
 ## [1.2.0] - 2026-12-21
 
 ### Security

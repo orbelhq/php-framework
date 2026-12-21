@@ -139,12 +139,10 @@ final readonly class Database
      */
     public function insert(string $table, array $values): int
     {
-        $columns = array_map(self::identifier(...), array_keys($values));
-        $placeholders = implode(', ', array_fill(0, count($values), '?'));
-        $table = self::identifier($table);
-        $sql = sprintf('INSERT INTO %s (%s) VALUES (%s)', $table, implode(', ', $columns), $placeholders);
+        $driver = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $sql = sprintf('INSERT INTO %s %s', self::identifier($table), self::inserted(array_keys($values), $driver));
 
-        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'pgsql') {
+        if ($driver !== 'pgsql') {
             $this->run($sql, array_values($values));
 
             return (int) $this->pdo->lastInsertId();
@@ -154,6 +152,23 @@ final readonly class Database
         $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch(PDO::FETCH_ASSOC);
 
         return is_array($row) && is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0;
+    }
+
+    /**
+     * The columns and values of an `INSERT`: a row of only default values has no column, which MySQL writes
+     * `() VALUES ()` and the others `DEFAULT VALUES`.
+     *
+     * @param list<string> $columns
+     */
+    private static function inserted(array $columns, mixed $driver): string
+    {
+        if ($columns === []) {
+            return $driver === 'mysql' ? '() VALUES ()' : 'DEFAULT VALUES';
+        }
+
+        $placeholders = implode(', ', array_fill_keys($columns, '?'));
+
+        return sprintf('(%s) VALUES (%s)', implode(', ', array_map(self::identifier(...), $columns)), $placeholders);
     }
 
     /**

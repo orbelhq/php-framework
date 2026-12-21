@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Routing;
 
 use InvalidArgumentException;
+use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Routing\PathPattern;
 use Orbel\Routing\Route;
@@ -26,6 +27,16 @@ final class RouterTest extends TestCase
         $match = $router->match('GET', '/v2/users/42/posts/hello-world');
         self::assertSame(['id' => 42, 'slug' => 'hello-world'], $match->parameters);
         self::assertSame(2, $match->route->version);
+    }
+
+    public function testARouteDeclaredTwiceIsAnError(): void
+    {
+        $router = new Router();
+        $router->get('/users/{id}', static fn(): array => []);
+        $router->post('/users/{id}', static fn(): array => []);
+
+        $this->expectExceptionObject(new LogicException('The route GET /users/{id} is declared twice.'));
+        $router->get('/users/{id}', static fn(): array => []);
     }
 
     public function testHeadUsesGetRoutes(): void

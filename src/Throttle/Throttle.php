@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Throttle;
 
+use InvalidArgumentException;
 use Orbel\Cache\Counter;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\TrustedProxies;
@@ -26,7 +27,13 @@ final readonly class Throttle implements MiddlewareInterface
         private int $requests = 60,
         private int $seconds = 60,
         private TrustedProxies $proxies = new TrustedProxies(),
-    ) {}
+    ) {
+        if ($requests < 1 || $seconds < 1) {
+            throw new InvalidArgumentException(
+                sprintf('A throttle allows 1 request or more in 1 second or more, not %d in %d.', $requests, $seconds),
+            );
+        }
+    }
 
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface

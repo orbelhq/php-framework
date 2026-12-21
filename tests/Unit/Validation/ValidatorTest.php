@@ -90,6 +90,10 @@ final class ValidatorTest extends TestCase
 
         yield 'empty choice' => [['name' => ''], 'in:a,b', 'The name field must be one of: a, b.'];
 
+        yield 'a boolean is no listed number' => [['name' => true], 'in:1,2', 'The name field must be one of: 1, 2.'];
+
+        yield 'an unlisted number' => [['name' => 3], 'integer|in:1,2', 'The name field must be one of: 1, 2.'];
+
         yield 'infinite number' => [['name' => INF], 'numeric', 'The name field must be a number.'];
 
         yield 'text as a file' => [['name' => 'photo.png'], 'file', 'The name field must be an uploaded file.'];
@@ -108,6 +112,15 @@ final class ValidatorTest extends TestCase
             self::assertSame(['name' => [$message]], $error->errors);
             self::assertSame(422, $error->status);
         }
+    }
+
+    public function testInListsANumberWrittenAsItsText(): void
+    {
+        $validator = new Validator(UnreadTables::get());
+        $rules = ['level' => 'integer|in:1,2'];
+
+        self::assertSame(['level' => 2], $validator->validate(['level' => 2], $rules)->all());
+        self::assertSame(['level' => '2'], $validator->validate(['level' => '2'], ['level' => 'in:1,2'])->all());
     }
 
     public function testASizeRuleIgnoresAValueWithoutSize(): void
