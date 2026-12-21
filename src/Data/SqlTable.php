@@ -145,7 +145,7 @@ final readonly class SqlTable implements Table
     private static function conflict(PDOException $error): HttpException|PDOException
     {
         return str_starts_with((string) $error->getCode(), '23')
-            ? new HttpException(409, self::CONFLICT, previous: $error)
+            ? new HttpException(409, self::CONFLICT)->causedBy($error)
             : $error;
     }
 

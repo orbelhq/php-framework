@@ -24,6 +24,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** `HttpException($status, $detail)` takes its headers, extra members and cause from chained calls
+  before the `throw`: `->headers([...])`, `->extensions([...])`, `->causedBy($error)`. `$error->headers` and
+  `$error->extensions` still read them.
 - **Breaking:** `Cors($origins, $credentials)` sets its preflight cache with `withMaxAge($seconds)`.
   `Throttle($counter, $proxies)` sets its limit with `allowing($requests, $seconds)`, which refuses less than 1. The
   `SESSION_COOKIE` flag moves from `Sessions` to `RequireSession($sessions, $cookies)`; the container wires both.

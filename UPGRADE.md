@@ -67,6 +67,19 @@ new Throttle($counter)->allowing(120, 60);
 `Sessions` no longer reads `SESSION_COOKIE`: `RequireSession` does, as `$requireSession->cookies`. With
 `Application::create()` nothing changes; a hand-built container binds `new RequireSession($sessions, true)`.
 
+### HttpException
+
+`throw new HttpException(404, 'No such user.')` does not change. Headers, extra members and the cause move to
+chained calls:
+
+```php
+// 1.x
+throw new HttpException(401, 'Sign in.', headers: ['WWW-Authenticate' => 'Bearer'], previous: $error);
+
+// 2.0
+throw new HttpException(401, 'Sign in.')->headers(['WWW-Authenticate' => 'Bearer'])->causedBy($error);
+```
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:
