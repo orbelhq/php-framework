@@ -68,6 +68,8 @@ these changes:
 - A cache read raises `Orbel\Cache\CacheException` when an entry cannot be read, and a file operation of the core
   raises `Orbel\Filesystem\FilesystemException`: catch those in place of a warning. `Cache::prune()` answers
   whether it deleted every entry it had to.
+- A class that implements `Orbel\Data\Table` adds `insertMany(array $rows): void`, which `db:seed` calls once per
+  table. `Database::transaction()` inside an open transaction now joins it.
 
 ## From 0.7 to 1.0
 

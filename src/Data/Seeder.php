@@ -24,10 +24,14 @@ final class Seeder
      */
     public function table(string $name, int $count, Closure $row): void
     {
-        $table = $this->storage->table($name);
+        $rows = [];
 
         for ($number = 1; $number <= $count; $number++) {
-            $table->insert($row($this->fake, $number));
+            $rows[] = $row($this->fake, $number);
+        }
+
+        if ($rows !== []) {
+            $this->storage->table($name)->insertMany($rows);
         }
 
         $this->counts[$name] = ($this->counts[$name] ?? 0) + max(0, $count);

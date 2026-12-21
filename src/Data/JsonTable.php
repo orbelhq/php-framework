@@ -87,19 +87,18 @@ final readonly class JsonTable implements Table
     #[Override]
     public function insert(array $values): array
     {
-        $file = $this->open();
+        unset($values['id']);
 
-        try {
-            $rows = self::rows($file);
-            $id = $rows === [] ? 1 : max(array_keys($rows)) + 1;
-            unset($values['id']);
-            $rows[$id] = $values;
-            $file->rewrite(self::encode($rows));
+        return ['id' => $this->append([$values]), ...$values];
+    }
 
-            return ['id' => $id, ...$values];
-        } finally {
-            $file->close();
-        }
+    /**
+     * @throws JsonException when the file is corrupted
+     */
+    #[Override]
+    public function insertMany(array $rows): void
+    {
+        $this->append($rows);
     }
 
     /**
@@ -152,6 +151,36 @@ final readonly class JsonTable implements Table
             $file->rewrite(self::encode($rows));
 
             return true;
+        } finally {
+            $file->close();
+        }
+    }
+
+    /**
+     * Stores the new rows under one lock and one write of the file, each with the next id.
+     *
+     * @param list<array<string, mixed>> $added
+     *
+     * @return int the id of the last row
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private function append(array $added): int
+    {
+        $file = $this->open();
+
+        try {
+            $rows = self::rows($file);
+            $id = $rows === [] ? 0 : max(array_keys($rows));
+
+            foreach ($added as $values) {
+                unset($values['id']);
+                $rows[++$id] = $values;
+            }
+
+            $file->rewrite(self::encode($rows));
+
+            return $id;
         } finally {
             $file->close();
         }

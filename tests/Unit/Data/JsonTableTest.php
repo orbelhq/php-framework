@@ -65,6 +65,22 @@ final class JsonTableTest extends TestCase
     }
 
     #[Test]
+    public function itInsertsManyRowsWithTheNextIds(): void
+    {
+        $table = new JsonTable($this->file);
+        $table->insert(['name' => 'Ada']);
+        $table->delete(1);
+
+        $table->insertMany([['name' => 'Linus'], ['id' => 9, 'name' => 'Grace']]);
+        $table->insertMany([]);
+
+        self::assertSame(
+            [2 => ['id' => 2, 'name' => 'Linus'], 3 => ['id' => 3, 'name' => 'Grace']],
+            $table->findMany([1, 2, 3]),
+        );
+    }
+
+    #[Test]
     public function itsFileAndFolderAreReadableByTheirOwnerOnly(): void
     {
         $umask = umask(0o022);

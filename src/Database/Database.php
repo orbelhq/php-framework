@@ -195,7 +195,10 @@ final readonly class Database
     }
 
     /**
-     * Runs the callback in a transaction: committed when it returns, rolled back when it throws.
+     * Runs the callback in a transaction: committed when it returns, rolled back when it throws. Inside a
+     * transaction already open, the callback joins it: the outer one commits or rolls back, so an error of the
+     * callback must reach it. Caught inside, it leaves the earlier writes of the callback in place (and, on
+     * PostgreSQL, the transaction aborted).
      *
      * @template R
      *
@@ -205,6 +208,10 @@ final readonly class Database
      */
     public function transaction(Closure $callback): mixed
     {
+        if ($this->pdo->inTransaction()) {
+            return $callback($this);
+        }
+
         $this->pdo->beginTransaction();
 
         try {

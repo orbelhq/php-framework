@@ -59,6 +59,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Table::insertMany()` stores rows at once: `db:seed` writes a JSON table once and an SQL table in one
+  transaction, where it wrote the whole file, or read the row back, for each row.
 - `orbel cache:prune` deletes the expired entries of the cache, for a server other than a FrankenPHP worker: run it
   from cron (see UPGRADE.md).
 - `Json::parse()` decodes any JSON value, with objects as arrays, and throws on invalid JSON; `Json::decode()`
@@ -89,6 +91,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- An SQL update runs two queries instead of three: it no longer reads the row before writing it.
+- `Database::transaction()` inside a transaction already open joins it, instead of failing.
 - The cache no longer prunes itself on a random write: pruning reads every file of `storage/cache`, which a
   request must not wait for. A FrankenPHP worker prunes after a response, once every 15
   minutes for all the workers; `orbel cache:prune` does it under another server.
@@ -143,6 +147,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A row inserted in an SQL table whose `id` is not an integer primary key raises a `DatabaseException`, instead of
+  returning a row with a null `id`; the row stays stored, so fix the migration and delete it.
 - A cache file holding an object that its class no longer accepts after a deploy is read as damaged and deleted,
   instead of throwing from every read and stopping a prune at that file.
 - The type of an upload is read from its first 8 KB even when its stream answers a read with fewer bytes, as a
