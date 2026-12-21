@@ -1,5 +1,5 @@
 {
-  "name": "Protect main",
+  "name": "Protect the 0.x and 1.x branches",
   "target": "branch",
   "enforcement": "active",
   "bypass_actors": [
@@ -12,7 +12,8 @@
   "conditions": {
     "ref_name": {
       "include": [
-        "refs/heads/main"
+        "refs/heads/0.x",
+        "refs/heads/1.x"
       ],
       "exclude": []
     }
@@ -76,6 +77,10 @@
           },
           {
             "context": "Security",
+            "integration_id": 15368
+          },
+          {
+            "context": "Legacy",
             "integration_id": 15368
           },
           {

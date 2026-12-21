@@ -27,9 +27,10 @@ Orbel follows the Laravel model: the branch of the current major version is the 
 
 | Branch | Role | Receives |
 | --- | --- | --- |
-| `1.x` (default) | The current version: every 1.x release is tagged from it | Features, fixes, deprecations |
-| `2.x`, `3.x`... | Created at each major release, then becomes the default branch | Same, for that major |
-| `main` | The next major version (`2.x-dev` today) | Breaking changes planned for the next major |
+| `2.x` (default) | The current version: every 2.x release is tagged from it | Features, fixes, deprecations |
+| `1.x` | The previous version | Bug and security fixes for its support period |
+| `3.x`, `4.x`... | Created at each major release, then becomes the default branch | Same, for that major |
+| `main` | The next major version (`3.x-dev`) | Breaking changes planned for the next major |
 | `0.x` | The 0.x versions, no longer supported | Nothing |
 
 The previous major branch keeps receiving bug and security fixes for its support period, and every
@@ -47,9 +48,10 @@ major and minor numbers. Each repository tags its own patch releases.
 | --- | --- | --- |
 | 0.x | No longer supported | No longer supported |
 | 1.x (released 2026-12-20) | Until 2028-06-20 | Until 2028-12-20 |
+| 2.x (released 2026-12-21) | Until 2028-06-21 | Until 2028-12-21 |
 | Each next major | 18 months | 2 years |
 
-The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 for 1.2).
+The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 for 1.2 and 2.0).
 
 ## Deprecations
 
@@ -70,13 +72,13 @@ The supported PHP versions of a release are those tested in its CI matrix (8.4 a
 `.github/rulesets/` holds the GitHub rulesets of the repository, applied through Settings > Rules >
 Rulesets > New ruleset > Import a ruleset:
 
-- `main.json` protects `main`: no deletion, no force push, changes land through a pull request with
-  resolved threads, and the CI must pass on every PHP version.
-- `branches.json` protects the default branch and every `N.x` branch the same way, and also requires
-  the `Legacy` check that those branches still run.
+- `branches.json` protects the default branch, `main` and every `N.x` branch from `2.x` on: no deletion, no
+  force push, changes land through a pull request with resolved threads, and the CI must pass on every PHP version.
+- `legacy-branches.json` protects `0.x` and `1.x` the same way, and also requires the `Legacy` check that those
+  branches still run.
 - `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
 
-Repository admins can bypass both rulesets in an emergency.
+Repository admins can bypass these rulesets in an emergency.
 
 ## Releasing
 
