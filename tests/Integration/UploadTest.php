@@ -15,7 +15,6 @@ use Orbel\Foundation\Application;
 use Orbel\Http\Input;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\JsonPath;
 use Override;
@@ -37,7 +36,7 @@ final class UploadTest extends TestCase
         $this->path = sys_get_temp_dir() . '/orbel-upload-' . bin2hex(random_bytes(4));
         $container = new Container();
         $container->instance(Storage::class, new Storage($this->path));
-        $this->app = new Application($container, new Router(), new VersionPolicy());
+        $this->app = new Application($container);
         $this->app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
     }
 

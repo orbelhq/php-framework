@@ -7,7 +7,6 @@ namespace Orbel\Tests\Unit\Foundation;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\DecimalIdResource;
 use PHPUnit\Framework\TestCase;
@@ -17,7 +16,7 @@ final class CreatedLocationTest extends TestCase
 {
     public function testACreationWhoseIdIsNotAnIntegerOrAStringHasNoLocation(): void
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes(self::routes(...));
         $response = new TestClient($app)->post('/measures', []);
 

@@ -8,7 +8,6 @@ use Orbel\Container\Container;
 use Orbel\Cors\Cors;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use PHPUnit\Framework\TestCase;
 
@@ -114,7 +113,7 @@ final class CorsTest extends TestCase
 
     private function client(Cors $cors): TestClient
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes(self::versions(...));
         $app->middleware($cors);
 

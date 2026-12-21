@@ -14,8 +14,6 @@ use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
 use Orbel\Log\Logger;
-use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Tests\Fixtures\FrankenPhp;
 use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
@@ -62,7 +60,7 @@ final class WorkerRunnerTest extends TestCase
         require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
-        new WorkerRunner($this->app(), maxRequests: 3)->run();
+        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '3']))->run();
 
         self::assertSame(3, FrankenPhp::$requests);
     }
@@ -96,7 +94,7 @@ final class WorkerRunnerTest extends TestCase
         $this->worker(responses: 1);
         $expired = $this->expired();
 
-        new WorkerRunner($this->app(), maxRequests: 1)->run();
+        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '1']))->run();
 
         self::assertFileDoesNotExist($expired);
     }
@@ -108,7 +106,7 @@ final class WorkerRunnerTest extends TestCase
         $this->countPrunes();
         $expired = $this->expired();
 
-        new WorkerRunner($this->app(), maxRequests: 1)->run();
+        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '1']))->run();
 
         self::assertFileExists($expired);
     }
@@ -120,7 +118,7 @@ final class WorkerRunnerTest extends TestCase
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
         $window = intdiv(time(), 900);
-        new WorkerRunner($this->app(), maxRequests: 3)->run();
+        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '3']))->run();
 
         $cache = new Cache($this->directory . '/cache');
         $count = $cache->get('orbel.cache.pruned.' . $window) ?? $cache->get('orbel.cache.pruned.' . ($window + 1));
@@ -131,10 +129,10 @@ final class WorkerRunnerTest extends TestCase
     public function testAWorkerLogsAnEntryItCannotPruneAndKeepsServing(): void
     {
         $this->worker(responses: 2);
-        [$app, $log] = $this->loggedApp();
+        [$app, $log] = $this->loggedApp(['MAX_REQUESTS' => '2']);
 
         UndeletableEntry::in($this->directory . '/cache', static function () use ($app): void {
-            new WorkerRunner($app, maxRequests: 2)->run();
+            new WorkerRunner($app)->run();
         });
 
         $logged = (string) file_get_contents($log);
@@ -147,11 +145,11 @@ final class WorkerRunnerTest extends TestCase
     public function testAWorkerThatCannotReadTheCountLogsItAndStillPrunes(): void
     {
         $this->worker(responses: 1);
-        [$app, $log] = $this->loggedApp();
+        [$app, $log] = $this->loggedApp(['MAX_REQUESTS' => '1']);
         $expired = $this->expired();
         $this->unreadableCounts();
 
-        new WorkerRunner($app, maxRequests: 1)->run();
+        new WorkerRunner($app)->run();
 
         self::assertFileDoesNotExist($expired);
         self::assertStringContainsString(
@@ -221,13 +219,15 @@ final class WorkerRunnerTest extends TestCase
     }
 
     /**
+     * @param array<string, string> $env
+     *
      * @return array{Application, string} the application, and the file of its log
      */
-    private function loggedApp(bool $debug = false): array
+    private function loggedApp(array $env = [], bool $debug = false): array
     {
         $log = $this->directory . '/log';
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        $app = $this->app($debug);
+        $app = $this->app($debug, $env);
         $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
 
         return [$app, $log];
@@ -242,6 +242,6 @@ final class WorkerRunnerTest extends TestCase
         $container->instance(Env::class, new Env($env));
         $container->instance(Cache::class, new Cache($this->directory . '/cache'));
 
-        return new Application($container, new Router(), new VersionPolicy(), $debug);
+        return new Application($container, $debug);
     }
 }

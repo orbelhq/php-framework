@@ -12,7 +12,6 @@ use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -81,7 +80,7 @@ final class RequestIdTest extends TestCase
 
     private static function app(): Application
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes(self::versions(...));
 
         return $app;

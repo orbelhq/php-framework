@@ -14,7 +14,6 @@ use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\TrustedProxies;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Throttle\Throttle;
 use Override;
@@ -223,7 +222,7 @@ final class ThrottleTest extends TestCase
 
     private function client(Throttle $throttle): TestClient
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes(static function (Router $router): void {
             $router->get('/ping', static fn(): array => ['pong' => true]);
         });

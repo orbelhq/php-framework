@@ -7,7 +7,6 @@ namespace Orbel\Tests\Integration;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\UserController;
 use Override;
@@ -23,7 +22,7 @@ final class ControllerInvokerTest extends TestCase
     protected function setUp(): void
     {
         $this->container = new Container();
-        $app = new Application($this->container, new Router(), new VersionPolicy(), debug: true);
+        $app = new Application($this->container, debug: true);
         $app->routes(static function (Router $router): void {
             $router->get('/limit', static fn(int $limit = 10): array => ['limit' => $limit]);
             $router->get('/name', static fn(string $name): array => ['name' => $name]);

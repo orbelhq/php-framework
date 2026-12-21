@@ -52,20 +52,18 @@ final class ApplicationServicesTest extends TestCase
     public function testTheApplicationSharesItsOwnPartsThroughTheContainer(): void
     {
         $container = new Container();
-        $router = new Router();
-        $versions = new VersionPolicy();
-        $app = new Application($container, $router, $versions);
+        $app = new Application($container);
 
         self::assertSame($app, $container->get(Application::class));
         self::assertSame(
-            [$container, $router, $versions],
+            [$container, $app->router, $app->versions],
             [$container->get(Container::class), $container->get(Router::class), $container->get(VersionPolicy::class)],
         );
     }
 
     public function testAnApplicationIsOutOfDebugByDefault(): void
     {
-        self::assertFalse(new Application(new Container(), new Router(), new VersionPolicy())->debug);
+        self::assertFalse(new Application(new Container())->debug);
     }
 
     public function testOneLoggerServesBothItsClassAndThePsrInterface(): void

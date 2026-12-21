@@ -10,7 +10,6 @@ use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
@@ -35,7 +34,7 @@ final class SessionTest extends TestCase
         $this->cache = new Cache($this->directory);
         $container = new Container();
         $container->instance(CacheInterface::class, $this->cache);
-        $app = new Application($container, new Router(), new VersionPolicy());
+        $app = new Application($container);
         $app->routes(self::routes(...));
         $this->client = new TestClient($app);
     }

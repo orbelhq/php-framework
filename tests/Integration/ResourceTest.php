@@ -9,7 +9,6 @@ use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Override;
@@ -33,7 +32,7 @@ final class ResourceTest extends TestCase
     {
         $container = new Container();
         $container->instance(Storage::class, $storage);
-        $app = new Application($container, new Router(), new VersionPolicy(), debug: false);
+        $app = new Application($container, debug: false);
         $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
 
         return new TestClient($app);

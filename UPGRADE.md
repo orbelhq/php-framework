@@ -36,6 +36,22 @@ $paginated->pages->total;
 
 A cache file written by 1.x is read as damaged and dropped once: no change on your side.
 
+### Application and WorkerRunner
+
+`Application::create()` and `new WorkerRunner($app)` do not change. If you build an application by hand, drop the
+router and the version policy, and set the deprecated versions on `$app->versions`:
+
+```php
+// 1.x
+new Application($container, new Router(), new VersionPolicy(), $debug);
+
+// 2.0
+new Application($container, $debug);
+```
+
+`WorkerRunner` no longer takes a maximum of requests: set `MAX_REQUESTS` in `.env` or in the `env` of the FrankenPHP
+worker directive.
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:

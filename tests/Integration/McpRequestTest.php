@@ -8,7 +8,6 @@ use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Http\HttpException;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +23,7 @@ final class McpRequestTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
         $this->client = new TestClient($app);
     }

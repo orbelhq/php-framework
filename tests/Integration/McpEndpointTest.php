@@ -8,7 +8,6 @@ use Closure;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
@@ -103,7 +102,7 @@ final class McpEndpointTest extends TestCase
 
     public function testWithoutExposedRoutesThereIsNoEndpoint(): void
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
 
         self::assertSame(404, new TestClient($app)->post('/mcp', self::PING)->status());
     }
@@ -113,7 +112,7 @@ final class McpEndpointTest extends TestCase
      */
     private static function app(Closure $routes): Application
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes($routes);
 
         return $app;
