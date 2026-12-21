@@ -10,8 +10,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
-use Orbel\Tests\Fixtures\ArrayCache;
-use Orbel\Tests\Fixtures\CollectingLogger;
+use Orbel\Tests\Fixtures\ArrayCounter;
 use Orbel\Throttle\Throttle;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -21,7 +20,7 @@ final class ThrottleWindowTest extends TestCase
 {
     public function testByDefaultSixtyRequestsAreAllowedPerMinute(): void
     {
-        [$before, $response, $after] = $this->timed(new Throttle(new ArrayCache()));
+        [$before, $response, $after] = $this->timed(new Throttle(new ArrayCounter()));
 
         self::assertSame('60', $response->header('RateLimit-Limit'));
         self::assertSame('59', $response->header('RateLimit-Remaining'));
@@ -33,7 +32,7 @@ final class ThrottleWindowTest extends TestCase
 
     public function testTheResetIsTheTimeLeftInTheWindow(): void
     {
-        $throttle = new Throttle(new ArrayCache(), requests: 1, seconds: 3600);
+        $throttle = new Throttle(new ArrayCounter(), requests: 1, seconds: 3600);
         $client = $this->client($throttle);
         $client->get('/ping');
         $before = time();
@@ -45,38 +44,6 @@ final class ThrottleWindowTest extends TestCase
         self::assertSame(
             sprintf('Retry in %s seconds.', $refused->header('Retry-After')),
             $refused->json()['detail'] ?? null,
-        );
-    }
-
-    public function testACountThatIsNotANumberStartsAgainFromZero(): void
-    {
-        $cache = new class extends ArrayCache {
-            public function get(string $key, mixed $default = null): mixed
-            {
-                return 'not a count';
-            }
-        };
-        $response = $this->client(new Throttle($cache, requests: 5))->get('/ping');
-
-        self::assertSame(200, $response->status());
-        self::assertSame('4', $response->header('RateLimit-Remaining'));
-    }
-
-    public function testACacheThatCountsSomethingElseAnswers500(): void
-    {
-        $cache = new class extends ArrayCache {
-            public function increment(string $key, int $seconds): mixed
-            {
-                return $key . $seconds;
-            }
-        };
-
-        $logger = new CollectingLogger();
-
-        self::assertSame(500, $this->client(new Throttle($cache), $logger)->get('/ping')->status());
-        self::assertStringContainsString(
-            'RuntimeException: The cache counted something else.',
-            $logger->lines[0] ?? '',
         );
     }
 
@@ -92,10 +59,10 @@ final class ThrottleWindowTest extends TestCase
         return [$before, $response, time()];
     }
 
-    private function client(Throttle $throttle, LoggerInterface $logger = new NullLogger()): TestClient
+    private function client(Throttle $throttle): TestClient
     {
         $container = new Container();
-        $container->instance(LoggerInterface::class, $logger);
+        $container->instance(LoggerInterface::class, new NullLogger());
         $app = new Application($container, new Router(), new VersionPolicy());
         $app->routes(static function (Router $router): void {
             $router->get('/ping', static fn(): array => ['pong' => true]);

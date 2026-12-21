@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Throttle;
 
-use DateInterval;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
@@ -14,7 +13,6 @@ use Orbel\Http\TrustedProxies;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
-use Orbel\Tests\Fixtures\ArrayCache;
 use Orbel\Throttle\Throttle;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -126,28 +124,6 @@ final class ThrottleTest extends TestCase
         $this->client(new Throttle($this->cache))->get('/ping');
 
         self::assertFileDoesNotExist(sys_get_temp_dir() . '/orbel-throttle.lock');
-    }
-
-    public function testAnotherPsr16CacheCountsWithoutALock(): void
-    {
-        $cache = new class extends ArrayCache {
-            public bool $full = false;
-
-            public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
-            {
-                parent::set($key, $value, $ttl);
-
-                return !$this->full;
-            }
-        };
-        $client = $this->client(new Throttle($cache, requests: 1, seconds: 3600));
-
-        self::assertSame(200, $client->get('/ping')->status());
-        self::assertSame(429, $client->get('/ping')->status());
-
-        $cache->full = true;
-
-        self::assertSame(500, $client->get('/ping')->status());
     }
 
     public function testAnIpv4AddressMappedInIpv6SharesTheCounterOfItsIpv4Form(): void

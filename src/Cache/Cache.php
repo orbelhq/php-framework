@@ -18,7 +18,7 @@ use RuntimeException;
  * Values are stored with `serialize()`: PSR-16 caches any serializable value, objects included, so `unserialize()`
  * cannot refuse classes. The folder is trusted, like the rest of `storage/`.
  */
-final readonly class Cache implements CacheInterface
+final readonly class Cache implements CacheInterface, Counter
 {
     public function __construct(private string $directory) {}
 
@@ -64,8 +64,7 @@ final readonly class Cache implements CacheInterface
 
     /**
      * Adds one to the integer stored under the key (0 when there is none) and stores it for `$seconds`, under a
-     * lock shared by every worker of the machine: concurrent calls never read the same count. `Throttle` counts
-     * with it.
+     * lock shared by every worker of the machine: concurrent calls never read the same count.
      *
      * @throws RuntimeException when the lock cannot be taken or the count cannot be stored
      */

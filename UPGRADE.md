@@ -17,8 +17,10 @@ Update `orbel/framework` to `^1.2`. A model whose plural changed reads another t
 The routes that `orbel make:resource` writes change the same way (`/categories`, `/order-items`). Then check
 these changes:
 
-- The session cookie is now `__Host-orbel_session`. A session started under 1.1 still works: its `orbel_session`
-  cookie is read until 2.0. A client that reads or sets the cookie by name takes the new one.
+- The session cookie is now `__Host-orbel_session`, and the `orbel_session` cookie of 1.1 is no longer read: a
+  browser signed in with it signs in again. A client that reads or sets the cookie by name takes the new one.
+- Sessions are stored in the `Psr\SimpleCache\CacheInterface` of the container: a project that binds its own
+  cache keeps its sessions there.
 - Cache entries written by 1.1 are read as misses, then deleted: values are computed again once.
 - An upload under a name outside the list of known types loses its extension, and an image takes the extension
   of its content.
@@ -30,8 +32,9 @@ these changes:
 - In debug, open the API on `localhost` or a loopback address, not on a name that resolves to it: other `Host`
   values answer `421` to a client of the same computer.
 - `SESSION_LIFETIME` must be 1 or more: the application no longer starts with 0 or a negative value.
-- A `Throttle` given another PSR-16 cache counts without a lock; give it `Orbel\Cache\Cache`, or a cache with
-  `increment(string $key, int $seconds): int`, for an exact count across workers.
+- `Throttle` counts with an `Orbel\Cache\Counter` instead of a PSR-16 cache: `Orbel\Cache\Cache` is one, and the
+  container gives it. A counter of your own implements `increment(string $key, int $seconds): int` exactly across
+  workers.
 
 ## From 0.7 to 1.0
 

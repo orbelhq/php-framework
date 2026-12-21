@@ -6,6 +6,8 @@ namespace Orbel\Tests\Unit\Foundation;
 
 use InvalidArgumentException;
 use Nyholm\Psr7\ServerRequest;
+use Orbel\Cache\Cache;
+use Orbel\Cache\Counter;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Http\RequestLog;
@@ -21,6 +23,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
+use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 
 final class ApplicationServicesTest extends TestCase
@@ -58,6 +61,27 @@ final class ApplicationServicesTest extends TestCase
 
         self::assertInstanceOf(Logger::class, $container->get(Logger::class));
         self::assertSame($container->get(Logger::class), $container->get(LoggerInterface::class));
+    }
+
+    public function testTheCacheOfOrbelCountsForTheThrottle(): void
+    {
+        $container = Application::create($this->project)->container();
+
+        self::assertSame($container->get(Cache::class), $container->get(Counter::class));
+    }
+
+    public function testSessionsLiveInTheCacheThatTheContainerGives(): void
+    {
+        $container = Application::create($this->project)->container();
+        $container->instance(CacheInterface::class, new Cache($this->project . '/other'));
+        $sessions = $container->get(Sessions::class);
+        self::assertInstanceOf(Sessions::class, $sessions);
+        $sessions->start(['user_id' => 7]);
+
+        $files = glob($this->project . '/other/*');
+
+        self::assertIsArray($files);
+        self::assertCount(1, $files);
     }
 
     public function testSessionsLastTwoHoursByDefaultAndReadNoCookie(): void

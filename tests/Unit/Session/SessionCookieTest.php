@@ -70,13 +70,12 @@ final class SessionCookieTest extends TestCase
         self::assertSame(401, $client->get('/me', $cookie)->status());
     }
 
-    public function testTheCookieOfAnOlderVersionStillOpensTheSession(): void
+    public function testTheCookieWithoutItsHostPrefixIsRefused(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
         $response = $this->client($this->sessions)->get('/me', ['Cookie' => 'orbel_session=' . $session->token]);
 
-        self::assertSame(['data' => ['user_id' => 7]], $response->json());
-        self::assertSame('private, no-cache', $response->header('Cache-Control'));
+        self::assertSame(401, $response->status());
     }
 
     public function testTheCookieIsIgnoredUnlessEnabled(): void
@@ -84,7 +83,7 @@ final class SessionCookieTest extends TestCase
         $session = $this->sessions->start(['user_id' => 7]);
         $response = $this->client(new Sessions($this->cache))->get(
             '/me',
-            ['Cookie' => 'orbel_session=' . $session->token],
+            ['Cookie' => Sessions::COOKIE . '=' . $session->token],
         );
 
         self::assertSame(401, $response->status());
