@@ -66,4 +66,12 @@ final class JsonTableFileTest extends TestCase
         self::assertSame([['id' => 2, 'name' => 'Ada']], $table->paginate(new Page(1, 20))->items);
         self::assertSame(['id' => 4, 'name' => 'Mei'], $table->insert(['name' => 'Mei']));
     }
+
+    public function testAnEntryThatIsNoRowTakesNoId(): void
+    {
+        mkdir(dirname($this->file));
+        file_put_contents($this->file, '{"1": {"name": "Ada"}, "2": "text"}');
+
+        self::assertSame(['id' => 2, 'name' => 'Mei'], new JsonTable($this->file)->insert(['name' => 'Mei']));
+    }
 }

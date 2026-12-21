@@ -8,6 +8,7 @@ use Orbel\Data\Fake;
 use Orbel\Data\Seeder;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
+use Orbel\Filesystem\Folders;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -34,5 +35,19 @@ final class SeederTest extends TestCase
 
         self::assertDirectoryDoesNotExist($folder);
         self::assertSame(['tags' => 0], $seeder->counts);
+    }
+
+    public function testTheCountsOfATableAddUpAndANegativeCountIsNone(): void
+    {
+        $folder = sys_get_temp_dir() . '/orbel-seeder-' . bin2hex(random_bytes(4));
+        $seeder = new Seeder(new Storage($folder));
+        $row = static fn(Fake $fake, int $number): array => ['name' => 'tag ' . $number];
+
+        $seeder->table('tags', 1, $row);
+        $seeder->table('tags', 2, $row);
+        $seeder->table('tags', -1, $row);
+        Folders::remove($folder);
+
+        self::assertSame(['tags' => 3], $seeder->counts);
     }
 }

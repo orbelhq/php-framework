@@ -25,15 +25,22 @@ final readonly class Dsn
     public static function fromEnv(Env $env): self
     {
         $driver = $env->get('DB_CONNECTION', 'sqlite');
+        $drivers = [
+            'sqlite' => self::sqlite(...),
+            'mysql' => self::mysql(...),
+            'pgsql' => self::pgsql(...),
+            'postgres' => self::pgsql(...),
+        ];
+        $connect = $drivers[$driver] ?? throw new DatabaseException(
+            sprintf('Unknown DB_CONNECTION "%s": use sqlite, mysql or pgsql.', $driver),
+        );
 
-        return match ($driver) {
-            'sqlite' => new self('sqlite:' . $env->path('DB_DATABASE'), []),
-            'mysql' => self::mysql($env),
-            'pgsql', 'postgres' => self::pgsql($env),
-            default => throw new DatabaseException(
-                sprintf('Unknown DB_CONNECTION "%s": use sqlite, mysql or pgsql.', $driver),
-            ),
-        };
+        return $connect($env);
+    }
+
+    private static function sqlite(Env $env): self
+    {
+        return new self('sqlite:' . $env->path('DB_DATABASE'), []);
     }
 
     private static function mysql(Env $env): self

@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use Closure;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
+use Orbel\Database\Sql;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
@@ -40,47 +41,36 @@ final readonly class SqlTable implements Table
     #[Override]
     public function findMany(array $ids): array
     {
-        if ($ids === []) {
-            return [];
-        }
+        return $ids === [] ? [] : $this->rowsOf($ids);
+    }
 
+    /**
+     * @param non-empty-list<int> $ids
+     *
+     * @return array<int, array<array-key, mixed>>
+     */
+    private function rowsOf(array $ids): array
+    {
         $marks = implode(', ', array_fill(0, count($ids), '?'));
         $rows = $this->db->select(sprintf('SELECT * FROM %s WHERE id IN (%s)', $this->name, $marks), $ids);
 
-        $keyed = [];
-
-        foreach ($rows as $row) {
-            $keyed[is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0] = $row;
-        }
-
-        return $keyed;
+        return array_combine(array_map(Database::idOf(...), $rows), $rows);
     }
 
     #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
-        $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
-        unset($query['sort']);
-        $where = array_map(static fn(string $name): string => Database::identifier($name) . ' = ?', array_keys($query));
-        $column = Database::identifier(ltrim($sort, '-'));
-        $sql = sprintf(
-            'SELECT * FROM %s%s ORDER BY %s%s%s',
-            $this->name,
-            $where === [] ? '' : ' WHERE ' . implode(' AND ', $where),
-            $column,
-            str_starts_with($sort, '-') ? ' DESC' : '',
-            $column === 'id' ? '' : ', id',
-        );
+        $list = new ListQuery($query);
+        [$condition, $params] = Sql::where($list->filters);
+        $sql = sprintf('SELECT * FROM %s%s ORDER BY %s', $this->name, $condition, self::orderBy($list));
 
-        return $this->db->paginate($sql, array_values($query), $page);
+        return $this->db->paginate($sql, $params, $page);
     }
 
     #[Override]
     public function insert(array $values): array
     {
-        unset($values['id']);
-
-        $id = self::guard(fn(): int => $this->db->insert($this->name, self::columns($values)));
+        $id = self::guard(fn(): int => $this->insertRow($values));
 
         return $this->db->find($this->name, $id) ?? throw new DatabaseException(sprintf(
             'The row inserted in "%s" is stored but cannot be read back: the table needs an integer "id" primary key.',
@@ -94,12 +84,20 @@ final readonly class SqlTable implements Table
     #[Override]
     public function insertMany(array $rows): void
     {
-        self::guard(fn() => $this->db->transaction(function () use ($rows): void {
-            foreach ($rows as $values) {
-                unset($values['id']);
-                $this->db->insert($this->name, self::columns($values));
-            }
-        }));
+        $insert = fn(): array => array_map($this->insertRow(...), $rows);
+        self::guard(fn(): array => $this->db->transaction($insert));
+    }
+
+    /**
+     * Inserts the row without its `id`, which the table gives, and returns that id.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function insertRow(array $values): int
+    {
+        unset($values['id']);
+
+        return $this->db->insert($this->name, self::columns($values));
     }
 
     #[Override]
@@ -137,12 +135,28 @@ final readonly class SqlTable implements Table
         try {
             return $write();
         } catch (PDOException $error) {
-            if (!str_starts_with((string) $error->getCode(), '23')) {
-                throw $error;
-            }
-
-            throw new HttpException(409, self::CONFLICT, previous: $error);
+            throw self::conflict($error);
         }
+    }
+
+    /**
+     * A 409 for a write refused by a constraint, else the error itself.
+     */
+    private static function conflict(PDOException $error): HttpException|PDOException
+    {
+        return str_starts_with((string) $error->getCode(), '23')
+            ? new HttpException(409, self::CONFLICT, previous: $error)
+            : $error;
+    }
+
+    /**
+     * The sort, then the id: rows with the same value come in the order of their ids.
+     */
+    private static function orderBy(ListQuery $list): string
+    {
+        $column = Database::identifier($list->column);
+
+        return $column . ($list->descending ? ' DESC' : '') . ($column === 'id' ? '' : ', id');
     }
 
     /**

@@ -41,6 +41,11 @@ final class DatabaseRowsTest extends TestCase
         self::assertSame(['id' => 1, 'name' => 'go', 'uses' => 2], $this->db->find('tags', $id));
     }
 
+    public function testTheIdOfARowIsItsNumberOrZero(): void
+    {
+        self::assertSame([7, 0, 0], [Database::idOf(['id' => '7']), Database::idOf(['id' => 'x']), Database::idOf([])]);
+    }
+
     public function testAColumnWithANumberForNameKeepsAnIntegerKey(): void
     {
         self::assertSame([[1 => 1, 'name' => 'php']], $this->db->select("SELECT 1, 'php' AS name"));

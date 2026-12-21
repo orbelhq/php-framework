@@ -69,8 +69,8 @@ together.
 | `Validation` | `Validator`, `Rule`, `Formats`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
-| `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
-| `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
+| `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `JsonRows`, `ListQuery`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
+| `Database` | `Database`, `Sql`, `Dsn`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
 | `Filesystem` | `Files`, `Folders`, `OpenFile`, `PhpFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, the modes of `storage/`, and the function a project file returns |
 | `Cache` | `Cache`, `Entry`, `EntryFiles`, `Locks`, `Counter`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; a write, `increment()` and the delete of a dead entry take the lock of their key (`NN.lock` files); an expired entry leaves when read, or when `WorkerRunner` or `orbel cache:prune` prunes |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |

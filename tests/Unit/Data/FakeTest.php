@@ -12,15 +12,19 @@ final class FakeTest extends TestCase
     public function testTheDefaultSeedGivesTheSameValuesEveryTime(): void
     {
         $fake = new Fake();
+        $booleans = static fn(): array => array_map(static fn(): bool => $fake->boolean(), range(1, 4));
 
-        self::assertSame('Alan Turing', $fake->name());
-        self::assertSame('ada.3939@example.com', $fake->email());
-        self::assertSame('harbor', $fake->word());
-        self::assertSame('Blue ocean field wind alpha cloud.', $fake->sentence());
-        self::assertSame('Delta.', $fake->sentence(0));
-        self::assertSame(17, $fake->number());
-        self::assertSame([true, true, false, false], array_map(static fn(): bool => $fake->boolean(), range(1, 4)));
-        self::assertSame(['2026-10-14', '2026-08-21'], [$fake->date(), $fake->date()]);
+        // In the order drawn: each value moves the seed.
+        self::assertSame(
+            [
+                'Alan Turing', 'ada.3939@example.com', 'harbor', 'Blue ocean field wind alpha cloud.', 'Delta.', 17,
+                [true, true, false, false], '2026-10-14', '2026-08-21',
+            ],
+            [
+                $fake->name(), $fake->email(), $fake->word(), $fake->sentence(), $fake->sentence(0), $fake->number(),
+                $booleans(), $fake->date(), $fake->date(),
+            ],
+        );
     }
 
     public function testValuesStayWithinTheirRange(): void

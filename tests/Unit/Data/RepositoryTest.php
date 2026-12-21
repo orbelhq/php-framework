@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Data;
 
+use Closure;
 use Orbel\Container\Container;
 use Orbel\Data\ModelException;
 use Orbel\Data\Storage;
@@ -45,38 +46,40 @@ final class RepositoryTest extends TestCase
         self::assertEquals($created, $posts->find(1));
         self::assertFileExists($this->path . '/data/posts.json');
         self::assertEquals($created, $posts->get(1));
+    }
+
+    #[Test]
+    public function aRepositoryUpdatesAndDeletesModels(): void
+    {
+        $posts = new PostRepository(new Storage($this->path));
+        $posts->create(['title' => 'Hello']);
+
         self::assertEquals(new Post(1, 'Hi'), $posts->update(1, ['title' => 'Hi']));
         $posts->delete(1);
         self::assertNull($posts->find(1));
     }
 
     /**
-     * @return iterable<string, array{'get'|'update'|'delete'}>
+     * @return iterable<string, array{Closure(PostRepository): mixed}>
      */
     public static function actionsOnAMissingId(): iterable
     {
-        yield 'get' => ['get'];
+        yield 'get' => [static fn(PostRepository $posts): Post => $posts->get(7)];
 
-        yield 'update' => ['update'];
+        yield 'update' => [static fn(PostRepository $posts): Post => $posts->update(7, ['title' => 'Hi'])];
 
-        yield 'delete' => ['delete'];
+        yield 'delete' => [static fn(PostRepository $posts): null => $posts->delete(7)];
     }
 
     /**
-     * @param 'get'|'update'|'delete' $action
+     * @param Closure(PostRepository): mixed $action
      */
     #[Test]
     #[DataProvider('actionsOnAMissingId')]
-    public function aMissingIdAnswers404(string $action): void
+    public function aMissingIdAnswers404(Closure $action): void
     {
-        $posts = new PostRepository(new Storage($this->path));
-
         try {
-            match ($action) {
-                'get' => $posts->get(7),
-                'update' => $posts->update(7, ['title' => 'Hi']),
-                'delete' => $posts->delete(7),
-            };
+            $action(new PostRepository(new Storage($this->path)));
             self::fail('No exception was thrown.');
         } catch (HttpException $exception) {
             self::assertSame(404, $exception->status);
@@ -134,22 +137,37 @@ final class RepositoryTest extends TestCase
     }
 
     #[Test]
-    public function itFiltersSortsAndFindsSeveralModels(): void
+    public function itFiltersAndSortsModels(): void
     {
-        $posts = new PostRepository(new Storage($this->path));
-        $posts->create(['title' => 'One', 'published' => true]);
-        $posts->create(['title' => 'Two']);
-        $posts->create(['title' => 'Three', 'published' => true]);
-
-        $published = $posts->paginate(new Page(), ['published' => true, 'sort' => '-title']);
+        $published = $this->threePosts()->paginate(new Page(), ['published' => true, 'sort' => '-title']);
 
         self::assertEquals([new Post(3, 'Three', true), new Post(1, 'One', true)], $published->items);
         self::assertSame(2, $published->total);
+    }
+
+    #[Test]
+    public function itFindsTheFirstModelAndSeveralModels(): void
+    {
+        $posts = $this->threePosts();
+
         self::assertEquals(new Post(2, 'Two'), $posts->first(['title' => 'Two']));
         self::assertNull($posts->first(['title' => 'Four']));
         self::assertEquals(
             [1 => new Post(1, 'One', true), 3 => new Post(3, 'Three', true)],
             $posts->findMany([3, 1, 9, 1]),
         );
+    }
+
+    /**
+     * Posts 1 and 3 are published, post 2 is not.
+     */
+    private function threePosts(): PostRepository
+    {
+        $posts = new PostRepository(new Storage($this->path));
+        $posts->create(['title' => 'One', 'published' => true]);
+        $posts->create(['title' => 'Two']);
+        $posts->create(['title' => 'Three', 'published' => true]);
+
+        return $posts;
     }
 }

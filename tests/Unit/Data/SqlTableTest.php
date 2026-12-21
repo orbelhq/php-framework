@@ -41,10 +41,7 @@ final class SqlTableTest extends TestCase
 
     public function testRowsWithTheSameSortValueFollowTheirId(): void
     {
-        $this->table->insert(['name' => 'b']);
-        $this->table->insert(['name' => 'a']);
-        $this->table->insert(['name' => 'b']);
-        $this->table->insert(['name' => 'b']);
+        $this->table->insertMany([['name' => 'b'], ['name' => 'a'], ['name' => 'b'], ['name' => 'b']]);
         $ids = static fn(array $rows): array => array_column($rows, 'id');
 
         $this->db->execute('CREATE INDEX tags_name ON tags (name)');
@@ -126,11 +123,7 @@ final class SqlTableTest extends TestCase
     public function testRowsInsertedTogetherJoinTheOpenTransaction(): void
     {
         try {
-            $this->db->transaction(function (): never {
-                $this->table->insertMany([['name' => 'php']]);
-
-                throw new RuntimeException('stop');
-            });
+            $this->db->transaction($this->insertManyThenStop(...));
         } catch (RuntimeException $error) {
             self::assertSame('stop', $error->getMessage());
         }
@@ -184,5 +177,12 @@ final class SqlTableTest extends TestCase
         $this->db->execute('CREATE TABLE labels (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)');
 
         return new SqlTable($this->db, 'labels');
+    }
+
+    private function insertManyThenStop(): never
+    {
+        $this->table->insertMany([['name' => 'php']]);
+
+        throw new RuntimeException('stop');
     }
 }

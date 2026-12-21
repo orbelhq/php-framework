@@ -21,21 +21,24 @@ final readonly class Migrator
     public function migrate(): array
     {
         $done = $this->applied();
-        $applied = [];
+        $pending = array_diff_key($this->files(), $done);
 
-        foreach ($this->files() as $name => $file) {
-            if (isset($done[$name])) {
-                continue;
-            }
-
-            $this->db->transaction(static function (Database $db) use ($file, $name): void {
-                $db->execute(Files::contents($file));
-                $db->insert('migrations', ['name' => $name, 'applied_at' => gmdate('Y-m-d H:i:s')]);
-            });
-            $applied[] = $name;
+        foreach ($pending as $name => $file) {
+            $this->apply($name, $file);
         }
 
-        return $applied;
+        return array_keys($pending);
+    }
+
+    /**
+     * Runs the file and records it, in one transaction.
+     */
+    private function apply(string $name, string $file): void
+    {
+        $this->db->transaction(static function (Database $db) use ($file, $name): void {
+            $db->execute(Files::contents($file));
+            $db->insert('migrations', ['name' => $name, 'applied_at' => gmdate('Y-m-d H:i:s')]);
+        });
     }
 
     /**

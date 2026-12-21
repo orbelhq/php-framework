@@ -91,7 +91,7 @@ final readonly class Database
      */
     public function first(string $table, array $where, ?string $class = null): array|object|null
     {
-        [$condition, $params] = self::where($where);
+        [$condition, $params] = Sql::where($where);
 
         $sql = sprintf('SELECT * FROM %s%s LIMIT 1', self::identifier($table), $condition);
 
@@ -120,7 +120,7 @@ final readonly class Database
      */
     public function all(string $table, array $where = [], string $orderBy = 'id', ?string $class = null): array
     {
-        [$condition, $params] = self::where($where);
+        [$condition, $params] = Sql::where($where);
 
         $sql = sprintf(
             'SELECT * FROM %s%s ORDER BY %s',
@@ -140,35 +140,45 @@ final readonly class Database
     public function insert(string $table, array $values): int
     {
         $driver = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-        $sql = sprintf('INSERT INTO %s %s', self::identifier($table), self::inserted(array_keys($values), $driver));
+        $sql = sprintf('INSERT INTO %s %s', self::identifier($table), Sql::inserted(array_keys($values), $driver));
 
-        if ($driver !== 'pgsql') {
-            $this->run($sql, array_values($values));
-
-            return (int) $this->pdo->lastInsertId();
-        }
-
-        // PostgreSQL: lastval() fails, and aborts the transaction, on a table without a sequence (`migrations`).
-        $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($row) && is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0;
+        return $driver === 'pgsql' ? $this->insertReturning($sql, $values) : $this->insertWithLastId($sql, $values);
     }
 
     /**
-     * The columns and values of an `INSERT`: a row of only default values has no column, which MySQL writes
-     * `() VALUES ()` and the others `DEFAULT VALUES`.
+     * The id of a row, 0 when it has none that is a number.
      *
-     * @param list<string> $columns
+     * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+     *
+     * @param array<array-key, mixed> $row
      */
-    private static function inserted(array $columns, mixed $driver): string
+    public static function idOf(array $row): int
     {
-        if ($columns === []) {
-            return $driver === 'mysql' ? '() VALUES ()' : 'DEFAULT VALUES';
-        }
+        $id = $row['id'] ?? null;
 
-        $placeholders = implode(', ', array_fill_keys($columns, '?'));
+        return is_numeric($id) ? (int) $id : 0;
+    }
 
-        return sprintf('(%s) VALUES (%s)', implode(', ', array_map(self::identifier(...), $columns)), $placeholders);
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function insertWithLastId(string $sql, array $values): int
+    {
+        $this->run($sql, array_values($values));
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * PostgreSQL: lastval() fails, and aborts the transaction, on a table without a sequence (`migrations`).
+     *
+     * @param array<string, mixed> $values
+     */
+    private function insertReturning(string $sql, array $values): int
+    {
+        $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? self::idOf($row) : 0;
     }
 
     /**
@@ -178,7 +188,7 @@ final readonly class Database
      */
     public function update(string $table, int $id, array $values): int
     {
-        $set = implode(', ', self::equals(array_keys($values)));
+        $set = implode(', ', Sql::equals(array_keys($values)));
         $sql = sprintf('UPDATE %s SET %s WHERE id = ?', self::identifier($table), $set);
 
         return $this->run($sql, [...array_values($values), $id])->rowCount();
@@ -223,27 +233,40 @@ final readonly class Database
      */
     public function transaction(Closure $callback): mixed
     {
-        if ($this->pdo->inTransaction()) {
-            return $callback($this);
-        }
+        return $this->pdo->inTransaction() ? $callback($this) : $this->inNewTransaction($callback);
+    }
 
+    /**
+     * @template R
+     *
+     * @param Closure(self): R $callback
+     *
+     * @return R
+     */
+    private function inNewTransaction(Closure $callback): mixed
+    {
         $this->pdo->beginTransaction();
 
         try {
             $result = $callback($this);
-
-            // MySQL commits by itself on CREATE, ALTER and DROP: there is then no transaction left to commit.
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->commit();
-            }
+            $this->end(commit: true);
 
             return $result;
         } catch (Throwable $error) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
+            $this->end(commit: false);
 
             throw $error;
+        }
+    }
+
+    /**
+     * Commits or rolls back the open transaction. MySQL commits by itself on CREATE, ALTER and DROP: there is then
+     * no transaction left to end.
+     */
+    private function end(bool $commit): void
+    {
+        if ($this->pdo->inTransaction()) {
+            $commit ? $this->pdo->commit() : $this->pdo->rollBack();
         }
     }
 
@@ -268,31 +291,5 @@ final readonly class Database
         ));
 
         return $statement;
-    }
-
-    /**
-     * @param array<string, mixed> $where
-     *
-     * @return array{string, list<mixed>}
-     */
-    private static function where(array $where): array
-    {
-        if ($where === []) {
-            return ['', []];
-        }
-
-        return [' WHERE ' . implode(' AND ', self::equals(array_keys($where))), array_values($where)];
-    }
-
-    /**
-     * `column = ?` for each column, to assign or to compare a bound value.
-     *
-     * @param list<string> $columns
-     *
-     * @return list<string>
-     */
-    private static function equals(array $columns): array
-    {
-        return array_map(static fn(string $column): string => self::identifier($column) . ' = ?', $columns);
     }
 }
