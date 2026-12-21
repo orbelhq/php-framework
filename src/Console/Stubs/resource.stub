@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\{{plural}};
 
 use Orbel\Http\Resource;
+use Override;
 
 /**
  * The JSON shape of one {{lower}}: `$this->id` reads the field of the {{lower}}.
@@ -13,6 +14,7 @@ use Orbel\Http\Resource;
  */
 final class {{name}}Resource extends Resource
 {
+    #[Override]
     public function toArray(): array
     {
         return [

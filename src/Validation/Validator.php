@@ -65,7 +65,7 @@ final readonly class Validator
     {
         $names = array_map(static fn(Rule $rule): string => $rule->name, $rules);
         $value = $data[$field] ?? null;
-        $empty = $this->emptyMessages($data, $field, $names);
+        $empty = self::emptyMessages($data, $field, $names);
 
         if ($empty !== null) {
             return $empty;
@@ -113,7 +113,7 @@ final readonly class Validator
      *
      * @return list<string>|null
      */
-    private function emptyMessages(array $data, string $field, array $names): ?array
+    private static function emptyMessages(array $data, string $field, array $names): ?array
     {
         $value = $data[$field] ?? null;
         $nullable = array_key_exists($field, $data) && in_array('nullable', $names, true);
@@ -140,9 +140,9 @@ final readonly class Validator
         }
 
         $rows = ($this->tables)($rule->arguments[0] ?? '')->paginate(new Page(1, 2), [$field => $value])->items;
-        $others = array_filter($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
+        $taken = array_any($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
 
-        return $others === [] ? null : 'is already taken';
+        return $taken ? 'is already taken' : null;
     }
 
     /**

@@ -96,6 +96,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
   class loads. `Seeder::$counts` lists the rows inserted per table, instead of `counts()`.
 - `Database::fromEnv()` connects with `PDO::connect()`, which gives the PDO class of the driver, such as
   `Pdo\Pgsql`.
+- The classes that `orbel make:*` writes mark the methods of their interface or base class with `#[\Override]`.
 - `Application` exposes `container`, `router`, `versions` and `debug` as read-only properties, instead of getter
   methods: `$app->container->make(Cache::class)`, `$app->versions->deprecate(...)`.
 

@@ -128,9 +128,7 @@ final readonly class Cache implements CacheInterface, Counter
      */
     public function prune(): void
     {
-        $files = glob($this->directory . '/*.cache');
-
-        foreach ($files === false ? [] : $files as $file) {
+        foreach ($this->files() as $file) {
             $entry = self::entry($file);
 
             if ($entry === null || self::expired($entry)) {
@@ -142,9 +140,7 @@ final readonly class Cache implements CacheInterface, Counter
     #[Override]
     public function clear(): bool
     {
-        $files = glob($this->directory . '/*.cache');
-
-        foreach ($files === false ? [] : $files as $file) {
+        foreach ($this->files() as $file) {
             unlink($file);
         }
 
@@ -222,8 +218,7 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
-     * The entry of a cache file; null when the file is missing or damaged, or written by an older version
-     * without its key.
+     * The entry of a cache file; null when the file is missing, damaged, or written by 1.1 without its key.
      *
      * @return array{int, mixed, string}|null the expiry time, the value and the key
      */
@@ -254,6 +249,16 @@ final readonly class Cache implements CacheInterface, Counter
         }
 
         return sprintf('%s/%s.cache', $this->directory, hash('sha256', $key));
+    }
+
+    /**
+     * @return list<string> the files of the entries
+     */
+    private function files(): array
+    {
+        $files = glob($this->directory . '/*.cache');
+
+        return $files === false ? [] : $files;
     }
 
     private function makeDirectory(): bool
