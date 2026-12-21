@@ -16,12 +16,6 @@ parameters:
         # The functions that wait for their refactoring, held to the legacy ceilings. This list only shrinks (CI,
         # Legacy job).
         legacy:
-            - 'Orbel\Tests\Unit\Data\Post::__construct'
-            - 'Orbel\Tests\Unit\Data\Reading::__construct'
-            - 'Orbel\Tests\Unit\Database\Product::__construct'
-            - 'Orbel\Tests\Unit\Database\Tag::__construct'
-            - 'Orbel\Tests\Unit\Routing\Gadget::__construct'
-            - 'Orbel\Tests\Unit\Routing\Profile::__construct'
         # The modules that each module may use. The legacy uses wait for their removal.
         modules:
             Orbel\Cache: [Orbel\Filesystem]

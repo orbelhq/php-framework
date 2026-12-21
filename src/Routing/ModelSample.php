@@ -6,12 +6,13 @@ namespace Orbel\Routing;
 
 use BackedEnum;
 use DateTimeImmutable;
+use Orbel\Data\Fields;
 use ReflectionClass;
 use ReflectionNamedType;
-use ReflectionParameter;
+use ReflectionProperty;
 
 /**
- * A sample row of a model, built from the parameters of its constructor, that a resource renders to show the
+ * A sample row of a model, built from its fields, that a resource renders to show the
  * schema and the example of its JSON.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
@@ -34,10 +35,10 @@ final class ModelSample
      */
     public static function of(string $model): array
     {
-        $parameters = self::parameters($model);
-        $names = array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $parameters);
+        $fields = Fields::of(new ReflectionClass($model));
+        $names = array_map(static fn(ReflectionProperty $field): string => $field->getName(), $fields);
 
-        return array_combine($names, array_map(self::sample(...), $parameters));
+        return array_combine($names, array_map(self::sample(...), $fields));
     }
 
     /**
@@ -50,40 +51,29 @@ final class ModelSample
      */
     public static function blank(string $model, array $row): array
     {
-        $allowsNull = static fn(ReflectionParameter $field): bool => $field->allowsNull();
-        $nullable = array_filter(self::parameters($model), $allowsNull);
-        $names = array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $nullable);
+        $nullable = array_filter(Fields::of(new ReflectionClass($model)), Fields::allowsNull(...));
+        $names = array_map(static fn(ReflectionProperty $field): string => $field->getName(), $nullable);
 
         return array_replace($row, array_fill_keys($names, null));
     }
 
-    private static function sample(ReflectionParameter $parameter): mixed
+    private static function sample(ReflectionProperty $field): mixed
     {
-        $type = self::typeName($parameter);
+        $type = self::typeName($field);
 
-        $named = $type === 'string' ? self::text($parameter->getName()) : self::firstCase($type);
+        $named = $type === 'string' ? self::text($field->getName()) : self::firstCase($type);
 
         return self::SAMPLES[$type] ?? $named;
     }
 
     /**
-     * The name of the type of the parameter; a field of no type or of a union of types is a text.
+     * The name of the type of the field; a field of no type or of a union of types is a text.
      */
-    private static function typeName(ReflectionParameter $parameter): string
+    private static function typeName(ReflectionProperty $field): string
     {
-        $type = $parameter->getType();
+        $type = $field->getType();
 
         return $type instanceof ReflectionNamedType ? $type->getName() : 'string';
-    }
-
-    /**
-     * @param class-string $model
-     *
-     * @return list<ReflectionParameter>
-     */
-    private static function parameters(string $model): array
-    {
-        return new ReflectionClass($model)->getConstructor()?->getParameters() ?? [];
     }
 
     private static function firstCase(string $enum): int|string|null

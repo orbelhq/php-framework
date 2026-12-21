@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\SolarPanels;
 
+use Orbel\Data\Model;
+
 /**
  * One solar panel. Its JSON shape is SolarPanelResource, the public contract of the API.
  */
+#[Model]
 final readonly class SolarPanel
 {
-    public function __construct(
-        public int $id,
-        public string $title,
-        public int $watts,
-        public bool $ready,
-    ) {}
+    public int $id;
+
+    public string $title;
+
+    public int $watts;
+
+    public bool $ready;
 }

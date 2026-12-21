@@ -203,7 +203,7 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * The constructor properties of the model: the required fields first, then the optional ones.
+     * The properties of the model: the required fields first, then the optional ones, which allow null.
      *
      * @param array<string, string> $rules
      */
@@ -221,9 +221,9 @@ final readonly class MakeResourceCommand implements Command
         $parts = explode('|', $rule);
         $type = self::phpType($parts);
         $required = in_array('required', $parts, true);
-        $property = $required ? "        public %s $%s,\n" : "        public ?%s $%s = null,\n";
+        $property = $required ? "    public %s $%s;\n" : "    public ?%s $%s;\n";
 
-        return sprintf(self::listType($type, $required) . $property, $type, $field);
+        return "\n" . sprintf(self::listType($type, $required) . $property, $type, $field);
     }
 
     /**
@@ -231,7 +231,7 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function listType(string $type, bool $required): string
     {
-        return $type === 'array' ? '        /** @var array<mixed>' . ($required ? '' : '|null') . " */\n" : '';
+        return $type === 'array' ? '    /** @var array<mixed>' . ($required ? '' : '|null') . " */\n" : '';
     }
 
     /**

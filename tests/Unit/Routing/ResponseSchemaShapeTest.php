@@ -56,7 +56,7 @@ final class ResponseSchemaShapeTest extends TestCase
         self::assertSame([
             'type' => 'object',
             'properties' => ['kind' => ['type' => 'string'], 'gone' => ['type' => 'null']],
-            'examples' => [['kind' => 'sensor', 'gone' => null]],
+            'examples' => [['kind' => 'Kind', 'gone' => null]],
         ], JsonPath::at(ResponseSchema::of([SampleController::class, 'sensor']), 'properties.data'));
     }
 

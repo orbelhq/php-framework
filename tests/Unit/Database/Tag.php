@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Database;
 
+use Orbel\Data\Model;
+
+#[Model]
 final readonly class Tag
 {
-    public function __construct(public int $id, public string $name, public int $uses) {}
+    public int $id;
+
+    public string $name;
+
+    public int $uses;
 }

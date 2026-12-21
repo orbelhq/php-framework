@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
+use Orbel\Data\Model;
+
+#[Model]
 final readonly class Profile
 {
-    public function __construct(public string $email, public string $nickname, public string $cover_title) {}
+    public string $email;
+
+    public string $nickname;
+
+    public string $cover_title;
 }

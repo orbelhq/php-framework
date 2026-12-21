@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Data;
 
 use Closure;
 use Orbel\Container\Container;
+use Orbel\Data\Model;
 use Orbel\Data\ModelException;
 use Orbel\Data\Storage;
 use Orbel\Filesystem\Folders;
@@ -42,7 +43,7 @@ final class RepositoryTest extends TestCase
 
         $created = $posts->create(['title' => 'Hello']);
 
-        self::assertEquals(new Post(1, 'Hello'), $created);
+        self::assertEquals(self::post(1, 'Hello'), $created);
         self::assertEquals($created, $posts->find(1));
         self::assertFileExists($this->path . '/data/posts.json');
         self::assertEquals($created, $posts->get(1));
@@ -54,7 +55,7 @@ final class RepositoryTest extends TestCase
         $posts = new PostRepository(new Storage($this->path));
         $posts->create(['title' => 'Hello']);
 
-        self::assertEquals(new Post(1, 'Hi'), $posts->update(1, ['title' => 'Hi']));
+        self::assertEquals(self::post(1, 'Hi'), $posts->update(1, ['title' => 'Hi']));
         $posts->delete(1);
         self::assertNull($posts->find(1));
     }
@@ -132,7 +133,7 @@ final class RepositoryTest extends TestCase
 
         $page = $posts->paginate(new Page(2, 2));
 
-        self::assertEquals([new Post(3, 'Three')], $page->records);
+        self::assertEquals([self::post(3, 'Three')], $page->records);
         self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2], $page->pages->meta());
     }
 
@@ -141,7 +142,7 @@ final class RepositoryTest extends TestCase
     {
         $published = $this->threePosts()->paginate(new Page(), ['published' => true, 'sort' => '-title']);
 
-        self::assertEquals([new Post(3, 'Three', true), new Post(1, 'One', true)], $published->records);
+        self::assertEquals([self::post(3, 'Three', true), self::post(1, 'One', true)], $published->records);
         self::assertSame(2, $published->pages->total);
     }
 
@@ -150,10 +151,10 @@ final class RepositoryTest extends TestCase
     {
         $posts = $this->threePosts();
 
-        self::assertEquals(new Post(2, 'Two'), $posts->first(['title' => 'Two']));
+        self::assertEquals(self::post(2, 'Two'), $posts->first(['title' => 'Two']));
         self::assertNull($posts->first(['title' => 'Four']));
         self::assertEquals(
-            [1 => new Post(1, 'One', true), 3 => new Post(3, 'Three', true)],
+            [1 => self::post(1, 'One', true), 3 => self::post(3, 'Three', true)],
             $posts->findMany([3, 1, 9, 1]),
         );
     }
@@ -169,5 +170,10 @@ final class RepositoryTest extends TestCase
         $posts->create(['title' => 'Three', 'published' => true]);
 
         return $posts;
+    }
+
+    private static function post(int $id, string $title, ?bool $published = null): Post
+    {
+        return Model::make(Post::class, ['id' => $id, 'title' => $title, 'published' => $published]);
     }
 }

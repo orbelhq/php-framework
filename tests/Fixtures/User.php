@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Fixtures;
 
+use Orbel\Data\Model;
+
+#[Model]
 final readonly class User
 {
-    public function __construct(public int $id, public string $name) {}
+    public int $id;
+
+    public string $name;
 }

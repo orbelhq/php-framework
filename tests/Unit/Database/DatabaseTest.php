@@ -21,6 +21,15 @@ use RuntimeException;
 
 final class DatabaseTest extends TestCase
 {
+    /** A row of products as SQL stores it: the hydrator converts each field to its type. */
+    private const array LAMP = [
+        'name' => 'Lamp',
+        'available' => 1,
+        'status' => 'published',
+        'tags' => '["light"]',
+        'createdAt' => '2026-12-18 10:00:00',
+    ];
+
     private Database $db;
 
     private string $directory;
@@ -62,23 +71,16 @@ final class DatabaseTest extends TestCase
     #[Test]
     public function rowsAreHydratedIntoTypedObjects(): void
     {
-        $this->db->insert(
-            'products',
-            [
-                'name' => 'Lamp',
-                'available' => 1,
-                'status' => 'published',
-                'tags' => '["light"]',
-                'createdAt' => '2026-12-18 10:00:00',
-            ],
-        );
+        $this->db->insert('products', self::LAMP);
 
         $product = $this->db->find('products', 1, Product::class);
 
-        self::assertEquals(
-            new Product(1, 'Lamp', true, Status::Published, ['light'], new DateTimeImmutable('2026-12-18 10:00:00')),
-            $product,
+        self::assertInstanceOf(Product::class, $product);
+        self::assertSame(
+            [1, 'Lamp', true, Status::Published, ['light']],
+            [$product->id, $product->name, $product->available, $product->status, $product->tags],
         );
+        self::assertEquals(new DateTimeImmutable('2026-12-18 10:00:00'), $product->createdAt);
     }
 
     #[Test]

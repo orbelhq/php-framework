@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Database;
 
+use Orbel\Data\Model;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
@@ -69,7 +70,10 @@ final class DatabaseRowsTest extends TestCase
 
         $page = $this->db->paginate('SELECT * FROM tags ORDER BY id', [], new Page(1, 2), Tag::class);
 
-        self::assertEquals([new Tag(1, 'php', 0), new Tag(2, 'go', 1)], $page->records);
+        self::assertEquals([
+            Model::make(Tag::class, ['id' => 1, 'name' => 'php', 'uses' => 0]),
+            Model::make(Tag::class, ['id' => 2, 'name' => 'go', 'uses' => 1]),
+        ], $page->records);
         self::assertSame(3, $page->pages->total);
     }
 
