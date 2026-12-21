@@ -13,6 +13,7 @@ use Override;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class SqlTableTest extends TestCase
 {
@@ -67,6 +68,22 @@ final class SqlTableTest extends TestCase
         new SqlTable(new Database(new PDO('sqlite::memory:')), 'tags; DROP TABLE tags');
     }
 
+    public function testATableWithoutAnIdPrimaryKeyIsRefusedOnInsert(): void
+    {
+        $this->db->execute('CREATE TABLE notes (id INTEGER, name TEXT)');
+        $message = 'The row inserted in "notes" is stored but cannot be read back: the table needs an integer "id" '
+            . 'primary key.';
+
+        try {
+            new SqlTable($this->db, 'notes')->insert(['name' => 'a']);
+            self::fail('A table without an id key is refused.');
+        } catch (DatabaseException $error) {
+            self::assertSame($message, $error->getMessage());
+        }
+
+        self::assertSame([['id' => null, 'name' => 'a']], $this->db->select('SELECT * FROM notes'));
+    }
+
     public function testAMissingRowIsNull(): void
     {
         self::assertNull($this->table->update(1, ['name' => 'sale']));
@@ -93,6 +110,46 @@ final class SqlTableTest extends TestCase
 
         $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
         $labels->insert(['name' => 'php']);
+    }
+
+    public function testItInsertsManyRowsAtOnce(): void
+    {
+        $this->table->insertMany([['name' => 'php'], ['id' => 9, 'name' => 'go']]);
+        $this->table->insertMany([]);
+
+        self::assertSame(
+            [1 => ['id' => 1, 'name' => 'php'], 2 => ['id' => 2, 'name' => 'go']],
+            $this->table->findMany([1, 2]),
+        );
+    }
+
+    public function testRowsInsertedTogetherJoinTheOpenTransaction(): void
+    {
+        try {
+            $this->db->transaction(function (): never {
+                $this->table->insertMany([['name' => 'php']]);
+
+                throw new RuntimeException('stop');
+            });
+        } catch (RuntimeException $error) {
+            self::assertSame('stop', $error->getMessage());
+        }
+
+        self::assertSame([], $this->table->findMany([1]));
+    }
+
+    public function testRowsInsertedTogetherAreAllRefusedByAConflict(): void
+    {
+        $labels = $this->uniqueLabels();
+
+        try {
+            $labels->insertMany([['name' => 'php'], ['name' => 'php']]);
+            self::fail('Two equal names are refused.');
+        } catch (HttpException $error) {
+            self::assertSame(409, $error->status);
+        }
+
+        self::assertSame([], $labels->findMany([1]));
     }
 
     public function testAnUpdateRefusedByAConstraintIsAConflict(): void

@@ -82,7 +82,24 @@ final readonly class SqlTable implements Table
 
         $id = self::guard(fn(): int => $this->db->insert($this->name, self::columns($values)));
 
-        return $this->db->find($this->name, $id) ?? ['id' => null, ...$values];
+        return $this->db->find($this->name, $id) ?? throw new DatabaseException(sprintf(
+            'The row inserted in "%s" is stored but cannot be read back: the table needs an integer "id" primary key.',
+            $this->name,
+        ));
+    }
+
+    /**
+     * Inserts the rows in one transaction (the open one, when there is one), without reading them back.
+     */
+    #[Override]
+    public function insertMany(array $rows): void
+    {
+        self::guard(fn() => $this->db->transaction(function () use ($rows): void {
+            foreach ($rows as $values) {
+                unset($values['id']);
+                $this->db->insert($this->name, self::columns($values));
+            }
+        }));
     }
 
     #[Override]
@@ -90,7 +107,7 @@ final readonly class SqlTable implements Table
     {
         unset($values['id']);
 
-        if ($values !== [] && $this->find($id) !== null) {
+        if ($values !== []) {
             self::guard(fn(): int => $this->db->update($this->name, $id, self::columns($values)));
         }
 

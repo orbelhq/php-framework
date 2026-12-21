@@ -95,6 +95,24 @@ final class DatabaseTest extends TestCase
     }
 
     #[Test]
+    public function aTransactionInsideAnotherJoinsIt(): void
+    {
+        try {
+            $this->db->transaction(static function (Database $db): void {
+                $db->transaction(static fn(Database $db): int => $db->insert('products', ['name' => 'Lamp']));
+
+                self::assertCount(1, $db->all('products'));
+
+                throw new RuntimeException('stop');
+            });
+        } catch (RuntimeException $error) {
+            self::assertSame('stop', $error->getMessage());
+        }
+
+        self::assertSame([], $this->db->all('products'));
+    }
+
+    #[Test]
     public function aFailedTransactionIsRolledBack(): void
     {
         try {

@@ -49,6 +49,13 @@ interface Table
     public function insert(array $values): array;
 
     /**
+     * Stores new rows at once, such as the rows of a seed: one write of a file, one transaction of a database.
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    public function insertMany(array $rows): void;
+
+    /**
      * Changes the given fields of a row and returns the row, or null when it does not exist.
      *
      * @param array<string, mixed> $values
