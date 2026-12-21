@@ -6,7 +6,6 @@ namespace Orbel\Database;
 
 use Closure;
 use Orbel\Config\Env;
-use Orbel\Data\Hydrator;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
@@ -59,14 +58,13 @@ final readonly class Database
     }
 
     /**
-     * @template T of object
+     * The rows of a query; `Model::make()` or a repository turns them into models.
      *
      * @param list<mixed>|array<string, mixed> $params
-     * @param class-string<T>|null $class
      *
-     * @return ($class is null ? list<array<array-key, mixed>> : list<T>)
+     * @return list<array<array-key, mixed>>
      */
-    public function select(string $sql, array $params = [], ?string $class = null): array
+    public function select(string $sql, array $params = []): array
     {
         $statement = $this->run($sql, $params);
         $rows = [];
@@ -75,51 +73,37 @@ final readonly class Database
             $rows[] = $row;
         }
 
-        if ($class === null) {
-            return $rows;
-        }
-
-        return array_map(new Hydrator($class)->hydrate(...), $rows);
+        return $rows;
     }
 
     /**
-     * @template T of object
-     *
      * @param array<string, mixed> $where column => value
-     * @param class-string<T>|null $class
      *
-     * @return ($class is null ? array<array-key, mixed>|null : T|null)
+     * @return array<array-key, mixed>|null
      */
-    public function first(string $table, array $where, ?string $class = null): array|object|null
+    public function first(string $table, array $where): ?array
     {
         [$condition, $params] = Sql::where($where);
 
         $sql = sprintf('SELECT * FROM %s%s LIMIT 1', self::identifier($table), $condition);
 
-        return $this->select($sql, $params, $class)[0] ?? null;
+        return $this->select($sql, $params)[0] ?? null;
     }
 
     /**
-     * @template T of object
-     *
-     * @param class-string<T>|null $class
-     *
-     * @return ($class is null ? array<array-key, mixed>|null : T|null)
+     * @return array<array-key, mixed>|null
      */
-    public function find(string $table, int $id, ?string $class = null): array|object|null
+    public function find(string $table, int $id): ?array
     {
-        return $this->first($table, ['id' => $id], $class);
+        return $this->first($table, ['id' => $id]);
     }
 
     /**
-     * @template T of object
-     *
      * @param array<string, mixed> $where column => value
-     * @param class-string<T>|null $class
      *
-     * @return ($class is null ? list<array<array-key, mixed>> : list<T>)
+     * @return list<array<array-key, mixed>>
      */
-    public function all(string $table, array $where = [], string $orderBy = 'id', ?string $class = null): array
+    public function all(string $table, array $where = [], string $orderBy = 'id'): array
     {
         [$condition, $params] = Sql::where($where);
 
@@ -130,7 +114,7 @@ final readonly class Database
             self::identifier($orderBy),
         );
 
-        return $this->select($sql, $params, $class);
+        return $this->select($sql, $params);
     }
 
     /**
@@ -203,21 +187,16 @@ final readonly class Database
     /**
      * Runs a query for one page and counts all its rows.
      *
-     * @template T of object
-     *
      * @param list<mixed>|array<string, mixed> $params
-     * @param class-string<T>|null $class
      *
-     * @return ($class is null ? Paginated<array<array-key, mixed>> : Paginated<T>)
+     * @return Paginated<array<array-key, mixed>>
      */
-    public function paginate(string $sql, array $params, Page $page, ?string $class = null): Paginated
+    public function paginate(string $sql, array $params, Page $page): Paginated
     {
         $total = (int) $this->run(sprintf('SELECT COUNT(*) FROM (%s) AS counted', $sql), $params)->fetchColumn();
         $pageSql = sprintf('%s LIMIT %d OFFSET %d', $sql, $page->size, $page->offset());
 
-        return $class === null
-            ? new Paginated($this->select($pageSql, $params), new Pages($page, $total))
-            : new Paginated($this->select($pageSql, $params, $class), new Pages($page, $total));
+        return new Paginated($this->select($pageSql, $params), new Pages($page, $total));
     }
 
     /**

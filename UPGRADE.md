@@ -110,6 +110,27 @@ default values are gone. Replace `new User(...)` in your code with `Model::make(
 Include `vendor/orbel/framework/extension.neon` in PHPStan (already required by `orbel check`) so that it knows
 the properties are initialized.
 
+### Database rows
+
+`Database::select()`, `first()`, `find()`, `all()` and `paginate()` take no class: they return rows, and the model
+is built where it is needed.
+
+```php
+// 1.x
+$user = $db->find('users', 1, User::class);
+
+// 2.0
+$row = $db->find('users', 1);
+$user = $row === null ? null : Model::make(User::class, $row);
+$users = $db->paginate($sql, $params, $page)->map(fn(array $row): User => Model::make(User::class, $row));
+```
+
+### Legacy list
+
+`parameters.orbel.legacy` and `parameters.orbel.legacyModules` are gone: PHPStan refuses them as unknown
+parameters. Bring every function they listed to the limits and remove each use they allowed between modules, then
+delete both keys from `phpstan.neon`. If your CI requires a `Legacy` status check, drop it.
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:

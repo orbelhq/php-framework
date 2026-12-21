@@ -16,32 +16,26 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Keeps the modules apart: the code of a module names a class of another module only when the map of allowed
  * dependencies lets it, and that map has no cycle. It never names a class in a layer of that module, `Interface` or
  * `Application` (`App\Users\Application\UserRepository`): it goes through the façade at the root of the module.
- * The legacy map lists the dependencies that wait for their removal; they may close a cycle until then. Code under
- * the root namespace of the modules, such as `Orbel`, belongs to one of them.
+ * Code under the root namespace of the modules, such as `Orbel`, belongs to one of them.
  *
  * @implements Rule<Node\Name>
  */
 final readonly class ModuleDependencyRule implements Rule
 {
-    /** @var array<string, list<string>> */
-    private array $uses;
-
     /** The first part of the module namespaces, such as `Orbel`: code under it belongs to a module. */
     private string $root;
 
     /**
      * @param array<string, list<string>> $modules each module namespace, with the modules it may use
-     * @param array<string, list<string>> $legacy dependencies allowed until their removal
      *
      * @throws LogicException when the allowed dependencies form a cycle
      */
-    public function __construct(private array $modules, array $legacy)
+    public function __construct(private array $modules)
     {
         if (!self::acyclic($modules)) {
             throw new LogicException('The allowed dependencies between modules form a cycle.');
         }
 
-        $this->uses = self::merge($modules, $legacy);
         $this->root = explode('\\', (string) array_key_first($modules))[0];
     }
 
@@ -91,7 +85,7 @@ final readonly class ModuleDependencyRule implements Rule
      */
     private function allowed(string $from): array
     {
-        return ['', $from, ...$this->uses[$from] ?? []];
+        return ['', $from, ...$this->modules[$from] ?? []];
     }
 
     /**
@@ -109,20 +103,6 @@ final readonly class ModuleDependencyRule implements Rule
         }
 
         return self::acyclic(array_diff_key($modules, $leaves));
-    }
-
-    /**
-     * @param array<string, list<string>> $modules
-     * @param array<string, list<string>> $legacy
-     *
-     * @return array<string, list<string>>
-     */
-    private static function merge(array $modules, array $legacy): array
-    {
-        $names = array_keys($modules + $legacy);
-        $uses = static fn(string $module): array => [...$modules[$module] ?? [], ...$legacy[$module] ?? []];
-
-        return array_combine($names, array_map($uses, $names));
     }
 
     /**

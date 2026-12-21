@@ -58,9 +58,7 @@ another method answers `405` with `Allow`.
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
 `phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, the use of
 a class in the `Interface` or `Application` layer of another module (a project's domains have them), any
-cycle in that map, and any code under `Orbel\` outside a listed module. `orbel.legacyModules` lists the uses that
-wait for their removal (`Database` uses `Data`), which may close a cycle until then. `Foundation` wires the others
-together.
+cycle in that map, and any code under `Orbel\` outside a listed module. `Foundation` wires the others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
@@ -80,7 +78,7 @@ together.
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Bypasses`, `PhpstanSettings`, `ResourceRoutes`, `SafeSchema`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code; `McpCommand` is the development MCP server; `Bypasses` finds what turns a check of `orbel check` off, `PhpstanSettings` the PHPStan settings below those required |
-| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `Legacy`, `LegacyCollector`, `LegacyListRule` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `Legacy` reads the list of functions that wait for their refactoring, `LegacyListRule` keeps it exact; never loaded at run time |
+| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `ModelProperties` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; never loaded at run time |
 | `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: sends requests to the application in memory and asserts on the responses |
 
 Other folders:
@@ -181,8 +179,8 @@ stays the same, so that a project switches storage without changing its code.
 ### A limit or a rule of the code
 
 The limits are the constants of `FunctionSizeRule` and `FileSizeRule`, the vague words those of `NamingRule`, the
-bypasses those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit or
-a legacy ceiling is never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
+bypasses those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit is
+never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
 `tests/Unit/PHPStan` with code to refuse in `fixtures/PHPStan`.
 
 ### A new module

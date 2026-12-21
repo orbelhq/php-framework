@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Database;
 
 use DateTimeImmutable;
 use Orbel\Config\Env;
+use Orbel\Data\Model;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
@@ -73,9 +74,8 @@ final class DatabaseTest extends TestCase
     {
         $this->db->insert('products', self::LAMP);
 
-        $product = $this->db->find('products', 1, Product::class);
+        $product = Model::make(Product::class, $this->db->find('products', 1) ?? []);
 
-        self::assertInstanceOf(Product::class, $product);
         self::assertSame(
             [1, 'Lamp', true, Status::Published, ['light']],
             [$product->id, $product->name, $product->available, $product->status, $product->tags],

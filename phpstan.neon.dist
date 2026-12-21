@@ -13,10 +13,7 @@ parameters:
     treatPhpDocTypesAsCertain: false
     checkMissingOverrideMethodAttribute: true
     orbel:
-        # The functions that wait for their refactoring, held to the legacy ceilings. This list only shrinks (CI,
-        # Legacy job).
-        legacy:
-        # The modules that each module may use. The legacy uses wait for their removal.
+        # The modules that each module may use.
         modules:
             Orbel\Cache: [Orbel\Filesystem]
             Orbel\Config: [Orbel\Filesystem]
@@ -37,5 +34,3 @@ parameters:
             Orbel\Tests: [Orbel\Cache, Orbel\Config, Orbel\Console, Orbel\Container, Orbel\Cors, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Log, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Session, Orbel\Testing, Orbel\Throttle, Orbel\Validation]
             Orbel\Throttle: [Orbel\Cache, Orbel\Http]
             Orbel\Validation: [Orbel\Data, Orbel\Http]
-        legacyModules:
-            Orbel\Database: [Orbel\Data]
