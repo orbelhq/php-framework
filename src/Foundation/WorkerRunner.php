@@ -8,6 +8,7 @@ use Closure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7Server\ServerRequestCreator;
 use Orbel\Cache\Cache;
+use Orbel\Config\Env;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\RequestLog;
 use Orbel\Http\ResponseEmitter;
@@ -16,14 +17,14 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A worker restarts
- * after `MAX_REQUESTS` requests (0, the default, for never): the `$maxRequests` argument, else the environment
- * variable, which FrankenPHP puts in `$_SERVER`; the `env` of its worker directive sets one. In debug, each
- * request is logged.
+ * after `MAX_REQUESTS` requests (0, the default, for never): the `$maxRequests` argument, else `MAX_REQUESTS` of
+ * the `Env`, from `.env` or the process environment, where the `env` of the FrankenPHP worker directive puts it.
+ * In debug, each request is logged.
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
  * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
- * Under another SAPI, `orbel cache:prune` does it from cron. The container binds the `Cache` and, for its
- * errors, the `LoggerInterface`, as `Application::create()` does.
+ * Under another SAPI, `orbel cache:prune` does it from cron. The container binds the `Env`, the `Cache` and, for
+ * its errors, the `LoggerInterface`, as `Application::create()` does.
  */
 final readonly class WorkerRunner
 {
@@ -53,7 +54,7 @@ final readonly class WorkerRunner
             return;
         }
 
-        $max = $this->maxRequests ?? self::maxRequests();
+        $max = $this->maxRequests ?? $this->app->container->make(Env::class)->int('MAX_REQUESTS');
         $pruneAt = time();
 
         for ($served = 0; $max === 0 || $served < $max; ++$served) {
@@ -126,13 +127,6 @@ final readonly class WorkerRunner
     private function logger(): LoggerInterface
     {
         return $this->app->container->make(LoggerInterface::class);
-    }
-
-    private static function maxRequests(): int
-    {
-        $value = $_SERVER['MAX_REQUESTS'] ?? 0;
-
-        return is_numeric($value) ? (int) $value : 0;
     }
 
     private function createRequest(): ServerRequestInterface
