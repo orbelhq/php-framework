@@ -5,7 +5,8 @@ Patch releases never need one.
 
 ## From 1.x to 2.0
 
-2.0 is in development on `main`. Each breaking change is listed here as it lands.
+Require `orbel/framework` `^2.0` (and `orbel/capsule` `^1.3` if you use it), then go through each section below.
+`orbel check` points at most of what is left to change.
 
 ### Renamed parameters and properties
 
