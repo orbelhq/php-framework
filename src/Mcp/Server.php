@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Mcp;
 
+use JsonException;
+
 /**
  * Answers the JSON-RPC 2.0 messages of the Model Context Protocol, whatever the transport.
  *
@@ -12,6 +14,15 @@ namespace Orbel\Mcp;
 final readonly class Server
 {
     private const array PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+
+    /** The error codes of JSON-RPC 2.0, §5.1. */
+    private const int PARSE_ERROR = -32700;
+
+    private const int INVALID_REQUEST = -32600;
+
+    private const int METHOD_NOT_FOUND = -32601;
+
+    private const int INVALID_PARAMS = -32602;
 
     public function __construct(private string $version, private Tools $tools) {}
 
@@ -30,10 +41,10 @@ final readonly class Server
      */
     public function answer(string $json): ?array
     {
-        $message = json_decode($json, true);
-
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            return self::error(null, -32700, 'Parse error');
+        try {
+            $message = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return self::error(null, self::PARSE_ERROR, 'Parse error');
         }
 
         return $this->respond($message);
@@ -47,7 +58,7 @@ final readonly class Server
     public function respond(mixed $message): ?array
     {
         if (!self::isMessage($message)) {
-            return self::error(null, -32600, 'Invalid request');
+            return self::error(null, self::INVALID_REQUEST, 'Invalid request');
         }
 
         if (!array_key_exists('id', $message)) {
@@ -65,8 +76,8 @@ final readonly class Server
 
         if ($result === null) {
             return $message['method'] === 'tools/call'
-                ? self::error($message['id'], -32602, 'Unknown tool')
-                : self::error($message['id'], -32601, 'Method not found: ' . $message['method']);
+                ? self::error($message['id'], self::INVALID_PARAMS, 'Unknown tool')
+                : self::error($message['id'], self::METHOD_NOT_FOUND, 'Method not found: ' . $message['method']);
         }
 
         return ['jsonrpc' => '2.0', 'id' => $message['id'], 'result' => $result];

@@ -18,11 +18,7 @@ final readonly class Env
     {
         $values = is_file($file) ? self::parse((string) file_get_contents($file)) : [];
 
-        foreach (getenv() as $name => $value) {
-            $values[$name] = $value;
-        }
-
-        return new self($values);
+        return new self(array_replace($values, getenv()));
     }
 
     /**

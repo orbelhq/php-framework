@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\SolarPanels;
 
 use Orbel\Http\Resource;
+use Override;
 
 /**
  * The JSON shape of one solar panel: `$this->id` reads the field of the solar panel.
@@ -13,6 +14,7 @@ use Orbel\Http\Resource;
  */
 final class SolarPanelResource extends Resource
 {
+    #[Override]
     public function toArray(): array
     {
         return [
