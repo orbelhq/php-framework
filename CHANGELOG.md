@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `WorkerRunner` reads `MAX_REQUESTS` from the `Env`, like every other setting, instead of `$_SERVER`: the `env` of
+  the FrankenPHP worker directive still sets it, and `.env` can now set it too. The container binds the `Env`, as
+  `Application::create()` does.
+
 ### Fixed
 
 - `in` lists a number written as its text: `integer|in:1,2` accepts `2`, which it refused before; a boolean is

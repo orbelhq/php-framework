@@ -6,6 +6,7 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
+use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
@@ -66,13 +67,12 @@ final class WorkerRunnerTest extends TestCase
     }
 
     #[RunInSeparateProcess]
-    public function testTheServerGivesMaxRequests(): void
+    public function testTheEnvironmentGivesMaxRequests(): void
     {
         require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
-        $_SERVER['MAX_REQUESTS'] = '2';
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
-        new WorkerRunner($this->app())->run();
+        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '2']))->run();
 
         self::assertSame(2, FrankenPhp::$requests);
     }
@@ -202,9 +202,13 @@ final class WorkerRunnerTest extends TestCase
         return [$app, $log];
     }
 
-    private function app(bool $debug = false): Application
+    /**
+     * @param array<string, string> $env
+     */
+    private function app(bool $debug = false, array $env = []): Application
     {
         $container = new Container();
+        $container->instance(Env::class, new Env($env));
         $container->instance(Cache::class, new Cache($this->directory . '/cache'));
 
         return new Application($container, new Router(), new VersionPolicy(), $debug);
