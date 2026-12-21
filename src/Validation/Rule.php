@@ -26,6 +26,19 @@ final readonly class Rule
     /** A `max` or `min` of a file counts kilobytes. */
     private const int BYTES_PER_KILOBYTE = 1024;
 
+    /** The end of the message of a rule that fails, when it is not "must be a <name>". */
+    private const array MESSAGES = [
+        'integer' => 'must be an integer',
+        'numeric' => 'must be a number',
+        'email' => 'must be a valid email address',
+        'url' => 'must be a valid http or https URL',
+        'date' => 'must be a date such as 2026-12-31',
+        'datetime' => 'must be a date and time such as 2026-12-31T20:00:00Z',
+        'uuid' => 'must be a UUID',
+        'file' => 'must be an uploaded file',
+        'image' => 'must be a JPEG, PNG, GIF or WebP image',
+    ];
+
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     /** A date and time of RFC 3339 with its offset: `2026-12-31T20:00:00Z`, `2026-12-31T20:00:00.5+01:00`. */
@@ -169,20 +182,33 @@ final readonly class Rule
             return $this->checkSize($value);
         }
 
-        $passes = match ($this->name) {
+        return $this->passes($value) ? null : $this->message();
+    }
+
+    private function passes(mixed $value): bool
+    {
+        return match ($this->name) {
             'string' => is_string($value),
             'integer' => is_int($value),
-            'numeric' => is_int($value) || (is_float($value) && is_finite($value)),
+            'numeric' => self::isNumber($value),
             'boolean' => is_bool($value),
             'array' => is_array($value),
-            'email', 'url', 'date', 'datetime', 'uuid' => is_string($value) && $this->hasFormat($value),
-            'file' => self::isFile($value),
-            'image' => self::isFile($value) && in_array(MimeType::of($value), self::IMAGES, true),
+            'email', 'url', 'date', 'datetime', 'uuid' => $this->hasFormat($value),
+            'file', 'image' => $this->isUpload($value),
             'in' => $this->isListed($value),
             default => true,
         };
+    }
 
-        return $passes ? null : $this->message();
+    private static function isNumber(mixed $value): bool
+    {
+        return is_int($value) || (is_float($value) && is_finite($value));
+    }
+
+    /** Whether the value is an uploaded file and, for `image`, an image. */
+    private function isUpload(mixed $value): bool
+    {
+        return self::isFile($value) && ($this->name === 'file' || in_array(MimeType::of($value), self::IMAGES, true));
     }
 
     /**
@@ -197,21 +223,18 @@ final readonly class Rule
     private function message(): string
     {
         return match ($this->name) {
-            'integer' => 'must be an integer',
-            'numeric' => 'must be a number',
-            'email' => 'must be a valid email address',
-            'url' => 'must be a valid http or https URL',
-            'date' => 'must be a date such as 2026-12-31',
-            'datetime' => 'must be a date and time such as 2026-12-31T20:00:00Z',
-            'uuid' => 'must be a UUID',
-            'file' => 'must be an uploaded file',
-            'image' => 'must be a JPEG, PNG, GIF or WebP image',
             'in' => 'must be one of: ' . implode(', ', $this->arguments),
-            default => 'must be a' . ($this->name === 'array' ? 'n ' : ' ') . $this->name,
+            'array' => 'must be an array',
+            default => self::MESSAGES[$this->name] ?? 'must be a ' . $this->name,
         };
     }
 
-    private function hasFormat(string $value): bool
+    private function hasFormat(mixed $value): bool
+    {
+        return is_string($value) && $this->isFormatted($value);
+    }
+
+    private function isFormatted(string $value): bool
     {
         return match ($this->name) {
             'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,

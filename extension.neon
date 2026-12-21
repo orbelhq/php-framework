@@ -1,0 +1,37 @@
+# The Orbel rules for PHPStan (AGENTS.md). A project includes this file; every file that PHPStan analyses is checked.
+parametersSchema:
+    orbel: structure([
+        legacy: listOf(string()),
+        modules: arrayOf(listOf(string()), string()),
+        legacyModules: arrayOf(listOf(string()), string()),
+    ])
+
+parameters:
+    orbel:
+        legacy: []
+        modules: []
+        legacyModules: []
+
+services:
+    -
+        class: Orbel\PHPStan\Legacy
+        arguments: [%orbel.legacy%]
+    -
+        class: Orbel\PHPStan\FunctionSizeRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\LegacyCollector
+        tags: [phpstan.collector]
+    -
+        class: Orbel\PHPStan\LegacyListRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\FileSizeRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\NamingRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\ModuleDependencyRule
+        arguments: [%orbel.modules%, %orbel.legacyModules%]
+        tags: [phpstan.rules.rule]

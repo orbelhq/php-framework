@@ -16,10 +16,10 @@ final class UserRepository
      */
     public function paginate(Page $page): Paginated
     {
-        $users = array_slice(self::USERS, $page->offset(), $page->size, true);
-        $items = array_map(static fn(int $id): User => new User($id, $users[$id]), array_keys($users));
+        $names = array_slice(self::USERS, $page->offset(), $page->size, true);
+        $users = array_map(static fn(int $id): User => new User($id, $names[$id]), array_keys($names));
 
-        return new Paginated($items, count(self::USERS), $page);
+        return new Paginated($users, count(self::USERS), $page);
     }
 
     public function find(int $id): ?User

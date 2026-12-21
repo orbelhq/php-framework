@@ -25,12 +25,12 @@ final class ResourceSchemaTest extends TestCase
             ],
         ];
 
-        $data = 'content.application/json.schema.properties.data';
+        $envelope = 'content.application/json.schema.properties.data';
 
-        self::assertSame($row, self::at($paths, '/books.get.responses.200.' . $data . '.items'));
-        self::assertSame($row, self::at($paths, '/books/{id}.get.responses.200.' . $data));
-        self::assertSame($row, self::at($paths, '/books.post.responses.201.' . $data));
-        self::assertSame($row, self::at($paths, '/books/{id}.patch.responses.200.' . $data));
+        self::assertSame($row, self::at($paths, '/books.get.responses.200.' . $envelope . '.items'));
+        self::assertSame($row, self::at($paths, '/books/{id}.get.responses.200.' . $envelope));
+        self::assertSame($row, self::at($paths, '/books.post.responses.201.' . $envelope));
+        self::assertSame($row, self::at($paths, '/books/{id}.patch.responses.200.' . $envelope));
         self::assertNull(self::at($paths, '/books/{id}.delete.responses.204.content'));
     }
 

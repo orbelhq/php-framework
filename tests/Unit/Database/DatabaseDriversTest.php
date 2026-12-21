@@ -7,10 +7,9 @@ namespace Orbel\Tests\Unit\Database;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
+use Orbel\Tests\Fixtures\MysqlOnSqlite;
 use Override;
 use PDO;
-use PDOException;
-use PDOStatement;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -68,7 +67,7 @@ final class DatabaseDriversTest extends TestCase
 
     public function testATransactionThatTheServerAlreadyCommittedEndsWithoutError(): void
     {
-        $db = new Database(self::mysql());
+        $db = new Database(new MysqlOnSqlite());
 
         $result = $db->transaction(static function (Database $db): string {
             $db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY)');
@@ -81,7 +80,7 @@ final class DatabaseDriversTest extends TestCase
 
     public function testAnErrorAfterTheServerCommittedIsTheOneThrown(): void
     {
-        $db = new Database(self::mysql());
+        $db = new Database(new MysqlOnSqlite());
 
         $this->expectExceptionObject(new RuntimeException('migration failed'));
 
@@ -94,50 +93,13 @@ final class DatabaseDriversTest extends TestCase
 
     public function testARowOfDefaultValuesIsInsertedOnEachDriver(): void
     {
-        foreach ([new PDO('sqlite::memory:'), self::postgres(), self::mysql()] as $pdo) {
+        foreach ([new PDO('sqlite::memory:'), self::postgres(), new MysqlOnSqlite()] as $pdo) {
             $db = new Database($pdo);
             $db->execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL DEFAULT 'untitled')");
 
             self::assertSame(1, $db->insert('notes', []));
             self::assertSame([['title' => 'untitled']], $db->select('SELECT title FROM notes'));
         }
-    }
-
-    private static function mysql(): PDO
-    {
-        // MySQL commits the open transaction by itself before CREATE, ALTER and DROP.
-        return new class ('sqlite::memory:') extends PDO {
-            #[Override]
-            public function exec(string $statement): int|false
-            {
-                if ($this->inTransaction() && str_starts_with($statement, 'CREATE')) {
-                    $this->commit();
-                }
-
-                return parent::exec($statement);
-            }
-
-            #[Override]
-            public function getAttribute(int $attribute): mixed
-            {
-                return $attribute === PDO::ATTR_DRIVER_NAME ? 'mysql' : parent::getAttribute($attribute);
-            }
-
-            /**
-             * MySQL writes a row of default values `() VALUES ()`, and refuses the `DEFAULT VALUES` of SQLite.
-             *
-             * @param array<mixed> $options
-             */
-            #[Override]
-            public function prepare(string $query, array $options = []): PDOStatement|false
-            {
-                if (str_contains($query, 'DEFAULT VALUES')) {
-                    throw new PDOException('MySQL has no DEFAULT VALUES.');
-                }
-
-                return parent::prepare(str_replace(' () VALUES ()', ' DEFAULT VALUES', $query), $options);
-            }
-        };
     }
 
     private static function postgres(): PDO

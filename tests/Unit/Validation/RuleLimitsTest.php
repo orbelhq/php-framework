@@ -22,13 +22,13 @@ final class RuleLimitsTest extends TestCase
 {
     public function testMinAndMaxAcceptTheLimitItself(): void
     {
-        $data = ['name' => 'Ada', 'age' => 18, 'score' => 10.0, 'tags' => ['a', 'b'], 'city' => 'Pécs'];
+        $input = ['name' => 'Ada', 'age' => 18, 'score' => 10.0, 'tags' => ['a', 'b'], 'city' => 'Pécs'];
         $rules = [
             'name' => 'min:3|max:3', 'age' => 'integer|min:18', 'score' => 'numeric|max:10', 'tags' => 'max:2',
             'city' => 'max:4',
         ];
 
-        self::assertSame($data, new Validator(UnreadTables::get())->validate($data, $rules)->all());
+        self::assertSame($input, new Validator(UnreadTables::get())->validate($input, $rules)->all());
     }
 
     public function testAFileOfUnknownSizeWeighsNothing(): void
@@ -118,14 +118,14 @@ final class RuleLimitsTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed> $input
      *
      * @return array<string, list<string>>
      */
-    private function errors(array $data, string $rules): array
+    private function errors(array $input, string $rules): array
     {
         try {
-            new Validator(UnreadTables::get())->validate($data, [(string) array_key_first($data) => $rules]);
+            new Validator(UnreadTables::get())->validate($input, [(string) array_key_first($input) => $rules]);
 
             return [];
         } catch (ValidationException $error) {

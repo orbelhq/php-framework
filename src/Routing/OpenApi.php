@@ -218,7 +218,7 @@ final readonly class OpenApi
     private static function bounds(?string $type, array $rules): array
     {
         if (isset($rules['file']) || isset($rules['image'])) {
-            return isset($rules['max']) ? ['description' => sprintf('At most %s KB', $rules['max'])] : [];
+            return self::fileBounds($rules);
         }
 
         $keys = match ($type) {
@@ -236,6 +236,16 @@ final readonly class OpenApi
         }
 
         return $bounds;
+    }
+
+    /**
+     * @param array<string, string> $rules
+     *
+     * @return array<string, string>
+     */
+    private static function fileBounds(array $rules): array
+    {
+        return isset($rules['max']) ? ['description' => sprintf('At most %s KB', $rules['max'])] : [];
     }
 
     /**

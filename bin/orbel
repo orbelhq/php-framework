@@ -6,4 +6,7 @@ declare(strict_types=1);
 $autoload = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
 require $autoload;
 
-exit(Orbel\Console\Kernel::default((string) getcwd())->run(array_values($argv)));
+// $_SERVER['argv'] rather than $argv: the variable is not defined when register_argc_argv is off.
+$arguments = array_values(array_filter((array) ($_SERVER['argv'] ?? []), is_string(...)));
+
+exit(Orbel\Console\Kernel::default((string) getcwd())->run($arguments));

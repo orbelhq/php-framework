@@ -42,13 +42,13 @@ final readonly class Sessions
 
     public function find(string $token): ?Session
     {
-        $data = $token === '' ? null : $this->cache->get(self::key($token));
+        $stored = $token === '' ? null : $this->cache->get(self::key($token));
 
-        if (!is_array($data)) {
+        if (!is_array($stored)) {
             return null;
         }
 
-        return new Session($token, $data);
+        return new Session($token, $stored);
     }
 
     /**

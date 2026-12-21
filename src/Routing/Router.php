@@ -90,7 +90,7 @@ final class Router
     public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): ResourceRoutes
     {
         $actions = new ResourceActions($name);
-        $item = $name . '/{id}';
+        $member = $name . '/{id}';
         $row = ResponseSchema::row($rules);
         $routes = [];
 
@@ -100,16 +100,16 @@ final class Router
                     ->summary('List ' . $name)
                     ->rules(Rule::filters($rules))
                     ->responseSchema(ResponseSchema::rows($rules)),
-                'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name)->responseSchema($row),
+                'show' => $this->get($member, $actions->show())->summary('Show one of ' . $name)->responseSchema($row),
                 'store' => $this->post($name, $actions->store())
                     ->summary('Create in ' . $name)
                     ->rules($rules)
                     ->responseSchema($row),
-                'update' => $this->patch($item, $actions->update())
+                'update' => $this->patch($member, $actions->update())
                     ->summary('Update in ' . $name)
                     ->rules(Rule::optional($rules))
                     ->responseSchema($row),
-                'destroy' => $this->delete($item, $actions->destroy())->summary('Delete from ' . $name),
+                'destroy' => $this->delete($member, $actions->destroy())->summary('Delete from ' . $name),
             };
         }
 

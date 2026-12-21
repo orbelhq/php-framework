@@ -1,0 +1,6 @@
+---
+description: Rules of the Orbel PHP core
+alwaysApply: true
+---
+
+Read and follow [AGENTS.md](../../AGENTS.md): it is the single source of rules for this repository.

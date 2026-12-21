@@ -147,7 +147,7 @@ final class WorkerRunnerTest extends TestCase
     public function testAWorkerThatCannotReadTheCountLogsItAndStillPrunes(): void
     {
         if (posix_geteuid() === 0) {
-            self::markTestSkipped('The superuser reads any file.');
+            self::fail('Run the tests as a user other than root: the superuser reads any file.');
         }
 
         require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';

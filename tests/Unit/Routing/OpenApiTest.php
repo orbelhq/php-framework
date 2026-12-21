@@ -14,69 +14,72 @@ use PHPUnit\Framework\TestCase;
 
 final class OpenApiTest extends TestCase
 {
-    public function testItDescribesPathsParametersAndBodies(): void
+    public function testItDescribesTheApiAndItsPaths(): void
     {
-        $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->get('/users', static fn(): array => [])->rules(['role' => 'nullable|in:admin,member']);
-            $router->get('/users/{id:int}', static fn(): array => [])->summary('Show a user');
-            $router->post('/users', static fn(): array => [])->rules(
-                ['email' => 'required|email', 'age' => 'integer|min:18', 'site' => 'url'],
-            );
-        });
-
-        $document = new OpenApi('Shop API', '1.0.0')->document($router->routes);
+        $document = self::document();
+        $paths = self::at($document, 'paths');
 
         self::assertSame('3.1.0', $document['openapi']);
         self::assertSame(['title' => 'Shop API', 'version' => '1.0.0'], $document['info']);
+        self::assertIsArray($paths);
+        self::assertSame(['/v1/users', '/v1/users/{id}'], array_keys($paths));
+        self::assertSame(['get', 'post'], array_keys((array) self::at($paths, '/v1/users')));
+    }
+
+    public function testAQueryRuleBecomesAQueryParameter(): void
+    {
         self::assertSame([
-            '/v1/users' => [
-                'get' => [
-                    'parameters' => [
-                        [
-                            'name' => 'role',
-                            'in' => 'query',
-                            'required' => false,
-                            'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member']],
-                        ],
-                    ],
-                    'responses' => [
-                        '200' => ['description' => 'Success, in the data envelope'],
-                        '422' => ['$ref' => '#/components/responses/Problem'],
-                        'default' => ['$ref' => '#/components/responses/Problem'],
-                    ],
-                ],
-                'post' => [
-                    'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'email' => ['type' => 'string', 'format' => 'email'],
-                            'age' => ['type' => 'integer', 'minimum' => 18],
-                            'site' => ['type' => 'string', 'format' => 'uri'],
-                        ],
-                        'required' => ['email'],
-                    ]]]],
-                    'responses' => [
-                        '201' => ['description' => 'Created'],
-                        '422' => ['$ref' => '#/components/responses/Problem'],
-                        'default' => ['$ref' => '#/components/responses/Problem'],
-                    ],
+            'parameters' => [
+                [
+                    'name' => 'role',
+                    'in' => 'query',
+                    'required' => false,
+                    'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member']],
                 ],
             ],
-            '/v1/users/{id}' => [
-                'get' => [
-                    'summary' => 'Show a user',
-                    'parameters' => [
-                        ['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer']],
-                    ],
-                    'responses' => [
-                        '200' => ['description' => 'Success, in the data envelope'],
-                        '404' => ['$ref' => '#/components/responses/Problem'],
-                        'default' => ['$ref' => '#/components/responses/Problem'],
-                    ],
+            'responses' => [
+                '200' => ['description' => 'Success, in the data envelope'],
+                '422' => ['$ref' => '#/components/responses/Problem'],
+                'default' => ['$ref' => '#/components/responses/Problem'],
+            ],
+        ], self::at(self::document(), 'paths./v1/users.get'));
+    }
+
+    public function testBodyRulesBecomeTheRequestSchema(): void
+    {
+        self::assertSame([
+            'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'email' => ['type' => 'string', 'format' => 'email'],
+                    'age' => ['type' => 'integer', 'minimum' => 18],
+                    'site' => ['type' => 'string', 'format' => 'uri'],
+                ],
+                'required' => ['email'],
+            ]]]],
+            'responses' => [
+                '201' => ['description' => 'Created'],
+                '422' => ['$ref' => '#/components/responses/Problem'],
+                'default' => ['$ref' => '#/components/responses/Problem'],
+            ],
+        ], self::at(self::document(), 'paths./v1/users.post'));
+    }
+
+    public function testAPathParameterIsRequiredAndTyped(): void
+    {
+        self::assertSame([
+            'get' => [
+                'summary' => 'Show a user',
+                'parameters' => [
+                    ['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer']],
+                ],
+                'responses' => [
+                    '200' => ['description' => 'Success, in the data envelope'],
+                    '404' => ['$ref' => '#/components/responses/Problem'],
+                    'default' => ['$ref' => '#/components/responses/Problem'],
                 ],
             ],
-        ], $document['paths']);
+        ], self::at(self::document(), 'paths./v1/users/{id}'));
     }
 
     public function testNullableStringsAcceptNull(): void
@@ -171,5 +174,22 @@ final class OpenApiTest extends TestCase
         }
 
         return $value;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function document(): array
+    {
+        $router = new Router();
+        $router->version(1, static function (Router $router): void {
+            $router->get('/users', static fn(): array => [])->rules(['role' => 'nullable|in:admin,member']);
+            $router->get('/users/{id:int}', static fn(): array => [])->summary('Show a user');
+            $router->post('/users', static fn(): array => [])->rules(
+                ['email' => 'required|email', 'age' => 'integer|min:18', 'site' => 'url'],
+            );
+        });
+
+        return new OpenApi('Shop API', '1.0.0')->document($router->routes);
     }
 }

@@ -8,7 +8,7 @@ use LogicException;
 
 final class SampleController
 {
-    public function thing(): ThingResource
+    public function sensor(): SensorResource
     {
         throw new LogicException('Only its return type is read.');
     }

@@ -62,10 +62,16 @@ final readonly class Server
             return self::error(null, self::INVALID_REQUEST, 'Invalid request');
         }
 
-        if (!array_key_exists('id', $message)) {
-            return null;
-        }
+        return array_key_exists('id', $message) ? $this->reply($message) : null;
+    }
 
+    /**
+     * @param array{method: string, id: mixed, params?: mixed, jsonrpc: '2.0'} $message a request: it has an id
+     *
+     * @return array<string, mixed>
+     */
+    private function reply(array $message): array
+    {
         $params = is_array($message['params'] ?? null) ? $message['params'] : [];
         $result = match ($message['method']) {
             'initialize' => $this->initialize($params),

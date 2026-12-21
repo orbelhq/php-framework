@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the single verification of AGENTS.md before each commit. `composer install` enables this folder of hooks.
+exec php bin/orbel check

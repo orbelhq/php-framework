@@ -39,47 +39,60 @@ final class McpTest extends TestCase
         $this->client = new TestClient($app);
     }
 
-    public function testOnlyTheExposedRoutesAreListedWithTheirSchema(): void
+    public function testOnlyTheExposedRoutesAreListed(): void
     {
-        $tools = $this->rpc('tools/list')->json()['result'];
+        $result = $this->rpc('tools/list')->json()['result'] ?? null;
 
-        self::assertSame(['tools' => [
-            [
-                'name' => 'get_v1_users_id',
-                'title' => 'Show a user',
-                'description' => 'Show a user',
-                'inputSchema' => [
-                    'type' => 'object',
-                    'properties' => ['id' => ['type' => 'integer']],
-                    'required' => ['id'],
-                ],
-                'annotations' => ['readOnlyHint' => true],
+        self::assertIsArray($result);
+        self::assertSame(['tools'], array_keys($result));
+        self::assertSame(['get_v1_users_id', 'post_v1_users', 'get_v1_users'], array_column($this->tools(), 'name'));
+    }
+
+    public function testAToolTakesThePathParametersOfItsRoute(): void
+    {
+        self::assertSame([
+            'name' => 'get_v1_users_id',
+            'title' => 'Show a user',
+            'description' => 'Show a user',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => ['id' => ['type' => 'integer']],
+                'required' => ['id'],
             ],
-            [
-                'name' => 'post_v1_users',
-                'title' => 'Create a user',
-                'description' => 'Create a user',
-                'inputSchema' => [
-                    'type' => 'object',
-                    'properties' => ['name' => ['type' => 'string', 'maxLength' => 80]],
-                    'required' => ['name'],
-                ],
-                'annotations' => ['readOnlyHint' => false],
+            'annotations' => ['readOnlyHint' => true],
+        ], $this->tools()[0]);
+    }
+
+    public function testAToolTakesTheRulesOfItsRoute(): void
+    {
+        self::assertSame([
+            'name' => 'post_v1_users',
+            'title' => 'Create a user',
+            'description' => 'Create a user',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => ['name' => ['type' => 'string', 'maxLength' => 80]],
+                'required' => ['name'],
             ],
-            [
-                'name' => 'get_v1_users',
-                'title' => 'List the users',
-                'description' => 'List the users',
-                'inputSchema' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
-                        'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
-                    ],
+            'annotations' => ['readOnlyHint' => false],
+        ], $this->tools()[1]);
+    }
+
+    public function testAToolOfAListTakesThePageParameters(): void
+    {
+        self::assertSame([
+            'name' => 'get_v1_users',
+            'title' => 'List the users',
+            'description' => 'List the users',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+                    'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
                 ],
-                'annotations' => ['readOnlyHint' => true],
             ],
-        ]], $tools);
+            'annotations' => ['readOnlyHint' => true],
+        ], $this->tools()[2]);
     }
 
     public function testACallRunsTheRouteAndReturnsItsResponse(): void
@@ -234,6 +247,20 @@ final class McpTest extends TestCase
             404,
             new TestClient($app)->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->status(),
         );
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function tools(): array
+    {
+        $result = $this->rpc('tools/list')->json()['result'] ?? null;
+        self::assertIsArray($result);
+        $tools = $result['tools'] ?? null;
+        self::assertIsList($tools);
+
+        /** @var list<array<string, mixed>> $tools */
+        return $tools;
     }
 
     /**

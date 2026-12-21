@@ -6,6 +6,19 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `extension.neon` and `Orbel\PHPStan`: PHPStan rules that hold a project to the Orbel limits, tests included. A
+  function has a cyclomatic complexity of 3, 8 statements, 20 lines and 1 level of nesting at most, a constructor 2
+  parameters; a file 300 lines of 120 characters at most; a vague name such as `data` or `manager` is refused; the
+  modules use each other only along an acyclic map (`parameters.orbel.modules`). `parameters.orbel.legacy` lists the
+  functions that keep the legacy ceilings while they wait for their refactoring; PHPStan refuses an entry whose
+  function meets the limits or no longer exists.
+- `orbel check` first looks for what turns a check off, and fails on it: a comment such as `@phpstan-ignore`, a
+  skipped or conditional test (`markTestSkipped`, `#[RequiresPhpExtension]`), a test that asserts nothing, PHPStan
+  settings below level max, with ignored errors, excluded paths or a folder of code left out, a path left out of the
+  coverage or of the style, an ignored mutant, Psalm issue or security advisory. See UPGRADE.md.
+
 ### Changed
 
 - `WorkerRunner` reads `MAX_REQUESTS` from the `Env`, like every other setting, instead of `$_SERVER`: the `env` of

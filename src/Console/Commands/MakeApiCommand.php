@@ -98,8 +98,8 @@ final readonly class MakeApiCommand implements Command
     {
         $resources = [];
 
-        foreach (is_array($document['paths'] ?? null) ? $document['paths'] : [] as $path => $item) {
-            $schema = self::dig($item, ['post', 'requestBody', 'content', 'application/json', 'schema']);
+        foreach (is_array($document['paths'] ?? null) ? $document['paths'] : [] as $path => $operations) {
+            $schema = self::dig($operations, ['post', 'requestBody', 'content', 'application/json', 'schema']);
 
             if (preg_match(self::PATH, (string) $path, $match) === 1 && is_array($schema)) {
                 $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($match[2]))));

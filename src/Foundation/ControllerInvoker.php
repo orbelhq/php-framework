@@ -28,12 +28,12 @@ final readonly class ControllerInvoker
     public function __construct(private Container $container, private Validator $validator) {}
 
     /**
-     * @param array<mixed> $data
+     * @param array<mixed> $fields the query or the JSON body
      */
-    public function invoke(RouteMatch $match, ServerRequestInterface $request, array $data): mixed
+    public function invoke(RouteMatch $match, ServerRequestInterface $request, array $fields): mixed
     {
         $id = $match->parameters['id'] ?? null;
-        $input = $this->validator->validate($data, $match->route->rules, is_int($id) ? $id : null);
+        $input = $this->validator->validate($fields, $match->route->rules, is_int($id) ? $id : null);
         $handler = $match->route->handler;
 
         if ($handler instanceof Closure) {

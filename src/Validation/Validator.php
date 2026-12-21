@@ -56,16 +56,16 @@ final readonly class Validator
     }
 
     /**
-     * @param array<mixed> $data
+     * @param array<mixed> $fields
      * @param list<Rule> $rules
      *
      * @return list<string>
      */
-    private function validateField(array $data, string $field, array $rules, ?int $id): array
+    private function validateField(array $fields, string $field, array $rules, ?int $id): array
     {
         $names = array_map(static fn(Rule $rule): string => $rule->name, $rules);
-        $value = $data[$field] ?? null;
-        $empty = self::emptyMessages($data, $field, $names);
+        $value = $fields[$field] ?? null;
+        $empty = self::emptyMessages($fields, $field, $names);
 
         if ($empty !== null) {
             return $empty;
@@ -108,15 +108,15 @@ final readonly class Validator
      * The messages of a field that is missing, null or an empty required one, or null when its rules must run.
      * An optional field accepts `null` only with `nullable`, and an empty string only when its rules do.
      *
-     * @param array<mixed> $data
+     * @param array<mixed> $fields
      * @param list<string> $names
      *
      * @return list<string>|null
      */
-    private static function emptyMessages(array $data, string $field, array $names): ?array
+    private static function emptyMessages(array $fields, string $field, array $names): ?array
     {
-        $value = $data[$field] ?? null;
-        $nullable = array_key_exists($field, $data) && in_array('nullable', $names, true);
+        $value = $fields[$field] ?? null;
+        $nullable = array_key_exists($field, $fields) && in_array('nullable', $names, true);
 
         if ((($value === null && !$nullable) || $value === '') && in_array('required', $names, true)) {
             return [sprintf('The %s field is required.', $field)];
@@ -126,7 +126,9 @@ final readonly class Validator
             return null;
         }
 
-        return array_key_exists($field, $data) && !$nullable ? [sprintf('The %s field must not be null.', $field)] : [];
+        $refused = array_key_exists($field, $fields) && !$nullable;
+
+        return $refused ? [sprintf('The %s field must not be null.', $field)] : [];
     }
 
     private function checkUnique(Rule $rule, string $field, mixed $value, ?int $id): ?string

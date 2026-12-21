@@ -55,9 +55,11 @@ another method answers `405` with `Allow`.
 
 ## Modules
 
-Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). A module
-depends only on `Http`, `Container`, `Filesystem` and PSR interfaces; `Foundation` is the only one that wires the
-others together.
+Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
+`phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, any
+cycle in that map, and any code under `Orbel\` outside a listed module. `orbel.legacyModules` lists the uses that
+wait for their removal (`Database` uses `Data`), which may close a cycle until then. `Foundation` wires the others
+together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
@@ -76,7 +78,8 @@ others together.
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
-| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands; `McpCommand` is the development MCP server |
+| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Bypasses`, `PhpstanSettings`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands; `McpCommand` is the development MCP server; `Bypasses` finds what turns a check of `orbel check` off, `PhpstanSettings` the PHPStan settings below those required |
+| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `Legacy`, `LegacyCollector`, `LegacyListRule` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `Legacy` reads the list of functions that wait for their refactoring, `LegacyListRule` keeps it exact; never loaded at run time |
 | `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: sends requests to the application in memory and asserts on the responses |
 
 Other folders:
@@ -85,9 +88,12 @@ Other folders:
 | --- | --- |
 | `bin/orbel` | Entry point of the command line, installed in a project's `vendor/bin` |
 | `stubs/` | Declarations for static analysis only (`frankenphp_handle_request`) |
+| `extension.neon` | The PHPStan configuration of the Orbel rules, included by the core and by projects |
+| `.githooks/` | The pre-commit hook, which runs `orbel check`; `composer install` enables it |
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
 | `tests/Integration` | Full requests through `Application` |
 | `tests/Fixtures` | Controllers, resources and repositories shared by the tests |
+| `fixtures/PHPStan` | Code that the Orbel rules must refuse, read only by their tests and left out of the analysis |
 | `.github/` | CI, release workflow, rulesets, templates |
 
 ## Extending the core
@@ -103,9 +109,8 @@ A value reaches the controller as a string, except `int`: if a new type needs a 
 
 ### A validation rule
 
-Rules are parsed from strings such as `required|string|max:80`. Add the name to `Rule::NAMES` and its
-check to `Rule::check()` (`src/Validation/Rule.php`); a check returns `null` when the value passes, or
-the end of the message (`must be ...`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
+Rules are parsed from strings such as `required|string|max:80`. Add the name to `Rule::NAMES`, its check
+to `Rule::passes()` and the end of its message (`must be ...`) to `Rule::MESSAGES` (`src/Validation/Rule.php`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
 rule has a JSON schema equivalent, add it to `OpenApi::field()` (`src/Routing/OpenApi.php`), and the reverse
 to `SchemaRules` for `orbel make:api`.
 
@@ -170,6 +175,13 @@ Every command accepts `--json` (`Arguments::json()`) so that tools and AI agents
 (`src/Data`): `JsonTable` by default, `SqlTable` with `STORAGE_DRIVER=database`. A new storage implements
 `Table` and is chosen in `Storage::table()`; `Repository` (`find`, `findMany`, `first`, `get`, `paginate`, `create`, `update`, `delete`)
 stays the same, so that a project switches storage without changing its code.
+
+### A limit or a rule of the code
+
+The limits are the constants of `FunctionSizeRule` and `FileSizeRule`, the vague words those of `NamingRule`, the
+bypasses those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit or
+a legacy ceiling is never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
+`tests/Unit/PHPStan` with code to refuse in `fixtures/PHPStan`.
 
 ### A new module
 

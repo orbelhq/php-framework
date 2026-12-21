@@ -119,16 +119,16 @@ final class Json
         return $value;
     }
 
-    private static function normalize(mixed $data): mixed
+    private static function normalize(mixed $value): mixed
     {
-        if ($data instanceof Resource) {
-            return $data->toArray();
+        if ($value instanceof Resource) {
+            return $value->toArray();
         }
 
-        if (is_array($data)) {
-            return array_map(self::normalize(...), $data);
+        if (is_array($value)) {
+            return array_map(self::normalize(...), $value);
         }
 
-        return $data;
+        return $value;
     }
 }
