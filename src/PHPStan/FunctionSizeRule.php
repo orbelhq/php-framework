@@ -25,14 +25,6 @@ final readonly class FunctionSizeRule implements Rule
         'lines' => 20, 'statements' => 8, 'complexity' => 3, 'nesting' => 1, 'parameters' => 4, 'constructor' => 2,
     ];
 
-    /**
-     * The ceilings of a legacy function ({@see Legacy}): the largest values found in that code when these rules came
-     * in. They are never raised.
-     */
-    private const array LEGACY = [
-        'lines' => 30, 'statements' => 18, 'complexity' => 10, 'nesting' => 3, 'parameters' => 4, 'constructor' => 8,
-    ];
-
     private const array MESSAGES = [
         'lines' => '%s has %d lines, %d at most.',
         'statements' => '%s has %d statements, %d at most.',
@@ -41,8 +33,6 @@ final readonly class FunctionSizeRule implements Rule
         'parameters' => '%s has %d parameters, %d at most.',
         'constructor' => '%s has %d parameters, %d at most.',
     ];
-
-    public function __construct(private Legacy $legacy) {}
 
     #[Override]
     public function getNodeType(): string
@@ -53,22 +43,11 @@ final readonly class FunctionSizeRule implements Rule
     #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
-        $limits = $this->legacy->holds($scope, $node) ? self::LEGACY : self::STRICT;
-        $exceeds = static fn(int $value, string $measure): bool => $value > $limits[$measure];
+        $exceeds = static fn(int $value, string $measure): bool => $value > self::STRICT[$measure];
         $over = array_filter(self::measures($node), $exceeds, ARRAY_FILTER_USE_BOTH);
-        $error = static fn(string $measure): IdentifierRuleError => self::error($node, $measure, $over, $limits);
+        $error = static fn(string $measure): IdentifierRuleError => self::error($node, $measure, $over, self::STRICT);
 
         return array_map($error, array_keys($over));
-    }
-
-    /**
-     * Whether the function, a closure apart, meets the strict limits.
-     */
-    public static function meetsStrictLimits(FunctionLike $function): bool
-    {
-        $exceeds = static fn(int $value, string $measure): bool => $value > self::STRICT[$measure];
-
-        return array_filter(self::measures($function), $exceeds, ARRAY_FILTER_USE_BOTH) === [];
     }
 
     /**

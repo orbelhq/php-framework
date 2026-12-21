@@ -18,7 +18,7 @@ final class PhpstanSettingsTest extends TestCase
         'ignoreErrors' => [],
         'excludePaths' => ['analyseAndScan' => [], 'analyse' => []],
         'strictRulesInstalled' => true,
-        'orbel' => ['legacy' => []],
+        'orbel' => ['modules' => []],
     ];
 
     private string $project;
@@ -56,7 +56,7 @@ final class PhpstanSettingsTest extends TestCase
         $parameters = [
             'level' => 8,
             'ignoreErrors' => ['#.#'],
-            'excludePaths' => ['analyseAndScan' => [], 'analyse' => [$this->project . '/src/Legacy']],
+            'excludePaths' => ['analyseAndScan' => [], 'analyse' => [$this->project . '/src/Generated']],
             'strictRulesInstalled' => false,
             'paths' => [$this->project . '/src', $this->project . '/li', $this->project . '/tests-other'],
         ];

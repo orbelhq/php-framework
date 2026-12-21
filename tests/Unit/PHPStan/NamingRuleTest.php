@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\PHPStan;
 
-use Orbel\PHPStan\Legacy;
 use Orbel\PHPStan\NamingRule;
 use Override;
 use PHPStan\Rules\Rule;
@@ -15,9 +14,6 @@ use PHPStan\Testing\RuleTestCase;
  */
 final class NamingRuleTest extends RuleTestCase
 {
-    /** @var list<string> */
-    private array $legacy = [];
-
     public function testAVagueWordInAnyNameIsRefused(): void
     {
         $this->analyse([self::fixtures() . '/UserManager.php'], [
@@ -42,22 +38,10 @@ final class NamingRuleTest extends RuleTestCase
         ]);
     }
 
-    public function testALegacyFunctionKeepsItsNameAndParametersButNotItsVariables(): void
-    {
-        $this->legacy = ['Orbel\\Fixtures\\PHPStan\\UserManager::getData', 'Orbel\\Fixtures\\PHPStan\\format_misc'];
-
-        $this->analyse([self::fixtures() . '/UserManager.php'], [
-            ['The name "UserManager" is vague (manager): name what it holds or does.', 7],
-            ['The name "items" is vague (items): name what it holds or does.', 9],
-            ['The name "data" is vague (data): name what it holds or does.', 13],
-            ['The name "data" is vague (data): name what it holds or does.', 16],
-        ]);
-    }
-
     #[Override]
     protected function getRule(): Rule
     {
-        return new NamingRule(new Legacy($this->legacy));
+        return new NamingRule();
     }
 
     private static function fixtures(): string

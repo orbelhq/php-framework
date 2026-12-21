@@ -16,8 +16,8 @@ php bin/orbel check    # bypasses, style, PHPStan max with the Orbel rules, PHPU
 
 A task is finished only when `orbel check` passes. The pre-commit hook and the `PHP` jobs of the CI run this same
 command. The CI also blocks on: 100 % line coverage, 85 % of the mutants of the changed lines killed (Infection),
-no duplicated block (jscpd), `composer audit`, Psalm taint analysis, lowest dependencies, PostgreSQL and MySQL, a
-legacy debt that does not grow (`Legacy`), and one commit per pull request. Run the tests as a user other than root.
+no duplicated block (jscpd), `composer audit`, Psalm taint analysis, lowest dependencies, PostgreSQL and MySQL,
+and one commit per pull request. Run the tests as a user other than root.
 
 ## Limits
 
@@ -37,11 +37,7 @@ are in `FunctionSizeRule::STRICT`.
   ternary, `&&`, `||`, `and`, `or`, `??` and `??=`. Statements: every statement of the body, closures included,
   except the `else`, `elseif`, `case`, `catch` and `finally` clauses. Nesting: `if`, loops, `switch`, `try` and a
   closure each open a level. A closure counts in its function and is also checked alone.
-- `orbel.legacy` in `phpstan.neon.dist` lists the functions (`Class::method` or `function`) that wait for their
-  refactoring, with the closures they hold. They keep the legacy ceilings (`FunctionSizeRule::LEGACY`: complexity
-  10, 18 statements, 30 lines, nesting 3, 8 constructor parameters), and their own name and parameter names. The
-  list only shrinks: PHPStan refuses an entry whose function meets the limits or no longer exists
-  (`LegacyListRule`), and the CI refuses a pull request that adds an entry (`Legacy`). New code never joins it.
+- No function is exempt: there is no list of functions that keep higher ceilings.
 
 ## Architecture
 
@@ -49,7 +45,6 @@ are in `FunctionSizeRule::STRICT`.
   update it when a module or an extension point changes.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
   that map has no cycle and the rules refuse any other use, and any code under `Orbel\` outside a listed module.
-  `orbel.legacyModules` lists the uses that wait for their removal (`Database` uses `Data`): it only shrinks too.
   `Foundation` wires the modules together.
 - In an application, a module keeps its façade and model at its root, its controller and resource in `Interface/`
   and its repository in `Application/`. `ModuleDependencyRule` refuses a use of another module's `Interface\` or
@@ -66,8 +61,7 @@ are in `FunctionSizeRule::STRICT`.
   never through `@` or an unchecked `false`.
 - Names say the business or technical role. A class, function, method, property, constant, enum case, parameter or
   variable whose name holds the word `data`, `item(s)`, `temp`, `tmp`, `helper`, `manager`, `util(s)`, `misc`,
-  `stuff`, `thing`, `foo`, `bar` or `baz` is refused (`NamingRule`); a legacy function keeps its name and parameter
-  names until the next major version, never its variables.
+  `stuff`, `thing`, `foo`, `bar` or `baz` is refused (`NamingRule`).
 - Comments and PHPDoc say what the code cannot: a reason, a unit, a contract, a type PHP cannot express. No comment
   that repeats the code, no commented-out code.
 - Critical paths (routing, parsing, the container, middleware, serialization) keep the best time and memory
@@ -98,7 +92,7 @@ are in `FunctionSizeRule::STRICT`.
   `composer audit`.
 
 These need a human or AI review, as no tool sees them: never loosen a test or an assertion to make it pass, never
-mock a real behaviour to hide a failure, never raise a limit or a legacy ceiling, never turn a rule of
+mock a real behaviour to hide a failure, never raise a limit, never turn a rule of
 PHP-CS-Fixer off, never split code into meaningless pieces to pass a limit, never invent a file, symbol, API,
 command or result, never keep dead code or an unused abstraction. A file outside the analysed paths (fixtures,
 stubs) holds no code that runs.

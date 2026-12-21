@@ -30,7 +30,7 @@ final readonly class Model
      * @template T of object
      *
      * @param class-string<T> $class
-     * @param array<string, mixed> $fields
+     * @param array<array-key, mixed> $fields the fields by name, such as a row
      *
      * @return T
      *

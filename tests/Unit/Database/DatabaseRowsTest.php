@@ -68,7 +68,8 @@ final class DatabaseRowsTest extends TestCase
             $this->db->insert('tags', ['name' => $name, 'uses' => $uses]);
         }
 
-        $page = $this->db->paginate('SELECT * FROM tags ORDER BY id', [], new Page(1, 2), Tag::class);
+        $page = $this->db->paginate('SELECT * FROM tags ORDER BY id', [], new Page(1, 2))
+            ->map(static fn(array $row): Tag => Model::make(Tag::class, $row));
 
         self::assertEquals([
             Model::make(Tag::class, ['id' => 1, 'name' => 'php', 'uses' => 0]),

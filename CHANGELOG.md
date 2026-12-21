@@ -22,13 +22,20 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `Interface` or `Application` namespace (`App\Users\Application\UserRepository`), only the façade and the model
   at its root.
 
+### Removed
+
+- **Breaking:** the legacy list. `parameters.orbel.legacy` and `parameters.orbel.legacyModules` no longer exist, no
+  function keeps higher ceilings, and the CI drops its `Legacy` job. The framework's own list was empty.
+- **Breaking:** the `$class` argument of `Database::select()`, `first()`, `find()`, `all()` and `paginate()`: they
+  return rows; `Model::make()` builds the model. `Orbel\Database` no longer uses `Orbel\Data`.
+
 ### Changed
 
 - **Breaking:** a model has no constructor: it is a class marked `#[Orbel\Data\Model]` whose public typed properties
   are its fields. The hydrator sets them by name without a constructor; a field that allows null may be left out of
   a row, any other is required, and there are no default values. `Model::make(User::class, [...])` builds one in
   code. `extension.neon` tells PHPStan that the readonly properties of a model are initialized. `make:resource`
-  writes models this way. The legacy list of the framework is empty.
+  writes models this way.
 - **Breaking:** `HttpException($status, $detail)` takes its headers, extra members and cause from chained calls
   before the `throw`: `->headers([...])`, `->extensions([...])`, `->causedBy($error)`. `$error->headers` and
   `$error->extensions` still read them.

@@ -114,7 +114,7 @@ final class BypassesTest extends TestCase
     {
         $this->write('phpunit.xml.dist', "\n<source><exclude><directory>src</directory></exclude></source>\n");
         $this->write('infection.json5', "{\n    mutators: {'@default': true, global-ignoreSourceCodeByRegex: []}\n}\n");
-        $this->write('.php-cs-fixer.php', "<?php\n\$finder->in('src')->notPath('Legacy');\n");
+        $this->write('.php-cs-fixer.php', "<?php\n\$finder->in('src')->notPath('Generated');\n");
         $this->write('psalm-taint.xml', "<psalm>\n<issueHandlers><TaintedSql/></issueHandlers>\n</psalm>\n");
         $this->write('composer.json', '{"config": {"audit": {"ignore": ["PKSA-1"]}}}');
 
@@ -130,7 +130,7 @@ final class BypassesTest extends TestCase
     public function testATurnedOffMutatorAndAPathLeftOutOfTheStyleAreBypasses(): void
     {
         $this->write('infection.json5', "{\n    mutators: {'@default': true,\n        TrueValue: false}\n}\n");
-        $this->write('.php-cs-fixer.dist.php', "<?php\n\n\$finder->exclude('legacy');\n");
+        $this->write('.php-cs-fixer.dist.php', "<?php\n\n\$finder->exclude('generated');\n");
 
         self::assertSame([
             '.php-cs-fixer.dist.php:3 a path left out of the style',
