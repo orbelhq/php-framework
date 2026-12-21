@@ -38,9 +38,9 @@ final readonly class RouteTools implements Tools
     public function list(): array
     {
         return array_map(static fn(Route $route): array => [
-            'name' => $route->getToolName(),
-            'title' => $route->getSummary(),
-            'description' => trim($route->getSummary() . "\n\n" . $route->getDescription()),
+            'name' => $route->toolName,
+            'title' => $route->summary,
+            'description' => trim($route->summary . "\n\n" . $route->description),
             'inputSchema' => OpenApi::inputSchema($route),
             'annotations' => ['readOnlyHint' => $route->method === 'GET'],
         ], $this->routes);
@@ -50,7 +50,7 @@ final readonly class RouteTools implements Tools
     public function call(string $name, array $arguments): ?array
     {
         foreach ($this->routes as $route) {
-            if ($route->getToolName() === $name) {
+            if ($route->toolName === $name) {
                 $request = $this->request($route, $arguments);
 
                 if (is_string($request)) {
@@ -77,7 +77,7 @@ final readonly class RouteTools implements Tools
      */
     private function request(Route $route, array $arguments): ServerRequestInterface|string
     {
-        $path = $route->getPath();
+        $path = $route->path;
 
         foreach (array_keys($route->pattern->parameters) as $parameter) {
             $value = $arguments[$parameter] ?? null;
@@ -91,7 +91,7 @@ final readonly class RouteTools implements Tools
         }
 
         if (!$this->reaches($route, $path)) {
-            return sprintf('The arguments of %s do not match its path %s.', $route->getToolName(), $route->getPath());
+            return sprintf('The arguments of %s do not match its path %s.', $route->toolName, $route->path);
         }
 
         $inQuery = $route->method === 'GET';

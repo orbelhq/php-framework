@@ -49,7 +49,7 @@ final class RouterEdgesTest extends TestCase
         }
 
         self::assertSame(['/health'], self::paths($router));
-        self::assertNull($router->routes()[0]->getVersion());
+        self::assertNull($router->routes[0]->version);
     }
 
     public function testAFailedGroupGivesBackThePrefixOfItsVersion(): void
@@ -72,7 +72,7 @@ final class RouterEdgesTest extends TestCase
             ->middleware(Cors::class, RequireSession::class)
             ->middleware(Throttle::class);
 
-        self::assertSame([Cors::class, RequireSession::class, Throttle::class], $route->getMiddleware());
+        self::assertSame([Cors::class, RequireSession::class, Throttle::class], $route->middleware);
     }
 
     public function testAResourceNamesEachRouteAndIgnoresUnknownActions(): void
@@ -83,7 +83,7 @@ final class RouterEdgesTest extends TestCase
 
         self::assertSame(
             ['List books', 'Show one of books', 'Create in books', 'Update in books', 'Delete from books'],
-            array_map(static fn(Route $route): string => $route->getSummary(), $router->routes()),
+            array_map(static fn(Route $route): string => $route->summary, $router->routes),
         );
     }
 
@@ -92,7 +92,7 @@ final class RouterEdgesTest extends TestCase
         $router = new Router();
         $route = $router->get('/Books/{id:int}', static fn(): null => null);
 
-        self::assertSame('get_books_id', $route->getToolName());
+        self::assertSame('get_books_id', $route->toolName);
     }
 
     public function testAVersionHeaderIsANumberWithAnOptionalV(): void
@@ -125,6 +125,6 @@ final class RouterEdgesTest extends TestCase
      */
     private static function paths(Router $router): array
     {
-        return array_map(static fn(Route $route): string => $route->getPath(), $router->routes());
+        return array_map(static fn(Route $route): string => $route->path, $router->routes);
     }
 }

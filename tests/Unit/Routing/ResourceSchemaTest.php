@@ -14,7 +14,7 @@ final class ResourceSchemaTest extends TestCase
     {
         $router = new Router();
         $router->resource('books', ['title' => 'required|string|max:80', 'pages' => 'integer']);
-        $paths = new OpenApi('API', '1')->document($router->routes())['paths'];
+        $paths = new OpenApi('API', '1')->document($router->routes)['paths'];
         $row = [
             'type' => 'object',
             'required' => ['id', 'title'],

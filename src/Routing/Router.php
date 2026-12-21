@@ -19,8 +19,8 @@ final class Router
 {
     private const array RESOURCE_ACTIONS = ['index', 'show', 'store', 'update', 'destroy'];
 
-    /** @var list<Route> */
-    private array $routes = [];
+    /** @var list<Route> every route, in the order of the route files */
+    public private(set) array $routes = [];
 
     /** @var array<string, array<string, Route>> method => path => route */
     private array $static = [];
@@ -87,6 +87,7 @@ final class Router
     {
         $actions = new ResourceActions($name);
         $item = $name . '/{id}';
+        $row = ResponseSchema::rows($rules, false);
         $routes = [];
 
         foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {
@@ -95,17 +96,17 @@ final class Router
                     ->summary('List ' . $name)
                     ->rules(Rule::filters($rules))
                     ->responseSchema(ResponseSchema::rows($rules, true)),
-                'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name),
-                'store' => $this->post($name, $actions->store())->summary('Create in ' . $name)->rules($rules),
+                'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name)->responseSchema($row),
+                'store' => $this->post($name, $actions->store())
+                    ->summary('Create in ' . $name)
+                    ->rules($rules)
+                    ->responseSchema($row),
                 'update' => $this->patch($item, $actions->update())
                     ->summary('Update in ' . $name)
-                    ->rules(Rule::optional($rules)),
+                    ->rules(Rule::optional($rules))
+                    ->responseSchema($row),
                 'destroy' => $this->delete($item, $actions->destroy())->summary('Delete from ' . $name),
             };
-
-            if (in_array($action, ['show', 'store', 'update'], true)) {
-                $routes[$action]->responseSchema(ResponseSchema::rows($rules, false));
-            }
         }
 
         return new ResourceRoutes($routes);
@@ -167,30 +168,18 @@ final class Router
     }
 
     /**
-     * @return list<Route>
-     */
-    public function routes(): array
-    {
-        return $this->routes;
-    }
-
-    /**
      * @param array{class-string, string}|Closure $handler
      */
     private function add(string $method, string $path, array|Closure $handler): Route
     {
-        $route = new Route($method, new PathPattern(self::normalize($this->prefix . '/' . $path)), $handler);
-
-        if ($this->version !== null) {
-            $route->inVersion($this->version);
-        }
-
+        $pattern = new PathPattern(self::normalize($this->prefix . '/' . $path));
+        $route = new Route($method, $pattern, $handler, $this->version);
         $this->routes[] = $route;
 
         if ($route->pattern->isStatic) {
-            $this->static[$method][$route->getPath()] = $route;
+            $this->static[$method][$route->path] = $route;
         } else {
-            $this->dynamic[$method][self::segments($route->getPath())][] = $route;
+            $this->dynamic[$method][self::segments($route->path)][] = $route;
         }
 
         return $route;
@@ -236,9 +225,7 @@ final class Router
 
     private static function normalize(string $path): string
     {
-        $path = '/' . trim((string) preg_replace('#/+#', '/', $path), '/');
-
-        return $path;
+        return '/' . trim((string) preg_replace('#/+#', '/', $path), '/');
     }
 
     private static function segments(string $path): int

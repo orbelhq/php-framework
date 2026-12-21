@@ -37,7 +37,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
             throw new LogicException('The request has no matched route.');
         }
 
-        $result = $this->invoker->invoke($match, $request, $this->input($request, $match->route->getRules()));
+        $result = $this->invoker->invoke($match, $request, $this->input($request, $match->route->rules));
 
         return match (true) {
             $result instanceof ResponseInterface => $result,

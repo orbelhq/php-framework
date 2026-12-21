@@ -71,6 +71,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- `Route` exposes what a route file declares as read-only properties: `$route->path`, `summary`, `rules`,
+  `middleware`, `version`, `mcp`, `responseSchema`, `toolName` and `handlerName`, instead of `getPath()`,
+  `getRules()`, `isMcp()`... The version is given to the constructor. `Router::$routes` lists the routes, instead of
+  `routes()`.
 - `HttpException` exposes `status`, `extensions` and `headers` as read-only properties, and `ValidationException`
   its `errors`, instead of getter methods: `$error->status`, `$error->errors`.
 - `Json::decode()` decodes any JSON object or array and throws `JsonException` otherwise; `Json::decodeBody()` reads

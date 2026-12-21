@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Routing;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\ResponseSchema;
 use Orbel\Routing\Router;
+use Orbel\Routing\SchemaRules;
 use PHPUnit\Framework\TestCase;
 
 final class OpenApiRulesTest extends TestCase
@@ -39,7 +40,7 @@ final class OpenApiRulesTest extends TestCase
             'price' => 'numeric|min:1.5',
             'secret' => 'string',
             'odd' => 'string',
-        ], OpenApi::rules($schema));
+        ], SchemaRules::of($schema));
     }
 
     public function testRulesBecomeTheSchemaOfTheirFields(): void
@@ -52,7 +53,7 @@ final class OpenApiRulesTest extends TestCase
         ]);
         $router->post('/photos', static fn(): array => [])->rules(['photo' => 'image|max:512']);
 
-        $document = new OpenApi('API', '1')->document($router->routes());
+        $document = new OpenApi('API', '1')->document($router->routes);
         $body = self::at($document, 'paths./items.post.requestBody.content.application/json.schema');
 
         self::assertSame([
@@ -76,7 +77,7 @@ final class OpenApiRulesTest extends TestCase
 
     public function testEveryErrorPointsToTheProblemComponent(): void
     {
-        $document = new OpenApi('API', '1')->document(new Router()->routes());
+        $document = new OpenApi('API', '1')->document(new Router()->routes);
 
         $problem = ['$ref' => '#/components/schemas/Problem'];
 
