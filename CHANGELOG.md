@@ -94,6 +94,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   reading the SAPI. `$app->debug` tells whether the application runs in debug.
 - `Repository::$model` is an abstract property: PHP refuses a repository that does not name its model, when the
   class loads. `Seeder::$counts` lists the rows inserted per table, instead of `counts()`.
+- `Database::fromEnv()` connects with `PDO::connect()`, which gives the PDO class of the driver, such as
+  `Pdo\Pgsql`.
 - `Application` exposes `container`, `router`, `versions` and `debug` as read-only properties, instead of getter
   methods: `$app->container->make(Cache::class)`, `$app->versions->deprecate(...)`.
 
