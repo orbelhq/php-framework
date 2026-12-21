@@ -21,7 +21,10 @@ final readonly class RequireSession implements MiddlewareInterface
 {
     private const array SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
-    public function __construct(private Sessions $sessions) {}
+    /**
+     * @param bool $cookies whether the session cookie works too (`SESSION_COOKIE`), not only the bearer token
+     */
+    public function __construct(private Sessions $sessions, public bool $cookies = false) {}
 
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -101,7 +104,7 @@ final readonly class RequireSession implements MiddlewareInterface
 
     private function cookie(ServerRequestInterface $request): ?string
     {
-        return $this->sessions->cookies ? self::filled($request->getCookieParams()[Sessions::COOKIE] ?? null) : null;
+        return $this->cookies ? self::filled($request->getCookieParams()[Sessions::COOKIE] ?? null) : null;
     }
 
     private static function filled(mixed $token): ?string

@@ -18,6 +18,7 @@ use Orbel\Log\Logger;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
+use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\BreakingMiddleware;
@@ -97,18 +98,28 @@ final class ApplicationServicesTest extends TestCase
 
     public function testSessionsLastTwoHoursByDefaultAndReadNoCookie(): void
     {
-        $sessions = Application::create($this->project)->container->get(Sessions::class);
+        $container = Application::create($this->project)->container;
+        $sessions = $container->get(Sessions::class);
         self::assertInstanceOf(Sessions::class, $sessions);
-        self::assertFalse($sessions->cookies);
+        self::assertFalse($container->make(RequireSession::class)->cookies);
+        $this->assertSessionLasts(7200, $sessions);
+    }
+
+    public function testHandBuiltSessionsLastTwoHoursAndReadNoCookie(): void
+    {
+        $sessions = new Sessions(new Cache($this->project . '/storage/cache'));
+
+        self::assertFalse(new RequireSession($sessions)->cookies);
         $this->assertSessionLasts(7200, $sessions);
     }
 
     public function testSessionsFollowTheEnvironment(): void
     {
         file_put_contents($this->project . '/.env', "SESSION_LIFETIME=60\nSESSION_COOKIE=true\n");
-        $sessions = Application::create($this->project)->container->get(Sessions::class);
+        $container = Application::create($this->project)->container;
+        $sessions = $container->get(Sessions::class);
         self::assertInstanceOf(Sessions::class, $sessions);
-        self::assertTrue($sessions->cookies);
+        self::assertTrue($container->make(RequireSession::class)->cookies);
         $this->assertSessionLasts(60, $sessions);
     }
 

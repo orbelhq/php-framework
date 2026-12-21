@@ -31,7 +31,7 @@ final class ThrottleWindowTest extends TestCase
 
     public function testTheResetIsTheTimeLeftInTheWindow(): void
     {
-        $throttle = new Throttle(new ArrayCounter(), requests: 1, seconds: 3600);
+        $throttle = new Throttle(new ArrayCounter())->allowing(1, 3600);
         $this->client($throttle)->get('/ping');
         [$before, $refused, $after] = $this->timed($throttle);
 
