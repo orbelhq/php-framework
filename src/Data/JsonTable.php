@@ -8,7 +8,6 @@ use Closure;
 use JsonException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Filesystem\OpenFile;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
@@ -108,7 +107,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function update(int $id, array $values): ?array
     {
-        return $this->changing(static fn(OpenFile $file): ?array => self::updated($file, $id, $values));
+        return $this->changing(fn(array $rows): ?array => $this->updated($rows, $id, $values));
     }
 
     /**
@@ -117,7 +116,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function delete(int $id): bool
     {
-        return $this->changing(static fn(OpenFile $file): bool => self::deleted($file, $id));
+        return $this->changing(fn(array $rows): bool => $this->deleted($rows, $id));
     }
 
     /**
@@ -131,15 +130,16 @@ final readonly class JsonTable implements Table
      */
     private function append(array $added): int
     {
-        return $this->changing(static fn(OpenFile $file): int => self::appended($file, $added));
+        return $this->changing(fn(array $rows): int => $this->appended($rows, $added));
     }
 
     /**
-     * Runs the change on the file, open under its lock, and closes it.
+     * Runs the change on the rows under the lock of the table, shared by every worker of the machine: two requests
+     * never read the same rows and write over each other.
      *
      * @template R
      *
-     * @param Closure(OpenFile): R $change
+     * @param Closure(array<int, array<array-key, mixed>|null>): R $change
      *
      * @return R
      *
@@ -147,62 +147,69 @@ final readonly class JsonTable implements Table
      */
     private function changing(Closure $change): mixed
     {
-        $file = $this->open();
+        Folders::create(dirname($this->file), Folders::PRIVATE_FOLDER);
+        $lock = Files::open($this->file . '.lock', Files::PRIVATE_FILE);
 
         try {
-            return $change($file);
+            $lock->lock(LOCK_EX);
+
+            return $change(JsonRows::rows(Files::read($this->file) ?? ''));
         } finally {
-            $file->close();
+            $lock->close();
         }
     }
 
     /**
+     * Replaces the file with the rows in one step: a full disk leaves the old file whole, and a reader sees the old
+     * rows or the new ones, never half of them.
+     *
+     * @param array<int, array<array-key, mixed>|null> $rows
+     */
+    private function store(array $rows): void
+    {
+        Files::replace($this->file, JsonRows::encode($rows), Files::PRIVATE_FILE);
+    }
+
+    /**
+     * @param array<int, array<array-key, mixed>|null> $rows
      * @param array<string, mixed> $values
      *
      * @return array<array-key, mixed>|null
-     *
-     * @throws JsonException when the file is corrupted
      */
-    private static function updated(OpenFile $file, int $id, array $values): ?array
+    private function updated(array $rows, int $id, array $values): ?array
     {
-        $rows = JsonRows::rows($file);
-
         if (!isset($rows[$id])) {
             return null;
         }
 
         unset($values['id']);
         $rows[$id] = [...$rows[$id], ...$values];
-        $file->rewrite(JsonRows::encode($rows));
+        $this->store($rows);
 
         return ['id' => $id, ...$rows[$id]];
     }
 
     /**
-     * @throws JsonException when the file is corrupted
+     * @param array<int, array<array-key, mixed>|null> $rows
      */
-    private static function deleted(OpenFile $file, int $id): bool
+    private function deleted(array $rows, int $id): bool
     {
-        $rows = JsonRows::rows($file);
-
         if (!isset($rows[$id])) {
             return false;
         }
 
         $rows[$id] = null;
-        $file->rewrite(JsonRows::encode($rows));
+        $this->store($rows);
 
         return true;
     }
 
     /**
+     * @param array<int, array<array-key, mixed>|null> $rows
      * @param list<array<string, mixed>> $added
-     *
-     * @throws JsonException when the file is corrupted
      */
-    private static function appended(OpenFile $file, array $added): int
+    private function appended(array $rows, array $added): int
     {
-        $rows = JsonRows::rows($file);
         $id = $rows === [] ? 0 : max(array_keys($rows));
 
         foreach ($added as $values) {
@@ -210,13 +217,14 @@ final readonly class JsonTable implements Table
             $rows[++$id] = $values;
         }
 
-        $file->rewrite(JsonRows::encode($rows));
+        $this->store($rows);
 
         return $id;
     }
 
     /**
-     * The stored rows of the file, by id, each with its `id`; a deleted row is left out.
+     * The stored rows of the file, by id, each with its `id`; a deleted row is left out. No lock is needed: the file
+     * is only ever replaced whole.
      *
      * @return array<int, array<array-key, mixed>>
      *
@@ -224,38 +232,6 @@ final readonly class JsonTable implements Table
      */
     private function read(): array
     {
-        $file = Files::openToRead($this->file);
-
-        return $file === null ? [] : self::stored($file);
+        return JsonRows::withIds(JsonRows::rows(Files::read($this->file) ?? ''));
     }
-
-    /**
-     * @return array<int, array<array-key, mixed>>
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    private static function stored(OpenFile $file): array
-    {
-        try {
-            $file->lock(LOCK_SH);
-
-            return JsonRows::withIds(JsonRows::rows($file));
-        } finally {
-            $file->close();
-        }
-    }
-
-    /**
-     * Opens the file to change it, under a lock shared by every worker of the machine: two requests never read the
-     * same rows and write over each other, and a reader never sees half a file. Closing the file releases the lock.
-     */
-    private function open(): OpenFile
-    {
-        Folders::create(dirname($this->file), Folders::PRIVATE_FOLDER);
-        $file = Files::open($this->file, Files::PRIVATE_FILE);
-        $file->lock(LOCK_EX);
-
-        return $file;
-    }
-
 }
