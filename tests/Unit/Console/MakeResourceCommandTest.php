@@ -10,6 +10,7 @@ use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -47,15 +48,15 @@ final class MakeResourceCommandTest extends TestCase
         );
         self::assertIsString($printed['routes'] ?? null);
         self::assertStringContainsString(
-            "\$router->post('/lamps', [LampController::class, 'store'])\n"
-            . "    ->summary('Create a lamp')\n"
-            . "    ->rules(['name' => 'required|string', 'price' => 'required|numeric']);",
+            "    \$router->post('/lamps', [LampController::class, 'store'])\n"
+            . "        ->summary('Create a lamp')\n"
+            . "        ->rules(['name' => 'required|string', 'price' => 'required|numeric']);",
             $printed['routes'],
         );
         self::assertStringContainsString(
-            "\$router->patch('/lamps/{id}', [LampController::class, 'update'])\n"
-            . "    ->summary('Change a lamp')\n"
-            . "    ->rules(['name' => 'string', 'price' => 'numeric']);",
+            "    \$router->patch('/lamps/{id}', [LampController::class, 'update'])\n"
+            . "        ->summary('Change a lamp')\n"
+            . "        ->rules(['name' => 'string', 'price' => 'numeric']);",
             $printed['routes'],
         );
 
@@ -71,7 +72,9 @@ final class MakeResourceCommandTest extends TestCase
         mkdir($this->project . '/routes');
         file_put_contents($this->project . '/routes/v1.php', <<<'PHP'
             <?php
-            $router->resource('lamps', ['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);
+            return static function (Orbel\Routing\Router $router): void {
+                $router->resource('lamps', ['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);
+            };
             PHP);
 
         $printed = $this->make(['Lamp', '--eject', '--json']);
@@ -95,7 +98,10 @@ final class MakeResourceCommandTest extends TestCase
     public function testAnEjectedResourceOfTwoWordsKeepsItsPathAndTable(): void
     {
         mkdir($this->project . '/routes');
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->resource('order_items', []);");
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            ProjectFile::routes("\$router->resource('order_items', []);"),
+        );
 
         $printed = $this->make(['OrderItem', '--eject', '--json']);
 
@@ -110,7 +116,7 @@ final class MakeResourceCommandTest extends TestCase
     public function testEjectTellsWhichLineToReplace(): void
     {
         mkdir($this->project . '/routes');
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->resource('notes', []);");
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes("\$router->resource('notes', []);"));
 
         self::assertStringContainsString(
             "\nReplace the \$router->resource() line of the routes file with:\n\n",
@@ -144,11 +150,12 @@ final class MakeResourceCommandTest extends TestCase
 
         self::assertStringStartsWith(
             'Created: src/Notes/Note.php, src/Notes/NoteRepository.php, src/Notes/NoteResource.php, '
-            . "src/Notes/NoteController.php\nAdd the routes to a routes file, such as routes/v1.php:\n\n",
+            . "src/Notes/NoteController.php\n"
+            . "Add the routes to the function of a routes file, such as routes/v1.php:\n\n",
             $printed,
         );
         self::assertStringContainsString(
-            "\$router->post('/notes', [NoteController::class, 'store'])\n    ->summary('Create a note');\n",
+            "    \$router->post('/notes', [NoteController::class, 'store'])\n        ->summary('Create a note');\n",
             $printed,
         );
     }

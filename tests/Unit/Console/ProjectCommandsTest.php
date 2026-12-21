@@ -13,14 +13,12 @@ use Orbel\Console\SystemRunner;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectCommandsTest extends TestCase
 {
-    private const string APP_CONFIG = "<?php\n\n"
-        . "return ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n";
-
     private string $project;
 
     private string $path = '';
@@ -45,10 +43,13 @@ final class ProjectCommandsTest extends TestCase
     {
         file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
         mkdir($this->project . '/config');
-        file_put_contents($this->project . '/config/app.php', self::APP_CONFIG);
+        file_put_contents(
+            $this->project . '/config/app.php',
+            ProjectFile::config("['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')]"),
+        );
         file_put_contents(
             $this->project . '/routes/v1.php',
-            "<?php \$router->get('/ping', static fn (): array => []);",
+            ProjectFile::routes("\$router->get('/ping', static fn (): array => []);"),
         );
 
         self::assertSame([

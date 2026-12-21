@@ -20,6 +20,7 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\CollectingLogger;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Orbel\Tests\Fixtures\TraceMiddleware;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -156,7 +157,10 @@ final class ApplicationServicesTest extends TestCase
     public function testRoutesCanBeLoadedFromAnotherFolder(): void
     {
         mkdir($this->project . '/extra');
-        file_put_contents($this->project . '/extra/v3.php', "<?php \$router->get('/ping', static fn(): array => []);");
+        file_put_contents(
+            $this->project . '/extra/v3.php',
+            ProjectFile::routes("\$router->get('/ping', static fn(): array => []);"),
+        );
         $app = Application::create($this->project);
         $app->loadRoutes($this->project . '/extra');
 
@@ -234,7 +238,10 @@ final class ApplicationServicesTest extends TestCase
 
     private function appWithPing(): Application
     {
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->get('/ping', static fn(): array => []);");
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            ProjectFile::routes("\$router->get('/ping', static fn(): array => []);"),
+        );
 
         return Application::create($this->project);
     }

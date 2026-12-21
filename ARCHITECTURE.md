@@ -25,8 +25,9 @@ public/index.php (project)
 
 `Application::create($basePath)` builds the application once per worker: it reads `.env` and
 `config/*.php`, registers them in the container, then loads every `routes/v{n}.php` file under the
-`/v{n}` prefix. Nothing is kept between two requests except these services, which are read-only once
-the worker serves traffic.
+`/v{n}` prefix. Each of these files returns a function, called with the `Env` or the `Router` (`PhpFile`).
+Nothing is kept between two requests except these services, which are read-only once the worker serves
+traffic.
 
 What a controller returns decides the response, in `RouteHandler`:
 
@@ -68,7 +69,7 @@ others together.
 | `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
 | `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
-| `Filesystem` | `Files`, `Folders`, `OpenFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, and the modes of `storage/` |
+| `Filesystem` | `Files`, `Folders`, `OpenFile`, `PhpFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, the modes of `storage/`, and the function a project file returns |
 | `Cache` | `Cache`, `Entry`, `Locks`, `Counter`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; a write, `increment()` and the delete of a dead entry take the lock of their key (`NN.lock` files); an expired entry leaves when read, or when `WorkerRunner` or `orbel cache:prune` prunes |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |

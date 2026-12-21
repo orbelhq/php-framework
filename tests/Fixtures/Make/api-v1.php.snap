@@ -5,22 +5,24 @@ declare(strict_types=1);
 use App\Products\ProductController;
 use Orbel\Routing\Router;
 
-$router->get('/ping', static fn(): array => []);
+return static function (Router $router): void {
+    $router->get('/ping', static fn(): array => []);
 
-$router->get('/products', [ProductController::class, 'index'])
-    ->summary('List the products')
-    ->rules(['name' => 'string', 'sort' => 'in:id,name,-id,-name']);
+    $router->get('/products', [ProductController::class, 'index'])
+        ->summary('List the products')
+        ->rules(['name' => 'string', 'sort' => 'in:id,name,-id,-name']);
 
-$router->get('/products/{id}', [ProductController::class, 'show'])
-    ->summary('Show a product');
+    $router->get('/products/{id}', [ProductController::class, 'show'])
+        ->summary('Show a product');
 
-$router->post('/products', [ProductController::class, 'store'])
-    ->summary('Create a product')
-    ->rules(['name' => 'required|string']);
+    $router->post('/products', [ProductController::class, 'store'])
+        ->summary('Create a product')
+        ->rules(['name' => 'required|string']);
 
-$router->patch('/products/{id}', [ProductController::class, 'update'])
-    ->summary('Change a product')
-    ->rules(['name' => 'string']);
+    $router->patch('/products/{id}', [ProductController::class, 'update'])
+        ->summary('Change a product')
+        ->rules(['name' => 'string']);
 
-$router->delete('/products/{id}', [ProductController::class, 'destroy'])
-    ->summary('Delete a product');
+    $router->delete('/products/{id}', [ProductController::class, 'destroy'])
+        ->summary('Delete a product');
+};

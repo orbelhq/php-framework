@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Console\Commands;
 
 use InvalidArgumentException;
+use Orbel\Config\Config;
+use Orbel\Config\Env;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
@@ -69,9 +71,9 @@ final readonly class VersionDeprecateCommand implements Command
      */
     private function deprecated(): array
     {
-        $file = $this->basePath . '/config/versions.php';
-        $config = is_file($file) ? require $file : [];
-        $list = is_array($config) && is_array($config['deprecated'] ?? null) ? $config['deprecated'] : [];
+        $env = Env::load($this->basePath . '/.env');
+        $list = Config::load($this->basePath . '/config', $env)->get('versions.deprecated');
+        $list = is_array($list) ? $list : [];
         $deprecated = [];
 
         foreach ($list as $version => $dates) {
@@ -120,10 +122,10 @@ final readonly class VersionDeprecateCommand implements Command
             array_keys($deprecated),
             $deprecated,
         );
-        $php = "<?php\n\ndeclare(strict_types=1);\n\n"
+        $php = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Config\\Env;\n\n"
             . "// Written by orbel version:deprecate. Each response of a deprecated version carries the Deprecation\n"
             . "// header (RFC 9745) and, with a sunset date, the Sunset header (RFC 8594).\n"
-            . "return [\n    'deprecated' => [\n"
+            . "return static fn(Env \$env): array => [\n    'deprecated' => [\n"
             . implode('', $lines) . "    ],\n];\n";
 
         Folders::create($this->basePath . '/config', Folders::PROJECT_FOLDER);

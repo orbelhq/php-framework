@@ -14,9 +14,11 @@ use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\SchemaRules;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class MakeApiCommandTest extends TestCase
 {
@@ -56,7 +58,8 @@ final class MakeApiCommandTest extends TestCase
         file_put_contents(
             $this->project . '/routes/v1.php',
             "<?php\n\ndeclare(strict_types=1);\n\nuse App\\Users\\UserController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "\$router->get('/users', [UserController::class, 'index']);\n",
+            . "return static function (Router \$router): void {\n"
+            . "    \$router->get('/users', [UserController::class, 'index']);\n};\n",
         );
         mkdir($this->project . '/src/Users', 0o777, true);
 
@@ -68,9 +71,16 @@ final class MakeApiCommandTest extends TestCase
         $uses = "use App\\Products\\ProductController;\nuse App\\Users\\UserController;\nuse Orbel\\Routing\\Router;\n";
 
         self::assertStringContainsString($uses, $routes);
+        self::assertStringContainsString(
+            "    \$router->get('/users', [UserController::class, 'index']);\n\n    \$router->get('/products', ",
+            $routes,
+        );
         self::assertStringContainsString("\$router->post('/products', [ProductController::class, 'store'])", $routes);
-        self::assertStringEndsWith("->summary('Delete a product');\n", $routes);
-        self::assertStringContainsString("    ->rules([\n        'name' => 'required|string|max:80',\n", $routes);
+        self::assertStringEndsWith("->summary('Delete a product');\n};\n", $routes);
+        self::assertStringContainsString(
+            "        ->rules([\n            'name' => 'required|string|max:80',\n",
+            $routes,
+        );
         self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
     }
 
@@ -85,7 +95,7 @@ final class MakeApiCommandTest extends TestCase
             $this->project . '/openapi.json',
             Json::encode(new OpenApi('Blog', '1.0.0')->document($router->routes)),
         );
-        file_put_contents($this->project . '/routes/v1.php', "<?php\n\ndeclare(strict_types=1);\n");
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes());
 
         $this->make(['--json']);
         $model = (string) file_get_contents($this->project . '/src/Posts/Post.php');
@@ -212,6 +222,24 @@ final class MakeApiCommandTest extends TestCase
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->make(['--json']);
+    }
+
+    public function testARoutesFileWithoutItsFunctionIsLeftAsItIs(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
+        $code = "<?php\n\nreturn static function (\$router): void {\n};\n\n"
+            . "\$router->get('/ping', static fn() => []);\n";
+        file_put_contents($this->project . '/routes/v1.php', $code);
+
+        try {
+            $this->make(['--json']);
+            self::fail('The routes file should be refused.');
+        } catch (RuntimeException $error) {
+            self::assertSame('routes/v1.php must end with the "};" of the function it returns.', $error->getMessage());
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
+        self::assertStringEqualsFile($this->project . '/routes/v1.php', $code);
     }
 
     /**

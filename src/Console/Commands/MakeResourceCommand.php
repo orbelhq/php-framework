@@ -74,7 +74,7 @@ final readonly class MakeResourceCommand implements Command
         $output->line('Created: ' . implode(', ', $files));
         $output->line($eject
             ? 'Replace the $router->resource() line of the routes file with:'
-            : 'Add the routes to a routes file, such as routes/v1.php:');
+            : 'Add the routes to the function of a routes file, such as routes/v1.php:');
         $output->line();
         $output->line($routes);
 
@@ -222,7 +222,7 @@ final readonly class MakeResourceCommand implements Command
         $one = Plural::words($name, ' ');
         $a = in_array($one[0], ['a', 'e', 'i', 'o'], true) ? 'an' : 'a';
         $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
-            "\$router->%s('%s', [%sController::class, '%s'])\n    ->summary('%s')",
+            "    \$router->%s('%s', [%sController::class, '%s'])\n        ->summary('%s')",
             $method,
             $uri,
             $name,
@@ -251,9 +251,9 @@ final readonly class MakeResourceCommand implements Command
         $item = static fn(string $field, string $rule): string
             => var_export($field, true) . ' => ' . var_export($rule, true);
         $items = array_map($item, array_keys($rules), $rules);
-        $line = "\n    ->rules([" . implode(', ', $items) . ']);';
-        $lines = "\n    ->rules([\n        " . implode(",\n        ", $items) . ",\n    ]);";
+        $line = '        ->rules([' . implode(', ', $items) . ']);';
+        $lines = "        ->rules([\n            " . implode(",\n            ", $items) . ",\n        ]);";
 
-        return strlen($line) <= 120 ? $line : $lines;
+        return "\n" . (strlen($line) <= 120 ? $line : $lines);
     }
 }
