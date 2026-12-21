@@ -93,16 +93,22 @@ final readonly class SqlTable implements Table
 
     public function delete(int $id): bool
     {
-        return $this->db->delete($this->name, $id);
+        return self::guard(fn(): bool => $this->db->delete($this->name, $id));
     }
 
     /**
      * A write refused by a constraint of the table (UNIQUE, foreign key, NOT NULL: SQLSTATE class 23) is a 409, such as
      * two requests that create the same email at the same time, after both passed the `unique` rule.
      *
-     * @param Closure(): int $write
+     * A delete that a foreign key refuses is one too.
+     *
+     * @template R
+     *
+     * @param Closure(): R $write
+     *
+     * @return R
      */
-    private static function guard(Closure $write): int
+    private static function guard(Closure $write): mixed
     {
         try {
             return $write();

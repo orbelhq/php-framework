@@ -5,7 +5,17 @@ Patch releases never need one.
 
 ## From 1.1 to 1.2
 
-Update `orbel/framework` to `^1.2`. Nothing breaks; check these changes:
+Update `orbel/framework` to `^1.2`. A model whose plural changed reads another table: rename the file of
+`storage/data/` or the SQL table (`ALTER TABLE categorys RENAME TO categories;`).
+
+| Model ends with | 1.1 table | 1.2 table |
+| --- | --- | --- |
+| a consonant and `y` (`Category`) | `categorys` | `categories` |
+| `s`, `x`, `z`, `ch`, `sh` (`Status`, `Box`, `Batch`, `Address`) | `statuss`, `boxs` | `statuses`, `boxes` |
+| two words or more (`OrderItem`, `APIKey`) | `orderitems`, `apikeys` | `order_items`, `api_keys` |
+
+The routes that `orbel make:resource` writes change the same way (`/categories`, `/order-items`). Then check
+these changes:
 
 - The session cookie is now `__Host-orbel_session`. A session started under 1.1 still works: its `orbel_session`
   cookie is read until 2.0. A client that reads or sets the cookie by name takes the new one.

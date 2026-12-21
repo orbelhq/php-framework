@@ -103,6 +103,17 @@ final class SqlTableTest extends TestCase
         $labels->update(2, ['name' => 'php']);
     }
 
+    public function testADeleteRefusedByAForeignKeyIsAConflict(): void
+    {
+        $this->db->execute('PRAGMA foreign_keys = ON');
+        $this->db->execute('CREATE TABLE posts (id INTEGER PRIMARY KEY, tag_id INTEGER REFERENCES tags (id))');
+        $this->table->insert(['name' => 'php']);
+        $this->db->insert('posts', ['tag_id' => 1]);
+
+        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->table->delete(1);
+    }
+
     public function testAnotherDatabaseErrorIsNotAConflict(): void
     {
         $this->expectException(PDOException::class);

@@ -10,6 +10,9 @@ namespace Orbel\Data;
  */
 final class Plural
 {
+    /** Where a new word starts in a model name: `OrderItem` is `Order Item`, `APIKey` is `API Key`. */
+    private const WORD = '/(?<=[a-z0-9])[A-Z]|(?<=[A-Z])[A-Z](?=[a-z])/';
+
     public static function of(string $word): string
     {
         return match (true) {
@@ -20,11 +23,11 @@ final class Plural
     }
 
     /**
-     * The table of a model: its plural in snake_case, `OrderItem` is `order_items`.
+     * The table of a model: its plural in snake_case, `OrderItem` is `order_items`, `APIKey` is `api_keys`.
      */
     public static function table(string $model): string
     {
-        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', self::of($model)));
+        return strtolower((string) preg_replace(self::WORD, '_$0', self::of($model)));
     }
 
     /**
@@ -32,7 +35,7 @@ final class Plural
      */
     public static function route(string $model): string
     {
-        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', self::of($model)));
+        return strtolower((string) preg_replace(self::WORD, '-$0', self::of($model)));
     }
 
     /**

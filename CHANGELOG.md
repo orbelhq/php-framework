@@ -88,8 +88,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `storage/data/categorys.json` (or its SQL table) to `categories`.
 - A model of two words is stored in a snake_case table and generated with a kebab-case route: `OrderItem` is the
   table `order_items` and the route `/order-items` of `orbel make:resource`, instead of `orderitems`, as in the Go
-  core. `orbel make:resource --eject` keeps the path of the `$router->resource()` it replaces. A project that
-  stored an `OrderItem` in 1.1 renames `storage/data/orderitems.json` (or its SQL table) to `order_items`.
+  core; `APIKey` is `api_keys`. `orbel make:resource --eject` keeps the path of the `$router->resource()` it
+  replaces. A project that stored an `OrderItem` in 1.1 renames `storage/data/orderitems.json` (or its SQL table)
+  to `order_items`.
 - `orbel migrate` works on PostgreSQL: recording a migration no longer asks `lastval()`, which failed on the
   `migrations` table and silently undid the whole migration. `Database::insert()` reads the new id with
   `RETURNING` on PostgreSQL, and returns `0` for a table without an `id` column.
@@ -99,7 +100,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `false` is written as `0` (and `true` as `1`): PostgreSQL refused the empty string PDO sent for a boolean column,
   so `orbel db:seed` and every write of a boolean failed there.
 - A write that a constraint of the SQL table refuses (`UNIQUE`, foreign key, `NOT NULL`) answers `409` instead of
-  `500` with the SQL error, such as two requests that create the same email at the same time.
+  `500` with the SQL error, such as two requests that create the same email at the same time, or the delete of a
+  row that a foreign key still points to.
 - A `PUT`, `PATCH` or `DELETE` with an `If-None-Match` that matches the current resource, such as `*` on a resource
   that exists, answers `412` (RFC 9110 §13.1.2) instead of changing it.
 - A response that sets a cookie, such as the one that starts a session, is `Cache-Control: no-store`.
