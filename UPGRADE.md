@@ -55,6 +55,10 @@ these changes:
   (`data:`, `php://`...), a NUL byte or `..`; `DB_HOST` takes a host name or an IP address, not a socket folder.
   The application stops at startup otherwise, as it does for a `;` or whitespace in `DB_DATABASE` (MySQL,
   PostgreSQL), `DB_SSL_MODE` or `DB_SSL_CA` (PostgreSQL).
+- `Cache::remember()` returns `mixed`: check the type of the value before using it, such as
+  `is_array($totals) ? $totals : []`.
+- A row of `Database` and of a `Table` is typed `array<array-key, mixed>`: a column named by a number, such as
+  `SELECT 1`, has an integer key. Name each column, `SELECT 1 AS one`, to read it by name.
 - A cache read raises `Orbel\Cache\CacheException` when an entry cannot be read, and a file operation of the core
   raises `Orbel\Filesystem\FilesystemException`: catch those in place of a warning. `Cache::prune()` answers
   whether it deleted every entry it had to.

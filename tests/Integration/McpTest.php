@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use ArrayObject;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
@@ -212,20 +211,19 @@ final class McpTest extends TestCase
 
     public function testAToolCallGoesThroughTheGlobalMiddlewareAgain(): void
     {
-        /** @var ArrayObject<int, string> $paths */
-        $paths = new ArrayObject();
+        $paths = new RecordPaths();
         $app = new Application(new Container(), new Router(), new VersionPolicy());
         $app->routes(static function (Router $router): void {
             $router->get('/admin', static fn(): array => ['secret' => true])->mcp();
         });
-        $app->middleware(new RecordPaths($paths));
+        $app->middleware($paths);
         $message = ['name' => 'get_admin', 'arguments' => []];
 
         $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => $message];
         new TestClient($app)->post('/mcp', $call);
 
         // A middleware that guards a path also guards the tool of the route on that path.
-        self::assertSame(['/mcp', '/admin'], $paths->getArrayCopy());
+        self::assertSame(['/mcp', '/admin'], $paths->paths);
     }
 
     public function testWithoutExposedRoutesThereIsNoEndpoint(): void

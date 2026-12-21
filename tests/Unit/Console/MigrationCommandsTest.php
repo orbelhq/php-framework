@@ -11,7 +11,7 @@ use Orbel\Console\Commands\MakeMigrationCommand;
 use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\Commands\MigrateStatusCommand;
 use Orbel\Console\Output;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -31,7 +31,7 @@ final class MigrationCommandsTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testMakeMigrationNumbersTheFilesInOrder(): void

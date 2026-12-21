@@ -152,7 +152,7 @@ abstract class Repository
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array<array-key, mixed> $row
      *
      * @return T
      */

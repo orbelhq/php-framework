@@ -10,7 +10,7 @@ use Orbel\Data\JsonTable;
 use Orbel\Data\ModelException;
 use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,7 +30,7 @@ final class StorageTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testTablesAreJsonFilesByDefault(): void

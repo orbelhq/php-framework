@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use ArrayObject;
 use Nyholm\Psr7\Response;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
@@ -26,16 +25,17 @@ final class HttpSemanticsTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        /** @var ArrayObject<string, string> $note */
-        $note = new ArrayObject(['text' => 'first']);
+        $note = new class {
+            public string $text = 'first';
+        };
         $app = new Application(new Container(), new Router(), new VersionPolicy());
         $app->routes(static function (Router $router) use ($note): void {
             $router->version(1, static function (Router $router) use ($note): void {
-                $router->get('/note', static fn(): array => ['text' => $note['text']]);
+                $router->get('/note', static fn(): array => ['text' => $note->text]);
                 $router->put('/note', static function (Input $input) use ($note): array {
-                    $note['text'] = $input->string('text');
+                    $note->text = $input->string('text');
 
-                    return ['text' => $note['text']];
+                    return ['text' => $note->text];
                 })->rules(['text' => 'required|string']);
                 $router->delete('/draft', static fn(): null => null);
                 $router->get('/secret', static fn(): array => ['text' => 'hidden'])->middleware(new Refuse(401));

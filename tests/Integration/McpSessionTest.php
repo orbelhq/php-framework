@@ -6,7 +6,7 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
@@ -47,7 +47,7 @@ final class McpSessionTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->directory);
+        Folders::remove($this->directory);
     }
 
     public function testAToolThatRequiresASessionIsOnlyListedWithOne(): void

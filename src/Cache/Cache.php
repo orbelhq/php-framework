@@ -8,6 +8,7 @@ use Closure;
 use DateInterval;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 use Orbel\Filesystem\OpenFile;
 use Override;
 use Psr\SimpleCache\CacheInterface;
@@ -79,12 +80,9 @@ final readonly class Cache implements CacheInterface, Counter
 
     /**
      * Returns the cached value, or computes it with `$compute`, stores it and returns it.
+     * A value read back from the cache is `mixed`, as the file holds any value: check its type before using it.
      *
-     * @template T
-     *
-     * @param Closure(): T $compute
-     *
-     * @return T
+     * @param Closure(): mixed $compute
      *
      * @throws CacheException when the entry exists and cannot be read or deleted
      */
@@ -93,7 +91,6 @@ final readonly class Cache implements CacheInterface, Counter
         $entry = $this->entry($key);
 
         if ($entry !== null) {
-            /** @var T */
             return $entry->value;
         }
 
@@ -197,7 +194,7 @@ final readonly class Cache implements CacheInterface, Counter
      */
     private function store(Entry $entry): void
     {
-        Files::directory($this->directory, Files::PRIVATE_FOLDER);
+        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
         Files::replace($this->file($entry->key), $entry->encode(), Files::PRIVATE_FILE);
 
         if (random_int(1, 100) === 1) {
@@ -282,7 +279,7 @@ final readonly class Cache implements CacheInterface, Counter
      */
     private function lock(string $key): OpenFile
     {
-        Files::directory($this->directory, Files::PRIVATE_FOLDER);
+        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
         $name = substr(hash('sha256', $key), 0, 2);
         $lock = Files::open(sprintf('%s/%s.lock', $this->directory, $name), Files::PRIVATE_FILE);
         $lock->lock(LOCK_EX);

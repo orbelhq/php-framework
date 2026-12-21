@@ -10,7 +10,7 @@ use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
 use Orbel\Cache\Entry;
 use Orbel\Container\Container;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
@@ -43,7 +43,7 @@ final class ApplicationServicesTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testTheApplicationSharesItsOwnPartsThroughTheContainer(): void

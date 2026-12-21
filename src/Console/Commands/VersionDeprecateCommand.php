@@ -9,6 +9,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Override;
 
 /**
@@ -118,7 +119,7 @@ final readonly class VersionDeprecateCommand implements Command
             . "return [\n    'deprecated' => [\n"
             . implode('', $lines) . "    ],\n];\n";
 
-        Files::directory($this->basePath . '/config', Files::PROJECT_FOLDER);
+        Folders::create($this->basePath . '/config', Folders::PROJECT_FOLDER);
         Files::write($this->basePath . '/config/versions.php', $php);
     }
 }

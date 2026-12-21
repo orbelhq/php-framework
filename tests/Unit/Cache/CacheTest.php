@@ -9,6 +9,7 @@ use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
 use Orbel\Cache\InvalidKeyException;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -31,7 +32,7 @@ final class CacheTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->directory);
+        Folders::remove($this->directory);
     }
 
     public function testStoresAndReadsValues(): void
@@ -219,7 +220,7 @@ final class CacheTest extends TestCase
     private function put(string $key, string $contents): string
     {
         $file = sprintf('%s/%s.cache', $this->directory, hash('sha256', $key));
-        Files::directory($this->directory, Files::PRIVATE_FOLDER);
+        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
         Files::write($file, $contents);
 
         return $file;

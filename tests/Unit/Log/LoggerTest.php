@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Log;
 
 use Orbel\Container\Container;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
@@ -31,7 +32,7 @@ final class LoggerTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->file);
+        Folders::remove($this->file);
     }
 
     #[Test]

@@ -6,6 +6,7 @@ namespace Orbel\Data;
 
 use JsonException;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Filesystem\OpenFile;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
@@ -23,7 +24,7 @@ final readonly class JsonTable implements Table
     public function __construct(private string $file) {}
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      *
      * @throws JsonException when the file is corrupted
      */
@@ -36,7 +37,7 @@ final readonly class JsonTable implements Table
     /**
      * @param list<int> $ids
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array<array-key, mixed>>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -51,7 +52,7 @@ final readonly class JsonTable implements Table
      *
      * @param array<string, mixed> $query
      *
-     * @return Paginated<array<string, mixed>>
+     * @return Paginated<array<array-key, mixed>>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -78,7 +79,7 @@ final readonly class JsonTable implements Table
      *
      * @param array<string, mixed> $values
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -105,7 +106,7 @@ final readonly class JsonTable implements Table
      *
      * @param array<string, mixed> $values
      *
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      *
      * @throws JsonException when the file is corrupted
      */
@@ -158,7 +159,7 @@ final readonly class JsonTable implements Table
     /**
      * The stored rows of the file, by id, each with its `id`; a deleted row is left out.
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array<array-key, mixed>>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -192,7 +193,7 @@ final readonly class JsonTable implements Table
      */
     private function open(): OpenFile
     {
-        Files::directory(dirname($this->file), Files::PRIVATE_FOLDER);
+        Folders::create(dirname($this->file), Folders::PRIVATE_FOLDER);
         $file = Files::open($this->file, Files::PRIVATE_FILE);
         $file->lock(LOCK_EX);
 
@@ -200,7 +201,7 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * @return array<int, array<string, mixed>|null>
+     * @return array<int, array<array-key, mixed>|null>
      *
      * @throws JsonException when the file is corrupted
      */
@@ -212,7 +213,7 @@ final readonly class JsonTable implements Table
 
         foreach (is_array($decoded) ? $decoded : [] as $id => $row) {
             if (is_array($row) || $row === null) {
-                $rows[(int) $id] = $row === null ? null : self::fields($row);
+                $rows[(int) $id] = $row;
             }
         }
 
@@ -220,7 +221,7 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array<array-key, mixed> $row
      * @param array<string, mixed> $query
      */
     private static function matches(array $row, array $query): bool
@@ -235,23 +236,7 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * @param array<array-key, mixed> $row
-     *
-     * @return array<string, mixed>
-     */
-    private static function fields(array $row): array
-    {
-        $fields = [];
-
-        foreach ($row as $key => $value) {
-            $fields[(string) $key] = $value;
-        }
-
-        return $fields;
-    }
-
-    /**
-     * @param array<int, array<string, mixed>|null> $rows
+     * @param array<int, array<array-key, mixed>|null> $rows
      */
     private static function encode(array $rows): string
     {
