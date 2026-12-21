@@ -52,6 +52,21 @@ new Application($container, $debug);
 `WorkerRunner` no longer takes a maximum of requests: set `MAX_REQUESTS` in `.env` or in the `env` of the FrankenPHP
 worker directive.
 
+### Cors, Throttle and sessions
+
+```php
+// 1.x
+new Cors(['https://app.example.com'], 3600, true);
+new Throttle($counter, requests: 120, seconds: 60);
+
+// 2.0
+new Cors(['https://app.example.com'], true)->withMaxAge(3600);
+new Throttle($counter)->allowing(120, 60);
+```
+
+`Sessions` no longer reads `SESSION_COOKIE`: `RequireSession` does, as `$requireSession->cookies`. With
+`Application::create()` nothing changes; a hand-built container binds `new RequireSession($sessions, true)`.
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:

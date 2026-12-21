@@ -24,6 +24,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** `Cors($origins, $credentials)` sets its preflight cache with `withMaxAge($seconds)`.
+  `Throttle($counter, $proxies)` sets its limit with `allowing($requests, $seconds)`, which refuses less than 1. The
+  `SESSION_COOKIE` flag moves from `Sessions` to `RequireSession($sessions, $cookies)`; the container wires both.
 - **Breaking:** `new Application($container, $debug)` creates its own `Router` and `VersionPolicy`, still read as
   `$app->router` and `$app->versions`; `Application::create()` is unchanged. `WorkerRunner` takes no `$maxRequests`:
   the limit comes from `MAX_REQUESTS` in the `Env` only.

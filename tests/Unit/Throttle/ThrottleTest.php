@@ -45,7 +45,7 @@ final class ThrottleTest extends TestCase
             }
         };
         $request = new ServerRequest('GET', '/ping', serverParams: ['REMOTE_ADDR' => '203.0.113.9']);
-        $throttle = new Throttle(new Cache($argv[2]), requests: 5, seconds: 3600);
+        $throttle = new Throttle(new Cache($argv[2]))->allowing(5, 3600);
         echo $throttle->process($request, $handler)->getStatusCode();
         PHP;
 
@@ -74,19 +74,19 @@ final class ThrottleTest extends TestCase
             sprintf('A throttle allows 1 request or more in 1 second or more, not %d in %d.', $requests, $seconds),
         ));
 
-        new Throttle($this->cache, $requests, $seconds);
+        new Throttle($this->cache)->allowing($requests, $seconds);
     }
 
     public function testOneRequestInOneSecondIsALimit(): void
     {
-        $client = $this->client(new Throttle($this->cache, requests: 1, seconds: 1));
+        $client = $this->client(new Throttle($this->cache)->allowing(1, 1));
 
         self::assertSame('1', $client->get('/ping')->header('RateLimit-Limit'));
     }
 
     public function testARequestWithinTheLimitTellsWhatIsLeft(): void
     {
-        $first = $this->client(new Throttle($this->cache, requests: 2, seconds: 3600))->get('/ping');
+        $first = $this->client(new Throttle($this->cache)->allowing(2, 3600))->get('/ping');
 
         self::assertSame(200, $first->status());
         self::assertSame('2', $first->header('RateLimit-Limit'));
@@ -95,7 +95,7 @@ final class ThrottleTest extends TestCase
 
     public function testRequestsBeyondTheLimitGet429(): void
     {
-        $client = $this->client(new Throttle($this->cache, requests: 2, seconds: 3600));
+        $client = $this->client(new Throttle($this->cache)->allowing(2, 3600));
         $client->get('/ping');
         $client->get('/ping');
         $third = $client->get('/ping');
@@ -108,7 +108,7 @@ final class ThrottleTest extends TestCase
 
     public function testTheAddressesOfOneIpv6NetworkShareACounter(): void
     {
-        $throttle = new Throttle($this->cache, requests: 1, seconds: 3600);
+        $throttle = new Throttle($this->cache)->allowing(1, 3600);
         $from = fn(string $address): int => $this->statusOf(
             $throttle,
             new ServerRequest('GET', '/ping', serverParams: ['REMOTE_ADDR' => $address]),
@@ -122,7 +122,7 @@ final class ThrottleTest extends TestCase
 
     public function testBehindATrustedProxyEachForwardedClientHasItsOwnCounter(): void
     {
-        $throttle = new Throttle($this->cache, 1, 3600, new TrustedProxies('10.0.0.0/8'));
+        $throttle = new Throttle($this->cache, new TrustedProxies('10.0.0.0/8'))->allowing(1, 3600);
         $from = fn(string $remote, string $forwarded): int => $this->statusOf(
             $throttle,
             new ServerRequest('GET', '/ping', ['X-Forwarded-For' => $forwarded], null, '1.1', [
@@ -137,11 +137,21 @@ final class ThrottleTest extends TestCase
         self::assertSame(429, $from('203.0.113.9', '198.51.100.4'));
     }
 
+    public function testAllowingLeavesTheOriginalThrottleAtItsLimit(): void
+    {
+        $throttle = new Throttle($this->cache);
+        $throttle->allowing(1, 3600);
+        $client = $this->client($throttle);
+        $client->get('/ping');
+
+        self::assertSame(200, $client->get('/ping')->status());
+    }
+
     public function testEachLimitHasItsOwnCounter(): void
     {
-        $this->client(new Throttle($this->cache, requests: 1))->get('/ping');
+        $this->client(new Throttle($this->cache)->allowing(1, 60))->get('/ping');
 
-        self::assertSame(200, $this->client(new Throttle($this->cache, requests: 5))->get('/ping')->status());
+        self::assertSame(200, $this->client(new Throttle($this->cache)->allowing(5, 60))->get('/ping')->status());
     }
 
     public function testACacheThatCannotStoreAnswers500(): void
@@ -176,7 +186,7 @@ final class ThrottleTest extends TestCase
 
     public function testAnIpv4AddressMappedInIpv6SharesTheCounterOfItsIpv4Form(): void
     {
-        $throttle = new Throttle($this->cache, requests: 1, seconds: 3600);
+        $throttle = new Throttle($this->cache)->allowing(1, 3600);
         $from = static fn(string $address): ServerRequest => new ServerRequest(
             'GET',
             '/ping',

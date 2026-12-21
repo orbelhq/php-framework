@@ -31,7 +31,7 @@ final class SessionCookieTest extends TestCase
     {
         $this->directory = sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4));
         $this->cache = new Cache($this->directory);
-        $this->sessions = new Sessions($this->cache, 3600, cookies: true);
+        $this->sessions = new Sessions($this->cache, 3600);
     }
 
     #[Override]
@@ -42,7 +42,7 @@ final class SessionCookieTest extends TestCase
 
     public function testTheLoginSetsTheCookieAndReturnsTheCsrfToken(): void
     {
-        $response = $this->client($this->sessions)->post('/sessions');
+        $response = $this->client()->post('/sessions');
         $cookie = $response->header('Set-Cookie');
 
         self::assertMatchesRegularExpression(
@@ -62,7 +62,7 @@ final class SessionCookieTest extends TestCase
     public function testTheCookieOpensTheSessionAndChangesNeedTheCsrfToken(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
-        $client = $this->client($this->sessions);
+        $client = $this->client();
         $cookie = ['Cookie' => 'theme=dark; __Host-orbel_session=' . $session->token];
 
         self::assertSame(['data' => ['user_id' => 7]], $client->get('/me', $cookie)->json());
@@ -73,7 +73,7 @@ final class SessionCookieTest extends TestCase
     public function testTheLogoutWithTheCsrfTokenEndsTheSessionAndClearsTheCookie(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
-        $client = $this->client($this->sessions);
+        $client = $this->client();
         $cookie = ['Cookie' => 'theme=dark; __Host-orbel_session=' . $session->token];
         $logout = $client->delete('/sessions', $cookie + ['X-CSRF-Token' => $session->csrf()]);
 
@@ -84,7 +84,7 @@ final class SessionCookieTest extends TestCase
 
     public function testAnEmptyCookieIsNoToken(): void
     {
-        $response = $this->client($this->sessions)->get('/me', ['Cookie' => Sessions::COOKIE . '=']);
+        $response = $this->client()->get('/me', ['Cookie' => Sessions::COOKIE . '=']);
 
         self::assertSame(401, $response->status());
         self::assertSame('A bearer token is required.', $response->json()['detail'] ?? null);
@@ -93,7 +93,7 @@ final class SessionCookieTest extends TestCase
     public function testTheCookieWithoutItsHostPrefixIsRefused(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
-        $response = $this->client($this->sessions)->get('/me', ['Cookie' => 'orbel_session=' . $session->token]);
+        $response = $this->client()->get('/me', ['Cookie' => 'orbel_session=' . $session->token]);
 
         self::assertSame(401, $response->status());
     }
@@ -101,7 +101,7 @@ final class SessionCookieTest extends TestCase
     public function testTheCookieIsIgnoredUnlessEnabled(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
-        $response = $this->client(new Sessions($this->cache))->get(
+        $response = $this->client(cookies: false)->get(
             '/me',
             ['Cookie' => Sessions::COOKIE . '=' . $session->token],
         );
@@ -113,7 +113,7 @@ final class SessionCookieTest extends TestCase
     public function testTheBearerTokenComesBeforeTheCookie(): void
     {
         $session = $this->sessions->start(['user_id' => 7]);
-        $response = $this->client($this->sessions)->get('/me', [
+        $response = $this->client()->get('/me', [
             'Authorization' => 'Bearer nope',
             'Cookie' => Sessions::COOKIE . '=' . $session->token,
         ]);
@@ -122,10 +122,11 @@ final class SessionCookieTest extends TestCase
         self::assertSame('The token is invalid or expired.', $response->json()['detail'] ?? null);
     }
 
-    private function client(Sessions $sessions): TestClient
+    private function client(bool $cookies = true): TestClient
     {
         $container = new Container();
-        $container->instance(Sessions::class, $sessions);
+        $container->instance(Sessions::class, $this->sessions);
+        $container->instance(RequireSession::class, new RequireSession($this->sessions, $cookies));
         $app = new Application($container);
         $app->routes(self::routes(...));
 

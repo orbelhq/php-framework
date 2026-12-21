@@ -13,6 +13,7 @@ use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
+use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -58,6 +59,9 @@ final class Services
         $container->set(Sessions::class, static fn(): Sessions => new Sessions(
             $container->make(CacheInterface::class),
             $lifetime,
+        ));
+        $container->set(RequireSession::class, static fn(): RequireSession => new RequireSession(
+            $container->make(Sessions::class),
             $cookies,
         ));
     }

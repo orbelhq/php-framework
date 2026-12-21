@@ -30,6 +30,18 @@ final class CorsTest extends TestCase
         self::assertSame('', $response->header('Access-Control-Allow-Credentials'));
     }
 
+    public function testAPreflightIsCachedForTheMaxAgeOfACopy(): void
+    {
+        $cors = new Cors(['https://app.example.com']);
+        $preflight = ['Origin' => 'https://app.example.com', 'Access-Control-Request-Method' => 'GET'];
+
+        $longer = $this->client($cors->withMaxAge(3600))->request('OPTIONS', '/v1/users', headers: $preflight);
+        $default = $this->client($cors)->request('OPTIONS', '/v1/users', headers: $preflight);
+
+        self::assertSame('3600', $longer->header('Access-Control-Max-Age'));
+        self::assertSame('600', $default->header('Access-Control-Max-Age'));
+    }
+
     public function testTheListedOriginsMaySendTheSessionCookieWhenAsked(): void
     {
         $client = $this->client(new Cors(['https://app.example.com'], credentials: true));

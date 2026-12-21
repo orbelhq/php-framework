@@ -15,24 +15,40 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Limits each client (by IP address) to `$requests` per window of `$seconds`, counted by the counter. Behind a load
- * balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address. Beyond the limit, answers
- * `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the counter fails, the request
- * answers `500` and the error is logged.
+ * Limits each client (by IP address) to 60 requests a minute, or what {@see allowing()} sets, counted by the
+ * counter. Behind a load balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address.
+ * Beyond the limit, answers `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the
+ * counter fails, the request answers `500` and the error is logged.
  */
-final readonly class Throttle implements MiddlewareInterface
+final class Throttle implements MiddlewareInterface
 {
+    private int $requests = 60;
+
+    private int $seconds = 60;
+
     public function __construct(
-        private Counter $counter,
-        private int $requests = 60,
-        private int $seconds = 60,
-        private TrustedProxies $proxies = new TrustedProxies(),
-    ) {
+        private readonly Counter $counter,
+        private readonly TrustedProxies $proxies = new TrustedProxies(),
+    ) {}
+
+    /**
+     * A copy that allows this many requests per client in this many seconds (60 in 60 by default).
+     *
+     * @throws InvalidArgumentException when it allows less than 1 request or in less than 1 second
+     */
+    public function allowing(int $requests, int $seconds): self
+    {
         if ($requests < 1 || $seconds < 1) {
             throw new InvalidArgumentException(
                 sprintf('A throttle allows 1 request or more in 1 second or more, not %d in %d.', $requests, $seconds),
             );
         }
+
+        $copy = clone $this;
+        $copy->requests = $requests;
+        $copy->seconds = $seconds;
+
+        return $copy;
     }
 
     #[Override]
