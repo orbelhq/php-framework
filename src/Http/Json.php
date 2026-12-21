@@ -24,7 +24,7 @@ final class Json
     public static function ok(mixed $body, int $status = 200): ResponseInterface
     {
         $document = $body instanceof Paginated
-            ? ['data' => self::normalize($body->records), 'meta' => $body->meta()]
+            ? ['data' => self::normalize($body->records), 'meta' => $body->pages->meta()]
             : ['data' => self::normalize($body)];
 
         return new Response($status, ['Content-Type' => 'application/json'], self::encode($document));

@@ -24,6 +24,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** `Paginated` holds its records and a `Pages` (the page asked for and the total):
+  `new Paginated($records, new Pages($page, $total))`, read `$paginated->pages->total` and
+  `$paginated->pages->meta()`. A `Route` is built from an `Endpoint` (method and path pattern, which carries the API
+  version); `$route->method`, `->pattern`, `->path` and `->version` still read the same. Cache files store a checked
+  `[key, value, expires]` list: a cache file written by 1.x reads as damaged, so it is dropped once, without error.
 - **Breaking:** parameters and properties named after vague words are renamed. Named arguments and property
   reads change: `Json::ok($body)` and `Json::created($body)`, `Output::json($value)` and
   `Output::result($arguments, $value, $text)`, `Validator::validate($input, ...)`, `Sessions::start($values)`,

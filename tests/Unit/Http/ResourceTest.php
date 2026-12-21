@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Http;
 use LogicException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
+use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
 use PHPUnit\Framework\TestCase;
 
@@ -32,7 +33,7 @@ final class ResourceTest extends TestCase
     {
         $lamps = [new Lamp(1, 'Arc'), new Lamp(2, 'Desk')];
         $list = LampResource::collection($lamps);
-        $page = LampResource::collection(new Paginated($lamps, 42, new Page(1, 2)));
+        $page = LampResource::collection(new Paginated($lamps, new Pages(new Page(1, 2), 42)));
 
         self::assertEquals(LampResource::make($lamps[1]), $list[1]);
         self::assertSame(

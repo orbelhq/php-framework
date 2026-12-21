@@ -67,7 +67,7 @@ final class JsonTableTest extends TestCase
         self::assertFalse($table->delete(2));
         self::assertNull($table->find(2));
         self::assertSame([], $table->findMany([2]));
-        self::assertSame(1, $table->paginate(new Page(1, 20))->total);
+        self::assertSame(1, $table->paginate(new Page(1, 20))->pages->total);
         // A deleted id is never given again, as with an auto-increment key in SQL.
         self::assertSame(['id' => 3, 'name' => 'Grace'], $table->insert(['name' => 'Grace']));
     }
@@ -134,7 +134,7 @@ final class JsonTableTest extends TestCase
             self::assertSame(0, proc_close($worker));
         }
 
-        self::assertSame(100, new JsonTable($this->file)->paginate(new Page())->total);
+        self::assertSame(100, new JsonTable($this->file)->paginate(new Page())->pages->total);
         self::assertSame(['id' => 101, 'name' => 'last'], new JsonTable($this->file)->insert(['name' => 'last']));
     }
 

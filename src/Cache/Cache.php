@@ -38,7 +38,7 @@ final readonly class Cache implements CacheInterface, Counter
     {
         $entry = $this->entry($key);
 
-        return $entry === null ? $default : $entry->value;
+        return $entry === null ? $default : $entry->stored->value;
     }
 
     #[Override]
@@ -84,7 +84,7 @@ final readonly class Cache implements CacheInterface, Counter
         $entry = $this->entry($key);
 
         if ($entry !== null) {
-            return $entry->value;
+            return $entry->stored->value;
         }
 
         $value = $compute();

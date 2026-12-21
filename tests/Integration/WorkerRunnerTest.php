@@ -6,6 +6,7 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
+use Orbel\Cache\Expiring;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Filesystem\Files;
@@ -214,7 +215,7 @@ final class WorkerRunnerTest extends TestCase
     {
         $file = sprintf('%s/cache/%s.cache', $this->directory, hash('sha256', 'old'));
         Folders::create(dirname($file), Folders::PRIVATE_FOLDER);
-        Files::write($file, new Entry('old', 'value', time() - 1)->encode());
+        Files::write($file, new Entry('old', new Expiring('value', time() - 1))->encode());
 
         return $file;
     }

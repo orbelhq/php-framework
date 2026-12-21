@@ -41,7 +41,7 @@ final class JsonTableFileTest extends TestCase
             [['id' => 2, 'name' => 'Mei'], ['id' => 4, 'name' => 'Linus'], ['id' => 3, 'name' => 'Ada']],
             $page->records,
         );
-        self::assertSame(3, $page->total);
+        self::assertSame(3, $page->pages->total);
     }
 
     public function testTheFileIsReadableJsonWithATombstoneForADeletedRow(): void

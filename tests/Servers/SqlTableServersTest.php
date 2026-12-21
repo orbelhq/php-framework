@@ -60,8 +60,8 @@ final class SqlTableServersTest extends TestCase
 
         self::assertSame(['e', 'd'], array_column($first->records, 'name'));
         self::assertSame(['a'], array_column($last->records, 'name'));
-        self::assertSame(5, $first->total);
-        self::assertSame(['page' => 3, 'per_page' => 2, 'total' => 5, 'last_page' => 3], $last->meta());
+        self::assertSame(5, $first->pages->total);
+        self::assertSame(['page' => 3, 'per_page' => 2, 'total' => 5, 'last_page' => 3], $last->pages->meta());
     }
 
     public function testRowsOfTheSameValueKeepTheOrderOfTheirId(): void

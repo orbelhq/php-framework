@@ -274,8 +274,8 @@ final class ApplicationServicesTest extends TestCase
         $after = time();
         $entry = $this->onlyCacheEntry();
 
-        self::assertGreaterThanOrEqual($before + $seconds, $entry->expires);
-        self::assertLessThanOrEqual($after + $seconds, $entry->expires);
+        self::assertGreaterThanOrEqual($before + $seconds, $entry->stored->expires);
+        self::assertLessThanOrEqual($after + $seconds, $entry->stored->expires);
     }
 
     private function onlyCacheEntry(): Entry

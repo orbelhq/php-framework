@@ -20,6 +20,22 @@ Positional calls keep working; named arguments and property reads change:
 | `$session->data` | `$session->values` |
 | `$paginated->items` | `$paginated->records` |
 
+### Paginated
+
+`Paginated` takes its records and a `Pages`; `total`, `page` and `meta()` moved to `Pages`:
+
+```php
+// 1.x
+return new Paginated($users, $total, $page);
+$paginated->total;
+
+// 2.0
+return new Paginated($users, new Pages($page, $total));
+$paginated->pages->total;
+```
+
+A cache file written by 1.x is read as damaged and dropped once: no change on your side.
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:

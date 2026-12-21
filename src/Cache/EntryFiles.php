@@ -34,7 +34,7 @@ final readonly class EntryFiles
         $file = $this->file($key);
 
         return $this->locks->hold($file, function () use ($file, $key, $seconds): int {
-            $count = $this->decode($file, Files::read($file) ?? '')?->value;
+            $count = $this->decode($file, Files::read($file) ?? '')?->stored->value;
             $count = (is_int($count) ? $count : 0) + 1;
             $this->write($file, Entry::lasting($key, $count, $seconds));
 
