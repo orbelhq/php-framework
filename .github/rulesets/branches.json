@@ -61,11 +61,15 @@
             "integration_id": 15368
           },
           {
-            "context": "Single commit",
+            "context": "Database servers",
             "integration_id": 15368
           },
           {
             "context": "Coverage",
+            "integration_id": 15368
+          },
+          {
+            "context": "Mutation",
             "integration_id": 15368
           },
           {
@@ -77,7 +81,11 @@
             "integration_id": 15368
           },
           {
-            "context": "Mutation",
+            "context": "Legacy",
+            "integration_id": 15368
+          },
+          {
+            "context": "Single commit",
             "integration_id": 15368
           }
         ]
