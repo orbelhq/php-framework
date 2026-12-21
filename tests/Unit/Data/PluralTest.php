@@ -45,7 +45,11 @@ final class PluralTest extends TestCase
         self::assertSame('order_items', Plural::table('OrderItem'));
         self::assertSame('order-items', Plural::route('OrderItem'));
         self::assertSame('categories', Plural::table('Category'));
+        self::assertSame('api_keys', Plural::table('APIKey'));
+        self::assertSame('html-pages', Plural::route('HTMLPage'));
+        self::assertSame('user2_tokens', Plural::table('User2Token'));
     }
+
 
     public function testAWordWithoutAnSIsAlreadySingular(): void
     {
