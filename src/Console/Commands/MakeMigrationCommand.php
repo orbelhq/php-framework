@@ -11,6 +11,8 @@ use Orbel\Console\Output;
 
 /**
  * `orbel make:migration create_orders`: the next numbered SQL file of `database/migrations/`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class MakeMigrationCommand implements Command
 {

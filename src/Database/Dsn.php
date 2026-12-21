@@ -12,6 +12,8 @@ use PDO;
  * `DB_PORT` and `DB_DATABASE`. TLS to a database server on another machine is off by default and turned on with
  * `DB_SSL_MODE` (PostgreSQL: `require`, `verify-ca`, `verify-full`...) and `DB_SSL_CA`, the certificate authority
  * that signed the server certificate (PostgreSQL and MySQL; MySQL then checks the server certificate).
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class Dsn
 {

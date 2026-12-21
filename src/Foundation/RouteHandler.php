@@ -18,6 +18,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * The last handler of the pipeline: reads the input, calls the controller and builds the JSON response: `201` for
  * what a `POST` returns, `200` for any other method, `204` when the controller returns nothing.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class RouteHandler implements RequestHandlerInterface
 {

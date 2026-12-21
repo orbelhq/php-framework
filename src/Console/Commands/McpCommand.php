@@ -16,6 +16,8 @@ use Throwable;
 /**
  * The development MCP server: AI agents that write the project call its tools over stdio (JSON-RPC 2.0,
  * one message per line). Each tool runs an `orbel` command with `--json` and returns what it prints.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class McpCommand implements Command, Tools
 {

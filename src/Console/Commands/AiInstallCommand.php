@@ -14,6 +14,8 @@ use SplFileInfo;
 
 /**
  * Copies the project's skills (`.ai/skills`) to the folders that AI coding agents read.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class AiInstallCommand implements Command
 {

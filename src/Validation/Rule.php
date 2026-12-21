@@ -11,6 +11,8 @@ use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * One parsed rule such as `max:80`. Each check returns an error message, or null when the value passes.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class Rule
 {

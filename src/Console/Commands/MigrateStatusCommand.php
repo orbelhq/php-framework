@@ -11,6 +11,9 @@ use Orbel\Console\Output;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 
+/**
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
 final readonly class MigrateStatusCommand implements Command
 {
     public function __construct(private string $basePath) {}

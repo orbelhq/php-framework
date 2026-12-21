@@ -7,6 +7,8 @@ namespace Orbel\Data;
 /**
  * The English plural that names a table, a folder and a route after a model, and back: `User` is `users`,
  * `Category` is `categories`, `Address` is `addresses`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class Plural
 {

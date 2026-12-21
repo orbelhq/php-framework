@@ -6,6 +6,8 @@ namespace Orbel\Mcp;
 
 /**
  * The tools that an MCP server offers.
+ *
+ * Orbel implements it: do not implement it in a project, as a minor release may add a method to it.
  */
 interface Tools
 {

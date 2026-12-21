@@ -19,6 +19,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`. The `GET`
  * runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is the answer, so that
  * `If-Match` never shows what the `GET` route keeps from the client.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class IfMatch implements MiddlewareInterface
 {

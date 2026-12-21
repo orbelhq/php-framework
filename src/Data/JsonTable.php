@@ -10,7 +10,8 @@ use Orbel\Http\Paginated;
 use RuntimeException;
 
 /**
- * A table stored in a JSON file, keyed by an integer id: enough to prototype without a database.
+ * A table stored in a JSON file, keyed by an integer id: enough to start without a database; production stores
+ * rows in SQL.
  *
  * Every row comes back with its `id`. {@see Repository} turns rows into models. A deleted row stays in the file as
  * `null`, so that its id is never given to a new row, as with an auto-increment key in SQL.

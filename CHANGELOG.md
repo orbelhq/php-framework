@@ -71,16 +71,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- Plumbing classes, such as the route dispatcher, the OpenAPI builder and the console commands, are marked
+  `@internal`: they are not part of the public API (see RELEASES.md). `Orbel\Data\Table` and `Orbel\Mcp\Tools`
+  are marked "do not implement".
 - The session cookie is `__Host-orbel_session`: the browser sends it only to the host that set it, over HTTPS.
   The cookie `orbel_session` of 1.1 is no longer read.
 - `Throttle` counts with `Orbel\Cache\Counter`, an interface that `Orbel\Cache\Cache` implements, instead of
   guessing whether its PSR-16 cache can count: a count is always exact across workers.
 - `Sessions` are stored in the `CacheInterface` of the container, so a cache bound by the project serves them too.
-
 - With `APP_DEBUG`, `WorkerRunner` logs each request: the HTTP server does it, rather than `Application::create()`
   reading the SAPI. `Application::debug()` tells whether the application runs in debug.
-- CI: a new `Mutation` job runs Infection on the lines of `src/` that a pull request changes and requires 85 % of
-  killed mutants; a weekly workflow mutates the whole of `src/`.
 
 ### Fixed
 

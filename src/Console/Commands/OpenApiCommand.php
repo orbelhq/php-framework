@@ -11,6 +11,9 @@ use Orbel\Foundation\ApiDocs;
 use Orbel\Foundation\AppLoader;
 use RuntimeException;
 
+/**
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
 final readonly class OpenApiCommand implements Command
 {
     public function __construct(private AppLoader $loader) {}

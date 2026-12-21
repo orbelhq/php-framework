@@ -15,6 +15,8 @@ use Psr\Http\Message\ResponseInterface;
 /**
  * The five actions behind `$router->resource()`. Each one is a route handler that works on the
  * resource's table; rows come back as they are stored, with their `id`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ResourceActions
 {

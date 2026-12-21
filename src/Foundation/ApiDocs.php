@@ -15,6 +15,8 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * The OpenAPI document of the routes on `GET /openapi.json`, and a page to read and try them on `GET /docs`.
  * Both are served in development only (`APP_DEBUG=true`).
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ApiDocs
 {

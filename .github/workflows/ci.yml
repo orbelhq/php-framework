@@ -189,7 +189,7 @@ jobs:
             "https://github.com/infection/infection/releases/download/$INFECTION_VERSION/infection.phar"
           echo "$INFECTION_SHA256  $RUNNER_TEMP/infection.phar" | sha256sum --check
           php "$RUNNER_TEMP/infection.phar" --threads=max --no-progress --git-diff-lines \
-            --git-diff-base="origin/$BASE_REF" --min-msi=85 --logger-github
+            --git-diff-base="origin/$BASE_REF" --min-msi=85 --ignore-msi-with-no-mutations --logger-github
 
   duplication:
     name: Duplication

@@ -13,6 +13,8 @@ use Orbel\Foundation\AppLoader;
 
 /**
  * `orbel db:seed`: runs the files of `database/seeds`, in name order, to fill the tables with fake rows.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class DbSeedCommand implements Command
 {

@@ -17,7 +17,8 @@ You get an answer within 72 hours. A fix is released, then the advisory is publi
 
 ## Security model
 
-Orbel is built to prototype and design APIs; these defaults keep a prototype safe when it is put online:
+Orbel builds APIs from the first prototype to large production projects. These defaults hold in every project,
+with nothing to turn on:
 
 - SQL is always prepared, and table and column names are checked against `[A-Za-z_][A-Za-z0-9_]*`.
 - Only the fields declared in the rules of a route reach the controller, and `id` is never written from the

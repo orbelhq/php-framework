@@ -1,16 +1,23 @@
 # Release and support policy
 
 Orbel follows [Semantic Versioning 2.0](https://semver.org). The core (`orbel/framework`) and the
-skeleton (`orbel/php`) share the same major and minor numbers: `orbel/php` 0.1 requires
-`orbel/framework` ^0.1.
+skeleton (`orbel/php`) share the same major and minor numbers: `orbel/php` 1.2 requires
+`orbel/framework` ^1.2.
 
 ## Version numbers
 
-| Change | Before 1.0 | From 1.0 |
-| --- | --- | --- |
-| Patch (`0.1.1`, `1.2.3`) | Bug and security fixes only, never a breaking change | Same |
-| Minor (`0.2.0`, `1.3.0`) | New features; may break, every break is listed in `UPGRADE.md` | New features, no breaking change |
-| Major (`2.0.0`) | — | Breaking changes, once a year in the first quarter |
+| Change | What it holds |
+| --- | --- |
+| Patch (`1.2.3`) | Bug and security fixes only, never a breaking change |
+| Minor (`1.3.0`) | New features, no breaking change of the public API |
+| Major (`2.0.0`) | Breaking changes, once a year in the first quarter |
+
+## Public API
+
+The public API is every class, interface, method and option that is not marked `@internal`, and the behaviour
+they document. A class marked `@internal`, such as the router's dispatcher or a console command, is the plumbing
+that Orbel runs for you: it may change in any minor release. An interface that Orbel implements and marks "do not
+implement", such as `Orbel\Data\Table`, may gain a method in a minor release.
 
 Every release is a Git tag `vX.Y.Z` with its GitHub release. Packagist publishes it automatically.
 
@@ -31,9 +38,8 @@ fix is carried to the newer branches and `main` without a merge commit, so the h
 - While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/1.x:main`.
 - Once it has, each fix is brought over with `git cherry-pick` in a one-commit pull request.
 
-The core, the skeleton and Capsule (`orbel/capsule`) move together: they share the same branches, and their versions share the
-same major number (and the same minor number during 0.x). `orbel/php` 0.1 requires `orbel/framework` ^0.1.
-Each repository tags its own patch releases.
+The core, the skeleton and Capsule (`orbel/capsule`) move together: they share the same branches and the same
+major and minor numbers. Each repository tags its own patch releases.
 
 ## Support
 
@@ -43,14 +49,14 @@ Each repository tags its own patch releases.
 | 1.x (released 2026-12-20) | Until 2028-06-20 | Until 2028-12-20 |
 | Each next major | 18 months | 2 years |
 
-The supported PHP versions of a release are those tested in its CI matrix (8.2 to 8.5 for 0.1).
+The supported PHP versions of a release are those tested in its CI matrix (8.2 to 8.5 for 1.x).
 
 ## Deprecations
 
 1. A public class, method, option or behaviour is deprecated in a minor release, never removed in it.
 2. The deprecated code keeps working and triggers `E_USER_DEPRECATED` with the replacement to use.
 3. The deprecation is listed in `CHANGELOG.md` and in the `UPGRADE.md` of the next major.
-4. It is removed in the next major (in the next minor while Orbel is in 0.x).
+4. It is removed in the next major.
 
 ## Changelog and upgrade notes
 
@@ -77,6 +83,6 @@ Repository admins can bypass both rulesets in an emergency.
 2. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date.
 3. Publish a GitHub release with a new tag `vX.Y.Z` on the default branch. The "Release notes"
    workflow copies the version's section of `CHANGELOG.md` into the release.
-4. For a new major, create its branch (`1.x`) from `main`, make it the default branch, and bump the
+4. For a new major, create its branch (`2.x`) from `main`, make it the default branch, and bump the
    `dev-main` branch alias in `composer.json` to the next major.
 5. Release the skeleton with the same version once its constraint points to the new core.

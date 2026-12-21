@@ -23,6 +23,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * A message must be sent as `application/json` and from no other origin than the API itself: a page of another
  * site, or of a DNS name rebound to a local API, never calls a tool. A tool call runs the global middleware again,
  * then the route. A route that requires a session is only a tool for a request that has one.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class McpEndpoint implements RequestHandlerInterface
 {

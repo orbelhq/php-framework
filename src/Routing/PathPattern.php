@@ -9,6 +9,8 @@ use InvalidArgumentException;
 /**
  * A compiled route path such as `/users/{id}`. A parameter named `id` or ending in `_id` is an integer;
  * any other is a string unless it names its type: `{slug:slug}`, `{key:uuid}`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class PathPattern
 {

@@ -18,6 +18,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * The routes exposed as MCP tools. A call becomes a request to the route, with the headers of the MCP
  * request (such as `Authorization`), so it runs the route middleware and validation like any other.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class RouteTools implements Tools
 {

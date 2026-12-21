@@ -8,6 +8,8 @@ use stdClass;
 
 /**
  * Builds the OpenAPI 3.1 document of the routes: paths, parameters, bodies from the rules, errors.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class OpenApi
 {

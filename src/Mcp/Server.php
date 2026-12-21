@@ -6,6 +6,8 @@ namespace Orbel\Mcp;
 
 /**
  * Answers the JSON-RPC 2.0 messages of the Model Context Protocol, whatever the transport.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class Server
 {
