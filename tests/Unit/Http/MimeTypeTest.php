@@ -20,6 +20,7 @@ final class MimeTypeTest extends TestCase
         $stream = $this->createMock(StreamInterface::class);
         $stream->method('isSeekable')->willReturn(true);
         $stream->expects(self::exactly(2))->method('rewind');
+        $stream->method('eof')->willReturn(false, true);
         $stream->expects(self::once())->method('read')->with(8192)->willReturn($png);
         $stream->expects(self::never())->method('getContents');
         $stream->expects(self::never())->method('__toString');

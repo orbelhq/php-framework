@@ -121,7 +121,7 @@ final class HttpSemantics
 
     private static function gzip(ResponseInterface $response): ResponseInterface
     {
-        $body = gzencode((string) $response->getBody(), 6);
+        $body = gzencode((string) $response->getBody());
 
         if ($body === false) {
             return $response;

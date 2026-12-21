@@ -13,6 +13,7 @@ use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * The edges of each rule: the limit itself, the unit of a size, the start of a format.
@@ -28,6 +29,15 @@ final class RuleLimitsTest extends TestCase
         ];
 
         self::assertSame($data, new Validator(UnreadTables::get())->validate($data, $rules)->all());
+    }
+
+    public function testAFileOfUnknownSizeWeighsNothing(): void
+    {
+        $file = $this->createMock(UploadedFileInterface::class);
+        $file->method('getSize')->willReturn(null);
+
+        self::assertNull(Rule::parse('max:0')[0]->check($file));
+        self::assertNotNull(Rule::parse('min:1')[0]->check($file));
     }
 
     public function testAFloatIsMeasuredByItsValue(): void

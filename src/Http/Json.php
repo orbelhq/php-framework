@@ -64,22 +64,23 @@ final class Json
      */
     public static function body(ServerRequestInterface $request): string
     {
-        $stream = $request->getBody();
-        $body = '';
-
-        if ($stream->isSeekable()) {
-            $stream->rewind();
-        }
-
-        while (!$stream->eof() && strlen($body) <= self::MAX_BODY) {
-            $body .= $stream->read(8192);
-        }
+        $body = Blocks::head($request->getBody(), self::MAX_BODY + 1);
 
         if (strlen($body) > self::MAX_BODY) {
             throw new HttpException(413, 'The request body is larger than 1 MB.');
         }
 
         return $body;
+    }
+
+    /**
+     * Decodes any JSON value, with objects as arrays.
+     *
+     * @throws JsonException when the text is not JSON
+     */
+    public static function parse(string $json): mixed
+    {
+        return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -91,7 +92,7 @@ final class Json
      */
     public static function decode(string $json): array
     {
-        $value = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $value = self::parse($json);
 
         return is_array($value) ? $value : throw new JsonException('The JSON is not an object or an array.');
     }
@@ -106,7 +107,7 @@ final class Json
     public static function decodeBody(string $body): array
     {
         try {
-            $value = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            $value = self::parse($body);
         } catch (JsonException) {
             throw new HttpException(400, 'The request body is not valid JSON.');
         }

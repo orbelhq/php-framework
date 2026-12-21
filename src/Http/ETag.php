@@ -17,6 +17,9 @@ final class ETag
 {
     private const string GZIP = '-gzip';
 
+    /** The bytes of the SHA-256 of the body that a tag keeps: 128 bits, a collision is out of reach. */
+    private const int DIGEST_BYTES = 16;
+
     /**
      * The `ETag` the response already has, or a strong tag of its body: the first 128 bits of its SHA-256, in
      * base64url, so that it changes with every change of the JSON.
@@ -29,7 +32,7 @@ final class ETag
             return $tag;
         }
 
-        $digest = substr(hash('sha256', (string) $response->getBody(), true), 0, 16);
+        $digest = substr(hash('sha256', (string) $response->getBody(), true), 0, self::DIGEST_BYTES);
 
         return '"' . rtrim(strtr(base64_encode($digest), '+/', '-_'), '=') . '"';
     }
