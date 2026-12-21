@@ -7,7 +7,6 @@ namespace Orbel\Tests\Integration;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\JsonPath;
@@ -23,7 +22,7 @@ final class McpTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
+        $app = new Application(new Container(), debug: false);
         $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
         $this->client = new TestClient($app);
     }
@@ -182,7 +181,7 @@ final class McpTest extends TestCase
      */
     private static function callByName(array $arguments): mixed
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes(self::nameRoutes(...));
         $params = ['name' => 'get_v1_items_name', 'arguments' => $arguments];
         $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => $params];

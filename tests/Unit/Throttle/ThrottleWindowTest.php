@@ -7,7 +7,6 @@ namespace Orbel\Tests\Unit\Throttle;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\ArrayCounter;
@@ -60,7 +59,7 @@ final class ThrottleWindowTest extends TestCase
     {
         $container = new Container();
         $container->instance(LoggerInterface::class, new NullLogger());
-        $app = new Application($container, new Router(), new VersionPolicy());
+        $app = new Application($container);
         $app->routes(static function (Router $router): void {
             $router->get('/ping', static fn(): array => ['pong' => true]);
         });

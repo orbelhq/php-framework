@@ -17,8 +17,6 @@ parameters:
         # Legacy job).
         legacy:
             - 'Orbel\Cors\Cors::__construct'
-            - 'Orbel\Foundation\Application::__construct'
-            - 'Orbel\Foundation\WorkerRunner::__construct'
             - 'Orbel\Http\HttpException::__construct'
             - 'Orbel\Session\Sessions::__construct'
             - 'Orbel\Tests\Unit\Data\Post::__construct'

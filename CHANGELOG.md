@@ -24,6 +24,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** `new Application($container, $debug)` creates its own `Router` and `VersionPolicy`, still read as
+  `$app->router` and `$app->versions`; `Application::create()` is unchanged. `WorkerRunner` takes no `$maxRequests`:
+  the limit comes from `MAX_REQUESTS` in the `Env` only.
 - **Breaking:** `Paginated` holds its records and a `Pages` (the page asked for and the total):
   `new Paginated($records, new Pages($page, $total))`, read `$paginated->pages->total` and
   `$paginated->pages->meta()`. A `Route` is built from an `Endpoint` (method and path pattern, which carries the API

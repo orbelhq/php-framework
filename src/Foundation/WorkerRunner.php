@@ -17,8 +17,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A worker restarts
- * after `MAX_REQUESTS` requests (0, the default, for never): the `$maxRequests` argument, else `MAX_REQUESTS` of
- * the `Env`, from `.env` or the process environment, where the `env` of the FrankenPHP worker directive puts it.
+ * after `MAX_REQUESTS` requests (0, the default, for never), read from the `Env`: `.env` or the process environment,
+ * where the `env` of the FrankenPHP worker directive puts it.
  * In debug, each request is logged.
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
@@ -32,11 +32,7 @@ final readonly class WorkerRunner
 
     private const string PRUNE_KEY = 'orbel.cache.pruned';
 
-    public function __construct(
-        private Application $app,
-        private ResponseEmitter $emitter = new ResponseEmitter(),
-        private ?int $maxRequests = null,
-    ) {}
+    public function __construct(private Application $app, private ResponseEmitter $emitter = new ResponseEmitter()) {}
 
     public function run(): void
     {
@@ -60,20 +56,12 @@ final readonly class WorkerRunner
      */
     private function serve(Closure $handleRequest): void
     {
-        $max = $this->maxRequests();
+        $max = $this->app->container->make(Env::class)->int('MAX_REQUESTS');
         $pruneAt = time();
 
         for ($served = 0; self::below($served, $max) && $this->serveOne($handleRequest); ++$served) {
             $pruneAt = $this->pruneFrom($pruneAt);
         }
-    }
-
-    /**
-     * The `$maxRequests` argument, else `MAX_REQUESTS` of the `Env`; 0 for no maximum.
-     */
-    private function maxRequests(): int
-    {
-        return $this->maxRequests ?? $this->app->container->make(Env::class)->int('MAX_REQUESTS');
     }
 
     private static function below(int $served, int $max): bool

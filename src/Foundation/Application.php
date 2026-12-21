@@ -40,20 +40,22 @@ final class Application implements RequestHandlerInterface
 
     private ?RequestLog $log = null;
 
+    public readonly Router $router;
+
+    public readonly VersionPolicy $versions;
+
     /**
      * @param bool $debug true outside production with `APP_DEBUG`: errors show their detail, `/docs` is served and
      *                    requests are logged
      */
-    public function __construct(
-        public readonly Container $container,
-        public readonly Router $router,
-        public readonly VersionPolicy $versions,
-        public readonly bool $debug = false,
-    ) {
+    public function __construct(public readonly Container $container, public readonly bool $debug = false)
+    {
+        $this->router = new Router();
+        $this->versions = new VersionPolicy();
         $container->instance(self::class, $this);
         $container->instance(Container::class, $container);
-        $container->instance(Router::class, $router);
-        $container->instance(VersionPolicy::class, $versions);
+        $container->instance(Router::class, $this->router);
+        $container->instance(VersionPolicy::class, $this->versions);
     }
 
     /**
@@ -64,7 +66,8 @@ final class Application implements RequestHandlerInterface
         $env = Env::load($basePath . '/.env');
         $config = Config::load($basePath . '/config', $env);
         $container = self::container($env, $config, $basePath);
-        $app = new self($container, new Router(), self::versions($config), self::debug($config));
+        $app = new self($container, self::debug($config));
+        $app->versions->deprecateFromConfig($config->get('versions.deprecated'));
         $app->loadRoutes($basePath . '/routes');
 
         return $app;
@@ -78,14 +81,6 @@ final class Application implements RequestHandlerInterface
         Services::register($container, $env, $basePath);
 
         return $container;
-    }
-
-    private static function versions(Config $config): VersionPolicy
-    {
-        $versions = new VersionPolicy();
-        $versions->deprecateFromConfig($config->get('versions.deprecated'));
-
-        return $versions;
     }
 
     /**

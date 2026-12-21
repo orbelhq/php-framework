@@ -10,7 +10,6 @@ use Orbel\Container\Container;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
@@ -98,7 +97,7 @@ final class McpSessionTest extends TestCase
 
     public function testEachGuardLooksForTheSessionInItsOwnStore(): void
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app = new Application(new Container());
         $app->routes($this->twoStores(...));
         $this->client = new TestClient($app);
 
@@ -118,7 +117,7 @@ final class McpSessionTest extends TestCase
         $container->instance(CacheInterface::class, $cache);
         $sessions = new Sessions($cache);
         $container->instance(Sessions::class, $sessions);
-        $app = new Application($container, new Router(), new VersionPolicy());
+        $app = new Application($container);
         $app->routes($routes);
 
         return [new TestClient($app), $sessions->start(['user_id' => 7])->token];

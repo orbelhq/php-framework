@@ -7,7 +7,6 @@ namespace Orbel\Tests\Integration;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +14,7 @@ final class ApiDocsTest extends TestCase
 {
     private static function client(bool $debug): TestClient
     {
-        $app = new Application(new Container(), new Router(), new VersionPolicy(), $debug);
+        $app = new Application(new Container(), $debug);
         $app->routes(self::routes(...));
 
         return new TestClient($app);

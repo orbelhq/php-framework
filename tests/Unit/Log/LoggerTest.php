@@ -10,7 +10,6 @@ use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
@@ -126,7 +125,7 @@ final class LoggerTest extends TestCase
     {
         $container = new Container();
         $container->instance(LoggerInterface::class, new Logger('debug', $this->file));
-        $app = new Application($container, new Router(), new VersionPolicy());
+        $app = new Application($container);
         $app->routes(self::routes(...));
 
         return new TestClient($app);
