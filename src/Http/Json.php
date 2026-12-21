@@ -102,6 +102,24 @@ final class Json
         return $value;
     }
 
+    /**
+     * Decodes a request body, which must be a JSON object: a list such as `[1, 2]` has no field to validate.
+     *
+     * @return array<mixed>
+     *
+     * @throws HttpException when the body is not a JSON object
+     */
+    public static function decodeObject(string $json): array
+    {
+        $value = self::decode($json);
+
+        if (!str_starts_with(ltrim($json, " \t\n\r"), '{')) {
+            throw new HttpException(400, 'The request body must be a JSON object.');
+        }
+
+        return $value;
+    }
+
     private static function normalize(mixed $data): mixed
     {
         if ($data instanceof Resource) {

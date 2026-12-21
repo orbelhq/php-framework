@@ -50,12 +50,12 @@ final readonly class TestClient
     }
 
     /**
-     * @param array<mixed>|null $json
+     * @param array<mixed>|null $json the fields of the JSON object sent as the body: `[]` sends `{}`
      * @param array<string, string> $headers
      */
     public function request(string $method, string $uri, ?array $json = null, array $headers = []): TestResponse
     {
-        $body = $json === null ? null : Json::encode($json);
+        $body = $json === null ? null : Json::encode((object) $json);
         $headers += $json === null ? [] : ['Content-Type' => 'application/json'];
 
         $request = new ServerRequest($method, $uri, $headers, $body);

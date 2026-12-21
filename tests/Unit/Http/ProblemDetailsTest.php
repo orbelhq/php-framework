@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Http;
+
+use Orbel\Http\Json;
+use Orbel\Http\ProblemDetails;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class ProblemDetailsTest extends TestCase
+{
+    #[TestWith([402, 'Payment Required'])]
+    #[TestWith([410, 'Gone'])]
+    #[TestWith([414, 'URI Too Long'])]
+    #[TestWith([428, 'Precondition Required'])]
+    #[TestWith([431, 'Request Header Fields Too Large'])]
+    #[TestWith([501, 'Not Implemented'])]
+    #[TestWith([505, 'HTTP Version Not Supported'])]
+    #[TestWith([511, 'Network Authentication Required'])]
+    public function testTheTitleIsTheReasonPhraseOfTheStatus(int $status, string $title): void
+    {
+        self::assertSame($title, $this->title($status));
+    }
+
+    #[TestWith([499, 'Bad Request'])]
+    #[TestWith([599, 'Internal Server Error'])]
+    #[TestWith([299, 'Internal Server Error'])]
+    public function testAStatusWithoutAPhraseTakesTheOneOfItsClass(int $status, string $title): void
+    {
+        self::assertSame($title, $this->title($status));
+    }
+
+    private function title(int $status): mixed
+    {
+        $body = Json::decode((string) ProblemDetails::response($status, 'Something.')->getBody());
+
+        return $body['title'] ?? null;
+    }
+}

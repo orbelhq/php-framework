@@ -30,6 +30,12 @@ update it when a module or an extension point changes.
 - The tests kill at least 85 % of the mutants of the lines a pull request changes in `src/` (`Mutation` job,
   Infection, `infection.json5`). A surviving mutant means a test that does not check the result: assert it.
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
+- The wire contract is shared and owned by neither core: statuses, headers, the problem+json and {data, meta} shapes
+  and the security defaults follow the RFCs; a divergence there is a bug in whichever core breaks the standard.
+- Everything else is native: API design, names, CLI, validation syntax, error handling, runtime model, `detail`
+  wording and debug output follow this language's conventions.
+- Never port from the other core or cite it as a reference: design each feature from the standard and this
+  language's idioms, and test it against the standard.
 - Code, comments and messages in English. Commits follow Conventional Commits.
 - A pull request holds exactly one commit: squash before pushing for review (the `Single commit` check enforces it).
 - Fixes and features go to the default branch `1.x`; breaking changes to `main` (see `RELEASES.md`).

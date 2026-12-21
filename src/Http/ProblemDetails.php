@@ -15,22 +15,39 @@ final class ProblemDetails
 {
     public const CONTENT_TYPE = 'application/problem+json';
 
+    /** The reason phrases of RFC 9110 §15, and 428, 429, 431 and 511 of RFC 6585. */
     private const TITLES = [
         400 => 'Bad Request',
         401 => 'Unauthorized',
+        402 => 'Payment Required',
         403 => 'Forbidden',
         404 => 'Not Found',
         405 => 'Method Not Allowed',
         406 => 'Not Acceptable',
+        407 => 'Proxy Authentication Required',
+        408 => 'Request Timeout',
         409 => 'Conflict',
+        410 => 'Gone',
+        411 => 'Length Required',
         412 => 'Precondition Failed',
         413 => 'Content Too Large',
+        414 => 'URI Too Long',
         415 => 'Unsupported Media Type',
+        416 => 'Range Not Satisfiable',
+        417 => 'Expectation Failed',
         421 => 'Misdirected Request',
         422 => 'Unprocessable Content',
+        426 => 'Upgrade Required',
+        428 => 'Precondition Required',
         429 => 'Too Many Requests',
+        431 => 'Request Header Fields Too Large',
         500 => 'Internal Server Error',
+        501 => 'Not Implemented',
+        502 => 'Bad Gateway',
         503 => 'Service Unavailable',
+        504 => 'Gateway Timeout',
+        505 => 'HTTP Version Not Supported',
+        511 => 'Network Authentication Required',
     ];
 
     public static function fromThrowable(Throwable $error, bool $debug): ResponseInterface
@@ -67,8 +84,12 @@ final class ProblemDetails
         return new Response($status, $headers, $body);
     }
 
+    /**
+     * The reason phrase of the status. A status without one takes the phrase of the first status of its class, as a
+     * client treats it (RFC 9110 §15): `499` is a `Bad Request`, `599` an `Internal Server Error`.
+     */
     private static function title(int $status): string
     {
-        return self::TITLES[$status] ?? 'Error';
+        return self::TITLES[$status] ?? self::TITLES[$status - $status % 100] ?? 'Internal Server Error';
     }
 }
