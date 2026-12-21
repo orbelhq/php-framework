@@ -9,7 +9,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Commands\AboutCommand;
 use Orbel\Console\Commands\ComposeCommand;
 use Orbel\Console\Output;
-use Orbel\Console\ShellRunner;
+use Orbel\Console\SystemRunner;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
@@ -76,7 +76,7 @@ final class ProjectCommandsTest extends TestCase
         chmod($bin . '/docker', 0o755);
         $this->path = (string) getenv('PATH');
         putenv('PATH=' . $bin . ':' . $this->path);
-        $runner = new ShellRunner($this->project);
+        $runner = new SystemRunner($this->project);
 
         $this->execute(new ComposeCommand($runner, 'logs'), ['--follow', '--tail=20', 'api']);
         self::assertStringEqualsFile($this->project . '/called', "compose logs --follow --tail=20 api\n");

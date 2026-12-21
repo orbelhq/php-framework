@@ -15,7 +15,7 @@ use Orbel\Console\Commands\OpenApiCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
-use Orbel\Console\ShellRunner;
+use Orbel\Console\SystemRunner;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
@@ -50,10 +50,10 @@ final class ToolCommandsTest extends TestCase
 
     public function testCheckRunsEachToolAndFailsWhenOneFails(): void
     {
-        $this->tool('php-cs-fixer', 'echo styled');
-        $this->tool('phpstan', 'echo analysed');
-        $this->tool('phpunit', 'echo "1 test failed"; exit 1');
-        $check = new CheckCommand(new ShellRunner($this->project));
+        $this->tool('php-cs-fixer', 'echo "styled\\n";');
+        $this->tool('phpstan', 'echo "analysed\\n";');
+        $this->tool('phpunit', 'echo "1 test failed\\n"; exit(1);');
+        $check = new CheckCommand(new SystemRunner($this->project));
 
         [$exitCode, $printed] = $this->execute($check, ['--json']);
         $steps = Json::decode($printed)['steps'] ?? null;
@@ -65,6 +65,21 @@ final class ToolCommandsTest extends TestCase
             array_diff_key((array) $steps[2], ['name' => 0]),
         );
         self::assertSame([1, "✓ style\n✓ analyse\n✗ tests\n1 test failed\n"], $this->execute($check, []));
+    }
+
+    public function testCheckReportsAMissingToolAndRunsTheOthers(): void
+    {
+        $this->tool('php-cs-fixer', 'echo "styled\\n";');
+        $this->tool('phpstan', 'echo "analysed\\n";');
+        $check = new CheckCommand(new SystemRunner($this->project));
+
+        [$exitCode, $printed] = $this->execute($check, []);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringStartsWith(
+            "✓ style\n✓ analyse\n✗ tests\nCould not open input file: vendor/bin/phpunit",
+            $printed,
+        );
     }
 
     public function testOpenApiPrintsOrWritesTheDocument(): void
@@ -173,8 +188,7 @@ final class ToolCommandsTest extends TestCase
 
     private function tool(string $name, string $script): void
     {
-        file_put_contents($this->project . '/vendor/bin/' . $name, "#!/bin/sh\n" . $script . "\n");
-        chmod($this->project . '/vendor/bin/' . $name, 0o755);
+        file_put_contents($this->project . '/vendor/bin/' . $name, "<?php\n" . $script . "\n");
     }
 
     /**

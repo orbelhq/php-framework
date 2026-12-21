@@ -36,7 +36,7 @@ final readonly class Kernel
 
     public static function default(string $basePath, Output $output = new Output()): self
     {
-        $runner = new ShellRunner($basePath);
+        $runner = new SystemRunner($basePath);
         $check = new Commands\CheckCommand($runner);
         $routes = new Commands\RoutesCommand(new AppLoader($basePath));
         $openApi = new Commands\OpenApiCommand(new AppLoader($basePath));

@@ -75,7 +75,7 @@ others together.
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
-| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `ShellRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands; `McpCommand` is the development MCP server |
+| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands; `McpCommand` is the development MCP server |
 | `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: sends requests to the application in memory and asserts on the responses |
 
 Other folders:
