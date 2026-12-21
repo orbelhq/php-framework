@@ -13,6 +13,8 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\CountingCache;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
@@ -72,6 +74,68 @@ final class McpSessionTest extends TestCase
 
         self::assertIsArray($result);
         self::assertSame(['data' => ['user_id' => 7]], $result['structuredContent'] ?? null);
+    }
+
+    public function testTheSessionIsReadOnceForAllTheToolsOfAGuard(): void
+    {
+        $cache = new CountingCache();
+        $container = new Container();
+        $sessions = new Sessions($cache);
+        $container->instance(Sessions::class, $sessions);
+        $token = $sessions->start(['user_id' => 7])->token;
+        $app = new Application($container, new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            foreach (['/a', '/b', '/c'] as $path) {
+                $router->get($path, static fn(): array => [])->middleware(RequireSession::class)->mcp();
+            }
+        });
+        $this->client = new TestClient($app);
+
+        self::assertSame(['get_a', 'get_b', 'get_c'], $this->tools(['Authorization' => 'Bearer ' . $token]));
+        self::assertSame(1, $cache->reads);
+    }
+
+    public function testARouteIsOnlyAToolWhenEachOfItsGuardsFindsTheSession(): void
+    {
+        $container = new Container();
+        $sessions = new Sessions(new CountingCache());
+        $container->instance(Sessions::class, $sessions);
+        $token = $sessions->start(['user_id' => 7])->token;
+        $elsewhere = new RequireSession(new Sessions(new CountingCache()));
+        $app = new Application($container, new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router) use ($elsewhere): void {
+            $router->get('/both', static fn(): array => [])->middleware(RequireSession::class, $elsewhere)->mcp();
+            $router->get('/open', static fn(): array => [])->mcp();
+        });
+        $list = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+        // Read without the helper: its array_values() would hide a list of tools that is not a JSON array.
+
+        $result = new TestClient($app)->post('/mcp', $list, ['Authorization' => 'Bearer ' . $token])->json()['result'];
+
+        self::assertIsArray($result);
+        $tools = $result['tools'] ?? null;
+        self::assertIsList($tools);
+        self::assertCount(1, $tools);
+        self::assertIsArray($tools[0]);
+        self::assertSame('get_open', $tools[0]['name'] ?? null);
+    }
+
+    public function testAnotherMiddlewareOfARouteIsNoGuard(): void
+    {
+        $container = new Container();
+        $sessions = new Sessions(new CountingCache());
+        $container->instance(Sessions::class, $sessions);
+        $token = $sessions->start(['user_id' => 7])->token;
+        $app = new Application($container, new Router(), new VersionPolicy());
+        $app->routes(static function (Router $router): void {
+            $router->get('/mine', static fn(): array => [])
+                ->middleware(AddHeader::class, new AddHeader(), RequireSession::class)
+                ->mcp();
+        });
+        $this->client = new TestClient($app);
+
+        self::assertSame(['get_mine'], $this->tools(['Authorization' => 'Bearer ' . $token]));
+        self::assertSame([], $this->tools());
     }
 
     /**
