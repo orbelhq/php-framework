@@ -230,8 +230,8 @@ jobs:
 
       - name: No tainted data reaches SQL, the shell, files or HTML (Psalm taint analysis)
         env:
-          PSALM_VERSION: 6.0.0
-          PSALM_SHA256: ba24a93743e90c9f41099c87cd1e19817f6cc93dec98e5f7258ca16da554d231
+          PSALM_VERSION: 7.46.0
+          PSALM_SHA256: f1dfa9dab190a3227d7abb13ad56afabd91796b46dd2c1ee3c47beaa0d4c75c2
         run: |
           curl -fsSL -o "$RUNNER_TEMP/psalm.phar" "https://github.com/vimeo/psalm/releases/download/$PSALM_VERSION/psalm.phar"
           echo "$PSALM_SHA256  $RUNNER_TEMP/psalm.phar" | sha256sum --check

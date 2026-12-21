@@ -47,6 +47,15 @@ final readonly class Env
         return $values;
     }
 
+    /**
+     * A value of the environment. The environment is set by whoever runs the API, not by its clients: its paths and
+     * hosts, such as `STORAGE_PATH` or `DB_HOST`, are trusted for files and connections.
+     *
+     * @psalm-taint-escape file
+     * @psalm-taint-escape ssrf
+     * @psalm-taint-escape url_path
+     * @psalm-taint-escape url_component
+     */
     public function get(string $name, string $default = ''): string
     {
         return $this->values[$name] ?? $default;
