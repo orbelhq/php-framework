@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use InvalidArgumentException;
+use Orbel\Console\Arguments;
+use Orbel\Console\Commands\MakeApiCommand;
+use Orbel\Console\Output;
+use Orbel\Filesystem\Folders;
+use Orbel\Http\Json;
+use Orbel\Routing\OpenApi;
+use Orbel\Routing\Router;
+use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+/**
+ * What `make:api` refuses to write, and the text of a document that it writes as text.
+ */
+final class MakeApiSafetyTest extends TestCase
+{
+    /** A routes file whose function is not at its end. */
+    private const string LOOSE_ROUTES = "<?php\n\nreturn static function (\$router): void {\n};\n\n"
+        . "\$router->get('/ping', static fn() => []);\n";
+
+    private string $project;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
+        mkdir($this->project . '/routes', 0o777, true);
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->project);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function trapped(): array
+    {
+        $code = "x = null) {} } file_put_contents('/tmp/orbel-pwned', 'x'); class Y { function z(\$a";
+
+        return [
+            'code in a name' => [[$code => ['type' => 'string']], 'is not a valid field name'],
+            'a quote in a name' => [
+                ["a' => 1] + [phpinfo()] + ['b" => ['type' => 'string']],
+                'is not a valid field name',
+            ],
+            'the id' => [['id' => ['type' => 'integer']], 'is not a valid field name'],
+            'a rule in an enum' => [['role' => ['type' => 'string', 'enum' => ['user', 'admin|unique:users']]], 'enum'],
+            'a comma in an enum' => [['role' => ['type' => 'string', 'enum' => ['a,b']]], 'enum'],
+            'a newline in an enum' => [['role' => ['type' => 'string', 'enum' => ["a\nb"]]], 'enum'],
+            'an object in an enum' => [['role' => ['type' => 'string', 'enum' => [['a']]]], 'enum'],
+            'a bound that is text' => [['name' => ['type' => 'string', 'maxLength' => '80|unique:users']], 'maxLength'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     */
+    #[DataProvider('trapped')]
+    public function testADocumentThatWouldWriteCodeWritesNothing(array $properties, string $problem): void
+    {
+        $this->writePartsAndGadgets($properties);
+
+        try {
+            $this->make();
+            self::fail('The document should be refused.');
+        } catch (InvalidArgumentException $error) {
+            self::assertStringContainsString($problem, $error->getMessage());
+            self::assertStringContainsString('nothing was written', $error->getMessage());
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src');
+        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+    }
+
+    public function testAFractionalBoundIsANumber(): void
+    {
+        $this->writePartsAndGadgets(['weight' => ['type' => 'number', 'minimum' => 0.5]]);
+
+        self::assertSame(['created' => ['Part', 'Gadget'], 'skipped' => []], $this->make());
+    }
+
+    public function testQuotesAndBackslashesOfADocumentStayText(): void
+    {
+        $this->writeNotes();
+
+        self::assertSame(['created' => ['Note'], 'skipped' => []], $this->make());
+
+        $files = [$this->project . '/routes/v1.php', ...(array) glob($this->project . '/src/Notes/*.php')];
+        $lints = array_map(static fn(mixed $file): string => self::lint((string) $file), $files);
+
+        self::assertCount(5, $lints);
+        self::assertSame([], preg_grep('/^No syntax errors detected in /', $lints, PREG_GREP_INVERT));
+        self::assertStringContainsString('mood', (string) file_get_contents($this->project . '/routes/v1.php'));
+    }
+
+    public function testARoutesFileWithoutItsFunctionIsLeftAsItIs(): void
+    {
+        $this->writeShop();
+        file_put_contents($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+
+        try {
+            $this->make();
+            self::fail('The routes file should be refused.');
+        } catch (RuntimeException $error) {
+            self::assertSame('routes/v1.php must end with the "};" of the function it returns.', $error->getMessage());
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
+        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+    }
+
+    /**
+     * A safe resource first, then one whose body has these properties.
+     *
+     * @param array<string, mixed> $properties
+     */
+    private function writePartsAndGadgets(array $properties): void
+    {
+        $body = static fn(array $properties): array => ['post' => ['requestBody' => ['content' => [
+            'application/json' => ['schema' => ['type' => 'object', 'properties' => $properties]],
+        ]]]];
+        $document = ['paths' => [
+            '/v1/parts' => $body(['label' => ['type' => 'string']]),
+            '/v1/gadgets' => $body($properties),
+        ]];
+        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+    }
+
+    private function writeNotes(): void
+    {
+        $schema = ['type' => 'object', 'properties' => [
+            'mood' => ['type' => 'string', 'enum' => ["it's\\", 'say "hi"']],
+        ]];
+        $document = ['paths' => ['/v1/notes' => ['post' => [
+            'summary' => "Create a note: it's \\ \"quoted\"",
+            'requestBody' => ['content' => ['application/json' => ['schema' => $schema]]],
+        ]]]];
+        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+    }
+
+    private function writeShop(): void
+    {
+        $router = new Router();
+        $router->version(1, static function (Router $router): void {
+            $router->post('/products', static fn(): array => [])->rules(['name' => 'required|string']);
+        });
+        $document = new OpenApi()->document($router->routes, 'Shop', '1.0.0');
+        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+    }
+
+    /**
+     * What `php -l` says of a file.
+     */
+    private static function lint(string $file): string
+    {
+        exec('php -l ' . escapeshellarg($file) . ' 2>&1', $output);
+
+        return implode("\n", $output);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function make(): array
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+        new MakeApiCommand($this->project)->run(Arguments::parse(['--json']), new Output($stream));
+
+        return Json::decode((string) stream_get_contents($stream, offset: 0));
+    }
+}

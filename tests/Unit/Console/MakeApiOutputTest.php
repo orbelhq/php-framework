@@ -33,20 +33,7 @@ final class MakeApiOutputTest extends TestCase
 
     public function testItWritesEachVersionedResourceAndSaysWhatItSkipped(): void
     {
-        file_put_contents($this->project . '/api.json', Json::encode(['paths' => [
-            '/v1/users' => self::post(['name' => ['type' => 'string']]),
-            '/v1/products' => self::post(['name' => ['type' => 'string']], ['name']),
-            '/v2/order_items' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
-            '/v2/ping' => ['get' => []],
-            '/health' => self::post(['ok' => ['type' => 'boolean']]),
-        ]]));
-        file_put_contents(
-            $this->project . '/routes/v1.php',
-            "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use App\\Products\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "return static function (Router \$router): void {\n"
-            . "    \$router->get('/ping', static fn(): array => []);\n\n\n};\n",
-        );
+        $this->writeTwoVersions();
 
         self::assertSame(
             [0, "Created: Product, OrderItem (already there: User)\n"],
@@ -114,6 +101,38 @@ final class MakeApiOutputTest extends TestCase
         ));
 
         $this->make([]);
+    }
+
+    public function testTheErrorWritesTheFieldAsItIs(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/notes' => self::post(['é/x' => ['type' => 'string']]),
+        ]]));
+
+        $this->expectExceptionMessage('The field "é/x" of POST /v1/notes is not a valid field name');
+
+        $this->make([]);
+    }
+
+    /**
+     * Users, which the project has, and products in version 1; order items in version 2; a path that is no resource.
+     */
+    private function writeTwoVersions(): void
+    {
+        file_put_contents($this->project . '/api.json', Json::encode(['paths' => [
+            '/v1/users' => self::post(['name' => ['type' => 'string']]),
+            '/v1/products' => self::post(['name' => ['type' => 'string']], ['name']),
+            '/v2/order_items' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
+            '/v2/ping' => ['get' => []],
+            '/health' => self::post(['ok' => ['type' => 'boolean']]),
+        ]]));
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            "<?php\n\ndeclare(strict_types=1);\n\n"
+            . "use App\\Products\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
+            . "return static function (Router \$router): void {\n"
+            . "    \$router->get('/ping', static fn(): array => []);\n\n\n};\n",
+        );
     }
 
     /**

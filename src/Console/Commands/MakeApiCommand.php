@@ -9,6 +9,8 @@ use JsonException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Console\ResourceRoutes;
+use Orbel\Console\SafeSchema;
 use Orbel\Data\Plural;
 use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
@@ -31,18 +33,6 @@ final readonly class MakeApiCommand implements Command
 
     private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)\z#';
 
-    /**
-     * A field name that can be written as a PHP property and an array key, never as code.
-     */
-    private const string FIELD = '/^[a-z_][a-z0-9_]*\z/i';
-
-    /**
-     * An enum value cannot hold what separates rules (`|`) or values (`,`), nor a control character.
-     */
-    private const string ENUM_VALUE = '/^[^|,\x00-\x1f\x7f]+\z/';
-
-    private const array BOUNDS = ['minLength', 'minimum', 'minItems', 'maxLength', 'maximum', 'maxItems'];
-
     public function __construct(private string $basePath) {}
 
     #[Override]
@@ -62,30 +52,58 @@ final readonly class MakeApiCommand implements Command
     {
         $file = $arguments->first() ?? 'openapi.json';
         $path = str_starts_with($file, '/') ? $file : $this->basePath . '/' . $file;
-
-        $document = self::document($path, $file);
-        $result = ['created' => [], 'skipped' => []];
-        $resources = new MakeResourceCommand($this->basePath);
-
-        foreach (self::resources($document) as [$version, $name, $rules, $uri]) {
-            if (is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)))) {
-                $result['skipped'][] = $name;
-
-                continue;
-            }
-
-            $routesFile = sprintf('%s/routes/v%d.php', $this->basePath, $version);
-            $routes = self::withRoutes($routesFile, $version, ...MakeResourceCommand::routes($name, $rules, $uri));
-            $resources->write($name, $rules);
-            Files::write($routesFile, $routes);
-            $result['created'][] = $name;
-        }
-
-        $text = sprintf('Created: %s', $result['created'] === [] ? 'nothing' : implode(', ', $result['created']));
-        $text .= $result['skipped'] === [] ? '' : sprintf(' (already there: %s)', implode(', ', $result['skipped']));
-        $output->result($arguments, $result, $text);
+        $resources = self::resources(self::document($path, $file));
+        $result = array_reduce($resources, $this->generate(...), ['created' => [], 'skipped' => []]);
+        $output->result($arguments, $result, self::summary($result));
 
         return 0;
+    }
+
+    /**
+     * Writes the domain and the routes of a resource, unless its domain is already there.
+     *
+     * @param array{created: list<string>, skipped: list<string>} $result
+     * @param array{int, string, array<string, string>, string} $resource
+     *
+     * @return array{created: list<string>, skipped: list<string>}
+     */
+    private function generate(array $result, array $resource): array
+    {
+        $name = $resource[1];
+
+        if (is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)))) {
+            $result['skipped'][] = $name;
+
+            return $result;
+        }
+
+        $this->write(...$resource);
+        $result['created'][] = $name;
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, string> $rules
+     */
+    private function write(int $version, string $name, array $rules, string $uri): void
+    {
+        $routesFile = sprintf('%s/routes/v%d.php', $this->basePath, $version);
+        $routes = self::withRoutes($routesFile, $version, ...ResourceRoutes::of($name, $rules, $uri));
+        new MakeResourceCommand($this->basePath)->write($name, $rules);
+        Files::write($routesFile, $routes);
+    }
+
+    /**
+     * @param array{created: list<string>, skipped: list<string>} $result
+     */
+    private static function summary(array $result): string
+    {
+        $text = sprintf('Created: %s', $result['created'] === [] ? 'nothing' : implode(', ', $result['created']));
+
+        $skipped = implode(', ', $result['skipped']);
+
+        return $text . ($skipped === '' ? '' : sprintf(' (already there: %s)', $skipped));
     }
 
     /**
@@ -96,19 +114,34 @@ final readonly class MakeApiCommand implements Command
      */
     private static function resources(array $document): array
     {
-        $resources = [];
+        $paths = self::arrayAt($document, 'paths');
 
-        foreach (is_array($document['paths'] ?? null) ? $document['paths'] : [] as $path => $operations) {
-            $schema = self::dig($operations, ['post', 'requestBody', 'content', 'application/json', 'schema']);
+        return array_merge([], ...array_map(self::resource(...), array_keys($paths), $paths));
+    }
 
-            if (preg_match(self::PATH, (string) $path, $match) === 1 && is_array($schema)) {
-                $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($match[2]))));
-                $rules = SchemaRules::of(self::checked((string) $path, $schema));
-                $resources[] = [(int) $match[1], $name, $rules, '/' . $match[2]];
-            }
-        }
+    /**
+     * The resource of a path whose POST takes a JSON body, none for another path.
+     *
+     * @return list<array{int, string, array<string, string>, string}>
+     */
+    private static function resource(int|string $path, mixed $operations): array
+    {
+        $schema = self::dig($operations, ['post', 'requestBody', 'content', 'application/json', 'schema']);
+        $matched = preg_match(self::PATH, (string) $path, $match) === 1;
 
-        return $resources;
+        return $matched && is_array($schema) ? [self::described((string) $path, $match[1], $match[2], $schema)] : [];
+    }
+
+    /**
+     * @param array<array-key, mixed> $schema
+     *
+     * @return array{int, string, array<string, string>, string}
+     */
+    private static function described(string $path, string $version, string $plural, array $schema): array
+    {
+        $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($plural))));
+
+        return [(int) $version, $name, SchemaRules::of(SafeSchema::checked($path, $schema)), '/' . $plural];
     }
 
     /**
@@ -132,95 +165,47 @@ final readonly class MakeApiCommand implements Command
     }
 
     /**
-     * The schema of a request body, once each field name, enum value and bound is safe to write as code.
-     *
-     * @param array<array-key, mixed> $schema
-     *
-     * @return array<array-key, mixed>
-     *
-     * @throws InvalidArgumentException naming the first field that is not, before any file is written
-     */
-    private static function checked(string $path, array $schema): array
-    {
-        foreach (is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $field) {
-            self::checkField($path, (string) $name, is_array($field) ? $field : []);
-        }
-
-        return $schema;
-    }
-
-    /**
-     * @param array<array-key, mixed> $field
-     */
-    private static function checkField(string $path, string $name, array $field): void
-    {
-        if (preg_match(self::FIELD, $name) !== 1 || strtolower($name) === 'id') {
-            throw self::unsafe($path, $name, 'is not a valid field name ([a-z_][a-z0-9_]*, not id)');
-        }
-
-        $enum = is_array($field['enum'] ?? null) ? $field['enum'] : [];
-
-        if (array_filter($enum, self::isSafeValue(...)) !== $enum) {
-            throw self::unsafe($path, $name, 'has an enum value with |, a comma or a control character');
-        }
-
-        foreach (self::BOUNDS as $bound) {
-            if (!self::isNumber($field[$bound] ?? 0)) {
-                throw self::unsafe($path, $name, sprintf('has a %s that is not a number', $bound));
-            }
-        }
-    }
-
-    private static function isSafeValue(mixed $value): bool
-    {
-        return is_scalar($value) && preg_match(self::ENUM_VALUE, (string) $value) === 1;
-    }
-
-    private static function isNumber(mixed $value): bool
-    {
-        return is_int($value) || (is_float($value) && is_finite($value));
-    }
-
-    private static function unsafe(string $path, string $field, string $problem): InvalidArgumentException
-    {
-        return new InvalidArgumentException(sprintf(
-            'The field %s of POST %s %s: nothing was written.',
-            json_encode($field, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-            $path,
-            $problem,
-        ));
-    }
-
-    /**
      * @param list<string> $keys
      */
     private static function dig(mixed $value, array $keys): mixed
     {
-        foreach ($keys as $key) {
-            $value = is_array($value) ? $value[$key] ?? null : null;
-        }
+        $step = static fn(mixed $value, string $key): mixed => is_array($value) ? $value[$key] ?? null : null;
 
-        return $value;
+        return array_reduce($keys, $step, $value);
+    }
+
+    /**
+     * The array at the key of a JSON object, empty when there is none.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function arrayAt(mixed $value, string $key): array
+    {
+        $found = self::dig($value, [$key]);
+
+        return is_array($found) ? $found : [];
     }
 
     /**
      * The routes file with the routes at the end of its function, from the template when the version has none.
-     *
-     * @throws RuntimeException when the routes file does not end with the `};` of its function
      */
     private static function withRoutes(string $file, int $version, string $use, string $routes): string
     {
-        $code = rtrim(self::addUse(Files::read($file) ?? self::ROUTES, $use));
-
-        if (!str_ends_with($code, "\n};")) {
-            $message = sprintf('routes/v%d.php must end with the "};" of the function it returns.', $version);
-
-            throw new RuntimeException($message);
-        }
-
-        $body = rtrim(substr($code, 0, -3));
+        $body = self::body(rtrim(self::addUse(Files::read($file) ?? self::ROUTES, $use)), $version);
 
         return $body . (str_ends_with($body, '{') ? "\n" : "\n\n") . $routes . "\n};\n";
+    }
+
+    /**
+     * The code of a routes file without the `};` that closes its function.
+     *
+     * @throws RuntimeException when the routes file does not end with the `};` of its function
+     */
+    private static function body(string $code, int $version): string
+    {
+        $message = sprintf('routes/v%d.php must end with the "};" of the function it returns.', $version);
+
+        return str_ends_with($code, "\n};") ? rtrim(substr($code, 0, -3)) : throw new RuntimeException($message);
     }
 
     /**

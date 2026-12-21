@@ -8,11 +8,13 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
+use Orbel\Console\ResourceRoutes;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -66,16 +68,15 @@ final class MakeResourceOutputTest extends TestCase
         self::assertStringContainsString("->rules(['title' => 'required|string']);", $printed['routes']);
     }
 
-    public function testANameMustBeInPascalCase(): void
+    #[TestWith(['solarPanel'])]
+    #[TestWith(['Solar-panel'])]
+    public function testANameMustBeInPascalCase(string $name): void
     {
-        foreach (['solarPanel', 'Solar-panel'] as $name) {
-            try {
-                $this->make([$name]);
-                self::fail(sprintf('"%s" should be refused.', $name));
-            } catch (InvalidArgumentException $error) {
-                self::assertStringStartsWith('Give a model name in PascalCase', $error->getMessage());
-            }
-        }
+        $this->expectExceptionObject(
+            new InvalidArgumentException('Give a model name in PascalCase: orbel make:resource Product name:string'),
+        );
+
+        $this->make([$name]);
     }
 
     #[DataProvider('invalidFields')]
@@ -136,7 +137,7 @@ final class MakeResourceOutputTest extends TestCase
 
     public function testTheSummariesNameAnAcronymAsOneWord(): void
     {
-        [, $routes] = MakeResourceCommand::routes('APIKey', []);
+        [, $routes] = ResourceRoutes::of('APIKey', []);
 
         self::assertStringContainsString("\$router->get('/api-keys', [APIKeyController::class, 'index'])", $routes);
         self::assertStringContainsString("->summary('List the api keys')", $routes);
@@ -145,8 +146,8 @@ final class MakeResourceOutputTest extends TestCase
 
     public function testRulesUpTo120CharactersStayOnOneLine(): void
     {
-        [, $short] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 91)]);
-        [, $long] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 92)]);
+        [, $short] = ResourceRoutes::of('Note', ['f' => str_repeat('x', 91)]);
+        [, $long] = ResourceRoutes::of('Note', ['f' => str_repeat('x', 92)]);
 
         self::assertStringContainsString("\n        ->rules(['f' => '" . str_repeat('x', 91) . "']);\n", $short . "\n");
         self::assertStringContainsString(

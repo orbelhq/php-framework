@@ -9,11 +9,11 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Console\ResourceRoutes;
 use Orbel\Console\Stub;
 use Orbel\Data\Plural;
 use Orbel\Foundation\AppLoader;
 use Orbel\Routing\Route;
-use Orbel\Validation\Rule;
 use Override;
 use RuntimeException;
 
@@ -51,34 +51,40 @@ final readonly class MakeResourceCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $name = $arguments->first() ?? '';
-
-        if (preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) !== 1) {
-            throw new InvalidArgumentException(
-                'Give a model name in PascalCase: orbel make:resource Product name:string',
-            );
-        }
-
+        $name = self::modelName($arguments->first());
         $eject = $arguments->has('eject');
         $rules = $eject ? $this->resourceRules($name) : self::rules(array_slice($arguments->positional, 1));
         $files = $this->write($name, $rules);
         // An ejected resource keeps its path, which is its table: `$router->resource('order_items', ...)`.
-        $routes = implode("\n\n", self::routes($name, $rules, $eject ? '/' . Plural::table($name) : null));
-
-        if ($arguments->json()) {
-            $output->json(['files' => $files, 'routes' => $routes]);
-
-            return 0;
-        }
-
-        $output->line('Created: ' . implode(', ', $files));
-        $output->line($eject
-            ? 'Replace the $router->resource() line of the routes file with:'
-            : 'Add the routes to the function of a routes file, such as routes/v1.php:');
-        $output->line();
-        $output->line($routes);
+        $routes = implode("\n\n", ResourceRoutes::of($name, $rules, $eject ? '/' . Plural::table($name) : null));
+        $output->result($arguments, ['files' => $files, 'routes' => $routes], self::text($files, $routes, $eject));
 
         return 0;
+    }
+
+    private static function modelName(?string $name): string
+    {
+        $name ??= '';
+
+        return preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) === 1
+            ? $name
+            : throw new InvalidArgumentException(
+                'Give a model name in PascalCase: orbel make:resource Product name:string',
+            );
+    }
+
+    /**
+     * The files created, then the routes to add or, for `--eject`, to put in place of `$router->resource()`.
+     *
+     * @param list<string> $files
+     */
+    private static function text(array $files, string $routes, bool $eject): string
+    {
+        $next = $eject
+            ? 'Replace the $router->resource() line of the routes file with:'
+            : 'Add the routes to the function of a routes file, such as routes/v1.php:';
+
+        return implode(PHP_EOL, ['Created: ' . implode(', ', $files), $next, '', $routes]);
     }
 
     /**
@@ -88,20 +94,27 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function rules(array $definitions): array
     {
-        $rules = [];
+        return array_merge([], ...array_map(self::rule(...), $definitions));
+    }
 
-        foreach ($definitions as $definition) {
-            [$field, $type] = array_pad(explode(':', $definition, 2), 2, 'string');
+    /**
+     * @return array<string, string> such as `['price' => 'required|numeric']` for `price:float`
+     */
+    private static function rule(string $definition): array
+    {
+        [$field, $type] = array_pad(explode(':', $definition, 2), 2, 'string');
+        $rule = self::TYPES[$type] ?? self::invalid($definition);
 
-            if (preg_match('/^[a-z][a-z0-9_]*\z/', $field) !== 1 || !isset(self::TYPES[$type])) {
-                $message = 'Invalid field "%s": use name:string, name:int, name:float or name:bool.';
+        return preg_match('/^[a-z][a-z0-9_]*\z/', $field) === 1
+            ? [$field => 'required|' . $rule]
+            : self::invalid($definition);
+    }
 
-                throw new InvalidArgumentException(sprintf($message, $definition));
-            }
-            $rules[$field] = 'required|' . self::TYPES[$type];
-        }
+    private static function invalid(string $definition): never
+    {
+        $message = 'Invalid field "%s": use name:string, name:int, name:float or name:bool.';
 
-        return $rules;
+        throw new InvalidArgumentException(sprintf($message, $definition));
     }
 
     /**
@@ -112,20 +125,19 @@ final readonly class MakeResourceCommand implements Command
     private function resourceRules(string $name): array
     {
         $path = '/' . Plural::table($name);
-        $store = array_find(
-            new AppLoader($this->basePath)->load()->router->routes,
-            static fn(Route $route): bool => $route->method === 'POST'
-                && $route->handler instanceof Closure
-                && str_ends_with($route->path, $path),
-        );
-
-        if ($store !== null) {
-            return $store->rules;
-        }
-
+        $routes = new AppLoader($this->basePath)->load()->router->routes;
+        $store = array_find($routes, static fn(Route $route): bool => self::stores($route, $path));
         $message = "No \$router->resource('%s', ...) with a store action in the routes.";
 
-        throw new RuntimeException(sprintf($message, substr($path, 1)));
+        return $store->rules ?? throw new RuntimeException(sprintf($message, substr($path, 1)));
+    }
+
+    /**
+     * Whether the route is the store action of a `$router->resource()` at this path.
+     */
+    private static function stores(Route $route, string $path): bool
+    {
+        return $route->method === 'POST' && $route->handler instanceof Closure && str_ends_with($route->path, $path);
     }
 
     /**
@@ -157,11 +169,16 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function assertFields(array $fields): void
     {
-        foreach ($fields as $field) {
-            if (preg_match('/^[a-z_][a-z0-9_]*\z/i', (string) $field) !== 1 || strtolower((string) $field) === 'id') {
-                throw new InvalidArgumentException(sprintf('"%s" cannot be a field of a model.', $field));
-            }
+        $invalid = array_find($fields, static fn(int|string $field): bool => !self::isField((string) $field));
+
+        if ($invalid !== null) {
+            throw new InvalidArgumentException(sprintf('"%s" cannot be a field of a model.', $invalid));
         }
+    }
+
+    private static function isField(string $field): bool
+    {
+        return preg_match('/^[a-z_][a-z0-9_]*\z/i', $field) === 1 && strtolower($field) !== 'id';
     }
 
     /**
@@ -172,19 +189,7 @@ final readonly class MakeResourceCommand implements Command
     private static function values(string $name, array $rules): array
     {
         $variable = lcfirst($name);
-        $properties = ['', ''];
-        $resourceFields = '';
-
-        foreach ($rules as $field => $rule) {
-            $parts = explode('|', $rule);
-            $type = self::phpType($parts);
-            $required = in_array('required', $parts, true);
-            $property = $required ? "        public %s $%s,\n" : "        public ?%s $%s = null,\n";
-            $list = '        /** @var array<mixed>' . ($required ? '' : '|null') . " */\n";
-            $property = $type === 'array' ? $list . $property : $property;
-            $properties[$required ? 0 : 1] .= sprintf($property, $type, $field);
-            $resourceFields .= sprintf("            '%s' => \$this->%s,\n", $field, $field);
-        }
+        $line = static fn(string $field): string => sprintf("            '%s' => \$this->%s,\n", $field, $field);
 
         return [
             '{{name}}' => $name,
@@ -193,9 +198,41 @@ final readonly class MakeResourceCommand implements Command
             '{{lowerPlural}}' => Plural::table($name),
             '{{variable}}' => $variable,
             '{{variablePlural}}' => Plural::of($variable),
-            '{{properties}}' => implode('', $properties),
-            '{{fields}}' => $resourceFields,
+            '{{properties}}' => self::properties($rules),
+            '{{fields}}' => implode('', array_map($line, array_keys($rules))),
         ];
+    }
+
+    /**
+     * The constructor properties of the model: the required fields first, then the optional ones.
+     *
+     * @param array<string, string> $rules
+     */
+    private static function properties(array $rules): string
+    {
+        $isRequired = static fn(string $rule): bool => in_array('required', explode('|', $rule), true);
+        $required = array_filter($rules, $isRequired);
+        $ordered = $required + $rules;
+
+        return implode('', array_map(self::property(...), array_keys($ordered), $ordered));
+    }
+
+    private static function property(string $field, string $rule): string
+    {
+        $parts = explode('|', $rule);
+        $type = self::phpType($parts);
+        $required = in_array('required', $parts, true);
+        $property = $required ? "        public %s $%s,\n" : "        public ?%s $%s = null,\n";
+
+        return sprintf(self::listType($type, $required) . $property, $type, $field);
+    }
+
+    /**
+     * The `@var` of a list property, which PHPStan needs; nothing for another type.
+     */
+    private static function listType(string $type, bool $required): string
+    {
+        return $type === 'array' ? '        /** @var array<mixed>' . ($required ? '' : '|null') . " */\n" : '';
     }
 
     /**
@@ -206,54 +243,5 @@ final readonly class MakeResourceCommand implements Command
         $isRule = static fn(string $type, string $rule): bool => in_array($rule, $rules, true);
 
         return array_find(self::PHP_TYPES, $isRule) ?? 'string';
-    }
-
-    /**
-     * The `use` line of the controller and the five routes of a domain, written like the skeleton's.
-     *
-     * @param array<string, string> $rules
-     * @param ?string $path such as `/order_items`, by default the plural of the model in kebab-case: `/order-items`
-     *
-     * @return array{string, string}
-     */
-    public static function routes(string $name, array $rules, ?string $path = null): array
-    {
-        $path ??= '/' . Plural::route($name);
-        $one = Plural::words($name, ' ');
-        $a = in_array($one[0], ['a', 'e', 'i', 'o'], true) ? 'an' : 'a';
-        $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
-            "    \$router->%s('%s', [%sController::class, '%s'])\n        ->summary('%s')",
-            $method,
-            $uri,
-            $name,
-            $action,
-            $summary,
-        );
-
-        return [sprintf('use App\\%s\\%sController;', Plural::of($name), $name), implode("\n\n", [
-            $route('get', $path, 'index', 'List the ' . Plural::of($one)) . self::export(Rule::filters($rules)),
-            $route('get', $path . '/{id}', 'show', "Show {$a} {$one}") . ';',
-            $route('post', $path, 'store', "Create {$a} {$one}") . self::export($rules),
-            $route('patch', $path . '/{id}', 'update', "Change {$a} {$one}") . self::export(Rule::optional($rules)),
-            $route('delete', $path . '/{id}', 'destroy', "Delete {$a} {$one}") . ';',
-        ])];
-    }
-
-    /**
-     * @param array<string, string> $rules
-     */
-    private static function export(array $rules): string
-    {
-        if ($rules === []) {
-            return ';';
-        }
-
-        $entry = static fn(string $field, string $rule): string
-            => var_export($field, true) . ' => ' . var_export($rule, true);
-        $entries = array_map($entry, array_keys($rules), $rules);
-        $line = '        ->rules([' . implode(', ', $entries) . ']);';
-        $lines = "        ->rules([\n            " . implode(",\n            ", $entries) . ",\n        ]);";
-
-        return "\n" . (strlen($line) <= 120 ? $line : $lines);
     }
 }
