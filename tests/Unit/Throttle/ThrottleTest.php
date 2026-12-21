@@ -26,6 +26,30 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 final class ThrottleTest extends TestCase
 {
+    /**
+     * A PHP process that sends one request through the throttle, for a limit of 5 per hour, and prints its status.
+     */
+    private const string WORKER = <<<'PHP'
+        use Nyholm\Psr7\Response;
+        use Nyholm\Psr7\ServerRequest;
+        use Orbel\Cache\Cache;
+        use Orbel\Throttle\Throttle;
+        use Psr\Http\Message\ResponseInterface;
+        use Psr\Http\Message\ServerRequestInterface;
+        use Psr\Http\Server\RequestHandlerInterface;
+
+        require $argv[1] . '/vendor/autoload.php';
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response(200);
+            }
+        };
+        $request = new ServerRequest('GET', '/ping', serverParams: ['REMOTE_ADDR' => '203.0.113.9']);
+        $throttle = new Throttle(new Cache($argv[2]), requests: 5, seconds: 3600);
+        echo $throttle->process($request, $handler)->getStatusCode();
+        PHP;
+
     private Cache $cache;
 
     private string $directory;
@@ -61,17 +85,22 @@ final class ThrottleTest extends TestCase
         self::assertSame('1', $client->get('/ping')->header('RateLimit-Limit'));
     }
 
-    public function testRequestsBeyondTheLimitGet429(): void
+    public function testARequestWithinTheLimitTellsWhatIsLeft(): void
     {
-        $client = $this->client(new Throttle($this->cache, requests: 2, seconds: 3600));
-
-        $first = $client->get('/ping');
-        $client->get('/ping');
-        $third = $client->get('/ping');
+        $first = $this->client(new Throttle($this->cache, requests: 2, seconds: 3600))->get('/ping');
 
         self::assertSame(200, $first->status());
         self::assertSame('2', $first->header('RateLimit-Limit'));
         self::assertSame('1', $first->header('RateLimit-Remaining'));
+    }
+
+    public function testRequestsBeyondTheLimitGet429(): void
+    {
+        $client = $this->client(new Throttle($this->cache, requests: 2, seconds: 3600));
+        $client->get('/ping');
+        $client->get('/ping');
+        $third = $client->get('/ping');
+
         self::assertSame(429, $third->status());
         self::assertSame('0', $third->header('RateLimit-Remaining'));
         self::assertSame($third->header('RateLimit-Reset'), $third->header('Retry-After'));
@@ -170,31 +199,11 @@ final class ThrottleTest extends TestCase
     }
 
     /**
-     * Starts a PHP process that sends one request through the throttle, for a limit of 5 per hour.
+     * Starts the worker process.
      */
     private function worker(): mixed
     {
-        $code = <<<'PHP'
-            use Nyholm\Psr7\Response;
-            use Nyholm\Psr7\ServerRequest;
-            use Orbel\Cache\Cache;
-            use Orbel\Throttle\Throttle;
-            use Psr\Http\Message\ResponseInterface;
-            use Psr\Http\Message\ServerRequestInterface;
-            use Psr\Http\Server\RequestHandlerInterface;
-
-            require $argv[1] . '/vendor/autoload.php';
-            $handler = new class implements RequestHandlerInterface {
-                public function handle(ServerRequestInterface $request): ResponseInterface
-                {
-                    return new Response(200);
-                }
-            };
-            $request = new ServerRequest('GET', '/ping', serverParams: ['REMOTE_ADDR' => '203.0.113.9']);
-            $throttle = new Throttle(new Cache($argv[2]), requests: 5, seconds: 3600);
-            echo $throttle->process($request, $handler)->getStatusCode();
-            PHP;
-        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->directory];
+        $command = [PHP_BINARY, '-r', self::WORKER, dirname(__DIR__, 3), $this->directory];
         $process = proc_open($command, [1 => ['pipe', 'w']], $pipes);
 
         return [$process, $pipes[1]];

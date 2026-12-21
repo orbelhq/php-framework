@@ -14,24 +14,21 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class TrustedProxies
 {
+    /** The first 12 bytes of an IPv4 address mapped in IPv6. */
+    private const string MAPPED = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
+
     /**
-     * @var list<array{string, int}> each range as its packed address and its prefix length
+     * @var array<int, array{string, int}> each range as its packed address and its prefix length
      */
     private array $ranges;
 
     public function __construct(string $ranges = '')
     {
-        $parsed = [];
-
-        foreach (explode(',', $ranges) as $entry) {
-            $entry = trim($entry);
-
-            if ($entry !== '') {
-                $parsed[] = self::range($entry);
-            }
-        }
-
-        $this->ranges = $parsed;
+        $entries = array_filter(
+            array_map(trim(...), explode(',', $ranges)),
+            static fn(string $entry): bool => $entry !== '',
+        );
+        $this->ranges = array_map(self::range(...), $entries);
     }
 
     /**
@@ -41,30 +38,41 @@ final readonly class TrustedProxies
      */
     public function clientIp(ServerRequestInterface $request): string
     {
+        $client = self::remote($request);
+
+        return $this->trusts($client) ? $this->forwardedClient($request, $client) : $client;
+    }
+
+    private static function remote(ServerRequestInterface $request): string
+    {
         $remote = $request->getServerParams()['REMOTE_ADDR'] ?? '';
-        $client = is_string($remote) ? $remote : '';
 
-        if (!$this->trusts($client)) {
-            return $client;
-        }
+        return is_string($remote) ? $remote : '';
+    }
 
-        $forwarded = explode(',', implode(',', $request->getHeader('X-Forwarded-For')));
+    /**
+     * The first address from the right that is not a trusted proxy, else the last one read. The remote proxy is
+     * trusted, so it is the answer only when no forwarded address can be read.
+     */
+    private function forwardedClient(ServerRequestInterface $request, string $proxy): string
+    {
+        $walked = [$proxy, ...self::forwarded($request)];
 
-        foreach (array_reverse($forwarded) as $address) {
-            $address = trim($address);
+        return array_find($walked, fn(string $address): bool => !$this->trusts($address)) ?? end($walked);
+    }
 
-            if (self::pack($address) === null) {
-                break;
-            }
+    /**
+     * The addresses of `X-Forwarded-For` from the right, up to the first entry that is not an address.
+     *
+     * @return list<string>
+     */
+    private static function forwarded(ServerRequestInterface $request): array
+    {
+        $entries = explode(',', implode(',', $request->getHeader('X-Forwarded-For')));
+        $addresses = array_map(trim(...), array_reverse($entries));
+        $stop = array_find_key($addresses, static fn(string $address): bool => self::pack($address) === null);
 
-            $client = $address;
-
-            if (!$this->trusts($address)) {
-                break;
-            }
-        }
-
-        return $client;
+        return array_slice($addresses, 0, $stop);
     }
 
     private function trusts(string $address): bool
@@ -88,17 +96,32 @@ final readonly class TrustedProxies
     private static function range(string $entry): array
     {
         $parts = explode('/', $entry, 2);
-        $packed = self::pack($parts[0]);
-        $length = $packed === null ? 0 : strlen($packed) * 8;
-        $bits = $parts[1] ?? (string) $length;
+        $packed = self::pack($parts[0]) ?? throw self::notARange($entry);
+        $bits = self::bits(array_slice($parts, 1), strlen($packed) * 8);
 
-        if ($packed === null || !ctype_digit($bits) || (int) $bits > $length) {
-            throw new InvalidArgumentException(
-                sprintf('TRUSTED_PROXIES holds "%s", not an address or a range.', $entry),
-            );
-        }
+        return [$packed, $bits ?? throw self::notARange($entry)];
+    }
 
-        return [$packed, (int) $bits];
+    /**
+     * The prefix length written after the slash, or the whole address when none is; null when it does not fit.
+     *
+     * @param list<string> $written
+     */
+    private static function bits(array $written, int $length): ?int
+    {
+        return self::fitting($written[0] ?? (string) $length, $length);
+    }
+
+    private static function fitting(string $bits, int $length): ?int
+    {
+        $prefix = (int) $bits;
+
+        return ctype_digit($bits) && $prefix <= $length ? $prefix : null;
+    }
+
+    private static function notARange(string $entry): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf('TRUSTED_PROXIES holds "%s", not an address or a range.', $entry));
     }
 
     /**
@@ -123,12 +146,11 @@ final readonly class TrustedProxies
     {
         $packed = inet_pton($address);
 
-        if ($packed === false) {
-            return null;
-        }
+        return $packed === false ? null : self::unmapped($packed);
+    }
 
-        $mapped = str_repeat("\0", 10) . "\xff\xff";
-
-        return strlen($packed) === 16 && str_starts_with($packed, $mapped) ? substr($packed, 12) : $packed;
+    private static function unmapped(string $packed): string
+    {
+        return strlen($packed) === 16 && str_starts_with($packed, self::MAPPED) ? substr($packed, 12) : $packed;
     }
 }

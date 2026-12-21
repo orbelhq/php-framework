@@ -33,11 +33,8 @@ final class ThrottleWindowTest extends TestCase
     public function testTheResetIsTheTimeLeftInTheWindow(): void
     {
         $throttle = new Throttle(new ArrayCounter(), requests: 1, seconds: 3600);
-        $client = $this->client($throttle);
-        $client->get('/ping');
-        $before = time();
-        $refused = $client->get('/ping');
-        $after = time();
+        $this->client($throttle)->get('/ping');
+        [$before, $refused, $after] = $this->timed($throttle);
 
         self::assertSame(429, $refused->status());
         self::assertContains((int) $refused->header('Retry-After'), [3600 - $before % 3600, 3600 - $after % 3600]);

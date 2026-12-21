@@ -22,10 +22,7 @@ final class Blocks
      */
     public static function head(StreamInterface $stream, int $limit): string
     {
-        if ($stream->isSeekable()) {
-            $stream->rewind();
-        }
-
+        self::rewind($stream);
         $head = '';
 
         while (!$stream->eof() && strlen($head) < $limit) {
@@ -33,5 +30,15 @@ final class Blocks
         }
 
         return $head;
+    }
+
+    /**
+     * Goes back to the start of the stream, when it can.
+     */
+    public static function rewind(StreamInterface $stream): void
+    {
+        if ($stream->isSeekable()) {
+            $stream->rewind();
+        }
     }
 }

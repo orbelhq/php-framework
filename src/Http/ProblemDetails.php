@@ -52,14 +52,21 @@ final class ProblemDetails
 
     public static function fromThrowable(Throwable $error, bool $debug): ResponseInterface
     {
-        if ($error instanceof HttpException) {
-            return self::response($error->status, $error->getMessage(), $error->extensions, $error->headers);
-        }
+        return $error instanceof HttpException
+            ? self::response($error->status, $error->getMessage(), $error->extensions, $error->headers)
+            : self::unexpected($error, $debug);
+    }
 
+    /**
+     * A 500 that tells the error and its trace in debug only.
+     */
+    private static function unexpected(Throwable $error, bool $debug): ResponseInterface
+    {
         $trace = explode("\n", $error->getTraceAsString());
-        $extensions = $debug ? ['exception' => $error::class, 'trace' => $trace] : [];
 
-        return self::response(500, $debug ? $error->getMessage() : '', $extensions);
+        return $debug
+            ? self::response(500, $error->getMessage(), ['exception' => $error::class, 'trace' => $trace])
+            : self::response(500);
     }
 
     /**

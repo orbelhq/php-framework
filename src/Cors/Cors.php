@@ -36,19 +36,25 @@ final readonly class Cors implements MiddlewareInterface
     {
         $origin = $this->allowedOrigin($request->getHeaderLine('Origin'));
 
-        if ($origin === null) {
-            $response = $handler->handle($request);
+        return match (true) {
+            $origin === null => $this->withoutOrigin($handler->handle($request)),
+            self::isPreflight($request) => $this->preflight($request, $origin),
+            default => $this->withOrigin($handler->handle($request), $origin)
+                ->withHeader('Access-Control-Expose-Headers', self::EXPOSED),
+        };
+    }
 
-            // A shared cache must not serve this answer, without CORS headers, to an allowed origin.
-            return in_array('*', $this->origins, true) ? $response : $response->withAddedHeader('Vary', 'Origin');
-        }
+    private static function isPreflight(ServerRequestInterface $request): bool
+    {
+        return $request->getMethod() === 'OPTIONS' && $request->hasHeader('Access-Control-Request-Method');
+    }
 
-        if ($request->getMethod() === 'OPTIONS' && $request->hasHeader('Access-Control-Request-Method')) {
-            return $this->preflight($request, $origin);
-        }
-
-        return $this->withOrigin($handler->handle($request), $origin)
-            ->withHeader('Access-Control-Expose-Headers', self::EXPOSED);
+    /**
+     * A shared cache must not serve an answer without CORS headers to an allowed origin.
+     */
+    private function withoutOrigin(ResponseInterface $response): ResponseInterface
+    {
+        return in_array('*', $this->origins, true) ? $response : $response->withAddedHeader('Vary', 'Origin');
     }
 
     private function preflight(ServerRequestInterface $request, string $origin): ResponseInterface
@@ -83,14 +89,15 @@ final readonly class Cors implements MiddlewareInterface
      */
     private function allowedOrigin(string $origin): ?string
     {
-        if ($origin === '') {
-            return null;
-        }
+        return $origin === '' ? null : $this->listed($origin);
+    }
 
-        if (in_array('*', $this->origins, true)) {
-            return '*';
-        }
-
-        return in_array($origin, $this->origins, true) ? $origin : null;
+    private function listed(string $origin): ?string
+    {
+        return match (true) {
+            in_array('*', $this->origins, true) => '*',
+            in_array($origin, $this->origins, true) => $origin,
+            default => null,
+        };
     }
 }

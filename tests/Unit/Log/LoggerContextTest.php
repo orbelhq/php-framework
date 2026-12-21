@@ -69,23 +69,19 @@ final class LoggerContextTest extends TestCase
     public function testStringableValuesFillTheirPlaceholderAndArraysGoToTheJson(): void
     {
         $logger = new Logger('debug', $this->file);
-        $name = new class implements Stringable {
-            #[Override]
-            public function __toString(): string
-            {
-                return 'Ada';
-            }
-        };
 
-        $logger->info(new class implements Stringable {
-            #[Override]
-            public function __toString(): string
-            {
-                return 'Hello {name} {tags}';
-            }
-        }, ['name' => $name, 'tags' => ['a', 'b']]);
+        $logger->info(self::text('Hello {name} {tags}'), ['name' => self::text('Ada'), 'tags' => ['a', 'b']]);
 
         self::assertSame([' INFO Hello Ada {tags} {"tags":["a","b"]}'], $this->messages());
+    }
+
+    public function testEachPlaceholderIsReplacedOnceAndAValueIsWrittenAsItIs(): void
+    {
+        $logger = new Logger('debug', $this->file);
+
+        $logger->info('{first} {second}', ['first' => '{second}', 'second' => 'Ada']);
+
+        self::assertSame([' INFO {second} Ada'], $this->messages());
     }
 
     public function testTheJsonKeepsSlashesAndAccentsAndDropsWhatItCannotWrite(): void
@@ -108,5 +104,20 @@ final class LoggerContextTest extends TestCase
         self::assertIsArray($lines);
 
         return array_map(static fn(string $line): string => substr($line, 19), $lines);
+    }
+
+    private static function text(string $text): Stringable
+    {
+        return new readonly class ($text) implements Stringable {
+            public function __construct(
+                private string $text,
+            ) {}
+
+            #[Override]
+            public function __toString(): string
+            {
+                return $this->text;
+            }
+        };
     }
 }

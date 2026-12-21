@@ -46,11 +46,13 @@ final readonly class Entry
     public static function decode(string $contents): ?self
     {
         $serialized = substr($contents, self::CHECKSUM_LENGTH);
+        $intact = substr($contents, 0, self::CHECKSUM_LENGTH) === hash('xxh128', $serialized);
 
-        if (substr($contents, 0, self::CHECKSUM_LENGTH) !== hash('xxh128', $serialized)) {
-            return null;
-        }
+        return $intact ? self::unserialized($serialized) : null;
+    }
 
+    private static function unserialized(string $serialized): ?self
+    {
         try {
             $entry = unserialize($serialized);
         } catch (Throwable) {

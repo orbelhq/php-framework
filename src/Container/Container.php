@@ -48,10 +48,15 @@ final class Container implements ContainerInterface
     #[Override]
     public function get(string $id): mixed
     {
-        if (array_key_exists($id, $this->instances)) {
-            return $this->instances[$id];
+        if (!array_key_exists($id, $this->instances)) {
+            $this->instances[$id] = $this->resolve($id);
         }
 
+        return $this->instances[$id];
+    }
+
+    private function resolve(string $id): mixed
+    {
         if (isset($this->resolving[$id])) {
             throw new ContainerException(sprintf('Circular dependency while resolving "%s".', $id));
         }
@@ -59,12 +64,10 @@ final class Container implements ContainerInterface
         $this->resolving[$id] = true;
 
         try {
-            $service = isset($this->factories[$id]) ? ($this->factories[$id])($this) : $this->autowire($id);
+            return isset($this->factories[$id]) ? ($this->factories[$id])($this) : $this->autowire($id);
         } finally {
             unset($this->resolving[$id]);
         }
-
-        return $this->instances[$id] = $service;
     }
 
     /**
@@ -87,6 +90,17 @@ final class Container implements ContainerInterface
 
     private function autowire(string $id): object
     {
+        $class = self::instantiable($id);
+        $parameters = $class->getConstructor()?->getParameters() ?? [];
+
+        return $class->newInstanceArgs(array_map($this->resolveParameter(...), $parameters));
+    }
+
+    /**
+     * @return ReflectionClass<object>
+     */
+    private static function instantiable(string $id): ReflectionClass
+    {
         if (!class_exists($id)) {
             throw new NotFoundException(sprintf('No service or class named "%s".', $id));
         }
@@ -97,19 +111,20 @@ final class Container implements ContainerInterface
             throw new ContainerException(sprintf('"%s" cannot be instantiated; register a factory for it.', $id));
         }
 
-        $parameters = $class->getConstructor()?->getParameters() ?? [];
-
-        return $class->newInstanceArgs(array_map($this->resolveParameter(...), $parameters));
+        return $class;
     }
 
     private function resolveParameter(ReflectionParameter $parameter): mixed
     {
         $type = $parameter->getType();
 
-        if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-            return $this->get($type->getName());
-        }
+        return $type instanceof ReflectionNamedType && !$type->isBuiltin()
+            ? $this->get($type->getName())
+            : self::defaultValue($parameter);
+    }
 
+    private static function defaultValue(ReflectionParameter $parameter): mixed
+    {
         if ($parameter->isDefaultValueAvailable()) {
             return $parameter->getDefaultValue();
         }

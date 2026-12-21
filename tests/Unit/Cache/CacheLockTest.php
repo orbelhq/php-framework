@@ -33,29 +33,47 @@ final class CacheLockTest extends TestCase
 
     public function testAReaderOfAnExpiredEntryKeepsTheOneStoredMeanwhile(): void
     {
-        $hash = hash('sha256', 'k');
-        $file = sprintf('%s/%s.cache', $this->directory, $hash);
-        Files::write($file, new Entry('k', 'old', time() - 1)->encode());
+        $file = $this->expiredEntry();
         // The reader starts before the lock is taken: it would hold a copy of the lock otherwise.
         [$reader, $pipes] = $this->startReader();
 
         try {
             self::assertSame("ready\n", fgets($pipes[1]));
-            $lock = Files::open(sprintf('%s/%s.lock', $this->directory, substr($hash, 0, 2)), Files::PRIVATE_FILE);
-            $lock->lock(LOCK_EX);
-            fwrite($pipes[0], "read\n");
-            fclose($pipes[0]);
-
-            usleep(200_000);
-            Files::replace($file, new Entry('k', 'fresh', time() + 60)->encode(), Files::PRIVATE_FILE);
-            $lock->close();
-
+            $this->storeWhileTheReaderWaits($file, $pipes[0]);
             self::assertSame('fresh', stream_get_contents($pipes[1]));
         } finally {
             self::assertSame(0, proc_close($reader));
         }
 
         self::assertFileExists($file);
+    }
+
+    /**
+     * Writes an expired entry of `k` and returns its file.
+     */
+    private function expiredEntry(): string
+    {
+        $file = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'k'));
+        Files::write($file, new Entry('k', 'old', time() - 1)->encode());
+
+        return $file;
+    }
+
+    /**
+     * Takes the lock of `k`, tells the reader to read, and stores a fresh entry while the reader waits for the lock.
+     *
+     * @param resource $input
+     */
+    private function storeWhileTheReaderWaits(string $file, $input): void
+    {
+        $path = sprintf('%s/%s.lock', $this->directory, substr(hash('sha256', 'k'), 0, 2));
+        $lock = Files::open($path, Files::PRIVATE_FILE);
+        $lock->lock(LOCK_EX);
+        fwrite($input, "read\n");
+        fclose($input);
+        usleep(200_000);
+        Files::replace($file, new Entry('k', 'fresh', time() + 60)->encode(), Files::PRIVATE_FILE);
+        $lock->close();
     }
 
     /**

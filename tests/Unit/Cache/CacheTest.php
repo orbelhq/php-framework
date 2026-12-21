@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Cache;
 
 use DateInterval;
+use Generator;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
 use Orbel\Cache\InvalidKeyException;
@@ -66,17 +67,11 @@ final class CacheTest extends TestCase
     {
         $this->cache->set('later', 'value', 60);
         $this->cache->set('forever', 'value');
-        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
-        $damaged = $this->directory . '/damaged.cache';
-        file_put_contents($damaged, 'not serialized');
-        $stale = $this->directory . '/0-stale.cache';
-        file_put_contents($stale, hash('xxh128', EntryTest::UNSERIALIZABLE) . EntryTest::UNSERIALIZABLE);
+        $spoiled = $this->spoiledFiles();
 
         self::assertTrue($this->cache->prune());
 
-        self::assertFileDoesNotExist($stale);
-        self::assertFileDoesNotExist($expired);
-        self::assertFileDoesNotExist($damaged);
+        self::assertSame([], array_filter($spoiled, file_exists(...)));
         self::assertSame('value', $this->cache->get('later'));
         self::assertSame('value', $this->cache->get('forever'));
     }
@@ -124,17 +119,15 @@ final class CacheTest extends TestCase
         self::assertSame(1, $this->cache->increment('hits', 60));
         self::assertSame(2, $this->cache->increment('hits', 60));
 
+        $lock = sprintf('%s/%s.lock', $this->directory, substr(hash('sha256', 'hits'), 0, 2));
+        self::assertSame(0o600, fileperms($lock) & 0o777);
+    }
+
+    public function testIncrementStartsAgainFromAValueThatIsNoNumber(): void
+    {
         $this->cache->set('text', 'not a number');
 
         self::assertSame(1, $this->cache->increment('text', 60));
-        $lock = sprintf('%s/%s.lock', $this->directory, substr(hash('sha256', 'hits'), 0, 2));
-        self::assertSame(0o600, fileperms($lock) & 0o777);
-
-        $locks = glob($this->directory . '/*.lock');
-
-        foreach ($locks === false ? [] : $locks as $lock) {
-            unlink($lock);
-        }
     }
 
     public function testRememberComputesOnlyOnce(): void
@@ -154,6 +147,13 @@ final class CacheTest extends TestCase
         $this->cache->clear();
 
         self::assertFalse($this->cache->has('c'));
+    }
+
+    public function testSetMultipleStoresEveryValueAndRefusesAKeyThatIsNoStringOrInteger(): void
+    {
+        self::assertTrue($this->cache->setMultiple(['a' => 1, 'b' => 2, 'c' => 3]));
+        self::assertFalse($this->cache->setMultiple(self::pair(1.5, 'value')));
+        self::assertFalse($this->cache->has('1.5'));
     }
 
     public function testEachWriteAndDeleteReportsItsSuccess(): void
@@ -209,5 +209,28 @@ final class CacheTest extends TestCase
         Files::write($file, $contents);
 
         return $file;
+    }
+
+    /**
+     * Writes an expired entry, a damaged file and an entry of an older format, and returns their paths.
+     *
+     * @return list<string>
+     */
+    private function spoiledFiles(): array
+    {
+        $damaged = $this->directory . '/damaged.cache';
+        file_put_contents($damaged, 'not serialized');
+        $stale = $this->directory . '/0-stale.cache';
+        file_put_contents($stale, hash('xxh128', EntryTest::UNSERIALIZABLE) . EntryTest::UNSERIALIZABLE);
+
+        return [$this->put('expired', new Entry('expired', 'value', time() - 1)->encode()), $damaged, $stale];
+    }
+
+    /**
+     * @return Generator<mixed, mixed>
+     */
+    private static function pair(mixed $key, mixed $value): Generator
+    {
+        yield $key => $value;
     }
 }

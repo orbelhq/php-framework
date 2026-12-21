@@ -122,21 +122,39 @@ final class Files
     public static function replace(string $path, string $contents, int $mode): void
     {
         $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-
-        $create = static fn() => fopen($temporary, 'x');
-        $file = new OpenFile(self::attempt($create, sprintf('create "%s"', $temporary)));
+        $file = new OpenFile(self::attempt(static fn() => fopen($temporary, 'x'), sprintf('create "%s"', $temporary)));
 
         try {
-            self::mode($temporary, $mode);
-            $file->write($contents);
-            $file->close();
+            self::fill($file, $temporary, $contents, $mode);
             self::attempt(static fn(): bool => rename($temporary, $path), sprintf('replace "%s"', $path));
         } catch (FilesystemException $error) {
-            try {
-                self::remove($temporary);
-            } finally {
-                throw $error;
-            }
+            self::discard($temporary, $error);
+        }
+    }
+
+    /**
+     * Gives the new file its mode before anything is written to it, then writes and closes it.
+     *
+     * @throws FilesystemException when it cannot be written
+     */
+    private static function fill(OpenFile $file, string $temporary, string $contents, int $mode): void
+    {
+        self::mode($temporary, $mode);
+        $file->write($contents);
+        $file->close();
+    }
+
+    /**
+     * Deletes the temporary file of a replace that failed, then throws why it failed.
+     *
+     * @throws FilesystemException always
+     */
+    private static function discard(string $temporary, FilesystemException $error): never
+    {
+        try {
+            self::remove($temporary);
+        } finally {
+            throw $error;
         }
     }
 
@@ -162,10 +180,7 @@ final class Files
             self::attempt(static fn(): bool => unlink($path), sprintf('delete "%s"', $path));
         } catch (FilesystemException $error) {
             clearstatcache(true, $path);
-
-            if (file_exists($path)) {
-                throw $error;
-            }
+            self::throwWhen(file_exists($path), $error);
         }
     }
 
@@ -191,12 +206,20 @@ final class Files
             return self::attempt($operation, $action);
         } catch (FilesystemException $error) {
             clearstatcache(true, $path);
-
-            if (is_file($path)) {
-                throw $error;
-            }
+            self::throwWhen(is_file($path), $error);
 
             return null;
+        }
+    }
+
+    /**
+     * @throws FilesystemException the error, when the file is still there: it is not a file that another worker
+     *                             deleted meanwhile
+     */
+    private static function throwWhen(bool $stillThere, FilesystemException $error): void
+    {
+        if ($stillThere) {
+            throw $error;
         }
     }
 
@@ -225,12 +248,14 @@ final class Files
             restore_error_handler();
         }
 
-        if ($result === false) {
-            $reason = $warning === '' ? 'it failed' : $warning;
+        return $result === false ? throw self::failure($action, $warning) : $result;
+    }
 
-            throw new FilesystemException(sprintf('Cannot %s: %s', $action, $reason));
-        }
-
-        return $result;
+    /**
+     * @param string $warning the last warning of the operation, or nothing
+     */
+    private static function failure(string $action, string $warning): FilesystemException
+    {
+        return new FilesystemException(sprintf('Cannot %s: %s', $action, $warning === '' ? 'it failed' : $warning));
     }
 }

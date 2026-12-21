@@ -36,16 +36,27 @@ final readonly class Config
 
     public function get(string $key, mixed $default = null): mixed
     {
-        $value = $this->values;
+        $found = array_reduce(explode('.', $key), self::step(...), [$this->values]);
 
-        foreach (explode('.', $key) as $segment) {
-            if (!is_array($value) || !array_key_exists($segment, $value)) {
-                return $default;
-            }
-            $value = $value[$segment];
-        }
+        return $found === [] ? $default : $found[0];
+    }
 
-        return $value;
+    /**
+     * @param array{0?: mixed} $found the value found so far, wrapped, or nothing once a segment is missing
+     *
+     * @return array{0?: mixed}
+     */
+    private static function step(array $found, string $segment): array
+    {
+        return self::child($found[0] ?? null, $segment);
+    }
+
+    /**
+     * @return array{0?: mixed} the value under this segment, wrapped, or nothing when there is none
+     */
+    private static function child(mixed $value, string $segment): array
+    {
+        return is_array($value) && array_key_exists($segment, $value) ? [$value[$segment]] : [];
     }
 
     public function bool(string $key, bool $default = false): bool

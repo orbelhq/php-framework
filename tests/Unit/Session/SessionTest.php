@@ -36,23 +36,26 @@ final class SessionTest extends TestCase
         $container = new Container();
         $container->instance(CacheInterface::class, $this->cache);
         $app = new Application($container, new Router(), new VersionPolicy());
-        $app->routes(static function (Router $router): void {
-            $router->post(
-                '/sessions',
-                static fn(Sessions $sessions): ResponseInterface => Json::created(
-                    ['token' => $sessions->start(['user_id' => 7])->token],
-                ),
-            );
-            $router->get(
-                '/me',
-                static fn(Session $session): array => ['user_id' => $session->get('user_id')],
-            )->middleware(RequireSession::class);
-            $router->delete(
-                '/sessions',
-                static fn(Session $session, Sessions $sessions): null => $sessions->end($session),
-            )->middleware(RequireSession::class);
-        });
+        $app->routes(self::routes(...));
         $this->client = new TestClient($app);
+    }
+
+    private static function routes(Router $router): void
+    {
+        $router->post(
+            '/sessions',
+            static fn(Sessions $sessions): ResponseInterface => Json::created(
+                ['token' => $sessions->start(['user_id' => 7])->token],
+            ),
+        );
+        $router->get(
+            '/me',
+            static fn(Session $session): array => ['user_id' => $session->get('user_id')],
+        )->middleware(RequireSession::class);
+        $router->delete(
+            '/sessions',
+            static fn(Session $session, Sessions $sessions): null => $sessions->end($session),
+        )->middleware(RequireSession::class);
     }
 
     #[Override]

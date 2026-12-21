@@ -26,29 +26,50 @@ final readonly class ResponseEmitter
     public function emit(ResponseInterface $response): void
     {
         $body = new InertBody($response);
-        $status = $response->getStatusCode();
-        $statusLine = sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $response->getReasonPhrase());
-        $statusLine = self::line($statusLine);
-        $headers = [];
+        $this->sendHeaders($response);
+        $body->rewind();
 
-        foreach ($response->getHeaders() as $name => $values) {
-            foreach ($values as $value) {
-                $headers[] = self::line($name . ': ' . $value);
-            }
+        while (!$body->eof()) {
+            echo $body->read(Blocks::SIZE);
         }
+    }
 
+    /**
+     * Sends the status line and each header, once every line is checked.
+     *
+     * @throws LogicException when a header line holds a line break or a NUL byte
+     */
+    private function sendHeaders(ResponseInterface $response): void
+    {
+        $status = $response->getStatusCode();
+        $version = $response->getProtocolVersion();
+        $statusLine = self::line(sprintf('HTTP/%s %d %s', $version, $status, $response->getReasonPhrase()));
+        $headers = self::headerLines($response);
         $this->sapi->removeHeader('X-Powered-By'); // the PHP version helps an attacker only
         $this->sapi->header($statusLine, true, $status);
 
         foreach ($headers as $header) {
             $this->sapi->header($header, false);
         }
+    }
 
-        $body->rewind();
+    /**
+     * A checked line for each value of each header.
+     *
+     * @return list<string>
+     *
+     * @throws LogicException when a line holds a line break or a NUL byte
+     */
+    private static function headerLines(ResponseInterface $response): array
+    {
+        $lines = [];
 
-        while (!$body->eof()) {
-            echo $body->read(Blocks::SIZE);
+        foreach ($response->getHeaders() as $name => $values) {
+            $line = static fn(string $value): string => self::line($name . ': ' . $value);
+            array_push($lines, ...array_map($line, $values));
         }
+
+        return $lines;
     }
 
     /**

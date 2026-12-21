@@ -19,7 +19,7 @@ final readonly class Page
 
     public function __construct(public int $number = 1, public int $size = self::DEFAULT_SIZE)
     {
-        if ($size < 1 || $size > self::MAX_SIZE || $number < 1 || $number > intdiv(PHP_INT_MAX, $size)) {
+        if (!self::fits($number, $size)) {
             throw new HttpException(400, sprintf('Use page >= 1 and per_page between 1 and %d.', self::MAX_SIZE));
         }
     }
@@ -39,12 +39,29 @@ final readonly class Page
         return ($this->number - 1) * $this->size;
     }
 
+    /**
+     * Whether the size is allowed and the offset of the page is an integer.
+     */
+    private static function fits(int $number, int $size): bool
+    {
+        return self::allowed($size) && $number >= 1 && $number <= intdiv(PHP_INT_MAX, $size);
+    }
+
+    private static function allowed(int $size): bool
+    {
+        return $size >= 1 && $size <= self::MAX_SIZE;
+    }
+
     private static function integer(mixed $value): int
     {
-        if (is_int($value)) {
-            return $value;
-        }
+        return is_int($value) ? $value : self::digits($value);
+    }
 
+    /**
+     * The number the value writes in digits only, or 0.
+     */
+    private static function digits(mixed $value): int
+    {
         return is_string($value) && ctype_digit($value) ? (int) $value : 0;
     }
 }

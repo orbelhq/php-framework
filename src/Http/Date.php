@@ -17,10 +17,11 @@ final class Date
      */
     public static function parse(mixed $value): ?DateTimeImmutable
     {
-        if (!is_string($value)) {
-            return null;
-        }
+        return is_string($value) ? self::fromText($value) : null;
+    }
 
+    private static function fromText(string $value): ?DateTimeImmutable
+    {
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('UTC'));
 
         return $date !== false && $date->format('Y-m-d') === $value ? $date : null;

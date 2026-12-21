@@ -26,17 +26,9 @@ final class Folders
      */
     public static function create(string $path, int $mode): void
     {
-        if (is_dir($path)) {
-            return;
-        }
-
-        try {
-            Files::attempt(static fn(): bool => mkdir($path, $mode, true), sprintf('create the folder "%s"', $path));
-        } catch (FilesystemException $error) {
-            if (!is_dir($path)) {
-                throw $error;
-            }
-        }
+        // A folder that another worker created meanwhile is there too: mkdir() fails, is_dir() answers.
+        $create = static fn(): bool => is_dir($path) || mkdir($path, $mode, true) || is_dir($path);
+        Files::attempt($create, sprintf('create the folder "%s"', $path));
     }
 
     /**
@@ -52,6 +44,14 @@ final class Folders
             return;
         }
 
+        self::removeFolder($path);
+    }
+
+    /**
+     * @throws FilesystemException when something in it, or the folder, cannot be deleted
+     */
+    private static function removeFolder(string $path): void
+    {
         foreach (self::names($path) as $name) {
             self::remove($path . '/' . $name);
         }
@@ -69,21 +69,34 @@ final class Folders
      */
     public static function files(string $path): array
     {
-        $files = [];
+        $filesOf = static fn(string $name): array => self::filesOf($path, $name);
 
-        foreach (self::names($path) as $name) {
-            $child = $path . '/' . $name;
+        return array_merge(...array_map($filesOf, self::names($path)));
+    }
 
-            if (is_file($child)) {
-                $files[] = $name;
-            } elseif (is_dir($child) && !is_link($child)) {
-                foreach (self::files($child) as $file) {
-                    $files[] = $name . '/' . $file;
-                }
-            }
-        }
+    /**
+     * @return list<string> the file of this name, or the files of the folder of this name, by path from the parent
+     *
+     * @throws FilesystemException when a folder cannot be listed
+     */
+    private static function filesOf(string $parent, string $name): array
+    {
+        $path = $parent . '/' . $name;
+        $inFolder = static fn(string $file): string => $name . '/' . $file;
 
-        return $files;
+        return match (true) {
+            is_file($path) => [$name],
+            self::isFolder($path) => array_map($inFolder, self::files($path)),
+            default => [],
+        };
+    }
+
+    /**
+     * A folder that is not a link: a link to a folder is not followed.
+     */
+    private static function isFolder(string $path): bool
+    {
+        return is_dir($path) && !is_link($path);
     }
 
     /**

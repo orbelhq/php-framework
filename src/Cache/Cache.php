@@ -23,11 +23,11 @@ use Psr\SimpleCache\CacheInterface;
  */
 final readonly class Cache implements CacheInterface, Counter
 {
-    private Locks $locks;
+    private EntryFiles $files;
 
-    public function __construct(private string $directory)
+    public function __construct(string $directory)
     {
-        $this->locks = new Locks($directory);
+        $this->files = new EntryFiles($directory);
     }
 
     /**
@@ -51,7 +51,7 @@ final readonly class Cache implements CacheInterface, Counter
         }
 
         try {
-            $this->store($entry);
+            $this->files->store($entry);
         } catch (FilesystemException) {
             return false;
         }
@@ -68,15 +68,7 @@ final readonly class Cache implements CacheInterface, Counter
     #[Override]
     public function increment(string $key, int $seconds): int
     {
-        $file = $this->file($key);
-
-        return $this->locks->hold($file, function () use ($file, $key, $seconds): int {
-            $count = $this->decode($file, Files::read($file) ?? '')?->value;
-            $count = (is_int($count) ? $count : 0) + 1;
-            $this->write($file, Entry::lasting($key, $count, $seconds));
-
-            return $count;
-        });
+        return $this->files->increment($key, $seconds);
     }
 
     /**
@@ -105,7 +97,7 @@ final readonly class Cache implements CacheInterface, Counter
     public function delete(string $key): bool
     {
         try {
-            Files::remove($this->file($key));
+            Files::remove($this->files->file($key));
         } catch (FilesystemException) {
             return false;
         }
@@ -123,13 +115,13 @@ final readonly class Cache implements CacheInterface, Counter
      */
     public function prune(): bool
     {
-        return $this->sweep(fn(string $file): ?Entry => $this->live($file));
+        return $this->files->sweep($this->files->live(...));
     }
 
     #[Override]
     public function clear(): bool
     {
-        return $this->sweep(Files::remove(...));
+        return $this->files->sweep(Files::remove(...));
     }
 
     /**
@@ -160,10 +152,18 @@ final readonly class Cache implements CacheInterface, Counter
         $stored = true;
 
         foreach ($values as $key => $value) {
-            $stored = (is_string($key) || is_int($key)) && $this->set((string) $key, $value, $ttl) && $stored;
+            $stored = $this->setValid($key, $value, $ttl) && $stored;
         }
 
         return $stored;
+    }
+
+    /**
+     * Stores the value when its key is a string or an integer; false otherwise.
+     */
+    private function setValid(mixed $key, mixed $value, int|DateInterval|null $ttl): bool
+    {
+        return (is_string($key) || is_int($key)) && $this->set((string) $key, $value, $ttl);
     }
 
     /**
@@ -191,25 +191,6 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
-     * Writes the entry under the lock of its file: a reader that found the file dead never deletes it meanwhile.
-     *
-     * @throws FilesystemException when it cannot be written
-     */
-    private function store(Entry $entry): void
-    {
-        $file = $this->file($entry->key);
-        $this->locks->hold($file, fn() => $this->write($file, $entry));
-    }
-
-    /**
-     * @throws FilesystemException when it cannot be written
-     */
-    private function write(string $file, Entry $entry): void
-    {
-        Files::replace($file, $entry->encode(), Files::PRIVATE_FILE);
-    }
-
-    /**
      * The live entry of the key.
      *
      * @throws CacheException when it exists and cannot be read or deleted, or its lock cannot be taken
@@ -217,83 +198,9 @@ final readonly class Cache implements CacheInterface, Counter
     private function entry(string $key): ?Entry
     {
         try {
-            return $this->live($this->file($key));
+            return $this->files->live($this->files->file($key));
         } catch (FilesystemException $error) {
             throw new CacheException($error->getMessage(), previous: $error);
         }
-    }
-
-    /**
-     * The live entry of a cache file; a damaged or expired entry, or one of another key, is deleted and read as
-     * null. It is read again under the lock of the file before the delete: another worker may have just stored it.
-     *
-     * @throws FilesystemException when the entry cannot be read or deleted, or its lock cannot be taken
-     */
-    private function live(string $file): ?Entry
-    {
-        $contents = Files::read($file);
-
-        if ($contents === null) {
-            return null;
-        }
-
-        return $this->decode($file, $contents) ?? $this->locks->hold($file, fn(): ?Entry => $this->discard($file));
-    }
-
-    /**
-     * The live entry of the file, read again; deleted when it is dead still.
-     *
-     * @throws FilesystemException when the entry cannot be read or deleted, or its lock cannot be taken
-     */
-    private function discard(string $file): ?Entry
-    {
-        $entry = $this->decode($file, Files::read($file) ?? '');
-
-        if ($entry === null) {
-            Files::remove($file);
-        }
-
-        return $entry;
-    }
-
-    /**
-     * The entry of the contents when it is live and of the key of the file; null otherwise. Deletes nothing.
-     */
-    private function decode(string $file, string $contents): ?Entry
-    {
-        $entry = Entry::decode($contents);
-
-        return $entry !== null && !$entry->expired() && hash_equals($this->file($entry->key), $file) ? $entry : null;
-    }
-
-    /**
-     * Runs the operation on each file of an entry, even after one fails.
-     *
-     * @param Closure(string): mixed $operation
-     *
-     * @return bool false when the operation failed on a file
-     */
-    private function sweep(Closure $operation): bool
-    {
-        $swept = true;
-
-        foreach (Files::matching($this->directory . '/*.cache') as $file) {
-            try {
-                $operation($file);
-            } catch (FilesystemException) {
-                $swept = false;
-            }
-        }
-
-        return $swept;
-    }
-
-    private function file(string $key): string
-    {
-        if ($key === '' || strpbrk($key, '{}()/\@:') !== false) {
-            throw new InvalidKeyException(sprintf('Invalid cache key "%s".', $key));
-        }
-
-        return sprintf('%s/%s.cache', $this->directory, hash('sha256', $key));
     }
 }

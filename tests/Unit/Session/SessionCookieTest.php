@@ -69,12 +69,26 @@ final class SessionCookieTest extends TestCase
         self::assertSame(['data' => ['user_id' => 7]], $client->get('/me', $cookie)->json());
         self::assertSame(403, $client->delete('/sessions', $cookie)->status());
         self::assertSame(403, $client->delete('/sessions', $cookie + ['X-CSRF-Token' => 'wrong'])->status());
+    }
 
+    public function testTheLogoutWithTheCsrfTokenEndsTheSessionAndClearsTheCookie(): void
+    {
+        $session = $this->sessions->start(['user_id' => 7]);
+        $client = $this->client($this->sessions);
+        $cookie = ['Cookie' => 'theme=dark; __Host-orbel_session=' . $session->token];
         $logout = $client->delete('/sessions', $cookie + ['X-CSRF-Token' => $session->csrf()]);
 
         self::assertSame(204, $logout->status());
         self::assertSame($this->sessions->cookie(null), $logout->header('Set-Cookie'));
         self::assertSame(401, $client->get('/me', $cookie)->status());
+    }
+
+    public function testAnEmptyCookieIsNoToken(): void
+    {
+        $response = $this->client($this->sessions)->get('/me', ['Cookie' => Sessions::COOKIE . '=']);
+
+        self::assertSame(401, $response->status());
+        self::assertSame('A bearer token is required.', $response->json()['detail'] ?? null);
     }
 
     public function testTheCookieWithoutItsHostPrefixIsRefused(): void
@@ -114,26 +128,37 @@ final class SessionCookieTest extends TestCase
         $container = new Container();
         $container->instance(Sessions::class, $sessions);
         $app = new Application($container, new Router(), new VersionPolicy());
-        $app->routes(static function (Router $router): void {
-            $router->post('/sessions', static function (Sessions $sessions): ResponseInterface {
-                $session = $sessions->start(['user_id' => 7]);
-
-                return Json::created(['csrf' => $session->csrf()])->withHeader(
-                    'Set-Cookie',
-                    $sessions->cookie($session),
-                );
-            });
-            $router->get(
-                '/me',
-                static fn(Session $session): array => ['user_id' => $session->get('user_id')],
-            )->middleware(RequireSession::class);
-            $router->delete('/sessions', static function (Session $session, Sessions $sessions): ResponseInterface {
-                $sessions->end($session);
-
-                return Json::noContent()->withHeader('Set-Cookie', $sessions->cookie(null));
-            })->middleware(RequireSession::class);
-        });
+        $app->routes(self::routes(...));
 
         return new TestClient($app);
+    }
+
+    private static function routes(Router $router): void
+    {
+        $router->post('/sessions', self::login(...));
+        $router->get('/me', self::me(...))->middleware(RequireSession::class);
+        $router->delete('/sessions', self::logout(...))->middleware(RequireSession::class);
+    }
+
+    private static function login(Sessions $sessions): ResponseInterface
+    {
+        $session = $sessions->start(['user_id' => 7]);
+
+        return Json::created(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
+    }
+
+    /**
+     * @return array{user_id: mixed}
+     */
+    private static function me(Session $session): array
+    {
+        return ['user_id' => $session->get('user_id')];
+    }
+
+    private static function logout(Session $session, Sessions $sessions): ResponseInterface
+    {
+        $sessions->end($session);
+
+        return Json::noContent()->withHeader('Set-Cookie', $sessions->cookie(null));
     }
 }

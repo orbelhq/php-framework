@@ -8,6 +8,7 @@ use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class ProblemDetailsTest extends TestCase
 {
@@ -37,5 +38,34 @@ final class ProblemDetailsTest extends TestCase
         $body = Json::decode((string) ProblemDetails::response($status, 'Something.')->getBody());
 
         return $body['title'] ?? null;
+    }
+
+    public function testAnUnexpectedErrorTellsItsClassAndMessageInDebug(): void
+    {
+        $shown = self::problemOf(new RuntimeException('Disk is full'), true);
+
+        self::assertSame(RuntimeException::class, $shown['exception'] ?? null);
+        self::assertSame('Disk is full', $shown['detail'] ?? null);
+    }
+
+    public function testAnUnexpectedErrorTellsItsTraceInDebug(): void
+    {
+        self::assertIsList(self::problemOf(new RuntimeException('Disk is full'), true)['trace'] ?? null);
+    }
+
+    public function testAnUnexpectedErrorTellsNothingOutOfDebug(): void
+    {
+        self::assertSame(
+            ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500],
+            self::problemOf(new RuntimeException('Disk is full'), false),
+        );
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function problemOf(RuntimeException $error, bool $debug): array
+    {
+        return Json::decode((string) ProblemDetails::fromThrowable($error, $debug)->getBody());
     }
 }
