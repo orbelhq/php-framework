@@ -39,7 +39,7 @@ final class HydratorTest extends TestCase
         $this->expectException(ModelException::class);
         $this->expectExceptionMessage(sprintf('The field "%s" cannot be converted: ', $field));
 
-        Hydrator::hydrate(Product::class, [$field => $value] + self::PRODUCT);
+        new Hydrator(Product::class)->hydrate([$field => $value] + self::PRODUCT);
     }
 
     public function testANullForATypedFieldIsAModelError(): void
@@ -47,6 +47,17 @@ final class HydratorTest extends TestCase
         $this->expectException(ModelException::class);
         $this->expectExceptionMessage(Post::class . ' cannot be built: ');
 
-        Hydrator::hydrate(Post::class, ['id' => 1, 'title' => null]);
+        new Hydrator(Post::class)->hydrate(['id' => 1, 'title' => null]);
+    }
+
+    public function testOneHydratorBuildsEachOfItsRows(): void
+    {
+        $hydrator = new Hydrator(Post::class);
+
+        $first = $hydrator->hydrate(['id' => 1, 'title' => 'First', 'published' => true]);
+        $second = $hydrator->hydrate(['id' => 2, 'title' => 'Second']);
+
+        self::assertEquals(new Post(1, 'First', true), $first);
+        self::assertEquals(new Post(2, 'Second'), $second);
     }
 }

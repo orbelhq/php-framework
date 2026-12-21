@@ -173,7 +173,7 @@ final class ResponseSchema
     private static function render(string $class, string $model, array $row): ?array
     {
         try {
-            return Json::decode(Json::encode($class::make(Hydrator::hydrate($model, $row))->toArray()));
+            return Json::decode(Json::encode($class::make(new Hydrator($model)->hydrate($row))->toArray()));
         } catch (Exception|TypeError|ValueError) {
             return null;
         }

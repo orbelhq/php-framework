@@ -78,7 +78,7 @@ final readonly class Database
             return $rows;
         }
 
-        return array_map(static fn(array $row): object => Hydrator::hydrate($class, $row), $rows);
+        return array_map(new Hydrator($class)->hydrate(...), $rows);
     }
 
     /**

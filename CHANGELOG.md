@@ -97,6 +97,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- A repository, and each SQL query that returns models, reads the model class once for all its rows instead of once per row.
 - An MCP message reads the session once per guard to select its tools, whatever the number of tools it guards.
 - An SQL update runs two queries instead of three: it no longer reads the row before writing it.
 - `Database::transaction()` inside a transaction already open joins it, instead of failing.
