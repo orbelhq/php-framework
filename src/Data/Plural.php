@@ -29,7 +29,7 @@ final class Plural
      */
     public static function table(string $model): string
     {
-        return strtolower((string) preg_replace(self::WORD, '_$0', self::of($model)));
+        return self::words(self::of($model), '_');
     }
 
     /**
@@ -37,7 +37,15 @@ final class Plural
      */
     public static function route(string $model): string
     {
-        return strtolower((string) preg_replace(self::WORD, '-$0', self::of($model)));
+        return self::words(self::of($model), '-');
+    }
+
+    /**
+     * The words of a name in PascalCase, in lowercase and joined by the separator: `APIKey` is `api key` with a space.
+     */
+    public static function words(string $name, string $separator): string
+    {
+        return strtolower((string) preg_replace(self::WORD, $separator . '$0', $name));
     }
 
     /**

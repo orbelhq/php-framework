@@ -13,6 +13,9 @@ use Throwable;
  */
 final readonly class Kernel
 {
+    /** The kinds of `orbel make:*` built from a stub. */
+    private const array MAKE = ['controller', 'middleware', 'command', 'test'];
+
     /** @var array<string, Command> */
     private array $commands;
 
@@ -28,9 +31,6 @@ final readonly class Kernel
         }
         $this->commands = $indexed;
     }
-
-    /** The kinds of `orbel make:*` built from a stub. */
-    private const array MAKE = ['controller', 'middleware', 'command', 'test'];
 
     public static function default(string $basePath, Output $output = new Output()): self
     {

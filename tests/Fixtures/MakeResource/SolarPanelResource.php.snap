@@ -7,7 +7,7 @@ namespace App\SolarPanels;
 use Orbel\Http\Resource;
 
 /**
- * The JSON shape of one solarpanel: `$this->id` reads the field of the solarpanel.
+ * The JSON shape of one solar panel: `$this->id` reads the field of the solar panel.
  *
  * @extends Resource<SolarPanel>
  */

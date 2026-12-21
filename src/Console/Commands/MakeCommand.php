@@ -8,9 +8,9 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Console\Stub;
 use Orbel\Data\Plural;
 use Override;
-use RuntimeException;
 
 /**
  * `orbel make:controller`, `make:middleware`, `make:command` and `make:test`: one class from a stub, at its place.
@@ -74,28 +74,11 @@ final readonly class MakeCommand implements Command
 
         $kind = self::KINDS[$this->kind];
         $values = self::values($name);
-        $file = strtr($kind['file'], $values);
-        $stub = (string) file_get_contents(dirname(__DIR__) . '/Stubs/' . $kind['stub'] . '.stub');
-        $this->write($file, strtr($stub, $values));
+        $files = Stub::create($this->basePath, [strtr($kind['file'], $values) => Stub::render($kind['stub'], $values)]);
         $next = strtr($kind['next'], $values);
-        $output->result($arguments, ['files' => [$file], 'next' => $next], 'Created: ' . $file . PHP_EOL . $next);
+        $output->files($arguments, 'Created', $files, $next);
 
         return 0;
-    }
-
-    private function write(string $file, string $contents): void
-    {
-        $path = $this->basePath . '/' . $file;
-
-        if (is_file($path)) {
-            throw new RuntimeException(sprintf('%s already exists.', $file));
-        }
-
-        if (!is_dir(dirname($path))) {
-            mkdir(dirname($path), 0o777, true);
-        }
-
-        file_put_contents($path, $contents);
     }
 
     /**
@@ -103,14 +86,12 @@ final readonly class MakeCommand implements Command
      */
     private static function values(string $name): array
     {
-        $kebab = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $name));
-
         return [
             '{{name}}' => $name,
             '{{plural}}' => Plural::of($name),
             '{{lowerPlural}}' => Plural::table($name),
             '{{route}}' => Plural::route($name),
-            '{{command}}' => $kebab,
+            '{{command}}' => Plural::words($name, '-'),
         ];
     }
 }

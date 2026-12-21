@@ -43,7 +43,7 @@ final readonly class VersionNewCommand implements Command
         $file = sprintf('routes/v%d.php', $last + 1);
         copy(sprintf('%s/routes/v%d.php', $this->basePath, $last), $this->basePath . '/' . $file);
         $next = sprintf('Change in %s only what breaks clients; v%d keeps working.', $file, $last);
-        $output->result($arguments, ['files' => [$file], 'next' => $next], 'Created: ' . $file . PHP_EOL . $next);
+        $output->files($arguments, 'Created', [$file], $next);
 
         return 0;
     }

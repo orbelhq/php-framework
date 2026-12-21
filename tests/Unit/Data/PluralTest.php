@@ -50,6 +50,12 @@ final class PluralTest extends TestCase
         self::assertSame('user2_tokens', Plural::table('User2Token'));
     }
 
+    public function testTheWordsOfANameKeepAnAcronymWhole(): void
+    {
+        self::assertSame('api key', Plural::words('APIKey', ' '));
+        self::assertSame('send-html-report', Plural::words('SendHTMLReport', '-'));
+        self::assertSame('lamp', Plural::words('Lamp', '_'));
+    }
 
     public function testAWordWithoutAnSIsAlreadySingular(): void
     {

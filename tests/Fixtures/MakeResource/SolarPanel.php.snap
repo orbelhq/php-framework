@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\SolarPanels;
 
 /**
- * One solarpanel. Its JSON shape is SolarPanelResource, the public contract of the API.
+ * One solar panel. Its JSON shape is SolarPanelResource, the public contract of the API.
  */
 final readonly class SolarPanel
 {

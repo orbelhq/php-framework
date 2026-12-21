@@ -101,6 +101,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- `orbel make:resource` and `make:command` keep an acronym whole: `APIKey` gives the summary "List the api keys"
+  and `SendHTMLReport` the command `send-html-report`, as its table and route already did.
 - A request body that is a JSON list, such as `[1, 2]` or `[]`, answers `400` like any other body that is not a JSON
   object, instead of reaching the rules as numbered fields. `TestClient` sends `[]` as the object `{}`.
 - Every problem document carries the reason phrase of its status (RFC 9110 §15, RFC 6585) as its `title`, such as

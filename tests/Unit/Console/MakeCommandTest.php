@@ -85,6 +85,15 @@ final class MakeCommandTest extends TestCase
         self::assertSame('{"done":true}' . PHP_EOL, stream_get_contents($stream, offset: 0));
     }
 
+    public function testACommandNameKeepsAnAcronymWhole(): void
+    {
+        $this->make('command', ['SendHTMLReport']);
+
+        $code = (string) file_get_contents($this->project . '/src/Console/SendHTMLReportCommand.php');
+
+        self::assertStringContainsString("return 'send-html-report';", $code);
+    }
+
     public function testAnExistingFileIsNotOverwritten(): void
     {
         $this->make('middleware', ['Audit']);
