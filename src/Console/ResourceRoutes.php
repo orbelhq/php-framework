@@ -30,7 +30,7 @@ final readonly class ResourceRoutes
     {
         $routes = new self($name, $path ?? '/' . Plural::route($name));
 
-        return [sprintf('use App\\%s\\%sController;', Plural::of($name), $name), $routes->code($rules)];
+        return [sprintf('use App\\%s\\Interface\\%sController;', Plural::of($name), $name), $routes->code($rules)];
     }
 
     /**

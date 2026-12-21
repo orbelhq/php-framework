@@ -60,7 +60,7 @@ final class MakeApiCommandTest extends TestCase
         $this->writeShopWithUsers();
 
         self::assertSame(['created' => ['Product'], 'skipped' => ['User']], $this->make(['--json']));
-        self::assertFileExists($this->project . '/src/Products/ProductController.php');
+        self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
     public function testTheRoutesOfANewDomainFollowThoseOfTheFile(): void
@@ -70,7 +70,8 @@ final class MakeApiCommandTest extends TestCase
         $routes = $this->routes();
 
         self::assertStringContainsString(
-            "use App\\Products\\ProductController;\nuse App\\Users\\UserController;\nuse Orbel\\Routing\\Router;\n",
+            "use App\\Products\\Interface\\ProductController;\nuse App\\Users\\UserController;\n"
+            . "use Orbel\\Routing\\Router;\n",
             $routes,
         );
         self::assertStringContainsString(

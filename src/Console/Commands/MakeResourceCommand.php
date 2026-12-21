@@ -26,11 +26,13 @@ final readonly class MakeResourceCommand implements Command
 
     private const array PHP_TYPES = ['integer' => 'int', 'numeric' => 'float', 'boolean' => 'bool', 'array' => 'array'];
 
+    /** The path of each file of a domain, after `src/{plural}/`: `%1$s` is the plural, `%2$s` the model. */
     private const array FILES = [
-        'model' => '',
-        'repository' => 'Repository',
-        'resource' => 'Resource',
-        'controller' => 'Controller',
+        'model' => '%2$s',
+        'facade' => '%1$s',
+        'repository' => 'Application/%2$sRepository',
+        'resource' => 'Interface/%2$sResource',
+        'controller' => 'Interface/%2$sController',
     ];
 
     public function __construct(private string $basePath) {}
@@ -141,7 +143,8 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * Writes the model, repository, resource and controller of a domain, such as `src/Products/`.
+     * Writes the model and the façade of a domain, such as `src/Products/`, its repository in `Application/`, its
+     * resource and controller in `Interface/`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
      *
@@ -153,15 +156,11 @@ final readonly class MakeResourceCommand implements Command
     public function write(string $name, array $rules): array
     {
         self::assertFields(array_keys($rules));
-        $directory = 'src/' . Plural::of($name);
         $values = self::values($name, $rules);
-        $files = [];
+        $path = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
+        $files = array_map(static fn(string $stub): string => Stub::render($stub, $values), array_keys(self::FILES));
 
-        foreach (self::FILES as $stub => $suffix) {
-            $files[sprintf('%s/%s%s.php', $directory, $name, $suffix)] = Stub::render($stub, $values);
-        }
-
-        return Stub::create($this->basePath, $files);
+        return Stub::create($this->basePath, array_combine(array_map($path, self::FILES), $files));
     }
 
     /**

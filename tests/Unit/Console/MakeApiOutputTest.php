@@ -40,10 +40,10 @@ final class MakeApiOutputTest extends TestCase
             $this->make(['api.json']),
         );
         self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
-        self::assertFileExists($this->project . '/src/OrderItems/OrderItemController.php');
+        self::assertFileExists($this->project . '/src/OrderItems/Interface/OrderItemController.php');
         self::assertStringStartsWith(
             "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use App\\OrderItems\\OrderItemController;\nuse Orbel\\Routing\\Router;\n\n"
+            . "use App\\OrderItems\\Interface\\OrderItemController;\nuse Orbel\\Routing\\Router;\n\n"
             . "return static function (Router \$router): void {\n    \$router->get(",
             (string) file_get_contents($this->project . '/routes/v2.php'),
         );
@@ -75,7 +75,7 @@ final class MakeApiOutputTest extends TestCase
 
         $this->make([]);
 
-        self::assertFileExists($this->project . '/src/Categories/CategoryController.php');
+        self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
             "\$router->get('/categories/{id}', [CategoryController::class, 'show'])",
             (string) file_get_contents($this->project . '/routes/v1.php'),
@@ -129,7 +129,7 @@ final class MakeApiOutputTest extends TestCase
         file_put_contents(
             $this->project . '/routes/v1.php',
             "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use App\\Products\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
+            . "use App\\Products\\Interface\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
             . "return static function (Router \$router): void {\n"
             . "    \$router->get('/ping', static fn(): array => []);\n\n\n};\n",
         );

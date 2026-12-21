@@ -35,6 +35,16 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAnotherModuleIsReachedThroughItsRootNeverItsLayers(): void
+    {
+        $layer = '%s is in a layer of the module Shop\Catalog: go through the façade at its root.';
+
+        $this->analyse([dirname(self::fixture()) . '/Layers.php'], [
+            [sprintf($layer, 'Shop\Catalog\Application\ProductRepository'), 20],
+            [sprintf($layer, 'Shop\Catalog\Interface\ProductResource'), 20],
+        ]);
+    }
+
     public function testCodeUnderTheRootNamespaceBelongsToAModule(): void
     {
         $this->analyse([dirname(self::fixture()) . '/Stray.php', dirname(self::fixture()) . '/Root.php'], [

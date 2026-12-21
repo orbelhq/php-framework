@@ -1,4 +1,4 @@
-use App\SolarPanels\SolarPanelController;
+use App\SolarPanels\Interface\SolarPanelController;
 
     $router->get('/solar-panels', [SolarPanelController::class, 'index'])
         ->summary('List the solar panels')

@@ -18,6 +18,21 @@ use RuntimeException;
 
 final class MakeResourceCommandTest extends TestCase
 {
+    /** Stores a lamp with the generated façade, changes it and prints it with the generated controller. */
+    private const string RUN_LAMPS = <<<'PHP'
+        <?php
+        require $argv[1];
+        foreach (glob($argv[2] . '/src/Lamps/{,Application/,Interface/}*.php', GLOB_BRACE) as $file) {
+            require_once $file;
+        }
+        $storage = new Orbel\Data\Storage($argv[2] . '/storage');
+        $lamps = new App\Lamps\Lamps(new App\Lamps\Application\LampRepository($storage));
+        $lamps->create(new Orbel\Http\Input(['name' => 'Arc', 'price' => 9.5]));
+        $controller = new App\Lamps\Interface\LampController($lamps);
+        $controller->update(1, new Orbel\Http\Input(['price' => 12.5]));
+        echo json_encode($controller->show(1)->toArray());
+        PHP;
+
     private string $project;
 
     #[Override]
@@ -38,9 +53,10 @@ final class MakeResourceCommandTest extends TestCase
         self::assertSame(
             [
                 'src/Lamps/Lamp.php',
-                'src/Lamps/LampRepository.php',
-                'src/Lamps/LampResource.php',
-                'src/Lamps/LampController.php',
+                'src/Lamps/Lamps.php',
+                'src/Lamps/Application/LampRepository.php',
+                'src/Lamps/Interface/LampResource.php',
+                'src/Lamps/Interface/LampController.php',
             ],
             $this->make(['Lamp', 'name:string', 'price:float', '--json'])['files'] ?? null,
         );
@@ -113,7 +129,7 @@ final class MakeResourceCommandTest extends TestCase
         self::assertStringContainsString("\$router->get('/order_items/{id}'", $printed['routes']);
         self::assertStringContainsString(
             'storage/data/order_items.json',
-            (string) file_get_contents($this->project . '/src/OrderItems/OrderItemRepository.php'),
+            (string) file_get_contents($this->project . '/src/OrderItems/Application/OrderItemRepository.php'),
         );
     }
 
@@ -153,8 +169,8 @@ final class MakeResourceCommandTest extends TestCase
         $printed = $this->print(['Note']);
 
         self::assertStringStartsWith(
-            'Created: src/Notes/Note.php, src/Notes/NoteRepository.php, src/Notes/NoteResource.php, '
-            . "src/Notes/NoteController.php\n"
+            'Created: src/Notes/Note.php, src/Notes/Notes.php, src/Notes/Application/NoteRepository.php, '
+            . "src/Notes/Interface/NoteResource.php, src/Notes/Interface/NoteController.php\n"
             . "Add the routes to the function of a routes file, such as routes/v1.php:\n\n",
             $printed,
         );
@@ -223,26 +239,14 @@ final class MakeResourceCommandTest extends TestCase
     }
 
     /**
-     * Stores a lamp with the generated repository and shows it with the generated controller, in a
+     * Stores a lamp with the generated façade and shows it with the generated controller, in a
      * separate PHP process since the classes belong to the project.
      *
      * @return array<mixed>
      */
     private function runGeneratedCode(): array
     {
-        $script = <<<'PHP'
-            <?php
-            require $argv[1];
-            foreach (glob($argv[2] . '/src/Lamps/*.php') as $file) {
-                require_once $file;
-            }
-            $lamps = new App\Lamps\LampRepository(new Orbel\Data\Storage($argv[2] . '/storage'));
-            $lamps->create(['name' => 'Arc', 'price' => 9.5]);
-            $controller = new App\Lamps\LampController($lamps);
-            $controller->update(1, new Orbel\Http\Input(['price' => 12.5]));
-            echo json_encode($controller->show(1)->toArray());
-            PHP;
-        file_put_contents($this->project . '/run.php', $script);
+        file_put_contents($this->project . '/run.php', self::RUN_LAMPS);
         $autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
         $command = implode(
             ' ',

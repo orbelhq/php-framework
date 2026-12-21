@@ -51,15 +51,9 @@ are in `FunctionSizeRule::STRICT`.
   that map has no cycle and the rules refuse any other use, and any code under `Orbel\` outside a listed module.
   `orbel.legacyModules` lists the uses that wait for their removal (`Database` uses `Data`): it only shrinks too.
   `Foundation` wires the modules together.
-- No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
-  real value is deleted.
-
-## Architecture
-
-- [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
-  update it when a module or an extension point changes.
-- Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  that map has no cycle and the rules refuse any other use. `Foundation` wires the modules together.
+- In an application, a module keeps its façade and model at its root, its controller and resource in `Interface/`
+  and its repository in `Application/`. `ModuleDependencyRule` refuses a use of another module's `Interface\` or
+  `Application\` layer: other modules go through the façade. `make:resource` writes this layout.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 

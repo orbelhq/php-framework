@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Products\ProductController;
+use App\Products\Interface\ProductController;
 use Orbel\Routing\Router;
 
 return static function (Router $router): void {

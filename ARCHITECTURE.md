@@ -56,7 +56,8 @@ another method answers `405` with `Allow`.
 ## Modules
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
-`phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, any
+`phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, the use of
+a class in the `Interface` or `Application` layer of another module (a project's domains have them), any
 cycle in that map, and any code under `Orbel\` outside a listed module. `orbel.legacyModules` lists the uses that
 wait for their removal (`Database` uses `Data`), which may close a cycle until then. `Foundation` wires the others
 together.

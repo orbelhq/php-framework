@@ -20,6 +20,15 @@ use RuntimeException;
 
 final class MakeResourceOutputTest extends TestCase
 {
+    /** The files of the SolarPanels domain, after `src/SolarPanels/`. */
+    private const array FILES = [
+        'SolarPanel',
+        'SolarPanels',
+        'Application/SolarPanelRepository',
+        'Interface/SolarPanelResource',
+        'Interface/SolarPanelController',
+    ];
+
     private const string SNAPSHOTS = __DIR__ . '/../../Fixtures/MakeResource/';
 
     private string $project;
@@ -52,10 +61,10 @@ final class MakeResourceOutputTest extends TestCase
         self::assertSame(0, $exitCode);
         self::assertSame(self::snapshot('routes.snap'), $printed['routes'] ?? null);
 
-        foreach (['SolarPanel', 'SolarPanelRepository', 'SolarPanelResource', 'SolarPanelController'] as $class) {
+        foreach (self::FILES as $file) {
             self::assertSame(
-                self::snapshot($class . '.php.snap'),
-                file_get_contents(sprintf('%s/src/SolarPanels/%s.php', $this->project, $class)),
+                self::snapshot(basename($file) . '.php.snap'),
+                file_get_contents(sprintf('%s/src/SolarPanels/%s.php', $this->project, $file)),
             );
         }
     }

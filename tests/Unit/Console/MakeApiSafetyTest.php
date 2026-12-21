@@ -96,10 +96,13 @@ final class MakeApiSafetyTest extends TestCase
 
         self::assertSame(['created' => ['Note'], 'skipped' => []], $this->make());
 
-        $files = [$this->project . '/routes/v1.php', ...(array) glob($this->project . '/src/Notes/*.php')];
+        $files = [
+            $this->project . '/routes/v1.php',
+            ...(array) glob($this->project . '/src/Notes/{,Application/,Interface/}*.php', GLOB_BRACE),
+        ];
         $lints = array_map(static fn(mixed $file): string => self::lint((string) $file), $files);
 
-        self::assertCount(5, $lints);
+        self::assertCount(6, $lints);
         self::assertSame([], preg_grep('/^No syntax errors detected in /', $lints, PREG_GREP_INVERT));
         self::assertStringContainsString('mood', (string) file_get_contents($this->project . '/routes/v1.php'));
     }

@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\SolarPanels;
+namespace App\SolarPanels\Application;
 
+use App\SolarPanels\SolarPanel;
 use Orbel\Data\Repository;
 
 /**
  * Stores solar_panels in storage/data/solar_panels.json, or in the SQL table solar_panels with STORAGE_DRIVER=database.
+ * Only the SolarPanels façade uses it.
  *
  * @extends Repository<SolarPanel>
  */
