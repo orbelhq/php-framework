@@ -43,7 +43,19 @@ final readonly class Database
         $password = $env->get('DB_PASSWORD');
         $password = $password === '' ? null : $password;
 
-        return new self(new PDO($source->dsn, $user === '' ? null : $user, $password, $source->options));
+        return new self(PDO::connect($source->dsn, $user === '' ? null : $user, $password, $source->options));
+    }
+
+    /**
+     * Table and column names cannot be bound as parameters, so only plain identifiers are accepted.
+     */
+    public static function identifier(string $identifier): string
+    {
+        if (preg_match(self::IDENTIFIER, $identifier) !== 1) {
+            throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $identifier));
+        }
+
+        return $identifier;
     }
 
     /**
@@ -148,8 +160,7 @@ final readonly class Database
      */
     public function update(string $table, int $id, array $values): int
     {
-        $assign = static fn(string $column): string => self::identifier($column) . ' = ?';
-        $set = implode(', ', array_map($assign, array_keys($values)));
+        $set = implode(', ', self::equals(array_keys($values)));
         $sql = sprintf('UPDATE %s SET %s WHERE id = ?', self::identifier($table), $set);
 
         return $this->run($sql, [...array_values($values), $id])->rowCount();
@@ -245,21 +256,18 @@ final readonly class Database
             return ['', []];
         }
 
-        $condition = static fn(string $name): string => self::identifier($name) . ' = ?';
-        $conditions = array_map($condition, array_keys($where));
-
-        return [' WHERE ' . implode(' AND ', $conditions), array_values($where)];
+        return [' WHERE ' . implode(' AND ', self::equals(array_keys($where))), array_values($where)];
     }
 
     /**
-     * Table and column names cannot be bound as parameters, so only plain identifiers are accepted.
+     * `column = ?` for each column, to assign or to compare a bound value.
+     *
+     * @param list<string> $columns
+     *
+     * @return list<string>
      */
-    public static function identifier(string $identifier): string
+    private static function equals(array $columns): array
     {
-        if (preg_match(self::IDENTIFIER, $identifier) !== 1) {
-            throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $identifier));
-        }
-
-        return $identifier;
+        return array_map(static fn(string $column): string => self::identifier($column) . ' = ?', $columns);
     }
 }
