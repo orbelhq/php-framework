@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures;
 
 use ArrayObject;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -20,6 +21,7 @@ final readonly class RecordPaths implements MiddlewareInterface
      */
     public function __construct(private ArrayObject $paths) {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $this->paths->append($request->getUri()->getPath());

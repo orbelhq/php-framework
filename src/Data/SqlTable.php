@@ -11,6 +11,7 @@ use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
+use Override;
 use PDOException;
 
 /**
@@ -18,7 +19,7 @@ use PDOException;
  */
 final readonly class SqlTable implements Table
 {
-    public const CONFLICT = 'The data conflicts with a stored row, such as a value that must be unique.';
+    public const string CONFLICT = 'The data conflicts with a stored row, such as a value that must be unique.';
 
     private string $name;
 
@@ -30,11 +31,13 @@ final readonly class SqlTable implements Table
         $this->name = Database::identifier($name);
     }
 
+    #[Override]
     public function find(int $id): ?array
     {
         return $this->db->find($this->name, $id);
     }
 
+    #[Override]
     public function findMany(array $ids): array
     {
         if ($ids === []) {
@@ -53,6 +56,7 @@ final readonly class SqlTable implements Table
         return $keyed;
     }
 
+    #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
         $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
@@ -71,6 +75,7 @@ final readonly class SqlTable implements Table
         return $this->db->paginate($sql, array_values($query), $page);
     }
 
+    #[Override]
     public function insert(array $values): array
     {
         unset($values['id']);
@@ -80,6 +85,7 @@ final readonly class SqlTable implements Table
         return $this->db->find($this->name, $id) ?? ['id' => null, ...$values];
     }
 
+    #[Override]
     public function update(int $id, array $values): ?array
     {
         unset($values['id']);
@@ -91,6 +97,7 @@ final readonly class SqlTable implements Table
         return $this->find($id);
     }
 
+    #[Override]
     public function delete(int $id): bool
     {
         return self::guard(fn(): bool => $this->db->delete($this->name, $id));

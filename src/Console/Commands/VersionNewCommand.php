@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Override;
 use RuntimeException;
 
 /**
@@ -18,16 +19,19 @@ final readonly class VersionNewCommand implements Command
 {
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'version:new';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Start the next API version: copy the last routes/vN.php to routes/vN+1.php';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $last = self::lastVersion($this->basePath . '/routes');

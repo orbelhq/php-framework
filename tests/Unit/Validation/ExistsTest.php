@@ -9,6 +9,7 @@ use Orbel\Data\Table;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,6 +19,7 @@ final class ExistsTest extends TestCase
 
     private Validator $validator;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->file = sys_get_temp_dir() . '/orbel-exists-' . bin2hex(random_bytes(4)) . '.json';
@@ -26,6 +28,7 @@ final class ExistsTest extends TestCase
         $this->validator = new Validator(static fn(string $name): Table => $venues);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         unlink($this->file);
@@ -68,7 +71,7 @@ final class ExistsTest extends TestCase
 
     public function testWithoutTablesAndInListFiltersItIsNotChecked(): void
     {
-        $input = (new Validator())->validate(['venue_id' => 9], ['venue_id' => 'exists:venues']);
+        $input = new Validator()->validate(['venue_id' => 9], ['venue_id' => 'exists:venues']);
 
         self::assertSame(['venue_id' => 9], $input->all());
         self::assertSame('integer', Rule::filters(['venue_id' => 'required|integer|exists:venues'])['venue_id']);

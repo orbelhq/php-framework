@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit;
 
 use Orbel\Tests\PHPStan\FunctionSizeRule;
+use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 
@@ -23,6 +24,7 @@ final class PHPStanRulesTest extends RuleTestCase
         ]);
     }
 
+    #[Override]
     protected function getRule(): Rule
     {
         return new FunctionSizeRule(dirname(__DIR__) . '/PHPStan/Data');

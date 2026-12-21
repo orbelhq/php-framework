@@ -14,7 +14,7 @@ final readonly class Sessions
     /**
      * The `__Host-` prefix binds the cookie to this host, over HTTPS and on every path: no subdomain can set it.
      */
-    public const COOKIE = '__Host-orbel_session';
+    public const string COOKIE = '__Host-orbel_session';
 
     /**
      * @param int $lifetime seconds a session lasts after it starts

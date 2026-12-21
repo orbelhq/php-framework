@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Container;
 
 use Closure;
+use Override;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;
@@ -38,11 +39,13 @@ final class Container implements ContainerInterface
         $this->instances[$id] = $service;
     }
 
+    #[Override]
     public function has(string $id): bool
     {
         return isset($this->instances[$id]) || isset($this->factories[$id]) || class_exists($id);
     }
 
+    #[Override]
     public function get(string $id): mixed
     {
         if (array_key_exists($id, $this->instances)) {

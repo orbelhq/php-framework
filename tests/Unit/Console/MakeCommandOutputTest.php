@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeCommand;
 use Orbel\Console\Output;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,12 +16,14 @@ final class MakeCommandOutputTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -80,7 +83,7 @@ final class MakeCommandOutputTest extends TestCase
 
     public function testTheNameMustBeWholePascalCase(): void
     {
-        $usage = 'Give a name in PascalCase: orbel ' . (new MakeCommand($this->project, 'controller'))->description();
+        $usage = 'Give a name in PascalCase: orbel ' . new MakeCommand($this->project, 'controller')->description();
 
         foreach (['xOrder', 'Order-x'] as $name) {
             try {
@@ -102,7 +105,7 @@ final class MakeCommandOutputTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        $exitCode = (new MakeCommand($this->project, $kind))->run(Arguments::parse($argv), new Output($stream));
+        $exitCode = new MakeCommand($this->project, $kind)->run(Arguments::parse($argv), new Output($stream));
 
         return [$exitCode, (string) stream_get_contents($stream, offset: 0)];
     }

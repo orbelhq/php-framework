@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Testing;
 
 use Orbel\Testing\TestCase;
+use Override;
 use PHPUnit\Framework\AssertionFailedError;
 
 final class TestCaseTest extends TestCase
 {
     private static string $project;
 
+    #[Override]
     public static function setUpBeforeClass(): void
     {
         self::$project = sys_get_temp_dir() . '/orbel-testcase-' . bin2hex(random_bytes(4));
@@ -21,6 +23,7 @@ final class TestCaseTest extends TestCase
         );
     }
 
+    #[Override]
     public static function tearDownAfterClass(): void
     {
         unlink(self::$project . '/routes/v1.php');
@@ -88,6 +91,7 @@ final class TestCaseTest extends TestCase
         return $folders;
     }
 
+    #[Override]
     protected function basePath(): string
     {
         return self::$project;

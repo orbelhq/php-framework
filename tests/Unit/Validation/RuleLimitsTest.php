@@ -26,7 +26,7 @@ final class RuleLimitsTest extends TestCase
             'city' => 'max:4',
         ];
 
-        self::assertSame($data, (new Validator())->validate($data, $rules)->all());
+        self::assertSame($data, new Validator()->validate($data, $rules)->all());
     }
 
     public function testAFloatIsMeasuredByItsValue(): void
@@ -114,7 +114,7 @@ final class RuleLimitsTest extends TestCase
     private function errors(array $data, string $rules): array
     {
         try {
-            (new Validator())->validate($data, [(string) array_key_first($data) => $rules]);
+            new Validator()->validate($data, [(string) array_key_first($data) => $rules]);
 
             return [];
         } catch (ValidationException $error) {

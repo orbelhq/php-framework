@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
+use Override;
 
 /**
  * The single verification: code style, static analysis and tests. A task is done when it passes.
@@ -16,7 +17,7 @@ use Orbel\Console\ProcessRunner;
  */
 final readonly class CheckCommand implements Command
 {
-    private const STEPS = [
+    private const array STEPS = [
         'style' => ['vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none'],
         'analyse' => ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G'],
         'tests' => ['vendor/bin/phpunit', '--no-progress'],
@@ -24,16 +25,19 @@ final readonly class CheckCommand implements Command
 
     public function __construct(private ProcessRunner $runner) {}
 
+    #[Override]
     public function name(): string
     {
         return 'check';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Run code style, static analysis and tests; the work is done when this passes';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $steps = [];

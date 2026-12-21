@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use JsonException;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
+use Override;
 use RuntimeException;
 
 /**
@@ -25,6 +26,7 @@ final readonly class JsonTable implements Table
      *
      * @throws JsonException when the file is corrupted
      */
+    #[Override]
     public function find(int $id): ?array
     {
         $row = $this->read()[$id] ?? null;
@@ -39,6 +41,7 @@ final readonly class JsonTable implements Table
      *
      * @throws JsonException when the file is corrupted
      */
+    #[Override]
     public function findMany(array $ids): array
     {
         $rows = [];
@@ -61,6 +64,7 @@ final readonly class JsonTable implements Table
      *
      * @throws JsonException when the file is corrupted
      */
+    #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
         $sort = is_string($query['sort'] ?? null) ? $query['sort'] : 'id';
@@ -99,6 +103,7 @@ final readonly class JsonTable implements Table
      *
      * @throws JsonException when the file is corrupted
      */
+    #[Override]
     public function insert(array $values): array
     {
         $file = $this->open();
@@ -125,6 +130,7 @@ final readonly class JsonTable implements Table
      *
      * @throws JsonException when the file is corrupted
      */
+    #[Override]
     public function update(int $id, array $values): ?array
     {
         $file = $this->open();
@@ -149,6 +155,7 @@ final readonly class JsonTable implements Table
     /**
      * @throws JsonException when the file is corrupted
      */
+    #[Override]
     public function delete(int $id): bool
     {
         $file = $this->open();

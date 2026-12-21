@@ -10,6 +10,7 @@ use Orbel\Http\HttpException;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -20,6 +21,7 @@ final class McpRequestTest extends TestCase
 {
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         $echo = static fn(ServerRequestInterface $request): array => [

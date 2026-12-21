@@ -14,6 +14,7 @@ use Orbel\Session\RequireSession;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
@@ -23,12 +24,14 @@ final class SessionCookieTest extends TestCase
 
     private Sessions $sessions;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->cache = new Cache(sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4)));
         $this->sessions = new Sessions($this->cache, 3600, cookies: true);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         $this->cache->clear();

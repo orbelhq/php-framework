@@ -13,14 +13,14 @@ use stdClass;
  */
 final readonly class OpenApi
 {
-    private const PARAMETERS = [
+    private const array PARAMETERS = [
         'int' => ['type' => 'integer'],
         'string' => ['type' => 'string'],
         'slug' => ['type' => 'string', 'pattern' => '^[a-z0-9]+(?:-[a-z0-9]+)*$'],
         'uuid' => ['type' => 'string', 'format' => 'uuid'],
     ];
 
-    private const TYPES = [
+    private const array TYPES = [
         'string' => 'string',
         'email' => 'string',
         'url' => 'string',
@@ -36,7 +36,7 @@ final readonly class OpenApi
         'in' => 'string',
     ];
 
-    private const PROBLEM = ['$ref' => '#/components/responses/Problem'];
+    private const array PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
     public function __construct(
         private string $title,

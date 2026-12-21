@@ -11,6 +11,7 @@ use Orbel\Data\ModelException;
 use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
 use Orbel\Foundation\Application;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,12 +19,14 @@ final class StorageTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-storage-' . bin2hex(random_bytes(4));
         mkdir($this->project);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));

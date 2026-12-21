@@ -13,9 +13,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class Page
 {
-    public const DEFAULT_SIZE = 20;
+    public const int DEFAULT_SIZE = 20;
 
-    public const MAX_SIZE = 100;
+    public const int MAX_SIZE = 100;
 
     public function __construct(public int $number = 1, public int $size = self::DEFAULT_SIZE)
     {

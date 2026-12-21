@@ -10,6 +10,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
+use Override;
 
 /**
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
@@ -18,20 +19,23 @@ final readonly class MigrateStatusCommand implements Command
 {
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'migrate:status';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'List the SQL files of database/migrations, applied or pending';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $database = Database::fromEnv(Env::load($this->basePath . '/.env'));
-        $status = (new Migrator($database, $this->basePath . '/database/migrations'))->status();
+        $status = new Migrator($database, $this->basePath . '/database/migrations')->status();
 
         if ($arguments->json()) {
             $output->json(['migrations' => array_map(

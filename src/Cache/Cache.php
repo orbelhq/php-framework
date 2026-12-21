@@ -7,6 +7,7 @@ namespace Orbel\Cache;
 use Closure;
 use DateInterval;
 use DateTimeImmutable;
+use Override;
 use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 
@@ -22,6 +23,7 @@ final readonly class Cache implements CacheInterface, Counter
 {
     public function __construct(private string $directory) {}
 
+    #[Override]
     public function get(string $key, mixed $default = null): mixed
     {
         $entry = $this->read($key);
@@ -29,7 +31,8 @@ final readonly class Cache implements CacheInterface, Counter
         return $entry === null ? $default : $entry[1];
     }
 
-    public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
+    #[Override]
+    public function set(string $key, mixed $value, int|DateInterval|null $ttl = null): bool
     {
         $seconds = self::seconds($ttl);
 
@@ -68,6 +71,7 @@ final readonly class Cache implements CacheInterface, Counter
      *
      * @throws RuntimeException when the lock cannot be taken or the count cannot be stored
      */
+    #[Override]
     public function increment(string $key, int $seconds): int
     {
         $lock = $this->lock($key);
@@ -95,7 +99,7 @@ final readonly class Cache implements CacheInterface, Counter
      *
      * @return T
      */
-    public function remember(string $key, null|int|DateInterval $ttl, Closure $compute): mixed
+    public function remember(string $key, int|DateInterval|null $ttl, Closure $compute): mixed
     {
         $entry = $this->read($key);
 
@@ -110,6 +114,7 @@ final readonly class Cache implements CacheInterface, Counter
         return $value;
     }
 
+    #[Override]
     public function delete(string $key): bool
     {
         $file = $this->file($key);
@@ -134,6 +139,7 @@ final readonly class Cache implements CacheInterface, Counter
         }
     }
 
+    #[Override]
     public function clear(): bool
     {
         $files = glob($this->directory . '/*.cache');
@@ -150,6 +156,7 @@ final readonly class Cache implements CacheInterface, Counter
      *
      * @return array<string, mixed>
      */
+    #[Override]
     public function getMultiple(iterable $keys, mixed $default = null): array
     {
         $values = [];
@@ -164,7 +171,8 @@ final readonly class Cache implements CacheInterface, Counter
     /**
      * @param iterable<mixed, mixed> $values keys are the cache keys
      */
-    public function setMultiple(iterable $values, null|int|DateInterval $ttl = null): bool
+    #[Override]
+    public function setMultiple(iterable $values, int|DateInterval|null $ttl = null): bool
     {
         $stored = true;
 
@@ -178,6 +186,7 @@ final readonly class Cache implements CacheInterface, Counter
     /**
      * @param iterable<string> $keys
      */
+    #[Override]
     public function deleteMultiple(iterable $keys): bool
     {
         $deleted = true;
@@ -189,6 +198,7 @@ final readonly class Cache implements CacheInterface, Counter
         return $deleted;
     }
 
+    #[Override]
     public function has(string $key): bool
     {
         return $this->read($key) !== null;
@@ -270,7 +280,7 @@ final readonly class Cache implements CacheInterface, Counter
         return $lock;
     }
 
-    private static function seconds(null|int|DateInterval $ttl): ?int
+    private static function seconds(int|DateInterval|null $ttl): ?int
     {
         if (!$ttl instanceof DateInterval) {
             return $ttl;

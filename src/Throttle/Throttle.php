@@ -7,6 +7,7 @@ namespace Orbel\Throttle;
 use Orbel\Cache\Counter;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\TrustedProxies;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -27,6 +28,7 @@ final readonly class Throttle implements MiddlewareInterface
         private TrustedProxies $proxies = new TrustedProxies(),
     ) {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $now = time();

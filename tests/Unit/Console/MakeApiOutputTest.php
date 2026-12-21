@@ -9,12 +9,14 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class MakeApiOutputTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
@@ -22,6 +24,7 @@ final class MakeApiOutputTest extends TestCase
         mkdir($this->project . '/src/Users', 0o777, true);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -134,7 +137,7 @@ final class MakeApiOutputTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        $exitCode = (new MakeApiCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        $exitCode = new MakeApiCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
 
         return [$exitCode, (string) stream_get_contents($stream, offset: 0)];
     }

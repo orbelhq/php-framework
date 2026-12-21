@@ -17,7 +17,7 @@ use Orbel\Validation\Rule;
  */
 final class Router
 {
-    private const RESOURCE_ACTIONS = ['index', 'show', 'store', 'update', 'destroy'];
+    private const array RESOURCE_ACTIONS = ['index', 'show', 'store', 'update', 'destroy'];
 
     /** @var list<Route> */
     private array $routes = [];

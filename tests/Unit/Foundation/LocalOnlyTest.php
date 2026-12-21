@@ -50,7 +50,7 @@ final class LocalOnlyTest extends TestCase
     public function testInDebugALocalApiOnlyAnswersRequestsToLocalhost(): void
     {
         $send = static fn(bool $debug, string $host): TestResponse => new TestResponse(
-            (new Application(new Container(), new Router(), new VersionPolicy(), $debug))->handle(
+            new Application(new Container(), new Router(), new VersionPolicy(), $debug)->handle(
                 new ServerRequest('GET', 'http://' . $host . '/health', serverParams: ['REMOTE_ADDR' => '127.0.0.1']),
             ),
         );

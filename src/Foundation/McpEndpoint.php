@@ -11,6 +11,7 @@ use Orbel\Mcp\Server;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Session\RequireSession;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -28,9 +29,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class McpEndpoint implements RequestHandlerInterface
 {
-    public const PATH = '/mcp';
+    public const string PATH = '/mcp';
 
-    private const FOREIGN = 'MCP messages from another origin are refused.';
+    private const string FOREIGN = 'MCP messages from another origin are refused.';
 
     /**
      * @param list<MiddlewareInterface> $middleware the global middleware, run again for each tool call
@@ -41,6 +42,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
         private array $middleware = [],
     ) {}
 
+    #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $routes = array_values(array_filter($this->router->routes(), static fn(Route $route): bool => $route->isMcp()));

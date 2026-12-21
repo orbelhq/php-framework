@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class VersionPolicy
 {
-    private const HTTP_DATE = 'D, d M Y H:i:s \\G\\M\\T';
+    private const string HTTP_DATE = 'D, d M Y H:i:s \\G\\M\\T';
 
     /** @var array<int, array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}> */
     private array $deprecated = [];

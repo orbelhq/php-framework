@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\PHPStan;
 
+use Override;
 use PhpParser\Node;
 use PhpParser\Node\FunctionLike;
 use PhpParser\NodeFinder;
@@ -22,15 +23,15 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final class FunctionSizeRule implements Rule
 {
-    private const MAX_LINES = 30;
+    private const int MAX_LINES = 30;
 
-    private const MAX_PARAMETERS = 4;
+    private const int MAX_PARAMETERS = 4;
 
-    private const MAX_COMPLEXITY = 10;
+    private const int MAX_COMPLEXITY = 10;
 
-    private const MAX_NESTING = 3;
+    private const int MAX_NESTING = 3;
 
-    private const BRANCHES = [
+    private const array BRANCHES = [
         Node\Stmt\If_::class, Node\Stmt\ElseIf_::class, Node\Stmt\For_::class, Node\Stmt\Foreach_::class,
         Node\Stmt\While_::class, Node\Stmt\Do_::class, Node\Stmt\Case_::class, Node\Stmt\Catch_::class,
         Node\Expr\Match_::class, Node\Expr\Ternary::class, Node\Expr\BinaryOp\Coalesce::class,
@@ -38,7 +39,7 @@ final class FunctionSizeRule implements Rule
         Node\Expr\BinaryOp\LogicalAnd::class, Node\Expr\BinaryOp\LogicalOr::class,
     ];
 
-    private const BLOCKS = [
+    private const array BLOCKS = [
         Node\Stmt\If_::class, Node\Stmt\For_::class, Node\Stmt\Foreach_::class, Node\Stmt\While_::class,
         Node\Stmt\Do_::class, Node\Stmt\Switch_::class, Node\Stmt\TryCatch::class,
     ];
@@ -48,11 +49,13 @@ final class FunctionSizeRule implements Rule
      */
     public function __construct(private readonly string $directory) {}
 
+    #[Override]
     public function getNodeType(): string
     {
         return FunctionLike::class;
     }
 
+    #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
         $function = $node instanceof Node\Stmt\ClassMethod || $node instanceof Node\Stmt\Function_;
@@ -71,7 +74,7 @@ final class FunctionSizeRule implements Rule
                 '%s has %d parameters, %d at most.',
             ],
             'complexity' => [
-                1 + count((new NodeFinder())->find($statements, self::isBranch(...))),
+                1 + count(new NodeFinder()->find($statements, self::isBranch(...))),
                 self::MAX_COMPLEXITY,
                 '%s has a cyclomatic complexity of %d, %d at most.',
             ],

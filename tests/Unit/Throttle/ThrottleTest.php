@@ -14,6 +14,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Throttle\Throttle;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -25,12 +26,14 @@ final class ThrottleTest extends TestCase
 
     private string $directory;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir() . '/orbel-throttle-' . bin2hex(random_bytes(4));
         $this->cache = new Cache($this->directory);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         $this->cache->clear();
@@ -206,6 +209,7 @@ final class ThrottleTest extends TestCase
     private function statusOf(Throttle $throttle, ServerRequestInterface $request): int
     {
         $handler = new class implements RequestHandlerInterface {
+            #[Override]
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
                 return new Response(200);

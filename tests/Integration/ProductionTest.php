@@ -6,12 +6,14 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class ProductionTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-production-' . bin2hex(random_bytes(4));
@@ -27,6 +29,7 @@ final class ProductionTest extends TestCase
         );
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -53,7 +56,7 @@ final class ProductionTest extends TestCase
      */
     private function boom(): array
     {
-        $response = (new TestClient(Application::create($this->project)))->get('/v1/boom');
+        $response = new TestClient(Application::create($this->project))->get('/v1/boom');
         self::assertSame(500, $response->status());
 
         return $response->json();

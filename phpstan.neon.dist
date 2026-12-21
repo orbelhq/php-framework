@@ -13,6 +13,7 @@ parameters:
     scanFiles:
         - stubs/frankenphp.php
     treatPhpDocTypesAsCertain: false
+    checkMissingOverrideMethodAttribute: true
 
 rules:
     - Orbel\Tests\PHPStan\FileSizeRule

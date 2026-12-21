@@ -59,7 +59,7 @@ final class PluralTest extends TestCase
     public function testTheRepositoryOfACategoryStoresItInCategories(): void
     {
         $path = sys_get_temp_dir() . '/orbel-plural-' . bin2hex(random_bytes(4));
-        (new CategoryRepository(new Storage($path)))->create(['name' => 'Jazz']);
+        new CategoryRepository(new Storage($path))->create(['name' => 'Jazz']);
 
         self::assertFileExists($path . '/data/categories.json');
 

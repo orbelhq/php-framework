@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
+use Override;
 
 /**
  * `orbel up`, `down` and `logs`: the project's Docker services, through `docker compose`.
@@ -16,7 +17,7 @@ use Orbel\Console\ProcessRunner;
  */
 final readonly class ComposeCommand implements Command
 {
-    private const DESCRIPTIONS = [
+    private const array DESCRIPTIONS = [
         'up' => 'Start the API and its services with Docker (docker compose up)',
         'down' => 'Stop and remove the Docker services of the project (docker compose down)',
         'logs' => 'Show the logs of the Docker services, such as orbel logs -f api (docker compose logs)',
@@ -27,16 +28,19 @@ final readonly class ComposeCommand implements Command
      */
     public function __construct(private ProcessRunner $runner, private string $action) {}
 
+    #[Override]
     public function name(): string
     {
         return $this->action;
     }
 
+    #[Override]
     public function description(): string
     {
         return self::DESCRIPTIONS[$this->action];
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $options = array_map(

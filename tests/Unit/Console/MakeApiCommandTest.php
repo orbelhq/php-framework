@@ -11,13 +11,14 @@ use Orbel\Console\Output;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class MakeApiCommandTest extends TestCase
 {
-    private const RULES = [
+    private const array RULES = [
         'name' => 'required|string|max:80',
         'email' => 'required|email',
         'site' => 'nullable|url',
@@ -27,12 +28,14 @@ final class MakeApiCommandTest extends TestCase
 
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', 0o777, true);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -40,7 +43,7 @@ final class MakeApiCommandTest extends TestCase
 
     public function testTheRulesOfADocumentComeBackFromIt(): void
     {
-        $route = (new Router())->post('/products', static fn(): array => [])->rules(self::RULES);
+        $route = new Router()->post('/products', static fn(): array => [])->rules(self::RULES);
 
         self::assertSame(self::RULES, OpenApi::rules(OpenApi::inputSchema($route)));
     }
@@ -78,7 +81,7 @@ final class MakeApiCommandTest extends TestCase
         });
         file_put_contents(
             $this->project . '/openapi.json',
-            Json::encode((new OpenApi('Blog', '1.0.0'))->document($router->routes())),
+            Json::encode(new OpenApi('Blog', '1.0.0')->document($router->routes())),
         );
         file_put_contents($this->project . '/routes/v1.php', "<?php\n\ndeclare(strict_types=1);\n");
 
@@ -195,7 +198,7 @@ final class MakeApiCommandTest extends TestCase
             $router->post('/users', static fn(): array => [])->rules(['name' => 'required|string']);
         });
 
-        return (new OpenApi('Shop', '1.0.0'))->document($router->routes());
+        return new OpenApi('Shop', '1.0.0')->document($router->routes());
     }
 
     /**
@@ -207,7 +210,7 @@ final class MakeApiCommandTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        (new MakeApiCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        new MakeApiCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
         rewind($stream);
 
         return Json::decode((string) stream_get_contents($stream));

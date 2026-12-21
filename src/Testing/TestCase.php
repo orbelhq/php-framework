@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Orbel\Data\Storage;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
+use Override;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 
 /**
@@ -63,7 +64,7 @@ abstract class TestCase extends BaseTestCase
     {
         if ($this->app === null) {
             $this->storage = sys_get_temp_dir() . '/orbel-test-' . bin2hex(random_bytes(6));
-            $this->app = (new AppLoader($this->basePath()))->load();
+            $this->app = new AppLoader($this->basePath())->load();
             $this->app->container()->instance(Storage::class, new Storage($this->storage));
         }
 
@@ -78,6 +79,7 @@ abstract class TestCase extends BaseTestCase
         return InstalledVersions::getRootPackage()['install_path'];
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if ($this->storage !== null) {

@@ -9,6 +9,7 @@ use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 use Orbel\Http\HttpException;
+use Override;
 use PDOException;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +23,7 @@ final class DatabaseServersTest extends TestCase
 
     private string $directory;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->db = Database::fromEnv(new Env(getenv()));
@@ -36,6 +38,7 @@ final class DatabaseServersTest extends TestCase
         );
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->directory));
@@ -52,7 +55,7 @@ final class DatabaseServersTest extends TestCase
 
     public function testRowsKeepTheirIdAndBooleans(): void
     {
-        (new Migrator($this->db, $this->directory))->migrate();
+        new Migrator($this->db, $this->directory)->migrate();
 
         self::assertSame(1, $this->db->insert('tags', ['name' => 'php', 'pinned' => false]));
         self::assertSame(2, $this->db->insert('tags', ['name' => 'go', 'pinned' => true]));
@@ -64,7 +67,7 @@ final class DatabaseServersTest extends TestCase
 
     public function testAUniqueValueTakenTwiceIsAConflict(): void
     {
-        (new Migrator($this->db, $this->directory))->migrate();
+        new Migrator($this->db, $this->directory)->migrate();
         $tags = new SqlTable($this->db, 'tags');
         $tags->insert(['name' => 'php', 'pinned' => false]);
 

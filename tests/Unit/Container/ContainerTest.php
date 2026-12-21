@@ -38,14 +38,14 @@ final class ContainerTest extends TestCase
     {
         $this->expectException(NotFoundException::class);
 
-        (new Container())->get('missing.service');
+        new Container()->get('missing.service');
     }
 
     public function testInterfacesNeedAFactory(): void
     {
         $this->expectException(ContainerException::class);
 
-        (new Container())->get(MiddlewareInterface::class);
+        new Container()->get(MiddlewareInterface::class);
     }
 
     public function testAnAbstractClassNeedsAFactory(): void
@@ -54,7 +54,7 @@ final class ContainerTest extends TestCase
             new ContainerException('"' . Repository::class . '" cannot be instantiated; register a factory for it.'),
         );
 
-        (new Container())->get(Repository::class);
+        new Container()->get(Repository::class);
     }
 
     public function testMakeRefusesAServiceOfAnotherClass(): void

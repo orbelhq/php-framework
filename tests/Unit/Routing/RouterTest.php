@@ -40,7 +40,7 @@ final class RouterTest extends TestCase
     {
         $this->expectExceptionObject(new HttpException(404, 'No route matches "/nope".'));
 
-        (new Router())->match('GET', '/nope');
+        new Router()->match('GET', '/nope');
     }
 
     public function testGroupsAddAPrefix(): void
@@ -55,31 +55,31 @@ final class RouterTest extends TestCase
 
     public function testAnIntParameterRejectsText(): void
     {
-        self::assertNull((new PathPattern('/users/{id:int}'))->match('/users/abc'));
+        self::assertNull(new PathPattern('/users/{id:int}')->match('/users/abc'));
     }
 
     public function testAPathEndsAtItsLastCharacterNotBeforeANewline(): void
     {
-        self::assertNull((new PathPattern('/users/{id}'))->match("/users/5\n"));
-        self::assertNull((new PathPattern('/users'))->match("/users\n"));
-        self::assertFalse((new VersionPolicy())->isVersioned("/v1\n"));
-        self::assertTrue((new VersionPolicy())->isVersioned('/v1'));
+        self::assertNull(new PathPattern('/users/{id}')->match("/users/5\n"));
+        self::assertNull(new PathPattern('/users')->match("/users\n"));
+        self::assertFalse(new VersionPolicy()->isVersioned("/v1\n"));
+        self::assertTrue(new VersionPolicy()->isVersioned('/v1'));
     }
 
     public function testAStringParameterStaysEncodedAndAnIntegerMustFit(): void
     {
-        self::assertSame(['name' => 'a%20b%2Fc'], (new PathPattern('/files/{name}'))->match('/files/a%20b%2Fc'));
-        self::assertNull((new PathPattern('/users/{id}'))->match('/users/99999999999999999999'));
-        self::assertSame(['id' => PHP_INT_MAX], (new PathPattern('/users/{id}'))->match('/users/09223372036854775807'));
-        self::assertSame(['id' => 7], (new PathPattern('/users/{id}'))->match('/users/007'));
+        self::assertSame(['name' => 'a%20b%2Fc'], new PathPattern('/files/{name}')->match('/files/a%20b%2Fc'));
+        self::assertNull(new PathPattern('/users/{id}')->match('/users/99999999999999999999'));
+        self::assertSame(['id' => PHP_INT_MAX], new PathPattern('/users/{id}')->match('/users/09223372036854775807'));
+        self::assertSame(['id' => 7], new PathPattern('/users/{id}')->match('/users/007'));
     }
 
     public function testIdParametersAreIntegersByDefault(): void
     {
-        self::assertSame(['user_id' => 7, 'id' => 3], (new PathPattern('/users/{user_id}/posts/{id}'))
+        self::assertSame(['user_id' => 7, 'id' => 3], new PathPattern('/users/{user_id}/posts/{id}')
             ->match('/users/7/posts/3'));
-        self::assertNull((new PathPattern('/users/{id}'))->match('/users/abc'));
-        self::assertSame(['name' => 'ada'], (new PathPattern('/users/{name}'))->match('/users/ada'));
+        self::assertNull(new PathPattern('/users/{id}')->match('/users/abc'));
+        self::assertSame(['name' => 'ada'], new PathPattern('/users/{name}')->match('/users/ada'));
     }
 
     public function testUnknownParameterTypesFailFast(): void

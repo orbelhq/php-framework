@@ -12,6 +12,7 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
 
@@ -23,6 +24,7 @@ final class McpSessionTest extends TestCase
 
     private string $token;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->cache = new Cache(sys_get_temp_dir() . '/orbel-mcp-sessions-' . bin2hex(random_bytes(4)));
@@ -40,6 +42,7 @@ final class McpSessionTest extends TestCase
         $this->client = new TestClient($app);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         $this->cache->clear();

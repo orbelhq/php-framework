@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Fixtures;
 
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -16,6 +17,7 @@ final readonly class TraceMiddleware implements MiddlewareInterface
 {
     public function __construct(private string $name) {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         return $handler->handle($request)->withAddedHeader('X-Trace', $this->name);

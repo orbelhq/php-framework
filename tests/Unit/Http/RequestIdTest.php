@@ -30,7 +30,7 @@ final class RequestIdTest extends TestCase
 
     public function testASafeIdOfTheClientIsKeptAndReachesTheController(): void
     {
-        $response = (new TestClient(self::app()))->get('/v1/ping', ['X-Request-Id' => 'abc-123.x_y']);
+        $response = new TestClient(self::app())->get('/v1/ping', ['X-Request-Id' => 'abc-123.x_y']);
 
         self::assertSame('abc-123.x_y', $response->header('X-Request-Id'));
         self::assertSame(['data' => ['id' => 'abc-123.x_y']], $response->json());
@@ -38,7 +38,7 @@ final class RequestIdTest extends TestCase
 
     public function testAnUnsafeIdOfTheClientIsReplaced(): void
     {
-        $id = (new TestClient(self::app()))->get(
+        $id = new TestClient(self::app())->get(
             '/v1/ping',
             ['X-Request-Id' => '<script>alert(1)</script>'],
         )->header('X-Request-Id');
@@ -53,7 +53,7 @@ final class RequestIdTest extends TestCase
         $file = sys_get_temp_dir() . '/orbel-log-' . bin2hex(random_bytes(4));
         $app = self::app();
         $app->log(new RequestLog(new Logger('debug', $file)));
-        (new TestClient($app))->get('/v1/ping?token=secret', ['X-Request-Id' => 'r1']);
+        new TestClient($app)->get('/v1/ping?token=secret', ['X-Request-Id' => 'r1']);
         $line = (string) file_get_contents($file);
         unlink($file);
 

@@ -6,6 +6,7 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Foundation\AppLoader;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -13,12 +14,14 @@ final class AppLoaderTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-loader-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/bootstrap', recursive: true);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -34,7 +37,7 @@ final class AppLoaderTest extends TestCase
             return $app;
             PHP);
 
-        self::assertSame(200, (new TestClient((new AppLoader($this->project))->load()))->get('/booted')->status());
+        self::assertSame(200, new TestClient(new AppLoader($this->project)->load())->get('/booted')->status());
     }
 
     public function testABootstrapThatReturnsSomethingElseIsRefused(): void
@@ -44,6 +47,6 @@ final class AppLoaderTest extends TestCase
         $this->expectExceptionObject(
             new RuntimeException('bootstrap/app.php must return an Orbel\Foundation\Application.'),
         );
-        (new AppLoader($this->project))->load();
+        new AppLoader($this->project)->load();
     }
 }

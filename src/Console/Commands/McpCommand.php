@@ -11,6 +11,7 @@ use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Mcp\Server;
 use Orbel\Mcp\Tools;
+use Override;
 use Throwable;
 
 /**
@@ -33,16 +34,19 @@ final readonly class McpCommand implements Command, Tools
         $this->input = $input ?? STDIN;
     }
 
+    #[Override]
     public function name(): string
     {
         return 'mcp';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Start the development MCP server on stdio, for the AI agents that write the project';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $server = new Server(Application::VERSION, $this);
@@ -58,6 +62,7 @@ final readonly class McpCommand implements Command, Tools
         return 0;
     }
 
+    #[Override]
     public function list(): array
     {
         $tools = [];
@@ -73,6 +78,7 @@ final readonly class McpCommand implements Command, Tools
         return $tools;
     }
 
+    #[Override]
     public function call(string $name, array $arguments): ?array
     {
         $command = $this->tools[$name] ?? null;

@@ -28,7 +28,7 @@ use Throwable;
 final class ResponseSchema
 {
     /** The problem details that every error answers (RFC 9457); `errors` comes with a 422. */
-    public const PROBLEM = [
+    public const array PROBLEM = [
         'type' => 'object',
         'required' => ['type', 'title', 'status'],
         'properties' => [
@@ -223,7 +223,7 @@ final class ResponseSchema
         $fake = new Fake();
         $row = [];
 
-        foreach ((new ReflectionClass($model))->getConstructor()?->getParameters() ?? [] as $parameter) {
+        foreach (new ReflectionClass($model)->getConstructor()?->getParameters() ?? [] as $parameter) {
             $type = $parameter->getType();
             $name = $parameter->getName();
 

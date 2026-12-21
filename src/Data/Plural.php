@@ -13,7 +13,7 @@ namespace Orbel\Data;
 final class Plural
 {
     /** Where a new word starts in a model name: `OrderItem` is `Order Item`, `APIKey` is `API Key`. */
-    private const WORD = '/(?<=[a-z0-9])[A-Z]|(?<=[A-Z])[A-Z](?=[a-z])/';
+    private const string WORD = '/(?<=[a-z0-9])[A-Z]|(?<=[A-Z])[A-Z](?=[a-z])/';
 
     public static function of(string $word): string
     {

@@ -11,6 +11,7 @@ use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,6 +24,7 @@ final class SqlTableServersTest extends TestCase
 
     private SqlTable $tags;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->db = Database::fromEnv(new Env(getenv()));
@@ -40,6 +42,7 @@ final class SqlTableServersTest extends TestCase
         }
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         $this->db->execute('DROP TABLE IF EXISTS posts');
@@ -92,7 +95,7 @@ final class SqlTableServersTest extends TestCase
 
     public function testARowThatAForeignKeyPointsToCannotBeDeleted(): void
     {
-        (new SqlTable($this->db, 'posts'))->insert(['tag_id' => 1]);
+        new SqlTable($this->db, 'posts')->insert(['tag_id' => 1]);
 
         self::assertTrue($this->tags->delete(2));
 

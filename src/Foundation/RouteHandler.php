@@ -10,6 +10,7 @@ use Orbel\Http\Json;
 use Orbel\Http\Resource;
 use Orbel\Routing\RouteMatch;
 use Orbel\Validation\Rule;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -23,10 +24,11 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class RouteHandler implements RequestHandlerInterface
 {
-    private const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+    private const array BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
     public function __construct(private ControllerInvoker $invoker) {}
 
+    #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $match = $request->getAttribute(RouteMatch::class);

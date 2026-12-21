@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Log;
 
 use Orbel\Log\Logger;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\InvalidArgumentException;
 use RuntimeException;
@@ -14,11 +15,13 @@ final class LoggerContextTest extends TestCase
 {
     private string $file;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->file = sys_get_temp_dir() . '/orbel-logger-' . bin2hex(random_bytes(4));
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if (is_file($this->file)) {
@@ -67,6 +70,7 @@ final class LoggerContextTest extends TestCase
     {
         $logger = new Logger('debug', $this->file);
         $name = new class implements Stringable {
+            #[Override]
             public function __toString(): string
             {
                 return 'Ada';
@@ -74,6 +78,7 @@ final class LoggerContextTest extends TestCase
         };
 
         $logger->info(new class implements Stringable {
+            #[Override]
             public function __toString(): string
             {
                 return 'Hello {name} {tags}';

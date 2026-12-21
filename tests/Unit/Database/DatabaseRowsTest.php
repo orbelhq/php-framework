@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Database;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 use Orbel\Http\Page;
+use Override;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -16,6 +17,7 @@ final class DatabaseRowsTest extends TestCase
 
     private string $directory;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->db = new Database(new PDO('sqlite::memory:'));
@@ -24,6 +26,7 @@ final class DatabaseRowsTest extends TestCase
         mkdir($this->directory);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->directory));

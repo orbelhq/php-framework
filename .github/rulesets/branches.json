@@ -49,14 +49,6 @@
         "do_not_enforce_on_create": true,
         "required_status_checks": [
           {
-            "context": "PHP 8.2",
-            "integration_id": 15368
-          },
-          {
-            "context": "PHP 8.3",
-            "integration_id": 15368
-          },
-          {
             "context": "PHP 8.4",
             "integration_id": 15368
           },

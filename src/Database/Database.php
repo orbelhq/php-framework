@@ -24,7 +24,7 @@ use Throwable;
  */
 final readonly class Database
 {
-    public const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*\z/';
+    public const string IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*\z/';
 
     public function __construct(private PDO $pdo)
     {

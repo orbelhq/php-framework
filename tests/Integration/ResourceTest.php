@@ -12,6 +12,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use Override;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -21,6 +22,7 @@ final class ResourceTest extends TestCase
 
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->path = sys_get_temp_dir() . '/orbel-resource-' . bin2hex(random_bytes(4));
@@ -45,6 +47,7 @@ final class ResourceTest extends TestCase
         return new TestClient($app);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if (is_file($this->path . '/data/products.json')) {

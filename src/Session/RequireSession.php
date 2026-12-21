@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Session;
 
 use Orbel\Http\HttpException;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -18,10 +19,11 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class RequireSession implements MiddlewareInterface
 {
-    private const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+    private const array SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
     public function __construct(private Sessions $sessions) {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $session = $this->find($request);

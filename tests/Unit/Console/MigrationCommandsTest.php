@@ -12,12 +12,14 @@ use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\Commands\MigrateStatusCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class MigrationCommandsTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
@@ -25,6 +27,7 @@ final class MigrationCommandsTest extends TestCase
         file_put_contents($this->project . '/.env', 'DB_DATABASE=' . $this->project . '/database.sqlite');
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));

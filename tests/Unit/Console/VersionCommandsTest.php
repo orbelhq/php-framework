@@ -12,6 +12,7 @@ use Orbel\Console\Commands\VersionNewCommand;
 use Orbel\Console\Output;
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -19,6 +20,7 @@ final class VersionCommandsTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-versions-' . bin2hex(random_bytes(4));
@@ -29,6 +31,7 @@ final class VersionCommandsTest extends TestCase
         );
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));

@@ -12,6 +12,7 @@ use Orbel\Mcp\Tools;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
+use Override;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -33,6 +34,7 @@ final readonly class RouteTools implements Tools
         private Router $router,
     ) {}
 
+    #[Override]
     public function list(): array
     {
         return array_map(static fn(Route $route): array => [
@@ -44,6 +46,7 @@ final readonly class RouteTools implements Tools
         ], $this->routes);
     }
 
+    #[Override]
     public function call(string $name, array $arguments): ?array
     {
         foreach ($this->routes as $route) {

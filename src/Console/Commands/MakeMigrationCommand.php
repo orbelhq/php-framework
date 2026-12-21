@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Override;
 
 /**
  * `orbel make:migration create_orders`: the next numbered SQL file of `database/migrations/`.
@@ -18,16 +19,19 @@ final readonly class MakeMigrationCommand implements Command
 {
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'make:migration';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Create the next SQL file of database/migrations: orbel make:migration create_orders';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $name = $arguments->first() ?? '';

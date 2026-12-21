@@ -9,12 +9,14 @@ use Orbel\Console\Commands\DbSeedCommand;
 use Orbel\Console\Output;
 use Orbel\Data\Fake;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class DbSeedCommandTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-seed-' . bin2hex(random_bytes(4));
@@ -22,6 +24,7 @@ final class DbSeedCommandTest extends TestCase
         file_put_contents($this->project . '/routes/v1.php', '<?php');
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -94,7 +97,7 @@ final class DbSeedCommandTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        self::assertSame(0, (new DbSeedCommand($this->project))->run(Arguments::parse($argv), new Output($stream)));
+        self::assertSame(0, new DbSeedCommand($this->project)->run(Arguments::parse($argv), new Output($stream)));
         rewind($stream);
 
         return (string) stream_get_contents($stream);

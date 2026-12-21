@@ -9,6 +9,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Foundation\ApiDocs;
 use Orbel\Foundation\AppLoader;
+use Override;
 use RuntimeException;
 
 /**
@@ -18,20 +19,23 @@ final readonly class OpenApiCommand implements Command
 {
     public function __construct(private AppLoader $loader) {}
 
+    #[Override]
     public function name(): string
     {
         return 'openapi';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Print the OpenAPI 3.1 document of the routes, or write it with --output=file';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
-        $document = json_encode((new ApiDocs($this->loader->load()))->document(), $flags);
+        $document = json_encode(new ApiDocs($this->loader->load())->document(), $flags);
         $file = $arguments->options['output'] ?? null;
 
         if (!is_string($file)) {

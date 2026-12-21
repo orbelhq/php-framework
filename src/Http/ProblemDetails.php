@@ -13,10 +13,10 @@ use Throwable;
  */
 final class ProblemDetails
 {
-    public const CONTENT_TYPE = 'application/problem+json';
+    public const string CONTENT_TYPE = 'application/problem+json';
 
     /** The reason phrases of RFC 9110 §15, and 428, 429, 431 and 511 of RFC 6585. */
-    private const TITLES = [
+    private const array TITLES = [
         400 => 'Bad Request',
         401 => 'Unauthorized',
         402 => 'Payment Required',

@@ -11,6 +11,7 @@ use Orbel\Console\Output;
 use Orbel\Data\Plural;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
+use Override;
 use RuntimeException;
 
 /**
@@ -22,32 +23,35 @@ use RuntimeException;
  */
 final readonly class MakeApiCommand implements Command
 {
-    private const PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)$#';
+    private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)$#';
 
     /**
      * A field name that can be written as a PHP property and an array key, never as code.
      */
-    private const FIELD = '/^[a-z_][a-z0-9_]*\z/i';
+    private const string FIELD = '/^[a-z_][a-z0-9_]*\z/i';
 
     /**
      * An enum value cannot hold what separates rules (`|`) or values (`,`), nor a control character.
      */
-    private const ENUM_VALUE = '/^[^|,\x00-\x1f\x7f]+\z/';
+    private const string ENUM_VALUE = '/^[^|,\x00-\x1f\x7f]+\z/';
 
-    private const BOUNDS = ['minLength', 'minimum', 'minItems', 'maxLength', 'maximum', 'maxItems'];
+    private const array BOUNDS = ['minLength', 'minimum', 'minItems', 'maxLength', 'maximum', 'maxItems'];
 
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'make:api';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Create the domains and routes of an OpenAPI document: orbel make:api openapi.json';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $file = $arguments->first() ?? 'openapi.json';

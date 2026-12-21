@@ -6,17 +6,20 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
 use Orbel\Http\Page;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class JsonTableFileTest extends TestCase
 {
     private string $file;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->file = sys_get_temp_dir() . '/orbel-table-' . bin2hex(random_bytes(4)) . '/rows.json';
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg(dirname($this->file)));

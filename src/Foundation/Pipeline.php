@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -21,6 +22,7 @@ final readonly class Pipeline implements RequestHandlerInterface
      */
     public function __construct(private array $middleware, private RequestHandlerInterface $handler) {}
 
+    #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $next = $this->middleware[0] ?? null;

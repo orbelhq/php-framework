@@ -14,7 +14,7 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class ETag
 {
-    private const GZIP = '-gzip';
+    private const string GZIP = '-gzip';
 
     /**
      * The `ETag` the response already has, or a strong tag of its body: the first 128 bits of its SHA-256, in

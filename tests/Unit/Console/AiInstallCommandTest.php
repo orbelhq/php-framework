@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\AiInstallCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -15,6 +16,7 @@ final class AiInstallCommandTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-ai-' . bin2hex(random_bytes(4));
@@ -23,6 +25,7 @@ final class AiInstallCommandTest extends TestCase
         file_put_contents($this->project . '/.ai/skills/orbel-endpoint/references/route.md', 'route');
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -76,7 +79,7 @@ final class AiInstallCommandTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        $exitCode = (new AiInstallCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        $exitCode = new AiInstallCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
         self::assertSame(0, $exitCode);
         rewind($stream);
 

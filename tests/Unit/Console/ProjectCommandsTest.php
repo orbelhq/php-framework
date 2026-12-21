@@ -12,23 +12,26 @@ use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectCommandsTest extends TestCase
 {
-    private const APP_CONFIG = "<?php\n\n"
+    private const string APP_CONFIG = "<?php\n\n"
         . "return ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n";
 
     private string $project;
 
     private string $path = '';
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', recursive: true);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if ($this->path !== '') {
