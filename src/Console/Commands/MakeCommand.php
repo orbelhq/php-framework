@@ -68,7 +68,7 @@ final readonly class MakeCommand implements Command
     {
         $name = $arguments->first() ?? '';
 
-        if (preg_match('/^[A-Z][A-Za-z0-9]*$/', $name) !== 1) {
+        if (preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) !== 1) {
             throw new InvalidArgumentException('Give a name in PascalCase: orbel ' . $this->description());
         }
 

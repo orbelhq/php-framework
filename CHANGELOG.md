@@ -8,6 +8,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Security
 
+- `orbel make:*` (the names, the fields of `make:resource`, the paths of `make:api`) refuses a name followed by a
+  line break: the patterns ended with `$`, which matches before a final newline.
 - The response emitter sends nothing when a header line holds a line break or a NUL byte, or when a body could run
   in a browser: a body needs `X-Content-Type-Options: nosniff`, and an HTML or XML body a `Content-Security-Policy`
   whose scripts, of elements and of attributes, are only its own (`'none'`, `'self'`, a nonce or a hash). Orbel

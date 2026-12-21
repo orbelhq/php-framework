@@ -50,12 +50,12 @@ final readonly class VersionNewCommand implements Command
         return 0;
     }
 
-    public static function lastVersion(string $routes): ?int
+    private static function lastVersion(string $routes): ?int
     {
         $versions = [];
 
         foreach (Files::matching($routes . '/v*.php') as $file) {
-            if (preg_match('/^v([0-9]+)\.php$/', basename($file), $match) === 1) {
+            if (preg_match('/^v([0-9]+)\.php\z/', basename($file), $match) === 1) {
                 $versions[] = (int) $match[1];
             }
         }

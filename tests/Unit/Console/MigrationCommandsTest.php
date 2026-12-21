@@ -14,6 +14,7 @@ use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MigrationCommandsTest extends TestCase
@@ -52,10 +53,12 @@ final class MigrationCommandsTest extends TestCase
         );
     }
 
-    public function testMakeMigrationRefusesANameThatIsNotSnakeCase(): void
+    #[TestWith(['CreateOrders'])]
+    #[TestWith(["create_orders\n"])]
+    public function testMakeMigrationRefusesANameThatIsNotSnakeCase(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->execute(new MakeMigrationCommand($this->project), ['CreateOrders']);
+        $this->execute(new MakeMigrationCommand($this->project), [$name]);
     }
 
     public function testStatusListsAppliedAndPendingFiles(): void

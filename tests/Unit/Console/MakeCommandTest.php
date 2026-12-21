@@ -13,6 +13,7 @@ use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -104,11 +105,13 @@ final class MakeCommandTest extends TestCase
         $this->make('middleware', ['Audit']);
     }
 
-    public function testItRejectsAnInvalidName(): void
+    #[TestWith(['order'])]
+    #[TestWith(["Order\n"])]
+    public function testItRejectsAnInvalidName(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        $this->make('controller', ['order']);
+        $this->make('controller', [$name]);
     }
 
     /**

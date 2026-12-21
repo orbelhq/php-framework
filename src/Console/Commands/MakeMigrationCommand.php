@@ -38,7 +38,7 @@ final readonly class MakeMigrationCommand implements Command
     {
         $name = $arguments->first() ?? '';
 
-        if (preg_match('/^[a-z][a-z0-9_]*$/', $name) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]*\z/', $name) !== 1) {
             throw new InvalidArgumentException('Give a name in snake_case: orbel make:migration create_orders');
         }
 
