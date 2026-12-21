@@ -45,9 +45,11 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $routes = array_values(array_filter($this->router->routes, static fn(Route $route): bool => $route->mcp));
+        $onPath = $request->getUri()->getPath() === self::PATH;
+        $exposed = static fn(Route $route): bool => $route->mcp;
+        $routes = $onPath ? array_filter($this->router->routes, $exposed) : [];
 
-        if ($request->getUri()->getPath() !== self::PATH || $routes === []) {
+        if ($routes === []) {
             return $this->dispatcher->handle($request);
         }
 
@@ -57,7 +59,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
             return $refusal;
         }
 
-        $tools = array_values(array_filter($routes, fn(Route $route): bool => $this->callable($route, $request)));
+        $tools = $this->tools($routes, $request);
         $handler = new Pipeline($this->middleware, $this->dispatcher);
         $server = new Server(Application::VERSION, new RouteTools($tools, $handler, $request, $this->router));
         $response = $server->answer(Json::body($request));
@@ -104,18 +106,40 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     }
 
     /**
-     * Whether the request may call the route: it has the session that the route requires, if any.
+     * The routes that the request may call: it has the session that a route requires, if any. Each guard reads the
+     * session once, whatever the number of routes it guards.
+     *
+     * @param array<int, Route> $routes
+     *
+     * @return list<Route>
      */
-    private function callable(Route $route, ServerRequestInterface $request): bool
+    private function tools(array $routes, ServerRequestInterface $request): array
     {
+        $guards = array_map($this->guards(...), $routes);
+        $closed = array_filter(
+            array_replace([], ...$guards),
+            static fn(RequireSession $guard): bool => $guard->find($request) === null,
+        );
+        $open = array_filter($guards, static fn(array $own): bool => array_intersect_key($own, $closed) === []);
+
+        return array_values(array_intersect_key($routes, $open));
+    }
+
+    /**
+     * @return array<int, RequireSession> the session guards of the route, by object id
+     */
+    private function guards(Route $route): array
+    {
+        $guards = [];
+
         foreach ($route->middleware as $middleware) {
             $guard = $middleware === RequireSession::class ? $this->dispatcher->resolve($middleware) : $middleware;
 
-            if ($guard instanceof RequireSession && $guard->find($request) === null) {
-                return false;
+            if ($guard instanceof RequireSession) {
+                $guards[spl_object_id($guard)] = $guard;
             }
         }
 
-        return true;
+        return $guards;
     }
 }
