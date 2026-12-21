@@ -28,8 +28,7 @@ final class SqlTableServersTest extends TestCase
     protected function setUp(): void
     {
         $this->db = Database::fromEnv(new Env(getenv()));
-        $this->db->execute('DROP TABLE IF EXISTS posts');
-        $this->db->execute('DROP TABLE IF EXISTS tags');
+        $this->dropTables();
         $id = getenv('DB_CONNECTION') === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'SERIAL PRIMARY KEY';
         $this->db->execute("CREATE TABLE tags (id {$id}, name VARCHAR(80) NOT NULL UNIQUE, pinned BOOLEAN NOT NULL)");
         $this->db->execute(
@@ -44,6 +43,11 @@ final class SqlTableServersTest extends TestCase
 
     #[Override]
     protected function tearDown(): void
+    {
+        $this->dropTables();
+    }
+
+    private function dropTables(): void
     {
         $this->db->execute('DROP TABLE IF EXISTS posts');
         $this->db->execute('DROP TABLE IF EXISTS tags');

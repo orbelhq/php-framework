@@ -10,6 +10,7 @@ use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\UploadedFile;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Input;
 use Orbel\Routing\OpenApi;
@@ -37,31 +38,33 @@ final class UploadTest extends TestCase
         $container = new Container();
         $container->instance(Storage::class, new Storage($this->path));
         $this->app = new Application($container, new Router(), new VersionPolicy());
-        $this->app->routes(static function (Router $router): void {
-            $router->version(1, static function (Router $router): void {
-                $router->post('/avatars', static fn(Input $input, Storage $storage): array => [
-                    'path' => $storage->upload($input->file('photo') ?? throw new LogicException(), 'avatars'),
-                    'title' => $input->string('title'),
-                    'rank' => $input->get('rank'),
-                ])->rules(['photo' => 'required|image|max:100', 'title' => 'string', 'rank' => 'integer']);
-            });
-        });
+        $this->app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
     }
 
     #[Override]
     protected function tearDown(): void
     {
-        $files = glob($this->path . '/uploads/avatars/*');
+        Folders::remove($this->path);
+    }
 
-        foreach ($files === false ? [] : $files as $file) {
-            unlink($file);
-        }
+    private static function v1(Router $router): void
+    {
+        $router->post('/avatars', self::avatar(...))
+            ->rules(['photo' => 'required|image|max:100', 'title' => 'string', 'rank' => 'integer']);
+    }
 
-        foreach ([$this->path . '/uploads/avatars', $this->path . '/uploads', $this->path] as $directory) {
-            if (is_dir($directory)) {
-                rmdir($directory);
-            }
-        }
+    /**
+     * Stores the photo, and answers its path with the other fields.
+     *
+     * @return array{path: string, title: string, rank: mixed}
+     */
+    private static function avatar(Input $input, Storage $storage): array
+    {
+        return [
+            'path' => $storage->upload($input->file('photo') ?? throw new LogicException(), 'avatars'),
+            'title' => $input->string('title'),
+            'rank' => $input->get('rank'),
+        ];
     }
 
     public function testAnImageIsStoredUnderARandomName(): void

@@ -26,6 +26,20 @@ final class UndeletableEntry
      */
     public static function in(string $folder, Closure $test): mixed
     {
+        $entry = self::damaged($folder);
+
+        try {
+            return $test($entry);
+        } finally {
+            chmod($folder, 0o700);
+        }
+    }
+
+    /**
+     * Writes the damaged entry, then takes the write right of its folder away.
+     */
+    private static function damaged(string $folder): string
+    {
         if (posix_geteuid() === 0) {
             TestCase::fail('Run the tests as a user other than root: the superuser deletes any file.');
         }
@@ -35,10 +49,6 @@ final class UndeletableEntry
         Files::write($entry, 'not an entry');
         chmod($folder, 0o500);
 
-        try {
-            return $test($entry);
-        } finally {
-            chmod($folder, 0o700);
-        }
+        return $entry;
     }
 }

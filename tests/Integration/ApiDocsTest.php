@@ -16,27 +16,36 @@ final class ApiDocsTest extends TestCase
     private static function client(bool $debug): TestClient
     {
         $app = new Application(new Container(), new Router(), new VersionPolicy(), $debug);
-        $app->routes(static function (Router $router): void {
-            $router->version(1, static function (Router $router): void {
-                $router->get('/ping', static fn(): array => ['pong' => true])->summary('Ping');
-            });
-        });
+        $app->routes(self::routes(...));
 
         return new TestClient($app);
     }
 
-    public function testDevelopmentServesTheDocumentAndThePage(): void
+    private static function routes(Router $router): void
     {
-        $client = self::client(debug: true);
-        $document = $client->get('/openapi.json');
-        $page = $client->get('/docs');
+        $router->version(1, self::ping(...));
+    }
+
+    private static function ping(Router $router): void
+    {
+        $router->get('/ping', static fn(): array => ['pong' => true])->summary('Ping');
+    }
+
+    public function testDevelopmentServesTheDocument(): void
+    {
+        $document = self::client(debug: true)->get('/openapi.json');
 
         self::assertSame('3.1.0', $document->json()['openapi']);
         self::assertArrayHasKey('/v1/ping', (array) $document->json()['paths']);
-        self::assertSame(200, $page->status());
-        self::assertStringStartsWith('text/html', $page->header('Content-Type'));
+    }
+
+    public function testDevelopmentServesThePageWithItsNonce(): void
+    {
+        $page = self::client(debug: true)->get('/docs');
         $policy = $page->header('Content-Security-Policy');
 
+        self::assertSame(200, $page->status());
+        self::assertStringStartsWith('text/html', $page->header('Content-Type'));
         self::assertMatchesRegularExpression("/script-src 'nonce-[0-9a-f]{32}'/", $policy);
         self::assertStringEndsWith("; frame-ancestors 'none'", $policy);
         self::assertStringNotContainsString('{{nonce}}', (string) $page->response->getBody());

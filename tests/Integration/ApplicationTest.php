@@ -15,6 +15,7 @@ use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
 use Orbel\Tests\Fixtures\UserController;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -28,16 +29,7 @@ final class ApplicationTest extends TestCase
     protected function setUp(): void
     {
         $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
-        $app->routes(static function (Router $router): void {
-            $router->version(1, static function (Router $router): void {
-                $router->get('/users', [UserController::class, 'index']);
-                $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
-                $router->post('/users', [UserController::class, 'store'])->rules(['name' => 'required|string|max:80']);
-                $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
-                $router->get('/ping', static fn(): array => ['pong' => true])->middleware(AddHeader::class);
-                $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
-            });
-        });
+        $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
         $app->versions->deprecate(
             1,
             new DateTimeImmutable('2027-01-01T00:00:00Z'),
@@ -46,6 +38,16 @@ final class ApplicationTest extends TestCase
 
         $this->app = $app;
         $this->client = new TestClient($app);
+    }
+
+    private static function v1(Router $router): void
+    {
+        $router->get('/users', [UserController::class, 'index']);
+        $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
+        $router->post('/users', [UserController::class, 'store'])->rules(['name' => 'required|string|max:80']);
+        $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
+        $router->get('/ping', static fn(): array => ['pong' => true])->middleware(AddHeader::class);
+        $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
     }
 
     public function testHealthAnswersOkWithoutARoute(): void
@@ -153,29 +155,31 @@ final class ApplicationTest extends TestCase
         self::assertSame(204, $this->client->delete('/v1/users/1', ['Content-Type' => 'application/json'])->status());
     }
 
-    public function testABodyThatIsNotAJsonObjectIsA400(): void
+    #[TestWith(['{"name":', 'The request body is not valid JSON.'])]
+    #[TestWith(['"Ada"', 'The request body must be a JSON object.'])]
+    #[TestWith(['[1, 2]', 'The request body must be a JSON object.'])]
+    #[TestWith(['[]', 'The request body must be a JSON object.'])]
+    #[TestWith([" \n[]", 'The request body must be a JSON object.'])]
+    public function testABodyThatIsNotAJsonObjectIsA400(string $body, string $detail): void
     {
-        $send = fn(string $body): TestResponse => new TestResponse($this->app->handle(
+        $response = $this->send($body);
+
+        self::assertSame([400, $detail], [$response->status(), $response->json()['detail'] ?? null]);
+    }
+
+    public function testBlanksBeforeAJsonObjectAreNoError(): void
+    {
+        self::assertSame(422, $this->send(" \t\r\n{}")->status());
+    }
+
+    /**
+     * Sends a raw JSON body, as a client would, to the creation of a user.
+     */
+    private function send(string $body): TestResponse
+    {
+        return new TestResponse($this->app->handle(
             new ServerRequest('POST', '/v1/users', ['Content-Type' => 'application/json'], $body),
         ));
-
-        self::assertSame([400, 'The request body is not valid JSON.'], [
-            $send('{"name":')->status(),
-            $send('{"name":')->json()['detail'] ?? null,
-        ]);
-        self::assertSame([400, 'The request body must be a JSON object.'], [
-            $send('"Ada"')->status(),
-            $send('"Ada"')->json()['detail'] ?? null,
-        ]);
-
-        foreach (['[1, 2]', '[]', " \n[]"] as $list) {
-            self::assertSame([400, 'The request body must be a JSON object.'], [
-                $send($list)->status(),
-                $send($list)->json()['detail'] ?? null,
-            ]);
-        }
-
-        self::assertSame(422, $send(" \t\r\n{}")->status());
     }
 
     public function testOnlyAJsonMediaTypeIsReadAsJson(): void
