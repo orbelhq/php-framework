@@ -87,7 +87,7 @@ final class Router
     {
         $actions = new ResourceActions($name);
         $item = $name . '/{id}';
-        $row = ResponseSchema::rows($rules, false);
+        $row = ResponseSchema::row($rules);
         $routes = [];
 
         foreach (array_intersect(self::RESOURCE_ACTIONS, $only) as $action) {
@@ -95,7 +95,7 @@ final class Router
                 'index' => $this->get($name, $actions->index())
                     ->summary('List ' . $name)
                     ->rules(Rule::filters($rules))
-                    ->responseSchema(ResponseSchema::rows($rules, true)),
+                    ->responseSchema(ResponseSchema::rows($rules)),
                 'show' => $this->get($item, $actions->show())->summary('Show one of ' . $name)->responseSchema($row),
                 'store' => $this->post($name, $actions->store())
                     ->summary('Create in ' . $name)

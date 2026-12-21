@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
-use BackedEnum;
 use Closure;
-use DateTimeImmutable;
-use Orbel\Data\Fake;
+use Exception;
 use Orbel\Data\Hydrator;
 use Orbel\Http\Json;
 use Orbel\Http\Paginated;
@@ -16,7 +14,8 @@ use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
 use stdClass;
-use Throwable;
+use TypeError;
+use ValueError;
 
 /**
  * The JSON schema of what an action returns, read from its return type: `UserResource`, or `Paginated` with
@@ -63,31 +62,52 @@ final class ResponseSchema
             preg_match('/@return\s+Paginated<\\\\?([\w\\\\]+)>/', (string) $method->getDocComment(), $match);
             $item = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
 
-            return $item === null ? null : self::envelope(['type' => 'array', 'items' => $item], true);
+            return $item === null ? null : self::page($item);
         }
 
         $item = self::resource($name);
 
-        return $item === null ? null : self::envelope($item, false);
+        return $item === null ? null : self::one($item);
     }
 
     /**
-     * The schema of the rows that `Router::resource()` answers: their `id` and the fields of their rules.
+     * The schema of one row that `Router::resource()` answers: its `id` and the fields of its rules.
      *
      * @param array<string, string> $rules
      *
      * @return array<string, mixed>
      */
-    public static function rows(array $rules, bool $paginated): array
+    public static function row(array $rules): array
+    {
+        return self::one(self::fields($rules));
+    }
+
+    /**
+     * The schema of a page of the rows that `Router::resource()` answers.
+     *
+     * @param array<string, string> $rules
+     *
+     * @return array<string, mixed>
+     */
+    public static function rows(array $rules): array
+    {
+        return self::page(self::fields($rules));
+    }
+
+    /**
+     * @param array<string, string> $rules
+     *
+     * @return array<string, mixed>
+     */
+    private static function fields(array $rules): array
     {
         $fields = OpenApi::body($rules);
-        $row = [
+
+        return [
             'type' => 'object',
             'required' => ['id', ...(array) ($fields['required'] ?? [])],
             'properties' => ['id' => ['type' => 'integer']] + (array) $fields['properties'],
         ];
-
-        return self::envelope($paginated ? ['type' => 'array', 'items' => $row] : $row, $paginated);
     }
 
     /**
@@ -95,16 +115,24 @@ final class ResponseSchema
      *
      * @return array<string, mixed>
      */
-    private static function envelope(array $data, bool $paginated): array
+    private static function one(array $data): array
     {
-        $properties = ['data' => $data];
+        return ['type' => 'object', 'properties' => ['data' => $data]];
+    }
 
-        if ($paginated) {
-            $counts = array_fill_keys(['page', 'per_page', 'total', 'last_page'], ['type' => 'integer']);
-            $properties['meta'] = ['type' => 'object', 'properties' => $counts];
-        }
+    /**
+     * @param array<string, mixed> $item
+     *
+     * @return array<string, mixed>
+     */
+    private static function page(array $item): array
+    {
+        $counts = array_fill_keys(['page', 'per_page', 'total', 'last_page'], ['type' => 'integer']);
 
-        return ['type' => 'object', 'properties' => $properties];
+        return ['type' => 'object', 'properties' => [
+            'data' => ['type' => 'array', 'items' => $item],
+            'meta' => ['type' => 'object', 'properties' => $counts],
+        ]];
     }
 
     /**
@@ -119,28 +147,34 @@ final class ResponseSchema
         }
 
         $model = self::model($class);
-        $sample = self::render($class, $model, false);
+        $row = ModelSample::of($model);
+        $sample = self::render($class, $model, $row);
 
         if ($sample === null) {
             return null;
         }
 
-        return self::nullable(self::schema($sample), self::render($class, $model, true)) + ['examples' => [$sample]];
+        $empty = self::render($class, $model, ModelSample::blank($model, $row));
+
+        return self::nullable(self::schema($sample), $empty) + ['examples' => [$sample]];
     }
 
     /**
-     * The JSON of the resource for a sample model, with `null` in the nullable fields of the model when asked.
+     * The JSON of the resource for a model built from the row, or null when the model or the resource refuses the
+     * row with an exception, a `TypeError` or a `ValueError`: the schema is then unknown. Any other `Error`, such as a
+     * call on `null`, is a bug of the application and goes on.
      *
      * @param class-string<Resource<object>> $class
      * @param class-string $model
+     * @param array<string, mixed> $row
+     *
+     * @return array<array-key, mixed>|null
      */
-    private static function render(string $class, string $model, bool $nulls): mixed
+    private static function render(string $class, string $model, array $row): ?array
     {
         try {
-            $resource = $class::make(Hydrator::hydrate($model, self::sample($model, $nulls)));
-
-            return Json::decode(Json::encode($resource->toArray()));
-        } catch (Throwable) {
+            return Json::decode(Json::encode($class::make(Hydrator::hydrate($model, $row))->toArray()));
+        } catch (Exception|TypeError|ValueError) {
             return null;
         }
     }
@@ -149,14 +183,15 @@ final class ResponseSchema
      * Adds `null` to the type of each field that the resource renders as `null` when its model allows it.
      *
      * @param array<string, mixed> $schema
+     * @param array<array-key, mixed>|null $empty the JSON of the model with its nullable fields at `null`
      *
      * @return array<string, mixed>
      */
-    private static function nullable(array $schema, mixed $empty): array
+    private static function nullable(array $schema, ?array $empty): array
     {
         $properties = $schema['properties'] ?? null;
 
-        if (!is_array($properties) || !is_array($empty)) {
+        if (!is_array($properties) || $empty === null) {
             return $schema;
         }
 
@@ -199,57 +234,6 @@ final class ResponseSchema
         $sibling = $context->getNamespaceName() . '\\' . $name;
 
         return class_exists($sibling) ? $sibling : $name;
-    }
-
-    /**
-     * A sample text: a person for `name`, an address for `email`, else the field name, such as `Title`.
-     */
-    private static function text(string $name, Fake $fake): string
-    {
-        return match (true) {
-            str_contains($name, 'email') => $fake->email(),
-            str_contains($name, 'name') => $fake->name(),
-            default => ucfirst(str_replace('_', ' ', $name)),
-        };
-    }
-
-    /**
-     * @param class-string $model
-     *
-     * @return array<string, mixed>
-     */
-    private static function sample(string $model, bool $nulls): array
-    {
-        $fake = new Fake();
-        $row = [];
-
-        foreach (new ReflectionClass($model)->getConstructor()?->getParameters() ?? [] as $parameter) {
-            $type = $parameter->getType();
-            $name = $parameter->getName();
-
-            if ($nulls && $parameter->allowsNull()) {
-                $row[$name] = null;
-
-                continue;
-            }
-
-            $row[$name] = match ($type instanceof ReflectionNamedType ? $type->getName() : 'string') {
-                'int' => 1,
-                'float' => 9.5,
-                'bool' => true,
-                'array' => '[]',
-                DateTimeImmutable::class => '2026-12-31T10:00:00+00:00',
-                'string' => self::text($name, $fake),
-                default => self::firstCase($type instanceof ReflectionNamedType ? $type->getName() : ''),
-            };
-        }
-
-        return $row;
-    }
-
-    private static function firstCase(string $enum): int|string|null
-    {
-        return is_subclass_of($enum, BackedEnum::class) ? ($enum::cases()[0] ?? null)?->value : null;
     }
 
     /**

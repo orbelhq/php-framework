@@ -29,7 +29,7 @@ final readonly class RequireSession implements MiddlewareInterface
         $session = $this->find($request);
 
         if ($session === null) {
-            throw self::unauthorized(self::bearer($request) === null && $this->cookie($request) === null);
+            throw $this->token($request) === null ? self::missingToken() : self::invalidToken();
         }
 
         if (self::bearer($request) === null && !in_array($request->getMethod(), self::SAFE_METHODS, true)
@@ -45,20 +45,32 @@ final readonly class RequireSession implements MiddlewareInterface
      */
     public function find(ServerRequestInterface $request): ?Session
     {
-        $token = self::bearer($request) ?? $this->cookie($request);
+        $token = $this->token($request);
 
         return $token === null ? null : $this->sessions->find($token);
     }
 
     /**
-     * The `401` of RFC 6750 §3: `Bearer` alone without a token, with `error="invalid_token"` for a wrong one.
+     * The token of the request: its bearer token or, with `SESSION_COOKIE=true`, its cookie.
      */
-    private static function unauthorized(bool $missing): HttpException
+    private function token(ServerRequestInterface $request): ?string
     {
-        if ($missing) {
-            return new HttpException(401, 'A bearer token is required.', headers: ['WWW-Authenticate' => 'Bearer']);
-        }
+        return self::bearer($request) ?? $this->cookie($request);
+    }
 
+    /**
+     * The `401` of RFC 6750 §3 without a token: the challenge is `Bearer` alone.
+     */
+    private static function missingToken(): HttpException
+    {
+        return new HttpException(401, 'A bearer token is required.', headers: ['WWW-Authenticate' => 'Bearer']);
+    }
+
+    /**
+     * The `401` of RFC 6750 §3 for a wrong or expired token: `error="invalid_token"`.
+     */
+    private static function invalidToken(): HttpException
+    {
         $detail = 'The token is invalid or expired.';
         $challenge = sprintf('Bearer error="invalid_token", error_description="%s"', $detail);
 

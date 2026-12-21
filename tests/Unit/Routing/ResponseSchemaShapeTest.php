@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
-use Orbel\Data\Fake;
 use Orbel\Routing\ResponseSchema;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
@@ -62,8 +61,7 @@ final class ResponseSchemaShapeTest extends TestCase
 
     public function testTheModelNamedByExtendsGetsSampleTexts(): void
     {
-        $fake = new Fake();
-        $sample = ['email' => $fake->email(), 'nickname' => $fake->name(), 'cover_title' => 'Cover title'];
+        $sample = ['email' => 'ada@example.com', 'nickname' => 'Ada Lovelace', 'cover_title' => 'Cover title'];
 
         self::assertSame(
             [$sample],

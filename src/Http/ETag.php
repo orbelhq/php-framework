@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use Closure;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -46,7 +47,7 @@ final class ETag
      */
     public static function noneMatch(string $header, string $tag): bool
     {
-        return self::matches($header, $tag, weak: true);
+        return self::matches($header, $tag, self::weak(...));
     }
 
     /**
@@ -54,36 +55,47 @@ final class ETag
      */
     public static function match(string $header, string $tag): bool
     {
-        return self::matches($header, $tag, weak: false);
+        return self::matches($header, $tag, self::strong(...));
     }
 
-    private static function matches(string $header, string $tag, bool $weak): bool
+    /**
+     * @param Closure(string): ?string $identity what two tags must share to match, null for a tag that never does
+     */
+    private static function matches(string $header, string $tag, Closure $identity): bool
     {
         if (trim($header) === '*') {
             return true;
         }
 
-        $current = self::identity($tag, $weak);
+        $current = $identity($tag);
 
         return $current !== null && array_any(
             explode(',', $header),
-            static fn(string $candidate): bool => self::identity(trim($candidate), $weak) === $current,
+            static fn(string $candidate): bool => $identity(trim($candidate)) === $current,
         );
     }
 
     /**
-     * The tag without its `-gzip` suffix, and without `W/` for a weak comparison; null for a weak tag otherwise.
+     * The identity of a tag for the weak comparison of RFC 9110 §8.8.3.2: `W/` is ignored.
      */
-    private static function identity(string $tag, bool $weak): ?string
+    private static function weak(string $tag): string
     {
-        if (str_starts_with($tag, 'W/')) {
-            if (!$weak) {
-                return null;
-            }
+        return self::plain(str_starts_with($tag, 'W/') ? substr($tag, 2) : $tag);
+    }
 
-            $tag = substr($tag, 2);
-        }
+    /**
+     * The identity of a tag for the strong comparison: a weak tag has none.
+     */
+    private static function strong(string $tag): ?string
+    {
+        return str_starts_with($tag, 'W/') ? null : self::plain($tag);
+    }
 
+    /**
+     * The tag without its `-gzip` suffix: the compressed body has the same identity.
+     */
+    private static function plain(string $tag): string
+    {
         return str_ends_with($tag, self::GZIP . '"') ? substr($tag, 0, -strlen(self::GZIP) - 1) . '"' : $tag;
     }
 }
