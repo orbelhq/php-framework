@@ -47,11 +47,14 @@ final readonly class ApiDocs
      */
     public function handle(ServerRequestInterface $request): ?ResponseInterface
     {
-        if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
-            return null;
-        }
+        return in_array($request->getMethod(), ['GET', 'HEAD'], true)
+            ? $this->answer($request->getUri()->getPath())
+            : null;
+    }
 
-        return match ($request->getUri()->getPath()) {
+    private function answer(string $path): ?ResponseInterface
+    {
+        return match ($path) {
             '/openapi.json' => new Response(200, self::NO_STORE + ['Content-Type' => 'application/json'], Json::encode(
                 $this->document(),
             )),

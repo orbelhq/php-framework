@@ -138,6 +138,27 @@ final class McpSessionTest extends TestCase
         self::assertSame([], $this->tools());
     }
 
+    public function testEachGuardLooksForTheSessionInItsOwnStore(): void
+    {
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->routes($this->twoStores(...));
+        $this->client = new TestClient($app);
+
+        self::assertSame(['get_mine'], $this->tools(['Authorization' => 'Bearer ' . $this->token]));
+    }
+
+    /**
+     * A route guarded by the sessions of the test, after a route guarded by sessions that hold no session: each guard
+     * is the first middleware of its route.
+     */
+    private function twoStores(Router $router): void
+    {
+        $mine = new RequireSession(new Sessions(new Cache($this->directory)));
+        $elsewhere = new RequireSession(new Sessions(new CountingCache()));
+        $router->get('/elsewhere-first', static fn(): array => [])->middleware($elsewhere)->mcp();
+        $router->get('/mine', static fn(): array => [])->middleware($mine)->mcp();
+    }
+
     /**
      * @param array<string, string> $headers
      *

@@ -32,87 +32,137 @@ final readonly class ControllerInvoker
      */
     public function invoke(RouteMatch $match, ServerRequestInterface $request, array $fields): mixed
     {
-        $id = $match->parameters['id'] ?? null;
-        $input = $this->validator->validate($fields, $match->route->rules, is_int($id) ? $id : null);
+        $input = $this->validator->validate($fields, $match->route->rules, self::id($match));
+        $context = self::context($match, $request, $input);
         $handler = $match->route->handler;
 
-        if ($handler instanceof Closure) {
-            $function = new ReflectionFunction($handler);
-
-            return $handler(...$this->arguments($function, $match, $request, $input));
-        }
-
-        [$class, $method] = $handler;
-        $controller = $this->container->get($class);
-
-        if (!is_object($controller)) {
-            throw new LogicException(sprintf('Controller "%s" is not an object.', $class));
-        }
-
-        $reflection = new ReflectionMethod($controller, $method);
-
-        return $reflection->invokeArgs($controller, $this->arguments($reflection, $match, $request, $input));
+        return $handler instanceof Closure
+            ? $handler(...$this->arguments(new ReflectionFunction($handler), $match->parameters, $context))
+            : $this->callController($handler, $match->parameters, $context);
     }
 
     /**
+     * The integer `id` of the path, which the `unique` rule ignores on an update.
+     */
+    private static function id(RouteMatch $match): ?int
+    {
+        $id = $match->parameters['id'] ?? null;
+
+        return is_int($id) ? $id : null;
+    }
+
+    /**
+     * The objects a controller may ask by class: the input, the request, the match, and the request attributes
+     * named after their class, such as the `Session` of `RequireSession`.
+     *
+     * @return array<mixed>
+     */
+    private static function context(RouteMatch $match, ServerRequestInterface $request, Input $input): array
+    {
+        $attributes = array_filter(
+            $request->getAttributes(),
+            static fn(mixed $value, int|string $name): bool => is_object($value) && is_a($value, (string) $name),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        return [Input::class => $input, ServerRequestInterface::class => $request, RouteMatch::class => $match]
+            + $attributes;
+    }
+
+    /**
+     * @param array{class-string, string} $handler
+     * @param array<string, int|string> $parameters
+     * @param array<mixed> $context
+     */
+    private function callController(array $handler, array $parameters, array $context): mixed
+    {
+        [$class, $method] = $handler;
+        $controller = $this->controller($class);
+        $reflection = new ReflectionMethod($controller, $method);
+
+        return $reflection->invokeArgs($controller, $this->arguments($reflection, $parameters, $context));
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function controller(string $class): object
+    {
+        $controller = $this->container->get($class);
+
+        return is_object($controller)
+            ? $controller
+            : throw new LogicException(sprintf('Controller "%s" is not an object.', $class));
+    }
+
+    /**
+     * @param array<string, int|string> $parameters
+     * @param array<mixed> $context
+     *
      * @return list<mixed>
      */
-    private function arguments(
-        ReflectionFunctionAbstract $function,
-        RouteMatch $match,
-        ServerRequestInterface $request,
-        Input $input,
-    ): array {
-        $context = [Input::class => $input, ServerRequestInterface::class => $request, RouteMatch::class => $match];
-
-        foreach ($request->getAttributes() as $name => $value) {
-            if (is_object($value) && is_a($value, (string) $name)) {
-                $context[$name] ??= $value;
-            }
-        }
-
+    private function arguments(ReflectionFunctionAbstract $function, array $parameters, array $context): array
+    {
         return array_map(
-            fn(ReflectionParameter $parameter): mixed => $this->argument($parameter, $match->parameters, $context),
+            fn(ReflectionParameter $parameter): mixed => $this->argument($parameter, $parameters, $context),
             $function->getParameters(),
         );
     }
 
     /**
+     * A path parameter of the same name, else an object of the context, a `Page`, a service or the default value.
+     *
      * @param array<string, int|string> $parameters
-     * @param array<object> $context objects keyed by class name
+     * @param array<mixed> $context objects keyed by class name
      */
     private function argument(ReflectionParameter $parameter, array $parameters, array $context): mixed
     {
-        if (array_key_exists($parameter->getName(), $parameters)) {
-            return $parameters[$parameter->getName()];
-        }
+        $name = $parameter->getName();
 
+        return array_key_exists($name, $parameters) ? $parameters[$name] : $this->typed($parameter, $context);
+    }
+
+    /**
+     * @param array<mixed> $context
+     */
+    private function typed(ReflectionParameter $parameter, array $context): mixed
+    {
         $type = $parameter->getType();
         $typeName = $type instanceof ReflectionNamedType ? $type->getName() : '';
 
-        if (isset($context[$typeName])) {
-            return $context[$typeName];
-        }
-
-        $request = $context[ServerRequestInterface::class] ?? null;
-
-        if ($typeName === Page::class && $request instanceof ServerRequestInterface) {
-            return Page::fromRequest($request);
-        }
-
-        if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-            return $this->container->get($typeName);
-        }
-
-        return $this->defaultValue($parameter);
+        return $context[$typeName] ?? $this->built($parameter, $typeName, $context);
     }
 
-    private function defaultValue(ReflectionParameter $parameter): mixed
+    /**
+     * @param array<mixed> $context
+     */
+    private function built(ReflectionParameter $parameter, string $typeName, array $context): mixed
     {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
+        return self::page($typeName, $context[ServerRequestInterface::class] ?? null) ?? $this->service($parameter);
+    }
 
-        throw new LogicException(sprintf('Cannot provide parameter $%s to the controller.', $parameter->getName()));
+    private static function page(string $typeName, mixed $request): ?Page
+    {
+        return $typeName === Page::class && $request instanceof ServerRequestInterface
+            ? Page::fromRequest($request)
+            : null;
+    }
+
+    private function service(ReflectionParameter $parameter): mixed
+    {
+        $type = $parameter->getType();
+
+        return $type instanceof ReflectionNamedType && !$type->isBuiltin()
+            ? $this->container->get($type->getName())
+            : self::defaultValue($parameter);
+    }
+
+    private static function defaultValue(ReflectionParameter $parameter): mixed
+    {
+        return $parameter->isDefaultValueAvailable()
+            ? $parameter->getDefaultValue()
+            : throw new LogicException(
+                sprintf('Cannot provide parameter $%s to the controller.', $parameter->getName()),
+            );
     }
 }

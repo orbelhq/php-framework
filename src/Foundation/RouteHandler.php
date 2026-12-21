@@ -35,18 +35,24 @@ final readonly class RouteHandler implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $match = self::matchOf($request);
+        $result = $this->invoker->invoke($match, $request, self::input($request, $match->route->rules));
+
+        return $result instanceof ResponseInterface ? $result : self::respond($request, $result);
+    }
+
+    private static function matchOf(ServerRequestInterface $request): RouteMatch
+    {
         $match = $request->getAttribute(RouteMatch::class);
 
-        if (!$match instanceof RouteMatch) {
-            throw new LogicException('The request has no matched route.');
-        }
+        return $match instanceof RouteMatch ? $match : throw new LogicException('The request has no matched route.');
+    }
 
-        $result = $this->invoker->invoke($match, $request, $this->input($request, $match->route->rules));
-
+    private static function respond(ServerRequestInterface $request, mixed $result): ResponseInterface
+    {
         return match (true) {
-            $result instanceof ResponseInterface => $result,
             $result === null => Json::noContent(),
-            $request->getMethod() === 'POST' => $this->created($request, $result),
+            $request->getMethod() === 'POST' => self::created($request, $result),
             default => Json::ok($result),
         };
     }
@@ -54,16 +60,38 @@ final readonly class RouteHandler implements RequestHandlerInterface
     /**
      * `201 Created`, with the `Location` of the new item when it has an `id`: `POST /v1/users` → `/v1/users/3`.
      */
-    private function created(ServerRequestInterface $request, mixed $result): ResponseInterface
+    private static function created(ServerRequestInterface $request, mixed $result): ResponseInterface
     {
         $response = Json::created($result);
-        $id = $result instanceof Resource ? $result->toArray()['id'] ?? null : null;
+        $id = self::idOf($result);
 
-        if (!is_int($id) && !is_string($id)) {
-            return $response;
-        }
+        return $id === null
+            ? $response
+            : $response->withHeader('Location', rtrim($request->getUri()->getPath(), '/') . '/' . $id);
+    }
 
-        return $response->withHeader('Location', rtrim($request->getUri()->getPath(), '/') . '/' . $id);
+    private static function idOf(mixed $result): int|string|null
+    {
+        return $result instanceof Resource ? self::scalar($result->toArray()['id'] ?? null) : null;
+    }
+
+    private static function scalar(mixed $id): int|string|null
+    {
+        return is_int($id) || is_string($id) ? $id : null;
+    }
+
+    /**
+     * The query of a read, the body of a write.
+     *
+     * @param array<string, string> $rules
+     *
+     * @return array<mixed>
+     */
+    private static function input(ServerRequestInterface $request, array $rules): array
+    {
+        return in_array($request->getMethod(), self::BODY_METHODS, true)
+            ? self::body($request, $rules)
+            : Rule::query($request->getQueryParams(), $rules);
     }
 
     /**
@@ -71,36 +99,60 @@ final readonly class RouteHandler implements RequestHandlerInterface
      *
      * @return array<mixed>
      */
-    private function input(ServerRequestInterface $request, array $rules): array
+    private static function body(ServerRequestInterface $request, array $rules): array
     {
-        if (!in_array($request->getMethod(), self::BODY_METHODS, true)) {
-            return Rule::query($request->getQueryParams(), $rules);
-        }
-
-        $type = trim($request->getHeaderLine('Content-Type'));
         $files = Rule::takeFiles($rules);
-        $expected = $files ? self::JSON_OR_FORM : self::JSON;
 
-        if ($files && str_contains($type, 'multipart/form-data')) {
-            return $this->form($request, $rules);
-        }
+        return $files && str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')
+            ? self::form($request, $rules)
+            : self::json($request, self::expected($files));
+    }
 
-        // A declared type that is not JSON is refused even without a body: a form of another site always declares one.
-        if ($type !== '' && !Json::sentBy($request)) {
-            throw new HttpException(415, $expected);
-        }
+    private static function expected(bool $files): string
+    {
+        return $files ? self::JSON_OR_FORM : self::JSON;
+    }
 
+    /**
+     * The JSON body, empty when nothing is sent.
+     *
+     * @return array<mixed>
+     *
+     * @throws HttpException 415 when the body is not declared as JSON
+     */
+    private static function json(ServerRequestInterface $request, string $expected): array
+    {
+        self::refuseForeignType($request, $expected);
         $body = Json::body($request);
 
-        if (trim($body) === '') {
-            return [];
-        }
+        return trim($body) === '' ? [] : self::decoded($request, $body, $expected);
+    }
 
-        if ($type === '') {
+    /**
+     * @return array<mixed>
+     *
+     * @throws HttpException 415 when a body comes with no type
+     */
+    private static function decoded(ServerRequestInterface $request, string $body, string $expected): array
+    {
+        return self::declaresType($request) ? Json::decodeBody($body) : throw new HttpException(415, $expected);
+    }
+
+    /**
+     * A declared type that is not JSON is refused even without a body: a form of another site always declares one.
+     *
+     * @throws HttpException 415
+     */
+    private static function refuseForeignType(ServerRequestInterface $request, string $expected): void
+    {
+        if (self::declaresType($request) && !Json::sentBy($request)) {
             throw new HttpException(415, $expected);
         }
+    }
 
-        return Json::decodeBody($body);
+    private static function declaresType(ServerRequestInterface $request): bool
+    {
+        return trim($request->getHeaderLine('Content-Type')) !== '';
     }
 
     /**
@@ -111,7 +163,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
      *
      * @return array<mixed>
      */
-    private function form(ServerRequestInterface $request, array $rules): array
+    private static function form(ServerRequestInterface $request, array $rules): array
     {
         $form = $request->getParsedBody();
         $sent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface

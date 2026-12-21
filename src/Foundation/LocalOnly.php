@@ -22,9 +22,17 @@ final class LocalOnly
 
     public static function misdirected(ServerRequestInterface $request): bool
     {
+        return self::fromHere($request) && !self::loopback($request->getUri()->getHost());
+    }
+
+    /**
+     * Whether the connection comes from this computer.
+     */
+    private static function fromHere(ServerRequestInterface $request): bool
+    {
         $client = $request->getServerParams()['REMOTE_ADDR'] ?? null;
 
-        return is_string($client) && self::loopback($client) && !self::loopback($request->getUri()->getHost());
+        return is_string($client) && self::loopback($client);
     }
 
     /**
@@ -32,12 +40,12 @@ final class LocalOnly
      */
     private static function loopback(string $host): bool
     {
-        if (strcasecmp($host, 'localhost') === 0) {
-            return true;
-        }
+        return strcasecmp($host, 'localhost') === 0
+            || self::loopbackAddress((string) TrustedProxies::pack(trim($host, '[]')));
+    }
 
-        $address = (string) TrustedProxies::pack(trim($host, '[]'));
-
+    private static function loopbackAddress(string $address): bool
+    {
         return $address === self::IPV6_LOOPBACK || (strlen($address) === 4 && $address[0] === "\x7f");
     }
 }
