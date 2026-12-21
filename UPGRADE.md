@@ -3,6 +3,23 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 1.x to 2.0
+
+2.0 is in development on `main`. Each breaking change is listed here as it lands.
+
+### Renamed parameters and properties
+
+Positional calls keep working; named arguments and property reads change:
+
+| 1.x | 2.0 |
+| --- | --- |
+| `Json::ok(data: ...)`, `Json::created(data: ...)` | `body:` |
+| `Output::json(data: ...)`, `Output::result(data: ...)` | `value:` |
+| `Validator::validate(data: ...)` | `input:` |
+| `Sessions::start(data: ...)` | `values:` |
+| `$session->data` | `$session->values` |
+| `$paginated->items` | `$paginated->records` |
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:

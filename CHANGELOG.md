@@ -24,6 +24,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** parameters and properties named after vague words are renamed. Named arguments and property
+  reads change: `Json::ok($body)` and `Json::created($body)`, `Output::json($value)` and
+  `Output::result($arguments, $value, $text)`, `Validator::validate($input, ...)`, `Sessions::start($values)`,
+  `Session::$values` (was `$data`) and `Paginated::$records` (was `$items`). See UPGRADE.md.
 - `orbel make:resource` and `orbel make:api` write a domain in three layers, like the skeleton: the model and a
   new façade at the root (`src/Products/Product.php`, `src/Products/Products.php`), the repository in
   `Application/`, the resource and the controller in `Interface/`. The controller calls the façade, whose methods

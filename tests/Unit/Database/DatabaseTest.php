@@ -90,7 +90,7 @@ final class DatabaseTest extends TestCase
 
         $page = $this->db->paginate('SELECT name FROM products ORDER BY id', [], new Page(2, 2));
 
-        self::assertSame([['name' => 'C']], $page->items);
+        self::assertSame([['name' => 'C']], $page->records);
         self::assertSame(3, $page->total);
     }
 

@@ -34,7 +34,7 @@ final class SqlTableTest extends TestCase
         self::assertSame(['id' => 1, 'name' => 'new'], $this->table->insert(['id' => 9, 'name' => 'new']));
         self::assertSame(['id' => 1, 'name' => 'sale'], $this->table->update(1, ['name' => 'sale']));
         self::assertSame(['id' => 1, 'name' => 'sale'], $this->table->update(1, []));
-        self::assertSame([['id' => 1, 'name' => 'sale']], $this->table->paginate(new Page(1, 20))->items);
+        self::assertSame([['id' => 1, 'name' => 'sale']], $this->table->paginate(new Page(1, 20))->records);
         self::assertTrue($this->table->delete(1));
         self::assertNull($this->table->find(1));
     }
@@ -46,9 +46,9 @@ final class SqlTableTest extends TestCase
 
         $this->db->execute('CREATE INDEX tags_name ON tags (name)');
 
-        self::assertSame([1, 3, 4, 2], $ids($this->table->paginate(new Page(1, 20), ['sort' => '-name'])->items));
-        self::assertSame([2, 1, 3, 4], $ids($this->table->paginate(new Page(1, 20), ['sort' => 'name'])->items));
-        self::assertSame([4, 3, 2, 1], $ids($this->table->paginate(new Page(1, 20), ['sort' => '-id'])->items));
+        self::assertSame([1, 3, 4, 2], $ids($this->table->paginate(new Page(1, 20), ['sort' => '-name'])->records));
+        self::assertSame([2, 1, 3, 4], $ids($this->table->paginate(new Page(1, 20), ['sort' => 'name'])->records));
+        self::assertSame([4, 3, 2, 1], $ids($this->table->paginate(new Page(1, 20), ['sort' => '-id'])->records));
     }
 
     public function testAnArrayIsStoredAsJson(): void

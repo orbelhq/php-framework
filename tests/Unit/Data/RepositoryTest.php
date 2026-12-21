@@ -132,7 +132,7 @@ final class RepositoryTest extends TestCase
 
         $page = $posts->paginate(new Page(2, 2));
 
-        self::assertEquals([new Post(3, 'Three')], $page->items);
+        self::assertEquals([new Post(3, 'Three')], $page->records);
         self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2], $page->meta());
     }
 
@@ -141,7 +141,7 @@ final class RepositoryTest extends TestCase
     {
         $published = $this->threePosts()->paginate(new Page(), ['published' => true, 'sort' => '-title']);
 
-        self::assertEquals([new Post(3, 'Three', true), new Post(1, 'One', true)], $published->items);
+        self::assertEquals([new Post(3, 'Three', true), new Post(1, 'One', true)], $published->records);
         self::assertSame(2, $published->total);
     }
 

@@ -129,6 +129,6 @@ final class SessionTest extends TestCase
 
         self::assertNotSame($old->token, $new->token);
         self::assertNull($sessions->find($old->token));
-        self::assertSame(['user_id' => 7], $sessions->find($new->token)?->data);
+        self::assertSame(['user_id' => 7], $sessions->find($new->token)?->values);
     }
 }

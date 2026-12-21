@@ -21,18 +21,18 @@ final class Json
     private const int FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_PRESERVE_ZERO_FRACTION;
 
-    public static function ok(mixed $data, int $status = 200): ResponseInterface
+    public static function ok(mixed $body, int $status = 200): ResponseInterface
     {
-        $body = $data instanceof Paginated
-            ? ['data' => self::normalize($data->items), 'meta' => $data->meta()]
-            : ['data' => self::normalize($data)];
+        $document = $body instanceof Paginated
+            ? ['data' => self::normalize($body->records), 'meta' => $body->meta()]
+            : ['data' => self::normalize($body)];
 
-        return new Response($status, ['Content-Type' => 'application/json'], self::encode($body));
+        return new Response($status, ['Content-Type' => 'application/json'], self::encode($document));
     }
 
-    public static function created(mixed $data): ResponseInterface
+    public static function created(mixed $body): ResponseInterface
     {
-        return self::ok($data, 201);
+        return self::ok($body, 201);
     }
 
     public static function noContent(): ResponseInterface

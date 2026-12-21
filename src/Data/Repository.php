@@ -79,7 +79,7 @@ abstract class Repository
      */
     public function first(array $where): ?object
     {
-        return $this->paginate(new Page(1, 1), $where)->items[0] ?? null;
+        return $this->paginate(new Page(1, 1), $where)->records[0] ?? null;
     }
 
     /**
