@@ -20,6 +20,8 @@ for building JSON APIs. You write one line per endpoint and a typed controller; 
 the input, injects your services, shapes the response and formats every error. Projects are strict from
 the first commit and easy for AI coding agents to work on.
 
+The documentation is on [orbelhq.com](https://orbelhq.com/php/1.x/installation).
+
 ## Getting Started
 
 Create a project from the skeleton, [`orbel/php`](https://github.com/orbelhq/php):
@@ -103,7 +105,7 @@ What Orbel does for you:
 | AI tooling | `orbel mcp`: development MCP server on stdio, with the `routes`, `openapi` and `check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
 | API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
 
-Planned next: SQL storage for resources. Every release is listed in [CHANGELOG.md](CHANGELOG.md).
+Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
