@@ -13,6 +13,9 @@ final class Sapi
     /** @var list<array{string, bool, int}> each call of `header()`: line, replace and status code */
     public static array $headers = [];
 
+    /** @var list<string> each header that `header_remove()` removed */
+    public static array $removed = [];
+
     /** @var list<bool> what each `frankenphp_handle_request()` returns, in turn; then true */
     public static array $keepRunning = [];
 

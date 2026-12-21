@@ -50,6 +50,7 @@ another method answers `405` with `Allow`.
 | Versions | `Vary: Accept-Version` on a path without `/vN` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
 | Bearer tokens (RFC 6750 §3) | `WWW-Authenticate: Bearer` without a token, `Bearer error="invalid_token"` with a wrong one |
+| Inert bodies | A body leaves only with `nosniff`, and HTML or XML only under a `Content-Security-Policy` whose scripts are its own; otherwise `500` (`InertBody`) |
 
 ## Modules
 
@@ -60,7 +61,7 @@ others together.
 | Module | Main classes | Role |
 | --- | --- | --- |
 | `Foundation` | `Application`, `AppLoader`, `WorkerRunner`, `LocalOnly`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
-| `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `RequestId`, `RequestLog`, `MimeType` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, sending the response |
+| `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `RequestId`, `RequestLog`, `MimeType`, `InertBody` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, sending the response |
 | `Routing` | `Router`, `Route`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `ResponseSchema`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |

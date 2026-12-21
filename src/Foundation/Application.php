@@ -15,11 +15,13 @@ use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Filesystem\Files;
+use Orbel\Http\InertBody;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
+use Orbel\Http\UnsafeBodyException;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
@@ -89,7 +91,7 @@ final class Application implements RequestHandlerInterface
      */
     private static function services(Container $container, Env $env, string $basePath): void
     {
-        $storage = $env->get('STORAGE_PATH', $basePath . '/storage');
+        $storage = $env->path('STORAGE_PATH', $basePath . '/storage');
         $cache = new Cache($storage . '/cache');
         $database = static fn(): Database => $container->make(Database::class);
         $sql = $env->get('STORAGE_DRIVER', 'json') === 'database';
@@ -161,14 +163,8 @@ final class Application implements RequestHandlerInterface
     {
         $start = hrtime(true);
         $id = RequestId::from($request);
-        $response = $this->dispatch($request->withAttribute(RequestId::class, $id))
-            ->withHeader(RequestId::HEADER, $id->value);
-
-        if (!$this->versions->isVersioned($request->getUri()->getPath())) {
-            $response = $response->withAddedHeader('Vary', 'Accept-Version');
-        }
-
-        $response = HttpSemantics::finish($request, $response);
+        $response = $this->finish($request, $this->dispatch($request->withAttribute(RequestId::class, $id)), $id);
+        $response = $this->inert($response, $request, $id);
 
         if ($request->getMethod() === 'HEAD') {
             $response = $response->withBody(Stream::create(''));
@@ -195,7 +191,7 @@ final class Application implements RequestHandlerInterface
             return $docs;
         }
 
-        $dispatcher = new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
+        $dispatcher = $this->dispatcher();
 
         try {
             $middleware = array_map($dispatcher->resolve(...), $this->middleware);
@@ -208,6 +204,48 @@ final class Application implements RequestHandlerInterface
 
             return ProblemDetails::fromThrowable($error, $this->debug);
         }
+    }
+
+    /**
+     * The response, or a `500` when a browser could run its body, such as an HTML page of a middleware that loads
+     * scripts of another site: the emitter would refuse to send it.
+     */
+    private function inert(
+        ResponseInterface $response,
+        ServerRequestInterface $request,
+        RequestId $id,
+    ): ResponseInterface {
+        try {
+            new InertBody($response);
+        } catch (UnsafeBodyException $error) {
+            $this->dispatcher()->report($error);
+
+            return $this->finish($request, ProblemDetails::fromThrowable($error, $this->debug), $id);
+        }
+
+        return $response;
+    }
+
+    /**
+     * The response with its request id, `Vary: Accept-Version` on a path without a version, and the HTTP semantics.
+     */
+    private function finish(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        RequestId $id,
+    ): ResponseInterface {
+        $response = $response->withHeader(RequestId::HEADER, $id->value);
+
+        if (!$this->versions->isVersioned($request->getUri()->getPath())) {
+            $response = $response->withAddedHeader('Vary', 'Accept-Version');
+        }
+
+        return HttpSemantics::finish($request, $response);
+    }
+
+    private function dispatcher(): RouteDispatcher
+    {
+        return new RouteDispatcher($this->container, $this->router, $this->versions, $this->debug);
     }
 
     /**

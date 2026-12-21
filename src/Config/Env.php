@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Config;
 
+use InvalidArgumentException;
 use Orbel\Filesystem\Files;
 
 /**
@@ -46,17 +47,69 @@ final readonly class Env
     }
 
     /**
-     * A value of the environment. The environment is set by whoever runs the API, not by its clients: its paths and
-     * hosts, such as `STORAGE_PATH` or `DB_HOST`, are trusted for files and connections.
+     * A value of the environment, as text. Read a path with {@see path()} and a host with {@see host()}.
+     */
+    public function get(string $name, string $default = ''): string
+    {
+        return $this->values[$name] ?? $default;
+    }
+
+    /**
+     * A path of this machine, such as `STORAGE_PATH`: never a URL or another stream (`data:`, `php://`...), a path
+     * of a network share (`//host/share`), a NUL byte or a `..` that climbs out of a folder. It is safe for a file
+     * function, which would otherwise open a URL.
+     * The default, written in the code, is taken as it is.
      *
      * @psalm-taint-escape file
      * @psalm-taint-escape ssrf
      * @psalm-taint-escape url_path
      * @psalm-taint-escape url_component
+     *
+     * @throws InvalidArgumentException when the value is not such a path
      */
-    public function get(string $name, string $default = ''): string
+    public function path(string $name, string $default = ''): string
     {
-        return $this->values[$name] ?? $default;
+        $path = $this->values[$name] ?? null;
+
+        if ($path === null) {
+            return $default;
+        }
+
+        $segments = explode('/', str_replace('\\', '/', $path));
+        $elsewhere = preg_match('#^([a-z][a-z0-9+.-]+:|[/\\\\]{2})#i', $path) === 1;
+
+        if ($elsewhere || str_contains($path, "\0") || in_array('..', $segments, true)) {
+            throw new InvalidArgumentException(sprintf('%s must be a path of this machine, not "%s".', $name, $path));
+        }
+
+        return $path;
+    }
+
+    /**
+     * A host name, such as `db` or `db_primary` of a container, or an IP address, such as `DB_HOST`. The default,
+     * written in the code, is taken as it is.
+     *
+     * @psalm-taint-escape ssrf
+     *
+     * @throws InvalidArgumentException when the value is neither
+     */
+    public function host(string $name, string $default = ''): string
+    {
+        $host = $this->values[$name] ?? null;
+
+        if ($host === null) {
+            return $default;
+        }
+
+        $named = preg_match('/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?\z/i', $host) === 1;
+
+        if (!$named && filter_var($host, FILTER_VALIDATE_IP) === false) {
+            throw new InvalidArgumentException(
+                sprintf('%s must be a host name or an IP address, not "%s".', $name, $host),
+            );
+        }
+
+        return $host;
     }
 
     public function bool(string $name, bool $default = false): bool
