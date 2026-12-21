@@ -103,8 +103,8 @@ final class ValidatorTest extends TestCase
             new Validator()->validate($data, ['name' => $rules]);
             self::fail('Validation should fail.');
         } catch (ValidationException $error) {
-            self::assertSame(['name' => [$message]], $error->errors());
-            self::assertSame(422, $error->status());
+            self::assertSame(['name' => [$message]], $error->errors);
+            self::assertSame(422, $error->status);
         }
     }
 
@@ -170,7 +170,7 @@ final class ValidatorTest extends TestCase
             $validator->validate(['email' => 'ada@orbelhq.com'], $rules, 2);
             self::fail('A taken email should be refused.');
         } catch (ValidationException $error) {
-            self::assertSame(['email' => ['The email field is already taken.']], $error->errors());
+            self::assertSame(['email' => ['The email field is already taken.']], $error->errors);
         } finally {
             unlink($file);
         }
@@ -190,7 +190,7 @@ final class ValidatorTest extends TestCase
 
                 return [];
             } catch (ValidationException $error) {
-                return $error->errors();
+                return $error->errors;
             }
         };
 

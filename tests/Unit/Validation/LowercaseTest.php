@@ -31,7 +31,7 @@ final class LowercaseTest extends TestCase
             $validator->validate(['email' => 'ADA@orbelhq.com'], ['email' => 'email|lowercase|unique:users']);
             self::fail('The same address in capitals should be taken.');
         } catch (ValidationException $error) {
-            self::assertSame(['email' => ['The email field is already taken.']], $error->errors());
+            self::assertSame(['email' => ['The email field is already taken.']], $error->errors);
         } finally {
             unlink($file);
         }

@@ -65,7 +65,7 @@ final class ExistsTest extends TestCase
             $this->validator->validate(['venue_id' => 'x'], ['venue_id' => 'integer|exists:venues']);
             self::fail('A text is not an integer.');
         } catch (ValidationException $error) {
-            self::assertSame(['venue_id' => ['The venue_id field must be an integer.']], $error->errors());
+            self::assertSame(['venue_id' => ['The venue_id field must be an integer.']], $error->errors);
         }
     }
 

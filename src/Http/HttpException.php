@@ -17,33 +17,12 @@ class HttpException extends RuntimeException
      * @param array<string, string> $headers headers added to the error response
      */
     public function __construct(
-        private readonly int $status,
+        public readonly int $status,
         string $detail = '',
-        private readonly array $extensions = [],
-        private readonly array $headers = [],
+        public readonly array $extensions = [],
+        public readonly array $headers = [],
         ?Throwable $previous = null,
     ) {
         parent::__construct($detail, $status, $previous);
-    }
-
-    public function status(): int
-    {
-        return $this->status;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function extensions(): array
-    {
-        return $this->extensions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function headers(): array
-    {
-        return $this->headers;
     }
 }

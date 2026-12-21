@@ -75,15 +75,11 @@ final readonly class TrustedProxies
             return false;
         }
 
-        foreach ($this->ranges as [$network, $bits]) {
-            $sameFamily = strlen($network) === strlen($packed);
-
-            if ($sameFamily && self::prefix($packed, $bits) === self::prefix($network, $bits)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $this->ranges,
+            static fn(array $range): bool => strlen($range[0]) === strlen($packed)
+                && self::prefix($packed, $range[1]) === self::prefix($range[0], $range[1]),
+        );
     }
 
     /**

@@ -178,6 +178,16 @@ final class MakeApiCommandTest extends TestCase
         $this->make(['nowhere.json']);
     }
 
+    public function testADocumentThatIsNotJsonIsReported(): void
+    {
+        file_put_contents($this->project . '/openapi.json', 'openapi: 3.1.0');
+
+        $this->expectExceptionObject(
+            new InvalidArgumentException('"openapi.json" is not an OpenAPI document in JSON: Syntax error.'),
+        );
+        $this->make([]);
+    }
+
     public function testARoutesFileThatCannotBeWrittenIsReported(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));

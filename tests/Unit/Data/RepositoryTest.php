@@ -82,7 +82,7 @@ final class RepositoryTest extends TestCase
             };
             self::fail('No exception was thrown.');
         } catch (HttpException $exception) {
-            self::assertSame(404, $exception->status());
+            self::assertSame(404, $exception->status);
             self::assertSame('Post 7 does not exist.', $exception->getMessage());
         }
     }

@@ -83,23 +83,17 @@ final class Json
     }
 
     /**
+     * Decodes a JSON object or array, such as a response body or a file.
+     *
      * @return array<mixed>
      *
-     * @throws HttpException when the body is not a JSON object or array
+     * @throws JsonException when the text is not JSON, or JSON of another type
      */
     public static function decode(string $json): array
     {
-        try {
-            $value = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw new HttpException(400, 'The request body is not valid JSON.');
-        }
+        $value = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
-        if (!is_array($value)) {
-            throw new HttpException(400, 'The request body must be a JSON object.');
-        }
-
-        return $value;
+        return is_array($value) ? $value : throw new JsonException('The JSON is not an object or an array.');
     }
 
     /**
@@ -107,13 +101,17 @@ final class Json
      *
      * @return array<mixed>
      *
-     * @throws HttpException when the body is not a JSON object
+     * @throws HttpException 400 when the body is not a JSON object
      */
-    public static function decodeObject(string $json): array
+    public static function decodeBody(string $body): array
     {
-        $value = self::decode($json);
+        try {
+            $value = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new HttpException(400, 'The request body is not valid JSON.');
+        }
 
-        if (!str_starts_with(ltrim($json, " \t\n\r"), '{')) {
+        if (!is_array($value) || !str_starts_with(ltrim($body, " \t\n\r"), '{')) {
             throw new HttpException(400, 'The request body must be a JSON object.');
         }
 

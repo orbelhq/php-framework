@@ -14,16 +14,8 @@ final class ValidationException extends HttpException
     /**
      * @param array<string, list<string>> $errors
      */
-    public function __construct(private readonly array $errors)
+    public function __construct(public readonly array $errors)
     {
         parent::__construct(422, 'The request is invalid.', ['errors' => $errors]);
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
-    public function errors(): array
-    {
-        return $this->errors;
     }
 }

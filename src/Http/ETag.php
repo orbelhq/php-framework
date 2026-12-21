@@ -65,13 +65,10 @@ final class ETag
 
         $current = self::identity($tag, $weak);
 
-        foreach (explode(',', $header) as $candidate) {
-            if ($current !== null && self::identity(trim($candidate), $weak) === $current) {
-                return true;
-            }
-        }
-
-        return false;
+        return $current !== null && array_any(
+            explode(',', $header),
+            static fn(string $candidate): bool => self::identity(trim($candidate), $weak) === $current,
+        );
     }
 
     /**

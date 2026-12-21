@@ -100,7 +100,7 @@ final class RuleLimitsTest extends TestCase
             $validator->validate(['email' => 'ada@orbelhq.com'], ['email' => 'unique:users'], 1);
             self::fail('Row 2 holds the email too.');
         } catch (ValidationException $error) {
-            self::assertSame(['email' => ['The email field is already taken.']], $error->errors());
+            self::assertSame(['email' => ['The email field is already taken.']], $error->errors);
         } finally {
             unlink($file);
         }
@@ -118,7 +118,7 @@ final class RuleLimitsTest extends TestCase
 
             return [];
         } catch (ValidationException $error) {
-            return $error->errors();
+            return $error->errors;
         }
     }
 
