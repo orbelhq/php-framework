@@ -42,6 +42,14 @@ final class KernelOutputTest extends TestCase
         );
     }
 
+    public function testACommandWhoseOutputIsClosedFailsWithoutAnotherError(): void
+    {
+        $closed = fopen('php://memory', 'r');
+        self::assertIsResource($closed);
+
+        self::assertSame(1, new Kernel([new EchoCommand('/project')], new Output($closed))->run(['orbel', 'echo']));
+    }
+
     public function testACommandReceivesOnlyTheArgumentsAfterItsName(): void
     {
         $kernel = new Kernel([new EchoCommand('/project')], $this->capture());

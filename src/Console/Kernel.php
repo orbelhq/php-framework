@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\FilesystemException;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Throwable;
@@ -93,7 +95,8 @@ final readonly class Kernel
      */
     private static function readJson(string $file): array
     {
-        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $contents = Files::read($file);
+        $data = $contents === null ? null : json_decode($contents, true);
 
         return is_array($data) ? $data : [];
     }
@@ -127,10 +130,23 @@ final readonly class Kernel
         try {
             return $command->run($arguments, $this->output);
         } catch (Throwable $error) {
-            $this->output->result($arguments, ['error' => $error->getMessage()], 'Error: ' . $error->getMessage());
+            return $this->fail($arguments, $error);
+        }
+    }
 
+    /**
+     * Prints the error of a command, unless the output is closed, as when it is piped to `head`: the exit code
+     * then says it alone.
+     */
+    private function fail(Arguments $arguments, Throwable $error): int
+    {
+        try {
+            $this->output->result($arguments, ['error' => $error->getMessage()], 'Error: ' . $error->getMessage());
+        } catch (FilesystemException) {
             return 1;
         }
+
+        return 1;
     }
 
     private function list(?string $unknown, Arguments $arguments): int

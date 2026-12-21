@@ -48,6 +48,9 @@ these changes:
   writes it: one that only assigns it in a constructor no longer loads.
 - `new Validator()` takes the tables that `unique` and `exists` read: `new Validator(fn(string $name): Table
   => $storage->table($name))`.
+- A cache read raises `Orbel\Cache\CacheException` when an entry cannot be read, and a file operation of the core
+  raises `Orbel\Filesystem\FilesystemException`: catch those in place of a warning. `Cache::prune()` answers
+  whether it deleted every entry it had to.
 
 ## From 0.7 to 1.0
 

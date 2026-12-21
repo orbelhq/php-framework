@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Override;
 use RuntimeException;
 
@@ -41,7 +42,8 @@ final readonly class VersionNewCommand implements Command
         }
 
         $file = sprintf('routes/v%d.php', $last + 1);
-        copy(sprintf('%s/routes/v%d.php', $this->basePath, $last), $this->basePath . '/' . $file);
+        $from = sprintf('%s/routes/v%d.php', $this->basePath, $last);
+        Files::copy($from, $this->basePath . '/' . $file);
         $next = sprintf('Change in %s only what breaks clients; v%d keeps working.', $file, $last);
         $output->files($arguments, 'Created', [$file], $next);
 
@@ -50,10 +52,9 @@ final readonly class VersionNewCommand implements Command
 
     public static function lastVersion(string $routes): ?int
     {
-        $files = glob($routes . '/v*.php');
         $versions = [];
 
-        foreach ($files === false ? [] : $files as $file) {
+        foreach (Files::matching($routes . '/v*.php') as $file) {
             if (preg_match('/^v([0-9]+)\.php$/', basename($file), $match) === 1) {
                 $versions[] = (int) $match[1];
             }

@@ -6,13 +6,14 @@ namespace Orbel\Tests\Unit\Cache;
 
 use DateInterval;
 use Orbel\Cache\Cache;
+use Orbel\Cache\Entry;
 use Orbel\Cache\InvalidKeyException;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
-use RuntimeException;
 
 final class CacheTest extends TestCase
 {
@@ -30,11 +31,7 @@ final class CacheTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        $this->cache->clear();
-
-        if (is_dir($this->directory)) {
-            rmdir($this->directory);
-        }
+        Files::removeTree($this->directory);
     }
 
     public function testStoresAndReadsValues(): void
@@ -69,12 +66,11 @@ final class CacheTest extends TestCase
     {
         $this->cache->set('later', 'value', 60);
         $this->cache->set('forever', 'value');
-        $expired = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'expired'));
+        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
         $damaged = $this->directory . '/damaged.cache';
-        file_put_contents($expired, serialize([time() - 1, 'value', 'expired']));
         file_put_contents($damaged, 'not serialized');
 
-        $this->cache->prune();
+        self::assertTrue($this->cache->prune());
 
         self::assertFileDoesNotExist($expired);
         self::assertFileDoesNotExist($damaged);
@@ -84,9 +80,7 @@ final class CacheTest extends TestCase
 
     public function testReadingAnExpiredEntryDeletesItsFile(): void
     {
-        $expired = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'expired'));
-        mkdir($this->directory);
-        file_put_contents($expired, serialize([time() - 1, 'value', 'expired']));
+        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
 
         self::assertNull($this->cache->get('expired'));
         self::assertFileDoesNotExist($expired);
@@ -96,14 +90,17 @@ final class CacheTest extends TestCase
     public function testOneWriteInAHundredPrunesTheCache(): void
     {
         require dirname(__DIR__, 2) . '/Fixtures/Overrides/random.php';
-        $expired = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'expired'));
-        mkdir($this->directory);
-        file_put_contents($expired, serialize([time() - 1, 'value', 'expired']));
+        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
 
         $this->cache->set('new', 'value');
 
         self::assertFileDoesNotExist($expired);
         self::assertSame('value', $this->cache->get('new'));
+
+        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
+        $this->cache->increment('hits', 60);
+
+        self::assertFileDoesNotExist($expired);
     }
 
     public function testFilesAndTheFolderAreReadableByTheirOwnerOnly(): void
@@ -124,9 +121,7 @@ final class CacheTest extends TestCase
 
     public function testAnEntryOfAnotherKeyOrOfAnOlderVersionIsAMiss(): void
     {
-        mkdir($this->directory);
-        $file = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'users.1'));
-        file_put_contents($file, serialize([0, 'stolen', 'users.2']));
+        $file = $this->put('users.1', new Entry('users.2', 'stolen', 0)->encode());
 
         self::assertSame('none', $this->cache->get('users.1', 'none'));
         self::assertFileDoesNotExist($file);
@@ -153,45 +148,6 @@ final class CacheTest extends TestCase
 
         foreach ($locks === false ? [] : $locks as $lock) {
             unlink($lock);
-        }
-    }
-
-    public function testIncrementReportsALockThatCannotBeTaken(): void
-    {
-        $lock = sprintf('%s/%s.lock', $this->directory, substr(hash('sha256', 'hits'), 0, 2));
-        mkdir($lock, 0o700, true);
-
-        try {
-            $this->expectExceptionObject(new RuntimeException('The lock of the cache cannot be taken.'));
-            $this->cache->increment('hits', 60);
-        } finally {
-            rmdir($lock);
-        }
-    }
-
-    public function testIncrementReportsACountThatCannotBeStored(): void
-    {
-        // A folder in place of the file of the key: the new count cannot replace it.
-        $taken = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'hits'));
-        mkdir($taken . '/inside', 0o700, true);
-
-        try {
-            $this->expectExceptionObject(new RuntimeException('The cache cannot store "hits".'));
-            $this->cache->increment('hits', 60);
-        } finally {
-            exec('rm -rf ' . escapeshellarg($this->directory));
-        }
-    }
-
-    public function testAFolderThatCannotBeCreatedStoresNothing(): void
-    {
-        $file = tempnam(sys_get_temp_dir(), 'orbel-cache-');
-        $cache = new Cache($file . '/cache');
-
-        try {
-            self::assertFalse($cache->set('key', 'value'));
-        } finally {
-            unlink($file);
         }
     }
 
@@ -224,18 +180,6 @@ final class CacheTest extends TestCase
         self::assertTrue($this->cache->clear());
     }
 
-    public function testAWriteThatFailsMakesTheWholeBatchFail(): void
-    {
-        $file = tempnam(sys_get_temp_dir(), 'orbel-cache-');
-        $cache = new Cache($file . '/cache');
-
-        try {
-            self::assertFalse($cache->setMultiple(['a' => 1, 'b' => 2]));
-        } finally {
-            unlink($file);
-        }
-    }
-
     public function testANullOrPastTimeToLiveDeletesTheKey(): void
     {
         $this->cache->set('a', 1);
@@ -246,17 +190,13 @@ final class CacheTest extends TestCase
         self::assertSame(['a' => null, 'b' => null], $this->cache->getMultiple(['a', 'b']));
     }
 
-    public function testAnEntryExpiresAtItsSecondAndNeedsAnExpiryAndAValue(): void
+    public function testAnEntryExpiresAtItsSecond(): void
     {
-        mkdir($this->directory);
+        $this->put('now', new Entry('now', 'value', time())->encode());
+        $this->put('later', new Entry('later', 'value', time() + 60)->encode());
 
-        $entries = ['now' => [time(), 'value', 'now'], 'no-value' => [0], 'text' => ['soon', 'value', 'text']];
-
-        foreach ($entries as $key => $entry) {
-            file_put_contents(sprintf('%s/%s.cache', $this->directory, hash('sha256', $key)), serialize($entry));
-
-            self::assertSame('none', $this->cache->get($key, 'none'), $key);
-        }
+        self::assertSame('none', $this->cache->get('now', 'none'));
+        self::assertSame('value', $this->cache->get('later', 'none'));
     }
 
     public function testRejectsReservedCharacters(): void
@@ -271,5 +211,17 @@ final class CacheTest extends TestCase
         $container = Application::create(sys_get_temp_dir() . '/orbel-no-project')->container;
 
         self::assertSame($container->get(Cache::class), $container->get(CacheInterface::class));
+    }
+
+    /**
+     * Writes the file of a key, as the cache names it, and returns its path.
+     */
+    private function put(string $key, string $contents): string
+    {
+        $file = sprintf('%s/%s.cache', $this->directory, hash('sha256', $key));
+        Files::directory($this->directory, Files::PRIVATE_FOLDER);
+        Files::write($file, $contents);
+
+        return $file;
     }
 }

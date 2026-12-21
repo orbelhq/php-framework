@@ -7,6 +7,8 @@ namespace Orbel\Tests\Unit\Console;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\AiInstallCommand;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +30,7 @@ final class AiInstallCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testCopiesEverySkillFileToEachAgentFolder(): void
@@ -58,7 +60,7 @@ final class AiInstallCommandTest extends TestCase
 
     public function testFailsWithoutSkills(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project . '/.ai'));
+        Files::removeTree($this->project . '/.ai');
 
         $this->expectException(RuntimeException::class);
         $this->install([]);
@@ -68,7 +70,9 @@ final class AiInstallCommandTest extends TestCase
     {
         file_put_contents($this->project . '/.claude', 'a file, not a folder');
 
-        $this->expectExceptionObject(new RuntimeException('Cannot write .claude/skills/orbel-endpoint/SKILL.md.'));
+        $folder = $this->project . '/.claude/skills/orbel-endpoint';
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Cannot create the folder "%s": ', $folder));
         $this->install([]);
     }
 

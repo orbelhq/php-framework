@@ -7,10 +7,10 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\ApiDocs;
 use Orbel\Foundation\AppLoader;
 use Override;
-use RuntimeException;
 
 /**
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
@@ -44,10 +44,7 @@ final readonly class OpenApiCommand implements Command
             return 0;
         }
 
-        if (@file_put_contents($file, $document . PHP_EOL) === false) {
-            throw new RuntimeException(sprintf('Cannot write "%s".', $file));
-        }
-
+        Files::write($file, $document . PHP_EOL);
         $output->result($arguments, ['written' => $file], 'Written: ' . $file);
 
         return 0;

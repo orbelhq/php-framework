@@ -13,13 +13,14 @@ use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\FilesystemException;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\Sapi;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class ToolCommandsTest extends TestCase
 {
@@ -40,7 +41,7 @@ final class ToolCommandsTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testCheckRunsEachToolAndFailsWhenOneFails(): void
@@ -109,7 +110,8 @@ final class ToolCommandsTest extends TestCase
         mkdir($this->project . '/openapi.json');
         $file = $this->project . '/openapi.json';
 
-        $this->expectExceptionObject(new RuntimeException(sprintf('Cannot write "%s".', $file)));
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->execute(new OpenApiCommand(new AppLoader($this->project)), ['--output=' . $file]);
     }
 

@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\DbSeedCommand;
 use Orbel\Console\Output;
 use Orbel\Data\Fake;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +28,7 @@ final class DbSeedCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testWithoutSeedsNothingIsSeeded(): void

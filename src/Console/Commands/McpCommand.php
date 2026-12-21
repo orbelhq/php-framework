@@ -7,6 +7,8 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\OpenFile;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Mcp\Server;
@@ -82,11 +84,12 @@ final readonly class McpCommand implements Command, Tools
     public function call(string $name, array $arguments): ?array
     {
         $command = $this->tools[$name] ?? null;
-        $stream = fopen('php://memory', 'w+b');
 
-        if ($command === null || $stream === false) {
+        if ($command === null) {
             return null;
         }
+
+        $stream = Files::attempt(static fn() => fopen('php://memory', 'w+b'), 'open a stream in memory');
 
         try {
             $exitCode = $command->run(Arguments::parse(['--json']), new Output($stream));
@@ -94,6 +97,6 @@ final readonly class McpCommand implements Command, Tools
             return Server::text(Json::encode(['error' => $error->getMessage()]), true);
         }
 
-        return Server::text(trim((string) stream_get_contents($stream, offset: 0)), $exitCode !== 0);
+        return Server::text(trim(new OpenFile($stream)->contents()), $exitCode !== 0);
     }
 }

@@ -10,11 +10,11 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Data\Plural;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\SchemaRules;
 use Override;
-use RuntimeException;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
@@ -110,12 +110,14 @@ final readonly class MakeApiCommand implements Command
      */
     private static function document(string $path, string $file): array
     {
-        if (!is_file($path)) {
+        $contents = Files::read($path);
+
+        if ($contents === null) {
             throw new InvalidArgumentException(sprintf('No OpenAPI document at "%s" (JSON).', $file));
         }
 
         try {
-            return Json::decode((string) file_get_contents($path));
+            return Json::decode($contents);
         } catch (JsonException $error) {
             throw new InvalidArgumentException(
                 sprintf('"%s" is not an OpenAPI document in JSON: %s.', $file, $error->getMessage()),
@@ -198,13 +200,11 @@ final readonly class MakeApiCommand implements Command
     private function addRoutes(int $version, string $use, string $routes): void
     {
         $file = sprintf('%s/routes/v%d.php', $this->basePath, $version);
-        $code = is_file($file) ? (string) file_get_contents($file) : "<?php\n\ndeclare(strict_types=1);\n\n"
+        $code = Files::read($file) ?? "<?php\n\ndeclare(strict_types=1);\n\n"
             . "use Orbel\\Routing\\Router;\n\n/** @var Router \$router */\n";
         $code = self::addUse($code, $use);
 
-        if (@file_put_contents($file, rtrim($code) . "\n\n" . $routes . "\n") === false) {
-            throw new RuntimeException(sprintf('Cannot write routes/v%d.php.', $version));
-        }
+        Files::write($file, rtrim($code) . "\n\n" . $routes . "\n");
     }
 
     /**

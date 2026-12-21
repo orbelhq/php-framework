@@ -8,6 +8,7 @@ use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
+use Orbel\Filesystem\Files;
 use Orbel\Http\HttpException;
 use Override;
 use PDOException;
@@ -41,7 +42,7 @@ final class DatabaseServersTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->directory));
+        Files::removeTree($this->directory);
     }
 
     public function testMigrationsAreAppliedOnceAndRecorded(): void

@@ -14,6 +14,7 @@ use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
@@ -131,9 +132,7 @@ final class Application implements RequestHandlerInterface
      */
     public function loadRoutes(string $directory): void
     {
-        $files = glob(rtrim($directory, '/') . '/v*.php');
-
-        foreach ($files === false ? [] : $files as $file) {
+        foreach (Files::matching(rtrim($directory, '/') . '/v*.php') as $file) {
             $version = (int) substr(basename($file, '.php'), 1);
             $this->router->version($version, static function (Router $router) use ($file): void {
                 require $file;

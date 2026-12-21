@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Log;
 
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\FilesystemException;
 use Override;
 use Psr\Log\AbstractLogger;
 use Psr\Log\InvalidArgumentException;
@@ -19,7 +21,8 @@ use Throwable;
  * A controller or a service asks for it by type, `LoggerInterface $logger`, then calls `$logger->info(...)`.
  * `{name}` in the message is replaced by the context value of that name; the other values follow as JSON. Control
  * characters are escaped, so that a value never writes a line of its own.
- * Messages below `LOG_LEVEL` (`debug` by default) are left out.
+ * Messages below `LOG_LEVEL` (`debug` by default) are left out. A line that cannot be written goes to the log of
+ * PHP (`error_log`) instead: logging never stops a request.
  */
 final class Logger extends AbstractLogger
 {
@@ -49,7 +52,13 @@ final class Logger extends AbstractLogger
 
         $message = self::escape(self::interpolate($message, $context));
         $line = sprintf('%s %s %s', gmdate('Y-m-d H:i:s'), strtoupper($level), $message);
-        file_put_contents($this->file, $line . "\n", FILE_APPEND);
+
+        try {
+            Files::append($this->file, $line . "\n");
+        } catch (FilesystemException $error) {
+            // The last channel left: the log of PHP, with why the line could not be written where it should.
+            error_log($error->getMessage() . ': ' . $line);
+        }
     }
 
     /**

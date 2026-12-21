@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Unit\Data;
+namespace Orbel\Tests\Fixtures;
 
 /**
  * A stream wrapper for `readonly-disk://`: files open and lock like on a disk that refuses every write, such as a
@@ -24,6 +24,11 @@ final class ReadOnlyDisk
     }
 
     public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_metadata(string $path, int $option, mixed $value): bool
     {
         return true;
     }

@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
+use Orbel\Cache\Entry;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
@@ -41,7 +43,7 @@ final class ApplicationServicesTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testTheApplicationSharesItsOwnPartsThroughTheContainer(): void
@@ -209,10 +211,10 @@ final class ApplicationServicesTest extends TestCase
         $files = glob($this->project . '/storage/cache/*');
         self::assertIsArray($files);
         self::assertCount(1, $files);
-        $entry = unserialize((string) file_get_contents($files[0]));
-        self::assertIsArray($entry);
+        $entry = Entry::decode((string) file_get_contents($files[0]));
+        self::assertNotNull($entry);
 
-        self::assertGreaterThanOrEqual($before + $seconds, $entry[0]);
-        self::assertLessThanOrEqual($after + $seconds, $entry[0]);
+        self::assertGreaterThanOrEqual($before + $seconds, $entry->expires);
+        self::assertLessThanOrEqual($after + $seconds, $entry->expires);
     }
 }

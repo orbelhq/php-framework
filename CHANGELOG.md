@@ -9,7 +9,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 ### Security
 
 - `Validator` requires the tables that `unique` and `exists` read: without them both rules used to pass.
-- The type of an upload is read from its first 8 KB, once: a large file is no longer loaded in memory by the
+- The type of an upload is read from its first 8 KB: a large file is no longer loaded in memory by the
   `image` rule and again by `Storage::upload()`. An upload whose stream cannot be read twice is of no known type
   (`application/octet-stream`).
 - `orbel make:api` refuses an `openapi.json` whose property names are not plain identifiers (`[a-z_][a-z0-9_]*`,
@@ -21,7 +21,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   (mode `0600`). An IPv4 address written as `::ffff:a.b.c.d` shares the counter of `a.b.c.d`.
 - The folders of `storage/` are created `0700`, and the cache, JSON table and upload files are `0600`. A cache
   file is named by the SHA-256 of its key, and the entry stores its key: an entry of another key is a miss.
-  Entries written by an older version are misses too, and are deleted by `Cache::prune()`.
+  Entries written by an older version are misses too, and are deleted by `Cache::prune()`. An entry starts with the
+  checksum of its contents: a damaged file is a miss instead of a value.
 - An upload keeps its extension only when it is on a list of documents, images, media and archives; an image
   takes the extension of its content (`.png`, `.jpg`, `.gif`, `.webp`).
 - An `/mcp` tool call with a missing, empty or non-scalar path argument, or whose arguments would reach another
@@ -75,6 +76,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- A file that cannot be created, read, locked or written raises `Orbel\Filesystem\FilesystemException`, which names
+  the file and the reason, instead of a warning hidden by `@` and a message without its cause. `Cache::set()`,
+  `delete()` and `clear()` still answer `false`; `get()`, `has()`, `getMultiple()` and `remember()` raise
+  `Orbel\Cache\CacheException` (a PSR-16 `CacheException`) when an entry exists and cannot be read or deleted. A
+  write to a file checks that every byte was written. A log line that cannot be written goes to the log of PHP. A
+  file of `storage/` with another mode than `0600` that the user of the API cannot change, such as a file of
+  another owner, is now an error.
+- `Cache::prune()` goes on after an entry it cannot delete, and answers `false` when it left one.
 - `Route` exposes what a route file declares as read-only properties: `$route->path`, `summary`, `rules`,
   `middleware`, `version`, `mcp`, `responseSchema`, `toolName` and `handlerName`, instead of `getPath()`,
   `getRules()`, `isMcp()`... The version is given to the constructor. `Router::$routes` lists the routes, instead of

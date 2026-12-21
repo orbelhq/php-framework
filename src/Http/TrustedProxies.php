@@ -121,9 +121,9 @@ final readonly class TrustedProxies
      */
     public static function pack(string $address): ?string
     {
-        $packed = @inet_pton($address);
+        $packed = inet_pton($address);
 
-        if (!is_string($packed)) {
+        if ($packed === false) {
             return null;
         }
 

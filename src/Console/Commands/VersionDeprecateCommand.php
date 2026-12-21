@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Override;
 
 /**
@@ -117,10 +118,7 @@ final readonly class VersionDeprecateCommand implements Command
             . "return [\n    'deprecated' => [\n"
             . implode('', $lines) . "    ],\n];\n";
 
-        if (!is_dir($this->basePath . '/config')) {
-            mkdir($this->basePath . '/config', 0o777, true);
-        }
-
-        file_put_contents($this->basePath . '/config/versions.php', $php);
+        Files::directory($this->basePath . '/config', Files::PROJECT_FOLDER);
+        Files::write($this->basePath . '/config/versions.php', $php);
     }
 }

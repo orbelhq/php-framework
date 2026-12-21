@@ -10,6 +10,7 @@ use Orbel\Console\Commands\AboutCommand;
 use Orbel\Console\Commands\ComposeCommand;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Override;
@@ -37,7 +38,7 @@ final class ProjectCommandsTest extends TestCase
         if ($this->path !== '') {
             putenv('PATH=' . $this->path);
         }
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testAboutShowsTheVersionsAndSettings(): void

@@ -9,6 +9,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeCommand;
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,7 +30,7 @@ final class MakeCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     /**

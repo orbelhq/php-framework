@@ -10,6 +10,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Commands\VersionDeprecateCommand;
 use Orbel\Console\Commands\VersionNewCommand;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
 use Override;
@@ -34,7 +35,7 @@ final class VersionCommandsTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testNewCopiesTheLastVersion(): void

@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Console;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\VersionDeprecateCommand;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +27,7 @@ final class VersionDeprecateOutputTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testTheConfigKeepsEveryVersionInOrderWithItsDates(): void

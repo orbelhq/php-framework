@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Database;
 
+use Orbel\Filesystem\Files;
+
 /**
  * Applies the SQL files of `database/migrations/` in name order (`0001_create_products.sql`),
  * each in a transaction, and records the applied ones in the `migrations` table. MySQL commits by itself on `CREATE`,
@@ -27,7 +29,7 @@ final readonly class Migrator
             }
 
             $this->db->transaction(static function (Database $db) use ($file, $name): void {
-                $db->execute((string) file_get_contents($file));
+                $db->execute(Files::contents($file));
                 $db->insert('migrations', ['name' => $name, 'applied_at' => gmdate('Y-m-d H:i:s')]);
             });
             $applied[] = $name;
@@ -64,10 +66,9 @@ final readonly class Migrator
      */
     private function files(): array
     {
-        $paths = glob($this->directory . '/*.sql');
         $files = [];
 
-        foreach ($paths === false ? [] : $paths as $file) {
+        foreach (Files::matching($this->directory . '/*.sql') as $file) {
             $files[basename($file)] = $file;
         }
         ksort($files);

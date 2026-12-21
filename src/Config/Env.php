@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Config;
 
+use Orbel\Filesystem\Files;
+
 /**
  * Read-only environment: values from `.env`, overridden by the real process environment.
  */
@@ -16,7 +18,7 @@ final readonly class Env
 
     public static function load(string $file): self
     {
-        $values = is_file($file) ? self::parse((string) file_get_contents($file)) : [];
+        $values = self::parse(Files::read($file) ?? '');
 
         return new self(array_replace($values, getenv()));
     }

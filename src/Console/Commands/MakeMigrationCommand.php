@@ -9,6 +9,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\Stub;
+use Orbel\Filesystem\Files;
 use Override;
 
 /**
@@ -41,8 +42,8 @@ final readonly class MakeMigrationCommand implements Command
             throw new InvalidArgumentException('Give a name in snake_case: orbel make:migration create_orders');
         }
 
-        $files = glob($this->basePath . '/database/migrations/*.sql');
-        $numbers = array_map(static fn(string $file): int => (int) basename($file), $files === false ? [] : $files);
+        $files = Files::matching($this->basePath . '/database/migrations/*.sql');
+        $numbers = array_map(static fn(string $file): int => (int) basename($file), $files);
         $file = sprintf('database/migrations/%04d_%s.sql', max([0, ...$numbers]) + 1, $name);
 
         $sql = sprintf("-- %s: applied once by orbel migrate, in a transaction.\n", $name);
