@@ -12,6 +12,24 @@ namespace Orbel\Routing;
  */
 final class SchemaRules
 {
+    /** JSON schema format => rule */
+    private const array FORMATS = [
+        'email' => 'email',
+        'uri' => 'url',
+        'date' => 'date',
+        'date-time' => 'datetime',
+        'uuid' => 'uuid',
+        'binary' => 'file',
+    ];
+
+    /** JSON schema type => rule; any other type is a string */
+    private const array TYPES = [
+        'integer' => 'integer',
+        'number' => 'numeric',
+        'boolean' => 'boolean',
+        'array' => 'array',
+    ];
+
     /**
      * Turns the JSON schema of a request body back into validation rules, the reverse of the document.
      *
@@ -68,13 +86,12 @@ final class SchemaRules
      */
     private static function typeRule(string $type, array $field): string
     {
-        $formats = [
-            'email' => 'email', 'uri' => 'url', 'date' => 'date', 'date-time' => 'datetime', 'uuid' => 'uuid',
-            'binary' => 'file',
-        ];
-        $types = ['integer' => 'integer', 'number' => 'numeric', 'boolean' => 'boolean', 'array' => 'array'];
         $format = $field['format'] ?? null;
 
-        return is_string($format) && isset($formats[$format]) ? $formats[$format] : $types[$type] ?? 'string';
+        if (is_string($format) && isset(self::FORMATS[$format])) {
+            return self::FORMATS[$format];
+        }
+
+        return self::TYPES[$type] ?? 'string';
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
+use Orbel\Validation\Rule;
 use stdClass;
 
 /**
@@ -36,6 +37,17 @@ final readonly class OpenApi
         'in' => 'string',
     ];
 
+    /** rule => JSON schema format */
+    private const array FORMATS = [
+        'email' => 'email',
+        'url' => 'uri',
+        'date' => 'date',
+        'datetime' => 'date-time',
+        'uuid' => 'uuid',
+        'file' => 'binary',
+        'image' => 'binary',
+    ];
+
     private const array PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
     public function __construct(
@@ -54,7 +66,7 @@ final readonly class OpenApi
         $paths = [];
 
         foreach ($routes as $route) {
-            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->getPath());
+            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->path);
             $paths[$path][strtolower($route->method)] = $this->operation($route);
         }
 
@@ -81,7 +93,7 @@ final readonly class OpenApi
      */
     public static function inputSchema(Route $route): array
     {
-        $schema = self::body($route->getRules());
+        $schema = self::body($route->rules);
         $parameters = array_map(static fn(string $type): array => self::PARAMETERS[$type], $route->pattern->parameters);
         $properties = $parameters + (array) $schema['properties'] + Pagination::parameters($route->handler);
         $required = [...array_keys($parameters), ...(array) ($schema['required'] ?? [])];
@@ -95,10 +107,10 @@ final readonly class OpenApi
      */
     private function operation(Route $route): array
     {
-        $texts = ['summary' => $route->getSummary(), 'description' => $route->getDescription()];
+        $texts = ['summary' => $route->summary, 'description' => $route->description];
         $operation = array_filter($texts, static fn(string $text): bool => $text !== '');
-        $operation += $this->versions->isDeprecated($route->getVersion()) ? ['deprecated' => true] : [];
-        $rules = $route->getRules();
+        $operation += $this->versions->isDeprecated($route->version) ? ['deprecated' => true] : [];
+        $rules = $route->rules;
         $hasBody = $rules !== [] && in_array($route->method, ['POST', 'PUT', 'PATCH'], true);
         $parameters = self::parameters($route, $hasBody ? [] : $rules);
 
@@ -164,18 +176,6 @@ final readonly class OpenApi
     }
 
     /**
-     * Turns the JSON schema of a request body back into validation rules, the reverse of the document.
-     *
-     * @param array<array-key, mixed> $schema `{"type": "object", "properties": {...}, "required": [...]}`
-     *
-     * @return array<string, string> field => rules, such as `required|email|max:80`
-     */
-    public static function rules(array $schema): array
-    {
-        return SchemaRules::of($schema);
-    }
-
-    /**
      * Turns `required|string|max:80` into a JSON schema.
      *
      * @return array{required: bool, schema: array<string, mixed>}
@@ -184,16 +184,12 @@ final readonly class OpenApi
     {
         $rules = [];
 
-        foreach (explode('|', $rule) as $part) {
-            [$name, $arguments] = array_pad(explode(':', $part, 2), 2, '');
-            $rules[$name] = $arguments;
+        foreach (Rule::parse($rule) as $part) {
+            $rules[$part->name] = implode(',', $part->arguments);
         }
 
-        $type = null;
-
-        foreach (self::TYPES as $name => $schemaType) {
-            $type ??= array_key_exists($name, $rules) ? $schemaType : null;
-        }
+        $name = array_find_key(self::TYPES, static fn(string $type, string $name): bool => isset($rules[$name]));
+        $type = $name === null ? null : self::TYPES[$name];
 
         $schema = $type === null ? [] : ['type' => isset($rules['nullable']) ? [$type, 'null'] : $type];
         $schema += self::format($rules);
@@ -209,18 +205,9 @@ final readonly class OpenApi
      */
     private static function format(array $rules): array
     {
-        $formats = [
-            'email' => 'email', 'url' => 'uri', 'date' => 'date', 'datetime' => 'date-time', 'uuid' => 'uuid',
-            'file' => 'binary', 'image' => 'binary',
-        ];
+        $rule = array_find_key(self::FORMATS, static fn(string $format, string $rule): bool => isset($rules[$rule]));
 
-        foreach ($formats as $rule => $format) {
-            if (isset($rules[$rule])) {
-                return ['format' => $format];
-            }
-        }
-
-        return [];
+        return $rule === null ? [] : ['format' => self::FORMATS[$rule]];
     }
 
     /**
@@ -261,7 +248,7 @@ final readonly class OpenApi
             'DELETE' => ['204' => ['description' => 'No content']],
             default => ['200' => ['description' => 'Success, in the data envelope']],
         };
-        $schema = $route->getResponseSchema() ?? ResponseSchema::of($route->handler);
+        $schema = $route->responseSchema ?? ResponseSchema::of($route->handler);
         $status = (string) array_key_first($responses);
 
         if ($schema !== null && $status !== '204') {
@@ -276,7 +263,7 @@ final readonly class OpenApi
             $responses['404'] = self::PROBLEM;
         }
 
-        if ($route->getRules() !== []) {
+        if ($route->rules !== []) {
             $responses['422'] = self::PROBLEM;
         }
 

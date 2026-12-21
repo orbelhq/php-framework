@@ -45,7 +45,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $routes = array_values(array_filter($this->router->routes(), static fn(Route $route): bool => $route->isMcp()));
+        $routes = array_values(array_filter($this->router->routes, static fn(Route $route): bool => $route->mcp));
 
         if ($request->getUri()->getPath() !== self::PATH || $routes === []) {
             return $this->dispatcher->handle($request);
@@ -108,7 +108,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
      */
     private function callable(Route $route, ServerRequestInterface $request): bool
     {
-        foreach ($route->getMiddleware() as $middleware) {
+        foreach ($route->middleware as $middleware) {
             $guard = $middleware === RequireSession::class ? $this->dispatcher->resolve($middleware) : $middleware;
 
             if ($guard instanceof RequireSession && $guard->find($request) === null) {

@@ -11,6 +11,7 @@ use Orbel\Console\Output;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
+use Orbel\Routing\SchemaRules;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +46,7 @@ final class MakeApiCommandTest extends TestCase
     {
         $route = new Router()->post('/products', static fn(): array => [])->rules(self::RULES);
 
-        self::assertSame(self::RULES, OpenApi::rules(OpenApi::inputSchema($route)));
+        self::assertSame(self::RULES, SchemaRules::of(OpenApi::inputSchema($route)));
     }
 
     public function testEachResourceOfTheDocumentBecomesADomainAndItsRoutes(): void
@@ -81,7 +82,7 @@ final class MakeApiCommandTest extends TestCase
         });
         file_put_contents(
             $this->project . '/openapi.json',
-            Json::encode(new OpenApi('Blog', '1.0.0')->document($router->routes())),
+            Json::encode(new OpenApi('Blog', '1.0.0')->document($router->routes)),
         );
         file_put_contents($this->project . '/routes/v1.php', "<?php\n\ndeclare(strict_types=1);\n");
 
@@ -208,7 +209,7 @@ final class MakeApiCommandTest extends TestCase
             $router->post('/users', static fn(): array => [])->rules(['name' => 'required|string']);
         });
 
-        return new OpenApi('Shop', '1.0.0')->document($router->routes());
+        return new OpenApi('Shop', '1.0.0')->document($router->routes);
     }
 
     /**

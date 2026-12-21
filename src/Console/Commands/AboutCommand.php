@@ -46,7 +46,7 @@ final readonly class AboutCommand implements Command
             'environment' => $config->string('app.env', 'production'),
             'debug' => $config->bool('app.debug'),
             'database' => $env->get('DB_CONNECTION', 'sqlite'),
-            'routes' => count($app->router()->routes()),
+            'routes' => count($app->router()->routes),
         ];
 
         if ($arguments->json()) {

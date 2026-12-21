@@ -25,7 +25,7 @@ final class OpenApiTest extends TestCase
             );
         });
 
-        $document = new OpenApi('Shop API', '1.0.0')->document($router->routes());
+        $document = new OpenApi('Shop API', '1.0.0')->document($router->routes);
 
         self::assertSame('3.1.0', $document['openapi']);
         self::assertSame(['title' => 'Shop API', 'version' => '1.0.0'], $document['info']);
@@ -84,7 +84,7 @@ final class OpenApiTest extends TestCase
         $router = new Router();
         $router->patch('/users/{id:int}', static fn(): array => [])->rules(['name' => 'nullable|string|max:80']);
 
-        $document = new OpenApi('API', '1')->document($router->routes());
+        $document = new OpenApi('API', '1')->document($router->routes);
 
         $schema = ['type' => 'object', 'properties' => ['name' => ['type' => ['string', 'null'], 'maxLength' => 80]]];
 
@@ -102,7 +102,7 @@ final class OpenApiTest extends TestCase
             ->rules(['tags' => 'required|array|min:1|max:5', 'note' => 'nullable|max:200']);
         $router->delete('/gadgets/{id:int}', [GadgetController::class, 'show']);
 
-        $document = new OpenApi('API', '1')->document($router->routes());
+        $document = new OpenApi('API', '1')->document($router->routes);
         $put = 'paths./gadgets/{id}.put.';
 
         self::assertSame(
@@ -124,7 +124,7 @@ final class OpenApiTest extends TestCase
         $router->get('/tags', static fn(Page $page): array => []);
         $router->get('/users/{id:int}', [UserController::class, 'show']);
 
-        $document = new OpenApi('API', '1')->document($router->routes());
+        $document = new OpenApi('API', '1')->document($router->routes);
         $page = ['name' => 'page', 'in' => 'query', 'required' => false, 'schema' => [
             'type' => 'integer', 'minimum' => 1, 'default' => 1,
         ]];
@@ -157,7 +157,7 @@ final class OpenApiTest extends TestCase
         $versions = new VersionPolicy();
         $versions->deprecate(1, new DateTimeImmutable('2026-12-01'));
 
-        $document = new OpenApi('API', '1', $versions)->document($router->routes());
+        $document = new OpenApi('API', '1', $versions)->document($router->routes);
 
         self::assertTrue(self::at($document, 'paths./v1/users.get.deprecated'));
         self::assertNull(self::at($document, 'paths./v2/users.get.deprecated'));

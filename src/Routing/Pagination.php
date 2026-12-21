@@ -9,6 +9,7 @@ use Orbel\Http\Page;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionParameter;
 
 /**
  * The `?page=` and `?per_page=` query parameters of an action that reads a `Page`, for the OpenAPI document and the
@@ -18,6 +19,16 @@ use ReflectionNamedType;
  */
 final class Pagination
 {
+    private const array PARAMETERS = [
+        'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+        'per_page' => [
+            'type' => 'integer',
+            'minimum' => 1,
+            'maximum' => Page::MAX_SIZE,
+            'default' => Page::DEFAULT_SIZE,
+        ],
+    ];
+
     /**
      * @param Closure|array{class-string, string} $handler
      *
@@ -26,23 +37,12 @@ final class Pagination
     public static function parameters(Closure|array $handler): array
     {
         $function = $handler instanceof Closure ? new ReflectionFunction($handler) : new ReflectionMethod(...$handler);
+        $paginated = array_any(
+            $function->getParameters(),
+            static fn(ReflectionParameter $parameter): bool => $parameter->getType() instanceof ReflectionNamedType
+                && $parameter->getType()->getName() === Page::class,
+        );
 
-        foreach ($function->getParameters() as $parameter) {
-            $type = $parameter->getType();
-
-            if ($type instanceof ReflectionNamedType && $type->getName() === Page::class) {
-                return [
-                    'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
-                    'per_page' => [
-                        'type' => 'integer',
-                        'minimum' => 1,
-                        'maximum' => Page::MAX_SIZE,
-                        'default' => Page::DEFAULT_SIZE,
-                    ],
-                ];
-            }
-        }
-
-        return [];
+        return $paginated ? self::PARAMETERS : [];
     }
 }

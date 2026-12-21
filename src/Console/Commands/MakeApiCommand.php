@@ -12,6 +12,7 @@ use Orbel\Console\Output;
 use Orbel\Data\Plural;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
+use Orbel\Routing\SchemaRules;
 use Override;
 use RuntimeException;
 
@@ -96,7 +97,7 @@ final readonly class MakeApiCommand implements Command
 
             if (preg_match(self::PATH, (string) $path, $match) === 1 && is_array($schema)) {
                 $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($match[2]))));
-                $rules = OpenApi::rules(self::checked((string) $path, $schema));
+                $rules = SchemaRules::of(self::checked((string) $path, $schema));
                 $resources[] = [(int) $match[1], $name, $rules, '/' . $match[2]];
             }
         }
