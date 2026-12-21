@@ -92,21 +92,21 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testOneWorkerPrunesTheCacheAfterItsFirstResponse(): void
     {
-        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
+        $this->worker(responses: 1);
         $expired = $this->expired();
-        $this->expectOutputString(str_repeat(self::HEALTH, 2));
-        $window = intdiv(time(), 900);
 
         new WorkerRunner($this->app(), maxRequests: 1)->run();
 
         self::assertFileDoesNotExist($expired);
+    }
 
-        $cache = new Cache($this->directory . '/cache');
-
-        foreach ([$window, $window + 1] as $count) {
-            $cache->increment('orbel.cache.pruned.' . $count, 900);
-        }
+    #[RunInSeparateProcess]
+    public function testAWorkerLeavesThePruneToTheOneThatCountedIt(): void
+    {
+        $this->worker(responses: 1);
+        $this->countPrunes();
         $expired = $this->expired();
+
         new WorkerRunner($this->app(), maxRequests: 1)->run();
 
         self::assertFileExists($expired);
@@ -129,8 +129,7 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testAWorkerLogsAnEntryItCannotPruneAndKeepsServing(): void
     {
-        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
-        $this->expectOutputString(str_repeat(self::HEALTH, 2));
+        $this->worker(responses: 2);
         [$app, $log] = $this->loggedApp();
 
         UndeletableEntry::in($this->directory . '/cache', static function () use ($app): void {
@@ -146,27 +145,18 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testAWorkerThatCannotReadTheCountLogsItAndStillPrunes(): void
     {
-        if (posix_geteuid() === 0) {
-            self::fail('Run the tests as a user other than root: the superuser reads any file.');
-        }
-
-        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
-        $this->expectOutputString(self::HEALTH);
+        $this->worker(responses: 1);
         [$app, $log] = $this->loggedApp();
         $expired = $this->expired();
-        $window = intdiv(time(), 900);
-
-        foreach ([$window, $window + 1] as $count) {
-            $file = sprintf('%s/cache/%s.cache', $this->directory, hash('sha256', 'orbel.cache.pruned.' . $count));
-            Files::write($file, 'unreadable');
-            chmod($file, 0o000);
-        }
+        $this->unreadableCounts();
 
         new WorkerRunner($app, maxRequests: 1)->run();
 
         self::assertFileDoesNotExist($expired);
-        $logged = (string) file_get_contents($log);
-        self::assertStringContainsString('ERROR The cache prune could not be counted: Cannot read', $logged);
+        self::assertStringContainsString(
+            'ERROR The cache prune could not be counted: Cannot read',
+            (string) file_get_contents($log),
+        );
     }
 
     #[RunInSeparateProcess]
@@ -178,6 +168,46 @@ final class WorkerRunnerTest extends TestCase
         new WorkerRunner($app)->run();
 
         self::assertStringContainsString('GET /health 200', (string) file_get_contents($log));
+    }
+
+    /**
+     * Loads the FrankenPHP stand-in, which answers each request with the health check.
+     */
+    private function worker(int $responses): void
+    {
+        require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
+        $this->expectOutputString(str_repeat(self::HEALTH, $responses));
+    }
+
+    /**
+     * Counts a prune in this window and the next, as another worker would have.
+     */
+    private function countPrunes(): void
+    {
+        $cache = new Cache($this->directory . '/cache');
+        $window = intdiv(time(), 900);
+
+        foreach ([$window, $window + 1] as $count) {
+            $cache->increment('orbel.cache.pruned.' . $count, 900);
+        }
+    }
+
+    /**
+     * Writes the prune counts of this window and the next as files that no one can read.
+     */
+    private function unreadableCounts(): void
+    {
+        if (posix_geteuid() === 0) {
+            self::fail('Run the tests as a user other than root: the superuser reads any file.');
+        }
+
+        $window = intdiv(time(), 900);
+
+        foreach ([$window, $window + 1] as $count) {
+            $file = sprintf('%s/cache/%s.cache', $this->directory, hash('sha256', 'orbel.cache.pruned.' . $count));
+            Files::write($file, 'unreadable');
+            chmod($file, 0o000);
+        }
     }
 
     private function expired(): string

@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use Closure;
 use Nyholm\Psr7\Response;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
-use Orbel\Http\Input;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\Note;
 use Orbel\Tests\Fixtures\Refuse;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -20,29 +21,32 @@ use Psr\Http\Message\ResponseInterface;
 
 final class HttpSemanticsTest extends TestCase
 {
+    private const string CHANGED = 'If-Match does not match the current resource: read it again, '
+        . 'then send its new ETag in If-Match.';
+
     private TestClient $client;
 
     #[Override]
     protected function setUp(): void
     {
-        $note = new class {
-            public string $text = 'first';
-        };
         $app = new Application(new Container(), new Router(), new VersionPolicy());
-        $app->routes(static function (Router $router) use ($note): void {
-            $router->version(1, static function (Router $router) use ($note): void {
-                $router->get('/note', static fn(): array => ['text' => $note->text]);
-                $router->put('/note', static function (Input $input) use ($note): array {
-                    $note->text = $input->string('text');
-
-                    return ['text' => $note->text];
-                })->rules(['text' => 'required|string']);
-                $router->delete('/draft', static fn(): null => null);
-                self::guardedRoutes($router);
-                self::responseRoutes($router);
-            });
-        });
+        $v1 = self::v1(new Note());
+        $app->routes(static fn(Router $router) => $router->version(1, $v1));
         $this->client = new TestClient($app);
+    }
+
+    /**
+     * @return Closure(Router): void
+     */
+    private static function v1(Note $note): Closure
+    {
+        return static function (Router $router) use ($note): void {
+            $router->get('/note', $note->show(...));
+            $router->put('/note', $note->change(...))->rules(['text' => 'required|string']);
+            $router->delete('/draft', static fn(): null => null);
+            self::guardedRoutes($router);
+            self::responseRoutes($router);
+        };
     }
 
     public function testEveryResponseHasTheDefaultHeaders(): void
@@ -67,6 +71,10 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame($tag, $response->header('ETag'));
         self::assertSame('', (string) $response->response->getBody());
         self::assertSame('', $response->header('Content-Type'));
+    }
+
+    public function testAnotherTagIsA200AndTheWildcardA304(): void
+    {
         self::assertSame(200, $this->client->get('/v1/note', ['If-None-Match' => '"other"'])->status());
         self::assertSame(304, $this->client->request('HEAD', '/v1/note', headers: ['If-None-Match' => '*'])->status());
     }
@@ -91,10 +99,16 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame('Accept-Encoding', $gzip->header('Vary'));
         self::assertSame((string) $plain->response->getBody(), gzdecode((string) $gzip->response->getBody()));
         self::assertSame(substr($plain->header('ETag'), 0, -1) . '-gzip"', $gzip->header('ETag'));
+    }
+
+    public function testTheGzipFollowsTheWeightsOfTheClient(): void
+    {
+        $tag = $this->client->get('/v1/large')->header('ETag');
+
         self::assertSame('', $this->gzip('gzip;q=0')->header('Content-Encoding'));
         self::assertSame('', $this->gzip('*, gzip;q=0')->header('Content-Encoding'));
         self::assertSame('gzip', $this->gzip('*')->header('Content-Encoding'));
-        self::assertSame(304, $this->gzip('gzip', $plain->header('ETag'))->status());
+        self::assertSame(304, $this->gzip('gzip', $tag)->status());
         self::assertSame('', $this->client->get('/v1/note', ['Accept-Encoding' => 'gzip'])->header('Content-Encoding'));
     }
 
@@ -112,19 +126,25 @@ final class HttpSemanticsTest extends TestCase
         $first = $this->put(['If-Match' => $tag]);
         $stale = $this->put(['If-Match' => $tag]);
 
-        self::assertSame(200, $first->status());
-        self::assertSame(412, $stale->status());
-        self::assertSame('Precondition Failed', $stale->json()['title'] ?? null);
-        $changed = 'If-Match does not match the current resource: read it again, then send its new ETag in If-Match.';
-        self::assertSame($changed, $stale->json()['detail'] ?? null);
+        self::assertSame([200, 412], [$first->status(), $stale->status()]);
+        self::assertSame(
+            ['Precondition Failed', self::CHANGED],
+            [$stale->json()['title'] ?? null, $stale->json()['detail'] ?? null],
+        );
         self::assertSame(['data' => ['text' => 'second']], $this->client->get('/v1/note')->json());
+    }
+
+    public function testAWriteWithTheWildcardOrWithoutIfMatchGoesThrough(): void
+    {
         self::assertSame(200, $this->put(['If-Match' => '*'])->status());
         self::assertSame(200, $this->put()->status());
+    }
+
+    public function testIfMatchOnAMissingResourceAnswersAsOnAChangedOne(): void
+    {
         $missing = $this->client->delete('/v1/draft', ['If-Match' => '*']);
 
-        self::assertSame(412, $missing->status());
-        // The same answer whether the resource changed or does not exist.
-        self::assertSame($changed, $missing->json()['detail'] ?? null);
+        self::assertSame([412, self::CHANGED], [$missing->status(), $missing->json()['detail'] ?? null]);
     }
 
     public function testIfMatchReadsTheGetRouteAsAGetRequestWould(): void

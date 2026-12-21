@@ -34,17 +34,18 @@ final class ResourceTest extends TestCase
         $container = new Container();
         $container->instance(Storage::class, $storage);
         $app = new Application($container, new Router(), new VersionPolicy(), debug: false);
-        $app->routes(static function (Router $router): void {
-            $router->version(1, static function (Router $router): void {
-                $router->resource(
-                    'products',
-                    ['name' => 'required|string|max:120|unique:products', 'price' => 'required|integer|min:0'],
-                );
-                $router->resource('tags', ['name' => 'required|string'], only: ['index', 'show']);
-            });
-        });
+        $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
 
         return new TestClient($app);
+    }
+
+    private static function v1(Router $router): void
+    {
+        $router->resource(
+            'products',
+            ['name' => 'required|string|max:120|unique:products', 'price' => 'required|integer|min:0'],
+        );
+        $router->resource('tags', ['name' => 'required|string'], only: ['index', 'show']);
     }
 
     #[Override]
@@ -76,6 +77,13 @@ final class ResourceTest extends TestCase
 
     private static function assertCompleteApi(TestClient $client): void
     {
+        self::assertCreatesShowsAndChanges($client);
+        self::assertListsSortedAndFiltered($client);
+        self::assertChecksAndDeletes($client);
+    }
+
+    private static function assertCreatesShowsAndChanges(TestClient $client): void
+    {
         $created = $client->post('/v1/products', ['name' => 'Lamp', 'price' => 40]);
 
         self::assertSame(201, $created->status());
@@ -89,12 +97,20 @@ final class ResourceTest extends TestCase
             ['page' => 1, 'per_page' => 20, 'total' => 1, 'last_page' => 1],
             $client->get('/v1/products')->json()['meta'],
         );
+    }
+
+    private static function assertListsSortedAndFiltered(TestClient $client): void
+    {
         $client->post('/v1/products', ['name' => 'Desk', 'price' => 90]);
         $client->post('/v1/products', ['name' => 'Chair', 'price' => 35]);
 
         self::assertSame([3, 1], self::column($client->get('/v1/products?price=35&sort=-id'), 'id'));
         self::assertSame(['Chair', 'Desk', 'Lamp'], self::column($client->get('/v1/products?sort=name'), 'name'));
         self::assertSame(422, $client->get('/v1/products?sort=secret')->status());
+    }
+
+    private static function assertChecksAndDeletes(TestClient $client): void
+    {
         self::assertSame(422, $client->post('/v1/products', ['name' => 'Desk', 'price' => 1])->status());
         self::assertSame(200, $client->patch('/v1/products/2', ['name' => 'Desk'])->status());
         self::assertSame(204, $client->delete('/v1/products/1')->status());

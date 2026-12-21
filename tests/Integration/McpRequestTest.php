@@ -24,22 +24,33 @@ final class McpRequestTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $echo = static fn(ServerRequestInterface $request): array => [
+        $app = new Application(new Container(), new Router(), new VersionPolicy());
+        $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
+        $this->client = new TestClient($app);
+    }
+
+    private static function v1(Router $router): void
+    {
+        $echo = self::echo(...);
+        $router->get('/books', $echo)->summary('Find books')->description('By title.')->mcp();
+        $router->patch('/books/{id}', $echo)->summary('Change a book')->mcp();
+        $router->post('/books/{id}/read', $echo)->summary('Read a book')->mcp();
+        $router->get('/books/{id}/cover', static fn(): never => throw new HttpException(400, 'No cover.'))
+            ->summary('Show the cover')->mcp();
+    }
+
+    /**
+     * What the route received: its query, as parsed and as sent, and its body.
+     *
+     * @return array{query: array<mixed>, uri: string, body: string}
+     */
+    private static function echo(ServerRequestInterface $request): array
+    {
+        return [
             'query' => $request->getQueryParams(),
             'uri' => $request->getUri()->getQuery(),
             'body' => (string) $request->getBody(),
         ];
-        $app = new Application(new Container(), new Router(), new VersionPolicy());
-        $app->routes(static function (Router $router) use ($echo): void {
-            $router->version(1, static function (Router $router) use ($echo): void {
-                $router->get('/books', $echo)->summary('Find books')->description('By title.')->mcp();
-                $router->patch('/books/{id}', $echo)->summary('Change a book')->mcp();
-                $router->post('/books/{id}/read', $echo)->summary('Read a book')->mcp();
-                $router->get('/books/{id}/cover', static fn(): never => throw new HttpException(400, 'No cover.'))
-                    ->summary('Show the cover')->mcp();
-            });
-        });
-        $this->client = new TestClient($app);
     }
 
     public function testTheDescriptionFollowsTheSummaryAfterABlankLine(): void
