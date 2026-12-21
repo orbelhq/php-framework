@@ -86,6 +86,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `addresses`. `orbel make:api` names the model of `/v1/categories` `Category` and of `/v1/statuses` `Status`,
   instead of `Categorie` and `Statuse`. A project that stored a `Category` in 1.1 renames
   `storage/data/categorys.json` (or its SQL table) to `categories`.
+- A model of two words is stored in a snake_case table and generated with a kebab-case route: `OrderItem` is the
+  table `order_items` and the route `/order-items` of `orbel make:resource`, instead of `orderitems`, as in the Go
+  core. `orbel make:resource --eject` keeps the path of the `$router->resource()` it replaces. A project that
+  stored an `OrderItem` in 1.1 renames `storage/data/orderitems.json` (or its SQL table) to `order_items`.
 - `orbel migrate` works on PostgreSQL: recording a migration no longer asks `lastval()`, which failed on the
   `migrations` table and silently undid the whole migration. `Database::insert()` reads the new id with
   `RETURNING` on PostgreSQL, and returns `0` for a table without an `id` column.

@@ -102,8 +102,8 @@ final readonly class MakeCommand implements Command
         return [
             '{{name}}' => $name,
             '{{plural}}' => Plural::of($name),
-            '{{lowerPlural}}' => strtolower(Plural::of($name)),
-            '{{route}}' => Plural::of($kebab),
+            '{{lowerPlural}}' => Plural::table($name),
+            '{{route}}' => Plural::route($name),
             '{{command}}' => $kebab,
         ];
     }

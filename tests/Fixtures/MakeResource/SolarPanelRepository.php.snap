@@ -7,7 +7,7 @@ namespace App\SolarPanels;
 use Orbel\Data\Repository;
 
 /**
- * Stores solarpanels in storage/data/solarpanels.json, or in the SQL table solarpanels with STORAGE_DRIVER=database.
+ * Stores solar_panels in storage/data/solar_panels.json, or in the SQL table solar_panels with STORAGE_DRIVER=database.
  *
  * @extends Repository<SolarPanel>
  */

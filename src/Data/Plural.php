@@ -20,6 +20,22 @@ final class Plural
     }
 
     /**
+     * The table of a model: its plural in snake_case, `OrderItem` is `order_items`.
+     */
+    public static function table(string $model): string
+    {
+        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', self::of($model)));
+    }
+
+    /**
+     * The route of a model: its plural in kebab-case, `OrderItem` is `order-items`.
+     */
+    public static function route(string $model): string
+    {
+        return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', self::of($model)));
+    }
+
+    /**
      * The word that `of()` turns into this plural: `categories` is `category`, `boxes` is `box`, `statuses` is
      * `status`. `-es` goes only when `of()` would add it back.
      */
