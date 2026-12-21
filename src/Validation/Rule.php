@@ -178,11 +178,20 @@ final readonly class Rule
             'email', 'url', 'date', 'datetime', 'uuid' => is_string($value) && $this->hasFormat($value),
             'file' => self::isFile($value),
             'image' => self::isFile($value) && in_array(MimeType::of($value), self::IMAGES, true),
-            'in' => in_array($value, $this->arguments, true),
+            'in' => $this->isListed($value),
             default => true,
         };
 
         return $passes ? null : $this->message();
+    }
+
+    /**
+     * Whether the value is one of the arguments of `in`, written as text: `integer|in:1,2` lists the integer 2, and
+     * the float `1.0`, written `1`, is listed by `in:1`, not by `in:1.0`.
+     */
+    private function isListed(mixed $value): bool
+    {
+        return !is_bool($value) && is_scalar($value) && in_array((string) $value, $this->arguments, true);
     }
 
     private function message(): string

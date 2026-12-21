@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
+use LogicException;
 use Orbel\Data\ResourceActions;
 use Orbel\Http\HttpException;
 use Orbel\Validation\Rule;
@@ -27,6 +28,9 @@ final class Router
 
     /** @var array<string, array<int, list<Route>>> method => segment count => routes */
     private array $dynamic = [];
+
+    /** @var array<string, array<string, true>> the path of each route, by method */
+    private array $declared = [];
 
     private string $prefix = '';
 
@@ -174,6 +178,12 @@ final class Router
     {
         $pattern = new PathPattern(self::normalize($this->prefix . '/' . $path));
         $route = new Route($method, $pattern, $handler, $this->version);
+
+        if (isset($this->declared[$method][$route->path])) {
+            throw new LogicException(sprintf('The route %s %s is declared twice.', $method, $route->path));
+        }
+
+        $this->declared[$method][$route->path] = true;
         $this->routes[] = $route;
 
         if ($route->pattern->isStatic) {

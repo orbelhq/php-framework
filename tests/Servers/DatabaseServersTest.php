@@ -66,6 +66,17 @@ final class DatabaseServersTest extends TestCase
         );
     }
 
+    public function testARowOfDefaultValuesIsInserted(): void
+    {
+        $id = getenv('DB_CONNECTION') === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'SERIAL PRIMARY KEY';
+        $this->db->execute('DROP TABLE IF EXISTS notes');
+        $this->db->execute("CREATE TABLE notes (id {$id}, title VARCHAR(20) NOT NULL DEFAULT 'untitled')");
+
+        self::assertSame(1, $this->db->insert('notes', []));
+        self::assertSame([['title' => 'untitled']], $this->db->select('SELECT title FROM notes'));
+        $this->db->execute('DROP TABLE notes');
+    }
+
     public function testAUniqueValueTakenTwiceIsAConflict(): void
     {
         new Migrator($this->db, $this->directory)->migrate();

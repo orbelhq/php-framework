@@ -9,6 +9,8 @@ use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
 use Override;
 use PDO;
+use PDOException;
+use PDOStatement;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -90,6 +92,17 @@ final class DatabaseDriversTest extends TestCase
         });
     }
 
+    public function testARowOfDefaultValuesIsInsertedOnEachDriver(): void
+    {
+        foreach ([new PDO('sqlite::memory:'), self::postgres(), self::mysql()] as $pdo) {
+            $db = new Database($pdo);
+            $db->execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL DEFAULT 'untitled')");
+
+            self::assertSame(1, $db->insert('notes', []));
+            self::assertSame([['title' => 'untitled']], $db->select('SELECT title FROM notes'));
+        }
+    }
+
     private static function mysql(): PDO
     {
         // MySQL commits the open transaction by itself before CREATE, ALTER and DROP.
@@ -102,6 +115,27 @@ final class DatabaseDriversTest extends TestCase
                 }
 
                 return parent::exec($statement);
+            }
+
+            #[Override]
+            public function getAttribute(int $attribute): mixed
+            {
+                return $attribute === PDO::ATTR_DRIVER_NAME ? 'mysql' : parent::getAttribute($attribute);
+            }
+
+            /**
+             * MySQL writes a row of default values `() VALUES ()`, and refuses the `DEFAULT VALUES` of SQLite.
+             *
+             * @param array<mixed> $options
+             */
+            #[Override]
+            public function prepare(string $query, array $options = []): PDOStatement|false
+            {
+                if (str_contains($query, 'DEFAULT VALUES')) {
+                    throw new PDOException('MySQL has no DEFAULT VALUES.');
+                }
+
+                return parent::prepare(str_replace(' () VALUES ()', ' DEFAULT VALUES', $query), $options);
             }
         };
     }

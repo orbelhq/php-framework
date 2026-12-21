@@ -14,7 +14,6 @@ use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
-use Orbel\Filesystem\Files;
 use Orbel\Filesystem\PhpFile;
 use Orbel\Http\InertBody;
 use Orbel\Http\Json;
@@ -25,6 +24,7 @@ use Orbel\Http\TrustedProxies;
 use Orbel\Http\UnsafeBodyException;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
+use Orbel\Routing\RoutesFiles;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
 use Override;
@@ -138,8 +138,7 @@ final class Application implements RequestHandlerInterface
      */
     public function loadRoutes(string $directory): void
     {
-        foreach (Files::matching(rtrim($directory, '/') . '/v*.php') as $file) {
-            $version = (int) substr(basename($file, '.php'), 1);
+        foreach (RoutesFiles::in($directory) as $version => $file) {
             $this->router->version($version, PhpFile::closure($file, self::EXAMPLE));
         }
     }

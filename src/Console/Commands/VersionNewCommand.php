@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
+use Orbel\Routing\RoutesFiles;
 use Override;
 use RuntimeException;
 
@@ -52,14 +53,6 @@ final readonly class VersionNewCommand implements Command
 
     private static function lastVersion(string $routes): ?int
     {
-        $versions = [];
-
-        foreach (Files::matching($routes . '/v*.php') as $file) {
-            if (preg_match('/^v([0-9]+)\.php\z/', basename($file), $match) === 1) {
-                $versions[] = (int) $match[1];
-            }
-        }
-
-        return $versions === [] ? null : max($versions);
+        return array_key_last(RoutesFiles::in($routes));
     }
 }

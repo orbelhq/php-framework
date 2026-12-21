@@ -15,6 +15,7 @@ use Orbel\Foundation\Application;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
+use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
@@ -165,6 +166,28 @@ final class ApplicationServicesTest extends TestCase
         $app->loadRoutes($this->project . '/extra');
 
         self::assertSame(200, new TestClient($app)->get('/v3/ping')->status());
+    }
+
+    public function testOnlyTheFilesNamedAfterAVersionAreRoutes(): void
+    {
+        mkdir($this->project . '/extra');
+        file_put_contents($this->project . '/extra/v1-draft.php', '<?php return "never loaded";');
+        file_put_contents($this->project . '/extra/vnext.php', '<?php return "never loaded";');
+        file_put_contents($this->project . '/extra/v1-v3.php', '<?php return "never loaded";');
+        file_put_contents($this->project . '/extra/v02.php', '<?php return "never loaded";');
+
+        foreach (['v10', 'v9', 'v2'] as $version) {
+            file_put_contents(
+                $this->project . "/extra/{$version}.php",
+                ProjectFile::routes("\$router->get('/ping', static fn(): array => []);"),
+            );
+        }
+
+        $app = Application::create($this->project);
+        $app->loadRoutes($this->project . '/extra');
+        $paths = array_map(static fn(Route $route): string => $route->path, $app->router->routes);
+
+        self::assertSame(['/v2/ping', '/v9/ping', '/v10/ping'], $paths);
     }
 
     public function testMiddlewaresAddedInSeveralCallsRunInTheOrderTheyWereAdded(): void
