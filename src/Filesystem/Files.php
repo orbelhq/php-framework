@@ -35,18 +35,6 @@ final class Files
     }
 
     /**
-     * Opens the file to read it, or null when there is no such file.
-     *
-     * @throws FilesystemException when it exists and cannot be opened
-     */
-    public static function openToRead(string $path): ?OpenFile
-    {
-        $handle = self::whenItExists($path, static fn() => fopen($path, 'r'), sprintf('open "%s"', $path));
-
-        return $handle === null ? null : new OpenFile($handle);
-    }
-
-    /**
      * The paths that match the pattern of `glob()`, such as `routes/v*.php`, sorted.
      *
      * @return list<string>

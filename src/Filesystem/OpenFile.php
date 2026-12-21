@@ -26,7 +26,7 @@ final class OpenFile
     /**
      * Takes the lock of the file, as `flock()` does, waiting for it.
      *
-     * @param LOCK_SH|LOCK_EX $operation
+     * @param LOCK_EX $operation
      *
      * @throws FilesystemException when it cannot be taken
      */
@@ -64,18 +64,6 @@ final class OpenFile
                 strlen($contents),
             ));
         }
-    }
-
-    /**
-     * Replaces the whole contents of the file.
-     *
-     * @throws FilesystemException when it cannot be written
-     */
-    public function rewrite(string $contents): void
-    {
-        Files::attempt(fn(): bool => ftruncate($this->handle, 0), $this->writing());
-        Files::attempt(fn(): bool => rewind($this->handle), $this->writing());
-        $this->write($contents);
     }
 
     /**

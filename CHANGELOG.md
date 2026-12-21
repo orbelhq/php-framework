@@ -6,6 +6,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `Sessions::start()` answers `500` when the cache cannot store the session, instead of returning a token that
+  opens nothing; `Sessions::end()` answers `500` when the cache cannot delete it, instead of leaving the token
+  working.
+- `Sessions::rotate()` stores the new session before it ends the old one: a failed write keeps the user signed in.
+- `JsonTable` replaces its file in one step (a temporary file, then a rename) under a lock file of its own,
+  `<table>.json.lock`: a full disk leaves the rows whole instead of an empty or half-written table, and readers
+  take no lock.
+
 ## [2.0.0] - 2026-12-21
 
 The second major version: the public API meets the strict Orbel limits with no exception. Read UPGRADE.md

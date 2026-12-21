@@ -7,6 +7,7 @@ namespace Orbel\Tests\Integration;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Testing\TestClient;
@@ -50,14 +51,7 @@ final class ResourceTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        if (is_file($this->path . '/data/products.json')) {
-            unlink($this->path . '/data/products.json');
-            rmdir($this->path . '/data');
-        }
-
-        if (is_dir($this->path)) {
-            rmdir($this->path);
-        }
+        Folders::remove($this->path);
     }
 
     public function testOneLineServesACompleteApi(): void

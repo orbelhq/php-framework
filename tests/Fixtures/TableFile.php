@@ -40,5 +40,6 @@ final readonly class TableFile
     public function remove(): void
     {
         unlink($this->path);
+        unlink($this->path . '.lock');
     }
 }
