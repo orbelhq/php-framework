@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Session;
 
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Routing\Router;
@@ -20,6 +21,8 @@ use Psr\Http\Message\ResponseInterface;
 
 final class SessionCookieTest extends TestCase
 {
+    private string $directory;
+
     private Cache $cache;
 
     private Sessions $sessions;
@@ -27,14 +30,15 @@ final class SessionCookieTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $this->cache = new Cache(sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4)));
+        $this->directory = sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4));
+        $this->cache = new Cache($this->directory);
         $this->sessions = new Sessions($this->cache, 3600, cookies: true);
     }
 
     #[Override]
     protected function tearDown(): void
     {
-        $this->cache->clear();
+        Folders::remove($this->directory);
     }
 
     public function testTheLoginSetsTheCookieAndReturnsTheCsrfToken(): void

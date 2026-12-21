@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Session;
 
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Routing\Router;
@@ -21,6 +22,8 @@ use Psr\SimpleCache\CacheInterface;
 
 final class SessionTest extends TestCase
 {
+    private string $directory;
+
     private Cache $cache;
 
     private TestClient $client;
@@ -28,7 +31,8 @@ final class SessionTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $this->cache = new Cache(sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4)));
+        $this->directory = sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4));
+        $this->cache = new Cache($this->directory);
         $container = new Container();
         $container->instance(CacheInterface::class, $this->cache);
         $app = new Application($container, new Router(), new VersionPolicy());
@@ -54,7 +58,7 @@ final class SessionTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        $this->cache->clear();
+        Folders::remove($this->directory);
     }
 
     public function testATokenOpensTheSessionUntilItEnds(): void

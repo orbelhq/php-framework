@@ -6,6 +6,8 @@ namespace Orbel\Routing;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
+use Orbel\Http\Date;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -15,6 +17,10 @@ use Psr\Http\Message\ServerRequestInterface;
 final class VersionPolicy
 {
     private const string HTTP_DATE = 'D, d M Y H:i:s \\G\\M\\T';
+
+    private const string INVALID = 'Write config/versions.php as '
+        . "'deprecated' => [1 => ['deprecation' => 'YYYY-MM-DD', 'sunset' => 'YYYY-MM-DD' or null]], "
+        . 'with no sunset before its deprecation (RFC 9745).';
 
     /** @var array<int, array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}> */
     private array $deprecated = [];
@@ -31,18 +37,19 @@ final class VersionPolicy
 
     /**
      * Deprecates the versions of `config/versions.php`, which `orbel version:deprecate` writes:
-     * `'deprecated' => [1 => ['deprecation' => '2026-12-19', 'sunset' => '2027-07-01']]`.
+     * `'deprecated' => [1 => ['deprecation' => '2026-12-19', 'sunset' => '2027-07-01']]`. Each date is midnight
+     * UTC, whatever the timezone of the server.
+     *
+     * @throws InvalidArgumentException when an entry is not a version with such dates: the application stops
      */
     public function deprecateFromConfig(mixed $deprecated): void
     {
-        foreach (is_array($deprecated) ? $deprecated : [] as $version => $dates) {
-            $deprecation = is_array($dates) ? $dates['deprecation'] ?? null : null;
-            $sunset = is_array($dates) ? $dates['sunset'] ?? null : null;
+        if ($deprecated !== null && !is_array($deprecated)) {
+            throw self::invalid();
+        }
 
-            if (is_int($version) && is_string($deprecation)) {
-                $sunsetDate = is_string($sunset) ? new DateTimeImmutable($sunset) : null;
-                $this->deprecate($version, new DateTimeImmutable($deprecation), $sunsetDate);
-            }
+        foreach ($deprecated ?? [] as $version => $dates) {
+            $this->deprecateEntry($version, $dates);
         }
     }
 
@@ -91,5 +98,30 @@ final class VersionPolicy
         }
 
         return $response;
+    }
+
+    /**
+     * @throws InvalidArgumentException when the entry is not a version with its dates
+     */
+    private function deprecateEntry(int|string $version, mixed $dates): void
+    {
+        if (!is_int($version) || !is_array($dates)) {
+            throw self::invalid();
+        }
+
+        $deprecation = Date::parse($dates['deprecation'] ?? null) ?? throw self::invalid();
+        $sunset = $dates['sunset'] ?? null;
+        $sunset = $sunset === null ? null : Date::parse($sunset) ?? throw self::invalid();
+
+        if ($sunset !== null && $sunset < $deprecation) {
+            throw self::invalid();
+        }
+
+        $this->deprecate($version, $deprecation, $sunset);
+    }
+
+    private static function invalid(): InvalidArgumentException
+    {
+        return new InvalidArgumentException(self::INVALID);
     }
 }

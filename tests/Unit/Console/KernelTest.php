@@ -8,17 +8,33 @@ use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\HelloCommand;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class KernelTest extends TestCase
 {
+    private string $directory;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->directory);
+    }
+
     public function testRoutesAreListedAsJson(): void
     {
-        $project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
+        $project = $this->directory;
         mkdir($project . '/routes', recursive: true);
         file_put_contents(
             $project . '/routes/v1.php',
@@ -47,14 +63,11 @@ final class KernelTest extends TestCase
             ],
             Json::decode($printed),
         );
-        unlink($project . '/routes/v1.php');
-        rmdir($project . '/routes');
-        rmdir($project);
     }
 
     public function testCommandsDeclaredByInstalledPackagesAreAvailable(): void
     {
-        $project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
+        $project = $this->directory;
         mkdir($project . '/vendor/composer', recursive: true);
         $installed = [
             'packages' => [['name' => 'acme/hello', 'extra' => ['orbel' => ['commands' => [HelloCommand::class]]]]],
@@ -68,10 +81,6 @@ final class KernelTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertSame('Hello from ' . $project . PHP_EOL, $printed);
-        unlink($project . '/vendor/composer/installed.json');
-        rmdir($project . '/vendor/composer');
-        rmdir($project . '/vendor');
-        rmdir($project);
     }
 
     public function testUnknownCommandsFail(): void

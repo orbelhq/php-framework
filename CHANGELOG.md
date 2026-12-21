@@ -128,6 +128,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- The `Deprecation` and `Sunset` dates of `config/versions.php` are midnight UTC whatever the timezone of the
+  server. An entry that is not a version with `YYYY-MM-DD` dates, such as `tomorrow` or `2027-02-30`, stops the
+  application with the expected shape, instead of being read as another date or of failing without one, as does a
+  sunset before its deprecation (RFC 9745). `orbel version:deprecate` refuses such a `--sunset`, or one before
+  today, and drops such entries when it rewrites the file.
 - `orbel make:resource` and `make:command` keep an acronym whole: `APIKey` gives the summary "List the api keys"
   and `SendHTMLReport` the command `send-html-report`, as its table and route already did.
 - A request body that is a JSON list, such as `[1, 2]` or `[]`, answers `400` like any other body that is not a JSON

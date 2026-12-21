@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Http;
 
 use Orbel\Container\Container;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Http\RequestId;
@@ -13,11 +14,26 @@ use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
 final class RequestIdTest extends TestCase
 {
+    private string $directory;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/orbel-log-' . bin2hex(random_bytes(4));
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->directory);
+    }
+
     public function testEveryResponseCarriesANewId(): void
     {
         $client = new TestClient(self::app());
@@ -50,12 +66,12 @@ final class RequestIdTest extends TestCase
 
     public function testTheLogWritesOneLinePerRequestWithoutTheQuery(): void
     {
-        $file = sys_get_temp_dir() . '/orbel-log-' . bin2hex(random_bytes(4));
+        mkdir($this->directory);
+        $file = $this->directory . '/log';
         $app = self::app();
         $app->log(new RequestLog(new Logger('debug', $file)));
         new TestClient($app)->get('/v1/ping?token=secret', ['X-Request-Id' => 'r1']);
         $line = (string) file_get_contents($file);
-        unlink($file);
 
         self::assertMatchesRegularExpression(
             '#^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO GET /v1/ping 200 \d+\.\d ms r1\n$#',

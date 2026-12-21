@@ -35,25 +35,29 @@ final class VersionDeprecateOutputTest extends TestCase
         mkdir($this->project . '/config');
         file_put_contents(
             $this->project . '/config/versions.php',
-            "<?php return ['deprecated' => [3 => ['deprecation' => '2026-03-01', 'sunset' => 7], "
+            "<?php return ['deprecated' => [3 => ['deprecation' => '2026-03-01', 'sunset' => null], "
             . "2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01']]];",
         );
+
+        $before = gmdate('Y-m-d');
 
         self::assertSame(
             "Updated: config/versions.php\n"
             . "Every v1 response now carries the Deprecation header and Sunset 2027-07-01.\n",
             $this->deprecate(['1', '--sunset=2027-07-01']),
         );
-        self::assertSame(
-            "<?php\n\ndeclare(strict_types=1);\n\n"
+        $written = static fn(string $today): string => "<?php\n\ndeclare(strict_types=1);\n\n"
             . "// Written by orbel version:deprecate. Each response of a deprecated version carries the Deprecation\n"
             . "// header (RFC 9745) and, with a sunset date, the Sunset header (RFC 8594).\n"
             . "return [\n    'deprecated' => [\n"
-            . sprintf("        1 => ['deprecation' => '%s', 'sunset' => '2027-07-01'],\n", gmdate('Y-m-d'))
+            . sprintf("        1 => ['deprecation' => '%s', 'sunset' => '2027-07-01'],\n", $today)
             . "        2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01'],\n"
             . "        3 => ['deprecation' => '2026-03-01', 'sunset' => null],\n"
-            . "    ],\n];\n",
+            . "    ],\n];\n";
+
+        self::assertContains(
             file_get_contents($this->project . '/config/versions.php'),
+            [$written($before), $written(gmdate('Y-m-d'))],
         );
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
@@ -14,11 +16,14 @@ use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class VersionCommandsTest extends TestCase
 {
+    private const array SAME_DAY = ['deprecation' => '2026-12-19', 'sunset' => '2026-12-19'];
+
     private string $project;
 
     #[Override]
@@ -59,6 +64,7 @@ final class VersionCommandsTest extends TestCase
 
     public function testDeprecateAnnouncesTheVersionInItsResponses(): void
     {
+        $before = self::today();
         $this->execute(new VersionNewCommand($this->project), []);
         $this->execute(new VersionDeprecateCommand($this->project), ['2']);
         $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=2027-07-01']);
@@ -66,7 +72,7 @@ final class VersionCommandsTest extends TestCase
 
         $v1 = $client->get('/v1/ping');
 
-        self::assertSame('@' . strtotime(gmdate('Y-m-d') . ' 00:00:00'), $v1->header('Deprecation'));
+        self::assertContains($v1->header('Deprecation'), [$before, self::today()]);
         self::assertSame('Thu, 01 Jul 2027 00:00:00 GMT', $v1->header('Sunset'));
         self::assertSame('', $client->get('/v2/ping')->header('Sunset'));
         self::assertNotSame('', $client->get('/v2/ping')->header('Deprecation'));
@@ -81,15 +87,21 @@ final class VersionCommandsTest extends TestCase
         mkdir($this->project . '/config');
         file_put_contents(
             $this->project . '/config/versions.php',
-            "<?php return ['deprecated' => [3 => 'soon', 4 => ['sunset' => '2027-07-01']]];",
+            "<?php return ['deprecated' => [3 => 'soon', 4 => ['sunset' => '2027-07-01'], "
+            . "5 => ['deprecation' => '2026-02-30'], 6 => ['deprecation' => '2026-12-19', 'sunset' => 'later'], "
+            . "7 => ['deprecation' => '2026-12-19', 'sunset' => '2026-12-18'], "
+            . "8 => ['deprecation' => '2026-12-19', 'sunset' => '2026-12-19']]];",
         );
 
+        $before = gmdate('Y-m-d');
         $this->execute(new VersionDeprecateCommand($this->project), ['1']);
+        $config = require $this->project . '/config/versions.php';
 
-        self::assertSame(
-            ['deprecated' => [1 => ['deprecation' => gmdate('Y-m-d'), 'sunset' => null]]],
-            require $this->project . '/config/versions.php',
-        );
+        self::assertIsArray($config);
+        self::assertContains($config, [
+            ['deprecated' => [1 => ['deprecation' => $before, 'sunset' => null], 8 => self::SAME_DAY]],
+            ['deprecated' => [1 => ['deprecation' => gmdate('Y-m-d'), 'sunset' => null], 8 => self::SAME_DAY]],
+        ]);
     }
 
     public function testDeprecateRefusesAnUnknownVersionOrDate(): void
@@ -98,10 +110,13 @@ final class VersionCommandsTest extends TestCase
         $this->execute(new VersionDeprecateCommand($this->project), ['3']);
     }
 
-    public function testDeprecateRefusesAnInvalidSunset(): void
+    #[TestWith(['July'])]
+    #[TestWith(['2027-02-30'])]
+    #[TestWith(['2020-01-01'])]
+    public function testDeprecateRefusesAnInvalidSunset(string $sunset): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=July']);
+        $this->execute(new VersionDeprecateCommand($this->project), ['1', '--sunset=' . $sunset]);
     }
 
     /**
@@ -115,5 +130,13 @@ final class VersionCommandsTest extends TestCase
         rewind($stream);
 
         return (string) stream_get_contents($stream);
+    }
+
+    /**
+     * The `Deprecation` header of a version deprecated today: a run across midnight UTC may see either day.
+     */
+    private static function today(): string
+    {
+        return '@' . new DateTimeImmutable('today', new DateTimeZone('UTC'))->getTimestamp();
     }
 }
