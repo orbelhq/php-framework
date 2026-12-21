@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Servers;
+
+use Orbel\Config\Env;
+use Orbel\Data\SqlTable;
+use Orbel\Database\Database;
+use Orbel\Http\HttpException;
+use Orbel\Http\Page;
+use Orbel\Validation\ValidationException;
+use Orbel\Validation\Validator;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Lists, filters, references and deletes of a resource on a real PostgreSQL or MySQL server, reached with the DB_*
+ * variables of the environment. `vendor/bin/phpunit tests/Servers`
+ */
+final class SqlTableServersTest extends TestCase
+{
+    private Database $db;
+
+    private SqlTable $tags;
+
+    protected function setUp(): void
+    {
+        $this->db = Database::fromEnv(new Env(getenv()));
+        $this->db->execute('DROP TABLE IF EXISTS posts');
+        $this->db->execute('DROP TABLE IF EXISTS tags');
+        $id = getenv('DB_CONNECTION') === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'SERIAL PRIMARY KEY';
+        $this->db->execute("CREATE TABLE tags (id {$id}, name VARCHAR(80) NOT NULL UNIQUE, pinned BOOLEAN NOT NULL)");
+        $this->db->execute(
+            "CREATE TABLE posts (id {$id}, tag_id INT NOT NULL, FOREIGN KEY (tag_id) REFERENCES tags (id))",
+        );
+        $this->tags = new SqlTable($this->db, 'tags');
+
+        foreach (['c', 'a', 'e', 'b', 'd'] as $index => $name) {
+            $this->tags->insert(['name' => $name, 'pinned' => $index % 2 === 0]);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->execute('DROP TABLE IF EXISTS posts');
+        $this->db->execute('DROP TABLE IF EXISTS tags');
+    }
+
+    public function testAListIsSortedAndCutInPages(): void
+    {
+        $first = $this->tags->paginate(new Page(1, 2), ['sort' => '-name']);
+        $last = $this->tags->paginate(new Page(3, 2), ['sort' => '-name']);
+
+        self::assertSame(['e', 'd'], array_column($first->items, 'name'));
+        self::assertSame(['a'], array_column($last->items, 'name'));
+        self::assertSame(5, $first->total);
+        self::assertSame(['page' => 3, 'per_page' => 2, 'total' => 5, 'last_page' => 3], $last->meta());
+    }
+
+    public function testRowsOfTheSameValueKeepTheOrderOfTheirId(): void
+    {
+        $list = $this->tags->paginate(new Page(1, 5), ['sort' => 'pinned']);
+
+        self::assertSame(['a', 'b', 'c', 'e', 'd'], array_column($list->items, 'name'));
+    }
+
+    public function testAFilterKeepsTheRowsOfItsValue(): void
+    {
+        $pinned = $this->tags->paginate(new Page(), ['pinned' => true]);
+        $named = $this->tags->paginate(new Page(), ['name' => 'b']);
+
+        self::assertSame(['c', 'e', 'd'], array_column($pinned->items, 'name'));
+        self::assertSame(['b'], array_column($named->items, 'name'));
+    }
+
+    public function testManyRowsAreReadAtOnceByTheirId(): void
+    {
+        self::assertSame(['c', 'e'], array_column($this->tags->findMany([1, 3, 99]), 'name'));
+        self::assertSame([1, 3], array_keys($this->tags->findMany([3, 1])));
+    }
+
+    public function testExistsTakesOnlyTheIdOfAStoredRow(): void
+    {
+        $validator = new Validator(fn(string $table): SqlTable => new SqlTable($this->db, $table));
+        $rules = ['tag_id' => 'required|integer|exists:tags'];
+
+        self::assertSame(['tag_id' => 2], $validator->validate(['tag_id' => 2], $rules)->all());
+
+        $this->expectException(ValidationException::class);
+        $validator->validate(['tag_id' => 99], $rules);
+    }
+
+    public function testARowThatAForeignKeyPointsToCannotBeDeleted(): void
+    {
+        (new SqlTable($this->db, 'posts'))->insert(['tag_id' => 1]);
+
+        self::assertTrue($this->tags->delete(2));
+
+        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->tags->delete(1);
+    }
+
+    public function testAnUpdateGivesBackTheRowOrNothing(): void
+    {
+        self::assertSame('z', $this->tags->update(1, ['name' => 'z'])['name'] ?? null);
+        self::assertNull($this->tags->update(99, ['name' => 'y']));
+        self::assertFalse($this->tags->delete(99));
+    }
+}
