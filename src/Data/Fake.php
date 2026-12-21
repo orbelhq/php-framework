@@ -25,6 +25,11 @@ final readonly class Fake
         'north', 'ocean', 'paper', 'river', 'stone', 'tower', 'valley', 'wind',
     ];
 
+    /** 2026-01-01 00:00 UTC, the first day that `date()` gives. */
+    private const int FIRST_DAY = 1767225600;
+
+    private const int SECONDS_A_DAY = 86400;
+
     private Randomizer $random;
 
     public function __construct(int $seed = 1)
@@ -69,7 +74,7 @@ final readonly class Fake
      */
     public function date(): string
     {
-        return gmdate('Y-m-d', 1767225600 + 86400 * $this->number(0, 364));
+        return gmdate('Y-m-d', self::FIRST_DAY + self::SECONDS_A_DAY * $this->number(0, 364));
     }
 
     /**

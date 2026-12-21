@@ -13,7 +13,7 @@ use Closure;
 final class Seeder
 {
     /** @var array<string, int> rows inserted, per table */
-    private array $counts = [];
+    public private(set) array $counts = [];
 
     public function __construct(private readonly Storage $storage, private readonly Fake $fake = new Fake()) {}
 
@@ -31,13 +31,5 @@ final class Seeder
         }
 
         $this->counts[$name] = ($this->counts[$name] ?? 0) + max(0, $count);
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    public function counts(): array
-    {
-        return $this->counts;
     }
 }

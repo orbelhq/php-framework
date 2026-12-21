@@ -92,6 +92,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `Sessions` are stored in the `CacheInterface` of the container, so a cache bound by the project serves them too.
 - With `APP_DEBUG`, `WorkerRunner` logs each request: the HTTP server does it, rather than `Application::create()`
   reading the SAPI. `$app->debug` tells whether the application runs in debug.
+- `Repository::$model` is an abstract property: PHP refuses a repository that does not name its model, when the
+  class loads. `Seeder::$counts` lists the rows inserted per table, instead of `counts()`.
 - `Application` exposes `container`, `router`, `versions` and `debug` as read-only properties, instead of getter
   methods: `$app->container->make(Cache::class)`, `$app->versions->deprecate(...)`.
 
