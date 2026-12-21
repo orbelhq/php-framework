@@ -35,3 +35,6 @@ services:
         class: Orbel\PHPStan\ModuleDependencyRule
         arguments: [%orbel.modules%, %orbel.legacyModules%]
         tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\ModelProperties
+        tags: [phpstan.properties.readWriteExtension]

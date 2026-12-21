@@ -117,7 +117,7 @@ final class MakeResourceOutputTest extends TestCase
         new MakeResourceCommand($this->project)->write('Note', $rules);
 
         self::assertStringContainsString(
-            "        public int \$id,\n        public string \$releasedAt,\n        public ?string \$note = null,\n",
+            "    public int \$id;\n\n    public string \$releasedAt;\n\n    public ?string \$note;\n",
             (string) file_get_contents($this->project . '/src/Notes/Note.php'),
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Fixtures;
 
+use Orbel\Data\Model;
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
 use Orbel\Http\Page;
@@ -34,7 +35,7 @@ final readonly class UserController
 
     public function store(Input $input): UserResource
     {
-        return UserResource::make(new User(3, $input->string('name')));
+        return UserResource::make(Model::make(User::class, ['id' => 3, 'name' => $input->string('name')]));
     }
 
     public function destroy(int $id): null

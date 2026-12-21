@@ -12,16 +12,17 @@ use Orbel\Http\Json;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionNamedType;
-use ReflectionParameter;
+use ReflectionProperty;
 use TypeError;
 use ValueError;
 
 /**
- * Turns a row into a model: keys match the constructor parameters by name. Dates (`DateTimeImmutable`), backed
- * enums and JSON arrays are converted from text, so a model reads the same from a JSON file and from SQL. Integers,
- * floats and booleans follow the conversion PHP gives the arguments of a constructor, such as `"7"` to `7`, except
- * that a number with a fraction is refused for an integer. The class and the conversion of each of its fields are
- * read once, for all the rows of a hydrator.
+ * Turns a row into a model ({@see Model}): keys match its public properties by name, set without a constructor. Dates
+ * (`DateTimeImmutable`), backed enums and JSON arrays are converted from text, so a model reads the same from a JSON
+ * file and from SQL. Integers, floats and booleans follow the conversion PHP gives a typed property set by
+ * reflection, such as `"7"` to `7`, except that a number with a fraction is refused for an integer. A field that
+ * allows null may be missing from the row. The class and the conversion of each of its fields are read once, for all
+ * the rows of a hydrator.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  *
@@ -32,8 +33,8 @@ final readonly class Hydrator
     /** @var ReflectionClass<T> */
     private ReflectionClass $reflection;
 
-    /** @var list<ReflectionParameter> */
-    private array $parameters;
+    /** @var list<ReflectionProperty> */
+    private array $fields;
 
     /** @var array<string, (Closure(mixed): mixed)|null> the conversion of each field, by name; null keeps its value */
     private array $casts;
@@ -44,10 +45,9 @@ final readonly class Hydrator
     public function __construct(private string $class)
     {
         $this->reflection = new ReflectionClass($class);
-        $this->parameters = $this->reflection->getConstructor()?->getParameters() ?? [];
-        $name = static fn(ReflectionParameter $parameter): string => $parameter->getName();
-        $names = array_map($name, $this->parameters);
-        $this->casts = array_combine($names, array_map(self::castOf(...), $this->parameters));
+        $this->fields = Fields::of($this->reflection);
+        $name = static fn(ReflectionProperty $field): string => $field->getName();
+        $this->casts = array_combine(array_map($name, $this->fields), array_map(self::castOf(...), $this->fields));
     }
 
     /**
@@ -59,46 +59,46 @@ final readonly class Hydrator
      */
     public function hydrate(array $row): object
     {
-        $argument = fn(ReflectionParameter $parameter): array => $this->argument($parameter, $row);
+        $model = $this->reflection->newInstanceWithoutConstructor();
 
-        return $this->instantiate(array_merge(...array_map($argument, $this->parameters)));
+        foreach ($this->fields as $field) {
+            $this->fill($model, $field, $row);
+        }
+
+        return $model;
     }
 
     /**
-     * The argument of a parameter, by name, converted from the row; none when the row leaves out a parameter that
-     * has a default value.
+     * Sets the field from the row, converted; null when the row leaves out a field that allows null.
      *
+     * @param T $model
      * @param array<array-key, mixed> $row
      *
-     * @return array<string, mixed>
-     *
-     * @throws ModelException when the field is missing or cannot be converted
+     * @throws ModelException when the field is missing or does not fit its type
      */
-    private function argument(ReflectionParameter $parameter, array $row): array
-    {
-        $name = $parameter->getName();
-
-        return match (true) {
-            array_key_exists($name, $row) => [$name => $this->convert($name, $row[$name])],
-            $parameter->isDefaultValueAvailable() => [],
-            default => throw ModelException::missing($this->class, $name),
-        };
-    }
-
-    /**
-     * @param array<string, mixed> $arguments
-     *
-     * @return T
-     *
-     * @throws ModelException when an argument does not fit its parameter
-     */
-    private function instantiate(array $arguments): object
+    private function fill(object $model, ReflectionProperty $field, array $row): void
     {
         try {
-            return $this->reflection->newInstanceArgs($arguments);
+            $field->setValue($model, $this->value($field, $row));
         } catch (TypeError $error) {
             throw ModelException::invalid($this->class, $error);
         }
+    }
+
+    /**
+     * @param array<array-key, mixed> $row
+     *
+     * @throws ModelException when the field is missing or cannot be converted
+     */
+    private function value(ReflectionProperty $field, array $row): mixed
+    {
+        $name = $field->getName();
+
+        return match (true) {
+            array_key_exists($name, $row) => $this->convert($name, $row[$name]),
+            Fields::allowsNull($field) => null,
+            default => throw ModelException::missing($this->class, $name),
+        };
     }
 
     private function convert(string $name, mixed $value): mixed
@@ -129,9 +129,9 @@ final readonly class Hydrator
     /**
      * @return (Closure(mixed): mixed)|null
      */
-    private static function castOf(ReflectionParameter $parameter): ?Closure
+    private static function castOf(ReflectionProperty $field): ?Closure
     {
-        $type = $parameter->getType();
+        $type = $field->getType();
 
         return $type instanceof ReflectionNamedType ? self::cast($type->getName()) : null;
     }

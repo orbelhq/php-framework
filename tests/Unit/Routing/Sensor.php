@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
-final class Sensor
+use Orbel\Data\Model;
+
+#[Model]
+final readonly class Sensor
 {
-    public string $kind = 'sensor';
+    public string $kind;
 }

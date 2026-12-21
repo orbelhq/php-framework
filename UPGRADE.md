@@ -80,6 +80,36 @@ throw new HttpException(401, 'Sign in.', headers: ['WWW-Authenticate' => 'Bearer
 throw new HttpException(401, 'Sign in.')->headers(['WWW-Authenticate' => 'Bearer'])->causedBy($error);
 ```
 
+### Models
+
+A model declares its fields as public properties, marked `#[Model]`, with no constructor:
+
+```php
+// 1.x
+final readonly class User
+{
+    public function __construct(public int $id, public string $email, public ?string $site = null) {}
+}
+
+// 2.0
+use Orbel\Data\Model;
+
+#[Model]
+final readonly class User
+{
+    public int $id;
+
+    public string $email;
+
+    public ?string $site;
+}
+```
+
+A field that allows null may be missing from a row and is then null; any other missing field is an error, and
+default values are gone. Replace `new User(...)` in your code with `Model::make(User::class, ['id' => 1, ...])`.
+Include `vendor/orbel/framework/extension.neon` in PHPStan (already required by `orbel check`) so that it knows
+the properties are initialized.
+
 ## From 1.2 to 1.3
 
 `orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:

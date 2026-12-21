@@ -24,6 +24,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** a model has no constructor: it is a class marked `#[Orbel\Data\Model]` whose public typed properties
+  are its fields. The hydrator sets them by name without a constructor; a field that allows null may be left out of
+  a row, any other is required, and there are no default values. `Model::make(User::class, [...])` builds one in
+  code. `extension.neon` tells PHPStan that the readonly properties of a model are initialized. `make:resource`
+  writes models this way. The legacy list of the framework is empty.
 - **Breaking:** `HttpException($status, $detail)` takes its headers, extra members and cause from chained calls
   before the `throw`: `->headers([...])`, `->extensions([...])`, `->causedBy($error)`. `$error->headers` and
   `$error->extensions` still read them.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Http;
 
 use LogicException;
+use Orbel\Data\Model;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
@@ -17,7 +18,7 @@ final class ResourceTest extends TestCase
     {
         self::assertSame(
             ['id' => 1, 'name' => 'ARC', 'same' => true],
-            LampResource::make(new Lamp(1, 'Arc'))->toArray(),
+            LampResource::make(self::lamp(1, 'Arc'))->toArray(),
         );
     }
 
@@ -26,12 +27,12 @@ final class ResourceTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('has no public property $color');
 
-        LampResource::make(new Lamp(1, 'Arc'))->__get('color');
+        LampResource::make(self::lamp(1, 'Arc'))->__get('color');
     }
 
     public function testACollectionWrapsAListOrAPage(): void
     {
-        $lamps = [new Lamp(1, 'Arc'), new Lamp(2, 'Desk')];
+        $lamps = [self::lamp(1, 'Arc'), self::lamp(2, 'Desk')];
         $list = LampResource::collection($lamps);
         $page = LampResource::collection(new Paginated($lamps, new Pages(new Page(1, 2), 42)));
 
@@ -43,5 +44,10 @@ final class ResourceTest extends TestCase
             ],
             Json::decode((string) Json::ok($page)->getBody()),
         );
+    }
+
+    private static function lamp(int $id, string $name): Lamp
+    {
+        return Model::make(Lamp::class, ['id' => $id, 'name' => $name, 'secret' => 'hidden']);
     }
 }

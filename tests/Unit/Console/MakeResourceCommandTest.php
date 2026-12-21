@@ -109,7 +109,7 @@ final class MakeResourceCommandTest extends TestCase
         $this->make(['Lamp', '--eject', '--json']);
 
         self::assertStringContainsString(
-            "public string \$name,\n        public ?float \$price = null,",
+            "public string \$name;\n\n    public ?float \$price;",
             (string) file_get_contents($this->project . '/src/Lamps/Lamp.php'),
         );
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());

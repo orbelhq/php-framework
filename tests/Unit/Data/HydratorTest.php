@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\Hydrator;
+use Orbel\Data\Model;
 use Orbel\Data\ModelException;
 use Orbel\Tests\Unit\Database\Product;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -50,6 +51,20 @@ final class HydratorTest extends TestCase
         new Hydrator(Post::class)->hydrate(['id' => 1, 'title' => null]);
     }
 
+    public function testAMissingFieldThatCannotBeNullIsAModelError(): void
+    {
+        $this->expectExceptionObject(ModelException::missing(Post::class, 'title'));
+
+        new Hydrator(Post::class)->hydrate(['id' => 1]);
+    }
+
+    public function testAMissingFieldThatAllowsNullIsNull(): void
+    {
+        $sticker = Model::make(Sticker::class, ['label' => 'Star']);
+
+        self::assertSame(['Star', null, 0], [$sticker->label, $sticker->shape, Sticker::$printed]);
+    }
+
     public function testOneHydratorBuildsEachOfItsRows(): void
     {
         $hydrator = new Hydrator(Post::class);
@@ -57,7 +72,7 @@ final class HydratorTest extends TestCase
         $first = $hydrator->hydrate(['id' => 1, 'title' => 'First', 'published' => true]);
         $second = $hydrator->hydrate(['id' => 2, 'title' => 'Second']);
 
-        self::assertEquals(new Post(1, 'First', true), $first);
-        self::assertEquals(new Post(2, 'Second'), $second);
+        self::assertEquals(Model::make(Post::class, ['id' => 1, 'title' => 'First', 'published' => true]), $first);
+        self::assertEquals(Model::make(Post::class, ['id' => 2, 'title' => 'Second']), $second);
     }
 }

@@ -101,9 +101,9 @@ final class MakeApiCommandTest extends TestCase
         $this->make(['--json']);
         $model = (string) file_get_contents($this->project . '/src/Posts/Post.php');
 
-        self::assertStringContainsString("        /** @var array<mixed> */\n        public array \$tags,\n", $model);
+        self::assertStringContainsString("    /** @var array<mixed> */\n    public array \$tags;\n", $model);
         self::assertStringContainsString(
-            "        /** @var array<mixed>|null */\n        public ?array \$links = null,\n",
+            "    /** @var array<mixed>|null */\n    public ?array \$links;\n",
             $model,
         );
         self::assertStringContainsString("'title' => 'string', 'sort' => 'in:id,title,-id,-title'", $this->routes());
