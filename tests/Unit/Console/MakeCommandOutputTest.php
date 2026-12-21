@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeCommand;
 use Orbel\Console\Output;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +27,7 @@ final class MakeCommandOutputTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     /**

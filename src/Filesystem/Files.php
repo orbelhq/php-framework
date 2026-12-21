@@ -17,32 +17,6 @@ final class Files
     /** A file of `storage/` that only the user of the API reads: sessions, cache entries, rows, uploads. */
     public const int PRIVATE_FILE = 0o600;
 
-    public const int PRIVATE_FOLDER = 0o700;
-
-    /** A folder of the project that a command creates; the umask of the user applies, as to the files. */
-    public const int PROJECT_FOLDER = 0o777;
-
-    /**
-     * Creates the folder and its parents with this mode, unless it exists; another worker may create it at the
-     * same time.
-     *
-     * @throws FilesystemException when it does not exist and cannot be created
-     */
-    public static function directory(string $path, int $mode): void
-    {
-        if (is_dir($path)) {
-            return;
-        }
-
-        try {
-            self::attempt(static fn(): bool => mkdir($path, $mode, true), sprintf('create the folder "%s"', $path));
-        } catch (FilesystemException $error) {
-            if (!is_dir($path)) {
-                throw $error;
-            }
-        }
-    }
-
     /**
      * Opens the file to read and write, as `fopen($path, 'c+')` does, and gives it this mode when it has another:
      * a new file has it before anything is written to it, and an older file is tightened.
@@ -173,7 +147,7 @@ final class Files
      */
     public static function copy(string $from, string $to): void
     {
-        self::directory(dirname($to), self::PROJECT_FOLDER);
+        Folders::create(dirname($to), Folders::PROJECT_FOLDER);
         self::attempt(static fn(): bool => copy($from, $to), sprintf('copy "%s" to "%s"', $from, $to));
     }
 
@@ -193,28 +167,6 @@ final class Files
                 throw $error;
             }
         }
-    }
-
-    /**
-     * Deletes the file, or the folder with everything in it; a missing path is not an error.
-     *
-     * @throws FilesystemException when something exists and cannot be deleted
-     */
-    public static function removeTree(string $path): void
-    {
-        if (!is_dir($path) || is_link($path)) {
-            self::remove($path);
-
-            return;
-        }
-
-        $names = self::attempt(static fn(): array|false => scandir($path), sprintf('list "%s"', $path));
-
-        foreach (array_diff($names, ['.', '..']) as $name) {
-            self::removeTree($path . '/' . $name);
-        }
-
-        self::attempt(static fn(): bool => rmdir($path), sprintf('delete the folder "%s"', $path));
     }
 
     /**

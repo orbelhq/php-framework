@@ -15,7 +15,7 @@ use Orbel\Http\Paginated;
 interface Table
 {
     /**
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      */
     public function find(int $id): ?array;
 
@@ -24,7 +24,7 @@ interface Table
      *
      * @param list<int> $ids
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array<array-key, mixed>>
      */
     public function findMany(array $ids): array;
 
@@ -35,7 +35,7 @@ interface Table
      *
      * @param array<string, mixed> $query
      *
-     * @return Paginated<array<string, mixed>>
+     * @return Paginated<array<array-key, mixed>>
      */
     public function paginate(Page $page, array $query = []): Paginated;
 
@@ -44,7 +44,7 @@ interface Table
      *
      * @param array<string, mixed> $values
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function insert(array $values): array;
 
@@ -53,7 +53,7 @@ interface Table
      *
      * @param array<string, mixed> $values
      *
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      */
     public function update(int $id, array $values): ?array;
 

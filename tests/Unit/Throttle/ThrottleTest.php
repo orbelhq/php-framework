@@ -9,6 +9,7 @@ use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\TrustedProxies;
 use Orbel\Routing\Router;
@@ -118,7 +119,7 @@ final class ThrottleTest extends TestCase
             $throttle = new Throttle(new Cache($directory . '/cache'));
             self::assertSame(500, $this->client($throttle)->get('/ping')->status());
         } finally {
-            Files::removeTree($directory);
+            Folders::remove($directory);
         }
     }
 

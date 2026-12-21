@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use RuntimeException;
 
 /**
@@ -43,7 +44,7 @@ final class Stub
 
         foreach ($files as $file => $contents) {
             $path = $basePath . '/' . $file;
-            Files::directory(dirname($path), Files::PROJECT_FOLDER);
+            Folders::create(dirname($path), Folders::PROJECT_FOLDER);
             Files::write($path, $contents);
         }
 

@@ -6,7 +6,7 @@ namespace Orbel\Testing;
 
 use Composer\InstalledVersions;
 use Orbel\Data\Storage;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Override;
@@ -84,7 +84,7 @@ abstract class TestCase extends BaseTestCase
     protected function tearDown(): void
     {
         if ($this->storage !== null) {
-            Files::removeTree($this->storage);
+            Folders::remove($this->storage);
         }
 
         $this->app = null;

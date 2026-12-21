@@ -6,7 +6,7 @@ namespace Orbel\Tests\Unit\Database;
 
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Page;
 use Override;
 use PDO;
@@ -30,7 +30,7 @@ final class DatabaseRowsTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->directory);
+        Folders::remove($this->directory);
     }
 
     public function testAnUpdateChangesEveryGivenColumn(): void
@@ -39,6 +39,21 @@ final class DatabaseRowsTest extends TestCase
 
         self::assertSame(1, $this->db->update('tags', $id, ['name' => 'go', 'uses' => 2]));
         self::assertSame(['id' => 1, 'name' => 'go', 'uses' => 2], $this->db->find('tags', $id));
+    }
+
+    public function testAColumnWithANumberForNameKeepsAnIntegerKey(): void
+    {
+        self::assertSame([[1 => 1, 'name' => 'php']], $this->db->select("SELECT 1, 'php' AS name"));
+    }
+
+    public function testRowsStayAssociativeWhenThePdoChangesItsFetchMode(): void
+    {
+        $pdo = new PDO('sqlite::memory:');
+        $db = new Database($pdo);
+        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_OBJ);
+        $db->execute("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO tags (name) VALUES ('php')");
+
+        self::assertSame([['id' => 1, 'name' => 'php']], $db->select('SELECT * FROM tags'));
     }
 
     public function testAPageCanBeHydratedIntoObjects(): void

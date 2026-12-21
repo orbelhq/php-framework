@@ -7,8 +7,8 @@ namespace Orbel\Tests\Unit\Console;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\AiInstallCommand;
 use Orbel\Console\Output;
-use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +30,7 @@ final class AiInstallCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testCopiesEverySkillFileToEachAgentFolder(): void
@@ -60,7 +60,7 @@ final class AiInstallCommandTest extends TestCase
 
     public function testFailsWithoutSkills(): void
     {
-        Files::removeTree($this->project . '/.ai');
+        Folders::remove($this->project . '/.ai');
 
         $this->expectException(RuntimeException::class);
         $this->install([]);

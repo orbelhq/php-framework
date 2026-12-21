@@ -8,8 +8,8 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
 use Orbel\Console\Output;
-use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
@@ -40,7 +40,7 @@ final class MakeApiCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testTheRulesOfADocumentComeBackFromIt(): void

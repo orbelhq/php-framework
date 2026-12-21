@@ -8,11 +8,9 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Override;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
-use SplFileInfo;
 
 /**
  * Copies the project's skills (`.ai/skills`) to the folders that AI coding agents read.
@@ -46,11 +44,12 @@ final readonly class AiInstallCommand implements Command
             throw new RuntimeException('No .ai/skills folder in the project.');
         }
 
+        $skills = Folders::files($source);
         $files = [];
 
         foreach (self::TARGETS as $target) {
-            foreach ($this->skillFiles($source) as $relative => $file) {
-                $files[] = $this->copy($file, $target . '/' . $relative);
+            foreach ($skills as $relative) {
+                $files[] = $this->copy($source . '/' . $relative, $target . '/' . $relative);
             }
         }
 
@@ -58,26 +57,6 @@ final readonly class AiInstallCommand implements Command
         $output->result($arguments, ['files' => $files], $text);
 
         return 0;
-    }
-
-    /**
-     * @return array<string, string> path relative to `.ai/skills` => absolute path
-     */
-    private function skillFiles(string $source): array
-    {
-        $files = [];
-        $directory = new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS);
-        $iterator = new RecursiveIteratorIterator($directory);
-
-        /** @var SplFileInfo $file */
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $files[substr($file->getPathname(), strlen($source) + 1)] = $file->getPathname();
-            }
-        }
-        ksort($files);
-
-        return $files;
     }
 
     private function copy(string $file, string $relative): string

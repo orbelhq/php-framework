@@ -8,6 +8,7 @@ use Orbel\Cache\Cache;
 use Orbel\Cache\CacheException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 use Orbel\Tests\Fixtures\FailingStream;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -31,7 +32,7 @@ final class CacheFailuresTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->directory);
+        Folders::remove($this->directory);
     }
 
     public function testIncrementReportsALockThatCannotBeTaken(): void
@@ -59,7 +60,7 @@ final class CacheFailuresTest extends TestCase
             $this->expectExceptionMessage(sprintf('Cannot replace "%s": ', $taken));
             $this->cache->increment('hits', 60);
         } finally {
-            Files::removeTree($this->directory);
+            Folders::remove($this->directory);
         }
     }
 
@@ -84,7 +85,7 @@ final class CacheFailuresTest extends TestCase
             self::assertFalse($this->cache->delete('key'));
             self::assertFalse($this->cache->clear());
         } finally {
-            Files::removeTree($this->directory);
+            Folders::remove($this->directory);
         }
     }
 
@@ -107,7 +108,7 @@ final class CacheFailuresTest extends TestCase
         }
 
         $damaged = $this->directory . '/damaged.cache';
-        Files::directory($this->directory, Files::PRIVATE_FOLDER);
+        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
         Files::write($damaged, 'not an entry');
         chmod($this->directory, 0o500);
 

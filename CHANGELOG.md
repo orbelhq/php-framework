@@ -92,6 +92,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   write to a file checks that every byte was written. A log line that cannot be written goes to the log of PHP. A
   file of `storage/` with another mode than `0600` that the user of the API cannot change, such as a file of
   another owner, is now an error.
+- `Cache::remember()` returns `mixed`, like `get()`: a value read back from the cache file is not proved to be of
+  the type `$compute` returns.
+- A row of `Database::select()`, `first()`, `find()`, `all()` and `paginate()`, and of a `Table`, is typed
+  `array<array-key, mixed>`: a column named by a number, such as `SELECT 1`, has an integer key.
 - `Cache::prune()` goes on after an entry it cannot delete, and answers `false` when it left one.
 - `Route` exposes what a route file declares as read-only properties: `$route->path`, `summary`, `rules`,
   `middleware`, `version`, `mcp`, `responseSchema`, `toolName` and `handlerName`, instead of `getPath()`,

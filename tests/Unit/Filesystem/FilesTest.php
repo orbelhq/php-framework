@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Filesystem;
 
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 use Orbel\Tests\Fixtures\FailingStream;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -28,16 +29,7 @@ final class FilesTest extends TestCase
     protected function tearDown(): void
     {
         FailingStream::unregister();
-        Files::removeTree($this->folder);
-    }
-
-    public function testAFolderIsCreatedWithItsParentsAndAnExistingOneIsKept(): void
-    {
-        Files::directory($this->folder . '/a/b', Files::PRIVATE_FOLDER);
-        Files::directory($this->folder . '/a/b', Files::PRIVATE_FOLDER);
-
-        self::assertDirectoryExists($this->folder . '/a/b');
-        self::assertSame(0o700, fileperms($this->folder . '/a/b') & 0o777);
+        Folders::remove($this->folder);
     }
 
     public function testAnOpenedFileTakesItsModeEvenWhenItExists(): void
@@ -180,32 +172,6 @@ final class FilesTest extends TestCase
             sprintf('Cannot delete "%s/folder": unlink(%s/folder): Is a directory', $this->folder, $this->folder),
         ));
         Files::remove($this->folder . '/folder');
-    }
-
-    public function testATreeIsRemovedWithoutFollowingALinkedFolder(): void
-    {
-        mkdir($this->folder . '/kept');
-        Files::write($this->folder . '/kept/file', 'x');
-        mkdir($this->folder . '/tree/a/b', recursive: true);
-        Files::write($this->folder . '/tree/a/b/file', 'x');
-        Files::write($this->folder . '/tree/file', 'x');
-        symlink($this->folder . '/kept', $this->folder . '/tree/link');
-
-        Files::removeTree($this->folder . '/tree');
-        Files::removeTree($this->folder . '/kept/file');
-        Files::removeTree($this->folder . '/missing');
-
-        self::assertSame([$this->folder . '/kept'], Files::matching($this->folder . '/*'));
-        self::assertSame([], Files::matching($this->folder . '/kept/*'));
-    }
-
-    public function testAFolderBehindAFileIsReported(): void
-    {
-        touch($this->folder . '/file');
-
-        $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage(sprintf('Cannot create the folder "%s/file/sub": ', $this->folder));
-        Files::directory($this->folder . '/file/sub', Files::PROJECT_FOLDER);
     }
 
     public function testACopyCreatesTheFolderOfItsTarget(): void

@@ -27,7 +27,7 @@ final class Hydrator
      * @template T of object
      *
      * @param class-string<T> $class
-     * @param array<string, mixed> $row
+     * @param array<array-key, mixed> $row
      *
      * @return T
      *

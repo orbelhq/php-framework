@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\AppLoader;
 use Orbel\Testing\TestClient;
 use Override;
@@ -25,7 +25,7 @@ final class AppLoaderTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testTheApplicationOfBootstrapIsUsed(): void

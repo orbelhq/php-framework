@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +28,7 @@ final class MakeResourceCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree($this->project);
+        Folders::remove($this->project);
     }
 
     public function testItCreatesAWorkingDomain(): void

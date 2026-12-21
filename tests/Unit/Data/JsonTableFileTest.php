@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Page;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -23,7 +23,7 @@ final class JsonTableFileTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Files::removeTree(dirname($this->file));
+        Folders::remove(dirname($this->file));
     }
 
     public function testAPageSkipsDeletedRowsAndSortsByAColumnDownwards(): void

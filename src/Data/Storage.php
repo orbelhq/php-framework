@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use Closure;
 use Orbel\Database\Database;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\MimeType;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -71,7 +72,7 @@ final readonly class Storage
         $relative = sprintf('uploads/%s/%s%s', $folder, bin2hex(random_bytes(8)), self::extension($file));
         $target = $this->path . '/' . $relative;
 
-        Files::directory(dirname($target), Files::PRIVATE_FOLDER);
+        Folders::create(dirname($target), Folders::PRIVATE_FOLDER);
         $file->moveTo($target);
         Files::mode($target, Files::PRIVATE_FILE);
 

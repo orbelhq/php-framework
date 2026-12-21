@@ -29,7 +29,6 @@ final readonly class Database
     public function __construct(private PDO $pdo)
     {
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     }
 
     /**
@@ -64,12 +63,16 @@ final readonly class Database
      * @param list<mixed>|array<string, mixed> $params
      * @param class-string<T>|null $class
      *
-     * @return ($class is null ? list<array<string, mixed>> : list<T>)
+     * @return ($class is null ? list<array<array-key, mixed>> : list<T>)
      */
     public function select(string $sql, array $params = [], ?string $class = null): array
     {
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $this->run($sql, $params)->fetchAll();
+        $statement = $this->run($sql, $params);
+        $rows = [];
+
+        while (is_array($row = $statement->fetch(PDO::FETCH_ASSOC))) {
+            $rows[] = $row;
+        }
 
         if ($class === null) {
             return $rows;
@@ -84,7 +87,7 @@ final readonly class Database
      * @param array<string, mixed> $where column => value
      * @param class-string<T>|null $class
      *
-     * @return ($class is null ? array<string, mixed>|null : T|null)
+     * @return ($class is null ? array<array-key, mixed>|null : T|null)
      */
     public function first(string $table, array $where, ?string $class = null): array|object|null
     {
@@ -100,7 +103,7 @@ final readonly class Database
      *
      * @param class-string<T>|null $class
      *
-     * @return ($class is null ? array<string, mixed>|null : T|null)
+     * @return ($class is null ? array<array-key, mixed>|null : T|null)
      */
     public function find(string $table, int $id, ?string $class = null): array|object|null
     {
@@ -113,7 +116,7 @@ final readonly class Database
      * @param array<string, mixed> $where column => value
      * @param class-string<T>|null $class
      *
-     * @return ($class is null ? list<array<string, mixed>> : list<T>)
+     * @return ($class is null ? list<array<array-key, mixed>> : list<T>)
      */
     public function all(string $table, array $where = [], string $orderBy = 'id', ?string $class = null): array
     {
@@ -148,7 +151,7 @@ final readonly class Database
         }
 
         // PostgreSQL: lastval() fails, and aborts the transaction, on a table without a sequence (`migrations`).
-        $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch();
+        $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch(PDO::FETCH_ASSOC);
 
         return is_array($row) && is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0;
     }
@@ -179,7 +182,7 @@ final readonly class Database
      * @param list<mixed>|array<string, mixed> $params
      * @param class-string<T>|null $class
      *
-     * @return ($class is null ? Paginated<array<string, mixed>> : Paginated<T>)
+     * @return ($class is null ? Paginated<array<array-key, mixed>> : Paginated<T>)
      */
     public function paginate(string $sql, array $params, Page $page, ?string $class = null): Paginated
     {

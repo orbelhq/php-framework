@@ -9,7 +9,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Commands\McpCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Output;
-use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
@@ -114,7 +114,7 @@ final class McpCommandTest extends TestCase
             ],
             $tools,
         );
-        Files::removeTree($project);
+        Folders::remove($project);
 
         $error = Json::encode(['error' => 'bootstrap/app.php must return an Orbel\\Foundation\\Application.']);
         self::assertSame(
