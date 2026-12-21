@@ -66,18 +66,32 @@ final class Output
      */
     public function table(array $rows): void
     {
-        $widths = [];
+        $widths = array_reduce($rows, self::wider(...), []);
 
         foreach ($rows as $row) {
-            foreach ($row as $index => $cell) {
-                $widths[$index] = max($widths[$index] ?? 0, mb_strlen($cell));
-            }
-        }
-
-        foreach ($rows as $row) {
-            $pad = static fn(string $cell, int $index): string => str_pad($cell, $widths[$index]);
-            $cells = array_map($pad, $row, array_keys($row));
+            $cells = array_map(
+                static fn(string $cell, int $index): string => mb_str_pad($cell, $widths[$index]),
+                $row,
+                array_keys($row),
+            );
             $this->line(rtrim(implode('  ', $cells)));
         }
+    }
+
+    /**
+     * The width of each column, widened to the cells of the row.
+     *
+     * @param array<int, int> $widths
+     * @param list<string> $row
+     *
+     * @return array<int, int>
+     */
+    private static function wider(array $widths, array $row): array
+    {
+        foreach ($row as $index => $cell) {
+            $widths[$index] = max($widths[$index] ?? 0, mb_strlen($cell));
+        }
+
+        return $widths;
     }
 }

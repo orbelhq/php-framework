@@ -77,11 +77,7 @@ final class KernelOutputTest extends TestCase
     public function testEveryCommandClassOfTheProjectIsAddedAndOtherEntriesAreIgnored(): void
     {
         $project = $this->directory;
-        mkdir($project);
-        $commands = [42, 'stdClass', HelloCommand::class, EchoCommand::class];
-        $composer = ['extra' => ['orbel' => ['commands' => $commands]]];
-        file_put_contents($project . '/composer.json', json_encode($composer));
-
+        $this->writeComposer([42, 'stdClass', HelloCommand::class, EchoCommand::class]);
         $kernel = Kernel::default($project, $this->capture());
 
         self::assertSame(0, $kernel->run(['orbel', 'hello']));
@@ -90,6 +86,16 @@ final class KernelOutputTest extends TestCase
             'Hello from ' . $project . PHP_EOL . basename($project) . ': hi' . PHP_EOL,
             $this->printed(),
         );
+    }
+
+    /**
+     * @param list<mixed> $commands
+     */
+    private function writeComposer(array $commands): void
+    {
+        mkdir($this->directory);
+        $composer = ['extra' => ['orbel' => ['commands' => $commands]]];
+        file_put_contents($this->directory . '/composer.json', json_encode($composer));
     }
 
     /** @var resource */

@@ -33,12 +33,7 @@ final class VersionDeprecateOutputTest extends TestCase
 
     public function testTheConfigKeepsEveryVersionInOrderWithItsDates(): void
     {
-        mkdir($this->project . '/config');
-        file_put_contents(
-            $this->project . '/config/versions.php',
-            ProjectFile::config("['deprecated' => [3 => ['deprecation' => '2026-03-01', 'sunset' => null], "
-            . "2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01']]]"),
-        );
+        $this->writeTwoDeprecatedVersions();
 
         $before = gmdate('Y-m-d');
 
@@ -47,19 +42,9 @@ final class VersionDeprecateOutputTest extends TestCase
             . "Every v1 response now carries the Deprecation header and Sunset 2027-07-01.\n",
             $this->deprecate(['1', '--sunset=2027-07-01']),
         );
-        $written = static fn(string $today): string => "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use Orbel\\Config\\Env;\n\n"
-            . "// Written by orbel version:deprecate. Each response of a deprecated version carries the Deprecation\n"
-            . "// header (RFC 9745) and, with a sunset date, the Sunset header (RFC 8594).\n"
-            . "return static fn(Env \$env): array => [\n    'deprecated' => [\n"
-            . sprintf("        1 => ['deprecation' => '%s', 'sunset' => '2027-07-01'],\n", $today)
-            . "        2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01'],\n"
-            . "        3 => ['deprecation' => '2026-03-01', 'sunset' => null],\n"
-            . "    ],\n];\n";
-
         self::assertContains(
             file_get_contents($this->project . '/config/versions.php'),
-            [$written($before), $written(gmdate('Y-m-d'))],
+            [self::written($before), self::written(gmdate('Y-m-d'))],
         );
     }
 
@@ -86,5 +71,28 @@ final class VersionDeprecateOutputTest extends TestCase
         );
 
         return (string) stream_get_contents($stream, offset: 0);
+    }
+
+    private function writeTwoDeprecatedVersions(): void
+    {
+        mkdir($this->project . '/config');
+        file_put_contents(
+            $this->project . '/config/versions.php',
+            ProjectFile::config("['deprecated' => [3 => ['deprecation' => '2026-03-01', 'sunset' => null], "
+            . "2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01']]]"),
+        );
+    }
+
+    private static function written(string $today): string
+    {
+        return "<?php\n\ndeclare(strict_types=1);\n\n"
+            . "use Orbel\\Config\\Env;\n\n"
+            . "// Written by orbel version:deprecate. Each response of a deprecated version carries the Deprecation\n"
+            . "// header (RFC 9745) and, with a sunset date, the Sunset header (RFC 8594).\n"
+            . "return static fn(Env \$env): array => [\n    'deprecated' => [\n"
+            . sprintf("        1 => ['deprecation' => '%s', 'sunset' => '2027-07-01'],\n", $today)
+            . "        2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01'],\n"
+            . "        3 => ['deprecation' => '2026-03-01', 'sunset' => null],\n"
+            . "    ],\n];\n";
     }
 }

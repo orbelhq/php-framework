@@ -39,6 +39,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   twice.`: the second one no longer replaces the first while both stay in OpenAPI and MCP.
 - `Throttle` refuses a window of 0 seconds, which divided by zero on every request, and a limit of 0 requests,
   which answered `429` to every request.
+- The tables of the console, such as `orbel routes` and `orbel migrate:status`, pad each cell by its characters:
+  a cell with an accented letter no longer shifts the columns after it.
 
 ## [1.2.0] - 2026-12-21
 

@@ -11,10 +11,39 @@ use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MakeCommandOutputTest extends TestCase
 {
+    /** The kind, the name, the file written and the next step of each `orbel make:*`. */
+    private const array KINDS = [
+        'controller' => [
+            'controller',
+            'Order',
+            'src/Orders/OrderController.php',
+            'Add its methods, each returning a resource, and their routes in routes/v1.php.',
+        ],
+        'middleware' => [
+            'middleware',
+            'RequireAdmin',
+            'src/Http/RequireAdmin.php',
+            'Add it to a route with ->middleware(...) or to every route with $app->middleware(...).',
+        ],
+        'command' => [
+            'command',
+            'SendReport',
+            'src/Console/SendReportCommand.php',
+            'List App\Console\SendReportCommand in composer.json, under extra.orbel.commands.',
+        ],
+        'test' => [
+            'test',
+            'BlogPost',
+            'tests/Feature/BlogPostsTest.php',
+            'It fails until GET /v1/blog-posts exists: write the cases of each endpoint.',
+        ],
+    ];
+
     private string $project;
 
     #[Override]
@@ -35,32 +64,7 @@ final class MakeCommandOutputTest extends TestCase
      */
     public static function kinds(): array
     {
-        return [
-            'controller' => [
-                'controller',
-                'Order',
-                'src/Orders/OrderController.php',
-                'Add its methods, each returning a resource, and their routes in routes/v1.php.',
-            ],
-            'middleware' => [
-                'middleware',
-                'RequireAdmin',
-                'src/Http/RequireAdmin.php',
-                'Add it to a route with ->middleware(...) or to every route with $app->middleware(...).',
-            ],
-            'command' => [
-                'command',
-                'SendReport',
-                'src/Console/SendReportCommand.php',
-                'List App\Console\SendReportCommand in composer.json, under extra.orbel.commands.',
-            ],
-            'test' => [
-                'test',
-                'BlogPost',
-                'tests/Feature/BlogPostsTest.php',
-                'It fails until GET /v1/blog-posts exists: write the cases of each endpoint.',
-            ],
-        ];
+        return self::KINDS;
     }
 
     /**
@@ -82,18 +86,21 @@ final class MakeCommandOutputTest extends TestCase
         );
     }
 
-    public function testTheNameMustBeWholePascalCase(): void
+    #[TestWith(['xOrder'])]
+    #[TestWith(['Order-x'])]
+    public function testTheNameMustBeWholePascalCase(string $name): void
     {
         $usage = 'Give a name in PascalCase: orbel ' . new MakeCommand($this->project, 'controller')->description();
 
-        foreach (['xOrder', 'Order-x'] as $name) {
-            try {
-                $this->make('controller', [$name]);
-                self::fail(sprintf('"%s" should be refused.', $name));
-            } catch (InvalidArgumentException $error) {
-                self::assertSame($usage, $error->getMessage());
-            }
+        try {
+            $this->make('controller', [$name]);
+        } catch (InvalidArgumentException $error) {
+            self::assertSame($usage, $error->getMessage());
+
+            return;
         }
+
+        self::fail(sprintf('"%s" should be refused.', $name));
     }
 
     /**

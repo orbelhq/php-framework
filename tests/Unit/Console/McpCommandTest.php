@@ -18,6 +18,16 @@ use PHPUnit\Framework\TestCase;
 
 final class McpCommandTest extends TestCase
 {
+    private const array TOOLS = [
+        'tools' => [
+            [
+                'name' => 'hello',
+                'description' => 'Say hello',
+                'inputSchema' => ['type' => 'object', 'properties' => []],
+            ],
+        ],
+    ];
+
     public function testInitializeAnswersWithTheRequestedVersionAndTheTools(): void
     {
         $responses = $this->exchange([
@@ -35,18 +45,7 @@ final class McpCommandTest extends TestCase
             ],
             $responses[0]['result'],
         );
-        self::assertSame(
-            [
-                'tools' => [
-                    [
-                        'name' => 'hello',
-                        'description' => 'Say hello',
-                        'inputSchema' => ['type' => 'object', 'properties' => []],
-                    ],
-                ],
-            ],
-            $responses[1]['result'],
-        );
+        self::assertSame(self::TOOLS, $responses[1]['result']);
     }
 
     public function testAnUnknownProtocolVersionGetsTheLatestOne(): void
@@ -99,20 +98,12 @@ final class McpCommandTest extends TestCase
         self::assertSame(['code' => -32602, 'message' => 'Unknown tool'], $responses[1]['error']);
     }
 
-    public function testAToolThatThrowsReturnsItsErrorAndAnInvalidLineIsRejected(): void
+    public function testAToolThatThrowsReturnsItsError(): void
     {
-        $project = sys_get_temp_dir() . '/orbel-mcp-' . bin2hex(random_bytes(4));
-        mkdir($project . '/bootstrap', recursive: true);
-        file_put_contents($project . '/bootstrap/app.php', "<?php return 'not an application';");
-        $tools = ['routes' => new RoutesCommand(new AppLoader($project))];
-
+        $project = self::brokenProject();
         $responses = $this->exchange(
-            [
-                ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'routes']],
-                'not json',
-                ['id' => 4, 'method' => 'tools/list'],
-            ],
-            $tools,
+            [['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'routes']]],
+            ['routes' => new RoutesCommand(new AppLoader($project))],
         );
         Folders::remove($project);
 
@@ -121,14 +112,32 @@ final class McpCommandTest extends TestCase
             ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true],
             $responses[0]['result'],
         );
+    }
+
+    public function testALineThatIsNotAMessageIsRejected(): void
+    {
+        $responses = $this->exchange(['not json', ['id' => 4, 'method' => 'tools/list']]);
+
         self::assertSame(
             ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32700, 'message' => 'Parse error']],
-            $responses[1],
+            $responses[0],
         );
         self::assertSame(
             ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid request']],
-            $responses[2],
+            $responses[1],
         );
+    }
+
+    /**
+     * A project whose bootstrap/app.php returns no application. Remove it after the test.
+     */
+    private static function brokenProject(): string
+    {
+        $project = sys_get_temp_dir() . '/orbel-mcp-' . bin2hex(random_bytes(4));
+        mkdir($project . '/bootstrap', recursive: true);
+        file_put_contents($project . '/bootstrap/app.php', "<?php return 'not an application';");
+
+        return $project;
     }
 
     /**
@@ -139,23 +148,53 @@ final class McpCommandTest extends TestCase
      */
     private function exchange(array $messages, array $tools = []): array
     {
-        $input = fopen('php://memory', 'w+');
-        $output = fopen('php://memory', 'w+');
-        self::assertIsResource($input);
-        self::assertIsResource($output);
+        $output = self::stream();
+        $tools = $tools === [] ? ['hello' => new HelloCommand('/project')] : $tools;
+        $command = new McpCommand($tools, self::input($messages));
+
+        self::assertSame(0, $command->run(Arguments::parse([]), new Output($output)));
+
+        return self::responses($output);
+    }
+
+    /**
+     * @return resource
+     */
+    private static function stream()
+    {
+        $stream = fopen('php://memory', 'w+');
+        self::assertIsResource($stream);
+
+        return $stream;
+    }
+
+    /**
+     * @param list<array<string, mixed>|string> $messages
+     *
+     * @return resource the messages, one per line
+     */
+    private static function input(array $messages)
+    {
+        $input = self::stream();
         $encode = static fn(array|string $message): string => is_string($message) ? $message : Json::encode($message);
         fwrite($input, implode(PHP_EOL, array_map($encode, $messages)) . PHP_EOL);
         rewind($input);
 
-        $command = new McpCommand($tools === [] ? ['hello' => new HelloCommand('/project')] : $tools, $input);
-        $exitCode = $command->run(Arguments::parse([]), new Output($output));
+        return $input;
+    }
+
+    /**
+     * @param resource $output
+     *
+     * @return list<array<mixed>>
+     */
+    private static function responses($output): array
+    {
         rewind($output);
         $lines = array_filter(
             explode(PHP_EOL, (string) stream_get_contents($output)),
             static fn(string $line): bool => $line !== '',
         );
-
-        self::assertSame(0, $exitCode);
 
         return array_values(array_map(Json::decode(...), $lines));
     }

@@ -152,7 +152,7 @@ lives in its own module and is registered the same way.
 ### A command
 
 A command implements `Orbel\Console\Command` (`name()`, `description()`, `run()`). A core command is
-added to the list in `Kernel::default()` (`src/Console/Kernel.php`). A package, or the project itself
+added to the list in `Kernel::builtIn()` (`src/Console/Kernel.php`). A package, or the project itself
 (`orbel make:command`), adds its own without touching the core: it lists the classes in its
 `composer.json`, and the kernel builds each one with the project path.
 
@@ -168,7 +168,7 @@ added to the list in `Kernel::default()` (`src/Console/Kernel.php`). A package, 
 
 Every command accepts `--json` (`Arguments::json()`) so that tools and AI agents can read its output.
 `orbel mcp` serves some commands as MCP tools: to add one, give it a tool name in the list passed to
-`McpCommand` in `Kernel::default()`. The tool returns what the command prints with `--json`.
+`McpCommand`, which `Kernel::tools()` builds. The tool returns what the command prints with `--json`.
 
 ### A storage
 

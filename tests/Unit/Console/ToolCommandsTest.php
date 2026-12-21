@@ -65,16 +65,11 @@ final class ToolCommandsTest extends TestCase
 
     public function testCheckRunsEachToolAndFailsWhenOneFails(): void
     {
-        $this->tool('php-cs-fixer', 'echo "styled\\n";');
-        $this->phpstan([]);
-        $this->tool('phpunit', 'echo "1 test failed\\n"; exit(1);');
+        $this->tools('echo "1 test failed\\n"; exit(1);', []);
         $check = $this->check();
-
-        [$exitCode, $printed] = $this->execute($check, ['--json']);
-        $steps = Json::decode($printed)['steps'] ?? null;
+        [$exitCode, $steps] = $this->steps($check);
 
         self::assertSame(1, $exitCode);
-        self::assertIsArray($steps);
         self::assertSame(['name' => 'bypasses', 'passed' => true, 'exit_code' => 0, 'output' => ''], $steps[0]);
         self::assertSame(
             ['passed' => false, 'exit_code' => 1, 'output' => '1 test failed'],
@@ -85,16 +80,11 @@ final class ToolCommandsTest extends TestCase
 
     public function testCheckFailsWhenACheckIsTurnedOff(): void
     {
-        $this->tool('php-cs-fixer', 'echo "styled\\n";');
-        $this->phpstan(['ignoreErrors' => ['#.#']]);
-        $this->tool('phpunit', 'echo "tested\\n";');
+        $this->tools('echo "tested\\n";', ['ignoreErrors' => ['#.#']]);
         $check = $this->check();
-
-        [$exitCode, $printed] = $this->execute($check, ['--json']);
-        $steps = Json::decode($printed)['steps'] ?? null;
+        [$exitCode, $steps] = $this->steps($check);
 
         self::assertSame(1, $exitCode);
-        self::assertIsArray($steps);
         self::assertSame(
             ['name' => 'bypasses', 'passed' => false, 'exit_code' => 1, 'output' => self::IGNORED],
             $steps[0],
@@ -123,10 +113,12 @@ final class ToolCommandsTest extends TestCase
     public function testOpenApiPrintsOrWritesTheDocument(): void
     {
         $openApi = new OpenApiCommand(new AppLoader($this->project));
-        $document = Json::decode($this->execute($openApi, [])[1]);
+        $printed = $this->execute($openApi, [])[1];
+        $document = Json::decode($printed);
         $file = $this->project . '/openapi.json';
 
         self::assertSame('3.1.0', $document['openapi'] ?? null);
+        self::assertStringContainsString("\n        \"/v1/ping\": {\n", $printed);
         self::assertSame(
             [0, '{"written":"' . $file . '"}' . "\n"],
             $this->execute($openApi, ['--output=' . $file, '--json']),
@@ -155,9 +147,14 @@ final class ToolCommandsTest extends TestCase
         self::assertSame([0, "Expired cache entries deleted.\n"], $printed);
         self::assertFileDoesNotExist($expired);
         self::assertSame('value', $cache->get('live'));
-        $json = $this->execute(new CachePruneCommand($this->project), ['--json']);
+    }
 
-        self::assertSame([0, '{"pruned":true}' . "\n"], $json);
+    public function testCachePruneAnswersAsJson(): void
+    {
+        self::assertSame(
+            [0, '{"pruned":true}' . "\n"],
+            $this->execute(new CachePruneCommand($this->project), ['--json']),
+        );
     }
 
     public function testCachePruneOfAProjectWithoutCacheDeletesNothing(): void
@@ -262,5 +259,33 @@ final class ToolCommandsTest extends TestCase
         rewind($stream);
 
         return [$exitCode, (string) stream_get_contents($stream)];
+    }
+
+    /**
+     * A styling tool that passes, PHPStan with these parameters, and PHPUnit running this code.
+     *
+     * @param array<string, mixed> $phpstan
+     */
+    private function tools(string $phpunit, array $phpstan): void
+    {
+        $this->tool('php-cs-fixer', 'echo "styled\\n";');
+        $this->phpstan($phpstan);
+        $this->tool('phpunit', $phpunit);
+    }
+
+    /**
+     * The exit code and the steps of `orbel check --json`.
+     *
+     * @return array{int, array<mixed>}
+     */
+    private function steps(CheckCommand $check): array
+    {
+        [$exitCode, $printed] = $this->execute($check, ['--json']);
+        $report = Json::decode($printed);
+        $steps = $report['steps'] ?? null;
+        self::assertIsArray($steps);
+        self::assertSame($exitCode === 0, $report['passed'] ?? null);
+
+        return [$exitCode, $steps];
     }
 }

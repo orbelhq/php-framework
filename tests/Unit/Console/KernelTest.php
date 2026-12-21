@@ -12,6 +12,7 @@ use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
@@ -19,6 +20,27 @@ use PHPUnit\Framework\TestCase;
 
 final class KernelTest extends TestCase
 {
+    private const array PING = [
+        'routes' => [
+            [
+                'method' => 'GET',
+                'path' => '/v1/ping',
+                'version' => 1,
+                'handler' => 'Closure',
+                'summary' => 'Ping',
+                'rules' => [],
+                'mcp' => false,
+            ],
+        ],
+    ];
+
+    private const array COMMANDS = [
+        'serve', 'up', 'down', 'logs', 'about', 'check', 'routes', 'version:new', 'version:deprecate',
+        'migrate', 'migrate:status', 'db:seed', 'cache:clear', 'cache:prune', 'openapi', 'make:resource',
+        'make:api', 'make:controller', 'make:middleware', 'make:command', 'make:test', 'make:migration',
+        'ai:install', 'mcp',
+    ];
+
     private string $directory;
 
     #[Override]
@@ -36,34 +58,14 @@ final class KernelTest extends TestCase
     public function testRoutesAreListedAsJson(): void
     {
         $project = $this->directory;
-        mkdir($project . '/routes', recursive: true);
-        file_put_contents(
-            $project . '/routes/v1.php',
-            ProjectFile::routes("\$router->get('/ping', static fn (): array => [])->summary('Ping');"),
-        );
+        $this->writePing();
 
         [$exitCode, $printed] = $this->runKernel(
             static fn(Output $output): Kernel => new Kernel([new RoutesCommand(new AppLoader($project))], $output),
             ['orbel', 'routes', '--json'],
         );
 
-        self::assertSame(0, $exitCode);
-        self::assertSame(
-            [
-                'routes' => [
-                    [
-                        'method' => 'GET',
-                        'path' => '/v1/ping',
-                        'version' => 1,
-                        'handler' => 'Closure',
-                        'summary' => 'Ping',
-                        'rules' => [],
-                        'mcp' => false,
-                    ],
-                ],
-            ],
-            Json::decode($printed),
-        );
+        self::assertSame([0, self::PING], [$exitCode, Json::decode($printed)]);
     }
 
     public function testCommandsDeclaredByInstalledPackagesAreAvailable(): void
@@ -84,6 +86,19 @@ final class KernelTest extends TestCase
         self::assertSame('Hello from ' . $project . PHP_EOL, $printed);
     }
 
+    public function testCommandsDeclaredAsJsonObjectsAreAvailable(): void
+    {
+        $project = $this->directory;
+        $this->writeObjectDeclarations();
+
+        [$exitCode, $printed] = $this->runKernel(
+            static fn(Output $output): Kernel => Kernel::default($project, $output),
+            ['orbel', 'hello'],
+        );
+
+        self::assertSame([0, 'Hello from ' . $project . PHP_EOL], [$exitCode, $printed]);
+    }
+
     public function testUnknownCommandsFail(): void
     {
         [$exitCode, $printed] = $this->runKernel(
@@ -97,31 +112,18 @@ final class KernelTest extends TestCase
 
     public function testTheListGivesEveryCommandWithItsDescription(): void
     {
-        [$exitCode, $printed] = $this->runKernel(
-            static fn(Output $output): Kernel => Kernel::default(sys_get_temp_dir() . '/orbel-none', $output),
-            ['orbel', '--json'],
-        );
-        $list = Json::decode($printed);
+        [$exitCode, $list] = $this->defaultList();
         $commands = $list['commands'] ?? null;
         self::assertIsArray($commands);
+        $descriptions = array_column($commands, 'description');
 
-        self::assertSame(0, $exitCode);
-        self::assertNull($list['error'] ?? null);
         self::assertSame(
-            [
-                'serve', 'up', 'down', 'logs', 'about', 'check', 'routes', 'version:new', 'version:deprecate',
-                'migrate', 'migrate:status', 'db:seed', 'cache:clear', 'cache:prune', 'openapi', 'make:resource',
-                'make:api', 'make:controller', 'make:middleware', 'make:command', 'make:test', 'make:migration',
-                'ai:install', 'mcp',
-            ],
-            array_column($commands, 'name'),
+            [0, null, self::COMMANDS],
+            [$exitCode, $list['error'] ?? null, array_column($commands, 'name')],
         );
-
-        foreach ($commands as $command) {
-            self::assertIsArray($command);
-            self::assertIsString($command['description'] ?? null);
-            self::assertNotSame('', $command['description']);
-        }
+        self::assertCount(count($commands), $descriptions);
+        self::assertContainsOnlyString($descriptions);
+        self::assertNotContains('', $descriptions);
     }
 
     public function testAnUnknownCommandIsAnErrorInTheJsonList(): void
@@ -147,6 +149,44 @@ final class KernelTest extends TestCase
         self::assertSame(
             [1, Json::encode(['error' => $message]) . PHP_EOL],
             $this->runKernel($kernel, ['orbel', 'make:resource', '--json']),
+        );
+    }
+
+    /**
+     * The exit code and the JSON list of the default kernel of a folder with no project.
+     *
+     * @return array{int, array<mixed>}
+     */
+    private function defaultList(): array
+    {
+        [$exitCode, $printed] = $this->runKernel(
+            static fn(Output $output): Kernel => Kernel::default(sys_get_temp_dir() . '/orbel-none', $output),
+            ['orbel', '--json'],
+        );
+
+        return [$exitCode, Json::decode($printed)];
+    }
+
+    /**
+     * An installed.json whose packages, and a composer.json whose commands, are JSON objects keyed by name.
+     */
+    private function writeObjectDeclarations(): void
+    {
+        $commands = static fn(string $class): array => ['extra' => ['orbel' => ['commands' => ['hello' => $class]]]];
+        mkdir($this->directory . '/vendor/composer', recursive: true);
+        file_put_contents(
+            $this->directory . '/vendor/composer/installed.json',
+            json_encode(['packages' => ['acme/hello' => $commands(HelloCommand::class)]]),
+        );
+        file_put_contents($this->directory . '/composer.json', json_encode($commands(EchoCommand::class)));
+    }
+
+    private function writePing(): void
+    {
+        mkdir($this->directory . '/routes', recursive: true);
+        file_put_contents(
+            $this->directory . '/routes/v1.php',
+            ProjectFile::routes("\$router->get('/ping', static fn (): array => [])->summary('Ping');"),
         );
     }
 

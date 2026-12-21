@@ -16,6 +16,28 @@ use PHPUnit\Framework\TestCase;
 
 final class DbSeedCommandTest extends TestCase
 {
+    private const string TAGS = <<<'PHP'
+        <?php
+        return static function (Orbel\Data\Seeder $seed): void {
+            $seed->table(
+                'tags',
+                2,
+                static fn(Orbel\Data\Fake $fake, int $number): array => ['name' => 'tag ' . $number],
+            );
+        };
+        PHP;
+
+    private const string USERS = <<<'PHP'
+        <?php
+        return static function (Orbel\Data\Seeder $seed): void {
+            $seed->table(
+                'users',
+                3,
+                static fn(Orbel\Data\Fake $fake): array => ['name' => $fake->name(), 'email' => $fake->email()],
+            );
+        };
+        PHP;
+
     private string $project;
 
     #[Override]
@@ -39,27 +61,7 @@ final class DbSeedCommandTest extends TestCase
 
     public function testTheSeedsFillTheTablesInNameOrder(): void
     {
-        mkdir($this->project . '/database/seeds', 0o777, true);
-        file_put_contents($this->project . '/database/seeds/2_tags.php', <<<'PHP'
-            <?php
-            return static function (Orbel\Data\Seeder $seed): void {
-                $seed->table(
-                    'tags',
-                    2,
-                    static fn(Orbel\Data\Fake $fake, int $number): array => ['name' => 'tag ' . $number],
-                );
-            };
-            PHP);
-        file_put_contents($this->project . '/database/seeds/1_users.php', <<<'PHP'
-            <?php
-            return static function (Orbel\Data\Seeder $seed): void {
-                $seed->table(
-                    'users',
-                    3,
-                    static fn(Orbel\Data\Fake $fake): array => ['name' => $fake->name(), 'email' => $fake->email()],
-                );
-            };
-            PHP);
+        $this->writeSeeds();
 
         self::assertSame(['seeded' => ['users' => 3, 'tags' => 2]], Json::decode($this->execute(['--json'])));
         self::assertSame("Seeded users: 3 rows, tags: 2 rows\n", $this->execute([]));
@@ -71,29 +73,31 @@ final class DbSeedCommandTest extends TestCase
     public function testTheSameSeedGivesTheSameValues(): void
     {
         $first = new Fake(7);
-        $second = new Fake(7);
 
-        self::assertSame(
-            [
-                $first->name(),
-                $first->email(),
-                $first->sentence(3),
-                $first->number(1, 5),
-                $first->boolean(),
-                $first->date(),
-            ],
-            [
-                $second->name(),
-                $second->email(),
-                $second->sentence(3),
-                $second->number(1, 5),
-                $second->boolean(),
-                $second->date(),
-            ],
-        );
+        self::assertSame(self::values($first), self::values(new Fake(7)));
         self::assertMatchesRegularExpression('/^2026-\d{2}-\d{2}$/', $first->date());
         self::assertMatchesRegularExpression('/^[A-Z][a-z]+( [a-z]+){2}\.$/', $first->sentence(3));
         self::assertContains($first->pick(['a', 'b']), ['a', 'b']);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function values(Fake $fake): array
+    {
+        return [
+            $fake->name(), $fake->email(), $fake->sentence(3), $fake->number(1, 5), $fake->boolean(), $fake->date(),
+        ];
+    }
+
+    /**
+     * Two seeds, the second one first by name.
+     */
+    private function writeSeeds(): void
+    {
+        mkdir($this->project . '/database/seeds', 0o777, true);
+        file_put_contents($this->project . '/database/seeds/2_tags.php', self::TAGS);
+        file_put_contents($this->project . '/database/seeds/1_users.php', self::USERS);
     }
 
     /**

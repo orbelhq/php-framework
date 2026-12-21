@@ -61,21 +61,17 @@ final class MigrationCommandsTest extends TestCase
         $this->execute(new MakeMigrationCommand($this->project), [$name]);
     }
 
+    public function testStatusWithoutMigrationsSaysSo(): void
+    {
+        $status = new MigrateStatusCommand($this->project);
+
+        self::assertSame("No migration in database/migrations.\n", $this->execute($status, []));
+    }
+
     public function testStatusListsAppliedAndPendingFiles(): void
     {
         $status = new MigrateStatusCommand($this->project);
-        self::assertSame("No migration in database/migrations.\n", $this->execute($status, []));
-
-        mkdir($this->project . '/database/migrations', 0o777, true);
-        file_put_contents(
-            $this->project . '/database/migrations/0001_create_tags.sql',
-            'CREATE TABLE tags (id INTEGER PRIMARY KEY);',
-        );
-        $this->execute(new MigrateCommand($this->project), []);
-        file_put_contents(
-            $this->project . '/database/migrations/0002_create_orders.sql',
-            'CREATE TABLE orders (id INTEGER PRIMARY KEY);',
-        );
+        $this->migrateOneOfTwo();
 
         $migrations = Json::decode($this->execute($status, ['--json']))['migrations'];
         self::assertIsArray($migrations);
@@ -111,5 +107,22 @@ final class MigrationCommandsTest extends TestCase
         rewind($stream);
 
         return (string) stream_get_contents($stream);
+    }
+
+    /**
+     * Two migrations: the first applied, the second pending.
+     */
+    private function migrateOneOfTwo(): void
+    {
+        mkdir($this->project . '/database/migrations', 0o777, true);
+        file_put_contents(
+            $this->project . '/database/migrations/0001_create_tags.sql',
+            'CREATE TABLE tags (id INTEGER PRIMARY KEY);',
+        );
+        $this->execute(new MigrateCommand($this->project), []);
+        file_put_contents(
+            $this->project . '/database/migrations/0002_create_orders.sql',
+            'CREATE TABLE orders (id INTEGER PRIMARY KEY);',
+        );
     }
 }

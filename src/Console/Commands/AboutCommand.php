@@ -37,17 +37,7 @@ final readonly class AboutCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $app = new AppLoader($this->basePath)->load();
-        $config = $app->container->make(Config::class);
-        $env = $app->container->make(Env::class);
-        $about = [
-            'orbel' => Application::VERSION,
-            'php' => PHP_VERSION,
-            'environment' => $config->string('app.env', 'production'),
-            'debug' => $config->bool('app.debug'),
-            'database' => $env->get('DB_CONNECTION', 'sqlite'),
-            'routes' => count($app->router->routes),
-        ];
+        $about = $this->about();
 
         if ($arguments->json()) {
             $output->json($about);
@@ -55,15 +45,40 @@ final readonly class AboutCommand implements Command
             return 0;
         }
 
-        $output->table(array_map(
-            static fn(string $name, string|int|bool $value): array => [
-                $name,
-                is_bool($value) ? ($value ? 'yes' : 'no') : (string) $value,
-            ],
-            array_keys($about),
-            $about,
-        ));
+        $output->table(array_map(self::row(...), array_keys($about), $about));
 
         return 0;
+    }
+
+    /**
+     * @return array<string, string|int|bool>
+     */
+    private function about(): array
+    {
+        $app = new AppLoader($this->basePath)->load();
+        $config = $app->container->make(Config::class);
+        $env = $app->container->make(Env::class);
+
+        return [
+            'orbel' => Application::VERSION,
+            'php' => PHP_VERSION,
+            'environment' => $config->string('app.env', 'production'),
+            'debug' => $config->bool('app.debug'),
+            'database' => $env->get('DB_CONNECTION', 'sqlite'),
+            'routes' => count($app->router->routes),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function row(string $name, string|int|bool $value): array
+    {
+        return [$name, is_bool($value) ? self::yesOrNo($value) : (string) $value];
+    }
+
+    private static function yesOrNo(bool $value): string
+    {
+        return $value ? 'yes' : 'no';
     }
 }
