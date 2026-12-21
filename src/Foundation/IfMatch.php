@@ -15,11 +15,13 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Answers `412` when a write carries an `If-Match` that the current representation does not match (RFC 9110
- * §13.1.1), which prevents lost updates, or an `If-None-Match` that it matches, such as `*` on a resource that
- * exists (§13.1.2). The current representation is the `GET` of the same path, with the same
- * headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`. The `GET`
- * runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is the answer, so that
- * `If-Match` never shows what the `GET` route keeps from the client.
+ * §13.1.1), so a write based on a representation read before a change is refused, or an `If-None-Match` that it
+ * matches, such as `*` on a resource that exists (§13.1.2). The check and the write are two steps, with no lock: two
+ * writes that overlap in time can both pass the check. Only a condition in the storage write itself, such as a
+ * version compared in the same statement, refuses the second. The current representation is the `GET` of the same
+ * path, with the same headers; a path without one never matches. Runs after the route middleware, so a `401` stays
+ * a `401`. The `GET` runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is
+ * the answer, so that `If-Match` never shows what the `GET` route keeps from the client.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
