@@ -6,14 +6,30 @@ namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class KernelOutputTest extends TestCase
 {
+    private string $directory;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/orbel-kernel-' . bin2hex(random_bytes(4));
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->directory);
+    }
+
     public function testTheListShowsTheVersionThenOneIndentedLinePerCommand(): void
     {
         $kernel = new Kernel([new HelloCommand('/project'), new EchoCommand('/project')], $this->capture());
@@ -60,7 +76,7 @@ final class KernelOutputTest extends TestCase
 
     public function testEveryCommandClassOfTheProjectIsAddedAndOtherEntriesAreIgnored(): void
     {
-        $project = sys_get_temp_dir() . '/orbel-kernel-' . bin2hex(random_bytes(4));
+        $project = $this->directory;
         mkdir($project);
         $commands = [42, 'stdClass', HelloCommand::class, EchoCommand::class];
         $composer = ['extra' => ['orbel' => ['commands' => $commands]]];
@@ -74,8 +90,6 @@ final class KernelOutputTest extends TestCase
             'Hello from ' . $project . PHP_EOL . basename($project) . ': hi' . PHP_EOL,
             $this->printed(),
         );
-        unlink($project . '/composer.json');
-        rmdir($project);
     }
 
     /** @var resource */

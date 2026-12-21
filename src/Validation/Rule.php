@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Validation;
 
-use DateTimeImmutable;
 use InvalidArgumentException;
+use Orbel\Http\Date;
 use Orbel\Http\MimeType;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -204,8 +204,8 @@ final readonly class Rule
         return match ($this->name) {
             'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
             'url' => preg_match('#^https?://#i', $value) === 1 && filter_var($value, FILTER_VALIDATE_URL) !== false,
-            'date' => self::isDate($value),
-            'datetime' => preg_match(self::DATETIME, $value, $match) === 1 && self::isDate($match[1]),
+            'date' => Date::parse($value) !== null,
+            'datetime' => preg_match(self::DATETIME, $value, $match) === 1 && Date::parse($match[1]) !== null,
             default => preg_match(self::UUID, $value) === 1,
         };
     }
@@ -216,13 +216,6 @@ final readonly class Rule
     private static function isFile(mixed $value): bool
     {
         return $value instanceof UploadedFileInterface && $value->getError() === UPLOAD_ERR_OK;
-    }
-
-    private static function isDate(string $value): bool
-    {
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return $date !== false && $date->format('Y-m-d') === $value;
     }
 
     private function checkSize(mixed $value): ?string

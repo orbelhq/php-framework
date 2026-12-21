@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Database;
 
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
+use Orbel\Filesystem\Folders;
 use Override;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +17,20 @@ use RuntimeException;
  */
 final class DatabaseDriversTest extends TestCase
 {
+    private string $directory;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/orbel-pg-migrations-' . bin2hex(random_bytes(4));
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->directory);
+    }
+
     public function testOnPostgresAnInsertReadsTheIdItReturns(): void
     {
         $db = new Database(self::postgres());
@@ -29,16 +44,13 @@ final class DatabaseDriversTest extends TestCase
 
     public function testOnPostgresAMigrationIsRecordedInTheSameTransaction(): void
     {
-        $directory = sys_get_temp_dir() . '/orbel-pg-migrations-' . bin2hex(random_bytes(4));
+        $directory = $this->directory;
         mkdir($directory);
         file_put_contents($directory . '/0001_create_tags.sql', 'CREATE TABLE tags (id INTEGER PRIMARY KEY);');
         $db = new Database(self::postgres());
 
         self::assertSame(['0001_create_tags.sql'], new Migrator($db, $directory)->migrate());
         self::assertSame([], new Migrator($db, $directory)->migrate());
-
-        unlink($directory . '/0001_create_tags.sql');
-        rmdir($directory);
     }
 
     public function testABooleanIsWrittenAsOneOrZero(): void

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
-use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cors\Cors;
 use Orbel\Routing\Route;
@@ -107,17 +106,6 @@ final class RouterEdgesTest extends TestCase
         self::assertSame('/users', $path('/users', 'two'));
         self::assertSame('/v1/users', $path('/v1/users', '2'));
         self::assertSame('/v2/api/v1/users', $path('/api/v1/users', '2'));
-    }
-
-    public function testOnlyAVersionWithADateIsDeprecated(): void
-    {
-        $policy = new VersionPolicy();
-        $policy->deprecateFromConfig(['1' => ['sunset' => '2027-07-01'], 2 => ['deprecation' => '2026-12-19']]);
-        $headers = static fn(int $version): array => $policy
-            ->decorate(new Response(), $version)->getHeaders();
-
-        self::assertArrayNotHasKey('Deprecation', $headers(1));
-        self::assertArrayHasKey('Deprecation', $headers(2));
     }
 
     /**

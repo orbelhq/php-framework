@@ -9,6 +9,7 @@ use Orbel\Config\Env;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Page;
 use Override;
 use PDO;
@@ -22,6 +23,8 @@ final class DatabaseTest extends TestCase
 {
     private Database $db;
 
+    private string $directory;
+
     #[Override]
     protected function setUp(): void
     {
@@ -30,6 +33,13 @@ final class DatabaseTest extends TestCase
             'CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, available INTEGER, status TEXT, tags TEXT, '
             . 'createdAt TEXT)',
         );
+        $this->directory = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->directory);
     }
 
     #[Test]
@@ -118,7 +128,7 @@ final class DatabaseTest extends TestCase
     #[Test]
     public function migrationsRunOnce(): void
     {
-        $directory = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
+        $directory = $this->directory;
         mkdir($directory);
         file_put_contents(
             $directory . '/0001_create_tags.sql',
@@ -133,9 +143,6 @@ final class DatabaseTest extends TestCase
             '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/',
             (string) $migrator->status()['0001_create_tags.sql'],
         );
-
-        unlink($directory . '/0001_create_tags.sql');
-        rmdir($directory);
     }
 
     /**

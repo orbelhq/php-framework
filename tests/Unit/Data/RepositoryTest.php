@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Data;
 use Orbel\Container\Container;
 use Orbel\Data\ModelException;
 use Orbel\Data\Storage;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use Orbel\Tests\Unit\Database\Status;
@@ -28,11 +29,7 @@ final class RepositoryTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        if (is_file($this->path . '/data/posts.json')) {
-            unlink($this->path . '/data/posts.json');
-            rmdir($this->path . '/data');
-            rmdir($this->path);
-        }
+        Folders::remove($this->path);
     }
 
     #[Test]

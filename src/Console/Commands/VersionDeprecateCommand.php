@@ -10,6 +10,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
+use Orbel\Http\Date;
 use Override;
 
 /**
@@ -19,8 +20,6 @@ use Override;
  */
 final readonly class VersionDeprecateCommand implements Command
 {
-    private const string DATE = '/^\d{4}-\d{2}-\d{2}$/';
-
     public function __construct(private string $basePath) {}
 
     #[Override]
@@ -48,12 +47,14 @@ final readonly class VersionDeprecateCommand implements Command
             throw new InvalidArgumentException($message);
         }
 
-        if ($sunset !== null && preg_match(self::DATE, $sunset) !== 1) {
-            throw new InvalidArgumentException('Give the sunset date as YYYY-MM-DD: --sunset=2027-07-01.');
+        $today = gmdate('Y-m-d');
+
+        if ($sunset !== null && self::dates(['deprecation' => $today, 'sunset' => $sunset]) === null) {
+            throw new InvalidArgumentException('Give the sunset date as YYYY-MM-DD, from today: --sunset=2027-07-01.');
         }
 
         $deprecated = $this->deprecated();
-        $deprecated[(int) $version] = ['deprecation' => gmdate('Y-m-d'), 'sunset' => $sunset];
+        $deprecated[(int) $version] = ['deprecation' => $today, 'sunset' => $sunset];
         ksort($deprecated);
         $this->write($deprecated);
         $headers = $sunset === null ? '' : ' and Sunset ' . $sunset;
@@ -85,17 +86,23 @@ final readonly class VersionDeprecateCommand implements Command
     }
 
     /**
+     * The dates of an entry, or null when the entry is not a deprecation date with no sunset or a later one, as
+     * the application reads them.
+     *
      * @return ?array{deprecation: string, sunset: ?string}
      */
     private static function dates(mixed $dates): ?array
     {
-        if (!is_array($dates) || !is_string($dates['deprecation'] ?? null)) {
+        $dates = is_array($dates) ? $dates : [];
+        $deprecation = Date::parse($dates['deprecation'] ?? null);
+        $sunset = Date::parse($dates['sunset'] ?? null);
+        $unreadSunset = isset($dates['sunset']) && ($sunset === null || $sunset < $deprecation);
+
+        if ($deprecation === null || $unreadSunset) {
             return null;
         }
 
-        $sunset = $dates['sunset'] ?? null;
-
-        return ['deprecation' => $dates['deprecation'], 'sunset' => is_string($sunset) ? $sunset : null];
+        return ['deprecation' => $deprecation->format('Y-m-d'), 'sunset' => $sunset?->format('Y-m-d')];
     }
 
     /**

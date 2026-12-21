@@ -38,7 +38,7 @@ final class ThrottleTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        $this->cache->clear();
+        Folders::remove($this->directory);
     }
 
     public function testRequestsBeyondTheLimitGet429(): void
@@ -98,29 +98,24 @@ final class ThrottleTest extends TestCase
 
     public function testACacheThatCannotStoreAnswers500(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'orbel-throttle-');
-        $client = $this->client(new Throttle(new Cache($file . '/cache')));
+        mkdir($this->directory);
+        Files::write($this->directory . '/file', '');
+        $client = $this->client(new Throttle(new Cache($this->directory . '/file/cache')));
 
         self::assertSame(500, $client->get('/ping')->status());
-
-        unlink($file);
     }
 
     public function testALockThatCannotBeTakenAnswers500(): void
     {
-        $directory = sys_get_temp_dir() . '/orbel-throttle-' . bin2hex(random_bytes(4));
-        mkdir($directory . '/cache', 0o700, true);
+        mkdir($this->directory . '/locked', 0o700, true);
 
         foreach (range(0, 255) as $byte) {
-            mkdir(sprintf('%s/cache/%02x.lock', $directory, $byte));
+            mkdir(sprintf('%s/locked/%02x.lock', $this->directory, $byte));
         }
 
-        try {
-            $throttle = new Throttle(new Cache($directory . '/cache'));
-            self::assertSame(500, $this->client($throttle)->get('/ping')->status());
-        } finally {
-            Folders::remove($directory);
-        }
+        $throttle = new Throttle(new Cache($this->directory . '/locked'));
+
+        self::assertSame(500, $this->client($throttle)->get('/ping')->status());
     }
 
     public function testNoLockFileIsLeftInTheSharedTemporaryFolder(): void
