@@ -48,6 +48,13 @@ these changes:
   writes it: one that only assigns it in a constructor no longer loads.
 - `new Validator()` takes the tables that `unique` and `exists` read: `new Validator(fn(string $name): Table
   => $storage->table($name))`.
+- A middleware that returns HTML or XML must send a `Content-Security-Policy` whose scripts are only its own
+  (`'none'`, `'self'`, a nonce or a hash), and every body `X-Content-Type-Options: nosniff`; Orbel adds both
+  unless the response sets them. Such a response is otherwise answered `500`, and logged.
+- `STORAGE_PATH`, `DB_DATABASE` (SQLite) and `DB_SSL_CA` take a path of this machine, without a URL or stream
+  (`data:`, `php://`...), a NUL byte or `..`; `DB_HOST` takes a host name or an IP address, not a socket folder.
+  The application stops at startup otherwise, as it does for a `;` or whitespace in `DB_DATABASE` (MySQL,
+  PostgreSQL), `DB_SSL_MODE` or `DB_SSL_CA` (PostgreSQL).
 - A cache read raises `Orbel\Cache\CacheException` when an entry cannot be read, and a file operation of the core
   raises `Orbel\Filesystem\FilesystemException`: catch those in place of a warning. `Cache::prune()` answers
   whether it deleted every entry it had to.

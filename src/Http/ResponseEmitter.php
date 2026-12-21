@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use LogicException;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -14,34 +15,55 @@ use Psr\Http\Message\ResponseInterface;
 final class ResponseEmitter
 {
     /**
-     * Sending the response is the point of the emitter, so its headers and body reach the SAPI as they are. The PSR-7
-     * messages refuse a header with a line break, and every body of Orbel is JSON served with `nosniff`.
+     * Sends the status line, each header and the body; nothing is sent when a line could start another header or a
+     * browser could run the body.
      *
-     * @psalm-suppress TaintedHeader
-     * @psalm-suppress TaintedHtml
-     * @psalm-suppress TaintedTextWithQuotes
+     * @throws LogicException when a header line holds a line break or a NUL byte
+     * @throws UnsafeBodyException when a browser could run the body
      */
     public function emit(ResponseInterface $response): void
     {
-        header_remove('X-Powered-By'); // the PHP version helps an attacker only
+        $body = new InertBody($response);
         $status = $response->getStatusCode();
         $statusLine = sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $response->getReasonPhrase());
-        header($statusLine, true, $status);
+        $statusLine = self::line($statusLine);
+        $headers = [];
 
         foreach ($response->getHeaders() as $name => $values) {
             foreach ($values as $value) {
-                header($name . ': ' . $value, false);
+                $headers[] = self::line($name . ': ' . $value);
             }
         }
 
-        $body = $response->getBody();
+        header_remove('X-Powered-By'); // the PHP version helps an attacker only
+        header($statusLine, true, $status);
 
-        if ($body->isSeekable()) {
-            $body->rewind();
+        foreach ($headers as $header) {
+            header($header, false);
         }
+
+        $body->rewind();
 
         while (!$body->eof()) {
             echo $body->read(8192);
         }
+    }
+
+    /**
+     * The header line, checked: a line break or a NUL byte would end it and start a header of its own.
+     *
+     * @psalm-taint-escape header
+     *
+     * @throws LogicException when it holds one
+     */
+    private static function line(string $line): string
+    {
+        if (strpbrk($line, "\r\n\0") !== false) {
+            $shown = addcslashes($line, "\0..\37");
+
+            throw new LogicException(sprintf('The header line "%s" holds a line break or a NUL byte.', $shown));
+        }
+
+        return $line;
     }
 }

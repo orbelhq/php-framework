@@ -8,6 +8,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Security
 
+- The response emitter sends nothing when a header line holds a line break or a NUL byte, or when a body could run
+  in a browser: a body needs `X-Content-Type-Options: nosniff`, and an HTML or XML body a `Content-Security-Policy`
+  whose scripts, of elements and of attributes, are only its own (`'none'`, `'self'`, a nonce or a hash). Orbel
+  answers both by default; the application answers `500` to such a response of a middleware, and logs it.
+- `STORAGE_PATH`, `DB_DATABASE` (SQLite) and `DB_SSL_CA` must be paths of this machine (no URL or stream such as
+  `data:`, no NUL byte, no `..`), and `DB_HOST` a host name or an IP address: the application stops at startup
+  otherwise. A driver reads only its own settings, and a value written in the DSN (`DB_DATABASE` of MySQL and
+  PostgreSQL, `DB_SSL_MODE` and `DB_SSL_CA` of PostgreSQL) cannot hold a `;` or whitespace, which would add a setting
+  such as another host.
 - `Validator` requires the tables that `unique` and `exists` read: without them both rules used to pass.
 - The type of an upload is read from its first 8 KB: a large file is no longer loaded in memory by the
   `image` rule and again by `Storage::upload()`. An upload whose stream cannot be read twice is of no known type

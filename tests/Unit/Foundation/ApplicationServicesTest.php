@@ -119,6 +119,17 @@ final class ApplicationServicesTest extends TestCase
         Application::create($this->project);
     }
 
+    public function testAStoragePathThatClimbsOutStopsTheApplication(): void
+    {
+        file_put_contents($this->project . '/.env', "STORAGE_PATH=../shared\n");
+
+        $this->expectExceptionObject(
+            new InvalidArgumentException('STORAGE_PATH must be a path of this machine, not "../shared".'),
+        );
+
+        Application::create($this->project);
+    }
+
     public function testASessionLifetimeOfOneSecondIsAccepted(): void
     {
         file_put_contents($this->project . '/.env', "SESSION_LIFETIME=1\n");
@@ -194,6 +205,31 @@ final class ApplicationServicesTest extends TestCase
         self::assertSame(500, new TestClient($app)->get('/v1/ping')->status());
         self::assertCount(1, $logger->lines);
         self::assertStringContainsString('The middleware broke.', $logger->lines[0]);
+    }
+
+    public function testAPageThatCouldRunScriptsOfAnotherSiteIsAnErrorReportedToTheLogger(): void
+    {
+        $app = $this->appWithPing();
+        $logger = new CollectingLogger();
+        $app->container->instance(LoggerInterface::class, $logger);
+        $app->middleware(new class implements MiddlewareInterface {
+            #[Override]
+            public function process(
+                \Psr\Http\Message\ServerRequestInterface $request,
+                \Psr\Http\Server\RequestHandlerInterface $handler,
+            ): \Psr\Http\Message\ResponseInterface {
+                return $handler->handle($request)
+                    ->withHeader('Content-Type', 'text/html')
+                    ->withHeader('Content-Security-Policy', 'script-src https://cdn.example.com');
+            }
+        });
+
+        $response = new TestClient($app)->get('/v1/ping');
+
+        self::assertSame(500, $response->status());
+        self::assertNotSame('', $response->header('X-Request-Id'));
+        self::assertSame("default-src 'none'; frame-ancestors 'none'", $response->header('Content-Security-Policy'));
+        self::assertStringContainsString('runs only its own scripts', $logger->lines[0] ?? '');
     }
 
     private function appWithPing(): Application

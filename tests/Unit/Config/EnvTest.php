@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Config;
 
+use InvalidArgumentException;
 use Orbel\Config\Env;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class EnvTest extends TestCase
@@ -51,5 +53,56 @@ final class EnvTest extends TestCase
         self::assertSame(8080, $env->int('PORT'));
         self::assertSame(0, $env->int('MISSING'));
         self::assertSame(5, $env->int('WORD', 5));
+    }
+
+    public function testAPathOfThisMachineIsRead(): void
+    {
+        $env = new Env(['STORAGE_PATH' => '/srv/api/storage', 'DB_DATABASE' => 'C:\\data\\api.sqlite']);
+
+        self::assertSame('/srv/api/storage', $env->path('STORAGE_PATH'));
+        self::assertSame('C:\\data\\api.sqlite', $env->path('DB_DATABASE'));
+        self::assertSame('../default', $env->path('MISSING', '../default'));
+        self::assertSame(':memory:', new Env(['DB_DATABASE' => ':memory:'])->path('DB_DATABASE'));
+    }
+
+    #[TestWith(['https://example.com/storage'])]
+    #[TestWith(['/srv/../etc'])]
+    #[TestWith(['C:\\data\\..\\secrets'])]
+    #[TestWith(["/srv/api\0.php"])]
+    #[TestWith(['data:text/plain,hi'])]
+    #[TestWith(['PHAR:///srv/api.phar'])]
+    #[TestWith(['//host/share/storage'])]
+    #[TestWith(['\\\\host\\share\\storage'])]
+    public function testAPathThatIsAUrlOrClimbsOutIsRefused(string $path): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('STORAGE_PATH must be a path of this machine, not "');
+        new Env(['STORAGE_PATH' => $path])->path('STORAGE_PATH');
+    }
+
+    #[TestWith(['db'])]
+    #[TestWith(['db.example.com'])]
+    #[TestWith(['10.0.0.5'])]
+    #[TestWith(['::1'])]
+    #[TestWith(['db_primary'])]
+    #[TestWith(['DB.Example.COM'])]
+    public function testAHostNameOrAnIpAddressIsRead(string $host): void
+    {
+        self::assertSame($host, new Env(['DB_HOST' => $host])->host('DB_HOST'));
+        self::assertSame('127.0.0.1', new Env([])->host('DB_HOST', '127.0.0.1'));
+    }
+
+    #[TestWith(['db.example.com/path'])]
+    #[TestWith(['user@db'])]
+    #[TestWith(['db.'])]
+    #[TestWith(['-db'])]
+    #[TestWith(["db\n"])]
+    #[TestWith([''])]
+    public function testAnythingElseIsNoHost(string $host): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            sprintf('DB_HOST must be a host name or an IP address, not "%s".', $host),
+        ));
+        new Env(['DB_HOST' => $host])->host('DB_HOST');
     }
 }
