@@ -8,15 +8,14 @@ use Closure;
 use DateInterval;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
-use Orbel\Filesystem\Folders;
-use Orbel\Filesystem\OpenFile;
 use Override;
 use Psr\SimpleCache\CacheInterface;
 
 /**
  * PSR-16 cache stored in files, one per key, under `storage/cache`. Shared by every worker. Expired entries are
  * deleted when read, and by `prune()` (`orbel cache:prune`). The folder is created `0700` and each file `0600`:
- * sessions live here.
+ * sessions live here. A write, a count and the delete of a dead entry take the lock of their key ({@see Locks}):
+ * up to 256 `NN.lock` files stay in the folder, also after `clear()`.
  * A file is named by the SHA-256 of its key and holds an {@see Entry} with the key, which a read checks.
  *
  * Values are stored with `serialize()`: PSR-16 caches any serializable value, objects included, so `unserialize()`
@@ -24,13 +23,15 @@ use Psr\SimpleCache\CacheInterface;
  */
 final readonly class Cache implements CacheInterface, Counter
 {
-    /** The hexadecimal digits of the SHA-256 of a key that name its lock: 256 lock files. */
-    private const int LOCK_NAME_LENGTH = 2;
+    private Locks $locks;
 
-    public function __construct(private string $directory) {}
+    public function __construct(private string $directory)
+    {
+        $this->locks = new Locks($directory);
+    }
 
     /**
-     * @throws CacheException when the entry exists and cannot be read or deleted
+     * @throws CacheException when the entry exists and cannot be read or deleted, or its lock cannot be taken
      */
     #[Override]
     public function get(string $key, mixed $default = null): mixed
@@ -62,24 +63,20 @@ final readonly class Cache implements CacheInterface, Counter
      * Adds one to the integer stored under the key (0 when there is none) and stores it for `$seconds`, under a
      * lock shared by every worker of the machine: concurrent calls never read the same count.
      *
-     * @throws CacheException when the count cannot be read
-     * @throws FilesystemException when the lock cannot be taken or the count cannot be stored
+     * @throws FilesystemException when the lock cannot be taken, or the count cannot be read or stored
      */
     #[Override]
     public function increment(string $key, int $seconds): int
     {
-        $lock = $this->lock($key);
+        $file = $this->file($key);
 
-        try {
-            $count = $this->get($key, 0);
+        return $this->locks->hold($file, function () use ($file, $key, $seconds): int {
+            $count = $this->decode($file, Files::read($file) ?? '')?->value;
             $count = (is_int($count) ? $count : 0) + 1;
-
-            $this->store(Entry::lasting($key, $count, $seconds));
+            $this->write($file, Entry::lasting($key, $count, $seconds));
 
             return $count;
-        } finally {
-            $lock->close();
-        }
+        });
     }
 
     /**
@@ -88,7 +85,7 @@ final readonly class Cache implements CacheInterface, Counter
      *
      * @param Closure(): mixed $compute
      *
-     * @throws CacheException when the entry exists and cannot be read or deleted
+     * @throws CacheException when the entry exists and cannot be read or deleted, or its lock cannot be taken
      */
     public function remember(string $key, int|DateInterval|null $ttl, Closure $compute): mixed
     {
@@ -140,7 +137,7 @@ final readonly class Cache implements CacheInterface, Counter
      *
      * @return array<string, mixed>
      *
-     * @throws CacheException when an entry exists and cannot be read or deleted
+     * @throws CacheException when an entry exists and cannot be read or deleted, or its lock cannot be taken
      */
     #[Override]
     public function getMultiple(iterable $keys, mixed $default = null): array
@@ -185,7 +182,7 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
-     * @throws CacheException when the entry exists and cannot be read or deleted
+     * @throws CacheException when the entry exists and cannot be read or deleted, or its lock cannot be taken
      */
     #[Override]
     public function has(string $key): bool
@@ -194,18 +191,28 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
+     * Writes the entry under the lock of its file: a reader that found the file dead never deletes it meanwhile.
+     *
      * @throws FilesystemException when it cannot be written
      */
     private function store(Entry $entry): void
     {
-        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        Files::replace($this->file($entry->key), $entry->encode(), Files::PRIVATE_FILE);
+        $file = $this->file($entry->key);
+        $this->locks->hold($file, fn() => $this->write($file, $entry));
+    }
+
+    /**
+     * @throws FilesystemException when it cannot be written
+     */
+    private function write(string $file, Entry $entry): void
+    {
+        Files::replace($file, $entry->encode(), Files::PRIVATE_FILE);
     }
 
     /**
      * The live entry of the key.
      *
-     * @throws CacheException when it exists and cannot be read or deleted
+     * @throws CacheException when it exists and cannot be read or deleted, or its lock cannot be taken
      */
     private function entry(string $key): ?Entry
     {
@@ -218,9 +225,9 @@ final readonly class Cache implements CacheInterface, Counter
 
     /**
      * The live entry of a cache file; a damaged or expired entry, or one of another key, is deleted and read as
-     * null.
+     * null. It is read again under the lock of the file before the delete: another worker may have just stored it.
      *
-     * @throws FilesystemException when the entry cannot be read or deleted
+     * @throws FilesystemException when the entry cannot be read or deleted, or its lock cannot be taken
      */
     private function live(string $file): ?Entry
     {
@@ -230,15 +237,33 @@ final readonly class Cache implements CacheInterface, Counter
             return null;
         }
 
-        $entry = Entry::decode($contents);
+        return $this->decode($file, $contents) ?? $this->locks->hold($file, fn(): ?Entry => $this->discard($file));
+    }
 
-        if ($entry !== null && !$entry->expired() && hash_equals($this->file($entry->key), $file)) {
-            return $entry;
+    /**
+     * The live entry of the file, read again; deleted when it is dead still.
+     *
+     * @throws FilesystemException when the entry cannot be read or deleted, or its lock cannot be taken
+     */
+    private function discard(string $file): ?Entry
+    {
+        $entry = $this->decode($file, Files::read($file) ?? '');
+
+        if ($entry === null) {
+            Files::remove($file);
         }
 
-        Files::remove($file);
+        return $entry;
+    }
 
-        return null;
+    /**
+     * The entry of the contents when it is live and of the key of the file; null otherwise. Deletes nothing.
+     */
+    private function decode(string $file, string $contents): ?Entry
+    {
+        $entry = Entry::decode($contents);
+
+        return $entry !== null && !$entry->expired() && hash_equals($this->file($entry->key), $file) ? $entry : null;
     }
 
     /**
@@ -270,20 +295,5 @@ final readonly class Cache implements CacheInterface, Counter
         }
 
         return sprintf('%s/%s.cache', $this->directory, hash('sha256', $key));
-    }
-
-    /**
-     * Takes one of the lock files, chosen by the key: two keys rarely wait for each other.
-     *
-     * @throws FilesystemException when it cannot be taken
-     */
-    private function lock(string $key): OpenFile
-    {
-        Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        $name = substr(hash('sha256', $key), 0, self::LOCK_NAME_LENGTH);
-        $lock = Files::open(sprintf('%s/%s.lock', $this->directory, $name), Files::PRIVATE_FILE);
-        $lock->lock(LOCK_EX);
-
-        return $lock;
     }
 }

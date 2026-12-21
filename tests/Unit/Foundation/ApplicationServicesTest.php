@@ -83,7 +83,7 @@ final class ApplicationServicesTest extends TestCase
         self::assertInstanceOf(Sessions::class, $sessions);
         $sessions->start(['user_id' => 7]);
 
-        $files = glob($this->project . '/other/*');
+        $files = glob($this->project . '/other/*.cache');
 
         self::assertIsArray($files);
         self::assertCount(1, $files);
@@ -244,7 +244,7 @@ final class ApplicationServicesTest extends TestCase
         $before = time();
         $sessions->start(['user' => 1]);
         $after = time();
-        $files = glob($this->project . '/storage/cache/*');
+        $files = glob($this->project . '/storage/cache/*.cache');
         self::assertIsArray($files);
         self::assertCount(1, $files);
         $entry = Entry::decode((string) file_get_contents($files[0]));
