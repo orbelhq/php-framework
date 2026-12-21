@@ -13,6 +13,14 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class ResponseEmitter
 {
+    /**
+     * Sending the response is the point of the emitter, so its headers and body reach the SAPI as they are. The PSR-7
+     * messages refuse a header with a line break, and every body of Orbel is JSON served with `nosniff`.
+     *
+     * @psalm-suppress TaintedHeader
+     * @psalm-suppress TaintedHtml
+     * @psalm-suppress TaintedTextWithQuotes
+     */
     public function emit(ResponseInterface $response): void
     {
         header_remove('X-Powered-By'); // the PHP version helps an attacker only
