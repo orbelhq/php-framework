@@ -7,7 +7,9 @@ namespace Orbel\Tests\Unit\Validation;
 use InvalidArgumentException;
 use Orbel\Data\JsonTable;
 use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\TableFile;
 use Orbel\Tests\Fixtures\UnreadTables;
+use Orbel\Tests\Fixtures\ValidationErrors;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -16,6 +18,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ValidatorTest extends TestCase
 {
+    private const array UNIQUE_EMAIL = ['email' => 'required|email|unique:users'];
+
     public function testItKeepsOnlyDeclaredFields(): void
     {
         $validator = new Validator(UnreadTables::get());
@@ -183,57 +187,51 @@ final class ValidatorTest extends TestCase
         );
     }
 
-    public function testUniqueRefusesAValueAnotherRowHas(): void
+    public function testUniqueAcceptsAFreeValueAndTheValueOfTheRowBeingUpdated(): void
     {
-        $file = sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json';
-        $table = new JsonTable($file);
-        $table->insert(['email' => 'ada@orbelhq.com']);
-        $validator = new Validator(static fn(string $name): Table => $table);
-        $rules = ['email' => 'required|email|unique:users'];
-
-        $bob = ['email' => 'bob@orbelhq.com'];
-        $ada = ['email' => 'ada@orbelhq.com'];
-
-        self::assertSame($bob, $validator->validate($bob, $rules)->all());
-        self::assertSame($ada, $validator->validate($ada, $rules, 1)->all(), 'The row being updated keeps its value.');
+        $file = new TableFile([['email' => 'ada@orbelhq.com']]);
+        $validator = new Validator($file->tables());
 
         try {
-            $validator->validate(['email' => 'ada@orbelhq.com'], $rules, 2);
-            self::fail('A taken email should be refused.');
-        } catch (ValidationException $error) {
-            self::assertSame(['email' => ['The email field is already taken.']], $error->errors);
+            $bob = $validator->validate(['email' => 'bob@orbelhq.com'], self::UNIQUE_EMAIL)->all();
+            $ada = $validator->validate(['email' => 'ada@orbelhq.com'], self::UNIQUE_EMAIL, 1)->all();
         } finally {
-            unlink($file);
+            $file->remove();
         }
+
+        self::assertSame(['email' => 'bob@orbelhq.com'], $bob);
+        self::assertSame(['email' => 'ada@orbelhq.com'], $ada, 'The row being updated keeps its value.');
     }
 
+    public function testUniqueRefusesAValueAnotherRowHas(): void
+    {
+        $file = new TableFile([['email' => 'ada@orbelhq.com']]);
+        $input = ['email' => 'ada@orbelhq.com'];
+
+        try {
+            $errors = ValidationErrors::of(new Validator($file->tables()), $input, self::UNIQUE_EMAIL, 2);
+        } finally {
+            $file->remove();
+        }
+
+        self::assertSame(['email' => ['The email field is already taken.']], $errors);
+    }
+
+    /**
+     * The tables throw when read: the storage is never asked.
+     */
     public function testUniqueNeverAsksTheStorageAboutAnArrayOrAValueThatFailedItsOtherRules(): void
     {
-        $asked = [];
-        $validator = new Validator(static function (string $name) use (&$asked): Table {
-            $asked[] = $name;
-
-            return new JsonTable(sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json');
-        });
-        $errors = static function (array $input, string $rules) use ($validator): array {
-            try {
-                $validator->validate($input, ['email' => $rules]);
-
-                return [];
-            } catch (ValidationException $error) {
-                return $error->errors;
-            }
-        };
+        $validator = new Validator(UnreadTables::get());
 
         self::assertSame(
             ['email' => ['The email field must be a string or a number.']],
-            $errors(['email' => ['ada@orbelhq.com']], 'required|unique:users'),
+            ValidationErrors::of($validator, ['email' => ['ada@orbelhq.com']], ['email' => 'required|unique:users']),
         );
         self::assertSame(
             ['email' => ['The email field must be a valid email address.']],
-            $errors(['email' => 'not an email'], 'required|email|unique:users'),
+            ValidationErrors::of($validator, ['email' => 'not an email'], ['email' => 'required|email|unique:users']),
         );
-        self::assertSame([], $asked);
     }
 
     public function testUnknownRulesFailFast(): void

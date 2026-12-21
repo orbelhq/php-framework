@@ -6,6 +6,8 @@ namespace Orbel\Tests\Unit\Validation;
 
 use Orbel\Data\JsonTable;
 use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\UnreadTables;
+use Orbel\Tests\Fixtures\ValidationErrors;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -32,6 +34,16 @@ final class ExistsTest extends TestCase
     protected function tearDown(): void
     {
         unlink($this->file);
+    }
+
+    public function testAnIdBelowOneIsRefusedWithoutReadingTheTable(): void
+    {
+        $validator = new Validator(UnreadTables::get());
+
+        self::assertSame(
+            ['venue_id' => ['The venue_id field must be the id of a row of venues.']],
+            ValidationErrors::of($validator, ['venue_id' => 0], ['venue_id' => 'integer|exists:venues']),
+        );
     }
 
     public function testTheIdOfAStoredRowPasses(): void

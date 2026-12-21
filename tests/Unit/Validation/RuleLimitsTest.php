@@ -6,9 +6,9 @@ namespace Orbel\Tests\Unit\Validation;
 
 use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\UploadedFile;
-use Orbel\Data\JsonTable;
-use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\TableFile;
 use Orbel\Tests\Fixtures\UnreadTables;
+use Orbel\Tests\Fixtures\ValidationErrors;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
@@ -29,6 +29,27 @@ final class RuleLimitsTest extends TestCase
         ];
 
         self::assertSame($input, new Validator(UnreadTables::get())->validate($input, $rules)->all());
+    }
+
+    public function testALimitThatIsMissingOrNoNumberIsZero(): void
+    {
+        self::assertSame([], $this->errors(['name' => ''], 'max'));
+        self::assertSame(
+            ['name' => ['The name field must be at most 0 characters.']],
+            $this->errors(['name' => 'a'], 'max'),
+        );
+        self::assertSame(
+            ['name' => ['The name field must be at most ten characters.']],
+            $this->errors(['name' => 'a'], 'max:ten'),
+        );
+    }
+
+    public function testARequiredFieldThatIsMissingIsRequiredEvenWhenNullable(): void
+    {
+        self::assertSame(
+            ['name' => ['The name field is required.']],
+            ValidationErrors::of(new Validator(UnreadTables::get()), [], ['name' => 'required|nullable']),
+        );
     }
 
     public function testAFileOfUnknownSizeWeighsNothing(): void
@@ -101,20 +122,16 @@ final class RuleLimitsTest extends TestCase
 
     public function testUniqueSeesAnotherRowBesideTheOneBeingUpdated(): void
     {
-        $file = sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json';
-        $table = new JsonTable($file);
-        $table->insert(['email' => 'ada@orbelhq.com']);
-        $table->insert(['email' => 'ada@orbelhq.com']);
-        $validator = new Validator(static fn(string $name): Table => $table);
+        $file = new TableFile([['email' => 'ada@orbelhq.com'], ['email' => 'ada@orbelhq.com']]);
+        $validator = new Validator($file->tables());
 
         try {
-            $validator->validate(['email' => 'ada@orbelhq.com'], ['email' => 'unique:users'], 1);
-            self::fail('Row 2 holds the email too.');
-        } catch (ValidationException $error) {
-            self::assertSame(['email' => ['The email field is already taken.']], $error->errors);
+            $errors = ValidationErrors::of($validator, ['email' => 'ada@orbelhq.com'], ['email' => 'unique:users'], 1);
         } finally {
-            unlink($file);
+            $file->remove();
         }
+
+        self::assertSame(['email' => ['The email field is already taken.']], $errors);
     }
 
     /**

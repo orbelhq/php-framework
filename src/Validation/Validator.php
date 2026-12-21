@@ -31,28 +31,51 @@ final readonly class Validator
      */
     public function validate(array $data, array $rules, ?int $id = null): Input
     {
+        return $this->inputOf(self::normalized($data, $rules), $rules, $id);
+    }
+
+    /**
+     * The declared fields that are present, in the order of their rules.
+     *
+     * @param array<mixed> $fields
+     * @param array<string, string> $rules
+     *
+     * @throws ValidationException when at least one field is invalid
+     */
+    private function inputOf(array $fields, array $rules, ?int $id): Input
+    {
         $errors = [];
-        $valid = [];
 
         foreach ($rules as $field => $fieldRules) {
-            if (array_key_exists($field, $data)) {
-                $data[$field] = Rule::normalize($data[$field], explode('|', $fieldRules));
-            }
-
-            $messages = $this->validateField($data, $field, Rule::parse($fieldRules), $id);
-
-            if ($messages !== []) {
-                $errors[$field] = $messages;
-            } elseif (array_key_exists($field, $data)) {
-                $valid[$field] = $data[$field];
-            }
+            $errors[$field] = $this->validateField($fields, $field, Rule::parse($fieldRules), $id);
         }
+
+        $errors = array_filter($errors, static fn(array $messages): bool => $messages !== []);
 
         if ($errors !== []) {
             throw new ValidationException($errors);
         }
 
-        return new Input($valid);
+        $names = array_keys(array_intersect_key($rules, $fields));
+
+        return new Input(array_combine($names, array_map(static fn(string $name): mixed => $fields[$name], $names)));
+    }
+
+    /**
+     * The fields with the value of each `lowercase` one in lowercase.
+     *
+     * @param array<mixed> $fields
+     * @param array<string, string> $rules
+     *
+     * @return array<mixed>
+     */
+    private static function normalized(array $fields, array $rules): array
+    {
+        foreach (array_intersect_key($rules, $fields) as $field => $fieldRules) {
+            $fields[$field] = Rule::normalize($fields[$field], explode('|', $fieldRules));
+        }
+
+        return $fields;
     }
 
     /**
@@ -64,44 +87,53 @@ final readonly class Validator
     private function validateField(array $fields, string $field, array $rules, ?int $id): array
     {
         $names = array_map(static fn(Rule $rule): string => $rule->name, $rules);
-        $value = $fields[$field] ?? null;
-        $empty = self::emptyMessages($fields, $field, $names);
 
-        if ($empty !== null) {
-            return $empty;
-        }
-
-        $messages = [];
-        $stored = [];
-
-        foreach ($rules as $rule) {
-            $reads = in_array($rule->name, self::STORAGE_RULES, true);
-            $message = $reads ? null : $rule->check($value);
-            $stored = $reads ? [...$stored, $rule] : $stored;
-            $messages = $message === null ? $messages : [...$messages, sprintf('The %s field %s.', $field, $message)];
-        }
-
-        // The storage is only asked about a value that passed every other rule of its field.
-        return $messages === [] ? $this->storageMessages($stored, $field, $value, $id) : $messages;
+        return self::emptyMessages($fields, $field, $names)
+            ?? $this->valueMessages($field, $fields[$field], $rules, $id);
     }
 
     /**
+     * The messages of a field that holds a value. The storage is only asked about a value that passed every other
+     * rule of its field: `unique` and `exists` pass {@see Rule::check()}, which does not read it.
+     *
      * @param list<Rule> $rules
+     *
+     * @return list<string>
+     */
+    private function valueMessages(string $field, mixed $value, array $rules, ?int $id): array
+    {
+        $reads = static fn(Rule $rule): bool => in_array($rule->name, self::STORAGE_RULES, true);
+        $messages = self::messagesOf($field, array_map(static fn(Rule $rule): ?string => $rule->check($value), $rules));
+
+        return $messages === [] ? $this->storageMessages(array_filter($rules, $reads), $field, $value, $id) : $messages;
+    }
+
+    /**
+     * @param array<Rule> $rules
      *
      * @return list<string>
      */
     private function storageMessages(array $rules, string $field, mixed $value, ?int $id): array
     {
-        $messages = [];
+        $check = fn(Rule $rule): ?string => $rule->name === 'unique'
+            ? $this->checkUnique($rule, $field, $value, $id)
+            : $this->checkExists($rule, $value);
 
-        foreach ($rules as $rule) {
-            $message = $rule->name === 'unique'
-                ? $this->checkUnique($rule, $field, $value, $id)
-                : $this->checkExists($rule, $value);
-            $messages = $message === null ? $messages : [...$messages, sprintf('The %s field %s.', $field, $message)];
-        }
+        return self::messagesOf($field, array_map($check, $rules));
+    }
 
-        return $messages;
+    /**
+     * @param array<?string> $failures the end of each message, or null for a rule that passed
+     *
+     * @return list<string>
+     */
+    private static function messagesOf(string $field, array $failures): array
+    {
+        $failed = array_filter($failures, static fn(?string $failure): bool => $failure !== null);
+
+        $message = static fn(string $end): string => sprintf('The %s field %s.', $field, $end);
+
+        return array_values(array_map($message, $failed));
     }
 
     /**
@@ -115,29 +147,71 @@ final readonly class Validator
      */
     private static function emptyMessages(array $fields, string $field, array $names): ?array
     {
-        $value = $fields[$field] ?? null;
-        $nullable = array_key_exists($field, $fields) && in_array('nullable', $names, true);
+        return self::isRequiredButBlank($fields, $field, $names)
+            ? [sprintf('The %s field is required.', $field)]
+            : self::nullMessages($fields, $field, $names);
+    }
 
-        if ((($value === null && !$nullable) || $value === '') && in_array('required', $names, true)) {
-            return [sprintf('The %s field is required.', $field)];
-        }
+    /**
+     * @param array<mixed> $fields
+     * @param list<string> $names
+     */
+    private static function isRequiredButBlank(array $fields, string $field, array $names): bool
+    {
+        return in_array('required', $names, true)
+            && self::isBlank($fields[$field] ?? null, self::acceptsNull($fields, $field, $names));
+    }
 
-        if ($value !== null) {
-            return null;
-        }
+    private static function isBlank(mixed $value, bool $acceptsNull): bool
+    {
+        return $value === '' || ($value === null && !$acceptsNull);
+    }
 
-        $refused = array_key_exists($field, $fields) && !$nullable;
+    /**
+     * Whether the field is sent, as `null`, and its rules allow it with `nullable`.
+     *
+     * @param array<mixed> $fields
+     * @param list<string> $names
+     */
+    private static function acceptsNull(array $fields, string $field, array $names): bool
+    {
+        return array_key_exists($field, $fields) && in_array('nullable', $names, true);
+    }
 
-        return $refused ? [sprintf('The %s field must not be null.', $field)] : [];
+    /**
+     * @param array<mixed> $fields
+     * @param list<string> $names
+     *
+     * @return list<string>|null
+     */
+    private static function nullMessages(array $fields, string $field, array $names): ?array
+    {
+        return ($fields[$field] ?? null) === null ? self::refusedNull($fields, $field, $names) : null;
+    }
+
+    /**
+     * A missing optional field passes; a `null` sent for a field without `nullable` does not.
+     *
+     * @param array<mixed> $fields
+     * @param list<string> $names
+     *
+     * @return list<string>
+     */
+    private static function refusedNull(array $fields, string $field, array $names): array
+    {
+        return array_key_exists($field, $fields) && !in_array('nullable', $names, true)
+            ? [sprintf('The %s field must not be null.', $field)]
+            : [];
     }
 
     private function checkUnique(Rule $rule, string $field, mixed $value, ?int $id): ?string
     {
-        if (!is_scalar($value)) {
-            return 'must be a string or a number';
-        }
+        return is_scalar($value) ? $this->uniqueMessage($rule, $field, $value, $id) : 'must be a string or a number';
+    }
 
-        $rows = ($this->tables)($rule->arguments[0] ?? '')->paginate(new Page(1, 2), [$field => $value])->items;
+    private function uniqueMessage(Rule $rule, string $field, int|float|string|bool $value, ?int $id): ?string
+    {
+        $rows = ($this->tables)(self::table($rule))->paginate(new Page(1, 2), [$field => $value])->items;
         $taken = array_any($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
 
         return $taken ? 'is already taken' : null;
@@ -149,10 +223,21 @@ final readonly class Validator
      */
     private function checkExists(Rule $rule, mixed $value): ?string
     {
-        $table = $rule->arguments[0] ?? '';
+        $table = self::table($rule);
 
-        $found = is_int($value) && $value > 0 && ($this->tables)($table)->find($value) !== null;
+        return $this->isRowId($table, $value) ? null : sprintf('must be the id of a row of %s', $table);
+    }
 
-        return $found ? null : sprintf('must be the id of a row of %s', $table);
+    private function isRowId(string $table, mixed $value): bool
+    {
+        return is_int($value) && $value > 0 && ($this->tables)($table)->find($value) !== null;
+    }
+
+    /**
+     * The table of `unique:users` or `exists:venues`.
+     */
+    private static function table(Rule $rule): string
+    {
+        return $rule->arguments[0] ?? '';
     }
 }
