@@ -79,7 +79,7 @@ final class ResourceTest extends TestCase
     {
         $created = $client->post('/v1/products', ['name' => 'Lamp', 'price' => 40]);
 
-        self::assertSame(201, $created->status());
+        self::assertSame([201, '/v1/products/1'], [$created->status(), $created->header('Location')]);
         self::assertSame(['data' => ['id' => 1, 'name' => 'Lamp', 'price' => 40]], $created->json());
         self::assertSame(['id' => 1, 'name' => 'Lamp', 'price' => 40], $client->get('/v1/products/1')->json()['data']);
 

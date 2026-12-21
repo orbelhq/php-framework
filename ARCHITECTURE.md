@@ -103,8 +103,8 @@ Each entry names the file to change and the test to add with it.
 
 `{id}` and `{..._id}` are integers by default. Types such as `{slug:slug}` are regular expressions in `PathPattern::TYPES`
 (`src/Routing/PathPattern.php`). Add the type there, then cover it in `tests/Unit/Routing/RouterTest.php`.
-A value reaches the controller as a string, except `int`: if a new type needs a conversion, add it to
-`PathPattern::match()`.
+A value reaches the controller as a string, percent-decoded once after matching, except `int`: if a new type needs a
+conversion, add it to `PathPattern::typed()`.
 
 ### A validation rule
 
