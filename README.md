@@ -34,14 +34,17 @@ Your API answers on http://localhost:8000.
 
 ## A Quick Example
 
-Each version of your API is a routes file. Here, `routes/v1.php` declares two endpoints:
+Each version of your API is a routes file that returns a function of the router. Here, `routes/v1.php` declares
+two endpoints:
 
 ```php
-$router->post('/users', [UserController::class, 'store'])
-    ->summary('Create a user')
-    ->rules(['email' => 'required|email', 'name' => 'required|string|max:80']);
+return static function (Router $router): void {
+    $router->post('/users', [UserController::class, 'store'])
+        ->summary('Create a user')
+        ->rules(['email' => 'required|email', 'name' => 'required|string|max:80']);
 
-$router->get('/users/{id}', [UserController::class, 'show']);
+    $router->get('/users/{id}', [UserController::class, 'show']);
+};
 ```
 
 The controller receives typed parameters and returns a resource, the public shape of the data:

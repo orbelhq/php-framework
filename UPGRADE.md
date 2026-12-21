@@ -15,7 +15,27 @@ reads another table: rename the file of `storage/data/` or the SQL table
 | `s`, `x`, `z`, `ch`, `sh` (`Status`, `Box`, `Batch`, `Address`) | `statuss`, `boxs` | `statuses`, `boxes` |
 | two words or more (`OrderItem`, `APIKey`) | `orderitems`, `apikeys` | `order_items`, `api_keys` |
 
-The routes that `orbel make:resource` writes change the same way (`/categories`, `/order-items`). Then check
+The routes that `orbel make:resource` writes change the same way (`/categories`, `/order-items`).
+
+Each routes, config and seed file now returns a function that receives what it works on, instead of using a
+variable with a `@var` docblock:
+
+```php
+// routes/v1.php
+return static function (Router $router): void {
+    $router->get('/users', [UserController::class, 'index']);
+};
+
+// config/app.php
+return static fn(Env $env): array => ['name' => $env->get('APP_NAME', 'Orbel API')];
+
+// database/seeds/users.php
+return static function (Seeder $seed): void {
+    $seed->table('users', 10, static fn(Fake $fake): array => ['name' => $fake->name()]);
+};
+```
+
+A file that returns something else stops the application, or the command, with the shape to write. Then check
 these changes:
 
 - The session cookie is now `__Host-orbel_session`, and the `orbel_session` cookie of 1.1 is no longer read: a

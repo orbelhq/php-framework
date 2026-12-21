@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Testing;
 
 use Orbel\Testing\TestCase;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\AssertionFailedError;
 
@@ -19,7 +20,7 @@ final class TestCaseTest extends TestCase
         mkdir(self::$project . '/routes', 0o777, true);
         file_put_contents(
             self::$project . '/routes/v1.php',
-            "<?php\n\n\$router->resource('notes', ['title' => 'required|string']);\n",
+            ProjectFile::routes("\$router->resource('notes', ['title' => 'required|string']);"),
         );
     }
 

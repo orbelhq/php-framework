@@ -7,6 +7,7 @@ namespace Orbel\Tests\Integration;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -22,11 +23,11 @@ final class ProductionTest extends TestCase
         mkdir($this->project . '/routes');
         file_put_contents(
             $this->project . '/config/app.php',
-            "<?php\n\nreturn ['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')];\n",
+            ProjectFile::config("['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')]"),
         );
         file_put_contents(
             $this->project . '/routes/v1.php',
-            "<?php\n\n\$router->get('/boom', static fn(): never => throw new RuntimeException('secret'));\n",
+            ProjectFile::routes("\$router->get('/boom', static fn(): never => throw new RuntimeException('secret'));"),
         );
     }
 

@@ -10,6 +10,7 @@ use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -121,7 +122,10 @@ final class MakeResourceOutputTest extends TestCase
     public function testEjectNeedsTheResourceOfThatExactPath(): void
     {
         mkdir($this->project . '/routes');
-        file_put_contents($this->project . '/routes/v1.php', "<?php \$router->resource('floorlamps', []);");
+        file_put_contents(
+            $this->project . '/routes/v1.php',
+            ProjectFile::routes("\$router->resource('floorlamps', []);"),
+        );
 
         $this->expectExceptionObject(new RuntimeException(
             "No \$router->resource('lamps', ...) with a store action in the routes.",
@@ -141,12 +145,12 @@ final class MakeResourceOutputTest extends TestCase
 
     public function testRulesUpTo120CharactersStayOnOneLine(): void
     {
-        [, $short] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 94)]);
-        [, $long] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 95)]);
+        [, $short] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 91)]);
+        [, $long] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 92)]);
 
-        self::assertStringContainsString("\n    ->rules(['f' => '" . str_repeat('x', 94) . "']);", $short);
+        self::assertStringContainsString("\n        ->rules(['f' => '" . str_repeat('x', 91) . "']);\n", $short . "\n");
         self::assertStringContainsString(
-            "\n    ->rules([\n        'f' => '" . str_repeat('x', 95) . "',\n    ]);",
+            "\n        ->rules([\n            'f' => '" . str_repeat('x', 92) . "',\n        ]);",
             $long,
         );
     }

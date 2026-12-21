@@ -44,7 +44,8 @@ final class MakeApiOutputTest extends TestCase
             $this->project . '/routes/v1.php',
             "<?php\n\ndeclare(strict_types=1);\n\n"
             . "use App\\Products\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "\$router->get('/ping', static fn(): array => []);\n\n\n",
+            . "return static function (Router \$router): void {\n"
+            . "    \$router->get('/ping', static fn(): array => []);\n\n\n};\n",
         );
 
         self::assertSame(
@@ -56,7 +57,7 @@ final class MakeApiOutputTest extends TestCase
         self::assertStringStartsWith(
             "<?php\n\ndeclare(strict_types=1);\n\n"
             . "use App\\OrderItems\\OrderItemController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "/** @var Router \$router */\n\n\$router->get(",
+            . "return static function (Router \$router): void {\n    \$router->get(",
             (string) file_get_contents($this->project . '/routes/v2.php'),
         );
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
@@ -72,8 +73,8 @@ final class MakeApiOutputTest extends TestCase
         $routes = (string) file_get_contents($this->project . '/routes/v1.php');
 
         self::assertStringContainsString(
-            "\$router->get('/order_items/{id}', [OrderItemController::class, 'show'])\n"
-            . "    ->summary('Show an order item');",
+            "    \$router->get('/order_items/{id}', [OrderItemController::class, 'show'])\n"
+            . "        ->summary('Show an order item');",
             $routes,
         );
         self::assertStringContainsString("->summary('List the order items')", $routes);

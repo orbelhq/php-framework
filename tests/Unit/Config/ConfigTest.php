@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Config;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Filesystem\Folders;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -50,7 +51,7 @@ final class ConfigTest extends TestCase
     {
         $directory = $this->directory;
         mkdir($directory);
-        file_put_contents($directory . '/app.php', "<?php return ['name' => \$env->get('APP_NAME')];");
+        file_put_contents($directory . '/app.php', ProjectFile::config("['name' => \$env->get('APP_NAME')]"));
 
         $config = Config::load($directory, new Env(['APP_NAME' => 'demo']));
 

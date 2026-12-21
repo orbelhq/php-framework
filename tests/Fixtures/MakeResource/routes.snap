@@ -1,24 +1,24 @@
 use App\SolarPanels\SolarPanelController;
 
-$router->get('/solar-panels', [SolarPanelController::class, 'index'])
-    ->summary('List the solar panels')
-    ->rules([
-        'title' => 'string',
-        'watts' => 'integer',
-        'ready' => 'boolean',
-        'sort' => 'in:id,title,watts,ready,-id,-title,-watts,-ready',
-    ]);
+    $router->get('/solar-panels', [SolarPanelController::class, 'index'])
+        ->summary('List the solar panels')
+        ->rules([
+            'title' => 'string',
+            'watts' => 'integer',
+            'ready' => 'boolean',
+            'sort' => 'in:id,title,watts,ready,-id,-title,-watts,-ready',
+        ]);
 
-$router->get('/solar-panels/{id}', [SolarPanelController::class, 'show'])
-    ->summary('Show a solar panel');
+    $router->get('/solar-panels/{id}', [SolarPanelController::class, 'show'])
+        ->summary('Show a solar panel');
 
-$router->post('/solar-panels', [SolarPanelController::class, 'store'])
-    ->summary('Create a solar panel')
-    ->rules(['title' => 'required|string', 'watts' => 'required|integer', 'ready' => 'required|boolean']);
+    $router->post('/solar-panels', [SolarPanelController::class, 'store'])
+        ->summary('Create a solar panel')
+        ->rules(['title' => 'required|string', 'watts' => 'required|integer', 'ready' => 'required|boolean']);
 
-$router->patch('/solar-panels/{id}', [SolarPanelController::class, 'update'])
-    ->summary('Change a solar panel')
-    ->rules(['title' => 'string', 'watts' => 'integer', 'ready' => 'boolean']);
+    $router->patch('/solar-panels/{id}', [SolarPanelController::class, 'update'])
+        ->summary('Change a solar panel')
+        ->rules(['title' => 'string', 'watts' => 'integer', 'ready' => 'boolean']);
 
-$router->delete('/solar-panels/{id}', [SolarPanelController::class, 'destroy'])
-    ->summary('Delete a solar panel');
+    $router->delete('/solar-panels/{id}', [SolarPanelController::class, 'destroy'])
+        ->summary('Delete a solar panel');

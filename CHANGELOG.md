@@ -97,6 +97,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- Each `routes/v{n}.php`, `config/*.php` and `database/seeds/*.php` file returns a function that receives the
+  `Router`, the `Env` or the `Seeder`, so its code is typed with no `@var` docblock; a file that returns anything
+  else stops the application with the shape to write. `orbel make:api` and `orbel version:deprecate` write
+  their files this way, and `orbel make:resource` prints its routes indented for the function.
 - A repository, and each SQL query that returns models, reads the model class and the conversion of each of its fields once for all its rows instead of once per row.
 - A model field typed `int` refuses a number with a fraction, such as `"7.5"`, instead of cutting it to `7`; integers, floats and booleans otherwise follow the conversion PHP gives the arguments of a constructor.
 - An MCP message reads the session once per guard to select its tools, whatever the number of tools it guards.

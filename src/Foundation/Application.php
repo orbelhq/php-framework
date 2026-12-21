@@ -15,6 +15,7 @@ use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\PhpFile;
 use Orbel\Http\InertBody;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
@@ -41,6 +42,8 @@ use Throwable;
 final class Application implements RequestHandlerInterface
 {
     public const string VERSION = '1.1.0';
+
+    private const string EXAMPLE = 'return static function (Router $router): void { $router->get(...); };';
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
     private array $middleware = [];
@@ -130,15 +133,14 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Loads each `routes/v{n}.php` file under the `/v{n}` prefix. The file receives `$router`.
+     * Loads each `routes/v{n}.php` file under the `/v{n}` prefix. The file returns a function that receives the
+     * `Router`, such as `return static function (Router $router): void { $router->get('/users', ...); };`.
      */
     public function loadRoutes(string $directory): void
     {
         foreach (Files::matching(rtrim($directory, '/') . '/v*.php') as $file) {
             $version = (int) substr(basename($file, '.php'), 1);
-            $this->router->version($version, static function (Router $router) use ($file): void {
-                require $file;
-            });
+            $this->router->version($version, PhpFile::closure($file, self::EXAMPLE));
         }
     }
 

@@ -21,6 +21,7 @@ use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Orbel\Tests\Fixtures\RecordingRunner;
 use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
@@ -38,7 +39,7 @@ final class ToolCommandsTest extends TestCase
         mkdir($this->project . '/routes');
         file_put_contents(
             $this->project . '/routes/v1.php',
-            "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');",
+            ProjectFile::routes("\$router->get('/ping', static fn (): array => [])->summary('Ping');"),
         );
     }
 
@@ -147,8 +148,10 @@ final class ToolCommandsTest extends TestCase
     {
         file_put_contents(
             $this->project . '/routes/v1.php',
-            "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');\n"
-            . "\$router->put('/users/{id}', [Orbel\\Tests\\Fixtures\\UserController::class, 'show']);",
+            ProjectFile::routes(
+                "\$router->get('/ping', static fn (): array => [])->summary('Ping');",
+                "\$router->put('/users/{id}', [Orbel\\Tests\\Fixtures\\UserController::class, 'show']);",
+            ),
         );
 
         self::assertSame(

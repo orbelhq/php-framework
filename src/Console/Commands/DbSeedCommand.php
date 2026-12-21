@@ -10,6 +10,7 @@ use Orbel\Console\Output;
 use Orbel\Data\Seeder;
 use Orbel\Data\Storage;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\PhpFile;
 use Orbel\Foundation\AppLoader;
 use Override;
 
@@ -20,6 +21,8 @@ use Override;
  */
 final readonly class DbSeedCommand implements Command
 {
+    private const string EXAMPLE = 'return static function (Seeder $seed): void { $seed->table(...); };';
+
     public function __construct(private string $basePath) {}
 
     #[Override]
@@ -41,9 +44,7 @@ final readonly class DbSeedCommand implements Command
         $seed = new Seeder($storage);
 
         foreach (Files::matching($this->basePath . '/database/seeds/*.php') as $file) {
-            (static function (Seeder $seed, string $file): void {
-                require $file;
-            })($seed, $file);
+            PhpFile::closure($file, self::EXAMPLE)($seed);
         }
 
         $counts = $seed->counts;

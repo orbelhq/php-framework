@@ -15,6 +15,7 @@ use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\SchemaRules;
 use Override;
+use RuntimeException;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
@@ -25,6 +26,9 @@ use Override;
  */
 final readonly class MakeApiCommand implements Command
 {
+    private const string ROUTES = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Routing\\Router;\n\n"
+        . "return static function (Router \$router): void {\n};\n";
+
     private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)\z#';
 
     /**
@@ -70,8 +74,10 @@ final readonly class MakeApiCommand implements Command
                 continue;
             }
 
+            $routesFile = sprintf('%s/routes/v%d.php', $this->basePath, $version);
+            $routes = self::withRoutes($routesFile, $version, ...MakeResourceCommand::routes($name, $rules, $uri));
             $resources->write($name, $rules);
-            $this->addRoutes($version, ...MakeResourceCommand::routes($name, $rules, $uri));
+            Files::write($routesFile, $routes);
             $result['created'][] = $name;
         }
 
@@ -197,14 +203,24 @@ final readonly class MakeApiCommand implements Command
         return $value;
     }
 
-    private function addRoutes(int $version, string $use, string $routes): void
+    /**
+     * The routes file with the routes at the end of its function, from the template when the version has none.
+     *
+     * @throws RuntimeException when the routes file does not end with the `};` of its function
+     */
+    private static function withRoutes(string $file, int $version, string $use, string $routes): string
     {
-        $file = sprintf('%s/routes/v%d.php', $this->basePath, $version);
-        $code = Files::read($file) ?? "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use Orbel\\Routing\\Router;\n\n/** @var Router \$router */\n";
-        $code = self::addUse($code, $use);
+        $code = rtrim(self::addUse(Files::read($file) ?? self::ROUTES, $use));
 
-        Files::write($file, rtrim($code) . "\n\n" . $routes . "\n");
+        if (!str_ends_with($code, "\n};")) {
+            $message = sprintf('routes/v%d.php must end with the "};" of the function it returns.', $version);
+
+            throw new RuntimeException($message);
+        }
+
+        $body = rtrim(substr($code, 0, -3));
+
+        return $body . (str_ends_with($body, '{') ? "\n" : "\n\n") . $routes . "\n};\n";
     }
 
     /**

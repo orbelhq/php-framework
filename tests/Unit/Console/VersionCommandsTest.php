@@ -7,6 +7,8 @@ namespace Orbel\Tests\Unit\Console;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
+use Orbel\Config\Config;
+use Orbel\Config\Env;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Commands\VersionDeprecateCommand;
@@ -15,6 +17,7 @@ use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +36,7 @@ final class VersionCommandsTest extends TestCase
         mkdir($this->project . '/routes', recursive: true);
         file_put_contents(
             $this->project . '/routes/v1.php',
-            "<?php \$router->get('/ping', static fn (): array => ['pong' => true]);",
+            ProjectFile::routes("\$router->get('/ping', static fn (): array => ['pong' => true]);"),
         );
     }
 
@@ -87,21 +90,39 @@ final class VersionCommandsTest extends TestCase
         mkdir($this->project . '/config');
         file_put_contents(
             $this->project . '/config/versions.php',
-            "<?php return ['deprecated' => [3 => 'soon', 4 => ['sunset' => '2027-07-01'], "
+            ProjectFile::config("['deprecated' => [3 => 'soon', 4 => ['sunset' => '2027-07-01'], "
             . "5 => ['deprecation' => '2026-02-30'], 6 => ['deprecation' => '2026-12-19', 'sunset' => 'later'], "
             . "7 => ['deprecation' => '2026-12-19', 'sunset' => '2026-12-18'], "
-            . "8 => ['deprecation' => '2026-12-19', 'sunset' => '2026-12-19']]];",
+            . "8 => ['deprecation' => '2026-12-19', 'sunset' => '2026-12-19']]]"),
         );
 
         $before = gmdate('Y-m-d');
         $this->execute(new VersionDeprecateCommand($this->project), ['1']);
-        $config = require $this->project . '/config/versions.php';
+        $config = Config::load($this->project . '/config', new Env([]))->get('versions');
 
         self::assertIsArray($config);
         self::assertContains($config, [
             ['deprecated' => [1 => ['deprecation' => $before, 'sunset' => null], 8 => self::SAME_DAY]],
             ['deprecated' => [1 => ['deprecation' => gmdate('Y-m-d'), 'sunset' => null], 8 => self::SAME_DAY]],
         ]);
+    }
+
+    public function testDeprecateReadsTheConfigWithTheEnvOfTheProject(): void
+    {
+        mkdir($this->project . '/config');
+        file_put_contents($this->project . '/.env', "V8_SUNSET=2026-12-19\n");
+        file_put_contents(
+            $this->project . '/config/versions.php',
+            ProjectFile::config(
+                "['deprecated' => [8 => ['deprecation' => '2026-12-19', 'sunset' => \$env->get('V8_SUNSET')]]]",
+            ),
+        );
+
+        $this->execute(new VersionDeprecateCommand($this->project), ['1']);
+
+        $versions = Config::load($this->project . '/config', new Env([]))->get('versions.deprecated');
+        self::assertIsArray($versions);
+        self::assertSame(self::SAME_DAY, $versions[8] ?? null);
     }
 
     public function testDeprecateRefusesAnUnknownVersionOrDate(): void

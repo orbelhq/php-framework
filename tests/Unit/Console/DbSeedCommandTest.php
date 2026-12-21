@@ -10,6 +10,7 @@ use Orbel\Console\Output;
 use Orbel\Data\Fake;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +23,7 @@ final class DbSeedCommandTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-seed-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', 0o777, true);
-        file_put_contents($this->project . '/routes/v1.php', '<?php');
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes());
     }
 
     #[Override]
@@ -41,19 +42,23 @@ final class DbSeedCommandTest extends TestCase
         mkdir($this->project . '/database/seeds', 0o777, true);
         file_put_contents($this->project . '/database/seeds/2_tags.php', <<<'PHP'
             <?php
-            $seed->table(
-                'tags',
-                2,
-                static fn(Orbel\Data\Fake $fake, int $number): array => ['name' => 'tag ' . $number],
-            );
+            return static function (Orbel\Data\Seeder $seed): void {
+                $seed->table(
+                    'tags',
+                    2,
+                    static fn(Orbel\Data\Fake $fake, int $number): array => ['name' => 'tag ' . $number],
+                );
+            };
             PHP);
         file_put_contents($this->project . '/database/seeds/1_users.php', <<<'PHP'
             <?php
-            $seed->table(
-                'users',
-                3,
-                static fn(Orbel\Data\Fake $fake): array => ['name' => $fake->name(), 'email' => $fake->email()],
-            );
+            return static function (Orbel\Data\Seeder $seed): void {
+                $seed->table(
+                    'users',
+                    3,
+                    static fn(Orbel\Data\Fake $fake): array => ['name' => $fake->name(), 'email' => $fake->email()],
+                );
+            };
             PHP);
 
         self::assertSame(['seeded' => ['users' => 3, 'tags' => 2]], Json::decode($this->execute(['--json'])));

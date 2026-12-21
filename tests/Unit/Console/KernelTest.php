@@ -13,6 +13,7 @@ use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\HelloCommand;
+use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class KernelTest extends TestCase
         mkdir($project . '/routes', recursive: true);
         file_put_contents(
             $project . '/routes/v1.php',
-            "<?php \$router->get('/ping', static fn (): array => [])->summary('Ping');",
+            ProjectFile::routes("\$router->get('/ping', static fn (): array => [])->summary('Ping');"),
         );
 
         [$exitCode, $printed] = $this->runKernel(
