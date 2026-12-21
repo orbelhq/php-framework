@@ -15,16 +15,15 @@ use Orbel\Console\Commands\OpenApiCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
-use Orbel\Console\ProcessRunner;
+use Orbel\Console\ShellRunner;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
-use Orbel\Tests\Fixtures\Sapi;
+use Orbel\Tests\Fixtures\RecordingRunner;
 use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class ToolCommandsTest extends TestCase
@@ -54,7 +53,7 @@ final class ToolCommandsTest extends TestCase
         $this->tool('php-cs-fixer', 'echo styled');
         $this->tool('phpstan', 'echo analysed');
         $this->tool('phpunit', 'echo "1 test failed"; exit 1');
-        $check = new CheckCommand(new ProcessRunner($this->project));
+        $check = new CheckCommand(new ShellRunner($this->project));
 
         [$exitCode, $printed] = $this->execute($check, ['--json']);
         $steps = Json::decode($printed)['steps'] ?? null;
@@ -158,21 +157,18 @@ final class ToolCommandsTest extends TestCase
         $this->execute(new OpenApiCommand(new AppLoader($this->project)), ['--output=' . $file]);
     }
 
-    #[RunInSeparateProcess]
     public function testServeStartsThePhpServerOnTheGivenAddress(): void
     {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/passthru.php';
-
-        $serve = new ServeCommand(new ProcessRunner($this->project));
-        $server = implode(' ', array_map(escapeshellarg(...), [
-            PHP_BINARY, '-S', '0.0.0.0:8080', '-t', 'public', 'public/index.php',
-        ]));
+        $runner = new RecordingRunner();
 
         self::assertSame(
             [0, "Orbel API on http://0.0.0.0:8080 (Ctrl+C to stop)\n"],
-            $this->execute($serve, ['--host=0.0.0.0', '--port=8080']),
+            $this->execute(new ServeCommand($runner), ['--host=0.0.0.0', '--port=8080']),
         );
-        self::assertSame(['cd ' . escapeshellarg($this->project) . ' && ' . $server], Sapi::$commands);
+        self::assertSame(
+            [[PHP_BINARY, '-S', '0.0.0.0:8080', '-t', 'public', 'public/index.php']],
+            $runner->streamed,
+        );
     }
 
     private function tool(string $name, string $script): void

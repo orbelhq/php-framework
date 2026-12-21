@@ -53,9 +53,9 @@ php bin/orbel check   # style, static analysis and tests: must pass
 - Functions under 30 lines, files under 300 lines, 4 parameters at most, a cyclomatic complexity of 10 at most,
   3 levels of nesting at most: PHPStan checks them in `src/`.
 - Line coverage stays at 100 %, without excluding code, and `src/` has no duplicated block: the `Coverage` and
-  `Duplication` jobs of the CI check them. What only the server or the system does (`header()`, the FrankenPHP
-  worker, a zlib failure, a random draw) is replaced, in a test that runs in its own process, by a function of the
-  same name in the namespace of the code: see `tests/Fixtures/Overrides`.
+  `Duplication` jobs of the CI check them. What only the server does is behind an interface that a test replaces:
+  `Orbel\Http\Sapi` sends the headers, `Orbel\Console\ProcessRunner` runs the commands. The FrankenPHP worker is
+  the function of `tests/Fixtures/frankenphp-worker.php`, loaded by a test that runs in its own process.
 - The `Mutation` job runs [Infection](https://infection.github.io) on the lines of `src/` that the pull request
   changes: the tests must kill 85 % of the mutants at least. Locally, with the phar of Infection:
   `php infection.phar --git-diff-lines --git-diff-base=origin/1.x --min-msi=85`. The `Mutation` workflow mutates

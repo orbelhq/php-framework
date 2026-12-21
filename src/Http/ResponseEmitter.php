@@ -12,8 +12,10 @@ use Psr\Http\Message\ResponseInterface;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final class ResponseEmitter
+final readonly class ResponseEmitter
 {
+    public function __construct(private Sapi $sapi = new PhpSapi()) {}
+
     /**
      * Sends the status line, each header and the body; nothing is sent when a line could start another header or a
      * browser could run the body.
@@ -35,11 +37,11 @@ final class ResponseEmitter
             }
         }
 
-        header_remove('X-Powered-By'); // the PHP version helps an attacker only
-        header($statusLine, true, $status);
+        $this->sapi->removeHeader('X-Powered-By'); // the PHP version helps an attacker only
+        $this->sapi->header($statusLine, true, $status);
 
         foreach ($headers as $header) {
-            header($header, false);
+            $this->sapi->header($header, false);
         }
 
         $body->rewind();

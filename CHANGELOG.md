@@ -116,6 +116,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   its `errors`, instead of getter methods: `$error->status`, `$error->errors`.
 - `Json::decode()` decodes any JSON object or array and throws `JsonException` otherwise; `Json::decodeBody()` reads
   a request body, which must be a JSON object (`400` otherwise). `orbel make:api` names a document that is not JSON.
+- Orbel requires the zlib extension, which compresses the responses: a PHP without it used to send them
+  uncompressed. The headers go through `Orbel\Http\Sapi` and the commands through `Orbel\Console\ProcessRunner`,
+  two interfaces that a test replaces. MySQL with `DB_SSL_CA` on a PHP without pdo_mysql fails on the missing
+  `Pdo\Mysql` class instead of the missing driver.
 - Orbel requires PHP 8.4 or later: PHP 8.2 gets no security fix after 2026-12-31, and 8.4 keeps them until the end
   of 2028, like the 1.x line. The code uses typed class constants, `#[\Override]` and `new` without parentheses, and
   follows PER Coding Style 3.0. `Dsn` reads the TLS options of MySQL from `Pdo\Mysql`.
