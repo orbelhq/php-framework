@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Validation;
 
-use Orbel\Data\JsonTable;
-use Orbel\Data\Table;
+use Orbel\Tests\Fixtures\TableFile;
 use Orbel\Tests\Fixtures\UnreadTables;
+use Orbel\Tests\Fixtures\ValidationErrors;
 use Orbel\Validation\Rule;
-use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
 use PHPUnit\Framework\TestCase;
 
@@ -24,19 +23,18 @@ final class LowercaseTest extends TestCase
 
     public function testUniqueSeesOneAddressWhateverItsCase(): void
     {
-        $file = sys_get_temp_dir() . '/orbel-lowercase-' . bin2hex(random_bytes(4)) . '.json';
-        $table = new JsonTable($file);
-        $table->insert(['email' => 'ada@orbelhq.com']);
-        $validator = new Validator(static fn(string $name): Table => $table);
+        $file = new TableFile([['email' => 'ada@orbelhq.com']]);
+        $input = ['email' => 'ADA@orbelhq.com'];
 
         try {
-            $validator->validate(['email' => 'ADA@orbelhq.com'], ['email' => 'email|lowercase|unique:users']);
-            self::fail('The same address in capitals should be taken.');
-        } catch (ValidationException $error) {
-            self::assertSame(['email' => ['The email field is already taken.']], $error->errors);
+            $errors = ValidationErrors::of(new Validator($file->tables()), $input, [
+                'email' => 'email|lowercase|unique:users',
+            ]);
         } finally {
-            unlink($file);
+            $file->remove();
         }
+
+        self::assertSame(['email' => ['The email field is already taken.']], $errors);
     }
 
     public function testAFilterIsLoweredTooAndOtherValuesStayAsTheyAre(): void

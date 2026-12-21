@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Validation;
 
 use InvalidArgumentException;
-use Orbel\Http\Date;
 use Orbel\Http\MimeType;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -23,11 +22,9 @@ final readonly class Rule
 
     private const array IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-    /** A `max` or `min` of a file counts kilobytes. */
-    private const int BYTES_PER_KILOBYTE = 1024;
-
     /** The end of the message of a rule that fails, when it is not "must be a <name>". */
     private const array MESSAGES = [
+        'array' => 'must be an array',
         'integer' => 'must be an integer',
         'numeric' => 'must be a number',
         'email' => 'must be a valid email address',
@@ -38,12 +35,6 @@ final readonly class Rule
         'file' => 'must be an uploaded file',
         'image' => 'must be a JPEG, PNG, GIF or WebP image',
     ];
-
-    private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
-
-    /** A date and time of RFC 3339 with its offset: `2026-12-31T20:00:00Z`, `2026-12-31T20:00:00.5+01:00`. */
-    private const string DATETIME = '/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3])(:[0-5]\d){2}(\.\d+)?'
-        . '(Z|[+-]([01]\d|2[0-3]):[0-5]\d)\z/i';
 
     /**
      * @param list<string> $arguments
@@ -128,10 +119,10 @@ final readonly class Rule
      */
     public static function query(array $query, array $rules): array
     {
-        foreach ($rules as $field => $rule) {
-            if (isset($query[$field]) && is_string($query[$field])) {
-                $query[$field] = self::cast($query[$field], explode('|', $rule));
-            }
+        $texts = array_filter($query, is_string(...));
+
+        foreach (array_intersect_key($rules, $texts) as $field => $rule) {
+            $query[$field] = self::cast($texts[$field], explode('|', $rule));
         }
 
         return $query;
@@ -152,12 +143,36 @@ final readonly class Rule
      */
     private static function cast(string $value, array $names): int|float|bool|string
     {
-        return match (true) {
-            in_array('integer', $names, true) && preg_match('/^-?[0-9]+\z/', $value) === 1 => (int) $value,
-            in_array('numeric', $names, true) && is_numeric($value) => 0 + $value,
-            in_array('boolean', $names, true) && in_array($value, ['true', 'false'], true) => $value === 'true',
-            default => self::normalize($value, $names),
-        };
+        $typed = [self::integer($value, $names), self::number($value, $names), self::boolean($value, $names)];
+
+        return array_find($typed, static fn(int|float|bool|null $cast): bool => $cast !== null)
+            ?? self::normalize($value, $names);
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private static function integer(string $value, array $names): ?int
+    {
+        return in_array('integer', $names, true) && preg_match('/^-?[0-9]+\z/', $value) === 1 ? (int) $value : null;
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private static function number(string $value, array $names): int|float|null
+    {
+        return in_array('numeric', $names, true) && is_numeric($value) ? 0 + $value : null;
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private static function boolean(string $value, array $names): ?bool
+    {
+        $written = in_array($value, ['true', 'false'], true);
+
+        return in_array('boolean', $names, true) && $written ? $value === 'true' : null;
     }
 
     /**
@@ -178,31 +193,29 @@ final readonly class Rule
 
     public function check(mixed $value): ?string
     {
-        if ($this->name === 'min' || $this->name === 'max') {
-            return $this->checkSize($value);
-        }
+        return in_array($this->name, ['min', 'max'], true) ? $this->checkSize($value) : $this->checkKind($value);
+    }
 
+    private function checkKind(mixed $value): ?string
+    {
         return $this->passes($value) ? null : $this->message();
     }
 
+    /**
+     * Whether the value is of the kind the rule asks for. A rule that checks no kind, such as `required`, passes.
+     */
     private function passes(mixed $value): bool
     {
-        return match ($this->name) {
-            'string' => is_string($value),
-            'integer' => is_int($value),
-            'numeric' => self::isNumber($value),
-            'boolean' => is_bool($value),
-            'array' => is_array($value),
-            'email', 'url', 'date', 'datetime', 'uuid' => $this->hasFormat($value),
-            'file', 'image' => $this->isUpload($value),
-            'in' => $this->isListed($value),
-            default => true,
-        };
-    }
+        $format = $this->hasFormat(...);
+        $upload = $this->isUpload(...);
+        $checks = [
+            'string' => is_string(...), 'integer' => is_int(...), 'numeric' => Formats::isNumber(...),
+            'boolean' => is_bool(...), 'array' => is_array(...), 'in' => $this->isListed(...),
+            'email' => $format, 'url' => $format, 'date' => $format, 'datetime' => $format, 'uuid' => $format,
+            'file' => $upload, 'image' => $upload,
+        ];
 
-    private static function isNumber(mixed $value): bool
-    {
-        return is_int($value) || (is_float($value) && is_finite($value));
+        return ($checks[$this->name] ?? static fn(mixed $value): bool => true)($value);
     }
 
     /** Whether the value is an uploaded file and, for `image`, an image. */
@@ -222,27 +235,14 @@ final readonly class Rule
 
     private function message(): string
     {
-        return match ($this->name) {
-            'in' => 'must be one of: ' . implode(', ', $this->arguments),
-            'array' => 'must be an array',
-            default => self::MESSAGES[$this->name] ?? 'must be a ' . $this->name,
-        };
+        return $this->name === 'in'
+            ? 'must be one of: ' . implode(', ', $this->arguments)
+            : self::MESSAGES[$this->name] ?? 'must be a ' . $this->name;
     }
 
     private function hasFormat(mixed $value): bool
     {
-        return is_string($value) && $this->isFormatted($value);
-    }
-
-    private function isFormatted(string $value): bool
-    {
-        return match ($this->name) {
-            'email' => filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
-            'url' => preg_match('#^https?://#i', $value) === 1 && filter_var($value, FILTER_VALIDATE_URL) !== false,
-            'date' => Date::parse($value) !== null,
-            'datetime' => preg_match(self::DATETIME, $value, $match) === 1 && Date::parse($match[1]) !== null,
-            default => preg_match(self::UUID, $value) === 1,
-        };
+        return is_string($value) && Formats::matches($this->name, $value);
     }
 
     /**
@@ -253,47 +253,28 @@ final readonly class Rule
         return $value instanceof UploadedFileInterface && $value->getError() === UPLOAD_ERR_OK;
     }
 
+    /**
+     * `min` and `max` compare the length of a text, the value of a number, the count of an array or the kilobytes of a
+     * file; any other value passes.
+     */
     private function checkSize(mixed $value): ?string
     {
+        $size = Size::of($value);
+
+        return $size === null || $this->fits($size) ? null : $this->sizeMessage($value);
+    }
+
+    private function fits(int|float $size): bool
+    {
         $limit = (float) ($this->arguments[0] ?? 0);
-        $size = self::size($value);
 
-        if ($size === null) {
-            return null;
-        }
+        return $this->name === 'min' ? $size >= $limit : $size <= $limit;
+    }
 
-        $passes = $this->name === 'min' ? $size >= $limit : $size <= $limit;
-
-        if ($passes) {
-            return null;
-        }
-
+    private function sizeMessage(mixed $value): string
+    {
         $bound = $this->name === 'min' ? 'at least' : 'at most';
 
-        return rtrim(sprintf('must be %s %s %s', $bound, $this->arguments[0] ?? '0', self::unit($value)));
-    }
-
-    /**
-     * The size compared by `min` and `max`: string length, number value or array count.
-     */
-    private static function size(mixed $value): int|float|null
-    {
-        return match (true) {
-            is_string($value) => mb_strlen($value),
-            is_int($value), is_float($value) => $value,
-            is_array($value) => count($value),
-            $value instanceof UploadedFileInterface => (int) ceil(($value->getSize() ?? 0) / self::BYTES_PER_KILOBYTE),
-            default => null,
-        };
-    }
-
-    private static function unit(mixed $value): string
-    {
-        return match (true) {
-            is_string($value) => 'characters',
-            is_array($value) => 'items',
-            $value instanceof UploadedFileInterface => 'KB',
-            default => '',
-        };
+        return rtrim(sprintf('must be %s %s %s', $bound, $this->arguments[0] ?? '0', Size::unit($value)));
     }
 }
