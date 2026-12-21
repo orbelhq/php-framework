@@ -9,6 +9,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Data\Seeder;
 use Orbel\Data\Storage;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\AppLoader;
 use Override;
 
@@ -38,9 +39,8 @@ final readonly class DbSeedCommand implements Command
     {
         $storage = new AppLoader($this->basePath)->load()->container->make(Storage::class);
         $seed = new Seeder($storage);
-        $files = glob($this->basePath . '/database/seeds/*.php');
 
-        foreach ($files === false ? [] : $files as $file) {
+        foreach (Files::matching($this->basePath . '/database/seeds/*.php') as $file) {
             (static function (Seeder $seed, string $file): void {
                 require $file;
             })($seed, $file);

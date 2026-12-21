@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
 use Override;
@@ -32,7 +33,7 @@ final class ProductionTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testDebugShowsTheErrorOutsideProduction(): void

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
+use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\Page;
+use Orbel\Tests\Fixtures\ReadOnlyDisk;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class JsonTableTest extends TestCase
 {
@@ -79,6 +80,18 @@ final class JsonTableTest extends TestCase
     }
 
     #[Test]
+    public function aTableWrittenReadableByOthersIsTightenedOnItsNextWrite(): void
+    {
+        mkdir(dirname($this->file), 0o700, true);
+        file_put_contents($this->file, '{}');
+        chmod($this->file, 0o644);
+
+        new JsonTable($this->file)->insert(['name' => 'Ada']);
+
+        self::assertSame(0o600, fileperms($this->file) & 0o777);
+    }
+
+    #[Test]
     public function concurrentWritersNeverLoseARow(): void
     {
         $code = <<<'PHP'
@@ -118,7 +131,9 @@ final class JsonTableTest extends TestCase
 
         try {
             $this->expectExceptionObject(
-                new RuntimeException(sprintf('The folder "%s" cannot be created.', dirname($this->file) . '/data')),
+                new FilesystemException(
+                    sprintf('Cannot create the folder "%s": mkdir(): File exists', dirname($this->file) . '/data'),
+                ),
             );
             $table->insert(['name' => 'Ada']);
         } finally {
@@ -133,8 +148,8 @@ final class JsonTableTest extends TestCase
         mkdir($this->file, recursive: true);
 
         try {
-            $message = sprintf('The table "%s" cannot be opened.', $this->file);
-            $this->expectExceptionObject(new RuntimeException($message));
+            $this->expectException(FilesystemException::class);
+            $this->expectExceptionMessage(sprintf('Cannot open "%s": ', $this->file));
             new JsonTable($this->file)->insert(['name' => 'Ada']);
         } finally {
             rmdir($this->file);
@@ -148,7 +163,8 @@ final class JsonTableTest extends TestCase
         stream_wrapper_register(ReadOnlyDisk::SCHEME, ReadOnlyDisk::class);
 
         try {
-            $this->expectExceptionObject(new RuntimeException('The table cannot be written.'));
+            $this->expectException(FilesystemException::class);
+            $this->expectExceptionMessage(sprintf('Cannot write "%s://data/rows.json": ', ReadOnlyDisk::SCHEME));
             new JsonTable(ReadOnlyDisk::SCHEME . '://data/rows.json')->insert(['name' => 'Ada']);
         } finally {
             stream_wrapper_unregister(ReadOnlyDisk::SCHEME);

@@ -54,7 +54,7 @@ another method answers `405` with `Allow`.
 ## Modules
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). A module
-depends only on `Http`, `Container` and PSR interfaces; `Foundation` is the only one that wires the
+depends only on `Http`, `Container`, `Filesystem` and PSR interfaces; `Foundation` is the only one that wires the
 others together.
 
 | Module | Main classes | Role |
@@ -67,7 +67,8 @@ others together.
 | `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
 | `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
-| `Cache` | `Cache`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; `increment()` counts under a lock |
+| `Filesystem` | `Files`, `OpenFile`, `FilesystemException` | File operations that raise an exception naming the file and the reason, and the modes of the files of `storage/` |
+| `Cache` | `Cache`, `Entry`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; `increment()` counts under a lock |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
 | `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |

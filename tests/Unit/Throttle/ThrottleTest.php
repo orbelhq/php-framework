@@ -8,6 +8,7 @@ use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Http\TrustedProxies;
 use Orbel\Routing\Router;
@@ -117,13 +118,13 @@ final class ThrottleTest extends TestCase
             $throttle = new Throttle(new Cache($directory . '/cache'));
             self::assertSame(500, $this->client($throttle)->get('/ping')->status());
         } finally {
-            exec('rm -rf ' . escapeshellarg($directory));
+            Files::removeTree($directory);
         }
     }
 
     public function testNoLockFileIsLeftInTheSharedTemporaryFolder(): void
     {
-        @unlink(sys_get_temp_dir() . '/orbel-throttle.lock');
+        Files::remove(sys_get_temp_dir() . '/orbel-throttle.lock');
         $this->client(new Throttle($this->cache))->get('/ping');
 
         self::assertFileDoesNotExist(sys_get_temp_dir() . '/orbel-throttle.lock');

@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
@@ -15,7 +17,6 @@ use Orbel\Routing\SchemaRules;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class MakeApiCommandTest extends TestCase
 {
@@ -39,7 +40,7 @@ final class MakeApiCommandTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->project));
+        Files::removeTree($this->project);
     }
 
     public function testTheRulesOfADocumentComeBackFromIt(): void
@@ -194,7 +195,9 @@ final class MakeApiCommandTest extends TestCase
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
         mkdir($this->project . '/routes/v1.php');
 
-        $this->expectExceptionObject(new RuntimeException('Cannot write routes/v1.php.'));
+        $file = $this->project . '/routes/v1.php';
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->make(['--json']);
     }
 

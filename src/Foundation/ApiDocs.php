@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use Nyholm\Psr7\Response;
 use Orbel\Config\Config;
 use Orbel\Container\ContainerException;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Psr\Http\Message\ResponseInterface;
@@ -62,7 +63,7 @@ final readonly class ApiDocs
     private function page(): ResponseInterface
     {
         $nonce = bin2hex(random_bytes(16));
-        $html = str_replace('{{nonce}}', $nonce, (string) file_get_contents(__DIR__ . '/docs.html'));
+        $html = str_replace('{{nonce}}', $nonce, Files::contents(__DIR__ . '/docs.html'));
         $source = sprintf("'nonce-%s'", $nonce);
         $policy = sprintf(
             "default-src 'none'; script-src %s; style-src %1\$s; connect-src 'self'; frame-ancestors 'none'",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Log;
 
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
@@ -30,9 +31,7 @@ final class LoggerTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        if (is_file($this->file)) {
-            unlink($this->file);
-        }
+        Files::removeTree($this->file);
     }
 
     #[Test]
@@ -50,6 +49,26 @@ final class LoggerTest extends TestCase
             $lines[0],
         );
         self::assertStringEndsWith(' WARNING Disk almost full', $lines[1]);
+    }
+
+    #[Test]
+    public function aLineThatCannotBeWrittenGoesToTheLogOfPhp(): void
+    {
+        mkdir($this->file);
+        $phpLog = $this->file . '/php.log';
+        $previous = ini_set('error_log', $phpLog);
+
+        try {
+            new Logger('debug', $this->file)->error('Payment failed');
+        } finally {
+            ini_set('error_log', (string) $previous);
+        }
+
+        self::assertStringContainsString(
+            sprintf('Cannot write "%s": file_put_contents(%1$s): Failed to open stream: Is a directory: ', $this->file),
+            Files::contents($phpLog),
+        );
+        self::assertStringContainsString(' ERROR Payment failed', Files::contents($phpLog));
     }
 
     #[Test]

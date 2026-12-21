@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Filesystem\Files;
 use Override;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -81,12 +82,7 @@ final readonly class AiInstallCommand implements Command
 
     private function copy(string $file, string $relative): string
     {
-        $destination = $this->basePath . '/' . $relative;
-        $directory = dirname($destination);
-
-        if ((!is_dir($directory) && !@mkdir($directory, 0o755, true)) || !@copy($file, $destination)) {
-            throw new RuntimeException(sprintf('Cannot write %s.', $relative));
-        }
+        Files::copy($file, $this->basePath . '/' . $relative);
 
         return $relative;
     }

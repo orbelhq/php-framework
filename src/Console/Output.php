@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\OpenFile;
 use Orbel\Http\Json;
 
 /**
@@ -11,20 +13,22 @@ use Orbel\Http\Json;
  */
 final class Output
 {
-    /** @var resource */
-    private $stream;
+    private OpenFile $stream;
 
     /**
      * @param resource|null $stream
      */
     public function __construct($stream = null)
     {
-        $this->stream = $stream ?? STDOUT;
+        $this->stream = new OpenFile($stream ?? STDOUT);
     }
 
+    /**
+     * @throws FilesystemException when the line cannot be written
+     */
     public function line(string $text = ''): void
     {
-        fwrite($this->stream, $text . PHP_EOL);
+        $this->stream->write($text . PHP_EOL);
     }
 
     public function json(mixed $data): void

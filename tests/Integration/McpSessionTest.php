@@ -6,6 +6,7 @@ namespace Orbel\Tests\Integration;
 
 use Orbel\Cache\Cache;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
@@ -18,7 +19,7 @@ use Psr\SimpleCache\CacheInterface;
 
 final class McpSessionTest extends TestCase
 {
-    private Cache $cache;
+    private string $directory;
 
     private TestClient $client;
 
@@ -27,10 +28,11 @@ final class McpSessionTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $this->cache = new Cache(sys_get_temp_dir() . '/orbel-mcp-sessions-' . bin2hex(random_bytes(4)));
+        $this->directory = sys_get_temp_dir() . '/orbel-mcp-sessions-' . bin2hex(random_bytes(4));
+        $cache = new Cache($this->directory);
         $container = new Container();
-        $container->instance(CacheInterface::class, $this->cache);
-        $sessions = new Sessions($this->cache);
+        $container->instance(CacheInterface::class, $cache);
+        $sessions = new Sessions($cache);
         $container->instance(Sessions::class, $sessions);
         $this->token = $sessions->start(['user_id' => 7])->token;
         $app = new Application($container, new Router(), new VersionPolicy());
@@ -45,7 +47,7 @@ final class McpSessionTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        $this->cache->clear();
+        Files::removeTree($this->directory);
     }
 
     public function testAToolThatRequiresASessionIsOnlyListedWithOne(): void

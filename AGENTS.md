@@ -17,11 +17,12 @@ update it when a module or an extension point changes.
 
 ## Rules
 
-- `declare(strict_types=1)` in every file, PER Coding Style 2.0, `final` classes, `readonly` when possible.
+- `declare(strict_types=1)` in every file, PER Coding Style 3.0, `final` classes, `readonly` when possible.
 - A blank line before every `if`, loop, `try`, `return` and `throw` that follows another instruction (PHP-CS-Fixer fixes it).
 - No static mutable state, no `$GLOBALS`, no magic methods (except the read-only
   `Resource::__get()`), no facades: the app runs in FrankenPHP worker mode.
-- A module depends only on `Http`, `Container` and PSR interfaces, never on another module.
+- A module depends only on `Http`, `Container`, `Filesystem` and PSR interfaces, never on another module.
+- A file operation goes through `Orbel\Filesystem\Files`, never through `@` or an unchecked `false`.
 - PHPStan level max with strict rules; never add a baseline or `@phpstan-ignore`.
 - Functions ≤ 30 lines, files ≤ 300 lines, ≤ 4 parameters, cyclomatic complexity ≤ 10, nesting ≤ 3, lines ≤ 120
   characters. The rules of `tests/PHPStan` check them in `src/`.

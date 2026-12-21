@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Config;
 
+use Orbel\Filesystem\Files;
+
 /**
  * Read-only configuration, read with dot notation: `app.debug`.
  */
@@ -20,9 +22,8 @@ final readonly class Config
     public static function load(string $directory, Env $env): self
     {
         $values = [];
-        $files = glob(rtrim($directory, '/') . '/*.php');
 
-        foreach ($files === false ? [] : $files as $file) {
+        foreach (Files::matching(rtrim($directory, '/') . '/*.php') as $file) {
             $values[basename($file, '.php')] = (static fn(Env $env): mixed => require $file)($env);
         }
 

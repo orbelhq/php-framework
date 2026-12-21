@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Database;
 
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
+use Orbel\Filesystem\Files;
 use Orbel\Http\Page;
 use Override;
 use PDO;
@@ -29,7 +30,7 @@ final class DatabaseRowsTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->directory));
+        Files::removeTree($this->directory);
     }
 
     public function testAnUpdateChangesEveryGivenColumn(): void

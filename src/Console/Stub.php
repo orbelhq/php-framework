@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use Orbel\Filesystem\Files;
 use RuntimeException;
 
 /**
@@ -20,7 +21,7 @@ final class Stub
      */
     public static function render(string $stub, array $values): string
     {
-        return strtr((string) file_get_contents(__DIR__ . '/Stubs/' . $stub . '.stub'), $values);
+        return strtr(Files::contents(__DIR__ . '/Stubs/' . $stub . '.stub'), $values);
     }
 
     /**
@@ -42,12 +43,8 @@ final class Stub
 
         foreach ($files as $file => $contents) {
             $path = $basePath . '/' . $file;
-
-            if (!is_dir(dirname($path))) {
-                mkdir(dirname($path), 0o777, true);
-            }
-
-            file_put_contents($path, $contents);
+            Files::directory(dirname($path), Files::PROJECT_FOLDER);
+            Files::write($path, $contents);
         }
 
         return array_keys($files);
