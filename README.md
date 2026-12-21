@@ -81,7 +81,7 @@ What Orbel does for you:
 | Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON or, with `STORAGE_DRIVER=database`, in SQL |
 | Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate`, `migrate:status` and `make:migration` for `database/migrations/*.sql` |
 | Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
-| Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear` |
+| Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear`; expired entries pruned by the worker every 15 minutes, or by `orbel cache:prune` from cron |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
 | Log | `LoggerInterface` injected anywhere: `$logger->info('User {id} created', ['id' => 3])`, one line per message on the standard error; every `500` is logged |

@@ -55,6 +55,7 @@ final readonly class Kernel
             new Commands\MigrateStatusCommand($basePath),
             new Commands\DbSeedCommand($basePath),
             new Commands\CacheClearCommand($basePath),
+            new Commands\CachePruneCommand($basePath),
             $openApi,
             new Commands\MakeResourceCommand($basePath),
             new Commands\MakeApiCommand($basePath),

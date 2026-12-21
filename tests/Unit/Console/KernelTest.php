@@ -109,9 +109,9 @@ final class KernelTest extends TestCase
         self::assertSame(
             [
                 'serve', 'up', 'down', 'logs', 'about', 'check', 'routes', 'version:new', 'version:deprecate',
-                'migrate', 'migrate:status', 'db:seed', 'cache:clear', 'openapi', 'make:resource', 'make:api',
-                'make:controller', 'make:middleware', 'make:command', 'make:test', 'make:migration', 'ai:install',
-                'mcp',
+                'migrate', 'migrate:status', 'db:seed', 'cache:clear', 'cache:prune', 'openapi', 'make:resource',
+                'make:api', 'make:controller', 'make:middleware', 'make:command', 'make:test', 'make:migration',
+                'ai:install', 'mcp',
             ],
             array_column($commands, 'name'),
         );

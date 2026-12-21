@@ -12,7 +12,6 @@ use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Override;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
 
@@ -70,9 +69,12 @@ final class CacheTest extends TestCase
         $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
         $damaged = $this->directory . '/damaged.cache';
         file_put_contents($damaged, 'not serialized');
+        $stale = $this->directory . '/0-stale.cache';
+        file_put_contents($stale, hash('xxh128', EntryTest::UNSERIALIZABLE) . EntryTest::UNSERIALIZABLE);
 
         self::assertTrue($this->cache->prune());
 
+        self::assertFileDoesNotExist($stale);
         self::assertFileDoesNotExist($expired);
         self::assertFileDoesNotExist($damaged);
         self::assertSame('value', $this->cache->get('later'));
@@ -84,23 +86,6 @@ final class CacheTest extends TestCase
         $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
 
         self::assertNull($this->cache->get('expired'));
-        self::assertFileDoesNotExist($expired);
-    }
-
-    #[RunInSeparateProcess]
-    public function testOneWriteInAHundredPrunesTheCache(): void
-    {
-        require dirname(__DIR__, 2) . '/Fixtures/Overrides/random.php';
-        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
-
-        $this->cache->set('new', 'value');
-
-        self::assertFileDoesNotExist($expired);
-        self::assertSame('value', $this->cache->get('new'));
-
-        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
-        $this->cache->increment('hits', 60);
-
         self::assertFileDoesNotExist($expired);
     }
 

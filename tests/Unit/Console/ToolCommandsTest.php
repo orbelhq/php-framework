@@ -4,20 +4,25 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Cache\Cache;
+use Orbel\Cache\Entry;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Commands\CacheClearCommand;
+use Orbel\Console\Commands\CachePruneCommand;
 use Orbel\Console\Commands\CheckCommand;
 use Orbel\Console\Commands\OpenApiCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
+use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\Sapi;
+use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -84,6 +89,44 @@ final class ToolCommandsTest extends TestCase
 
         self::assertSame([0, "Cache cleared.\n"], $this->execute(new CacheClearCommand($this->project), []));
         self::assertFileDoesNotExist($this->project . '/storage/cache/entry.cache');
+    }
+
+    public function testCachePruneDeletesOnlyTheExpiredEntries(): void
+    {
+        $cache = new Cache($this->project . '/storage/cache');
+        $cache->set('live', 'value');
+        $expired = sprintf('%s/storage/cache/%s.cache', $this->project, hash('sha256', 'old'));
+        Files::write($expired, new Entry('old', 'value', time() - 1)->encode());
+
+        $printed = $this->execute(new CachePruneCommand($this->project), []);
+
+        self::assertSame([0, "Expired cache entries deleted.\n"], $printed);
+        self::assertFileDoesNotExist($expired);
+        self::assertSame('value', $cache->get('live'));
+        $json = $this->execute(new CachePruneCommand($this->project), ['--json']);
+
+        self::assertSame([0, '{"pruned":true}' . "\n"], $json);
+    }
+
+    public function testCachePruneOfAProjectWithoutCacheDeletesNothing(): void
+    {
+        self::assertSame(
+            [0, "Expired cache entries deleted.\n"],
+            $this->execute(new CachePruneCommand($this->project), []),
+        );
+        self::assertDirectoryDoesNotExist($this->project . '/storage/cache');
+    }
+
+    public function testCachePruneFailsWhenAnEntryIsLeft(): void
+    {
+        $prune = new CachePruneCommand($this->project);
+        [$printed, $json] = UndeletableEntry::in($this->project . '/storage/cache', fn(): array => [
+            $this->execute($prune, []),
+            $this->execute($prune, ['--json']),
+        ]);
+
+        self::assertSame([1, "Some expired cache entries are left for the next run.\n"], $printed);
+        self::assertSame([1, '{"pruned":false}' . "\n"], $json);
     }
 
     public function testRoutesAreListedAsATable(): void

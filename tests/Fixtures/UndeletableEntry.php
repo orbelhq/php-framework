@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Fixtures;
+
+use Closure;
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A damaged cache entry in a folder that its owner cannot write: a prune cannot delete it. The superuser deletes
+ * any file, so a test that needs it is skipped as root; the CI runs it as another user.
+ */
+final class UndeletableEntry
+{
+    /**
+     * Runs the test while the folder holds the entry, then makes the folder writable again.
+     *
+     * @template T
+     *
+     * @param Closure(string): T $test receives the path of the entry
+     *
+     * @return T
+     */
+    public static function in(string $folder, Closure $test): mixed
+    {
+        if (posix_geteuid() === 0) {
+            TestCase::markTestSkipped('The superuser deletes any file.');
+        }
+
+        $entry = $folder . '/damaged.cache';
+        Folders::create($folder, Folders::PRIVATE_FOLDER);
+        Files::write($entry, 'not an entry');
+        chmod($folder, 0o500);
+
+        try {
+            return $test($entry);
+        } finally {
+            chmod($folder, 0o700);
+        }
+    }
+}
