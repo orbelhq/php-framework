@@ -14,9 +14,10 @@ use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Keeps the modules apart: the code of a module names a class of another module only when the map of allowed
- * dependencies lets it, and that map has no cycle. The legacy map lists the dependencies that wait for their
- * removal; they may close a cycle until then. Code under the root namespace of the modules, such as `Orbel`, belongs to
- * one of them.
+ * dependencies lets it, and that map has no cycle. It never names a class in a layer of that module, `Interface` or
+ * `Application` (`App\Users\Application\UserRepository`): it goes through the façade at the root of the module.
+ * The legacy map lists the dependencies that wait for their removal; they may close a cycle until then. Code under
+ * the root namespace of the modules, such as `Orbel`, belongs to one of them.
  *
  * @implements Rule<Node\Name>
  */
@@ -59,7 +60,7 @@ final readonly class ModuleDependencyRule implements Rule
 
         return match (true) {
             $from === '' => $this->outsideModules($namespace),
-            in_array($to, $this->allowed($from), true) => [],
+            in_array($to, $this->allowed($from), true) => self::outsideLayers($from, $to, $node->toString()),
             default => [self::error($from, $to)],
         };
     }
@@ -122,6 +123,19 @@ final readonly class ModuleDependencyRule implements Rule
         $uses = static fn(string $module): array => [...$modules[$module] ?? [], ...$legacy[$module] ?? []];
 
         return array_combine($names, array_map($uses, $names));
+    }
+
+    /**
+     * @return list<IdentifierRuleError> an error when the class is in the `Interface` or `Application` layer of
+     *     another module
+     */
+    private static function outsideLayers(string $from, string $to, string $class): array
+    {
+        $layer = preg_match('/^(?:Interface|Application)\\\\/', substr($class, strlen($to) + 1)) === 1;
+        $message = sprintf('%s is in a layer of the module %s: go through the façade at its root.', $class, $to);
+        $error = RuleErrorBuilder::message($message)->identifier('orbel.moduleDependency')->build();
+
+        return $layer && $to !== $from ? [$error] : [];
     }
 
     private static function error(string $from, string $to): IdentifierRuleError

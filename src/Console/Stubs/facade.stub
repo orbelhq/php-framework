@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use App\{{plural}}\Application\{{name}}Repository;
+use Orbel\Http\Input;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
+
+/**
+ * The façade of the {{plural}} module: its controller, and any other module, go through it, never through
+ * Application/. Each method is one use case; an unknown id answers 404 by itself.
+ */
+final readonly class {{plural}}
+{
+    public function __construct(private {{name}}Repository $repository) {}
+
+    /**
+     * @return Paginated<{{name}}>
+     */
+    public function list(Page $page, Input $query): Paginated
+    {
+        return $this->repository->paginate($page, $query);
+    }
+
+    public function find(int $id): {{name}}
+    {
+        return $this->repository->get($id);
+    }
+
+    public function create(Input $input): {{name}}
+    {
+        return $this->repository->create($input);
+    }
+
+    public function change(int $id, Input $input): {{name}}
+    {
+        return $this->repository->update($id, $input);
+    }
+
+    public function delete(int $id): void
+    {
+        $this->repository->delete($id);
+    }
+}

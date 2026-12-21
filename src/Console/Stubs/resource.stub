@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\{{plural}};
+namespace App\{{plural}}\Interface;
 
+use App\{{plural}}\{{name}};
 use Orbel\Http\Resource;
 use Override;
 

@@ -18,8 +18,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
   skipped or conditional test (`markTestSkipped`, `#[RequiresPhpExtension]`), a test that asserts nothing, PHPStan
   settings below level max, with ignored errors, excluded paths or a folder of code left out, a path left out of the
   coverage or of the style, an ignored mutant, Psalm issue or security advisory. See UPGRADE.md.
+- `ModuleDependencyRule` keeps the layers of a module to itself: another module never names a class of its
+  `Interface` or `Application` namespace (`App\Users\Application\UserRepository`), only the façade and the model
+  at its root.
 
 ### Changed
+
+- `orbel make:resource` and `orbel make:api` write a domain in three layers, like the skeleton: the model and a
+  new façade at the root (`src/Products/Product.php`, `src/Products/Products.php`), the repository in
+  `Application/`, the resource and the controller in `Interface/`. The controller calls the façade, whose methods
+  `list`, `find`, `create`, `change` and `delete` are the use cases; only the façade uses the repository.
 
 - `WorkerRunner` reads `MAX_REQUESTS` from the `Env`, like every other setting, instead of `$_SERVER`: the `env` of
   the FrankenPHP worker directive still sets it, and `.env` can now set it too. The container binds the `Env`, as

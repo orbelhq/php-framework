@@ -2,27 +2,31 @@
 
 declare(strict_types=1);
 
-namespace App\{{plural}};
+namespace App\{{plural}}\Interface;
 
+use App\{{plural}}\{{plural}};
 use Orbel\Http\Input;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
+/**
+ * One method per route, each through the {{plural}} façade.
+ */
 final readonly class {{name}}Controller
 {
-    public function __construct(private {{name}}Repository ${{variablePlural}}) {}
+    public function __construct(private {{plural}} ${{variablePlural}}) {}
 
     /**
      * @return Paginated<{{name}}Resource>
      */
     public function index(Page $page, Input $input): Paginated
     {
-        return {{name}}Resource::collection($this->{{variablePlural}}->paginate($page, $input));
+        return {{name}}Resource::collection($this->{{variablePlural}}->list($page, $input));
     }
 
     public function show(int $id): {{name}}Resource
     {
-        return {{name}}Resource::make($this->{{variablePlural}}->get($id));
+        return {{name}}Resource::make($this->{{variablePlural}}->find($id));
     }
 
     public function store(Input $input): {{name}}Resource
@@ -32,7 +36,7 @@ final readonly class {{name}}Controller
 
     public function update(int $id, Input $input): {{name}}Resource
     {
-        return {{name}}Resource::make($this->{{variablePlural}}->update($id, $input));
+        return {{name}}Resource::make($this->{{variablePlural}}->change($id, $input));
     }
 
     public function destroy(int $id): void

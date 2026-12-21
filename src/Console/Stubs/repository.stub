@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\{{plural}};
+namespace App\{{plural}}\Application;
 
+use App\{{plural}}\{{name}};
 use Orbel\Data\Repository;
 
 /**
  * Stores {{lowerPlural}} in storage/data/{{lowerPlural}}.json, or in the SQL table {{lowerPlural}} with STORAGE_DRIVER=database.
+ * Only the {{plural}} façade uses it.
  *
  * @extends Repository<{{name}}>
  */

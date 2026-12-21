@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\SolarPanels;
+namespace App\SolarPanels\Interface;
 
+use App\SolarPanels\SolarPanel;
 use Orbel\Http\Resource;
 use Override;
 
