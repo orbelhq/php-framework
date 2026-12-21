@@ -18,9 +18,9 @@ use Override;
 final readonly class CheckCommand implements Command
 {
     private const array STEPS = [
-        'style' => ['vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none'],
-        'analyse' => ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G'],
-        'tests' => ['vendor/bin/phpunit', '--no-progress'],
+        'style' => [PHP_BINARY, 'vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none'],
+        'analyse' => [PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G'],
+        'tests' => [PHP_BINARY, 'vendor/bin/phpunit', '--no-progress'],
     ];
 
     public function __construct(private ProcessRunner $runner) {}
