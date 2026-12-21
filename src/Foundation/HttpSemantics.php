@@ -23,7 +23,7 @@ final class HttpSemantics
 
     private const string COMPRESSIBLE = '#^(application/([a-z0-9.-]+\+)?json|text/)#i';
 
-    /** Headers a `304` keeps (RFC 9110 §15.4.5); it drops the body and the rest of the representation metadata. */
+    /** Representation headers a `304` drops with its body (RFC 9110 §15.4.5); it keeps `ETag` and `Cache-Control`. */
     private const array NOT_MODIFIED_DROPS = ['Content-Type', 'Content-Length', 'Content-Language'];
 
     public static function finish(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

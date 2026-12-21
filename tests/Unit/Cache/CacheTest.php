@@ -268,7 +268,7 @@ final class CacheTest extends TestCase
 
     public function testTheApplicationProvidesOneCacheInTheStorageFolder(): void
     {
-        $container = Application::create(sys_get_temp_dir() . '/orbel-no-project')->container();
+        $container = Application::create(sys_get_temp_dir() . '/orbel-no-project')->container;
 
         self::assertSame($container->get(Cache::class), $container->get(CacheInterface::class));
     }

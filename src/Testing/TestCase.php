@@ -65,7 +65,7 @@ abstract class TestCase extends BaseTestCase
         if ($this->app === null) {
             $this->storage = sys_get_temp_dir() . '/orbel-test-' . bin2hex(random_bytes(6));
             $this->app = new AppLoader($this->basePath())->load();
-            $this->app->container()->instance(Storage::class, new Storage($this->storage));
+            $this->app->container->instance(Storage::class, new Storage($this->storage));
         }
 
         return $this->app;

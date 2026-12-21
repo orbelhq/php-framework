@@ -74,7 +74,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         }
 
         $type = trim($request->getHeaderLine('Content-Type'));
-        $files = preg_grep('/(^|\|)(file|image)(\||$)/', $rules) !== [];
+        $files = Rule::takeFiles($rules);
 
         if ($files && str_contains($type, 'multipart/form-data')) {
             return $this->form($request, $rules);

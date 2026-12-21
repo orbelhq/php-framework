@@ -33,7 +33,7 @@ final readonly class CacheClearCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        new AppLoader($this->basePath)->load()->container()->make(Cache::class)->clear();
+        new AppLoader($this->basePath)->load()->container->make(Cache::class)->clear();
         $output->result($arguments, ['cleared' => true], 'Cache cleared.');
 
         return 0;

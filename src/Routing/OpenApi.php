@@ -119,7 +119,7 @@ final readonly class OpenApi
         }
 
         if ($hasBody) {
-            $files = preg_grep('/(^|\|)(file|image)(\||$)/', $rules) !== [];
+            $files = Rule::takeFiles($rules);
             $content = [$files ? 'multipart/form-data' : 'application/json' => ['schema' => self::body($rules)]];
             $operation['requestBody'] = ['required' => true, 'content' => $content];
         }

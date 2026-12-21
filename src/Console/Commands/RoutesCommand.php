@@ -33,7 +33,7 @@ final readonly class RoutesCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $routes = array_map(self::describe(...), $this->loader->load()->router()->routes);
+        $routes = array_map(self::describe(...), $this->loader->load()->router->routes);
 
         if ($arguments->json()) {
             $output->json(['routes' => $routes]);

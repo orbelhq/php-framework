@@ -30,15 +30,15 @@ final readonly class ApiDocs
     public function document(): array
     {
         try {
-            $config = $this->app->container()->make(Config::class);
+            $config = $this->app->container->make(Config::class);
         } catch (ContainerException) {
             $config = new Config([]); // an application built without Application::create()
         }
 
         $name = $config->string('app.name', 'Orbel API');
-        $openApi = new OpenApi($name, $config->string('app.version', '1.0.0'), $this->app->versions());
+        $openApi = new OpenApi($name, $config->string('app.version', '1.0.0'), $this->app->versions);
 
-        return $openApi->document($this->app->router()->routes);
+        return $openApi->document($this->app->router->routes);
     }
 
     /**

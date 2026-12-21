@@ -36,7 +36,7 @@ final readonly class DbSeedCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $storage = new AppLoader($this->basePath)->load()->container()->make(Storage::class);
+        $storage = new AppLoader($this->basePath)->load()->container->make(Storage::class);
         $seed = new Seeder($storage);
         $files = glob($this->basePath . '/database/seeds/*.php');
 

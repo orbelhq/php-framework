@@ -49,24 +49,24 @@ final readonly class RouteTools implements Tools
     #[Override]
     public function call(string $name, array $arguments): ?array
     {
-        foreach ($this->routes as $route) {
-            if ($route->toolName === $name) {
-                $request = $this->request($route, $arguments);
+        $route = array_find($this->routes, static fn(Route $route): bool => $route->toolName === $name);
 
-                if (is_string($request)) {
-                    return Server::text($request, true);
-                }
-
-                $response = $this->handler->handle($request);
-                $body = (string) $response->getBody();
-                $data = json_decode($body, true);
-
-                return Server::text($body, $response->getStatusCode() >= 400)
-                    + (is_array($data) ? ['structuredContent' => $data] : []);
-            }
+        if ($route === null) {
+            return null;
         }
 
-        return null;
+        $request = $this->request($route, $arguments);
+
+        if (is_string($request)) {
+            return Server::text($request, true);
+        }
+
+        $response = $this->handler->handle($request);
+        $body = (string) $response->getBody();
+        $data = json_decode($body, true);
+
+        return Server::text($body, $response->getStatusCode() >= 400)
+            + (is_array($data) ? ['structuredContent' => $data] : []);
     }
 
     /**

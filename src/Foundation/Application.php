@@ -44,11 +44,15 @@ final class Application implements RequestHandlerInterface
 
     private ?RequestLog $log = null;
 
+    /**
+     * @param bool $debug true outside production with `APP_DEBUG`: errors show their detail, `/docs` is served and
+     *                    requests are logged
+     */
     public function __construct(
-        private readonly Container $container,
-        private readonly Router $router,
-        private readonly VersionPolicy $versions,
-        private readonly bool $debug = false,
+        public readonly Container $container,
+        public readonly Router $router,
+        public readonly VersionPolicy $versions,
+        public readonly bool $debug = false,
     ) {
         $container->instance(self::class, $this);
         $container->instance(Container::class, $container);
@@ -151,29 +155,6 @@ final class Application implements RequestHandlerInterface
     public function log(RequestLog $log): void
     {
         $this->log = $log;
-    }
-
-    /**
-     * True outside production with `APP_DEBUG`: errors show their detail, `/docs` is served and requests are logged.
-     */
-    public function debug(): bool
-    {
-        return $this->debug;
-    }
-
-    public function container(): Container
-    {
-        return $this->container;
-    }
-
-    public function router(): Router
-    {
-        return $this->router;
-    }
-
-    public function versions(): VersionPolicy
-    {
-        return $this->versions;
     }
 
     #[Override]

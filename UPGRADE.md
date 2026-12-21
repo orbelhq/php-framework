@@ -35,6 +35,14 @@ these changes:
 - `Throttle` counts with an `Orbel\Cache\Counter` instead of a PSR-16 cache: `Orbel\Cache\Cache` is one, and the
   container gives it. A counter of your own implements `increment(string $key, int $seconds): int` exactly across
   workers.
+- `Application` exposes `container`, `router` and `versions` as read-only properties: write `$app->container`,
+  `$app->router` and `$app->versions` in place of `$app->container()`, `$app->router()` and `$app->versions()`.
+- `HttpException` exposes `status`, `extensions` and `headers`, and `ValidationException` its `errors`, as
+  read-only properties: write `$error->status` and `$error->errors` in place of `status()`, `extensions()`, `headers()` and `errors()`.
+- `Route` exposes `path`, `summary`, `rules`, `middleware`, `version`, `mcp`, `responseSchema`, `toolName` and
+  `handlerName` as read-only properties, and `Router::$routes` lists the routes, in place of their getters.
+- `Json::decode()` decodes any JSON object or array and throws `JsonException` otherwise; read a request body
+  with `Json::decodeBody()`, which answers `400`.
 
 ## From 0.7 to 1.0
 
