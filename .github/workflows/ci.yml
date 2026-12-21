@@ -205,7 +205,7 @@ jobs:
         run: npm ci --prefix .github/jscpd --ignore-scripts --no-audit --no-fund
 
       - name: No duplicated code in src
-        run: .github/jscpd/node_modules/.bin/jscpd src --min-lines 10 --min-tokens 70 --threshold 1 --reporters console
+        run: .github/jscpd/node_modules/.bin/jscpd src --min-lines 5 --min-tokens 70 --threshold 0 --reporters console
 
   security:
     name: Security
