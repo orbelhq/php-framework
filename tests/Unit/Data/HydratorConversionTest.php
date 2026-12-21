@@ -14,7 +14,7 @@ final class HydratorConversionTest extends TestCase
 {
     public function testTheTextOfASqlRowBecomesTheTypesOfTheModel(): void
     {
-        $reading = Hydrator::hydrate(Reading::class, [
+        $reading = new Hydrator(Reading::class)->hydrate([
             'count' => '7',
             'ratio' => '2.5',
             'on' => 1,
@@ -34,7 +34,7 @@ final class HydratorConversionTest extends TestCase
 
     public function testAnIntegerEnumReadsItsCaseFromAnInteger(): void
     {
-        $reading = Hydrator::hydrate(Reading::class, [
+        $reading = new Hydrator(Reading::class)->hydrate([
             'count' => 0, 'ratio' => 3, 'on' => '0', 'tags' => [], 'level' => 1, 'code' => 'x', 'raw' => null,
         ]);
 
@@ -51,20 +51,20 @@ final class HydratorConversionTest extends TestCase
             . Level::class . '::from(): Argument #1 ($value) must be of type int, string given',
         ));
 
-        Hydrator::hydrate(Reading::class, [
+        new Hydrator(Reading::class)->hydrate([
             'count' => 0, 'ratio' => 0, 'on' => true, 'tags' => [], 'level' => 'high', 'code' => '', 'raw' => 1,
         ]);
     }
 
     public function testAModelWithoutConstructorNeedsNoField(): void
     {
-        self::assertInstanceOf(stdClass::class, Hydrator::hydrate(stdClass::class, ['ignored' => 1]));
+        self::assertInstanceOf(stdClass::class, new Hydrator(stdClass::class)->hydrate(['ignored' => 1]));
     }
 
     public function testAConversionErrorKeepsItsCause(): void
     {
         try {
-            Hydrator::hydrate(Reading::class, [
+            new Hydrator(Reading::class)->hydrate([
                 'count' => 0, 'ratio' => 0, 'on' => true, 'tags' => '[', 'level' => 1, 'code' => '', 'raw' => 1,
             ]);
             self::fail('The JSON should be refused.');

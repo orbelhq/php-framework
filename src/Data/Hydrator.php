@@ -18,41 +18,54 @@ use ValueError;
 /**
  * Turns a row into a model: keys match the constructor parameters by name. Integers, floats,
  * booleans, dates (`DateTimeImmutable`), backed enums and JSON arrays are converted, so a model
- * reads the same from a JSON file and from SQL.
+ * reads the same from a JSON file and from SQL. The class is read once, for all the rows of a hydrator.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ *
+ * @template T of object
  */
-final class Hydrator
+final readonly class Hydrator
 {
+    /** @var ReflectionClass<T> */
+    private ReflectionClass $reflection;
+
+    /** @var list<ReflectionParameter> */
+    private array $parameters;
+
     /**
-     * @template T of object
-     *
      * @param class-string<T> $class
+     */
+    public function __construct(private string $class)
+    {
+        $this->reflection = new ReflectionClass($class);
+        $this->parameters = $this->reflection->getConstructor()?->getParameters() ?? [];
+    }
+
+    /**
      * @param array<array-key, mixed> $row
      *
      * @return T
      *
      * @throws ModelException when a field is missing or cannot be converted
      */
-    public static function hydrate(string $class, array $row): object
+    public function hydrate(array $row): object
     {
-        $reflection = new ReflectionClass($class);
         $arguments = [];
 
-        foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+        foreach ($this->parameters as $parameter) {
             $name = $parameter->getName();
 
             if (array_key_exists($name, $row)) {
                 $arguments[$name] = self::convert($parameter, $row[$name]);
             } elseif (!$parameter->isDefaultValueAvailable()) {
-                throw ModelException::missing($class, $name);
+                throw ModelException::missing($this->class, $name);
             }
         }
 
         try {
-            return $reflection->newInstanceArgs($arguments);
+            return $this->reflection->newInstanceArgs($arguments);
         } catch (TypeError $error) {
-            throw ModelException::invalid($class, $error);
+            throw ModelException::invalid($this->class, $error);
         }
     }
 

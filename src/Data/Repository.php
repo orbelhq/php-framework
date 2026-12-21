@@ -36,8 +36,12 @@ abstract class Repository
 
     private string $name;
 
+    /** @var Hydrator<T> */
+    private Hydrator $hydrator;
+
     public function __construct(Storage $storage)
     {
+        $this->hydrator = new Hydrator($this->model);
         $this->name = new ReflectionClass($this->model)->getShortName();
         $this->table = $storage->table(Plural::table($this->name));
     }
@@ -158,7 +162,7 @@ abstract class Repository
      */
     private function build(array $row): object
     {
-        return Hydrator::hydrate($this->model, $row);
+        return $this->hydrator->hydrate($row);
     }
 
     private function notFound(int $id): HttpException
