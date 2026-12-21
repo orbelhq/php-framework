@@ -53,7 +53,7 @@ final readonly class MakeResourceCommand implements Command
     {
         $name = $arguments->first() ?? '';
 
-        if (preg_match('/^[A-Z][A-Za-z0-9]*$/', $name) !== 1) {
+        if (preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) !== 1) {
             throw new InvalidArgumentException(
                 'Give a model name in PascalCase: orbel make:resource Product name:string',
             );
@@ -93,7 +93,7 @@ final readonly class MakeResourceCommand implements Command
         foreach ($definitions as $definition) {
             [$field, $type] = array_pad(explode(':', $definition, 2), 2, 'string');
 
-            if (preg_match('/^[a-z][a-z0-9_]*$/', $field) !== 1 || !isset(self::TYPES[$type])) {
+            if (preg_match('/^[a-z][a-z0-9_]*\z/', $field) !== 1 || !isset(self::TYPES[$type])) {
                 $message = 'Invalid field "%s": use name:string, name:int, name:float or name:bool.';
 
                 throw new InvalidArgumentException(sprintf($message, $definition));

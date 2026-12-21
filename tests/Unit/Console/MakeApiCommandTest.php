@@ -173,6 +173,19 @@ final class MakeApiCommandTest extends TestCase
         self::assertStringContainsString('mood', $routes);
     }
 
+    public function testAPathWithALineBreakIsNoResource(): void
+    {
+        $document = self::document();
+        $paths = $document['paths'] ?? null;
+        self::assertIsArray($paths);
+        self::assertIsArray($paths['/v1/products'] ?? null);
+        $document['paths'] = ["/v1/lamps\n" => $paths['/v1/products']];
+        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+
+        self::assertSame(['created' => [], 'skipped' => []], $this->make(['--json']));
+        self::assertDirectoryDoesNotExist($this->project . '/src');
+    }
+
     public function testAMissingDocumentIsReported(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -25,7 +25,7 @@ use Override;
  */
 final readonly class MakeApiCommand implements Command
 {
-    private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)$#';
+    private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)\z#';
 
     /**
      * A field name that can be written as a PHP property and an array key, never as code.

@@ -11,6 +11,7 @@ use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -124,11 +125,17 @@ final class MakeResourceCommandTest extends TestCase
         $this->make(['Lamp', '--eject']);
     }
 
-    public function testItRejectsAnInvalidName(): void
+    /**
+     * @param list<string> $argv
+     */
+    #[TestWith([['lamp']])]
+    #[TestWith([["Lamp\n"]])]
+    #[TestWith([['Lamp', "name\n:string"]])]
+    public function testItRejectsAnInvalidNameOrField(array $argv): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        $this->make(['lamp']);
+        $this->make($argv);
     }
 
     public function testWithoutFieldsTheRoutesHaveNoRulesAndArePrinted(): void
