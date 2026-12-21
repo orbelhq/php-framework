@@ -17,13 +17,6 @@ final readonly class Sessions
     public const COOKIE = '__Host-orbel_session';
 
     /**
-     * The name of the cookie before 1.2, still read so that signed-in browsers stay signed in; removed in 2.0.
-     *
-     * @deprecated 1.2 read {@see self::COOKIE}
-     */
-    public const LEGACY_COOKIE = 'orbel_session';
-
-    /**
      * @param int $lifetime seconds a session lasts after it starts
      * @param bool $cookies whether {@see RequireSession} also reads the token from the session cookie
      *                      (`SESSION_COOKIE`)

@@ -72,7 +72,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 ### Changed
 
 - The session cookie is `__Host-orbel_session`: the browser sends it only to the host that set it, over HTTPS.
-  The cookie `orbel_session` of 1.1 is still read until 2.0.
+  The cookie `orbel_session` of 1.1 is no longer read.
+- `Throttle` counts with `Orbel\Cache\Counter`, an interface that `Orbel\Cache\Cache` implements, instead of
+  guessing whether its PSR-16 cache can count: a count is always exact across workers.
+- `Sessions` are stored in the `CacheInterface` of the container, so a cache bound by the project serves them too.
 
 - With `APP_DEBUG`, `WorkerRunner` logs each request: the HTTP server does it, rather than `Application::create()`
   reading the SAPI. `Application::debug()` tells whether the application runs in debug.

@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Nyholm\Psr7\Stream;
 use Orbel\Cache\Cache;
+use Orbel\Cache\Counter;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
@@ -89,9 +90,14 @@ final class Application implements RequestHandlerInterface
         $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
+        $container->instance(Counter::class, $cache);
         $lifetime = self::lifetime($env);
         $cookies = $env->bool('SESSION_COOKIE');
-        $container->set(Sessions::class, static fn(): Sessions => new Sessions($cache, $lifetime, $cookies));
+        $container->set(Sessions::class, static fn(): Sessions => new Sessions(
+            $container->make(CacheInterface::class),
+            $lifetime,
+            $cookies,
+        ));
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
         $logger = new Logger($env->get('LOG_LEVEL', 'debug'));
         $container->instance(Logger::class, $logger);
