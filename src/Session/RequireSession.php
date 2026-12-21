@@ -26,18 +26,33 @@ final readonly class RequireSession implements MiddlewareInterface
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $session = $this->find($request);
-
-        if ($session === null) {
-            throw $this->token($request) === null ? self::missingToken() : self::invalidToken();
-        }
-
-        if (self::bearer($request) === null && !in_array($request->getMethod(), self::SAFE_METHODS, true)
-            && !hash_equals($session->csrf(), $request->getHeaderLine('X-CSRF-Token'))) {
-            throw new HttpException(403, 'The X-CSRF-Token header is missing or does not match the session.');
-        }
+        $session = $this->find($request) ?? throw $this->unauthorized($request);
+        self::checkCsrf($request, $session);
 
         return $handler->handle($request->withAttribute(Session::class, $session));
+    }
+
+    private function unauthorized(ServerRequestInterface $request): HttpException
+    {
+        return $this->token($request) === null ? self::missingToken() : self::invalidToken();
+    }
+
+    /**
+     * @throws HttpException 403 when a request of the session cookie changes something without its CSRF token
+     */
+    private static function checkCsrf(ServerRequestInterface $request, Session $session): void
+    {
+        if (self::needsCsrf($request) && !hash_equals($session->csrf(), $request->getHeaderLine('X-CSRF-Token'))) {
+            throw new HttpException(403, 'The X-CSRF-Token header is missing or does not match the session.');
+        }
+    }
+
+    /**
+     * A request that changes something with the cookie: a bearer token is never sent by the browser on its own.
+     */
+    private static function needsCsrf(ServerRequestInterface $request): bool
+    {
+        return self::bearer($request) === null && !in_array($request->getMethod(), self::SAFE_METHODS, true);
     }
 
     /**
@@ -86,9 +101,11 @@ final readonly class RequireSession implements MiddlewareInterface
 
     private function cookie(ServerRequestInterface $request): ?string
     {
-        $cookies = $request->getCookieParams();
-        $token = $cookies[Sessions::COOKIE] ?? null;
+        return $this->sessions->cookies ? self::filled($request->getCookieParams()[Sessions::COOKIE] ?? null) : null;
+    }
 
-        return $this->sessions->cookies && is_string($token) && $token !== '' ? $token : null;
+    private static function filled(mixed $token): ?string
+    {
+        return is_string($token) && $token !== '' ? $token : null;
     }
 }

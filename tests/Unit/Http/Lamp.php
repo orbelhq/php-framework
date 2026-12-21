@@ -6,5 +6,11 @@ namespace Orbel\Tests\Unit\Http;
 
 final readonly class Lamp
 {
-    public function __construct(public int $id, public string $name, public string $secret = 'hidden') {}
+    /** A field the resource leaves out. */
+    public string $secret;
+
+    public function __construct(public int $id, public string $name)
+    {
+        $this->secret = 'hidden';
+    }
 }

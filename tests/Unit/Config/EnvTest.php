@@ -20,9 +20,7 @@ final class EnvTest extends TestCase
 
     public function testTheProcessEnvironmentWinsOverTheFile(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'orbel-env-');
-        self::assertIsString($file);
-        file_put_contents($file, "ORBEL_ENV_TEST=from-file\nORBEL_ENV_ONLY_FILE=kept\n");
+        $file = self::file("ORBEL_ENV_TEST=from-file\nORBEL_ENV_ONLY_FILE=kept\n");
         putenv('ORBEL_ENV_TEST=from-process');
 
         try {
@@ -104,5 +102,14 @@ final class EnvTest extends TestCase
             sprintf('DB_HOST must be a host name or an IP address, not "%s".', $host),
         ));
         new Env(['DB_HOST' => $host])->host('DB_HOST');
+    }
+
+    private static function file(string $contents): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'orbel-env-');
+        self::assertIsString($file);
+        file_put_contents($file, $contents);
+
+        return $file;
     }
 }

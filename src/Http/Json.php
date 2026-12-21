@@ -106,17 +106,23 @@ final class Json
      */
     public static function decodeBody(string $body): array
     {
+        $value = self::parseBody($body);
+
+        return is_array($value) && str_starts_with(ltrim($body, " \t\n\r"), '{')
+            ? $value
+            : throw new HttpException(400, 'The request body must be a JSON object.');
+    }
+
+    /**
+     * @throws HttpException 400 when the body is not valid JSON
+     */
+    private static function parseBody(string $body): mixed
+    {
         try {
-            $value = self::parse($body);
+            return self::parse($body);
         } catch (JsonException) {
             throw new HttpException(400, 'The request body is not valid JSON.');
         }
-
-        if (!is_array($value) || !str_starts_with(ltrim($body, " \t\n\r"), '{')) {
-            throw new HttpException(400, 'The request body must be a JSON object.');
-        }
-
-        return $value;
     }
 
     private static function normalize(mixed $value): mixed

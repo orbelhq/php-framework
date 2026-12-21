@@ -36,19 +36,8 @@ final readonly class InertBody
     {
         $this->body = $response->getBody();
 
-        if ($this->body->getSize() === 0) {
-            return;
-        }
-
-        if (strtolower($response->getHeaderLine('X-Content-Type-Options')) !== 'nosniff') {
-            throw new UnsafeBodyException('A response with a body must be sent with X-Content-Type-Options: nosniff.');
-        }
-
-        if (self::active($response->getHeaderLine('Content-Type'))
-            && !self::anyPolicyOwnScriptsOnly($response->getHeaderLine('Content-Security-Policy'))) {
-            throw new UnsafeBodyException(
-                'An HTML or XML response must be sent with a Content-Security-Policy that runs only its own scripts.',
-            );
+        if ($this->body->getSize() !== 0) {
+            self::check($response);
         }
     }
 
@@ -57,9 +46,7 @@ final readonly class InertBody
      */
     public function rewind(): void
     {
-        if ($this->body->isSeekable()) {
-            $this->body->rewind();
-        }
+        Blocks::rewind($this->body);
     }
 
     public function eof(): bool
@@ -79,6 +66,31 @@ final readonly class InertBody
     }
 
     /**
+     * @throws UnsafeBodyException when a browser could run the body
+     */
+    private static function check(ResponseInterface $response): void
+    {
+        if (strtolower($response->getHeaderLine('X-Content-Type-Options')) !== 'nosniff') {
+            throw new UnsafeBodyException('A response with a body must be sent with X-Content-Type-Options: nosniff.');
+        }
+
+        if (self::runsForeignScripts($response)) {
+            throw new UnsafeBodyException(
+                'An HTML or XML response must be sent with a Content-Security-Policy that runs only its own scripts.',
+            );
+        }
+    }
+
+    /**
+     * Whether the body is a document a browser runs, under no policy that allows only the response's own scripts.
+     */
+    private static function runsForeignScripts(ResponseInterface $response): bool
+    {
+        return self::active($response->getHeaderLine('Content-Type'))
+            && !self::anyPolicyOwnScriptsOnly($response->getHeaderLine('Content-Security-Policy'));
+    }
+
+    /**
      * Whether a browser could run the type, read up to the first space, tab, `;` or `(` as a browser reads it. Two
      * types joined by a comma, and any part of a `multipart/` body, are taken as such: a browser may render either.
      */
@@ -87,10 +99,15 @@ final readonly class InertBody
         $type = ltrim($contentType);
         $type = strtolower(substr($type, 0, strcspn($type, " \t;(")));
 
-        return in_array($type, self::ACTIVE, true)
-            || str_ends_with($type, '+xml')
-            || str_starts_with($type, 'multipart/')
-            || str_contains($contentType, ',');
+        return in_array($type, self::ACTIVE, true) || self::document($type) || str_contains($contentType, ',');
+    }
+
+    /**
+     * Whether the type is XML, such as SVG or XHTML, or holds parts that a browser may render each.
+     */
+    private static function document(string $type): bool
+    {
+        return str_ends_with($type, '+xml') || str_starts_with($type, 'multipart/');
     }
 
     /**
@@ -126,15 +143,22 @@ final readonly class InertBody
      */
     private static function directives(string $policy): array
     {
-        $directives = [];
+        $named = array_map(self::directive(...), explode(';', $policy));
 
-        foreach (explode(';', $policy) as $directive) {
-            $words = preg_split('/[\t\n\f\r ]+/', $directive, flags: PREG_SPLIT_NO_EMPTY);
-            $words = $words === false ? [] : $words;
-            $name = strtolower(array_shift($words) ?? '');
-            $directives[$name] ??= $words;
-        }
+        // Reversed, so that the first directive of a name is the last one written, and stays.
+        return array_column(array_reverse($named), 1, 0);
+    }
 
-        return $directives;
+    /**
+     * The lowercase name of a directive and its sources.
+     *
+     * @return array{string, list<string>}
+     */
+    private static function directive(string $directive): array
+    {
+        $words = preg_split('/[\t\n\f\r ]+/', $directive, flags: PREG_SPLIT_NO_EMPTY);
+        $words = $words === false ? [] : $words;
+
+        return [strtolower(array_shift($words) ?? ''), $words];
     }
 }

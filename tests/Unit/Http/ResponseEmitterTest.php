@@ -64,12 +64,7 @@ final class ResponseEmitterTest extends TestCase
         string $shown,
     ): void {
         $sapi = new RecordingSapi();
-        $response = self::createStub(ResponseInterface::class);
-        $response->method('getBody')->willReturn(Stream::create(''));
-        $response->method('getStatusCode')->willReturn(200);
-        $response->method('getProtocolVersion')->willReturn('1.1');
-        $response->method('getReasonPhrase')->willReturn($reason);
-        $response->method('getHeaders')->willReturn(['Location' => [$location]]);
+        $response = self::redirect($reason, $location);
 
         try {
             new ResponseEmitter($sapi)->emit($response);
@@ -87,15 +82,40 @@ final class ResponseEmitterTest extends TestCase
     public function testABodyThatCannotGoBackIsSentFromWhereItIs(): void
     {
         $sapi = new RecordingSapi();
-        $body = self::createMock(StreamInterface::class);
+        $body = $this->bodyThatCannotGoBack();
+        $headers = ['Content-Type' => 'application/json', 'X-Content-Type-Options' => 'nosniff'];
+
+        $this->expectOutputString('{}');
+        new ResponseEmitter($sapi)->emit(new Response(200, $headers, $body));
+    }
+
+    /**
+     * A 200 with an empty body, whose reason phrase and `Location` are given as they are.
+     */
+    private static function redirect(string $reason, string $location): ResponseInterface
+    {
+        $response = self::createStub(ResponseInterface::class);
+        $response->method('getBody')->willReturn(Stream::create(''));
+        $response->method('getStatusCode')->willReturn(200);
+        $response->method('getProtocolVersion')->willReturn('1.1');
+        $response->method('getReasonPhrase')->willReturn($reason);
+        $response->method('getHeaders')->willReturn(['Location' => [$location]]);
+
+        return $response;
+    }
+
+    /**
+     * A body of `{}` that cannot seek and expects never to be rewound.
+     */
+    private function bodyThatCannotGoBack(): StreamInterface
+    {
+        $body = $this->createMock(StreamInterface::class);
         $body->method('getSize')->willReturn(2);
         $body->method('isSeekable')->willReturn(false);
         $body->expects(self::never())->method('rewind');
         $body->method('eof')->willReturnOnConsecutiveCalls(false, true);
         $body->method('read')->willReturn('{}');
-        $headers = ['Content-Type' => 'application/json', 'X-Content-Type-Options' => 'nosniff'];
 
-        $this->expectOutputString('{}');
-        new ResponseEmitter($sapi)->emit(new Response(200, $headers, $body));
+        return $body;
     }
 }

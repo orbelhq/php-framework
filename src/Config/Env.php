@@ -29,21 +29,34 @@ final readonly class Env
      */
     public static function parse(string $contents): array
     {
-        $values = [];
+        $lines = array_filter(array_map(trim(...), self::lines($contents)), self::isEntry(...));
+
+        return array_column(array_map(self::entry(...), $lines), 1, 0);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function lines(string $contents): array
+    {
         $lines = preg_split('/\R/', $contents);
 
-        foreach ($lines === false ? [] : $lines as $line) {
-            $line = trim($line);
+        return $lines === false ? [] : $lines;
+    }
 
-            if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
-                continue;
-            }
+    private static function isEntry(string $line): bool
+    {
+        return $line !== '' && !str_starts_with($line, '#') && str_contains($line, '=');
+    }
 
-            [$name, $value] = explode('=', $line, 2);
-            $values[trim($name)] = trim(trim($value), '"\'');
-        }
+    /**
+     * @return array{string, string} the name and the value, without the quotes around it
+     */
+    private static function entry(string $line): array
+    {
+        $parts = explode('=', $line, 2);
 
-        return $values;
+        return [trim($parts[0]), trim(trim($parts[1] ?? ''), '"\'')];
     }
 
     /**
@@ -71,18 +84,24 @@ final readonly class Env
     {
         $path = $this->values[$name] ?? null;
 
-        if ($path === null) {
-            return $default;
-        }
+        return $path === null ? $default : self::localPath($name, $path);
+    }
 
-        $segments = explode('/', str_replace('\\', '/', $path));
-        $elsewhere = preg_match('#^([a-z][a-z0-9+.-]+:|[/\\\\]{2})#i', $path) === 1;
-
-        if ($elsewhere || str_contains($path, "\0") || in_array('..', $segments, true)) {
+    private static function localPath(string $name, string $path): string
+    {
+        if (!self::isLocal($path)) {
             throw new InvalidArgumentException(sprintf('%s must be a path of this machine, not "%s".', $name, $path));
         }
 
         return $path;
+    }
+
+    private static function isLocal(string $path): bool
+    {
+        $segments = explode('/', str_replace('\\', '/', $path));
+        $elsewhere = preg_match('#^([a-z][a-z0-9+.-]+:|[/\\\\]{2})#i', $path) === 1;
+
+        return !$elsewhere && !str_contains($path, "\0") && !in_array('..', $segments, true);
     }
 
     /**
@@ -97,10 +116,11 @@ final readonly class Env
     {
         $host = $this->values[$name] ?? null;
 
-        if ($host === null) {
-            return $default;
-        }
+        return $host === null ? $default : self::validHost($name, $host);
+    }
 
+    private static function validHost(string $name, string $host): string
+    {
         $named = preg_match('/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?\z/i', $host) === 1;
 
         if (!$named && filter_var($host, FILTER_VALIDATE_IP) === false) {
@@ -121,8 +141,8 @@ final readonly class Env
 
     public function int(string $name, int $default = 0): int
     {
-        $value = $this->values[$name] ?? null;
+        $value = $this->values[$name] ?? '';
 
-        return $value !== null && is_numeric($value) ? (int) $value : $default;
+        return is_numeric($value) ? (int) $value : $default;
     }
 }

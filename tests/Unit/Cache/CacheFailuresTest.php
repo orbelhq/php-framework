@@ -66,11 +66,7 @@ final class CacheFailuresTest extends TestCase
 
     public function testAnExpiredEntryIsNotDeletedWithoutTheLockOfItsKey(): void
     {
-        $hash = hash('sha256', 'key');
-        $file = sprintf('%s/%s.cache', $this->directory, $hash);
-        $lock = sprintf('%s/%s.lock', $this->directory, substr($hash, 0, 2));
-        mkdir($lock, 0o700, true);
-        Files::write($file, new Entry('key', 'value', time() - 1)->encode());
+        [$file, $lock] = $this->expiredEntryUnderATakenLock();
 
         try {
             $this->expectException(CacheException::class);
@@ -79,6 +75,22 @@ final class CacheFailuresTest extends TestCase
             rmdir($lock);
             self::assertFileExists($file);
         }
+    }
+
+    /**
+     * Writes an expired entry of `key` and puts a folder in place of its lock, so the lock cannot be taken.
+     *
+     * @return array{string, string} The file of the entry and the folder of the lock.
+     */
+    private function expiredEntryUnderATakenLock(): array
+    {
+        $hash = hash('sha256', 'key');
+        $file = sprintf('%s/%s.cache', $this->directory, $hash);
+        $lock = sprintf('%s/%s.lock', $this->directory, substr($hash, 0, 2));
+        mkdir($lock, 0o700, true);
+        Files::write($file, new Entry('key', 'value', time() - 1)->encode());
+
+        return [$file, $lock];
     }
 
     public function testIncrementReportsACountThatCannotBeStored(): void

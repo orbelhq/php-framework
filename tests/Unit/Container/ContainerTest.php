@@ -12,6 +12,7 @@ use Orbel\Tests\Fixtures\UserController;
 use Orbel\Tests\Fixtures\UserRepository;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
+use RuntimeException;
 
 final class ContainerTest extends TestCase
 {
@@ -76,5 +77,24 @@ final class ContainerTest extends TestCase
 
         $this->expectExceptionMessage('Circular dependency while resolving "a".');
         $container->get('a');
+    }
+
+    public function testAServiceThatFailedCanBeAskedForAgain(): void
+    {
+        $container = new Container();
+        $container->set('a', static fn(): never => throw new RuntimeException('Not yet'));
+
+        self::assertSame(['Not yet', 'Not yet'], [self::failure($container), self::failure($container)]);
+    }
+
+    private static function failure(Container $container): string
+    {
+        try {
+            $container->get('a');
+        } catch (RuntimeException $error) {
+            return $error->getMessage();
+        }
+
+        return 'no error';
     }
 }

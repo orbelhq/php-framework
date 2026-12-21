@@ -38,12 +38,7 @@ final class FoldersTest extends TestCase
 
     public function testATreeIsRemovedWithoutFollowingALinkedFolder(): void
     {
-        mkdir($this->folder . '/kept');
-        Files::write($this->folder . '/kept/file', 'x');
-        mkdir($this->folder . '/tree/a/b', recursive: true);
-        Files::write($this->folder . '/tree/a/b/file', 'x');
-        Files::write($this->folder . '/tree/file', 'x');
-        symlink($this->folder . '/kept', $this->folder . '/tree/link');
+        $this->treeWithALinkToAnotherFolder();
 
         Folders::remove($this->folder . '/tree');
         Folders::remove($this->folder . '/kept/file');
@@ -80,5 +75,18 @@ final class FoldersTest extends TestCase
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage(sprintf('Cannot list "%s/missing": ', $this->folder));
         Folders::files($this->folder . '/missing');
+    }
+
+    /**
+     * Writes `tree/` with nested files and a link to `kept/`, a folder holding a file.
+     */
+    private function treeWithALinkToAnotherFolder(): void
+    {
+        mkdir($this->folder . '/kept');
+        Files::write($this->folder . '/kept/file', 'x');
+        mkdir($this->folder . '/tree/a/b', recursive: true);
+        Files::write($this->folder . '/tree/a/b/file', 'x');
+        Files::write($this->folder . '/tree/file', 'x');
+        symlink($this->folder . '/kept', $this->folder . '/tree/link');
     }
 }

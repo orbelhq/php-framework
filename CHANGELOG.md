@@ -27,6 +27,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- The logger replaces each `{name}` of a message once, in one pass: a context value that holds a placeholder, such as
+  a user input `{token}`, is written as it is and no longer replaced in turn by another value of the context.
 - `in` lists a number written as its text: `integer|in:1,2` accepts `2`, which it refused before; a boolean is
   never listed.
 - Only the files named `routes/v{n}.php` are versions: `v1-draft.php` is no longer loaded as version 1, nor

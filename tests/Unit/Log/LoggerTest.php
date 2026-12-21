@@ -110,18 +110,30 @@ final class LoggerTest extends TestCase
     #[Test]
     public function anUnexpectedErrorIsLoggedButAnHttpErrorIsNot(): void
     {
-        $container = new Container();
-        $container->instance(LoggerInterface::class, new Logger('debug', $this->file));
-        $app = new Application($container, new Router(), new VersionPolicy());
-        $app->routes(static function (Router $router): void {
-            $router->get('/boom', static fn(): never => throw new RuntimeException('Disk is full'));
-        });
-        $client = new TestClient($app);
+        $client = $this->clientOfAFailingRoute();
 
         self::assertSame(500, $client->get('/boom')->status());
         self::assertSame(404, $client->get('/missing')->status());
         $log = (string) file_get_contents($this->file);
         self::assertStringContainsString(' ERROR RuntimeException: Disk is full {"at":"', $log);
         self::assertSame(1, substr_count($log, "\n"));
+    }
+
+    /**
+     * A client of an application that logs to the test file and whose route `/boom` fails.
+     */
+    private function clientOfAFailingRoute(): TestClient
+    {
+        $container = new Container();
+        $container->instance(LoggerInterface::class, new Logger('debug', $this->file));
+        $app = new Application($container, new Router(), new VersionPolicy());
+        $app->routes(self::routes(...));
+
+        return new TestClient($app);
+    }
+
+    private static function routes(Router $router): void
+    {
+        $router->get('/boom', static fn(): never => throw new RuntimeException('Disk is full'));
     }
 }
