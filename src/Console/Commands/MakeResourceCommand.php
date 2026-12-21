@@ -9,8 +9,10 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Console\Stub;
 use Orbel\Data\Plural;
 use Orbel\Foundation\AppLoader;
+use Orbel\Routing\Route;
 use Orbel\Validation\Rule;
 use Override;
 use RuntimeException;
@@ -110,13 +112,15 @@ final readonly class MakeResourceCommand implements Command
     private function resourceRules(string $name): array
     {
         $path = '/' . Plural::table($name);
+        $store = array_find(
+            new AppLoader($this->basePath)->load()->router->routes,
+            static fn(Route $route): bool => $route->method === 'POST'
+                && $route->handler instanceof Closure
+                && str_ends_with($route->path, $path),
+        );
 
-        foreach (new AppLoader($this->basePath)->load()->router->routes as $route) {
-            $stores = $route->method === 'POST' && $route->handler instanceof Closure;
-
-            if ($stores && str_ends_with($route->path, $path)) {
-                return $route->rules;
-            }
+        if ($store !== null) {
+            return $store->rules;
         }
 
         $message = "No \$router->resource('%s', ...) with a store action in the routes.";
@@ -139,29 +143,13 @@ final readonly class MakeResourceCommand implements Command
         self::assertFields(array_keys($rules));
         $directory = 'src/' . Plural::of($name);
         $values = self::values($name, $rules);
-        $created = [];
+        $files = [];
 
         foreach (self::FILES as $stub => $suffix) {
-            $file = sprintf('%s/%s%s.php', $directory, $name, $suffix);
-            $path = $this->basePath . '/' . $file;
-
-            if (is_file($path)) {
-                throw new RuntimeException(sprintf('%s already exists.', $file));
-            }
-
-            $template = (string) file_get_contents(dirname(__DIR__) . '/Stubs/' . $stub . '.stub');
-            $created[$path] = strtr($template, $values);
+            $files[sprintf('%s/%s%s.php', $directory, $name, $suffix)] = Stub::render($stub, $values);
         }
 
-        if (!is_dir($this->basePath . '/' . $directory)) {
-            mkdir($this->basePath . '/' . $directory, 0o777, true);
-        }
-
-        foreach ($created as $path => $contents) {
-            file_put_contents($path, $contents);
-        }
-
-        return array_map(fn(string $path): string => substr($path, strlen($this->basePath) + 1), array_keys($created));
+        return Stub::create($this->basePath, $files);
     }
 
     /**
@@ -201,7 +189,7 @@ final readonly class MakeResourceCommand implements Command
         return [
             '{{name}}' => $name,
             '{{plural}}' => Plural::of($name),
-            '{{lower}}' => strtolower($name),
+            '{{lower}}' => Plural::words($name, ' '),
             '{{lowerPlural}}' => Plural::table($name),
             '{{variable}}' => $variable,
             '{{variablePlural}}' => Plural::of($variable),
@@ -215,27 +203,23 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function phpType(array $rules): string
     {
-        foreach (self::PHP_TYPES as $rule => $type) {
-            if (in_array($rule, $rules, true)) {
-                return $type;
-            }
-        }
+        $isRule = static fn(string $type, string $rule): bool => in_array($rule, $rules, true);
 
-        return 'string';
+        return array_find(self::PHP_TYPES, $isRule) ?? 'string';
     }
 
     /**
      * The `use` line of the controller and the five routes of a domain, written like the skeleton's.
      *
      * @param array<string, string> $rules
-     * @param ?string $path such as `/order_items`, by default the model name in lowercase with an `s`: `/orderitems`
+     * @param ?string $path such as `/order_items`, by default the plural of the model in kebab-case: `/order-items`
      *
      * @return array{string, string}
      */
     public static function routes(string $name, array $rules, ?string $path = null): array
     {
         $path ??= '/' . Plural::route($name);
-        $one = strtolower((string) preg_replace('/(?<!^)[A-Z]/', ' $0', $name));
+        $one = Plural::words($name, ' ');
         $a = in_array($one[0], ['a', 'e', 'i', 'o'], true) ? 'an' : 'a';
         $route = static fn(string $method, string $uri, string $action, string $summary): string => sprintf(
             "\$router->%s('%s', [%sController::class, '%s'])\n    ->summary('%s')",
@@ -268,7 +252,6 @@ final readonly class MakeResourceCommand implements Command
             => var_export($field, true) . ' => ' . var_export($rule, true);
         $items = array_map($item, array_keys($rules), $rules);
         $line = "\n    ->rules([" . implode(', ', $items) . ']);';
-
         $lines = "\n    ->rules([\n        " . implode(",\n        ", $items) . ",\n    ]);";
 
         return strlen($line) <= 120 ? $line : $lines;

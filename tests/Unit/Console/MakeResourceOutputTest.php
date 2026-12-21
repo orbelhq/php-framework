@@ -129,6 +129,15 @@ final class MakeResourceOutputTest extends TestCase
         $this->make(['Lamp', '--eject']);
     }
 
+    public function testTheSummariesNameAnAcronymAsOneWord(): void
+    {
+        [, $routes] = MakeResourceCommand::routes('APIKey', []);
+
+        self::assertStringContainsString("\$router->get('/api-keys', [APIKeyController::class, 'index'])", $routes);
+        self::assertStringContainsString("->summary('List the api keys')", $routes);
+        self::assertStringContainsString("->summary('Show an api key')", $routes);
+    }
+
     public function testRulesUpTo120CharactersStayOnOneLine(): void
     {
         [, $short] = MakeResourceCommand::routes('Note', ['f' => str_repeat('x', 94)]);

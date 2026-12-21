@@ -22,10 +22,9 @@ final readonly class ProcessRunner
      */
     public function capture(array $command): array
     {
-        $line = implode(' ', array_map(escapeshellarg(...), $command)) . ' 2>&1';
         $output = [];
         $exitCode = 0;
-        exec('cd ' . escapeshellarg($this->basePath) . ' && ' . $line, $output, $exitCode);
+        exec($this->shell($command) . ' 2>&1', $output, $exitCode);
 
         return ['exit_code' => $exitCode, 'output' => implode("\n", $output)];
     }
@@ -38,9 +37,20 @@ final readonly class ProcessRunner
     public function stream(array $command): int
     {
         $exitCode = 0;
-        $line = implode(' ', array_map(escapeshellarg(...), $command));
-        passthru('cd ' . escapeshellarg($this->basePath) . ' && ' . $line, $exitCode);
+        passthru($this->shell($command), $exitCode);
 
         return $exitCode;
+    }
+
+    /**
+     * The shell line that runs the command from the project folder, each argument quoted.
+     *
+     * @param list<string> $command
+     */
+    private function shell(array $command): string
+    {
+        $line = implode(' ', array_map(escapeshellarg(...), $command));
+
+        return 'cd ' . escapeshellarg($this->basePath) . ' && ' . $line;
     }
 }

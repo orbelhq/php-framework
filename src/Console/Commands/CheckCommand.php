@@ -47,8 +47,13 @@ final readonly class CheckCommand implements Command
             $steps[] = ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
         }
 
-        $passed = array_filter($steps, static fn(array $step): bool => !$step['passed']) === [];
-        $arguments->json() ? $output->json(['passed' => $passed, 'steps' => $steps]) : $this->report($steps, $output);
+        $passed = array_all($steps, static fn(array $step): bool => $step['passed']);
+
+        if ($arguments->json()) {
+            $output->json(['passed' => $passed, 'steps' => $steps]);
+        } else {
+            $this->report($steps, $output);
+        }
 
         return $passed ? 0 : 1;
     }

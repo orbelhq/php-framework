@@ -37,7 +37,24 @@ final class Output
      */
     public function result(Arguments $arguments, mixed $data, string $text): void
     {
-        $arguments->json() ? $this->json($data) : $this->line($text);
+        if ($arguments->json()) {
+            $this->json($data);
+
+            return;
+        }
+
+        $this->line($text);
+    }
+
+    /**
+     * Prints the files a command wrote and what to do next: `Created: routes/v2.php`, then the next step.
+     *
+     * @param list<string> $files
+     */
+    public function files(Arguments $arguments, string $verb, array $files, string $next): void
+    {
+        $text = sprintf('%s: %s%s%s', $verb, implode(', ', $files), PHP_EOL, $next);
+        $this->result($arguments, ['files' => $files, 'next' => $next], $text);
     }
 
     /**

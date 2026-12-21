@@ -56,8 +56,7 @@ final readonly class VersionDeprecateCommand implements Command
         $this->write($deprecated);
         $headers = $sunset === null ? '' : ' and Sunset ' . $sunset;
         $next = sprintf('Every v%s response now carries the Deprecation header%s.', $version, $headers);
-        $file = 'config/versions.php';
-        $output->result($arguments, ['files' => [$file], 'next' => $next], 'Updated: ' . $file . PHP_EOL . $next);
+        $output->files($arguments, 'Updated', ['config/versions.php'], $next);
 
         return 0;
     }
