@@ -98,6 +98,18 @@ final class ApplicationTest extends TestCase
         self::assertSame('/v1/users/3', $response->header('Location'));
     }
 
+    public function testTheLocationOfACreatedUserIgnoresATrailingSlash(): void
+    {
+        self::assertSame('/v1/users/3', $this->client->post('/v1/users/', ['name' => 'Linus'])->header('Location'));
+    }
+
+    public function testABodyOfWhitespaceIsAnEmptyInput(): void
+    {
+        $request = new ServerRequest('POST', '/v1/users', ['Content-Type' => 'application/json'], " \n ");
+
+        self::assertSame(422, $this->app->handle($request)->getStatusCode());
+    }
+
     public function testHeadAnswersLikeGetWithoutABody(): void
     {
         $response = $this->client->request('HEAD', '/v1/users/1');

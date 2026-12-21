@@ -29,22 +29,48 @@ final class HttpSemantics
     public static function finish(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $response = self::defaults($request, $response);
-        $gzip = self::compressible($response);
 
-        if ($gzip) {
-            $response = $response->withAddedHeader('Vary', 'Accept-Encoding');
-            $gzip = self::acceptsGzip($request->getHeaderLine('Accept-Encoding'));
-        }
+        return self::compressible($response)
+            ? self::negotiated($request, $response->withAddedHeader('Vary', 'Accept-Encoding'))
+            : self::tagged($request, $response, false);
+    }
 
-        if (in_array($request->getMethod(), ['GET', 'HEAD'], true) && $response->getStatusCode() === 200) {
-            $tag = ETag::of($response);
-            $response = $response->withHeader('ETag', $gzip ? ETag::gzip($tag) : $tag);
+    /**
+     * A compressible response, gzipped when `Accept-Encoding` takes it.
+     */
+    private static function negotiated(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return self::tagged($request, $response, self::acceptsGzip($request->getHeaderLine('Accept-Encoding')));
+    }
 
-            if (ETag::noneMatch($request->getHeaderLine('If-None-Match'), $tag)) {
-                return self::notModified($response);
-            }
-        }
+    /**
+     * The `ETag` of a `200` to `GET` or `HEAD`, which answers `304` when `If-None-Match` names it.
+     */
+    private static function tagged(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        bool $gzip,
+    ): ResponseInterface {
+        return in_array($request->getMethod(), ['GET', 'HEAD'], true) && $response->getStatusCode() === 200
+            ? self::revalidated($request, $response, $gzip)
+            : self::compressed($response, $gzip);
+    }
 
+    private static function revalidated(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        bool $gzip,
+    ): ResponseInterface {
+        $tag = ETag::of($response);
+        $response = $response->withHeader('ETag', $gzip ? ETag::gzip($tag) : $tag);
+
+        return ETag::noneMatch($request->getHeaderLine('If-None-Match'), $tag)
+            ? self::notModified($response)
+            : self::compressed($response, $gzip);
+    }
+
+    private static function compressed(ResponseInterface $response, bool $gzip): ResponseInterface
+    {
         return $gzip ? self::gzip($response) : $response;
     }
 
@@ -56,11 +82,14 @@ final class HttpSemantics
             'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
             'Referrer-Policy' => 'no-referrer',
         ];
+        $missing = array_filter(
+            $defaults,
+            static fn(string $name): bool => !$response->hasHeader($name),
+            ARRAY_FILTER_USE_KEY,
+        );
 
-        foreach ($defaults as $name => $value) {
-            if (!$response->hasHeader($name)) {
-                $response = $response->withHeader($name, $value);
-            }
+        foreach ($missing as $name => $value) {
+            $response = $response->withHeader($name, $value);
         }
 
         return $response;
@@ -73,15 +102,16 @@ final class HttpSemantics
      */
     private static function cacheControl(ServerRequestInterface $request, ResponseInterface $response): string
     {
-        if ($response->getStatusCode() === 401 || $response->hasHeader('Set-Cookie')) {
-            return 'no-store';
-        }
+        return $response->getStatusCode() === 401 || $response->hasHeader('Set-Cookie')
+            ? 'no-store'
+            : self::revalidation($request);
+    }
 
-        $cookies = $request->getCookieParams();
-        $signedIn = $request->hasHeader('Authorization')
-            || isset($cookies[Sessions::COOKIE]);
-
-        return $signedIn ? 'private, no-cache' : 'no-cache';
+    private static function revalidation(ServerRequestInterface $request): string
+    {
+        return $request->hasHeader('Authorization') || isset($request->getCookieParams()[Sessions::COOKIE])
+            ? 'private, no-cache'
+            : 'no-cache';
     }
 
     private static function compressible(ResponseInterface $response): bool
@@ -96,15 +126,31 @@ final class HttpSemantics
      */
     private static function acceptsGzip(string $header): bool
     {
-        $weights = [];
+        $weights = array_merge(...array_map(self::weight(...), explode(',', strtolower($header))));
 
-        foreach (explode(',', strtolower($header)) as $coding) {
-            if (preg_match('/^\s*([a-z*-]+)\s*(;\s*q=([0-9.]+))?/', $coding, $part) === 1) {
-                $weights[$part[1]] = isset($part[3]) ? (float) $part[3] : 1.0;
-            }
-        }
+        return ($weights['gzip'] ?? self::fallbackWeight($weights)) > 0;
+    }
 
-        return ($weights['gzip'] ?? $weights['x-gzip'] ?? $weights['*'] ?? 0.0) > 0;
+    /**
+     * The weight of `x-gzip`, else of `*`, else zero.
+     *
+     * @param array<string, float> $weights
+     */
+    private static function fallbackWeight(array $weights): float
+    {
+        return $weights['x-gzip'] ?? $weights['*'] ?? 0.0;
+    }
+
+    /**
+     * The coding of one entry of `Accept-Encoding` and its weight, `1` when it has no `q`.
+     *
+     * @return array<string, float>
+     */
+    private static function weight(string $coding): array
+    {
+        return preg_match('/^\s*([a-z*-]+)\s*(;\s*q=([0-9.]+))?/', $coding, $part) === 1
+            ? [$part[1] => isset($part[3]) ? (float) $part[3] : 1.0]
+            : [];
     }
 
     private static function notModified(ResponseInterface $response): ResponseInterface

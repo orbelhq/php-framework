@@ -14,6 +14,7 @@ use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\Refuse;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
@@ -95,6 +96,14 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame('gzip', $this->gzip('*')->header('Content-Encoding'));
         self::assertSame(304, $this->gzip('gzip', $plain->header('ETag'))->status());
         self::assertSame('', $this->client->get('/v1/note', ['Accept-Encoding' => 'gzip'])->header('Content-Encoding'));
+    }
+
+    #[TestWith(['GZIP', 'gzip'])]
+    #[TestWith(['x-gzip, *;q=0', 'gzip'])]
+    #[TestWith(['1gzip', ''])]
+    public function testTheCodingIsReadInAnyCaseAndBeforeTheWildcard(string $acceptEncoding, string $encoding): void
+    {
+        self::assertSame($encoding, $this->gzip($acceptEncoding)->header('Content-Encoding'));
     }
 
     public function testIfMatchLetsAWriteThroughOnlyOnTheCurrentRepresentation(): void

@@ -20,7 +20,9 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\BreakingMiddleware;
 use Orbel\Tests\Fixtures\CollectingLogger;
+use Orbel\Tests\Fixtures\ForeignScripts;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Orbel\Tests\Fixtures\TraceMiddleware;
 use Override;
@@ -29,7 +31,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
-use RuntimeException;
 
 final class ApplicationServicesTest extends TestCase
 {
@@ -55,11 +56,16 @@ final class ApplicationServicesTest extends TestCase
         $versions = new VersionPolicy();
         $app = new Application($container, $router, $versions);
 
-        self::assertFalse($app->debug);
         self::assertSame($app, $container->get(Application::class));
-        self::assertSame($container, $container->get(Container::class));
-        self::assertSame($router, $container->get(Router::class));
-        self::assertSame($versions, $container->get(VersionPolicy::class));
+        self::assertSame(
+            [$container, $router, $versions],
+            [$container->get(Container::class), $container->get(Router::class), $container->get(VersionPolicy::class)],
+        );
+    }
+
+    public function testAnApplicationIsOutOfDebugByDefault(): void
+    {
+        self::assertFalse(new Application(new Container(), new Router(), new VersionPolicy())->debug);
     }
 
     public function testOneLoggerServesBothItsClassAndThePsrInterface(): void
@@ -170,19 +176,7 @@ final class ApplicationServicesTest extends TestCase
 
     public function testOnlyTheFilesNamedAfterAVersionAreRoutes(): void
     {
-        mkdir($this->project . '/extra');
-        file_put_contents($this->project . '/extra/v1-draft.php', '<?php return "never loaded";');
-        file_put_contents($this->project . '/extra/vnext.php', '<?php return "never loaded";');
-        file_put_contents($this->project . '/extra/v1-v3.php', '<?php return "never loaded";');
-        file_put_contents($this->project . '/extra/v02.php', '<?php return "never loaded";');
-
-        foreach (['v10', 'v9', 'v2'] as $version) {
-            file_put_contents(
-                $this->project . "/extra/{$version}.php",
-                ProjectFile::routes("\$router->get('/ping', static fn(): array => []);"),
-            );
-        }
-
+        $this->writeExtraRoutes();
         $app = Application::create($this->project);
         $app->loadRoutes($this->project . '/extra');
         $paths = array_map(static fn(Route $route): string => $route->path, $app->router->routes);
@@ -216,18 +210,8 @@ final class ApplicationServicesTest extends TestCase
 
     public function testAnErrorOutsideTheRoutesIsReportedToTheLogger(): void
     {
-        $app = $this->appWithPing();
         $logger = new CollectingLogger();
-        $app->container->instance(LoggerInterface::class, $logger);
-        $app->middleware(new class implements MiddlewareInterface {
-            #[Override]
-            public function process(
-                \Psr\Http\Message\ServerRequestInterface $request,
-                \Psr\Http\Server\RequestHandlerInterface $handler,
-            ): \Psr\Http\Message\ResponseInterface {
-                throw new RuntimeException('The middleware broke.');
-            }
-        });
+        $app = $this->appLoggingTo($logger, new BreakingMiddleware());
 
         self::assertSame(500, new TestClient($app)->get('/v1/ping')->status());
         self::assertCount(1, $logger->lines);
@@ -236,27 +220,41 @@ final class ApplicationServicesTest extends TestCase
 
     public function testAPageThatCouldRunScriptsOfAnotherSiteIsAnErrorReportedToTheLogger(): void
     {
-        $app = $this->appWithPing();
         $logger = new CollectingLogger();
-        $app->container->instance(LoggerInterface::class, $logger);
-        $app->middleware(new class implements MiddlewareInterface {
-            #[Override]
-            public function process(
-                \Psr\Http\Message\ServerRequestInterface $request,
-                \Psr\Http\Server\RequestHandlerInterface $handler,
-            ): \Psr\Http\Message\ResponseInterface {
-                return $handler->handle($request)
-                    ->withHeader('Content-Type', 'text/html')
-                    ->withHeader('Content-Security-Policy', 'script-src https://cdn.example.com');
-            }
-        });
-
-        $response = new TestClient($app)->get('/v1/ping');
+        $response = new TestClient($this->appLoggingTo($logger, new ForeignScripts()))->get('/v1/ping');
 
         self::assertSame(500, $response->status());
         self::assertNotSame('', $response->header('X-Request-Id'));
         self::assertSame("default-src 'none'; frame-ancestors 'none'", $response->header('Content-Security-Policy'));
         self::assertStringContainsString('runs only its own scripts', $logger->lines[0] ?? '');
+    }
+
+    /**
+     * Routes files named after a version, out of order, beside files whose name is not a version.
+     */
+    private function writeExtraRoutes(): void
+    {
+        mkdir($this->project . '/extra');
+
+        foreach (['v1-draft', 'vnext', 'v1-v3', 'v02'] as $name) {
+            file_put_contents($this->project . "/extra/{$name}.php", '<?php return "never loaded";');
+        }
+
+        foreach (['v10', 'v9', 'v2'] as $version) {
+            file_put_contents(
+                $this->project . "/extra/{$version}.php",
+                ProjectFile::routes("\$router->get('/ping', static fn(): array => []);"),
+            );
+        }
+    }
+
+    private function appLoggingTo(CollectingLogger $logger, MiddlewareInterface $middleware): Application
+    {
+        $app = $this->appWithPing();
+        $app->container->instance(LoggerInterface::class, $logger);
+        $app->middleware($middleware);
+
+        return $app;
     }
 
     private function appWithPing(): Application
@@ -274,13 +272,20 @@ final class ApplicationServicesTest extends TestCase
         $before = time();
         $sessions->start(['user' => 1]);
         $after = time();
+        $entry = $this->onlyCacheEntry();
+
+        self::assertGreaterThanOrEqual($before + $seconds, $entry->expires);
+        self::assertLessThanOrEqual($after + $seconds, $entry->expires);
+    }
+
+    private function onlyCacheEntry(): Entry
+    {
         $files = glob($this->project . '/storage/cache/*.cache');
         self::assertIsArray($files);
         self::assertCount(1, $files);
         $entry = Entry::decode((string) file_get_contents($files[0]));
         self::assertNotNull($entry);
 
-        self::assertGreaterThanOrEqual($before + $seconds, $entry->expires);
-        self::assertLessThanOrEqual($after + $seconds, $entry->expires);
+        return $entry;
     }
 }

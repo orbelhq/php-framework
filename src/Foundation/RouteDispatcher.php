@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
-use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Http\HttpException;
@@ -12,7 +11,6 @@ use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
 use Orbel\Validation\Validator;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -30,12 +28,7 @@ use Throwable;
  */
 final readonly class RouteDispatcher implements RequestHandlerInterface
 {
-    public function __construct(
-        private Container $container,
-        private Router $router,
-        private VersionPolicy $versions,
-        private bool $debug,
-    ) {}
+    public function __construct(private Application $app) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -45,8 +38,13 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         } catch (Throwable $error) {
             $this->report($error);
 
-            return ProblemDetails::fromThrowable($error, $this->debug);
+            return ProblemDetails::fromThrowable($error, $this->app->debug);
         }
+    }
+
+    public function router(): Router
+    {
+        return $this->app->router;
     }
 
     /**
@@ -54,9 +52,9 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
      */
     public function report(Throwable $error): void
     {
-        $logger = $this->container->has(LoggerInterface::class) ? $this->container->get(LoggerInterface::class) : null;
+        $logger = $this->logger();
 
-        if ($error instanceof HttpException || !$logger instanceof LoggerInterface) {
+        if ($error instanceof HttpException || $logger === null) {
             return;
         }
 
@@ -64,30 +62,55 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         $logger->error($error::class . ': ' . $error->getMessage(), ['at' => $at]);
     }
 
-    private function dispatch(ServerRequestInterface $request): ResponseInterface
-    {
-        $allowed = $request->getMethod() === 'OPTIONS' ? $this->router->allowed($request->getUri()->getPath()) : [];
-
-        if ($allowed !== []) {
-            return Json::noContent()->withHeader('Allow', implode(', ', $allowed));
-        }
-
-        $match = $this->router->match($request->getMethod(), $request->getUri()->getPath());
-        $request = $request->withAttribute(RouteMatch::class, $match);
-
-        $middleware = array_map($this->resolve(...), $match->route->middleware);
-        $tables = fn(string $name): Table => $this->container->make(Storage::class)->table($name);
-        $invoker = new ControllerInvoker($this->container, new Validator($tables));
-        $pipeline = new Pipeline([...$middleware, new IfMatch($this)], new RouteHandler($invoker));
-
-        return $this->versions->decorate($pipeline->handle($request), $match->route->version);
-    }
-
     /**
      * @param class-string<MiddlewareInterface>|MiddlewareInterface $middleware
      */
     public function resolve(string|MiddlewareInterface $middleware): MiddlewareInterface
     {
-        return $middleware instanceof MiddlewareInterface ? $middleware : $this->container->make($middleware);
+        return $middleware instanceof MiddlewareInterface ? $middleware : $this->app->container->make($middleware);
+    }
+
+    private function logger(): ?LoggerInterface
+    {
+        $container = $this->app->container;
+        $logger = $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : null;
+
+        return $logger instanceof LoggerInterface ? $logger : null;
+    }
+
+    private function dispatch(ServerRequestInterface $request): ResponseInterface
+    {
+        return $this->preflight($request) ?? $this->routed($request);
+    }
+
+    /**
+     * The `204` of an `OPTIONS` request with the methods its path allows, or null.
+     */
+    private function preflight(ServerRequestInterface $request): ?ResponseInterface
+    {
+        $path = $request->getUri()->getPath();
+        $allowed = $request->getMethod() === 'OPTIONS' ? $this->app->router->allowed($path) : [];
+
+        return $allowed === [] ? null : Json::noContent()->withHeader('Allow', implode(', ', $allowed));
+    }
+
+    /**
+     * The answer of the matched route, through its middleware, `If-Match` and its controller.
+     */
+    private function routed(ServerRequestInterface $request): ResponseInterface
+    {
+        $match = $this->app->router->match($request->getMethod(), $request->getUri()->getPath());
+        $middleware = array_map($this->resolve(...), $match->route->middleware);
+        $pipeline = new Pipeline([...$middleware, new IfMatch($this)], new RouteHandler($this->invoker()));
+        $response = $pipeline->handle($request->withAttribute(RouteMatch::class, $match));
+
+        return $this->app->versions->decorate($response, $match->route->version);
+    }
+
+    private function invoker(): ControllerInvoker
+    {
+        $tables = fn(string $name): Table => $this->app->container->make(Storage::class)->table($name);
+
+        return new ControllerInvoker($this->app->container, new Validator($tables));
     }
 }

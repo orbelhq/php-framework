@@ -44,29 +44,59 @@ final readonly class WorkerRunner
             $this->app->log(new RequestLog($this->logger()));
         }
 
-        $handle = function (): void {
-            $this->emitter->emit($this->app->handle($this->createRequest()));
-        };
-
         if (!function_exists('frankenphp_handle_request')) {
-            $handle();
+            $this->handleOne();
 
             return;
         }
 
-        $max = $this->maxRequests ?? $this->app->container->make(Env::class)->int('MAX_REQUESTS');
+        $this->serve(frankenphp_handle_request(...));
+    }
+
+    /**
+     * Serves requests until FrankenPHP stops the worker or the worker has served its maximum.
+     *
+     * @param Closure(callable): bool $handleRequest `frankenphp_handle_request()`
+     */
+    private function serve(Closure $handleRequest): void
+    {
+        $max = $this->maxRequests();
         $pruneAt = time();
 
-        for ($served = 0; $max === 0 || $served < $max; ++$served) {
-            $keepRunning = frankenphp_handle_request($handle);
-            gc_collect_cycles();
-
-            if (!$keepRunning) {
-                return;
-            }
-
+        for ($served = 0; self::below($served, $max) && $this->serveOne($handleRequest); ++$served) {
             $pruneAt = $this->pruneFrom($pruneAt);
         }
+    }
+
+    /**
+     * The `$maxRequests` argument, else `MAX_REQUESTS` of the `Env`; 0 for no maximum.
+     */
+    private function maxRequests(): int
+    {
+        return $this->maxRequests ?? $this->app->container->make(Env::class)->int('MAX_REQUESTS');
+    }
+
+    private static function below(int $served, int $max): bool
+    {
+        return $max === 0 || $served < $max;
+    }
+
+    /**
+     * Serves one request; false when FrankenPHP stops the worker.
+     *
+     * @param Closure(callable): bool $handleRequest
+     */
+    private function serveOne(Closure $handleRequest): bool
+    {
+        $keepRunning = $handleRequest($this->handleOne(...));
+        gc_collect_cycles();
+
+        return $keepRunning;
+    }
+
+    private function handleOne(): void
+    {
+        $this->emitter->emit($this->app->handle($this->createRequest()));
     }
 
     /**

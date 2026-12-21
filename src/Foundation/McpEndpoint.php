@@ -9,7 +9,6 @@ use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Mcp\Server;
 use Orbel\Routing\Route;
-use Orbel\Routing\Router;
 use Orbel\Session\RequireSession;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -36,39 +35,43 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     /**
      * @param list<MiddlewareInterface> $middleware the global middleware, run again for each tool call
      */
-    public function __construct(
-        private Router $router,
-        private RouteDispatcher $dispatcher,
-        private array $middleware = [],
-    ) {}
+    public function __construct(private RouteDispatcher $dispatcher, private array $middleware = []) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $onPath = $request->getUri()->getPath() === self::PATH;
-        $exposed = static fn(Route $route): bool => $route->mcp;
-        $routes = $onPath ? array_filter($this->router->routes, $exposed) : [];
+        $routes = $this->exposed($request);
 
-        if ($routes === []) {
-            return $this->dispatcher->handle($request);
-        }
+        return $routes === []
+            ? $this->dispatcher->handle($request)
+            : (self::refusal($request) ?? $this->answer($routes, $request));
+    }
 
-        $refusal = self::refusal($request);
+    /**
+     * The routes exposed as tools, on `/mcp` only.
+     *
+     * @return array<int, Route>
+     */
+    private function exposed(ServerRequestInterface $request): array
+    {
+        return $request->getUri()->getPath() === self::PATH
+            ? array_filter($this->dispatcher->router()->routes, static fn(Route $route): bool => $route->mcp)
+            : [];
+    }
 
-        if ($refusal !== null) {
-            return $refusal;
-        }
-
-        $tools = $this->tools($routes, $request);
+    /**
+     * @param array<int, Route> $routes
+     */
+    private function answer(array $routes, ServerRequestInterface $request): ResponseInterface
+    {
         $handler = new Pipeline($this->middleware, $this->dispatcher);
-        $server = new Server(Application::VERSION, new RouteTools($tools, $handler, $request, $this->router));
+        $calls = new RouteCalls($handler, new ToolRequests($request, $this->dispatcher->router()));
+        $server = new Server(Application::VERSION, new RouteTools($this->tools($routes, $request), $calls));
         $response = $server->answer(Json::body($request));
 
-        if ($response === null) {
-            return new Response(202);
-        }
-
-        return new Response(200, ['Content-Type' => 'application/json'], Json::encode($response));
+        return $response === null
+            ? new Response(202)
+            : new Response(200, ['Content-Type' => 'application/json'], Json::encode($response));
     }
 
     /**
@@ -76,12 +79,14 @@ final readonly class McpEndpoint implements RequestHandlerInterface
      */
     private static function refusal(ServerRequestInterface $request): ?ResponseInterface
     {
+        return $request->getMethod() === 'POST'
+            ? self::refusedMessage($request)
+            : ProblemDetails::response(405, 'Send MCP messages with POST.', headers: ['Allow' => 'POST']);
+    }
+
+    private static function refusedMessage(ServerRequestInterface $request): ?ResponseInterface
+    {
         return match (true) {
-            $request->getMethod() !== 'POST' => ProblemDetails::response(
-                405,
-                'Send MCP messages with POST.',
-                headers: ['Allow' => 'POST'],
-            ),
             !Json::sentBy($request) => ProblemDetails::response(415, 'Send MCP messages as application/json.'),
             !self::sameOrigin($request) => ProblemDetails::response(403, self::FOREIGN),
             default => null,
@@ -95,14 +100,22 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     {
         $origin = $request->getHeaderLine('Origin');
 
-        if ($origin === '') {
-            return true;
-        }
+        return $origin === '' || self::isHost(self::hostOf($origin), $request->getHeaderLine('Host'));
+    }
 
+    /**
+     * The host and port of an origin, such as `localhost:8000`.
+     */
+    private static function hostOf(string $origin): string
+    {
         $url = parse_url($origin);
-        $host = ($url['host'] ?? '') . (isset($url['port']) ? ':' . $url['port'] : '');
 
-        return $host !== '' && strcasecmp($host, $request->getHeaderLine('Host')) === 0;
+        return ($url['host'] ?? '') . (isset($url['port']) ? ':' . $url['port'] : '');
+    }
+
+    private static function isHost(string $host, string $expected): bool
+    {
+        return $host !== '' && strcasecmp($host, $expected) === 0;
     }
 
     /**
@@ -130,16 +143,21 @@ final readonly class McpEndpoint implements RequestHandlerInterface
      */
     private function guards(Route $route): array
     {
-        $guards = [];
+        $guards = array_filter(
+            array_map($this->guard(...), $route->middleware),
+            static fn(?RequireSession $guard): bool => $guard instanceof RequireSession,
+        );
 
-        foreach ($route->middleware as $middleware) {
-            $guard = $middleware === RequireSession::class ? $this->dispatcher->resolve($middleware) : $middleware;
+        return array_combine(array_map(spl_object_id(...), $guards), $guards);
+    }
 
-            if ($guard instanceof RequireSession) {
-                $guards[spl_object_id($guard)] = $guard;
-            }
-        }
+    /**
+     * @param class-string<MiddlewareInterface>|MiddlewareInterface $middleware
+     */
+    private function guard(string|MiddlewareInterface $middleware): ?RequireSession
+    {
+        $guard = $middleware === RequireSession::class ? $this->dispatcher->resolve($middleware) : $middleware;
 
-        return $guards;
+        return $guard instanceof RequireSession ? $guard : null;
     }
 }

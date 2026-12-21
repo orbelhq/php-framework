@@ -47,25 +47,42 @@ final readonly class IfMatch implements MiddlewareInterface
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $ifMatch = $request->getHeaderLine('If-Match');
-        $ifNoneMatch = $request->getHeaderLine('If-None-Match');
+        return self::isConditionalWrite($request)
+            ? $this->conditional($request, $handler)
+            : $handler->handle($request);
+    }
 
-        if ($ifMatch . $ifNoneMatch === '' || !in_array($request->getMethod(), self::WRITES, true)) {
-            return $handler->handle($request);
-        }
+    private static function isConditionalWrite(ServerRequestInterface $request): bool
+    {
+        return $request->getHeaderLine('If-Match') . $request->getHeaderLine('If-None-Match') !== ''
+            && in_array($request->getMethod(), self::WRITES, true);
+    }
 
-        $read = $request->withMethod('GET')->withoutHeader('If-Match')->withoutHeader('If-None-Match')
-            ->withBody(Stream::create(''))->withParsedBody(null)->withUploadedFiles([]);
-        $current = $this->routes->handle($read);
+    /**
+     * The refusal of the `GET` route, or the write once its preconditions hold.
+     *
+     * @throws HttpException 412 when a precondition is false
+     */
+    private function conditional(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $current = $this->routes->handle(self::read($request));
 
         if (in_array($current->getStatusCode(), self::REFUSALS, true)) {
             return $current;
         }
 
-        $tag = $current->getStatusCode() === 200 ? ETag::of($current) : null;
-        self::assertPreconditions($ifMatch, $ifNoneMatch, $tag);
+        self::assertPreconditions($request, $current->getStatusCode() === 200 ? ETag::of($current) : null);
 
         return $handler->handle($request);
+    }
+
+    /**
+     * The `GET` of the same path, with the same headers but no condition and no body.
+     */
+    private static function read(ServerRequestInterface $request): ServerRequestInterface
+    {
+        return $request->withMethod('GET')->withoutHeader('If-Match')->withoutHeader('If-None-Match')
+            ->withBody(Stream::create(''))->withParsedBody(null)->withUploadedFiles([]);
     }
 
     /**
@@ -73,14 +90,39 @@ final readonly class IfMatch implements MiddlewareInterface
      *
      * @throws HttpException 412 when a precondition is false
      */
-    private static function assertPreconditions(string $ifMatch, string $ifNoneMatch, ?string $tag): void
+    private static function assertPreconditions(ServerRequestInterface $request, ?string $tag): void
     {
-        if ($ifMatch !== '' && ($tag === null || !ETag::match($ifMatch, $tag))) {
+        self::assertMatch($request->getHeaderLine('If-Match'), $tag);
+        self::assertNoneMatch($request->getHeaderLine('If-None-Match'), $tag);
+    }
+
+    /**
+     * @throws HttpException 412 when the resource changed or does not exist
+     */
+    private static function assertMatch(string $ifMatch, ?string $tag): void
+    {
+        if ($ifMatch !== '' && !self::matches($ifMatch, $tag)) {
             throw new HttpException(412, self::CHANGED);
         }
+    }
 
-        if ($ifNoneMatch !== '' && $tag !== null && ETag::noneMatch($ifNoneMatch, $tag)) {
+    /**
+     * @throws HttpException 412 when the resource is still the one named
+     */
+    private static function assertNoneMatch(string $ifNoneMatch, ?string $tag): void
+    {
+        if ($ifNoneMatch !== '' && self::matchesNone($ifNoneMatch, $tag)) {
             throw new HttpException(412, self::EXISTS);
         }
+    }
+
+    private static function matches(string $ifMatch, ?string $tag): bool
+    {
+        return $tag !== null && ETag::match($ifMatch, $tag);
+    }
+
+    private static function matchesNone(string $ifNoneMatch, ?string $tag): bool
+    {
+        return $tag !== null && ETag::noneMatch($ifNoneMatch, $tag);
     }
 }

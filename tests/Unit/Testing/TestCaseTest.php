@@ -64,21 +64,35 @@ final class TestCaseTest extends TestCase
         $this->get('/v1/notes')->assertJsonPath('data.missing', 1);
     }
 
+    public function testTheAppIsBuiltOncePerTest(): void
+    {
+        self::assertSame($this->app(), $this->app());
+    }
+
     public function testTheStorageIsATemporaryFolderRemovedAfterTheTest(): void
     {
-        $before = $this->storages();
-        self::assertSame($this->app(), $this->app());
-        $this->client()->post('/v1/notes', ['title' => 'Buy milk'])->assertCreated();
-        $created = array_values(array_diff($this->storages(), $before));
+        $storage = $this->createdStorage();
 
-        self::assertCount(1, $created);
-        self::assertMatchesRegularExpression('#/orbel-test-[0-9a-f]{12}$#', $created[0]);
-        self::assertFileExists($created[0] . '/data/notes.json');
+        self::assertMatchesRegularExpression('#/orbel-test-[0-9a-f]{12}$#', $storage);
+        self::assertFileExists($storage . '/data/notes.json');
         self::assertDirectoryDoesNotExist(self::$project . '/storage');
 
         $this->tearDown();
 
-        self::assertDirectoryDoesNotExist($created[0]);
+        self::assertDirectoryDoesNotExist($storage);
+    }
+
+    /**
+     * The one storage folder that a write of the test creates.
+     */
+    private function createdStorage(): string
+    {
+        $before = $this->storages();
+        $this->client()->post('/v1/notes', ['title' => 'Buy milk'])->assertCreated();
+        $created = array_values(array_diff($this->storages(), $before));
+        self::assertCount(1, $created);
+
+        return $created[0];
     }
 
     /**

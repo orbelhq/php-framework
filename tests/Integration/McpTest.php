@@ -106,6 +106,11 @@ final class McpTest extends TestCase
         ], $result);
     }
 
+    public function testAnAnswerIsJson(): void
+    {
+        self::assertSame('application/json', $this->rpc('tools/list')->header('Content-Type'));
+    }
+
     public function testValidationErrorsAreToolErrors(): void
     {
         $result = $this->rpc(
