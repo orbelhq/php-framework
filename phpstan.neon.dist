@@ -16,7 +16,6 @@ parameters:
         # The functions that wait for their refactoring, held to the legacy ceilings. This list only shrinks (CI,
         # Legacy job).
         legacy:
-            - 'Orbel\Http\HttpException::__construct'
             - 'Orbel\Tests\Unit\Data\Post::__construct'
             - 'Orbel\Tests\Unit\Data\Reading::__construct'
             - 'Orbel\Tests\Unit\Database\Product::__construct'

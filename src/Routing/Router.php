@@ -189,9 +189,8 @@ final class Router
 
         return $allowed === []
             ? new HttpException(404, sprintf('No route matches "%s".', $path))
-            : new HttpException(405, sprintf('Method %s is not allowed on "%s".', $method, $path), headers: [
-                'Allow' => implode(', ', $allowed),
-            ]);
+            : new HttpException(405, sprintf('Method %s is not allowed on "%s".', $method, $path))
+                ->headers(['Allow' => implode(', ', $allowed)]);
     }
 
     /**
