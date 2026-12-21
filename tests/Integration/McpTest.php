@@ -166,10 +166,10 @@ final class McpTest extends TestCase
         );
     }
 
-    public function testTheArgumentsOfAToolCallAreEncodedInItsPath(): void
+    public function testTheArgumentsOfAToolCallReachTheControllerWhole(): void
     {
         self::assertSame(
-            ['data' => ['item' => 'a%20lamp%2Fb']],
+            ['data' => ['item' => 'a lamp/b']],
             JsonPath::at(self::callByName(['name' => 'a lamp/b']), 'structuredContent'),
         );
     }

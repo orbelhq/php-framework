@@ -77,9 +77,13 @@ final class RouterTest extends TestCase
         self::assertTrue(new VersionPolicy()->isVersioned('/v1'));
     }
 
-    public function testAStringParameterStaysEncodedAndAnIntegerMustFit(): void
+    public function testAStringParameterIsDecodedOnceAndAnIntegerMustFit(): void
     {
-        self::assertSame(['name' => 'a%20b%2Fc'], new PathPattern('/files/{name}')->match('/files/a%20b%2Fc'));
+        self::assertSame(['name' => 'a b/c'], new PathPattern('/files/{name}')->match('/files/a%20b%2Fc'));
+        self::assertSame(['name' => '%41'], new PathPattern('/files/{name}')->match('/files/%2541'));
+        self::assertNull(new PathPattern('/files/{name}')->match('/files/%FF'));
+        self::assertNull(new PathPattern('/files/{name}')->match('/files/a%00b'));
+        self::assertNull(new PathPattern('/files/{name}')->match('/files/a%0Ab'));
         self::assertNull(new PathPattern('/users/{id}')->match('/users/99999999999999999999'));
         self::assertSame(['id' => PHP_INT_MAX], new PathPattern('/users/{id}')->match('/users/09223372036854775807'));
         self::assertSame(['id' => 7], new PathPattern('/users/{id}')->match('/users/007'));
