@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
+use Orbel\Cache\Expiring;
 use Orbel\Console\Arguments;
 use Orbel\Console\Bypasses;
 use Orbel\Console\Command;
@@ -140,7 +141,7 @@ final class ToolCommandsTest extends TestCase
         $cache = new Cache($this->project . '/storage/cache');
         $cache->set('live', 'value');
         $expired = sprintf('%s/storage/cache/%s.cache', $this->project, hash('sha256', 'old'));
-        Files::write($expired, new Entry('old', 'value', time() - 1)->encode());
+        Files::write($expired, new Entry('old', new Expiring('value', time() - 1))->encode());
 
         $printed = $this->execute(new CachePruneCommand($this->project), []);
 

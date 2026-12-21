@@ -8,6 +8,7 @@ use DateInterval;
 use Generator;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
+use Orbel\Cache\Expiring;
 use Orbel\Cache\InvalidKeyException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
@@ -78,7 +79,7 @@ final class CacheTest extends TestCase
 
     public function testReadingAnExpiredEntryDeletesItsFile(): void
     {
-        $expired = $this->put('expired', new Entry('expired', 'value', time() - 1)->encode());
+        $expired = $this->put('expired', new Entry('expired', new Expiring('value', time() - 1))->encode());
 
         self::assertNull($this->cache->get('expired'));
         self::assertFileDoesNotExist($expired);
@@ -102,7 +103,7 @@ final class CacheTest extends TestCase
 
     public function testAnEntryOfAnotherKeyOrOfAnOlderVersionIsAMiss(): void
     {
-        $file = $this->put('users.1', new Entry('users.2', 'stolen', 0)->encode());
+        $file = $this->put('users.1', new Entry('users.2', new Expiring('stolen', 0))->encode());
 
         self::assertSame('none', $this->cache->get('users.1', 'none'));
         self::assertFileDoesNotExist($file);
@@ -178,8 +179,8 @@ final class CacheTest extends TestCase
 
     public function testAnEntryExpiresAtItsSecond(): void
     {
-        $this->put('now', new Entry('now', 'value', time())->encode());
-        $this->put('later', new Entry('later', 'value', time() + 60)->encode());
+        $this->put('now', new Entry('now', new Expiring('value', time()))->encode());
+        $this->put('later', new Entry('later', new Expiring('value', time() + 60))->encode());
 
         self::assertSame('none', $this->cache->get('now', 'none'));
         self::assertSame('value', $this->cache->get('later', 'none'));
@@ -223,7 +224,9 @@ final class CacheTest extends TestCase
         $stale = $this->directory . '/0-stale.cache';
         file_put_contents($stale, hash('xxh128', EntryTest::UNSERIALIZABLE) . EntryTest::UNSERIALIZABLE);
 
-        return [$this->put('expired', new Entry('expired', 'value', time() - 1)->encode()), $damaged, $stale];
+        $expired = new Entry('expired', new Expiring('value', time() - 1))->encode();
+
+        return [$this->put('expired', $expired), $damaged, $stale];
     }
 
     /**

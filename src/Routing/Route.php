@@ -29,8 +29,21 @@ final class Route
     /** @var array<string, mixed>|null the JSON schema of the response body, given by {@see responseSchema()} */
     public private(set) ?array $responseSchema = null;
 
+    public string $method {
+        get => $this->endpoint->method;
+    }
+
+    public PathPattern $pattern {
+        get => $this->endpoint->pattern;
+    }
+
     public string $path {
-        get => $this->pattern->path;
+        get => $this->endpoint->pattern->path;
+    }
+
+    /** The API version of the route, such as `1` for the routes of `routes/v1.php`; null for none. */
+    public ?int $version {
+        get => $this->endpoint->pattern->version;
     }
 
     /** The MCP tool name: the method and the path, such as `get_v1_products_id` for `GET /v1/products/{id}`. */
@@ -50,14 +63,8 @@ final class Route
 
     /**
      * @param array{class-string, string}|Closure $handler
-     * @param int|null $version the API version of the route, such as `1` for the routes of `routes/v1.php`
      */
-    public function __construct(
-        public readonly string $method,
-        public readonly PathPattern $pattern,
-        public readonly array|Closure $handler,
-        public readonly ?int $version = null,
-    ) {}
+    public function __construct(public readonly Endpoint $endpoint, public readonly array|Closure $handler) {}
 
     public function summary(string $summary): self
     {

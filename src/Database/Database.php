@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Config\Env;
 use Orbel\Data\Hydrator;
 use Orbel\Http\Page;
+use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
 use PDO;
 use PDOStatement;
@@ -215,8 +216,8 @@ final readonly class Database
         $pageSql = sprintf('%s LIMIT %d OFFSET %d', $sql, $page->size, $page->offset());
 
         return $class === null
-            ? new Paginated($this->select($pageSql, $params), $total, $page)
-            : new Paginated($this->select($pageSql, $params, $class), $total, $page);
+            ? new Paginated($this->select($pageSql, $params), new Pages($page, $total))
+            : new Paginated($this->select($pageSql, $params, $class), new Pages($page, $total));
     }
 
     /**

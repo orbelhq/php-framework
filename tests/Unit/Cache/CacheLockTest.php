@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Cache;
 
 use Orbel\Cache\Entry;
+use Orbel\Cache\Expiring;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Override;
@@ -54,7 +55,7 @@ final class CacheLockTest extends TestCase
     private function expiredEntry(): string
     {
         $file = sprintf('%s/%s.cache', $this->directory, hash('sha256', 'k'));
-        Files::write($file, new Entry('k', 'old', time() - 1)->encode());
+        Files::write($file, new Entry('k', new Expiring('old', time() - 1))->encode());
 
         return $file;
     }
@@ -72,7 +73,7 @@ final class CacheLockTest extends TestCase
         fwrite($input, "read\n");
         fclose($input);
         usleep(200_000);
-        Files::replace($file, new Entry('k', 'fresh', time() + 60)->encode(), Files::PRIVATE_FILE);
+        Files::replace($file, new Entry('k', new Expiring('fresh', time() + 60))->encode(), Files::PRIVATE_FILE);
         $lock->close();
     }
 

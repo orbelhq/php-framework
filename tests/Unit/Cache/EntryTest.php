@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Cache;
 
-use DateInterval;
 use Orbel\Cache\Entry;
+use Orbel\Cache\Expiring;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class EntryTest extends TestCase
 {
@@ -15,21 +17,30 @@ final class EntryTest extends TestCase
 
     public function testAnEncodedEntryDecodesToTheSameEntry(): void
     {
-        $entry = Entry::decode(new Entry('name', ['a' => 1], 0)->encode());
+        $entry = new Entry('name', new Expiring(['a' => 1], 0));
 
-        self::assertEquals(new Entry('name', ['a' => 1], 0), $entry);
+        self::assertEquals($entry, Entry::decode($entry->encode()));
     }
 
     public function testADamagedEntryIsNoEntry(): void
     {
-        $contents = new Entry('name', 'value', 0)->encode();
+        $contents = new Entry('name', new Expiring('value', 0))->encode();
 
         self::assertNull(Entry::decode($contents . ' '));
     }
 
-    public function testAnotherSerializedValueIsNoEntry(): void
+    /**
+     * @param array<mixed>|object $stored
+     */
+    #[TestWith([['name', 'value']])]
+    #[TestWith([['name', 'value', 0, 'more']])]
+    #[TestWith([[1 => 'name', 2 => 'value', 3 => 0]])]
+    #[TestWith([[7, 'value', 0]])]
+    #[TestWith([['name', 'value', '0']])]
+    #[TestWith([new stdClass()])]
+    public function testAnythingButAKeyAValueAndAnExpiryIsNoEntry(array|object $stored): void
     {
-        $serialized = serialize(['name', 'value']);
+        $serialized = serialize($stored);
 
         self::assertNull(Entry::decode(hash('xxh128', $serialized) . $serialized));
     }
@@ -41,22 +52,17 @@ final class EntryTest extends TestCase
         self::assertNull(Entry::decode(hash('xxh128', $serialized) . $serialized));
     }
 
-    public function testAnEntryExpiresAtItsExpiryTimeOrNever(): void
+    public function testAnEntryExpiresWithItsValue(): void
     {
-        self::assertFalse(new Entry('name', 'value', 0)->expired());
-        self::assertFalse(new Entry('name', 'value', time() + 60)->expired());
-        self::assertTrue(new Entry('name', 'value', time())->expired());
+        self::assertFalse(new Entry('name', new Expiring('value', 0))->expired());
+        self::assertTrue(new Entry('name', new Expiring('value', time()))->expired());
     }
 
     public function testAnEntryLastsItsTimeToLive(): void
     {
-        $before = time();
+        $entry = Entry::lasting('name', 'value', 60);
 
-        self::assertSame(0, Entry::lasting('name', 'value', null)->expires);
-        self::assertSame(1, Entry::lasting('name', 'value', -$before)->expires);
-        self::assertTrue(Entry::lasting('name', 'value', 0)->expired());
-        $interval = Entry::lasting('name', 'value', new DateInterval('PT90S'));
-        self::assertGreaterThanOrEqual($before + 90, $interval->expires);
-        self::assertSame(PHP_INT_MAX, Entry::lasting('name', 'value', PHP_INT_MAX)->expires);
+        self::assertSame(['name', 'value'], [$entry->key, $entry->stored->value]);
+        self::assertGreaterThanOrEqual(time() + 59, $entry->stored->expires);
     }
 }

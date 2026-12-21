@@ -11,6 +11,7 @@ use Orbel\Filesystem\Folders;
 use Orbel\Filesystem\OpenFile;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
+use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
 use Override;
 
@@ -66,7 +67,7 @@ final readonly class JsonTable implements Table
         $rows = array_filter($this->read(), $matches);
         usort($rows, JsonRows::order($list));
 
-        return new Paginated(array_slice($rows, $page->offset(), $page->size), count($rows), $page);
+        return new Paginated(array_slice($rows, $page->offset(), $page->size), new Pages($page, count($rows)));
     }
 
     /**

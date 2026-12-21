@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Cache;
 use Orbel\Cache\Cache;
 use Orbel\Cache\CacheException;
 use Orbel\Cache\Entry;
+use Orbel\Cache\Expiring;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
@@ -88,7 +89,7 @@ final class CacheFailuresTest extends TestCase
         $file = sprintf('%s/%s.cache', $this->directory, $hash);
         $lock = sprintf('%s/%s.lock', $this->directory, substr($hash, 0, 2));
         mkdir($lock, 0o700, true);
-        Files::write($file, new Entry('key', 'value', time() - 1)->encode());
+        Files::write($file, new Entry('key', new Expiring('value', time() - 1))->encode());
 
         return [$file, $lock];
     }

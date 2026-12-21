@@ -16,13 +16,10 @@ parameters:
         # The functions that wait for their refactoring, held to the legacy ceilings. This list only shrinks (CI,
         # Legacy job).
         legacy:
-            - 'Orbel\Cache\Entry::__construct'
             - 'Orbel\Cors\Cors::__construct'
             - 'Orbel\Foundation\Application::__construct'
             - 'Orbel\Foundation\WorkerRunner::__construct'
             - 'Orbel\Http\HttpException::__construct'
-            - 'Orbel\Http\Paginated::__construct'
-            - 'Orbel\Routing\Route::__construct'
             - 'Orbel\Session\Sessions::__construct'
             - 'Orbel\Tests\Unit\Data\Post::__construct'
             - 'Orbel\Tests\Unit\Data\Reading::__construct'

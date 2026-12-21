@@ -70,7 +70,7 @@ final class DatabaseRowsTest extends TestCase
         $page = $this->db->paginate('SELECT * FROM tags ORDER BY id', [], new Page(1, 2), Tag::class);
 
         self::assertEquals([new Tag(1, 'php', 0), new Tag(2, 'go', 1)], $page->records);
-        self::assertSame(3, $page->total);
+        self::assertSame(3, $page->pages->total);
     }
 
     public function testEveryNewMigrationIsAppliedAfterTheOnesAlreadyApplied(): void

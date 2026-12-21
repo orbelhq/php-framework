@@ -11,7 +11,7 @@ use Orbel\Http\ETag;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
-use Orbel\Http\Paginated;
+use Orbel\Http\Pages;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -62,8 +62,8 @@ final class JsonBodyTest extends TestCase
 
     public function testTheLastPageCountsAStartedPage(): void
     {
-        self::assertSame(1, new Paginated([], 0, new Page())->meta()['last_page']);
-        self::assertSame(2, new Paginated([], 21, new Page())->meta()['last_page']);
+        self::assertSame(1, new Pages(new Page(), 0)->meta()['last_page']);
+        self::assertSame(2, new Pages(new Page(), 21)->meta()['last_page']);
     }
 
     public function testAnyTagMatchesAStarWithSpaces(): void

@@ -199,8 +199,8 @@ final class Router
      */
     private function add(string $method, string $path, array|Closure $handler): Route
     {
-        $pattern = new PathPattern(self::normalize($this->prefix . '/' . $path));
-        $route = new Route($method, $pattern, $handler, $this->version);
+        $pattern = new PathPattern(self::normalize($this->prefix . '/' . $path), $this->version);
+        $route = new Route(new Endpoint($method, $pattern), $handler);
         $this->refuseTwice($route);
         $this->routes[] = $route;
         $this->index($route);
