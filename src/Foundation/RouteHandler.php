@@ -95,7 +95,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
             throw self::unsupported($files);
         }
 
-        return Json::decodeObject($body);
+        return Json::decodeBody($body);
     }
 
     /**

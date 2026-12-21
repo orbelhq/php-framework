@@ -71,6 +71,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- `HttpException` exposes `status`, `extensions` and `headers` as read-only properties, and `ValidationException`
+  its `errors`, instead of getter methods: `$error->status`, `$error->errors`.
+- `Json::decode()` decodes any JSON object or array and throws `JsonException` otherwise; `Json::decodeBody()` reads
+  a request body, which must be a JSON object (`400` otherwise). `orbel make:api` names a document that is not JSON.
 - Orbel requires PHP 8.4 or later: PHP 8.2 gets no security fix after 2026-12-31, and 8.4 keeps them until the end
   of 2028, like the 1.x line. The code uses typed class constants, `#[\Override]` and `new` without parentheses, and
   follows PER Coding Style 3.0. `Dsn` reads the TLS options of MySQL from `Pdo\Mysql`.

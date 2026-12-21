@@ -53,7 +53,7 @@ final class ProblemDetails
     public static function fromThrowable(Throwable $error, bool $debug): ResponseInterface
     {
         if ($error instanceof HttpException) {
-            return self::response($error->status(), $error->getMessage(), $error->extensions(), $error->headers());
+            return self::response($error->status, $error->getMessage(), $error->extensions, $error->headers);
         }
 
         $trace = explode("\n", $error->getTraceAsString());

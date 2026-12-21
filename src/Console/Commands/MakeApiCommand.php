@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console\Commands;
 
 use InvalidArgumentException;
+use JsonException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
@@ -57,14 +58,11 @@ final readonly class MakeApiCommand implements Command
         $file = $arguments->first() ?? 'openapi.json';
         $path = str_starts_with($file, '/') ? $file : $this->basePath . '/' . $file;
 
-        if (!is_file($path)) {
-            throw new InvalidArgumentException(sprintf('No OpenAPI document at "%s" (JSON).', $file));
-        }
-
+        $document = self::document($path, $file);
         $result = ['created' => [], 'skipped' => []];
         $resources = new MakeResourceCommand($this->basePath);
 
-        foreach (self::resources(Json::decode((string) file_get_contents($path))) as [$version, $name, $rules, $uri]) {
+        foreach (self::resources($document) as [$version, $name, $rules, $uri]) {
             if (is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)))) {
                 $result['skipped'][] = $name;
 
@@ -104,6 +102,24 @@ final readonly class MakeApiCommand implements Command
         }
 
         return $resources;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function document(string $path, string $file): array
+    {
+        if (!is_file($path)) {
+            throw new InvalidArgumentException(sprintf('No OpenAPI document at "%s" (JSON).', $file));
+        }
+
+        try {
+            return Json::decode((string) file_get_contents($path));
+        } catch (JsonException $error) {
+            throw new InvalidArgumentException(
+                sprintf('"%s" is not an OpenAPI document in JSON: %s.', $file, $error->getMessage()),
+            );
+        }
     }
 
     /**

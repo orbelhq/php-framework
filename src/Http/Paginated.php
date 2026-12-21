@@ -42,7 +42,7 @@ final readonly class Paginated
             'page' => $this->page->number,
             'per_page' => $this->page->size,
             'total' => $this->total,
-            'last_page' => max(1, (int) ceil($this->total / $this->page->size)),
+            'last_page' => max(1, intdiv($this->total + $this->page->size - 1, $this->page->size)),
         ];
     }
 }

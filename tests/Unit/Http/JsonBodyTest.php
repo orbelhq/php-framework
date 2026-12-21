@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Http;
 
+use JsonException;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
 use Orbel\Http\ETag;
@@ -35,10 +36,20 @@ final class JsonBodyTest extends TestCase
 
     public function testADocumentNestedDeeperThan511LevelsIsRefused(): void
     {
-        self::assertCount(1, Json::decode(str_repeat('[', 511) . str_repeat(']', 511)));
+        $nested = static fn(int $depth): string => '{"a":' . str_repeat('[', $depth) . str_repeat(']', $depth) . '}';
+
+        self::assertCount(1, Json::decodeBody($nested(510)));
 
         $this->expectExceptionObject(new HttpException(400, 'The request body is not valid JSON.'));
-        Json::decode(str_repeat('[', 512) . str_repeat(']', 512));
+        Json::decodeBody($nested(511));
+    }
+
+    public function testJsonOfAnotherTypeThanAnArrayIsNotDecoded(): void
+    {
+        self::assertSame([1, 2], Json::decode('[1, 2]'));
+
+        $this->expectExceptionObject(new JsonException('The JSON is not an object or an array.'));
+        Json::decode('"Ada"');
     }
 
     public function testTheLastPageCountsAStartedPage(): void
