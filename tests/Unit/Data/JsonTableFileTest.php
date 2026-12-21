@@ -39,7 +39,7 @@ final class JsonTableFileTest extends TestCase
 
         self::assertSame(
             [['id' => 2, 'name' => 'Mei'], ['id' => 4, 'name' => 'Linus'], ['id' => 3, 'name' => 'Ada']],
-            $page->items,
+            $page->records,
         );
         self::assertSame(3, $page->total);
     }
@@ -63,7 +63,7 @@ final class JsonTableFileTest extends TestCase
         file_put_contents($this->file, '{"1": "text", "2": {"name": "Ada"}, "3": null}');
         $table = new JsonTable($this->file);
 
-        self::assertSame([['id' => 2, 'name' => 'Ada']], $table->paginate(new Page(1, 20))->items);
+        self::assertSame([['id' => 2, 'name' => 'Ada']], $table->paginate(new Page(1, 20))->records);
         self::assertSame(['id' => 4, 'name' => 'Mei'], $table->insert(['name' => 'Mei']));
     }
 

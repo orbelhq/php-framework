@@ -17,19 +17,13 @@ parameters:
         # Legacy job).
         legacy:
             - 'Orbel\Cache\Entry::__construct'
-            - 'Orbel\Console\Output::json'
-            - 'Orbel\Console\Output::result'
             - 'Orbel\Cors\Cors::__construct'
             - 'Orbel\Foundation\Application::__construct'
             - 'Orbel\Foundation\WorkerRunner::__construct'
             - 'Orbel\Http\HttpException::__construct'
-            - 'Orbel\Http\Json::created'
-            - 'Orbel\Http\Json::ok'
             - 'Orbel\Http\Paginated::__construct'
             - 'Orbel\Routing\Route::__construct'
-            - 'Orbel\Session\Session::__construct'
             - 'Orbel\Session\Sessions::__construct'
-            - 'Orbel\Session\Sessions::start'
             - 'Orbel\Tests\Unit\Data\Post::__construct'
             - 'Orbel\Tests\Unit\Data\Reading::__construct'
             - 'Orbel\Tests\Unit\Database\Product::__construct'
@@ -37,7 +31,6 @@ parameters:
             - 'Orbel\Tests\Unit\Routing\Gadget::__construct'
             - 'Orbel\Tests\Unit\Routing\Profile::__construct'
             - 'Orbel\Throttle\Throttle::__construct'
-            - 'Orbel\Validation\Validator::validate'
         # The modules that each module may use. The legacy uses wait for their removal.
         modules:
             Orbel\Cache: [Orbel\Filesystem]

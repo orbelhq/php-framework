@@ -23,15 +23,15 @@ final readonly class Validator
     public function __construct(private Closure $tables) {}
 
     /**
-     * @param array<mixed> $data
+     * @param array<mixed> $input
      * @param array<string, string> $rules
      * @param int|null $id the row being updated, which `unique` does not count
      *
      * @throws ValidationException when at least one field is invalid
      */
-    public function validate(array $data, array $rules, ?int $id = null): Input
+    public function validate(array $input, array $rules, ?int $id = null): Input
     {
-        return $this->inputOf(self::normalized($data, $rules), $rules, $id);
+        return $this->inputOf(self::normalized($input, $rules), $rules, $id);
     }
 
     /**
@@ -211,7 +211,7 @@ final readonly class Validator
 
     private function uniqueMessage(Rule $rule, string $field, int|float|string|bool $value, ?int $id): ?string
     {
-        $rows = ($this->tables)(self::table($rule))->paginate(new Page(1, 2), [$field => $value])->items;
+        $rows = ($this->tables)(self::table($rule))->paginate(new Page(1, 2), [$field => $value])->records;
         $taken = array_any($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
 
         return $taken ? 'is already taken' : null;

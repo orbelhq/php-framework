@@ -31,18 +31,18 @@ final class Output
         $this->stream->write($text . PHP_EOL);
     }
 
-    public function json(mixed $data): void
+    public function json(mixed $value): void
     {
-        $this->line(Json::encode($data));
+        $this->line(Json::encode($value));
     }
 
     /**
-     * Prints the result of a command: the data with `--json`, the text otherwise.
+     * Prints the result of a command: the value with `--json`, the text otherwise.
      */
-    public function result(Arguments $arguments, mixed $data, string $text): void
+    public function result(Arguments $arguments, mixed $value, string $text): void
     {
         if ($arguments->json()) {
-            $this->json($data);
+            $this->json($value);
 
             return;
         }

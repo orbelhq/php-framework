@@ -58,8 +58,8 @@ final class SqlTableServersTest extends TestCase
         $first = $this->tags->paginate(new Page(1, 2), ['sort' => '-name']);
         $last = $this->tags->paginate(new Page(3, 2), ['sort' => '-name']);
 
-        self::assertSame(['e', 'd'], array_column($first->items, 'name'));
-        self::assertSame(['a'], array_column($last->items, 'name'));
+        self::assertSame(['e', 'd'], array_column($first->records, 'name'));
+        self::assertSame(['a'], array_column($last->records, 'name'));
         self::assertSame(5, $first->total);
         self::assertSame(['page' => 3, 'per_page' => 2, 'total' => 5, 'last_page' => 3], $last->meta());
     }
@@ -68,7 +68,7 @@ final class SqlTableServersTest extends TestCase
     {
         $list = $this->tags->paginate(new Page(1, 5), ['sort' => 'pinned']);
 
-        self::assertSame(['a', 'b', 'c', 'e', 'd'], array_column($list->items, 'name'));
+        self::assertSame(['a', 'b', 'c', 'e', 'd'], array_column($list->records, 'name'));
     }
 
     public function testAFilterKeepsTheRowsOfItsValue(): void
@@ -76,8 +76,8 @@ final class SqlTableServersTest extends TestCase
         $pinned = $this->tags->paginate(new Page(), ['pinned' => true]);
         $named = $this->tags->paginate(new Page(), ['name' => 'b']);
 
-        self::assertSame(['c', 'e', 'd'], array_column($pinned->items, 'name'));
-        self::assertSame(['b'], array_column($named->items, 'name'));
+        self::assertSame(['c', 'e', 'd'], array_column($pinned->records, 'name'));
+        self::assertSame(['b'], array_column($named->records, 'name'));
     }
 
     public function testManyRowsAreReadAtOnceByTheirId(): void

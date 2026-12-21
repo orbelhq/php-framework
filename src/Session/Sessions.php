@@ -30,12 +30,12 @@ final readonly class Sessions
     /**
      * Starts a session, for example after a login. Return its token to the client once.
      *
-     * @param array<mixed> $data
+     * @param array<mixed> $values
      */
-    public function start(array $data): Session
+    public function start(array $values): Session
     {
-        $session = new Session(bin2hex(random_bytes(32)), $data);
-        $this->cache->set(self::key($session->token), $data, $this->lifetime);
+        $session = new Session(bin2hex(random_bytes(32)), $values);
+        $this->cache->set(self::key($session->token), $values, $this->lifetime);
 
         return $session;
     }
@@ -59,7 +59,7 @@ final readonly class Sessions
     {
         $this->end($session);
 
-        return $this->start($session->data);
+        return $this->start($session->values);
     }
 
     /**

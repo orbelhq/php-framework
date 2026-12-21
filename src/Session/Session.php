@@ -6,15 +6,15 @@ namespace Orbel\Session;
 
 /**
  * A session: its opaque token, sent by the client as `Authorization: Bearer <token>` (or in the session
- * cookie, see {@see Sessions::cookie()}), and its data.
+ * cookie, see {@see Sessions::cookie()}), and its values.
  * A controller behind {@see RequireSession} asks for it by type: `public function me(Session $session)`.
  */
 final readonly class Session
 {
     /**
-     * @param array<mixed> $data
+     * @param array<mixed> $values
      */
-    public function __construct(public string $token, public array $data) {}
+    public function __construct(public string $token, public array $values) {}
 
     /**
      * The CSRF token of the session. With the session cookie, every request that changes something
@@ -27,6 +27,6 @@ final readonly class Session
 
     public function get(string $key, mixed $default = null): mixed
     {
-        return array_key_exists($key, $this->data) ? $this->data[$key] : $default;
+        return array_key_exists($key, $this->values) ? $this->values[$key] : $default;
     }
 }

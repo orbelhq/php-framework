@@ -7,7 +7,7 @@ namespace Orbel\Http;
 use Closure;
 
 /**
- * One page of a list and the total number of items. Returned by a controller, it is rendered as
+ * One page of a list and the total number of records. Returned by a controller, it is rendered as
  * `{"data": [...], "meta": {"page": 2, "per_page": 20, "total": 53, "last_page": 3}}`.
  *
  * @template-covariant T
@@ -15,12 +15,12 @@ use Closure;
 final readonly class Paginated
 {
     /**
-     * @param list<T> $items
+     * @param list<T> $records
      */
-    public function __construct(public array $items, public int $total, public Page $page) {}
+    public function __construct(public array $records, public int $total, public Page $page) {}
 
     /**
-     * Turns each item into something else, usually a resource.
+     * Turns each record into something else, usually a resource.
      *
      * @template U
      *
@@ -30,7 +30,7 @@ final readonly class Paginated
      */
     public function map(Closure $callback): self
     {
-        return new self(array_map($callback, $this->items), $this->total, $this->page);
+        return new self(array_map($callback, $this->records), $this->total, $this->page);
     }
 
     /**

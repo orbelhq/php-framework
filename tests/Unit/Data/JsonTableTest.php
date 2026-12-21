@@ -42,9 +42,9 @@ final class JsonTableTest extends TestCase
 
         $ids = static fn(array $rows): array => array_column($rows, 'id');
 
-        self::assertSame([1, 3, 4, 2], $ids($table->paginate(new Page(1, 20), ['sort' => '-name'])->items));
-        self::assertSame([2, 1, 3, 4], $ids($table->paginate(new Page(1, 20), ['sort' => 'name'])->items));
-        self::assertSame([4, 3, 2, 1], $ids($table->paginate(new Page(1, 20), ['sort' => '-id'])->items));
+        self::assertSame([1, 3, 4, 2], $ids($table->paginate(new Page(1, 20), ['sort' => '-name'])->records));
+        self::assertSame([2, 1, 3, 4], $ids($table->paginate(new Page(1, 20), ['sort' => 'name'])->records));
+        self::assertSame([4, 3, 2, 1], $ids($table->paginate(new Page(1, 20), ['sort' => '-id'])->records));
     }
 
     #[Test]
