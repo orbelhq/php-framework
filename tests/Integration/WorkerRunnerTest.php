@@ -80,7 +80,7 @@ final class WorkerRunnerTest extends TestCase
     {
         $log = (string) tempnam(sys_get_temp_dir(), 'orbel-log-');
         $app = self::app(debug: true);
-        $app->container()->instance(LoggerInterface::class, new Logger('debug', $log));
+        $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
         $this->expectOutputString(self::HEALTH);
 
         new WorkerRunner($app)->run();

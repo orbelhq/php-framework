@@ -38,15 +38,15 @@ final readonly class AboutCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $app = new AppLoader($this->basePath)->load();
-        $config = $app->container()->make(Config::class);
-        $env = $app->container()->make(Env::class);
+        $config = $app->container->make(Config::class);
+        $env = $app->container->make(Env::class);
         $about = [
             'orbel' => Application::VERSION,
             'php' => PHP_VERSION,
             'environment' => $config->string('app.env', 'production'),
             'debug' => $config->bool('app.debug'),
             'database' => $env->get('DB_CONNECTION', 'sqlite'),
-            'routes' => count($app->router()->routes),
+            'routes' => count($app->router->routes),
         ];
 
         if ($arguments->json()) {

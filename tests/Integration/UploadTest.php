@@ -113,7 +113,7 @@ final class UploadTest extends TestCase
 
     public function testOpenApiDescribesAFormWithABinaryField(): void
     {
-        $document = new OpenApi('Shop', '1.0.0')->document($this->app->router()->routes);
+        $document = new OpenApi('Shop', '1.0.0')->document($this->app->router->routes);
         $content = self::at($document['paths'], '/v1/avatars.post.requestBody.content');
 
         self::assertSame(['multipart/form-data'], array_keys(is_array($content) ? $content : []));

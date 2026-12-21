@@ -97,6 +97,6 @@ final class StorageTest extends TestCase
 
     private function storage(): Storage
     {
-        return Application::create($this->project)->container()->make(Storage::class);
+        return Application::create($this->project)->container->make(Storage::class);
     }
 }

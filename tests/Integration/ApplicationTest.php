@@ -38,7 +38,7 @@ final class ApplicationTest extends TestCase
                 $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
             });
         });
-        $app->versions()->deprecate(
+        $app->versions->deprecate(
             1,
             new DateTimeImmutable('2027-01-01T00:00:00Z'),
             new DateTimeImmutable('2027-07-01T00:00:00Z'),

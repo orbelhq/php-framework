@@ -111,7 +111,7 @@ final readonly class MakeResourceCommand implements Command
     {
         $path = '/' . Plural::table($name);
 
-        foreach (new AppLoader($this->basePath)->load()->router()->routes as $route) {
+        foreach (new AppLoader($this->basePath)->load()->router->routes as $route) {
             $stores = $route->method === 'POST' && $route->handler instanceof Closure;
 
             if ($stores && str_ends_with($route->path, $path)) {

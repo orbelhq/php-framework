@@ -55,6 +55,16 @@ final readonly class Rule
     }
 
     /**
+     * Whether a field of the rules takes an uploaded file (`file` or `image`): the body is then a form.
+     *
+     * @param array<string, string> $rules field => "required|string|max:80"
+     */
+    public static function takeFiles(array $rules): bool
+    {
+        return array_any($rules, static fn(string $rule): bool => self::hasAny($rule, ['file', 'image']));
+    }
+
+    /**
      * The rules of a partial update: every field becomes optional.
      *
      * @param array<string, string> $rules field => "required|string|max:80"
@@ -78,10 +88,8 @@ final readonly class Rule
      */
     public static function filters(array $rules): array
     {
-        $rules = array_filter($rules, static fn(string $rule): bool => array_intersect(
-            explode('|', $rule),
-            ['array', 'file', 'image'],
-        ) === []);
+        $queryable = static fn(string $rule): bool => !self::hasAny($rule, ['array', 'file', 'image']);
+        $rules = array_filter($rules, $queryable);
         $columns = ['id', ...array_keys($rules)];
         $sorts = [...$columns, ...array_map(static fn(string $column): string => '-' . $column, $columns)];
 
@@ -111,6 +119,16 @@ final readonly class Rule
         }
 
         return $query;
+    }
+
+    /**
+     * Whether the rules of a field, such as `required|image`, hold one of these rules without argument.
+     *
+     * @param list<string> $names
+     */
+    private static function hasAny(string $rules, array $names): bool
+    {
+        return array_intersect(explode('|', $rules), $names) !== [];
     }
 
     /**

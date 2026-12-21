@@ -91,7 +91,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   guessing whether its PSR-16 cache can count: a count is always exact across workers.
 - `Sessions` are stored in the `CacheInterface` of the container, so a cache bound by the project serves them too.
 - With `APP_DEBUG`, `WorkerRunner` logs each request: the HTTP server does it, rather than `Application::create()`
-  reading the SAPI. `Application::debug()` tells whether the application runs in debug.
+  reading the SAPI. `$app->debug` tells whether the application runs in debug.
+- `Application` exposes `container`, `router`, `versions` and `debug` as read-only properties, instead of getter
+  methods: `$app->container->make(Cache::class)`, `$app->versions->deprecate(...)`.
 
 ### Fixed
 

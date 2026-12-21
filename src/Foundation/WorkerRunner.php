@@ -25,8 +25,8 @@ final readonly class WorkerRunner
 
     public function run(): void
     {
-        if ($this->app->debug()) {
-            $this->app->log(new RequestLog($this->app->container()->make(LoggerInterface::class)));
+        if ($this->app->debug) {
+            $this->app->log(new RequestLog($this->app->container->make(LoggerInterface::class)));
         }
 
         $handle = function (): void {

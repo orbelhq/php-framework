@@ -51,7 +51,7 @@ final class ApplicationServicesTest extends TestCase
         $versions = new VersionPolicy();
         $app = new Application($container, $router, $versions);
 
-        self::assertFalse($app->debug());
+        self::assertFalse($app->debug);
         self::assertSame($app, $container->get(Application::class));
         self::assertSame($container, $container->get(Container::class));
         self::assertSame($router, $container->get(Router::class));
@@ -60,7 +60,7 @@ final class ApplicationServicesTest extends TestCase
 
     public function testOneLoggerServesBothItsClassAndThePsrInterface(): void
     {
-        $container = Application::create($this->project)->container();
+        $container = Application::create($this->project)->container;
 
         self::assertInstanceOf(Logger::class, $container->get(Logger::class));
         self::assertSame($container->get(Logger::class), $container->get(LoggerInterface::class));
@@ -68,14 +68,14 @@ final class ApplicationServicesTest extends TestCase
 
     public function testTheCacheOfOrbelCountsForTheThrottle(): void
     {
-        $container = Application::create($this->project)->container();
+        $container = Application::create($this->project)->container;
 
         self::assertSame($container->get(Cache::class), $container->get(Counter::class));
     }
 
     public function testSessionsLiveInTheCacheThatTheContainerGives(): void
     {
-        $container = Application::create($this->project)->container();
+        $container = Application::create($this->project)->container;
         $container->instance(CacheInterface::class, new Cache($this->project . '/other'));
         $sessions = $container->get(Sessions::class);
         self::assertInstanceOf(Sessions::class, $sessions);
@@ -89,7 +89,7 @@ final class ApplicationServicesTest extends TestCase
 
     public function testSessionsLastTwoHoursByDefaultAndReadNoCookie(): void
     {
-        $sessions = Application::create($this->project)->container()->get(Sessions::class);
+        $sessions = Application::create($this->project)->container->get(Sessions::class);
         self::assertInstanceOf(Sessions::class, $sessions);
         self::assertFalse($sessions->cookies);
         $this->assertSessionLasts(7200, $sessions);
@@ -98,7 +98,7 @@ final class ApplicationServicesTest extends TestCase
     public function testSessionsFollowTheEnvironment(): void
     {
         file_put_contents($this->project . '/.env', "SESSION_LIFETIME=60\nSESSION_COOKIE=true\n");
-        $sessions = Application::create($this->project)->container()->get(Sessions::class);
+        $sessions = Application::create($this->project)->container->get(Sessions::class);
         self::assertInstanceOf(Sessions::class, $sessions);
         self::assertTrue($sessions->cookies);
         $this->assertSessionLasts(60, $sessions);
@@ -120,7 +120,7 @@ final class ApplicationServicesTest extends TestCase
     public function testASessionLifetimeOfOneSecondIsAccepted(): void
     {
         file_put_contents($this->project . '/.env', "SESSION_LIFETIME=1\n");
-        $sessions = Application::create($this->project)->container()->get(Sessions::class);
+        $sessions = Application::create($this->project)->container->get(Sessions::class);
         self::assertInstanceOf(Sessions::class, $sessions);
         $this->assertSessionLasts(1, $sessions);
     }
@@ -128,7 +128,7 @@ final class ApplicationServicesTest extends TestCase
     public function testTrustedProxiesAreReadFromTheEnvironment(): void
     {
         file_put_contents($this->project . '/.env', "TRUSTED_PROXIES=10.0.0.0/8\n");
-        $proxies = Application::create($this->project)->container()->get(TrustedProxies::class);
+        $proxies = Application::create($this->project)->container->get(TrustedProxies::class);
         self::assertInstanceOf(TrustedProxies::class, $proxies);
         $request = new ServerRequest(
             'GET',
@@ -178,7 +178,7 @@ final class ApplicationServicesTest extends TestCase
     {
         $app = $this->appWithPing();
         $logger = new CollectingLogger();
-        $app->container()->instance(LoggerInterface::class, $logger);
+        $app->container->instance(LoggerInterface::class, $logger);
         $app->middleware(new class implements MiddlewareInterface {
             #[Override]
             public function process(

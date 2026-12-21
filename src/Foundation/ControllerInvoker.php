@@ -100,7 +100,7 @@ final readonly class ControllerInvoker
             return Page::fromRequest($request);
         }
 
-        if ($typeName !== '' && $type instanceof ReflectionNamedType && !$type->isBuiltin()) {
+        if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
             return $this->container->get($typeName);
         }
 
