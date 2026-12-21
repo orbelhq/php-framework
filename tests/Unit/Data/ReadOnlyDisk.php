@@ -10,7 +10,7 @@ namespace Orbel\Tests\Unit\Data;
  */
 final class ReadOnlyDisk
 {
-    public const SCHEME = 'readonly-disk';
+    public const string SCHEME = 'readonly-disk';
 
     /** @var resource|null */
     public $context;

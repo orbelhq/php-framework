@@ -14,12 +14,14 @@ use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
 use Orbel\Tests\Fixtures\RecordPaths;
 use Orbel\Tests\Fixtures\UserController;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class McpTest extends TestCase
 {
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
@@ -182,7 +184,7 @@ final class McpTest extends TestCase
         });
         $app->middleware(AddHeader::class);
 
-        $response = (new TestClient($app))->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping']);
+        $response = new TestClient($app)->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping']);
 
         self::assertSame(['jsonrpc' => '2.0', 'id' => 1, 'result' => []], $response->json());
         self::assertSame('yes', $response->header('X-Orbel-Test'));
@@ -220,7 +222,7 @@ final class McpTest extends TestCase
         $message = ['name' => 'get_admin', 'arguments' => []];
 
         $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => $message];
-        (new TestClient($app))->post('/mcp', $call);
+        new TestClient($app)->post('/mcp', $call);
 
         // A middleware that guards a path also guards the tool of the route on that path.
         self::assertSame(['/mcp', '/admin'], $paths->getArrayCopy());
@@ -232,7 +234,7 @@ final class McpTest extends TestCase
 
         self::assertSame(
             404,
-            (new TestClient($app))->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->status(),
+            new TestClient($app)->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->status(),
         );
     }
 

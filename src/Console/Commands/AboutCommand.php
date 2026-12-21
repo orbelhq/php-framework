@@ -11,6 +11,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
+use Override;
 
 /**
  * `orbel about`: the versions and settings of the project, to check an environment or report a bug.
@@ -21,19 +22,22 @@ final readonly class AboutCommand implements Command
 {
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'about';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Show the versions and settings of the project';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $app = (new AppLoader($this->basePath))->load();
+        $app = new AppLoader($this->basePath)->load();
         $config = $app->container()->make(Config::class);
         $env = $app->container()->make(Env::class);
         $about = [

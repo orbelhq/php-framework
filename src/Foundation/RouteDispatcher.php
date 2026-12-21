@@ -14,6 +14,7 @@ use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Validation\Validator;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -36,6 +37,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         private bool $debug,
     ) {}
 
+    #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         try {

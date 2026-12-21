@@ -47,7 +47,7 @@ final class TrustedProxiesTest extends TestCase
         $headers = ['X-Forwarded-For' => '198.51.100.7'];
         $request = new ServerRequest('GET', '/', $headers, serverParams: ['REMOTE_ADDR' => '192.0.2.1']);
 
-        self::assertSame('192.0.2.1', (new TrustedProxies())->clientIp($request));
+        self::assertSame('192.0.2.1', new TrustedProxies()->clientIp($request));
     }
 
     public function testARangeCanEndInsideAByte(): void
@@ -116,6 +116,6 @@ final class TrustedProxiesTest extends TestCase
             serverParams: ['REMOTE_ADDR' => $remote],
         );
 
-        self::assertSame($trusted ? '198.51.100.7' : $remote, (new TrustedProxies($ranges))->clientIp($request));
+        self::assertSame($trusted ? '198.51.100.7' : $remote, new TrustedProxies($ranges)->clientIp($request));
     }
 }

@@ -10,6 +10,7 @@ use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\InvalidArgumentException;
@@ -20,11 +21,13 @@ final class LoggerTest extends TestCase
 {
     private string $file;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->file = sys_get_temp_dir() . '/orbel-logger-' . bin2hex(random_bytes(4));
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if (is_file($this->file)) {

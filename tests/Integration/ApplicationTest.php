@@ -14,6 +14,7 @@ use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
 use Orbel\Tests\Fixtures\UserController;
+use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -23,6 +24,7 @@ final class ApplicationTest extends TestCase
 
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         $app = new Application(new Container(), new Router(), new VersionPolicy(), debug: false);
@@ -226,7 +228,7 @@ final class ApplicationTest extends TestCase
         $app = new Application(new Container(), new Router(), new VersionPolicy());
         $app->middleware(AddHeader::class);
 
-        self::assertSame('yes', (new TestClient($app))->get('/v1/missing')->header('X-Orbel-Test'));
+        self::assertSame('yes', new TestClient($app)->get('/v1/missing')->header('X-Orbel-Test'));
     }
 
     public function testItHidesInternalErrorsOutsideDebug(): void

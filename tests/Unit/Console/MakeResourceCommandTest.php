@@ -9,6 +9,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -16,12 +17,14 @@ final class MakeResourceCommandTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -154,7 +157,7 @@ final class MakeResourceCommandTest extends TestCase
     {
         foreach (['x = null) {} } phpinfo(); class Y { function z($a', 'id'] as $field) {
             try {
-                (new MakeResourceCommand($this->project))->write('Note', [$field => 'string']);
+                new MakeResourceCommand($this->project)->write('Note', [$field => 'string']);
                 self::fail('The field should be refused.');
             } catch (InvalidArgumentException $error) {
                 self::assertSame(sprintf('"%s" cannot be a field of a model.', $field), $error->getMessage());
@@ -212,7 +215,7 @@ final class MakeResourceCommandTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        (new MakeResourceCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
         rewind($stream);
 
         return Json::decode((string) stream_get_contents($stream));
@@ -225,7 +228,7 @@ final class MakeResourceCommandTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        $exitCode = (new MakeResourceCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        $exitCode = new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
         self::assertSame(0, $exitCode);
         rewind($stream);
 

@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Override;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -19,20 +20,23 @@ use SplFileInfo;
  */
 final readonly class AiInstallCommand implements Command
 {
-    private const TARGETS = ['.claude/skills', '.agents/skills'];
+    private const array TARGETS = ['.claude/skills', '.agents/skills'];
 
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'ai:install';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Copy the skills of .ai/skills to .claude/skills and .agents/skills';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $source = $this->basePath . '/.ai/skills';

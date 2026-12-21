@@ -38,7 +38,7 @@ abstract class Repository
 
     public function __construct(Storage $storage)
     {
-        $this->name = (new ReflectionClass($this->model))->getShortName();
+        $this->name = new ReflectionClass($this->model)->getShortName();
         $this->table = $storage->table(Plural::table($this->name));
     }
 

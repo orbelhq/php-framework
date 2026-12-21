@@ -9,6 +9,7 @@ use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Page;
+use Override;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +20,7 @@ final class SqlTableTest extends TestCase
 
     private SqlTable $table;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->db = new Database(new PDO('sqlite::memory:'));

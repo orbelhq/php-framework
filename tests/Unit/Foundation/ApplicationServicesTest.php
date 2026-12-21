@@ -19,6 +19,7 @@ use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\TraceMiddleware;
+use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
@@ -30,12 +31,14 @@ final class ApplicationServicesTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-app-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', recursive: true);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -144,7 +147,7 @@ final class ApplicationServicesTest extends TestCase
         $app = Application::create($this->project);
         $app->loadRoutes($this->project . '/extra');
 
-        self::assertSame(200, (new TestClient($app))->get('/v3/ping')->status());
+        self::assertSame(200, new TestClient($app)->get('/v3/ping')->status());
     }
 
     public function testMiddlewaresAddedInSeveralCallsRunInTheOrderTheyWereAdded(): void
@@ -155,7 +158,7 @@ final class ApplicationServicesTest extends TestCase
 
         self::assertSame(
             'third, second, first',
-            (new TestClient($app))->get('/v1/ping')->header('X-Trace'),
+            new TestClient($app)->get('/v1/ping')->header('X-Trace'),
         );
     }
 
@@ -164,7 +167,7 @@ final class ApplicationServicesTest extends TestCase
         $app = $this->appWithPing();
         $logger = new CollectingLogger();
         $app->log(new RequestLog($logger));
-        (new TestClient($app))->get('/v1/ping');
+        new TestClient($app)->get('/v1/ping');
 
         self::assertCount(1, $logger->lines);
         self::assertSame(1, preg_match('#^info GET /v1/ping 200 (\d+\.\d) ms \S+$#', $logger->lines[0], $match));
@@ -177,6 +180,7 @@ final class ApplicationServicesTest extends TestCase
         $logger = new CollectingLogger();
         $app->container()->instance(LoggerInterface::class, $logger);
         $app->middleware(new class implements MiddlewareInterface {
+            #[Override]
             public function process(
                 \Psr\Http\Message\ServerRequestInterface $request,
                 \Psr\Http\Server\RequestHandlerInterface $handler,
@@ -185,7 +189,7 @@ final class ApplicationServicesTest extends TestCase
             }
         });
 
-        self::assertSame(500, (new TestClient($app))->get('/v1/ping')->status());
+        self::assertSame(500, new TestClient($app)->get('/v1/ping')->status());
         self::assertCount(1, $logger->lines);
         self::assertStringContainsString('The middleware broke.', $logger->lines[0]);
     }

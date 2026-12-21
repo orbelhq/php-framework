@@ -62,6 +62,6 @@ final readonly class WorkerRunner
     {
         $factory = new Psr17Factory();
 
-        return (new ServerRequestCreator($factory, $factory, $factory, $factory))->fromGlobals();
+        return new ServerRequestCreator($factory, $factory, $factory, $factory)->fromGlobals();
     }
 }

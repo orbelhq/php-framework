@@ -12,15 +12,15 @@ use Random\Randomizer;
  */
 final readonly class Fake
 {
-    private const FIRST_NAMES = [
+    private const array FIRST_NAMES = [
         'Ada', 'Alan', 'Amina', 'Grace', 'Hassan', 'Ines', 'Kofi', 'Linus', 'Mei', 'Noor', 'Omar', 'Sofia',
     ];
 
-    private const LAST_NAMES = [
+    private const array LAST_NAMES = [
         'Diallo', 'Hopper', 'Kim', 'Lovelace', 'Martin', 'Mensah', 'Nguyen', 'Silva', 'Tanaka', 'Turing',
     ];
 
-    private const WORDS = [
+    private const array WORDS = [
         'alpha', 'blue', 'cloud', 'delta', 'east', 'field', 'green', 'harbor', 'island', 'light',
         'north', 'ocean', 'paper', 'river', 'stone', 'tower', 'valley', 'wind',
     ];

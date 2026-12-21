@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Database;
 
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
+use Override;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -33,8 +34,8 @@ final class DatabaseDriversTest extends TestCase
         file_put_contents($directory . '/0001_create_tags.sql', 'CREATE TABLE tags (id INTEGER PRIMARY KEY);');
         $db = new Database(self::postgres());
 
-        self::assertSame(['0001_create_tags.sql'], (new Migrator($db, $directory))->migrate());
-        self::assertSame([], (new Migrator($db, $directory))->migrate());
+        self::assertSame(['0001_create_tags.sql'], new Migrator($db, $directory)->migrate());
+        self::assertSame([], new Migrator($db, $directory)->migrate());
 
         unlink($directory . '/0001_create_tags.sql');
         rmdir($directory);
@@ -81,6 +82,7 @@ final class DatabaseDriversTest extends TestCase
     {
         // MySQL commits the open transaction by itself before CREATE, ALTER and DROP.
         return new class ('sqlite::memory:') extends PDO {
+            #[Override]
             public function exec(string $statement): int|false
             {
                 if ($this->inTransaction() && str_starts_with($statement, 'CREATE')) {
@@ -96,6 +98,7 @@ final class DatabaseDriversTest extends TestCase
     {
         // SQLite understands INSERT ... RETURNING, as PostgreSQL does.
         return new class ('sqlite::memory:') extends PDO {
+            #[Override]
             public function getAttribute(int $attribute): mixed
             {
                 return $attribute === PDO::ATTR_DRIVER_NAME ? 'pgsql' : parent::getAttribute($attribute);

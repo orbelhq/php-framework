@@ -104,7 +104,7 @@ Planned next: SQL storage for resources. Every release is listed in [CHANGELOG.m
 
 ## Requirements
 
-- PHP 8.2 or later
+- PHP 8.4 or later
 - Built on PSR-7 ([`nyholm/psr7`](https://github.com/Nyholm/psr7)), PSR-11, PSR-15, PSR-16 and PSR-17
 
 ## Versions and Support

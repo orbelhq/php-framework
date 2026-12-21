@@ -9,6 +9,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Data\Plural;
+use Override;
 use RuntimeException;
 
 /**
@@ -18,7 +19,7 @@ use RuntimeException;
  */
 final readonly class MakeCommand implements Command
 {
-    private const KINDS = [
+    private const array KINDS = [
         'controller' => [
             'stub' => 'empty-controller',
             'file' => 'src/{{plural}}/{{name}}Controller.php',
@@ -50,16 +51,19 @@ final readonly class MakeCommand implements Command
      */
     public function __construct(private string $basePath, private string $kind) {}
 
+    #[Override]
     public function name(): string
     {
         return 'make:' . $this->kind;
     }
 
+    #[Override]
     public function description(): string
     {
         return self::KINDS[$this->kind]['description'];
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $name = $arguments->first() ?? '';

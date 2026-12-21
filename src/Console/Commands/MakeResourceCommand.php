@@ -12,6 +12,7 @@ use Orbel\Console\Output;
 use Orbel\Data\Plural;
 use Orbel\Foundation\AppLoader;
 use Orbel\Validation\Rule;
+use Override;
 use RuntimeException;
 
 /**
@@ -19,11 +20,11 @@ use RuntimeException;
  */
 final readonly class MakeResourceCommand implements Command
 {
-    private const TYPES = ['string' => 'string', 'int' => 'integer', 'float' => 'numeric', 'bool' => 'boolean'];
+    private const array TYPES = ['string' => 'string', 'int' => 'integer', 'float' => 'numeric', 'bool' => 'boolean'];
 
-    private const PHP_TYPES = ['integer' => 'int', 'numeric' => 'float', 'boolean' => 'bool', 'array' => 'array'];
+    private const array PHP_TYPES = ['integer' => 'int', 'numeric' => 'float', 'boolean' => 'bool', 'array' => 'array'];
 
-    private const FILES = [
+    private const array FILES = [
         'model' => '',
         'repository' => 'Repository',
         'resource' => 'Resource',
@@ -32,17 +33,20 @@ final readonly class MakeResourceCommand implements Command
 
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'make:resource';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Create a domain: orbel make:resource Product name:string price:float '
             . '(--eject: from $router->resource())';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $name = $arguments->first() ?? '';
@@ -107,7 +111,7 @@ final readonly class MakeResourceCommand implements Command
     {
         $path = '/' . Plural::table($name);
 
-        foreach ((new AppLoader($this->basePath))->load()->router()->routes() as $route) {
+        foreach (new AppLoader($this->basePath)->load()->router()->routes() as $route) {
             $stores = $route->method === 'POST' && $route->handler instanceof Closure;
 
             if ($stores && str_ends_with($route->getPath(), $path)) {

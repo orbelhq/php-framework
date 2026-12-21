@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Log;
 
+use Override;
 use Psr\Log\AbstractLogger;
 use Psr\Log\InvalidArgumentException;
 use Stringable;
@@ -22,7 +23,7 @@ use Throwable;
  */
 final class Logger extends AbstractLogger
 {
-    private const LEVELS = [
+    private const array LEVELS = [
         'debug' => 0, 'info' => 1, 'notice' => 2, 'warning' => 3,
         'error' => 4, 'critical' => 5, 'alert' => 6, 'emergency' => 7,
     ];
@@ -37,6 +38,7 @@ final class Logger extends AbstractLogger
     /**
      * @param array<mixed> $context
      */
+    #[Override]
     public function log(mixed $level, string|Stringable $message, array $context = []): void
     {
         $level = is_string($level) ? $level : '';

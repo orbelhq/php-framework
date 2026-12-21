@@ -8,6 +8,7 @@ use DateInterval;
 use Orbel\Cache\Cache;
 use Orbel\Cache\InvalidKeyException;
 use Orbel\Foundation\Application;
+use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
@@ -19,12 +20,14 @@ final class CacheTest extends TestCase
 
     private Cache $cache;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir() . '/orbel-cache-' . bin2hex(random_bytes(4));
         $this->cache = new Cache($this->directory);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         $this->cache->clear();

@@ -10,6 +10,7 @@ use Orbel\Data\Storage;
 use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use Orbel\Tests\Unit\Database\Status;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -18,11 +19,13 @@ final class RepositoryTest extends TestCase
 {
     private string $path;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->path = sys_get_temp_dir() . '/orbel-storage-' . bin2hex(random_bytes(4));
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if (is_file($this->path . '/data/posts.json')) {
@@ -90,7 +93,7 @@ final class RepositoryTest extends TestCase
         $this->expectException(ModelException::class);
         $this->expectExceptionMessage('needs the field "title"');
 
-        (new PostRepository(new Storage($this->path)))->create(['published' => true]);
+        new PostRepository(new Storage($this->path))->create(['published' => true]);
     }
 
     #[Test]
@@ -115,7 +118,7 @@ final class RepositoryTest extends TestCase
     {
         $this->expectException(ModelException::class);
 
-        (new PostRepository(new Storage($this->path)))->create(['title' => ['not', 'a', 'string']]);
+        new PostRepository(new Storage($this->path))->create(['title' => ['not', 'a', 'string']]);
     }
 
     #[Test]

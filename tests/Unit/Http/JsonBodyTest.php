@@ -43,8 +43,8 @@ final class JsonBodyTest extends TestCase
 
     public function testTheLastPageCountsAStartedPage(): void
     {
-        self::assertSame(1, (new Paginated([], 0, new Page()))->meta()['last_page']);
-        self::assertSame(2, (new Paginated([], 21, new Page()))->meta()['last_page']);
+        self::assertSame(1, new Paginated([], 0, new Page())->meta()['last_page']);
+        self::assertSame(2, new Paginated([], 21, new Page())->meta()['last_page']);
     }
 
     public function testAnyTagMatchesAStarWithSpaces(): void
@@ -54,6 +54,6 @@ final class JsonBodyTest extends TestCase
 
     private static function request(string $body): ServerRequest
     {
-        return (new ServerRequest('POST', '/'))->withBody(Stream::create($body));
+        return new ServerRequest('POST', '/')->withBody(Stream::create($body));
     }
 }

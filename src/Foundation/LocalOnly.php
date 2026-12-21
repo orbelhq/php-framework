@@ -16,9 +16,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class LocalOnly
 {
-    public const DETAIL = 'This API only answers on localhost.';
+    public const string DETAIL = 'This API only answers on localhost.';
 
-    private const IPV6_LOOPBACK = "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\1";
+    private const string IPV6_LOOPBACK = "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\1";
 
     public static function misdirected(ServerRequestInterface $request): bool
     {

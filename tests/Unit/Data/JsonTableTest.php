@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
 use Orbel\Http\Page;
+use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -14,11 +15,13 @@ final class JsonTableTest extends TestCase
 {
     private string $file;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->file = sys_get_temp_dir() . '/orbel-table-' . bin2hex(random_bytes(4)) . '/rows.json';
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         if (is_file($this->file)) {
@@ -66,7 +69,7 @@ final class JsonTableTest extends TestCase
         $umask = umask(0o022);
 
         try {
-            (new JsonTable($this->file))->insert(['name' => 'Ada']);
+            new JsonTable($this->file)->insert(['name' => 'Ada']);
         } finally {
             umask($umask);
         }
@@ -94,8 +97,8 @@ final class JsonTableTest extends TestCase
             self::assertSame(0, proc_close($worker));
         }
 
-        self::assertSame(100, (new JsonTable($this->file))->paginate(new Page())->total);
-        self::assertSame(['id' => 101, 'name' => 'last'], (new JsonTable($this->file))->insert(['name' => 'last']));
+        self::assertSame(100, new JsonTable($this->file)->paginate(new Page())->total);
+        self::assertSame(['id' => 101, 'name' => 'last'], new JsonTable($this->file)->insert(['name' => 'last']));
     }
 
     #[Test]
@@ -132,7 +135,7 @@ final class JsonTableTest extends TestCase
         try {
             $message = sprintf('The table "%s" cannot be opened.', $this->file);
             $this->expectExceptionObject(new RuntimeException($message));
-            (new JsonTable($this->file))->insert(['name' => 'Ada']);
+            new JsonTable($this->file)->insert(['name' => 'Ada']);
         } finally {
             rmdir($this->file);
             rmdir(dirname($this->file));
@@ -146,7 +149,7 @@ final class JsonTableTest extends TestCase
 
         try {
             $this->expectExceptionObject(new RuntimeException('The table cannot be written.'));
-            (new JsonTable(ReadOnlyDisk::SCHEME . '://data/rows.json'))->insert(['name' => 'Ada']);
+            new JsonTable(ReadOnlyDisk::SCHEME . '://data/rows.json')->insert(['name' => 'Ada']);
         } finally {
             stream_wrapper_unregister(ReadOnlyDisk::SCHEME);
         }

@@ -10,6 +10,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\UserController;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class ControllerInvokerTest extends TestCase
@@ -18,6 +19,7 @@ final class ControllerInvokerTest extends TestCase
 
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->container = new Container();

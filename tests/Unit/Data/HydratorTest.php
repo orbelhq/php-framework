@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 final class HydratorTest extends TestCase
 {
-    private const PRODUCT = [
+    private const array PRODUCT = [
         'id' => 1,
         'name' => 'Lamp',
         'available' => true,

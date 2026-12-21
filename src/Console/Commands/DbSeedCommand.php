@@ -10,6 +10,7 @@ use Orbel\Console\Output;
 use Orbel\Data\Seeder;
 use Orbel\Data\Storage;
 use Orbel\Foundation\AppLoader;
+use Override;
 
 /**
  * `orbel db:seed`: runs the files of `database/seeds`, in name order, to fill the tables with fake rows.
@@ -20,19 +21,22 @@ final readonly class DbSeedCommand implements Command
 {
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'db:seed';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Fill the tables with the rows of database/seeds/*.php';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $storage = (new AppLoader($this->basePath))->load()->container()->make(Storage::class);
+        $storage = new AppLoader($this->basePath)->load()->container()->make(Storage::class);
         $seed = new Seeder($storage);
         $files = glob($this->basePath . '/database/seeds/*.php');
 

@@ -15,7 +15,7 @@ use Orbel\Http\Page;
 final readonly class Validator
 {
     /** The rules that read the storage: `unique:users`, `exists:venues`. */
-    private const STORAGE_RULES = ['unique', 'exists'];
+    private const array STORAGE_RULES = ['unique', 'exists'];
 
     /**
      * @param (Closure(string): Table)|null $tables the tables that `unique:users` and `exists:venues` read

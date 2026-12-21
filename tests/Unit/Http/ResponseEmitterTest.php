@@ -20,7 +20,7 @@ final class ResponseEmitterTest extends TestCase
         $response->getBody()->getContents();
 
         $this->expectOutputString('{}');
-        (new ResponseEmitter())->emit($response);
+        new ResponseEmitter()->emit($response);
 
         self::assertSame(
             [

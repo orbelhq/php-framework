@@ -19,13 +19,19 @@ final readonly class Storage
      * The extensions an upload keeps: images, documents, sound, video and archives, never one that a web server could
      * run or a browser could render as a page, such as php, html, svg or xml.
      */
-    private const KEPT = '/^(jpe?g|png|gif|webp|avif|heic|bmp|tiff?|ico|pdf|txt|csv|md|json|rtf|docx?|xlsx?|pptx?'
-        . '|od[tsp]|mp3|wav|ogg|oga|flac|m4a|aac|mp4|m4v|mov|webm|ogv|avi|mkv|zip|gz|tgz|bz2|xz|7z|rar|tar|epub)\z/';
+    private const string KEPT = '/^(jpe?g|png|gif|webp|avif|heic|bmp|tiff?|ico|pdf|txt|csv|md|json|rtf|docx?|xlsx?'
+        . '|pptx?|od[tsp]|mp3|wav|ogg|oga|flac|m4a|aac|mp4|m4v|mov|webm|ogv|avi|mkv|zip|gz|tgz|bz2|xz|7z|rar|tar'
+        . '|epub)\z/';
 
     /**
      * The extension of an image, from its content: a JPEG, PNG, GIF or WebP file keeps no other.
      */
-    private const IMAGES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    private const array IMAGES = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
 
     /**
      * @param (Closure(): Database)|null $database the SQL database, null to use JSON files
@@ -75,7 +81,7 @@ final readonly class Storage
 
     private static function extension(UploadedFileInterface $file): string
     {
-        $type = (new finfo(FILEINFO_MIME_TYPE))->buffer((string) $file->getStream());
+        $type = new finfo(FILEINFO_MIME_TYPE)->buffer((string) $file->getStream());
 
         if (is_string($type) && isset(self::IMAGES[$type])) {
             return '.' . self::IMAGES[$type];

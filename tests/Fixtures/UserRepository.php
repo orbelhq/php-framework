@@ -9,7 +9,7 @@ use Orbel\Http\Paginated;
 
 final class UserRepository
 {
-    private const USERS = [1 => 'Ada', 2 => 'Grace'];
+    private const array USERS = [1 => 'Ada', 2 => 'Grace'];
 
     /**
      * @return Paginated<User>

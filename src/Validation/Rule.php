@@ -16,17 +16,17 @@ use Psr\Http\Message\UploadedFileInterface;
  */
 final readonly class Rule
 {
-    private const NAMES = [
+    private const array NAMES = [
         'required', 'nullable', 'string', 'integer', 'numeric', 'boolean', 'array', 'email', 'url', 'date', 'datetime',
         'uuid', 'min', 'max', 'in', 'unique', 'exists', 'file', 'image', 'lowercase',
     ];
 
-    private const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    private const array IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
+    private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     /** A date and time of RFC 3339 with its offset: `2026-12-31T20:00:00Z`, `2026-12-31T20:00:00.5+01:00`. */
-    private const DATETIME = '/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3])(:[0-5]\d){2}(\.\d+)?'
+    private const string DATETIME = '/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3])(:[0-5]\d){2}(\.\d+)?'
         . '(Z|[+-]([01]\d|2[0-3]):[0-5]\d)\z/i';
 
     /**
@@ -205,7 +205,7 @@ final readonly class Rule
      */
     private static function mimeType(UploadedFileInterface $file): string
     {
-        return (string) (new finfo(FILEINFO_MIME_TYPE))->buffer((string) $file->getStream());
+        return (string) new finfo(FILEINFO_MIME_TYPE)->buffer((string) $file->getStream());
     }
 
     private static function isDate(string $value): bool

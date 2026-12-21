@@ -14,7 +14,7 @@ use InvalidArgumentException;
  */
 final readonly class PathPattern
 {
-    private const TYPES = [
+    private const array TYPES = [
         'int' => '[0-9]+',
         'string' => '[^/]+',
         'slug' => '[a-z0-9]+(?:-[a-z0-9]+)*',

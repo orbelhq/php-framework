@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Database;
 
 use Orbel\Config\Env;
-use PDO;
+use Pdo\Mysql;
 
 /**
  * The PDO data source and options read from `.env`: `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`,
@@ -57,12 +57,11 @@ final readonly class Dsn
      */
     private static function mysqlTls(string $ca): array
     {
-        // PHP 8.4 moved the MySQL constants to Pdo\Mysql and 8.5 deprecates the old ones.
-        $prefix = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_' : 'PDO::MYSQL_ATTR_';
-        // Without the pdo_mysql extension the constants are missing, and PDO refuses the connection anyway.
-        $ssl = defined($prefix . 'SSL_CA') ? constant($prefix . 'SSL_CA') : null;
-        $verify = defined($prefix . 'SSL_VERIFY_SERVER_CERT') ? constant($prefix . 'SSL_VERIFY_SERVER_CERT') : null;
+        // Without the pdo_mysql extension the class is missing, and PDO refuses the connection anyway.
+        if (!class_exists(Mysql::class)) {
+            return [];
+        }
 
-        return is_int($ssl) && is_int($verify) ? [$ssl => $ca, $verify => true] : [];
+        return [Mysql::ATTR_SSL_CA => $ca, Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true];
     }
 }

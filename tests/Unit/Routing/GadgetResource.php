@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Routing;
 
 use Orbel\Http\Resource;
+use Override;
 
 /**
  * @extends Resource<Gadget>
  */
 final class GadgetResource extends Resource
 {
+    #[Override]
     public function toArray(): array
     {
         return [

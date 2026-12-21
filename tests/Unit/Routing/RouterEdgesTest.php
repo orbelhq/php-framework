@@ -68,7 +68,7 @@ final class RouterEdgesTest extends TestCase
 
     public function testMiddlewaresAddUpInTheOrderTheyAreGiven(): void
     {
-        $route = (new Router())->get('health', static fn(): null => null)
+        $route = new Router()->get('health', static fn(): null => null)
             ->middleware(Cors::class, RequireSession::class)
             ->middleware(Throttle::class);
 

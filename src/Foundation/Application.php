@@ -23,6 +23,7 @@ use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Session\Sessions;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -36,7 +37,7 @@ use Throwable;
  */
 final class Application implements RequestHandlerInterface
 {
-    public const VERSION = '1.1.0';
+    public const string VERSION = '1.1.0';
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
     private array $middleware = [];
@@ -175,6 +176,7 @@ final class Application implements RequestHandlerInterface
         return $this->versions;
     }
 
+    #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $start = hrtime(true);
@@ -207,7 +209,7 @@ final class Application implements RequestHandlerInterface
             return Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
         }
 
-        $docs = $this->debug ? (new ApiDocs($this))->handle($request) : null;
+        $docs = $this->debug ? new ApiDocs($this)->handle($request) : null;
 
         if ($docs !== null) {
             return $docs;
@@ -220,7 +222,7 @@ final class Application implements RequestHandlerInterface
 
             $handler = new McpEndpoint($this->router, $dispatcher, $middleware);
 
-            return (new Pipeline($middleware, $handler))->handle($this->versions->resolve($request));
+            return new Pipeline($middleware, $handler)->handle($this->versions->resolve($request));
         } catch (Throwable $error) {
             $dispatcher->report($error);
 

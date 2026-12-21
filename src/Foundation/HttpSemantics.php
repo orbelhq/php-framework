@@ -19,12 +19,12 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class HttpSemantics
 {
-    private const MIN_GZIP_BYTES = 1024;
+    private const int MIN_GZIP_BYTES = 1024;
 
-    private const COMPRESSIBLE = '#^(application/([a-z0-9.-]+\+)?json|text/)#i';
+    private const string COMPRESSIBLE = '#^(application/([a-z0-9.-]+\+)?json|text/)#i';
 
     /** Headers a `304` keeps (RFC 9110 §15.4.5); it drops the body and the rest of the representation metadata. */
-    private const NOT_MODIFIED_DROPS = ['Content-Type', 'Content-Length', 'Content-Language'];
+    private const array NOT_MODIFIED_DROPS = ['Content-Type', 'Content-Length', 'Content-Language'];
 
     public static function finish(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {

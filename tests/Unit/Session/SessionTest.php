@@ -14,6 +14,7 @@ use Orbel\Session\RequireSession;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -24,6 +25,7 @@ final class SessionTest extends TestCase
 
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->cache = new Cache(sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4)));
@@ -49,6 +51,7 @@ final class SessionTest extends TestCase
         $this->client = new TestClient($app);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         $this->cache->clear();
@@ -94,7 +97,7 @@ final class SessionTest extends TestCase
 
     public function testOnlyAHashOfTheTokenIsStored(): void
     {
-        $session = (new Sessions($this->cache))->start(['user_id' => 7]);
+        $session = new Sessions($this->cache)->start(['user_id' => 7]);
 
         self::assertFalse($this->cache->has($session->token));
         self::assertTrue($this->cache->has('session.' . hash('sha256', $session->token)));

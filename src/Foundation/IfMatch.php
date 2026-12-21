@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use Nyholm\Psr7\Stream;
 use Orbel\Http\ETag;
 use Orbel\Http\HttpException;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -24,23 +25,24 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class IfMatch implements MiddlewareInterface
 {
-    private const WRITES = ['PUT', 'PATCH', 'DELETE'];
+    private const array WRITES = ['PUT', 'PATCH', 'DELETE'];
 
     /**
      * The answers of the `GET` route that are given as they are: the client may not read it, or asked it wrongly.
      */
-    private const REFUSALS = [401, 403, 422];
+    private const array REFUSALS = [401, 403, 422];
 
     /**
      * One message whether the resource changed or does not exist: a `412` never tells which.
      */
-    private const CHANGED = 'If-Match does not match the current resource: '
+    private const string CHANGED = 'If-Match does not match the current resource: '
         . 'read it again, then send its new ETag in If-Match.';
 
-    private const EXISTS = 'If-None-Match matches the current resource: it was not changed.';
+    private const string EXISTS = 'If-None-Match matches the current resource: it was not changed.';
 
     public function __construct(private RequestHandlerInterface $routes) {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $ifMatch = $request->getHeaderLine('If-Match');

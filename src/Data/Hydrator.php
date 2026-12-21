@@ -96,7 +96,7 @@ final class Hydrator
      */
     private static function backing(string $enum, int|string $value): int|string
     {
-        $isInt = (string) (new ReflectionEnum($enum))->getBackingType() === 'int';
+        $isInt = (string) new ReflectionEnum($enum)->getBackingType() === 'int';
 
         return $isInt && is_numeric($value) ? (int) $value : $value;
     }

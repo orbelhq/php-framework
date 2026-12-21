@@ -71,6 +71,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- Orbel requires PHP 8.4 or later: PHP 8.2 gets no security fix after 2026-12-31, and 8.4 keeps them until the end
+  of 2028, like the 1.x line. The code uses typed class constants, `#[\Override]` and `new` without parentheses, and
+  follows PER Coding Style 3.0. `Dsn` reads the TLS options of MySQL from `Pdo\Mysql`.
 - Plumbing classes, such as the route dispatcher, the OpenAPI builder and the console commands, are marked
   `@internal`: they are not part of the public API (see RELEASES.md). `Orbel\Data\Table` and `Orbel\Mcp\Tools`
   are marked "do not implement".

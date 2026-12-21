@@ -11,6 +11,7 @@ use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Tests\Fixtures\Sapi;
+use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -21,8 +22,9 @@ use Psr\Log\LoggerInterface;
  */
 final class WorkerRunnerTest extends TestCase
 {
-    private const HEALTH = '{"data":{"status":"ok"}}';
+    private const string HEALTH = '{"data":{"status":"ok"}}';
 
+    #[Override]
     protected function setUp(): void
     {
         $_SERVER['REQUEST_METHOD'] = 'GET';
@@ -35,7 +37,7 @@ final class WorkerRunnerTest extends TestCase
     {
         $this->expectOutputString(self::HEALTH);
 
-        (new WorkerRunner(self::app()))->run();
+        new WorkerRunner(self::app())->run();
     }
 
     #[RunInSeparateProcess]
@@ -44,7 +46,7 @@ final class WorkerRunnerTest extends TestCase
         require dirname(__DIR__) . '/Fixtures/Overrides/sapi.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
-        (new WorkerRunner(self::app(), maxRequests: 3))->run();
+        new WorkerRunner(self::app(), maxRequests: 3)->run();
 
         self::assertSame(3, Sapi::$requests);
     }
@@ -56,7 +58,7 @@ final class WorkerRunnerTest extends TestCase
         $_SERVER['MAX_REQUESTS'] = '2';
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
-        (new WorkerRunner(self::app()))->run();
+        new WorkerRunner(self::app())->run();
 
         self::assertSame(2, Sapi::$requests);
     }
@@ -68,7 +70,7 @@ final class WorkerRunnerTest extends TestCase
         Sapi::$keepRunning = [true, false];
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
-        (new WorkerRunner(self::app()))->run();
+        new WorkerRunner(self::app())->run();
 
         self::assertSame(2, Sapi::$requests);
     }
@@ -81,7 +83,7 @@ final class WorkerRunnerTest extends TestCase
         $app->container()->instance(LoggerInterface::class, new Logger('debug', $log));
         $this->expectOutputString(self::HEALTH);
 
-        (new WorkerRunner($app))->run();
+        new WorkerRunner($app)->run();
 
         self::assertStringContainsString('GET /health 200', (string) file_get_contents($log));
         unlink($log);

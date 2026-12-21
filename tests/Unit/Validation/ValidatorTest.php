@@ -17,7 +17,7 @@ final class ValidatorTest extends TestCase
 {
     public function testItKeepsOnlyDeclaredFields(): void
     {
-        $input = (new Validator())->validate(['name' => 'Ada', 'role' => 'admin'], ['name' => 'required|string']);
+        $input = new Validator()->validate(['name' => 'Ada', 'role' => 'admin'], ['name' => 'required|string']);
 
         self::assertSame(['name' => 'Ada'], $input->all());
         self::assertFalse($input->has('role'));
@@ -25,14 +25,14 @@ final class ValidatorTest extends TestCase
 
     public function testOptionalFieldsMayBeAbsent(): void
     {
-        self::assertSame([], (new Validator())->validate([], ['age' => 'integer|min:0'])->all());
+        self::assertSame([], new Validator()->validate([], ['age' => 'integer|min:0'])->all());
     }
 
     public function testNullableAcceptsNull(): void
     {
         self::assertSame(
             ['bio' => null],
-            (new Validator())->validate(['bio' => null], ['bio' => 'required|nullable|string'])->all(),
+            new Validator()->validate(['bio' => null], ['bio' => 'required|nullable|string'])->all(),
         );
     }
 
@@ -100,7 +100,7 @@ final class ValidatorTest extends TestCase
     public function testItReportsEachFailingRule(array $data, string $rules, string $message): void
     {
         try {
-            (new Validator())->validate($data, ['name' => $rules]);
+            new Validator()->validate($data, ['name' => $rules]);
             self::fail('Validation should fail.');
         } catch (ValidationException $error) {
             self::assertSame(['name' => [$message]], $error->errors());
@@ -110,14 +110,14 @@ final class ValidatorTest extends TestCase
 
     public function testASizeRuleIgnoresAValueWithoutSize(): void
     {
-        self::assertSame(['name' => true], (new Validator())->validate(['name' => true], ['name' => 'max:3'])->all());
+        self::assertSame(['name' => true], new Validator()->validate(['name' => true], ['name' => 'max:3'])->all());
     }
 
     public function testUniqueIsNotCheckedWithoutTables(): void
     {
         $data = ['email' => 'ada@orbelhq.com'];
 
-        self::assertSame($data, (new Validator())->validate($data, ['email' => 'unique:users'])->all());
+        self::assertSame($data, new Validator()->validate($data, ['email' => 'unique:users'])->all());
     }
 
     public function testFormatsAcceptValidValues(): void
@@ -129,7 +129,7 @@ final class ValidatorTest extends TestCase
         ];
         $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid', 'at' => 'datetime', 'local' => 'datetime'];
 
-        self::assertSame($data, (new Validator())->validate($data, $rules)->all());
+        self::assertSame($data, new Validator()->validate($data, $rules)->all());
     }
 
     public function testQueryStringsGetTheTypesOfTheirRules(): void
@@ -209,6 +209,6 @@ final class ValidatorTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new Validator())->validate([], ['name' => 'required|uuidv9']);
+        new Validator()->validate([], ['name' => 'required|uuidv9']);
     }
 }

@@ -8,12 +8,14 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\VersionDeprecateCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class VersionDeprecateOutputTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-versions-' . bin2hex(random_bytes(4));
@@ -21,6 +23,7 @@ final class VersionDeprecateOutputTest extends TestCase
         touch($this->project . '/routes/v1.php');
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -72,7 +75,7 @@ final class VersionDeprecateOutputTest extends TestCase
         self::assertIsResource($stream);
         self::assertSame(
             0,
-            (new VersionDeprecateCommand($this->project))->run(Arguments::parse($argv), new Output($stream)),
+            new VersionDeprecateCommand($this->project)->run(Arguments::parse($argv), new Output($stream)),
         );
 
         return (string) stream_get_contents($stream, offset: 0);

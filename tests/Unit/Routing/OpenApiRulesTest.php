@@ -52,7 +52,7 @@ final class OpenApiRulesTest extends TestCase
         ]);
         $router->post('/photos', static fn(): array => [])->rules(['photo' => 'image|max:512']);
 
-        $document = (new OpenApi('API', '1'))->document($router->routes());
+        $document = new OpenApi('API', '1')->document($router->routes());
         $body = self::at($document, 'paths./items.post.requestBody.content.application/json.schema');
 
         self::assertSame([
@@ -76,7 +76,7 @@ final class OpenApiRulesTest extends TestCase
 
     public function testEveryErrorPointsToTheProblemComponent(): void
     {
-        $document = (new OpenApi('API', '1'))->document((new Router())->routes());
+        $document = new OpenApi('API', '1')->document(new Router()->routes());
 
         $problem = ['$ref' => '#/components/schemas/Problem'];
 

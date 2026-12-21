@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Cors;
 
 use Nyholm\Psr7\Response;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -16,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class Cors implements MiddlewareInterface
 {
-    private const EXPOSED = 'ETag, Location, Deprecation, Sunset, Retry-After, '
+    private const string EXPOSED = 'ETag, Location, Deprecation, Sunset, Retry-After, '
         . 'RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-Request-Id';
 
     /**
@@ -30,6 +31,7 @@ final readonly class Cors implements MiddlewareInterface
         private bool $credentials = false,
     ) {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $origin = $this->allowedOrigin($request->getHeaderLine('Origin'));
@@ -51,7 +53,7 @@ final readonly class Cors implements MiddlewareInterface
 
     private function preflight(ServerRequestInterface $request, string $origin): ResponseInterface
     {
-        $response = (new Response(204))
+        $response = new Response(204)
             ->withHeader('Access-Control-Allow-Methods', $request->getHeaderLine('Access-Control-Request-Method'))
             ->withHeader('Access-Control-Max-Age', (string) $this->maxAge);
         $headers = $request->getHeaderLine('Access-Control-Request-Headers');

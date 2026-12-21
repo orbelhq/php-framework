@@ -16,6 +16,7 @@ use Orbel\Console\ProcessRunner;
 use Orbel\Foundation\AppLoader;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\Sapi;
+use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -24,6 +25,7 @@ final class ToolCommandsTest extends TestCase
 {
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-tools-' . bin2hex(random_bytes(4));
@@ -35,6 +37,7 @@ final class ToolCommandsTest extends TestCase
         );
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));

@@ -9,22 +9,25 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Output;
 use Orbel\Http\Json;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class MakeResourceOutputTest extends TestCase
 {
-    private const SNAPSHOTS = __DIR__ . '/../../Fixtures/MakeResource/';
+    private const string SNAPSHOTS = __DIR__ . '/../../Fixtures/MakeResource/';
 
     private string $project;
 
+    #[Override]
     protected function setUp(): void
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->project));
@@ -34,7 +37,7 @@ final class MakeResourceOutputTest extends TestCase
     {
         self::assertSame(
             'Create a domain: orbel make:resource Product name:string price:float (--eject: from $router->resource())',
-            (new MakeResourceCommand($this->project))->description(),
+            new MakeResourceCommand($this->project)->description(),
         );
     }
 
@@ -99,7 +102,7 @@ final class MakeResourceOutputTest extends TestCase
         mkdir($this->project . '/src/Notes', 0o777, true);
 
         $rules = ['note' => 'string', 'releasedAt' => 'required|string'];
-        (new MakeResourceCommand($this->project))->write('Note', $rules);
+        new MakeResourceCommand($this->project)->write('Note', $rules);
 
         self::assertStringContainsString(
             "        public int \$id,\n        public string \$releasedAt,\n        public ?string \$note = null,\n",
@@ -111,7 +114,7 @@ final class MakeResourceOutputTest extends TestCase
     {
         $this->expectExceptionObject(new InvalidArgumentException('"ID" cannot be a field of a model.'));
 
-        (new MakeResourceCommand($this->project))->write('Note', ['ID' => 'string']);
+        new MakeResourceCommand($this->project)->write('Note', ['ID' => 'string']);
     }
 
     public function testEjectNeedsTheResourceOfThatExactPath(): void
@@ -152,7 +155,7 @@ final class MakeResourceOutputTest extends TestCase
     {
         $stream = fopen('php://memory', 'w+');
         self::assertIsResource($stream);
-        $exitCode = (new MakeResourceCommand($this->project))->run(Arguments::parse($argv), new Output($stream));
+        $exitCode = new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
         rewind($stream);
         $text = (string) stream_get_contents($stream);
 

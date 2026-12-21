@@ -20,7 +20,7 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class ApiDocs
 {
-    private const NO_STORE = ['Cache-Control' => 'no-store'];
+    private const array NO_STORE = ['Cache-Control' => 'no-store'];
 
     public function __construct(private Application $app) {}
 

@@ -5,7 +5,7 @@ Patch releases never need one.
 
 ## From 1.1 to 1.2
 
-Update `orbel/framework` to `^1.2`. A model whose plural changed reads another table: rename the file of
+Run PHP 8.4 or later, then update `orbel/framework` to `^1.2`. A model whose plural changed reads another table: rename the file of
 `storage/data/` or the SQL table (`ALTER TABLE categorys RENAME TO categories;`).
 
 | Model ends with | 1.1 table | 1.2 table |

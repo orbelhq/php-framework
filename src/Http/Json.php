@@ -14,11 +14,11 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class Json
 {
-    public const MAX_BODY = 1_048_576;
+    public const int MAX_BODY = 1_048_576;
 
-    private const MEDIA_TYPE = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
+    private const string MEDIA_TYPE = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
 
-    private const FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+    private const int FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_PRESERVE_ZERO_FRACTION;
 
     public static function ok(mixed $data, int $status = 200): ResponseInterface

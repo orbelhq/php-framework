@@ -10,7 +10,9 @@ return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)
     ->setUnsupportedPhpVersionAllowed(true)
     ->setRules([
-        '@PER-CS2.0' => true,
+        '@PER-CS3x0' => true,
+        '@PHP8x4Migration' => true,
+        '@PHP8x4Migration:risky' => true,
         'declare_strict_types' => true,
         // A blank line before each block and each exit, so instructions do not run together.
         'blank_line_before_statement' => ['statements' => [

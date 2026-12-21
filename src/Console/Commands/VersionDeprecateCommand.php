@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Override;
 
 /**
  * `orbel version:deprecate 1 --sunset=2027-07-01`: writes the deprecation in `config/versions.php`.
@@ -16,20 +17,23 @@ use Orbel\Console\Output;
  */
 final readonly class VersionDeprecateCommand implements Command
 {
-    private const DATE = '/^\d{4}-\d{2}-\d{2}$/';
+    private const string DATE = '/^\d{4}-\d{2}-\d{2}$/';
 
     public function __construct(private string $basePath) {}
 
+    #[Override]
     public function name(): string
     {
         return 'version:deprecate';
     }
 
+    #[Override]
     public function description(): string
     {
         return 'Deprecate an API version: orbel version:deprecate 1 --sunset=2027-07-01';
     }
 
+    #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
         $version = $arguments->first() ?? '';

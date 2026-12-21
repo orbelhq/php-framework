@@ -14,6 +14,7 @@ use Orbel\Routing\VersionPolicy;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\Refuse;
+use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -22,6 +23,7 @@ final class HttpSemanticsTest extends TestCase
 {
     private TestClient $client;
 
+    #[Override]
     protected function setUp(): void
     {
         /** @var ArrayObject<string, string> $note */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures;
 
 use Orbel\Http\HttpException;
+use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -17,6 +18,7 @@ final readonly class Refuse implements MiddlewareInterface
 {
     public function __construct(private int $status, private string $detail = 'Refused.') {}
 
+    #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         throw new HttpException($this->status, $this->detail, headers: ['WWW-Authenticate' => 'Bearer']);

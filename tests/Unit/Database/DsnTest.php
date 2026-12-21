@@ -6,7 +6,9 @@ namespace Orbel\Tests\Unit\Database;
 
 use Orbel\Config\Env;
 use Orbel\Database\Dsn;
+use Pdo\Mysql;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class DsnTest extends TestCase
@@ -42,10 +44,19 @@ final class DsnTest extends TestCase
     public function testMysqlChecksTheServerCertificateAgainstTheAuthority(): void
     {
         $env = new Env(['DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'shop', 'DB_SSL_CA' => '/etc/ssl/db-ca.pem']);
-        $options = Dsn::fromEnv($env)->options;
 
-        self::assertContains('/etc/ssl/db-ca.pem', $options);
-        self::assertContains(true, $options);
-        self::assertCount(2, $options);
+        self::assertSame(
+            [Mysql::ATTR_SSL_CA => '/etc/ssl/db-ca.pem', Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true],
+            Dsn::fromEnv($env)->options,
+        );
+    }
+
+    #[RunInSeparateProcess]
+    public function testWithoutPdoMysqlNoTlsOptionIsGiven(): void
+    {
+        require dirname(__DIR__, 2) . '/Fixtures/Overrides/pdo_mysql.php';
+        $env = new Env(['DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'shop', 'DB_SSL_CA' => '/etc/ssl/db-ca.pem']);
+
+        self::assertSame([], Dsn::fromEnv($env)->options);
     }
 }
