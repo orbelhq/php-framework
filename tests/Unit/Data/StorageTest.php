@@ -45,7 +45,7 @@ final class StorageTest extends TestCase
         self::assertInstanceOf(SqlTable::class, $this->storage()->table('products'));
     }
 
-    public function testATableNameOutsideTheDataFolderIsRefused(): void
+    public function testATableNameOutsideTheStorageFolderIsRefused(): void
     {
         $this->expectException(ModelException::class);
 

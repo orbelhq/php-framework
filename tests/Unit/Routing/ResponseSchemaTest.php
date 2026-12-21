@@ -21,14 +21,14 @@ final class ResponseSchemaTest extends TestCase
 
         self::assertNotNull($schema);
         self::assertSame(['data'], array_keys((array) $schema['properties']));
-        $data = self::at($schema, 'properties.data');
+        $resource = self::at($schema, 'properties.data');
 
-        self::assertSame($user, array_diff_key(is_array($data) ? $data : [], ['examples' => 1]));
+        self::assertSame($user, array_diff_key(is_array($resource) ? $resource : [], ['examples' => 1]));
         self::assertSame(1, self::at($schema, 'properties.data.examples.0.id'));
         self::assertIsString(self::at($schema, 'properties.data.examples.0.name'));
     }
 
-    public function testAPageListsItsItemsWithTheMeta(): void
+    public function testAPageListsItsRowsWithTheMeta(): void
     {
         $schema = ResponseSchema::of([UserController::class, 'index']);
 

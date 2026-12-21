@@ -60,7 +60,7 @@ final class ApplicationTest extends TestCase
         self::assertSame(404, $this->client->post('/health')->status());
     }
 
-    public function testItReturnsAResourceInTheDataEnvelope(): void
+    public function testItReturnsAResourceInTheEnvelope(): void
     {
         $response = $this->client->get('/v1/users/1');
 

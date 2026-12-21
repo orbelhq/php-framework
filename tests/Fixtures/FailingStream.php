@@ -73,9 +73,9 @@ final class FailingStream
         return !self::$refusesMode;
     }
 
-    public function stream_write(string $data): int
+    public function stream_write(string $bytes): int
     {
-        return strlen($data) - 1;
+        return strlen($bytes) - 1;
     }
 
     public function stream_eof(): bool

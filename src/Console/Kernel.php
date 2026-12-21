@@ -37,7 +37,7 @@ final readonly class Kernel
     public static function default(string $basePath, Output $output = new Output()): self
     {
         $runner = new SystemRunner($basePath);
-        $check = new Commands\CheckCommand($runner);
+        $check = new Commands\CheckCommand($runner, new Bypasses($basePath, new PhpstanSettings($basePath, $runner)));
         $routes = new Commands\RoutesCommand(new AppLoader($basePath));
         $openApi = new Commands\OpenApiCommand(new AppLoader($basePath));
 
@@ -97,9 +97,9 @@ final readonly class Kernel
     private static function readJson(string $file): array
     {
         $contents = Files::read($file);
-        $data = $contents === null ? null : json_decode($contents, true);
+        $decoded = $contents === null ? null : json_decode($contents, true);
 
-        return is_array($data) ? $data : [];
+        return is_array($decoded) ? $decoded : [];
     }
 
     /**

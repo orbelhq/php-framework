@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Console;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
 use Orbel\Console\Arguments;
+use Orbel\Console\Bypasses;
 use Orbel\Console\Command;
 use Orbel\Console\Commands\CacheClearCommand;
 use Orbel\Console\Commands\CachePruneCommand;
@@ -15,6 +16,7 @@ use Orbel\Console\Commands\OpenApiCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
+use Orbel\Console\PhpstanSettings;
 use Orbel\Console\SystemRunner;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
@@ -29,6 +31,17 @@ use PHPUnit\Framework\TestCase;
 
 final class ToolCommandsTest extends TestCase
 {
+    private const string IGNORED = 'PHPStan settings: errors are ignored (ignoreErrors or a baseline)';
+
+    /** The settings that `orbel check` requires of PHPStan. */
+    private const array REQUIRED = [
+        'level' => 'max',
+        'ignoreErrors' => [],
+        'excludePaths' => ['analyseAndScan' => [], 'analyse' => []],
+        'strictRulesInstalled' => true,
+        'orbel' => [],
+    ];
+
     private string $project;
 
     #[Override]
@@ -37,6 +50,7 @@ final class ToolCommandsTest extends TestCase
         $this->project = sys_get_temp_dir() . '/orbel-tools-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/vendor/bin', recursive: true);
         mkdir($this->project . '/routes');
+        file_put_contents($this->project . '/composer.json', '{}');
         file_put_contents(
             $this->project . '/routes/v1.php',
             ProjectFile::routes("\$router->get('/ping', static fn (): array => [])->summary('Ping');"),
@@ -52,9 +66,29 @@ final class ToolCommandsTest extends TestCase
     public function testCheckRunsEachToolAndFailsWhenOneFails(): void
     {
         $this->tool('php-cs-fixer', 'echo "styled\\n";');
-        $this->tool('phpstan', 'echo "analysed\\n";');
+        $this->phpstan([]);
         $this->tool('phpunit', 'echo "1 test failed\\n"; exit(1);');
-        $check = new CheckCommand(new SystemRunner($this->project));
+        $check = $this->check();
+
+        [$exitCode, $printed] = $this->execute($check, ['--json']);
+        $steps = Json::decode($printed)['steps'] ?? null;
+
+        self::assertSame(1, $exitCode);
+        self::assertIsArray($steps);
+        self::assertSame(['name' => 'bypasses', 'passed' => true, 'exit_code' => 0, 'output' => ''], $steps[0]);
+        self::assertSame(
+            ['passed' => false, 'exit_code' => 1, 'output' => '1 test failed'],
+            array_diff_key((array) $steps[3], ['name' => 0]),
+        );
+        self::assertSame([1, "✓ bypasses\n✓ style\n✓ analyse\n✗ tests\n1 test failed\n"], $this->execute($check, []));
+    }
+
+    public function testCheckFailsWhenACheckIsTurnedOff(): void
+    {
+        $this->tool('php-cs-fixer', 'echo "styled\\n";');
+        $this->phpstan(['ignoreErrors' => ['#.#']]);
+        $this->tool('phpunit', 'echo "tested\\n";');
+        $check = $this->check();
 
         [$exitCode, $printed] = $this->execute($check, ['--json']);
         $steps = Json::decode($printed)['steps'] ?? null;
@@ -62,23 +96,26 @@ final class ToolCommandsTest extends TestCase
         self::assertSame(1, $exitCode);
         self::assertIsArray($steps);
         self::assertSame(
-            ['passed' => false, 'exit_code' => 1, 'output' => '1 test failed'],
-            array_diff_key((array) $steps[2], ['name' => 0]),
+            ['name' => 'bypasses', 'passed' => false, 'exit_code' => 1, 'output' => self::IGNORED],
+            $steps[0],
         );
-        self::assertSame([1, "✓ style\n✓ analyse\n✗ tests\n1 test failed\n"], $this->execute($check, []));
+        self::assertSame(
+            [1, "✗ bypasses\n" . self::IGNORED . "\n✓ style\n✓ analyse\n✓ tests\n"],
+            $this->execute($check, []),
+        );
     }
 
     public function testCheckReportsAMissingToolAndRunsTheOthers(): void
     {
         $this->tool('php-cs-fixer', 'echo "styled\\n";');
-        $this->tool('phpstan', 'echo "analysed\\n";');
-        $check = new CheckCommand(new SystemRunner($this->project));
+        $this->phpstan([]);
+        $check = $this->check();
 
         [$exitCode, $printed] = $this->execute($check, []);
 
         self::assertSame(1, $exitCode);
         self::assertStringStartsWith(
-            "✓ style\n✓ analyse\n✗ tests\nCould not open input file: vendor/bin/phpunit",
+            "✓ bypasses\n✓ style\n✓ analyse\n✗ tests\nCould not open input file: vendor/bin/phpunit",
             $printed,
         );
     }
@@ -187,6 +224,24 @@ final class ToolCommandsTest extends TestCase
             [[PHP_BINARY, '-S', '0.0.0.0:8080', '-t', 'public', 'public/index.php']],
             $runner->streamed,
         );
+    }
+
+    private function check(): CheckCommand
+    {
+        $runner = new SystemRunner($this->project);
+
+        return new CheckCommand($runner, new Bypasses($this->project, new PhpstanSettings($this->project, $runner)));
+    }
+
+    /**
+     * A PHPStan that prints these settings, over the required ones, to `dump-parameters`, and analyses with success.
+     *
+     * @param array<string, mixed> $settings
+     */
+    private function phpstan(array $settings): void
+    {
+        $dump = var_export(json_encode($settings + self::REQUIRED, JSON_THROW_ON_ERROR), true);
+        $this->tool('phpstan', sprintf('echo ($argv[1] ?? "") === "dump-parameters" ? %s : "analysed\\n";', $dump));
     }
 
     private function tool(string $name, string $script): void

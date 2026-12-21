@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Orbel\Console\Commands;
 
 use Orbel\Console\Arguments;
+use Orbel\Console\Bypasses;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
 use Override;
 
 /**
- * The single verification: code style, static analysis and tests. A task is done when it passes.
+ * The single verification: no check turned off, code style, static analysis and tests. A task is done when it
+ * passes; the git hooks and the CI run it too.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -23,7 +25,7 @@ final readonly class CheckCommand implements Command
         'tests' => [PHP_BINARY, 'vendor/bin/phpunit', '--no-progress'],
     ];
 
-    public function __construct(private ProcessRunner $runner) {}
+    public function __construct(private ProcessRunner $runner, private Bypasses $bypasses) {}
 
     #[Override]
     public function name(): string
@@ -34,13 +36,13 @@ final readonly class CheckCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Run code style, static analysis and tests; the work is done when this passes';
+        return 'Run bypass detection, code style, static analysis and tests; the work is done when this passes';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $steps = [];
+        $steps = [$this->bypassStep()];
 
         foreach (self::STEPS as $name => $command) {
             $result = $this->runner->capture($command);
@@ -56,6 +58,22 @@ final readonly class CheckCommand implements Command
         }
 
         return $passed ? 0 : 1;
+    }
+
+    /**
+     * @return array{name: string, passed: bool, exit_code: int, output: string}
+     */
+    private function bypassStep(): array
+    {
+        $bypasses = $this->bypasses->find();
+        $passed = $bypasses === [];
+
+        return [
+            'name' => 'bypasses',
+            'passed' => $passed,
+            'exit_code' => $passed ? 0 : 1,
+            'output' => implode("\n", $bypasses),
+        ];
     }
 
     /**

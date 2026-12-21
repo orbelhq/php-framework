@@ -36,18 +36,8 @@ final class CacheLockTest extends TestCase
         $hash = hash('sha256', 'k');
         $file = sprintf('%s/%s.cache', $this->directory, $hash);
         Files::write($file, new Entry('k', 'old', time() - 1)->encode());
-        $code = <<<'PHP'
-            require $argv[1] . '/vendor/autoload.php';
-            $cache = new Orbel\Cache\Cache($argv[2]);
-            $cache->has('warm');
-            echo "ready\n";
-            fgets(STDIN);
-            echo $cache->get('k', 'missing');
-            PHP;
-        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->directory];
         // The reader starts before the lock is taken: it would hold a copy of the lock otherwise.
-        $reader = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
-        self::assertIsResource($reader);
+        [$reader, $pipes] = $this->startReader();
 
         try {
             self::assertSame("ready\n", fgets($pipes[1]));
@@ -66,5 +56,27 @@ final class CacheLockTest extends TestCase
         }
 
         self::assertFileExists($file);
+    }
+
+    /**
+     * Starts a process that opens the cache, says it is ready, then reads the entry `k` once it is told to.
+     *
+     * @return array{resource, array<int, resource>}
+     */
+    private function startReader(): array
+    {
+        $code = <<<'PHP'
+            require $argv[1] . '/vendor/autoload.php';
+            $cache = new Orbel\Cache\Cache($argv[2]);
+            $cache->has('warm');
+            echo "ready\n";
+            fgets(STDIN);
+            echo $cache->get('k', 'missing');
+            PHP;
+        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->directory];
+        $reader = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($reader);
+
+        return [$reader, $pipes];
     }
 }

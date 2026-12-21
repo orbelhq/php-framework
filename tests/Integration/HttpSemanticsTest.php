@@ -37,18 +37,8 @@ final class HttpSemanticsTest extends TestCase
                     return ['text' => $note->text];
                 })->rules(['text' => 'required|string']);
                 $router->delete('/draft', static fn(): null => null);
-                $router->get('/secret', static fn(): array => ['text' => 'hidden'])->middleware(new Refuse(401));
-                $router->put('/secret', static fn(): array => ['text' => 'changed']);
-                $router->get('/locked', static fn(): array => [])->middleware(new Refuse(403));
-                $router->delete('/locked', static fn(): null => null);
-                $router->get('/search', static fn(): array => [])->rules(['q' => 'required|string']);
-                $router->delete('/search', static fn(): null => null);
-                $router->get('/large', static fn(): array => ['text' => str_repeat('orbel ', 400)]);
-                $router->get('/own', static fn(): ResponseInterface => new Response(
-                    200,
-                    ['Content-Type' => 'application/json', 'ETag' => '"v7"', 'Cache-Control' => 'max-age=60'],
-                    '{}',
-                ));
+                self::guardedRoutes($router);
+                self::responseRoutes($router);
             });
         });
         $this->client = new TestClient($app);
@@ -174,5 +164,31 @@ final class HttpSemanticsTest extends TestCase
         $headers = ['Accept-Encoding' => $acceptEncoding, 'If-None-Match' => $ifNoneMatch];
 
         return $this->client->get('/v1/large', array_filter($headers, static fn(string $value): bool => $value !== ''));
+    }
+
+    /**
+     * Routes for the error answers: a guard refuses /secret and /locked, and /search requires its query.
+     */
+    private static function guardedRoutes(Router $router): void
+    {
+        $router->get('/secret', static fn(): array => ['text' => 'hidden'])->middleware(new Refuse(401));
+        $router->put('/secret', static fn(): array => ['text' => 'changed']);
+        $router->get('/locked', static fn(): array => [])->middleware(new Refuse(403));
+        $router->delete('/locked', static fn(): null => null);
+        $router->get('/search', static fn(): array => [])->rules(['q' => 'required|string']);
+        $router->delete('/search', static fn(): null => null);
+    }
+
+    /**
+     * Routes whose response is large, or built by the handler with its own headers.
+     */
+    private static function responseRoutes(Router $router): void
+    {
+        $router->get('/large', static fn(): array => ['text' => str_repeat('orbel ', 400)]);
+        $router->get('/own', static fn(): ResponseInterface => new Response(
+            200,
+            ['Content-Type' => 'application/json', 'ETag' => '"v7"', 'Cache-Control' => 'max-age=60'],
+            '{}',
+        ));
     }
 }

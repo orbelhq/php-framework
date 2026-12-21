@@ -63,10 +63,10 @@ final readonly class RouteTools implements Tools
 
         $response = $this->handler->handle($request);
         $body = (string) $response->getBody();
-        $data = json_decode($body, true);
+        $structured = json_decode($body, true);
 
         return Server::text($body, $response->getStatusCode() >= 400)
-            + (is_array($data) ? ['structuredContent' => $data] : []);
+            + (is_array($structured) ? ['structuredContent' => $structured] : []);
     }
 
     /**

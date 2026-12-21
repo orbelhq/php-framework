@@ -42,26 +42,21 @@ See [RELEASES.md](RELEASES.md).
 ## Definition of done
 
 ```bash
-composer install
-php bin/orbel check   # style, static analysis and tests: must pass
+composer install      # also enables the pre-commit hook, which runs the check below
+php bin/orbel check   # bypasses, style, static analysis with the Orbel rules, tests: must pass
 ```
 
-- PHPStan at level max with strict rules, no baseline, no `@phpstan-ignore`.
-- PER Coding Style 2.0, `declare(strict_types=1)` everywhere, `final` classes by default.
-- No static mutable state, no global functions, no magic methods (except the read-only `Resource::__get()`): the core runs in worker mode.
-- A module only depends on `Http`, `Container` and PSR interfaces.
-- Functions under 30 lines, files under 300 lines, 4 parameters at most, a cyclomatic complexity of 10 at most,
-  3 levels of nesting at most: PHPStan checks them in `src/`.
-- Line coverage stays at 100 %, without excluding code, and `src/` has no duplicated block: the `Coverage` and
-  `Duplication` jobs of the CI check them. What only the server does is behind an interface that a test replaces:
+The rules and limits are in [AGENTS.md](AGENTS.md), the single source for people and AI agents alike. A few notes
+on meeting them:
+
+- Line coverage stays at 100 %: what only the server does is behind an interface that a test replaces.
   `Orbel\Http\Sapi` sends the headers, `Orbel\Console\ProcessRunner` runs the commands. The FrankenPHP worker is
   the function of `tests/Fixtures/frankenphp-worker.php`, loaded by a test that runs in its own process.
 - The `Mutation` job runs [Infection](https://infection.github.io) on the lines of `src/` that the pull request
-  changes: the tests must kill 85 % of the mutants at least. Locally, with the phar of Infection:
+  changes. Locally, with the phar of Infection:
   `php infection.phar --git-diff-lines --git-diff-base=origin/1.x --min-msi=85`. The `Mutation` workflow mutates
   the whole of `src/` every Monday; its log lists the mutants that survive.
-- Every behaviour change comes with a test.
-- A change to a module or an extension point updates [ARCHITECTURE.md](ARCHITECTURE.md).
+- Run the tests as a user other than root: some of them need a file that its owner cannot read.
 
 ## Commits
 

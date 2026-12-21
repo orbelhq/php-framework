@@ -32,9 +32,11 @@
         "psr/simple-cache": "^3.0"
     },
     "suggest": {
+        "phpstan/phpstan": "To hold a project to the Orbel limits with extension.neon (^2.0)",
         "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.4)"
     },
     "require-dev": {
+        "ext-pdo_mysql": "*",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
@@ -47,6 +49,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Orbel\\Fixtures\\": "fixtures/",
             "Orbel\\Tests\\": "tests/"
         }
     },
@@ -54,7 +57,10 @@
         "bin/orbel"
     ],
     "scripts": {
-        "check": "@php bin/orbel check"
+        "check": "@php bin/orbel check",
+        "post-install-cmd": "@hooks",
+        "post-update-cmd": "@hooks",
+        "hooks": "@php -r \"file_exists('.git') && passthru('git config core.hooksPath .githooks');\""
     },
     "extra": {
         "branch-alias": {

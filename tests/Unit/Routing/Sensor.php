@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
-final class Thing
+final class Sensor
 {
-    public string $kind = 'thing';
+    public string $kind = 'sensor';
 }

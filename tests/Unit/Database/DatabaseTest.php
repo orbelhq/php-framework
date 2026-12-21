@@ -43,7 +43,7 @@ final class DatabaseTest extends TestCase
     }
 
     #[Test]
-    public function helpersWriteAndReadRows(): void
+    public function shortcutsWriteAndReadRows(): void
     {
         $id = $this->db->insert('products', ['name' => 'Lamp', 'available' => 1]);
 

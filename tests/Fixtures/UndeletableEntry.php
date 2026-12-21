@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A damaged cache entry in a folder that its owner cannot write: a prune cannot delete it. The superuser deletes
- * any file, so a test that needs it is skipped as root; the CI runs it as another user.
+ * any file: run the tests as another user, as the CI does.
  */
 final class UndeletableEntry
 {
@@ -27,7 +27,7 @@ final class UndeletableEntry
     public static function in(string $folder, Closure $test): mixed
     {
         if (posix_geteuid() === 0) {
-            TestCase::markTestSkipped('The superuser deletes any file.');
+            TestCase::fail('Run the tests as a user other than root: the superuser deletes any file.');
         }
 
         $entry = $folder . '/damaged.cache';

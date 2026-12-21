@@ -60,14 +60,14 @@ final class ResponseSchema
 
         if ($name === Paginated::class) {
             preg_match('/@return\s+Paginated<\\\\?([\w\\\\]+)>/', (string) $method->getDocComment(), $match);
-            $item = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
+            $schema = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
 
-            return $item === null ? null : self::page($item);
+            return $schema === null ? null : self::page($schema);
         }
 
-        $item = self::resource($name);
+        $schema = self::resource($name);
 
-        return $item === null ? null : self::one($item);
+        return $schema === null ? null : self::one($schema);
     }
 
     /**
@@ -111,26 +111,26 @@ final class ResponseSchema
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed> $schema
      *
      * @return array<string, mixed>
      */
-    private static function one(array $data): array
+    private static function one(array $schema): array
     {
-        return ['type' => 'object', 'properties' => ['data' => $data]];
+        return ['type' => 'object', 'properties' => ['data' => $schema]];
     }
 
     /**
-     * @param array<string, mixed> $item
+     * @param array<string, mixed> $schema
      *
      * @return array<string, mixed>
      */
-    private static function page(array $item): array
+    private static function page(array $schema): array
     {
         $counts = array_fill_keys(['page', 'per_page', 'total', 'last_page'], ['type' => 'integer']);
 
         return ['type' => 'object', 'properties' => [
-            'data' => ['type' => 'array', 'items' => $item],
+            'data' => ['type' => 'array', 'items' => $schema],
             'meta' => ['type' => 'object', 'properties' => $counts],
         ]];
     }

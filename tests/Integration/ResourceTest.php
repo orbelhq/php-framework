@@ -106,9 +106,9 @@ final class ResourceTest extends TestCase
      */
     private static function column(TestResponse $response, string $name): array
     {
-        $data = $response->json()['data'];
+        $rows = $response->json()['data'];
 
-        return is_array($data) ? array_column($data, $name) : [];
+        return is_array($rows) ? array_column($rows, $name) : [];
     }
 
     public function testCreationIsValidated(): void

@@ -3,6 +3,30 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 1.2 to 1.3
+
+`orbel check` now fails on what turns a check off, and on PHPStan settings below those it requires:
+
+1. Include the Orbel rules and the strict rules, at level max, on every folder of code:
+
+   ```neon
+   includes:
+       - vendor/phpstan/phpstan-strict-rules/rules.neon
+       - vendor/orbel/framework/extension.neon
+
+   parameters:
+       level: max
+       paths: [src, tests]   # with every other folder of PHP code, such as config and routes
+   ```
+
+2. Remove `ignoreErrors`, a baseline and `excludePaths`, fix what they hid, and list in `parameters.orbel.modules`
+   the modules of your code with those each one may use.
+3. Run `vendor/bin/phpstan analyse`. Bring each reported function to the limits, or list it, as `Class::method` or
+   `function`, under `parameters.orbel.legacy`: it then keeps the legacy ceilings until you refactor it, and the
+   list only shrinks.
+4. Replace each skipped, incomplete or conditional test (`markTestSkipped()`, `#[RequiresPhpExtension]`...) by a
+   test that runs, and each `@phpstan-ignore` or `@codeCoverageIgnore` comment by a fix.
+
 ## From 1.1 to 1.2
 
 Run PHP 8.4 or later with the zlib extension, then update `orbel/framework` to `^1.2`. A model whose plural changed

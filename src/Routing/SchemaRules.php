@@ -76,9 +76,9 @@ final class SchemaRules
     /** @return list<string> The scalar values of a schema keyword: `"string"` or `["string", "null"]`. */
     private static function strings(mixed $value): array
     {
-        $scalars = array_filter((array) $value, static fn(mixed $item): bool => is_scalar($item));
+        $scalars = array_filter((array) $value, static fn(mixed $option): bool => is_scalar($option));
 
-        return array_values(array_map(static fn(mixed $item): string => (string) $item, $scalars));
+        return array_values(array_map(static fn(mixed $option): string => (string) $option, $scalars));
     }
 
     /**

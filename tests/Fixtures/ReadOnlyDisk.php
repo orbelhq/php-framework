@@ -71,7 +71,7 @@ final class ReadOnlyDisk
         return false;
     }
 
-    public function stream_write(string $data): int
+    public function stream_write(string $bytes): int
     {
         return 0;
     }

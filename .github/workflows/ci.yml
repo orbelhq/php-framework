@@ -38,19 +38,9 @@ jobs:
         with:
           dependency-versions: highest
 
-      - name: Code style
-        run: vendor/bin/php-cs-fixer check --diff --show-progress=none
-
-      - name: Line length
-        run: |
-          # PER-CS 2.0: lines stay within 120 columns.
-          ! grep -rnE '^.{121,}' --include='*.php' src tests
-
-      - name: Static analysis
-        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
-
-      - name: Tests
-        run: vendor/bin/phpunit --no-progress
+      # The same single command as the pre-commit hook and AGENTS.md: bypasses, style, PHPStan and tests.
+      - name: orbel check
+        run: php bin/orbel check
 
   lowest:
     name: Lowest dependencies
@@ -236,6 +226,33 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/psalm.phar" "https://github.com/vimeo/psalm/releases/download/$PSALM_VERSION/psalm.phar"
           echo "$PSALM_SHA256  $RUNNER_TEMP/psalm.phar" | sha256sum --check
           php "$RUNNER_TEMP/psalm.phar" -c psalm-taint.xml --taint-analysis --no-progress --no-cache
+
+  legacy:
+    name: Legacy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      # The legacy list, the legacy module dependencies and the analysed paths, as PHPStan resolves them on both
+      # sides: the debt may only shrink.
+      - name: The legacy debt does not grow
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: .github/scripts/legacy-shrinks.sh "origin/$BASE_REF"
 
   single-commit:
     name: Single commit

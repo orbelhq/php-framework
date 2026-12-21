@@ -47,66 +47,77 @@ final class ValidatorTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, string, string}>
+     * @return array<string, array{array<string, mixed>, string, string}>
      */
-    public static function invalidCases(): iterable
+    public static function invalidTypes(): array
     {
-        yield 'string' => [['name' => 12], 'string', 'The name field must be a string.'];
-
-        yield 'integer' => [['name' => '12'], 'integer', 'The name field must be an integer.'];
-
-        yield 'numeric' => [['name' => '1.5'], 'numeric', 'The name field must be a number.'];
-
-        yield 'boolean' => [['name' => 1], 'boolean', 'The name field must be a boolean.'];
-
-        yield 'array' => [['name' => 'x'], 'array', 'The name field must be an array.'];
-
-        yield 'email' => [['name' => 'nope'], 'email', 'The name field must be a valid email address.'];
-
-        yield 'url' => [['name' => 'ftp://x.io'], 'url', 'The name field must be a valid http or https URL.'];
-
-        yield 'date' => [['name' => '2026-02-30'], 'date', 'The name field must be a date such as 2026-12-31.'];
-
-        $datetime = 'The name field must be a date and time such as 2026-12-31T20:00:00Z.';
-
-        foreach (['text', '2026-12-31', '2026-02-30T10:00:00Z', '2026-12-31T24:00:00Z', '2026-12-31T20:00:00',
-            '2026-12-31T20:00:00+25:00', '2026-12-31 20:00:00Z', "2026-12-31T20:00:00Z\n"] as $value) {
-            yield 'datetime ' . $value => [['name' => $value], 'datetime', $datetime];
-        }
-
-        yield 'uuid' => [['name' => '123'], 'uuid', 'The name field must be a UUID.'];
-
-        yield 'in' => [['name' => 'c'], 'in:a,b', 'The name field must be one of: a, b.'];
-
-        yield 'max string' => [['name' => 'abcd'], 'max:3', 'The name field must be at most 3 characters.'];
-
-        yield 'min number' => [['name' => 2], 'min:5', 'The name field must be at least 5.'];
-
-        yield 'max array' => [['name' => [1, 2]], 'max:1', 'The name field must be at most 1 items.'];
-
-        yield 'null without nullable' => [['name' => null], 'string|max:80', 'The name field must not be null.'];
-
-        yield 'empty email' => [['name' => ''], 'email', 'The name field must be a valid email address.'];
-
-        yield 'empty choice' => [['name' => ''], 'in:a,b', 'The name field must be one of: a, b.'];
-
-        yield 'a boolean is no listed number' => [['name' => true], 'in:1,2', 'The name field must be one of: 1, 2.'];
-
-        yield 'an unlisted number' => [['name' => 3], 'integer|in:1,2', 'The name field must be one of: 1, 2.'];
-
-        yield 'infinite number' => [['name' => INF], 'numeric', 'The name field must be a number.'];
-
-        yield 'text as a file' => [['name' => 'photo.png'], 'file', 'The name field must be an uploaded file.'];
+        return [
+            'string' => [['name' => 12], 'string', 'The name field must be a string.'],
+            'integer' => [['name' => '12'], 'integer', 'The name field must be an integer.'],
+            'numeric' => [['name' => '1.5'], 'numeric', 'The name field must be a number.'],
+            'boolean' => [['name' => 1], 'boolean', 'The name field must be a boolean.'],
+            'array' => [['name' => 'x'], 'array', 'The name field must be an array.'],
+            'infinite number' => [['name' => INF], 'numeric', 'The name field must be a number.'],
+            'text as a file' => [['name' => 'photo.png'], 'file', 'The name field must be an uploaded file.'],
+            'null without nullable' => [['name' => null], 'string|max:80', 'The name field must not be null.'],
+        ];
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @return array<string, array{array<string, mixed>, string, string}>
      */
-    #[DataProvider('invalidCases')]
-    public function testItReportsEachFailingRule(array $data, string $rules, string $message): void
+    public static function invalidFormats(): array
+    {
+        return [
+            'email' => [['name' => 'nope'], 'email', 'The name field must be a valid email address.'],
+            'empty email' => [['name' => ''], 'email', 'The name field must be a valid email address.'],
+            'url' => [['name' => 'ftp://x.io'], 'url', 'The name field must be a valid http or https URL.'],
+            'date' => [['name' => '2026-02-30'], 'date', 'The name field must be a date such as 2026-12-31.'],
+            'uuid' => [['name' => '123'], 'uuid', 'The name field must be a UUID.'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string, string}>
+     */
+    public static function invalidDateTimes(): array
+    {
+        $values = ['text', '2026-12-31', '2026-02-30T10:00:00Z', '2026-12-31T24:00:00Z', '2026-12-31T20:00:00',
+            '2026-12-31T20:00:00+25:00', '2026-12-31 20:00:00Z', "2026-12-31T20:00:00Z\n"];
+        $message = 'The name field must be a date and time such as 2026-12-31T20:00:00Z.';
+        $names = array_map(static fn(string $value): string => 'datetime ' . $value, $values);
+        $case = static fn(string $value): array => [['name' => $value], 'datetime', $message];
+
+        return array_combine($names, array_map($case, $values));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string, string}>
+     */
+    public static function invalidChoicesAndSizes(): array
+    {
+        return [
+            'in' => [['name' => 'c'], 'in:a,b', 'The name field must be one of: a, b.'],
+            'empty choice' => [['name' => ''], 'in:a,b', 'The name field must be one of: a, b.'],
+            'a boolean is no listed number' => [['name' => true], 'in:1,2', 'The name field must be one of: 1, 2.'],
+            'an unlisted number' => [['name' => 3], 'integer|in:1,2', 'The name field must be one of: 1, 2.'],
+            'max string' => [['name' => 'abcd'], 'max:3', 'The name field must be at most 3 characters.'],
+            'min number' => [['name' => 2], 'min:5', 'The name field must be at least 5.'],
+            'max array' => [['name' => [1, 2]], 'max:1', 'The name field must be at most 1 items.'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('invalidTypes')]
+    #[DataProvider('invalidFormats')]
+    #[DataProvider('invalidDateTimes')]
+    #[DataProvider('invalidChoicesAndSizes')]
+    public function testItReportsEachFailingRule(array $input, string $rules, string $message): void
     {
         try {
-            new Validator(UnreadTables::get())->validate($data, ['name' => $rules]);
+            new Validator(UnreadTables::get())->validate($input, ['name' => $rules]);
             self::fail('Validation should fail.');
         } catch (ValidationException $error) {
             self::assertSame(['name' => [$message]], $error->errors);
@@ -134,22 +145,22 @@ final class ValidatorTest extends TestCase
     {
         $file = sys_get_temp_dir() . '/orbel-users-' . bin2hex(random_bytes(4)) . '.json';
         $validator = new Validator(static fn(string $name): Table => new JsonTable($file));
-        $data = ['email' => 'ada@orbelhq.com'];
+        $input = ['email' => 'ada@orbelhq.com'];
 
-        self::assertSame($data, $validator->validate($data, ['email' => 'unique:users'])->all());
+        self::assertSame($input, $validator->validate($input, ['email' => 'unique:users'])->all());
         self::assertFileDoesNotExist($file);
     }
 
     public function testFormatsAcceptValidValues(): void
     {
-        $data = [
+        $input = [
             'site' => 'https://orbelhq.com', 'day' => '2026-12-31',
             'key' => '0b6c4a7e-3f1d-4c2a-9e8b-1a2b3c4d5e6f',
             'at' => '2026-12-31T20:00:00Z', 'local' => '2026-12-31t23:59:59.123456+01:30',
         ];
         $rules = ['site' => 'url', 'day' => 'date', 'key' => 'uuid', 'at' => 'datetime', 'local' => 'datetime'];
 
-        self::assertSame($data, new Validator(UnreadTables::get())->validate($data, $rules)->all());
+        self::assertSame($input, new Validator(UnreadTables::get())->validate($input, $rules)->all());
     }
 
     public function testQueryStringsGetTheTypesOfTheirRules(): void
@@ -204,9 +215,9 @@ final class ValidatorTest extends TestCase
 
             return new JsonTable(sys_get_temp_dir() . '/orbel-unique-' . bin2hex(random_bytes(4)) . '.json');
         });
-        $errors = static function (array $data, string $rules) use ($validator): array {
+        $errors = static function (array $input, string $rules) use ($validator): array {
             try {
-                $validator->validate($data, ['email' => $rules]);
+                $validator->validate($input, ['email' => $rules]);
 
                 return [];
             } catch (ValidationException $error) {

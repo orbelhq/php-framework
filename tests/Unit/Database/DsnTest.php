@@ -9,7 +9,6 @@ use Orbel\Config\Env;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Dsn;
 use Pdo\Mysql;
-use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -79,7 +78,6 @@ final class DsnTest extends TestCase
         );
     }
 
-    #[RequiresPhpExtension('pdo_mysql')]
     public function testMysqlChecksTheServerCertificateAgainstTheAuthority(): void
     {
         $env = new Env(['DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'shop', 'DB_SSL_CA' => '/etc/ssl/db-ca.pem']);

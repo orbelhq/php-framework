@@ -248,11 +248,11 @@ final readonly class MakeResourceCommand implements Command
             return ';';
         }
 
-        $item = static fn(string $field, string $rule): string
+        $entry = static fn(string $field, string $rule): string
             => var_export($field, true) . ' => ' . var_export($rule, true);
-        $items = array_map($item, array_keys($rules), $rules);
-        $line = '        ->rules([' . implode(', ', $items) . ']);';
-        $lines = "        ->rules([\n            " . implode(",\n            ", $items) . ",\n        ]);";
+        $entries = array_map($entry, array_keys($rules), $rules);
+        $line = '        ->rules([' . implode(', ', $entries) . ']);';
+        $lines = "        ->rules([\n            " . implode(",\n            ", $entries) . ",\n        ]);";
 
         return "\n" . (strlen($line) <= 120 ? $line : $lines);
     }

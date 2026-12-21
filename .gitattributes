@@ -10,3 +10,6 @@
 /phpstan.neon.dist export-ignore
 /phpunit.xml.dist export-ignore
 /psalm-taint.xml export-ignore
+/.githooks export-ignore
+/.cursor export-ignore
+/fixtures export-ignore

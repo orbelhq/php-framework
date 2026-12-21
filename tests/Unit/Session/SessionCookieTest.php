@@ -55,9 +55,9 @@ final class SessionCookieTest extends TestCase
             $this->sessions->cookie(null),
         );
         self::assertSame('no-store', $response->header('Cache-Control'));
-        $data = $response->json()['data'] ?? null;
-        self::assertIsArray($data);
-        self::assertIsString($data['csrf'] ?? null);
+        $session = $response->json()['data'] ?? null;
+        self::assertIsArray($session);
+        self::assertIsString($session['csrf'] ?? null);
     }
 
     public function testTheCookieOpensTheSessionAndChangesNeedTheCsrfToken(): void
