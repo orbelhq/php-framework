@@ -14,6 +14,8 @@ use Psr\Http\Message\ServerRequestInterface;
  * Finishes every response by the HTTP rules: default `Cache-Control` (RFC 9111), security headers for JSON,
  * an `ETag` and `304 Not Modified` on `GET` and `HEAD` (RFC 9110 §13), and gzip by `Accept-Encoding` (§12.5.3).
  * A header the response already has is kept.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class HttpSemantics
 {

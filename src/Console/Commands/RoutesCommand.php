@@ -10,6 +10,9 @@ use Orbel\Console\Output;
 use Orbel\Foundation\AppLoader;
 use Orbel\Routing\Route;
 
+/**
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
 final readonly class RoutesCommand implements Command
 {
     public function __construct(private AppLoader $loader) {}

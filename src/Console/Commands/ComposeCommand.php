@@ -11,6 +11,8 @@ use Orbel\Console\ProcessRunner;
 
 /**
  * `orbel up`, `down` and `logs`: the project's Docker services, through `docker compose`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ComposeCommand implements Command
 {

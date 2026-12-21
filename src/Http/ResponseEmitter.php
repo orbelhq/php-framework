@@ -8,6 +8,8 @@ use Psr\Http\Message\ResponseInterface;
 
 /**
  * Sends a PSR-7 response to the SAPI (FrankenPHP, PHP-FPM or the built-in server).
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class ResponseEmitter
 {

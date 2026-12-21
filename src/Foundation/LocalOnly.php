@@ -11,6 +11,8 @@ use Psr\Http\Message\ServerRequestInterface;
  * In debug, the requests that this computer sends to another `Host` than localhost, which answer `421`: a page of
  * another site whose DNS name was rebound to `127.0.0.1` can never read the API, its `/docs` or its errors. The
  * client address is the one of the connection, never a forwarded one. Out of debug, a proxy may forward any `Host`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class LocalOnly
 {

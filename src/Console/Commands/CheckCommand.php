@@ -11,6 +11,8 @@ use Orbel\Console\ProcessRunner;
 
 /**
  * The single verification: code style, static analysis and tests. A task is done when it passes.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class CheckCommand implements Command
 {

@@ -20,6 +20,8 @@ use ReflectionParameter;
 
 /**
  * Calls a controller with typed route parameters, the validated input and injected services.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ControllerInvoker
 {

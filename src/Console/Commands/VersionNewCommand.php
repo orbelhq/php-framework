@@ -11,6 +11,8 @@ use RuntimeException;
 
 /**
  * `orbel version:new`: the next version of the API, `routes/v2.php`, starts as a copy of the last one.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class VersionNewCommand implements Command
 {

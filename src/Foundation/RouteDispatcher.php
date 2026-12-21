@@ -24,6 +24,8 @@ use Throwable;
 /**
  * Matches the route and runs its middleware and controller. Every error becomes a problem details
  * response here, so that global middleware also see `404`, `405` and `422` responses.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class RouteDispatcher implements RequestHandlerInterface
 {

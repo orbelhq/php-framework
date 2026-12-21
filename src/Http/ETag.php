@@ -9,6 +9,8 @@ use Psr\Http\Message\ResponseInterface;
 /**
  * Entity tags (RFC 9110 §8.8.3): the strong tag of a response and the `If-None-Match` and `If-Match` comparisons.
  * A gzip body is another representation, so its tag ends with `-gzip`; both tags match the same state.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class ETag
 {

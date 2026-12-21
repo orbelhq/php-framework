@@ -9,6 +9,8 @@ use Orbel\Http\Paginated;
 
 /**
  * The rows of one resource, keyed by an integer id. Every row comes back with its `id`.
+ *
+ * Orbel implements it: do not implement it in a project, as a minor release may add a method to it.
  */
 interface Table
 {

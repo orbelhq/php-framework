@@ -7,6 +7,8 @@ namespace Orbel\Routing;
 /**
  * Reads the JSON schema of a request body as validation rules, the reverse of the OpenAPI document:
  * `orbel make:api` writes the rules of a contract written first.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class SchemaRules
 {

@@ -14,6 +14,9 @@ use Orbel\Foundation\AppLoader;
 use Orbel\Validation\Rule;
 use RuntimeException;
 
+/**
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
 final readonly class MakeResourceCommand implements Command
 {
     private const TYPES = ['string' => 'string', 'int' => 'integer', 'float' => 'numeric', 'bool' => 'boolean'];

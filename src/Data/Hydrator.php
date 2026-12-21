@@ -18,6 +18,8 @@ use ValueError;
  * Turns a row into a model: keys match the constructor parameters by name. Integers, floats,
  * booleans, dates (`DateTimeImmutable`), backed enums and JSON arrays are converted, so a model
  * reads the same from a JSON file and from SQL.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class Hydrator
 {

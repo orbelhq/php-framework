@@ -14,6 +14,8 @@ use Orbel\Foundation\AppLoader;
 
 /**
  * `orbel about`: the versions and settings of the project, to check an environment or report a bug.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class AboutCommand implements Command
 {

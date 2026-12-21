@@ -22,6 +22,8 @@ use Throwable;
  * The JSON schema of what an action returns, read from its return type: `UserResource`, or `Paginated` with
  * `@return Paginated<UserResource>`. The resource renders a sample of its model, built from the model's
  * constructor; the schema and its example come from that sample.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class ResponseSchema
 {

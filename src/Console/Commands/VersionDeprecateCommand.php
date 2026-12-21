@@ -11,6 +11,8 @@ use Orbel\Console\Output;
 
 /**
  * `orbel version:deprecate 1 --sunset=2027-07-01`: writes the deprecation in `config/versions.php`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class VersionDeprecateCommand implements Command
 {
