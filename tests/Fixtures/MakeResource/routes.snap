@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\SolarPanels\Interface\SolarPanelController;
 use Orbel\Routing\Router;
 
-return static function (Router $router): void {
+$solarPanels = static function (Router $router): void {
     $controller = SolarPanelController::class;
     $path = '/solar-panels';
     $router->get($path, [$controller, 'index'])
@@ -25,4 +25,15 @@ return static function (Router $router): void {
 
     $router->delete($path . '/{id}', [$controller, 'destroy'])
         ->summary('Delete a solar panel');
+};
+
+/** The routes of each domain, one line per domain: its function is above. */
+$domainRoutes = [
+    $solarPanels,
+];
+
+return static function (Router $router) use ($domainRoutes): void {
+    foreach ($domainRoutes as $routes) {
+        $routes($router);
+    }
 };

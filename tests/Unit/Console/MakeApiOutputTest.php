@@ -50,20 +50,19 @@ final class MakeApiOutputTest extends TestCase
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
 
-    public function testEachDomainHasARoutesFileOfItsVersionAndTheFileOfTheVersionStaysAsItIs(): void
+    public function testEachDomainIsAFunctionOfTheRoutesFileOfItsVersion(): void
     {
         $this->writeTwoVersions();
         $this->make(['api.json']);
         $routes = $this->project . '/routes/';
 
-        self::assertStringEqualsFile($routes . 'v1.php', self::PING_ROUTES);
-        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'v1/products.php');
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'v1.php');
         self::assertFileExists($this->project . '/src/OrderLines/Interface/OrderLineController.php');
         self::assertStringContainsString(
             "use App\\OrderLines\\Interface\\OrderLineController;\n",
-            (string) file_get_contents($routes . 'v2/order-lines.php'),
+            (string) file_get_contents($routes . 'v2.php'),
         );
-        self::assertFileDoesNotExist($routes . 'v2.php');
+        self::assertDirectoryDoesNotExist($routes . 'v2');
     }
 
     public function testAPathWhoseNameIsVagueIsRefusedBeforeAnyFile(): void
@@ -118,9 +117,27 @@ final class MakeApiOutputTest extends TestCase
 
         $snapshots = __DIR__ . '/../../Fixtures/MakeApi/';
         $domain = $this->project . '/src/Books/';
-        self::assertFileEquals($snapshots . 'routes.snap', $this->project . '/routes/v1/books.php');
+        self::assertFileEquals($snapshots . 'routes.snap', $this->project . '/routes/v1.php');
         self::assertFileEquals($snapshots . 'BookController.php.snap', $domain . 'Interface/BookController.php');
         self::assertFileEquals($snapshots . 'BookService.php.snap', $domain . 'Application/BookService.php');
+    }
+
+    public function testTheTestOfADomainCallsItsListAndItsCreation(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/books' => ['get' => [], ...self::post(['title' => ['type' => 'string']], ['title'])],
+            '/v1/tags' => self::post(['name' => ['type' => 'string']]),
+        ]]));
+
+        $this->make([]);
+
+        $tests = $this->project . '/tests/Feature/';
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/MakeApi/BooksTest.php.snap', $tests . 'BooksTest.php');
+        self::assertStringContainsString(
+            "testAnEmptyTagIsCreated(): void\n    {\n        \$this->post('/v1/tags', [])\n"
+                . '            ->assertCreated();',
+            (string) file_get_contents($tests . 'TagsTest.php'),
+        );
     }
 
     public function testAnOperationOfADomainAlreadyThereIsListed(): void
@@ -160,7 +177,7 @@ final class MakeApiOutputTest extends TestCase
 
         $this->make([]);
 
-        $routes = (string) file_get_contents($this->project . '/routes/v1/loan-requests.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
         self::assertStringContainsString("    \$path = '/loan-requests';\n", $routes);
         self::assertStringContainsString(
             'Stores the table loan_requests:',
@@ -176,7 +193,7 @@ final class MakeApiOutputTest extends TestCase
         ]]));
 
         $this->make([]);
-        $routes = (string) file_get_contents($this->project . '/routes/v1/order-lines.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
 
         self::assertStringContainsString(
             "    \$path = '/order_lines';\n"
@@ -200,7 +217,7 @@ final class MakeApiOutputTest extends TestCase
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
             "\$path = '/categories';",
-            (string) file_get_contents($this->project . '/routes/v1/categories.php'),
+            (string) file_get_contents($this->project . '/routes/v1.php'),
         );
     }
 

@@ -3,6 +3,13 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 2.1 to 2.2
+
+No code has to change. `make:resource` and `make:api` write the routes of a new domain in `routes/v{n}.php`, no longer in
+`routes/v{n}/{plural}.php`, and its test in `tests/Feature/`. To give the older domains the same layout, move the function
+of `routes/v1/tasks.php` to `routes/v1.php` as `$tasks = static function (Router $router): void {...};`, list `$tasks` in
+`$domainRoutes`, and delete the file.
+
 ## From 2.0 to 2.1
 
 - A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your

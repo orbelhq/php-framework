@@ -9,8 +9,8 @@ use Orbel\Data\Plural;
 use RuntimeException;
 
 /**
- * The files of a new domain, for `make:resource` and `make:api`: its façade, its four layers and the file of its
- * routes, with only the actions it serves.
+ * The files of a new domain, for `make:resource` and `make:api`: its façade, its four layers, its test and the
+ * function of its routes, with only the actions it serves.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -35,35 +35,67 @@ final readonly class DomainFiles
 
     /**
      * Writes the façade of a domain, such as `src/Products/`, its four layers: its controller and resource in
-     * `Interface/`, its use cases in `Application/`, its model in `Domain/`, its repository in `Infrastructure/`; and
-     * its routes in a file of the version, such as `routes/v1/order-lines.php`.
+     * `Interface/`, its use cases in `Application/`, its model in `Domain/`, its repository in `Infrastructure/`; its
+     * test, `tests/Feature/ProductsTest.php`; and the function of its routes in the file of the version,
+     * `routes/v1.php`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
      * @param string $path the path of its routes, such as `/order-lines`
      *
      * @return list<string> the files written, relative to the project
      *
-     * @throws RuntimeException when a file of the domain or its routes file already exists, before any file is written
+     * @throws RuntimeException when a file of the domain already exists, or the routes file has no place for its
+     *     routes, before any file is written
      * @throws InvalidArgumentException when a field name is not a plain identifier, holds a vague word, or is `id`,
      *     which every model has
      */
     public function write(string $name, array $rules, string $path, int $version): array
     {
         self::assertFields(array_keys($rules));
-        $values = $this->placeholders($name, $rules, $path);
+        $values = $this->placeholders($name, $rules, $path, $version);
+        $routes = $this->routesFile($name, $version);
+        $code = $routes->with($name, $values);
         $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
         $render = static fn(string $stub): string => Stub::render($stub, $values);
         $stubs = array_combine(array_map($file, self::FILES), array_map($render, array_keys(self::FILES)));
 
-        return Stub::create($this->basePath, [...$stubs, self::routesFile($name, $version) => $render('routes')]);
+        return [
+            ...Stub::create($this->basePath, [...$stubs, self::testFile($name) => $render('domain-test')]),
+            Stub::write($this->basePath, $routes->path, $code),
+        ];
     }
 
     /**
-     * The routes file of a domain in a version, from the project: `routes/v1/order-lines.php` for `OrderLine`.
+     * @throws RuntimeException when the test of the domain already exists, or the routes file of the version has no
+     *     place for its routes
      */
-    public static function routesFile(string $name, int $version): string
+    public function assertWritable(string $name, int $version): void
     {
-        return sprintf('routes/v%d/%s.php', $version, Plural::route($name));
+        $this->routesFile($name, $version)->assertFree($name);
+
+        if (is_file($this->basePath . '/' . self::testFile($name))) {
+            throw new RuntimeException(sprintf('%s already exists.', self::testFile($name)));
+        }
+    }
+
+    /**
+     * The routes file of the version, once the domain has no file of routes, such as `routes/v1/order-lines.php`, which
+     * would declare the same routes.
+     *
+     * @throws RuntimeException when it has one
+     */
+    private function routesFile(string $name, int $version): RoutesFile
+    {
+        $own = sprintf('routes/v%d/%s.php', $version, Plural::route($name));
+
+        return is_file($this->basePath . '/' . $own)
+            ? throw new RuntimeException(sprintf('%s already exists.', $own))
+            : RoutesFile::in($this->basePath, $version);
+    }
+
+    private static function testFile(string $name): string
+    {
+        return sprintf('tests/Feature/%sTest.php', Plural::of($name));
     }
 
     /**
@@ -73,9 +105,10 @@ final readonly class DomainFiles
      *
      * @return array<string, string>
      */
-    private function placeholders(string $name, array $rules, string $path): array
+    private function placeholders(string $name, array $rules, string $path, int $version): array
     {
-        $domain = [...self::values($name, $rules), ...ResourceRoutes::values($name, $rules, $path)];
+        $routes = ResourceRoutes::values($name, $rules, $path);
+        $domain = [...self::values($name, $rules), ...$routes, '{{version}}' => (string) $version];
 
         return [...$domain, ...ActionStubs::values($this->actions, $domain)];
     }
@@ -103,12 +136,16 @@ final readonly class DomainFiles
     private static function values(string $name, array $rules): array
     {
         $line = static fn(string $field): string => sprintf("        '%s',\n", $field);
+        $isRefused = array_any($rules, self::isRequired(...));
 
         return [
             '{{name}}' => $name,
             '{{plural}}' => Plural::of($name),
             '{{lower}}' => Plural::words($name, ' '),
             '{{lowerPlural}}' => Plural::table($name),
+            '{{variable}}' => RoutesFile::variable($name),
+            '{{emptyAnswer}}' => $isRefused ? 'Refused' : 'Created',
+            '{{emptyAssertion}}' => $isRefused ? 'Unprocessable' : 'Created',
             '{{properties}}' => self::properties($rules),
             '{{fields}}' => implode('', array_map($line, array_keys($rules))),
         ];
@@ -121,11 +158,15 @@ final readonly class DomainFiles
      */
     private static function properties(array $rules): string
     {
-        $isRequired = static fn(string $rule): bool => in_array('required', explode('|', $rule), true);
-        $required = array_filter($rules, $isRequired);
+        $required = array_filter($rules, self::isRequired(...));
         $ordered = $required + $rules;
 
         return implode('', array_map(self::property(...), array_keys($ordered), $ordered));
+    }
+
+    private static function isRequired(string $rule): bool
+    {
+        return in_array('required', explode('|', $rule), true);
     }
 
     private static function property(string $field, string $rule): string

@@ -17,7 +17,8 @@ use RuntimeException;
 /**
  * What every generator writes for the longest names that `ClassName` takes, 40 characters of one word or of many,
  * with the path of `make:api` in snake_case, a resource of 30 fields, and domains of some actions only, in a project
- * whose `routes/v1.php` holds as many routes as a function can: the rules of `orbel check` find nothing.
+ * whose `routes/v1.php` already holds as many routes as a function can beside the loop of the domains: the rules of
+ * `orbel check` find nothing.
  */
 final class GeneratedProject
 {
@@ -30,13 +31,12 @@ final class GeneratedProject
 
     private const array KINDS = ['controller', 'middleware', 'command', 'test'];
 
-    /** A routes file at the limit of its function, 8 statements: a generator that added one would be refused. */
+    /** A routes file at the limit of its function: 6 routes, and the 2 statements of the loop that runs the domains. */
     private const string FULL_ROUTES = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Routing\\Router;\n\n"
         . "return static function (Router \$router): void {\n"
         . "    \$router->get('/a', static fn(): array => []);\n    \$router->get('/b', static fn(): array => []);\n"
         . "    \$router->get('/c', static fn(): array => []);\n    \$router->get('/d', static fn(): array => []);\n"
         . "    \$router->get('/e', static fn(): array => []);\n    \$router->get('/f', static fn(): array => []);\n"
-        . "    \$router->get('/g', static fn(): array => []);\n    \$router->get('/h', static fn(): array => []);\n"
         . "};\n";
 
     /**
@@ -82,8 +82,9 @@ final class GeneratedProject
         $stream = fopen('php://memory', 'w+');
         $output = new Output($stream === false ? throw new RuntimeException('No stream in memory.') : $stream);
 
+        // Another name of the same length: the domain has the test of its own name already.
         foreach (self::KINDS as $kind) {
-            new MakeCommand($path . '/' . $kind, $kind)->run(Arguments::parse([$name]), $output);
+            new MakeCommand($path . '/' . $kind, $kind)->run(Arguments::parse(['B' . substr($name, 1)]), $output);
         }
     }
 }
