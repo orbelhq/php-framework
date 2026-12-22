@@ -11,6 +11,7 @@ use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
+use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,9 +23,8 @@ use RuntimeException;
  */
 final class MakeApiSafetyTest extends TestCase
 {
-    /** A routes file whose function is not at its end. */
-    private const string LOOSE_ROUTES = "<?php\n\nreturn static function (\$router): void {\n};\n\n"
-        . "\$router->get('/ping', static fn() => []);\n";
+    /** The routes of products that the project has already, without their domain. */
+    private const string PRODUCTS_ROUTES = "<?php\n\nreturn static function (\$router): void {\n};\n";
 
     private string $project;
 
@@ -80,7 +80,7 @@ final class MakeApiSafetyTest extends TestCase
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');
-        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+        self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
     }
 
     public function testAnEnumReachedByAReferenceIsCheckedLikeAnother(): void
@@ -134,7 +134,7 @@ final class MakeApiSafetyTest extends TestCase
             $this->make();
         } finally {
             self::assertDirectoryDoesNotExist($this->project . '/src');
-            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+            self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
         }
     }
 
@@ -158,7 +158,7 @@ final class MakeApiSafetyTest extends TestCase
         );
 
         $files = [
-            $this->project . '/routes/v1.php',
+            $this->project . '/routes/v1/notes.php',
             ...(array) glob($this->project . '/src/Notes/{,*/}*.php', GLOB_BRACE),
         ];
         $lints = array_map(static fn(mixed $file): string => self::lint((string) $file), $files);
@@ -171,23 +171,44 @@ final class MakeApiSafetyTest extends TestCase
         );
     }
 
-    public function testARoutesFileWithoutItsFunctionIsLeftAsItIs(): void
+    public function testARoutesFileOfTheDomainAlreadyThereIsRefusedBeforeAnyFile(): void
     {
         $this->writeShop();
-        file_put_contents($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+        $routes = $this->writeProductsRoutes();
+        $this->expectExceptionObject(new RuntimeException('routes/v1/products.php already exists.'));
 
         try {
             $this->make();
-            self::fail('The routes file should be refused.');
-        } catch (RuntimeException $error) {
-            self::assertSame(
-                'routes/v1.php must end with "return static function (Router $router): void {...};".',
-                $error->getMessage(),
-            );
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src/Products');
+            self::assertStringEqualsFile($routes, self::PRODUCTS_ROUTES);
         }
+    }
 
-        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
-        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+    public function testARoutesFileThereAlreadyAfterANewDomainStopsTheCommandBeforeAnyFile(): void
+    {
+        $this->writeShop('/apples', '/products');
+        $this->writeProductsRoutes();
+        $this->expectExceptionObject(new RuntimeException('routes/v1/products.php already exists.'));
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertFileDoesNotExist($this->project . '/routes/v1/apples.php');
+        }
+    }
+
+    /**
+     * The routes file of products, which the project has without their domain.
+     */
+    private function writeProductsRoutes(): string
+    {
+        $routes = $this->project . '/routes/v1/products.php';
+        mkdir(dirname($routes), 0o777, true);
+        file_put_contents($routes, self::PRODUCTS_ROUTES);
+
+        return $routes;
     }
 
     /**
@@ -219,11 +240,16 @@ final class MakeApiSafetyTest extends TestCase
         file_put_contents($this->project . '/openapi.json', Json::encode($document));
     }
 
-    private function writeShop(): void
+    /**
+     * The document of a shop whose resources, products by default, each take a required name.
+     */
+    private function writeShop(string ...$paths): void
     {
         $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->post('/products', static fn(): array => [])->rules(['name' => 'required|string']);
+        $router->version(1, static function (Router $router) use ($paths): void {
+            $post = static fn(string $path): Route => $router->post($path, static fn(): array => [])
+                ->rules(['name' => 'required|string']);
+            array_map($post, $paths === [] ? ['/products'] : $paths);
         });
         $document = new OpenApi()->document($router->routes, 'Shop', '1.0.0');
         file_put_contents($this->project . '/openapi.json', Json::encode($document));

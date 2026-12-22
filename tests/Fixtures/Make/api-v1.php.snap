@@ -5,16 +5,10 @@ declare(strict_types=1);
 use App\Products\Interface\ProductController;
 use Orbel\Routing\Router;
 
-$products = static function (Router $router): void {
+return static function (Router $router): void {
     $controller = ProductController::class;
     $path = '/products';
     $router->post($path, [$controller, 'store'])
         ->summary('Create a product')
         ->rules(ProductController::STORE);
-};
-
-return static function (Router $router) use ($products): void {
-    $router->get('/ping', static fn(): array => []);
-
-    $products($router);
 };

@@ -6,11 +6,10 @@ namespace Orbel\Console;
 
 use InvalidArgumentException;
 use Orbel\Data\Plural;
-use Orbel\Filesystem\Files;
 use RuntimeException;
 
 /**
- * The files of a new domain, for `make:resource` and `make:api`: its façade, its four layers and the function of its
+ * The files of a new domain, for `make:resource` and `make:api`: its façade, its four layers and the file of its
  * routes, with only the actions it serves.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
@@ -37,14 +36,14 @@ final readonly class DomainFiles
     /**
      * Writes the façade of a domain, such as `src/Products/`, its four layers: its controller and resource in
      * `Interface/`, its use cases in `Application/`, its model in `Domain/`, its repository in `Infrastructure/`; and
-     * the function of its routes in the file of the version, such as `routes/v1.php`.
+     * its routes in a file of the version, such as `routes/v1/order-lines.php`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
      * @param string $path the path of its routes, such as `/order-lines`
      *
      * @return list<string> the files written, relative to the project
      *
-     * @throws RuntimeException when a file of the domain already exists, or the routes file has no place for its routes
+     * @throws RuntimeException when a file of the domain or its routes file already exists, before any file is written
      * @throws InvalidArgumentException when a field name is not a plain identifier, holds a vague word, or is `id`,
      *     which every model has
      */
@@ -52,13 +51,19 @@ final readonly class DomainFiles
     {
         self::assertFields(array_keys($rules));
         $values = $this->placeholders($name, $rules, $path);
-        $routes = sprintf('routes/v%d.php', $version);
-        $code = RoutesFile::of(Files::read($this->basePath . '/' . $routes), $version)->with($values);
         $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
         $render = static fn(string $stub): string => Stub::render($stub, $values);
         $stubs = array_combine(array_map($file, self::FILES), array_map($render, array_keys(self::FILES)));
 
-        return [...Stub::create($this->basePath, $stubs), Stub::write($this->basePath, $routes, $code)];
+        return Stub::create($this->basePath, [...$stubs, self::routesFile($name, $version) => $render('routes')]);
+    }
+
+    /**
+     * The routes file of a domain in a version, from the project: `routes/v1/order-lines.php` for `OrderLine`.
+     */
+    public static function routesFile(string $name, int $version): string
+    {
+        return sprintf('routes/v%d/%s.php', $version, Plural::route($name));
     }
 
     /**
@@ -104,7 +109,6 @@ final readonly class DomainFiles
             '{{plural}}' => Plural::of($name),
             '{{lower}}' => Plural::words($name, ' '),
             '{{lowerPlural}}' => Plural::table($name),
-            '{{variablePlural}}' => Plural::of(lcfirst($name)),
             '{{properties}}' => self::properties($rules),
             '{{fields}}' => implode('', array_map($line, array_keys($rules))),
         ];

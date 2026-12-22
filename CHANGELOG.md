@@ -91,12 +91,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `make:resource` and `make:api` write a module with its façade and four layers: `Interface/` (controller, resource),
   `Application/` (the use cases, `ProductService`), `Domain/` (the model) and `Infrastructure/` (the repository). The
   existing modules of a project keep working as they are.
-- `make:resource` and `make:api` write the routes of a module as a function of its own in the file of the last version,
-  `routes/v{n}.php`, which the function that the file returns calls: `$products($router);`. The rules are constants of
-  the controller (`ProductController::STORE`), so that the function passes `orbel check`, however many fields. The
-  routes already in a file stay where they are. `make:resource` prints no routes to paste (its `--json` output has no
+- `make:resource` and `make:api` write the routes of a module in a file of its own, `routes/v{n}/products.php`: in the
+  last version for `make:resource`, in the version of its path for `make:api`; they leave `routes/v{n}.php` as it is, so
+  that a project passes `orbel check` however many modules and fields it has: the rules are constants of the controller
+  (`ProductController::STORE`). The routes already in a file stay where they are. `make:api` checks that no routes file
+  of a new module is there before it writes any. `make:resource` prints no routes to paste (its `--json` output has no
   `routes` key any more), and `--eject` writes them in the version of the resource: the application starts again once
-  the `$router->resource()` line is deleted.
+  the `$router->resource()` line is deleted; the routes of a module that has a routes file already are to be moved to
+  `routes/v{n}.php` first.
 - `orbel.moduleDependency` also refuses a use of the `Infrastructure\` layer of another module.
 
 ### Security
