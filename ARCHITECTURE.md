@@ -84,7 +84,7 @@ it does not list is a module that uses no other module. `LayerDependencyRule` ke
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Bypasses`, `PhpstanSettings`, `ResourceRoutes`, `RoutesFile`, `SafeSchema`, `ClassName`, `FieldName`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ClassName` and `FieldName` check the names of what they write, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code; `McpCommand` is the development MCP server; `Bypasses` finds what turns a check of `orbel check` off, `PhpstanSettings` the PHPStan settings below those required |
 | `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `LayerDependencyRule`, `ModelProperties`, `VagueName` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; `VagueName`, the words that `NamingRule` refuses, is also read by the `make:*` commands; never loaded by the API at run time |
-| `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: sends requests to the application in memory and asserts on the responses |
+| `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: loads the project with its storage, cache and sessions in a temporary folder, sends requests to the application in memory and asserts on the responses |
 
 Other folders:
 
