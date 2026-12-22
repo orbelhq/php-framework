@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Servers;
+namespace Orbel\ServerTests;
 
 use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Runs on a real PostgreSQL or MySQL server, reached with the DB_* variables of the environment: the "Database
- * servers" job of the CI starts one. `vendor/bin/phpunit tests/Servers`
+ * servers" job of the CI starts one. `vendor/bin/phpunit server-tests`
  */
 final class DatabaseServersTest extends TestCase
 {

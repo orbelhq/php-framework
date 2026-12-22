@@ -109,13 +109,13 @@ jobs:
 
       # SQLite runs in every other job; these tests reach a real server.
       - name: PostgreSQL
-        run: vendor/bin/phpunit --no-progress tests/Servers
+        run: vendor/bin/phpunit --no-progress server-tests
         env:
           DB_CONNECTION: pgsql
           DB_PORT: '5432'
 
       - name: MySQL
-        run: vendor/bin/phpunit --no-progress tests/Servers
+        run: vendor/bin/phpunit --no-progress server-tests
         env:
           DB_CONNECTION: mysql
           DB_PORT: '3306'

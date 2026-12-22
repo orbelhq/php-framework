@@ -113,6 +113,7 @@ Other folders:
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
 | `tests/Integration` | Full requests through `Application` |
 | `tests/Fixtures` | Controllers, resources and repositories shared by the tests |
+| `server-tests` | Tests that reach a real PostgreSQL or MySQL server, run by the `Database servers` job of the CI |
 | `fixtures/PHPStan` | Code that the Orbel rules must refuse, read only by their tests and left out of the analysis |
 | `.github/` | CI, release workflow, rulesets, templates |
 

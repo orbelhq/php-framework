@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Servers;
+namespace Orbel\ServerTests;
 
 use Orbel\Config\Env;
 use Orbel\Database\Database;
