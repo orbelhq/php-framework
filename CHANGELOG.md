@@ -18,6 +18,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** `Repository`, `$router->resource()` and the tables throw the errors of `Orbel\Domain`:
+  `NotFoundException` for an id that does not exist, `RefusedException` for a write that a constraint of the table
+  refuses, in place of an `HttpException` `404` and `409`. The client reads the same answers.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
   a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.

@@ -7,6 +7,7 @@ namespace Orbel\ServerTests;
 use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
+use Orbel\Domain\RefusedException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use Orbel\Validation\StoredRow;
@@ -142,7 +143,7 @@ final class SqlTableServersTest extends TestCase
 
         self::assertTrue($this->tags->delete(2));
 
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
         $this->tags->delete(1);
     }
 

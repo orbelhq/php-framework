@@ -3,6 +3,26 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 2.3 to 3.0
+
+A `Repository` and a table throw `Orbel\Domain\NotFoundException` for an id that does not exist, and
+`Orbel\Domain\RefusedException` for a write that a constraint of the table refuses, such as a value that must be
+unique. They threw an `HttpException` `404` and `409`, and the client still reads these answers. Change the code and the
+tests that catch them:
+
+```php
+try {
+    $user = $this->users->update($id, $values);
+} catch (NotFoundException) { // was HttpException, of status 404
+    // ...
+} catch (RefusedException) { // was HttpException, of status 409
+    // ...
+}
+```
+
+These errors have no `status`, and their code is `0`. A value that its column cannot hold (`422`) and a JSON file that is
+full (`507`) are still an `HttpException`: keep its `catch` where the code handled them.
+
 ## From 2.2 to 2.3
 
 `Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an

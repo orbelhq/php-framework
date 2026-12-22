@@ -6,7 +6,7 @@ namespace Orbel\Tests\Unit\Testing;
 
 use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
-use Orbel\Http\HttpException;
+use Orbel\Domain\RefusedException;
 use Orbel\Testing\TestCase;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
@@ -55,7 +55,7 @@ final class TestCaseTest extends TestCase
     {
         $this->post('/v1/notes', ['title' => 'Buy milk'])->assertCreated();
 
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
         $this->app()->container->make(Storage::class)->table('notes')->insert(['title' => 'Buy milk']);
     }
 

@@ -162,7 +162,8 @@ whose host is neither localhost nor in `APP_HOSTS` (`403`). Cover a change in `t
 ### An error answered to the client
 
 A business rule throws `Orbel\Domain\RefusedException` (`409`) or `NotFoundException` (`404`): it names no status, so
-the same rule serves a route, a tool and a command. To answer another status, the controller catches the error and
+the same rule serves a route, a tool and a command. A `Repository` and the tables throw them too, for an id that does
+not exist and for a write that a constraint refuses. To answer another status, the controller catches the error and
 throws an `HttpException`.
 
 For an error of the request itself, throw `new HttpException($status, $detail)`, for a status from 400 to 599, with
