@@ -36,14 +36,15 @@ final readonly class Server
     }
 
     /**
-     * Answers a JSON-RPC message as sent: text that is not JSON is a parse error (-32700).
+     * Answers a JSON-RPC message as sent: text that is not JSON, or is nested too deep, is a parse
+     * error (-32700).
      *
      * @return array<string, mixed>|null null for a notification, which gets no response
      */
     public function answer(string $json): ?array
     {
         try {
-            $message = Json::parse($json);
+            $message = Json::parseInput($json);
         } catch (JsonException) {
             return self::error(null, self::PARSE_ERROR, 'Parse error');
         }
