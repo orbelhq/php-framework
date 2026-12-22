@@ -14,6 +14,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- `orbel.moduleDependency` and `orbel.layerDependency` see every name that the code writes. They missed `new Invoice()`,
+  `Invoice::of()`, `Invoice::$last`, `instanceof Invoice` and `catch (Invoice)`: only a type or `Invoice::class` was refused.
+- `orbel.layerDependency` refuses HTTP out of `Interface\`: a request, a response, or a middleware of PSR-7 and PSR-15.
+  An uploaded file still goes down to the storage.
 - `orbel db:seed` and `Seeder::table()` fill only the tables that hold no row: a second run left the rows of the first
   and added them again, so a seed with a `unique` column, such as the email of the skeleton's users, failed. A table
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with

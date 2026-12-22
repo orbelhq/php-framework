@@ -41,6 +41,24 @@ final class LayerDependencyRuleTest extends RuleTestCase
         $this->analyse([self::fixture($layer)], array_map($error, $refused));
     }
 
+    public function testALayerIsUsedWhereverItsNameIsWritten(): void
+    {
+        $message = 'Shop\Users\Interface\UserResource is in Interface, which Application never uses: '
+            . 'see the layers of a module.';
+
+        $errors = array_map(static fn(int $line): array => [$message, $line], range(18, 22));
+
+        $this->analyse([self::fixture('Uses')], $errors);
+    }
+
+    public function testOnlyTheInterfaceLayerUsesHttp(): void
+    {
+        $this->analyse([self::fixture('Http')], [
+            ['Psr\Http\Message\ServerRequestInterface is HTTP, which only Interface uses, not Infrastructure.', 14],
+            ['Psr\Http\Message\ResponseInterface is HTTP, which only Interface uses, not Infrastructure.', 14],
+        ]);
+    }
+
     public function testTheFacadeUsesEveryLayer(): void
     {
         $this->analyse([self::fixture('Facade')], []);
