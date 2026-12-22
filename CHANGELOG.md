@@ -24,6 +24,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- A JSON body has 128 KiB at most, 1 MB before: `413` beyond. A route that takes more says so with
+  `->maxBody(1_048_576)`.
 - `APP_DEBUG` counts only when `APP_ENV` is `local`, `development` or `testing`; any other value ignores it, as
   `production` did, and `orbel about` shows debug as it is applied.
 - In debug, the API answers localhost and the hosts of `APP_HOSTS` only, whatever the address of the client: a phone
