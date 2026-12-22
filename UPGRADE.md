@@ -7,8 +7,8 @@ Patch releases never need one.
 
 A `Repository` and a table throw `Orbel\Domain\NotFoundException` for an id that does not exist, and
 `Orbel\Domain\RefusedException` for a write that a constraint of the table refuses, such as a value that must be
-unique. They threw an `HttpException` `404` and `409`, and the client still reads these answers. Change the code and the
-tests that catch them:
+unique. They threw an `HttpException` `404` and `409`, and the client still reads these answers. Change the code and
+the tests that catch them:
 
 ```php
 try {
@@ -20,8 +20,9 @@ try {
 }
 ```
 
-These errors have no `status`, and their code is `0`. A value that its column cannot hold (`422`) and a JSON file that is
-full (`507`) are still an `HttpException`: keep its `catch` where the code handled them.
+These errors have no `status`, and their code is `0`. A value that its column cannot hold (`422`) and a JSON file that
+is full (`507`) are still an `HttpException`: catch it in the repository, which throws an error of the domain instead,
+or in the controller.
 
 `Page`, `Pages` and `Paginated` are in `Orbel\Domain`. Change the imports, `orbel check` names those left:
 
@@ -32,8 +33,8 @@ use Orbel\Domain\Paginated; // was Orbel\Http\Paginated
 
 A controller that asks for a `Page` needs no other change: `?page=0` still answers `400`. Code that calls
 `Page::fromRequest($request)` itself asks for a `Page` in the controller instead, or calls
-`Page::fromQuery($request->getQueryParams())`. A page out of its bounds now throws an `InvalidArgumentException`, a `500`
-if no code catches it: for a value that a client sent, catch it and throw
+`Page::fromQuery($request->getQueryParams())`. A page out of its bounds now throws an `InvalidArgumentException`, a
+`500` if no code catches it: for a value that a client sent, catch it and throw
 `new HttpException(400, $error->getMessage())`.
 
 A `Repository` takes arrays, no longer an `Input`. The controller gives the values of the request to its use case:
@@ -53,8 +54,35 @@ public function create(array $values): Order // was create(Input $input)
 ```
 
 A use case that reads some of the values asks for each by name and type, `ship(int $id, string $address)`, and the
-controller reads them: `$this->service->ship($id, $input->string('address'))`. A test that
-calls a use case passes the values too: `$service->create(['name' => 'Arc'])`.
+controller reads them: `$this->service->ship($id, $input->string('address'))`. A test that calls a use case passes the
+values too: `$service->create(['name' => 'Arc'])`.
+
+`orbel check` now refuses all of HTTP in `Application\`, in `Domain\` and in the façade of a domain: every class of
+`Orbel\Http`, such as `Input`, `HttpException` and `Date`, `ValidationException`, and the requests, responses and
+clients of PSR-7 and PSR-18. `Infrastructure\` may still use them to call another API, but no longer `Input`. A use
+case takes an array or typed values, reads a date with `DateTimeImmutable`, and a rule refuses with an error of the
+domain:
+
+```php
+throw new RefusedException('The order is already shipped.'); // was new HttpException(409, ...)
+throw new NotFoundException('Order 7 does not exist.');      // was new HttpException(404, ...)
+```
+
+For another status, or for headers, name the refusal and answer it in the controller:
+
+```php
+// Domain/NotTheOwner.php
+final class NotTheOwner extends RefusedException {}
+
+// Interface/OrderController.php
+try {
+    return OrderResource::make($this->service->cancel($id));
+} catch (NotTheOwner $error) {
+    throw new HttpException(403, $error->getMessage());
+}
+```
+
+Without this `catch` the client reads a `409`: test the status of each of these routes.
 
 ## From 2.2 to 2.3
 

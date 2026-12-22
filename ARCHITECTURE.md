@@ -70,16 +70,16 @@ A domain of a project has four layers, which `Layer` reads from its names, with 
 | --- | --- | --- |
 | `Interface` | `Interface`, `Application`, `Domain` | the storage |
 | `Application` | `Application`, `Infrastructure`, `Domain` | the storage, HTTP |
-| `Infrastructure` | `Infrastructure`, `Domain` | HTTP, but a request that it sends to another API and its response |
-| `Domain` | `Domain` | the storage, HTTP, `Orbel\Session`, `Orbel\Http` but `HttpException` |
+| `Infrastructure` | `Infrastructure`, `Domain` | a request of a client, `Input`, `Resource`, a middleware and the router: it may call another API |
+| `Domain` | `Domain` | the storage, HTTP, `Orbel\Session` |
 | The façade | `Interface`, for its routes, `Application`, `Domain` | the storage, HTTP except the router |
 | A folder that is no layer | no layer | |
 | A file of `routes/` | `Interface`, `Domain`, the façade | the storage |
 
 The storage is `Orbel\Database`, PDO, mysqli, SQLite3, and `Repository`, `Storage` and the tables of `Orbel\Data`. HTTP is
-a request, a response or a middleware of PSR-7 and PSR-15, `Orbel\Http\Resource`, `Orbel\Http\Json` and
-`Orbel\Routing`. A test, under `Tests\`, is in no layer. `LayerDependencyRule` holds the second column,
-`LayerConcernRule` the third one and `RoutesFileRule` the last line.
+PSR-7, but an uploaded file, PSR-15, PSR-18, `Orbel\Http`, `ValidationException` and `Orbel\Routing`. A test,
+under `Tests\`, is in no layer. `LayerDependencyRule` holds the second column, `LayerConcernRule` the third one and
+`RoutesFileRule` the last line.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
@@ -166,8 +166,8 @@ the same rule serves a route, a tool and a command. A `Repository` and the table
 not exist and for a write that a constraint refuses. To answer another status, the controller catches the error and
 throws an `HttpException`.
 
-For an error of the request itself, throw `new HttpException($status, $detail)`, for a status from 400 to 599, with
-`->headers()`, `->extensions()` and `->causedBy()` chained.
+For an error of the request itself, a controller or a middleware throws `new HttpException($status, $detail)`, for a
+status from 400 to 599, with `->headers()`, `->extensions()` and `->causedBy()` chained.
 
 `Application::handle()` turns these errors into `application/problem+json`. Add a title for a new status code to
 `ProblemDetails::TITLES`. Any other exception becomes a `500`, with its message only when `app.debug` is true. A PHP
