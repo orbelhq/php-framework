@@ -71,6 +71,17 @@ final class SqlTableServersTest extends TestCase
         self::assertSame(['e', 'd'], array_column($rows, 'name'));
     }
 
+    public function testAnIdBeyondItsColumnMatchesNoRowAndIsRefusedOnWrite(): void
+    {
+        self::assertNull($this->tags->find(9_999_999_999));
+        self::assertSame([], $this->tags->firstRows(1, ['id' => 9_999_999_999]));
+        self::assertNull($this->tags->update(9_999_999_999, ['name' => 'z']));
+        self::assertFalse($this->tags->delete(9_999_999_999));
+
+        $this->expectExceptionObject(new HttpException(422, SqlTable::OUT_OF_RANGE));
+        new SqlTable($this->db, 'posts')->insert(['tag_id' => 9_999_999_999]);
+    }
+
     public function testRowsOfTheSameValueKeepTheOrderOfTheirId(): void
     {
         $list = $this->tags->paginate(new Page(1, 5), ['sort' => 'pinned']);
