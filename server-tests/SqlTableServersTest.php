@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Servers;
+namespace Orbel\ServerTests;
 
 use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Lists, filters, references and deletes of a resource on a real PostgreSQL or MySQL server, reached with the DB_*
- * variables of the environment. `vendor/bin/phpunit tests/Servers`
+ * variables of the environment. `vendor/bin/phpunit server-tests`
  */
 final class SqlTableServersTest extends TestCase
 {
