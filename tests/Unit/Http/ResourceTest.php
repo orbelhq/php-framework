@@ -10,6 +10,7 @@ use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ResourceTest extends TestCase
@@ -28,6 +29,39 @@ final class ResourceTest extends TestCase
         $this->expectExceptionMessage('has no public property $color');
 
         LampResource::make(self::lamp(1, 'Arc'))->__get('color');
+    }
+
+    public function testAPublicNullPropertyIsNull(): void
+    {
+        self::assertSame(['color' => null, 'code' => 'S-1'], ShadeResource::make(new Shade())->toArray());
+    }
+
+    public function testAResourceReadsTheModelAsItWasWhenMade(): void
+    {
+        $shade = new Shade();
+        $resource = ShadeResource::make($shade);
+        $shade->color = 'red';
+
+        self::assertSame(['color' => null, 'code' => 'S-1'], $resource->toArray());
+        self::assertSame('red', ShadeResource::make($shade)->color);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unreadableProperties(): array
+    {
+        return ['private' => ['code'], 'never set' => ['size']];
+    }
+
+    #[DataProvider('unreadableProperties')]
+    public function testAPrivatePropertyOrOneNeverSetIsAnError(string $name): void
+    {
+        $this->expectExceptionObject(
+            new LogicException(sprintf('%s has no public property $%s.', Shade::class, $name)),
+        );
+
+        ShadeResource::make(new Shade())->__get($name);
     }
 
     public function testACollectionWrapsAListOrAPage(): void
