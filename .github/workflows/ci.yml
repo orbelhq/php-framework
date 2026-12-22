@@ -38,9 +38,9 @@ jobs:
         with:
           dependency-versions: highest
 
-      # The same single command as the pre-commit hook and AGENTS.md: bypasses, style, PHPStan and tests.
-      - name: orbel check
-        run: php bin/orbel check
+      # The same single command as the pre-push hook and AGENTS.md: bypasses, style, PHPStan, tests and audit.
+      - name: composer check
+        run: composer check
 
   lowest:
     name: Lowest dependencies
@@ -214,9 +214,6 @@ jobs:
 
       - name: Install dependencies
         uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-
-      - name: No known vulnerability in the dependencies
-        run: composer audit --no-interaction
 
       - name: No tainted data reaches SQL, the shell, files or HTML (Psalm taint analysis)
         env:
