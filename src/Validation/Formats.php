@@ -46,11 +46,12 @@ final class Formats
     }
 
     /**
-     * A string with no NUL character, which a database would cut or refuse.
+     * A string of valid UTF-8 with no NUL character: a database would cut or refuse a NUL, and a JSON answer cannot
+     * hold text that is not UTF-8.
      */
     public static function isText(mixed $value): bool
     {
-        return is_string($value) && !str_contains($value, "\0");
+        return is_string($value) && mb_check_encoding($value, 'UTF-8') && !str_contains($value, "\0");
     }
 
     /**

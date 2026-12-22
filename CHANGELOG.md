@@ -37,7 +37,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Composer refuses to install Orbel on a 32-bit PHP build (`php-64bit` in `require`): there, an SQL id above
   2,147,483,647 was read wrong, the `integer` rule refused such a value from JSON, and times broke in 2038. No
   change on 64-bit.
-- The `string` rule refuses a NUL character, which PostgreSQL cut and other storages kept.
+- The `string` rule refuses text that is not valid UTF-8 and a NUL character: PostgreSQL cut a NUL, and a row
+  stored with other bytes made every JSON answer that held it fail. Orbel requires `ext-mbstring`, which it already
+  used.
 - The application and `orbel version:deprecate` read an entry of `config/versions.php` with the same code.
 - `Repository::first()` and the `unique` rule read the first rows with `Table::firstRows()`: one SQL query with a
   `LIMIT` and no `COUNT(*)` of the matching rows, where they ran two through `paginate()`.
@@ -60,9 +62,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - The request holds one `Host` header, as sent, where it held it twice: `/mcp` refused every message with an
   `Origin`, the one of the API included.
-- An integer beyond the range of its column no longer answers 500 outside a transaction. A read, a change or a delete with such an id, such
-  as `/users/9999999999` on an `INTEGER` column of PostgreSQL, matches no row (404), a filter gives an empty list
-  and `exists` answers 422. A value beyond its column in a write answers 422 with `SqlTable::OUT_OF_RANGE`.
+- A query string or a form field (a name or a value) that is not UTF-8 answers 400, before any rule: it could
+  reach a field without the `string` rule.
+- An integer beyond the range of its column no longer answers 500 outside a transaction. A read, a change or a
+  delete with such an id, such as `/users/9999999999` on an `INTEGER` column of PostgreSQL, matches no row (404), a
+  filter gives an empty list and `exists` answers 422. A value that its column cannot hold in a write answers 422
+  with `SqlTable::UNFIT_VALUE`: a number or a text too large for it, a date or a time that is none, and on
+  PostgreSQL a character its encoding refuses or a text not of the type of the column.
 - An `integer` field of a query string or a form beyond 64 bits stays text, so the rule answers 422, where it was
   turned into `PHP_INT_MAX`.
 - A write with `If-Match` or `If-None-Match` reads the resource, checks it and writes under a lock of the resource,

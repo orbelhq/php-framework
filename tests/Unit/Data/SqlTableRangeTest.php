@@ -63,7 +63,7 @@ final class SqlTableRangeTest extends TestCase
 
     public function testAWriteBeyondTheRangeOfAColumnIsUnprocessable(): void
     {
-        $this->expectExceptionObject(new HttpException(422, SqlTable::OUT_OF_RANGE));
+        $this->expectExceptionObject(new HttpException(422, SqlTable::UNFIT_VALUE));
 
         $this->table->update(1, ['rank' => self::TOO_LARGE]);
     }

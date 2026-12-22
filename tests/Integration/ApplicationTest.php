@@ -270,6 +270,26 @@ final class ApplicationTest extends TestCase
         self::assertSame(400, $this->client->get('/v1/users?per_page=101')->status());
     }
 
+    #[TestWith(['GET', '/v1/users?name=A%FFB'])]
+    #[TestWith(['GET', '/v1/users?%FF=1'])]
+    #[TestWith(['GET', '/v1/users?tags[]=%FF'])]
+    #[TestWith(['POST', '/v1/users?src=%FF'])]
+    #[TestWith(['DELETE', '/v1/users/1?reason=%FF'])]
+    public function testAQueryWhoseTextIsNotUtf8IsABadRequest(string $method, string $uri): void
+    {
+        $response = $this->client->request($method, $uri, $method === 'POST' ? ['name' => 'Ada'] : null);
+
+        self::assertSame(
+            [400, 'Send the query and the fields of a form as UTF-8 text.'],
+            [$response->status(), $response->json()['detail'] ?? null],
+        );
+    }
+
+    public function testAQueryOfUtf8IsRead(): void
+    {
+        self::assertSame(200, $this->client->get('/v1/users?name=caf%C3%A9')->status());
+    }
+
     public function testItRejectsAPageWhoseOffsetOverflows(): void
     {
         self::assertSame(400, $this->client->get('/v1/users?page=9223372036854775807')->status());

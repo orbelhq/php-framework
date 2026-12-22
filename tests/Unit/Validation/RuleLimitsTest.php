@@ -12,6 +12,7 @@ use Orbel\Tests\Fixtures\ValidationErrors;
 use Orbel\Validation\Rule;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -131,11 +132,22 @@ final class RuleLimitsTest extends TestCase
         self::assertSame($read + ['e' => '1e3', 's' => ' 5'], Rule::query($query, $rules));
     }
 
-    public function testAStringHoldsNoNulCharacter(): void
+    #[TestWith(["a\0b"])]
+    #[TestWith(["A\xffB"])]
+    #[TestWith(["caf\xc3"])]
+    public function testAStringIsUtf8WithNoNulCharacter(string $name): void
     {
         self::assertSame(
             ['name' => ['The name field must be a string.']],
-            ValidationErrors::of(new Validator(UnreadTables::get()), ['name' => "a\0b"], ['name' => 'string']),
+            ValidationErrors::of(new Validator(UnreadTables::get()), ['name' => $name], ['name' => 'string']),
+        );
+    }
+
+    public function testAStringOfUtf8IsAccepted(): void
+    {
+        self::assertSame(
+            [],
+            ValidationErrors::of(new Validator(UnreadTables::get()), ['name' => 'café'], ['name' => 'string']),
         );
     }
 
