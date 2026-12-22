@@ -14,6 +14,12 @@ interface Sapi
     public function removeHeader(string $name): void;
 
     /**
+     * Whether a response started: its status and headers have left, or its body waits to go with them. A response
+     * that started cannot be replaced.
+     */
+    public function started(): bool;
+
+    /**
      * Sends no `Content-Type` of its own: PHP adds `default_mimetype`, `text/html`, to a response without one.
      */
     public function noDefaultType(): void;

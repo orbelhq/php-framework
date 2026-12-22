@@ -21,7 +21,9 @@ use Psr\Log\LoggerInterface;
  * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A worker restarts
  * after `MAX_REQUESTS` requests (0, the default, for never), read from the `Env`: `.env` or the process environment,
  * where the `env` of the FrankenPHP worker directive puts it.
- * In debug, each request is logged.
+ * In debug, each request is logged. `run()` turns `display_errors` off: a warning or a notice of a route answers
+ * `500` ({@see Application}), and a fatal error is logged, then answered `500` when nothing of a response has left
+ * (see {@see PhpErrors}).
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
  * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
@@ -38,6 +40,9 @@ final readonly class WorkerRunner
 
     public function run(): void
     {
+        PhpErrors::hidden();
+        new PhpErrors($this->logger(...))->onFatal(fn() => $this->emitter->emitFirst(self::failed(500)));
+
         if ($this->app->debug) {
             $this->app->log(new RequestLog($this->logger()));
         }
@@ -114,11 +119,7 @@ final readonly class WorkerRunner
         try {
             $request = $this->app->container->make(GlobalRequest::class)->read();
         } catch (InvalidArgumentException) {
-            $headers = ['Cache-Control' => 'no-store'];
-
-            return HttpSemantics::secured(
-                ProblemDetails::response(400, 'The request is malformed.', headers: $headers),
-            );
+            return self::failed(400, 'The request is malformed.');
         }
 
         return $this->app->handle($request);
@@ -177,6 +178,16 @@ final readonly class WorkerRunner
 
             return null;
         }
+    }
+
+    /**
+     * A problem that the application did not answer, never stored.
+     */
+    private static function failed(int $status, string $detail = ''): ResponseInterface
+    {
+        $headers = ['Cache-Control' => 'no-store'];
+
+        return HttpSemantics::secured(ProblemDetails::response($status, $detail, headers: $headers));
     }
 
     private function logger(): LoggerInterface

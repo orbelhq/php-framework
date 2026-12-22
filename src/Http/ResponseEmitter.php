@@ -35,6 +35,20 @@ final readonly class ResponseEmitter
     }
 
     /**
+     * Sends the response unless the SAPI started another one ({@see Sapi::started()}): the answer of an error that
+     * stopped PHP.
+     *
+     * @throws LogicException when a header line holds a line break or a NUL byte
+     * @throws UnsafeBodyException when a browser could run the body
+     */
+    public function emitFirst(ResponseInterface $response): void
+    {
+        if (!$this->sapi->started()) {
+            $this->emit($response);
+        }
+    }
+
+    /**
      * Sends each header, then the status line, which PHP would change after a `WWW-Authenticate` or a `Location`
      * line, once every line is checked.
      *

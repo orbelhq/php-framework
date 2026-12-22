@@ -38,6 +38,21 @@ final class PhpSapiTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    public function testNothingHasLeftBeforeTheFirstOutput(): void
+    {
+        self::assertFalse(new PhpSapi()->started());
+    }
+
+    #[RunInSeparateProcess]
+    public function testABodyThatWaitsInABufferStartedAResponse(): void
+    {
+        $this->expectOutputString('partial');
+        echo 'partial';
+
+        self::assertTrue(new PhpSapi()->started());
+    }
+
+    #[RunInSeparateProcess]
     public function testPhpAddsNoTypeOfItsOwn(): void
     {
         new PhpSapi()->noDefaultType();

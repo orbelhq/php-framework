@@ -181,7 +181,9 @@ final class Application implements RequestHandlerInterface
 
     private function dispatch(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->builtIn($request) ?? $this->routed($request);
+        $errors = new PhpErrors($this->dispatcher()->logger(...));
+
+        return $this->builtIn($request) ?? $errors->during(fn(): ResponseInterface => $this->routed($request));
     }
 
     /**
@@ -224,7 +226,8 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The answer of the routes, through the global middleware and the MCP endpoint.
+     * The answer of the routes, through the global middleware and the MCP endpoint: a PHP warning or notice there is
+     * an error of the request, as `dispatch()` runs it with {@see PhpErrors}.
      */
     private function routed(ServerRequestInterface $request): ResponseInterface
     {

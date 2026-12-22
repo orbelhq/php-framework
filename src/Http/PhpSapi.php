@@ -20,6 +20,15 @@ final readonly class PhpSapi implements Sapi
     }
 
     /**
+     * Headers have left, or a body waits in an output buffer, which PHP sends with the headers of its response.
+     */
+    #[Override]
+    public function started(): bool
+    {
+        return headers_sent() || (int) ob_get_length() > 0;
+    }
+
+    /**
      * Its result is not read: a value that the server locked, with `php_admin_value`, stays, and PHP adds it as before.
      */
     #[Override]
