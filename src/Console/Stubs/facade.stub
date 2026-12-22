@@ -26,7 +26,7 @@ final readonly class {{plural}}
     }
 
     /**
-     * An unknown id answers 404 by itself.
+     * An unknown id throws a NotFoundException.
      */
     public function find(int $id): {{name}}
     {

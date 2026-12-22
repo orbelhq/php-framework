@@ -36,6 +36,26 @@ A controller that asks for a `Page` needs no other change: `?page=0` still answe
 if no code catches it: for a value that a client sent, catch it and throw
 `new HttpException(400, $error->getMessage())`.
 
+A `Repository` takes arrays, no longer an `Input`. The controller gives the values of the request to its use case:
+
+```php
+// Interface/OrderController.php
+return OrderResource::make($this->service->create($input->all())); // was create($input)
+
+// Application/OrderService.php
+/**
+ * @param array<string, mixed> $values
+ */
+public function create(array $values): Order // was create(Input $input)
+{
+    return $this->repository->create($values);
+}
+```
+
+A use case that reads some of the values asks for each by name and type, `ship(int $id, string $address)`, and the
+controller reads them: `$this->service->ship($id, $input->string('address'))`. A test that
+calls a use case passes the values too: `$service->create(['name' => 'Arc'])`.
+
 ## From 2.2 to 2.3
 
 `Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
