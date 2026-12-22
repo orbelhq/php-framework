@@ -131,8 +131,8 @@ final class ResponseSchema
 
         return [
             'type' => 'object',
-            'required' => ['id', ...(array) ($fields['required'] ?? [])],
-            'properties' => ['id' => ['type' => 'integer']] + (array) $fields['properties'],
+            'required' => ['id', ...$fields['required'] ?? []],
+            'properties' => ['id' => ['type' => 'integer']] + $fields['properties'],
         ];
     }
 
