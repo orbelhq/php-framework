@@ -25,7 +25,7 @@ Every release is a Git tag `vX.Y.Z` with its GitHub release. Packagist publishes
 
 ## Branches
 
-Orbel follows the Laravel model: the branch of the current major version is the default branch.
+The branch of the current major version is the default branch.
 
 | Branch | Role | Receives |
 | --- | --- | --- |
