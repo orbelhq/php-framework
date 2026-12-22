@@ -66,7 +66,7 @@ final class Services
         $container->set(Sessions::class, static fn(): Sessions => new Sessions(
             $container->make(CacheInterface::class),
             $lifetime,
-        ));
+        )->counting($container->make(Counter::class)));
         $container->set(RequireSession::class, static fn(): RequireSession => new RequireSession(
             $container->make(Sessions::class),
             $cookies,

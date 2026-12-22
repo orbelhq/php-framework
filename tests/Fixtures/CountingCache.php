@@ -24,6 +24,14 @@ final class CountingCache implements CacheInterface
     /** @var array<string, mixed> */
     private array $values = [];
 
+    /**
+     * @return list<string> the keys of the stored values
+     */
+    public function keys(): array
+    {
+        return array_keys($this->values);
+    }
+
     #[Override]
     public function get(string $key, mixed $default = null): mixed
     {
