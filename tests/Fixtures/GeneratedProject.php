@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures;
 
 use Closure;
+use Orbel\Console\ActionStubs;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeCommand;
-use Orbel\Console\Commands\MakeResourceCommand;
+use Orbel\Console\DomainFiles;
 use Orbel\Console\Output;
 use Orbel\Data\Plural;
 use Orbel\Filesystem\Folders;
@@ -15,7 +16,8 @@ use RuntimeException;
 
 /**
  * What every generator writes for the longest names that `ClassName` takes, 40 characters of one word or of many,
- * with the path of `make:api` in snake_case, and a resource of 30 fields: the rules of `orbel check` find nothing.
+ * with the path of `make:api` in snake_case, a resource of 30 fields, and domains of some actions only: the rules of
+ * `orbel check` find nothing.
  */
 final class GeneratedProject
 {
@@ -50,6 +52,11 @@ final class GeneratedProject
         foreach (self::NAMES as $name) {
             self::write($path, $name);
         }
+
+        new DomainFiles($path, ['store', 'index'])->write('Listing', ['title' => 'required|string'], '/listings', 1);
+        new DomainFiles($path, ['store'])->write('Signup', ['email' => 'required|email'], '/signups', 1);
+        $rental = new DomainFiles($path, ['store', 'update', 'destroy']);
+        $rental->write('Rental', ['title' => 'required|string'], '/rentals', 1);
     }
 
     /**
@@ -59,7 +66,7 @@ final class GeneratedProject
     {
         $fields = array_map(static fn(int $field): string => 'international_field_' . $field, range(1, 30));
         $rules = array_fill_keys($fields, 'required|string|max:80|in:first_value,second_value,third_value');
-        new MakeResourceCommand($path)->write($name, $rules, '/' . Plural::table($name), 1);
+        new DomainFiles($path, ActionStubs::ALL)->write($name, $rules, '/' . Plural::table($name), 1);
         $stream = fopen('php://memory', 'w+');
         $output = new Output($stream === false ? throw new RuntimeException('No stream in memory.') : $stream);
 

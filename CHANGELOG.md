@@ -114,6 +114,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   title of their class, such as "Bad Request".
 - `new HttpException($status)` refuses a status outside 400 to 599 with an `InvalidArgumentException`: a `200` or a
   `302` gave a problem document titled "Internal Server Error".
+- `make:api` writes the routes, the controller methods and the use cases of the operations that the document
+  declares, GET and POST of the collection, GET, PATCH and DELETE of `/{id}`: it wrote five routes for every POST.
 - The OpenAPI document gives the response schema of a controller whose resource, or the model of that resource, is
   imported with `use` from another namespace, such as `App\Users\Domain\User` in `App\Users\Interface\`: it gave
   none. A name of `@extends Resource<User>` and `@return Paginated<UserResource>` is read as PHP reads it in the file.

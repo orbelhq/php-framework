@@ -1,0 +1,5 @@
+
+    public function destroy(int $id): void
+    {
+        $this->service->delete($id);
+    }

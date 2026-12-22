@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Books\Interface;
+
+use App\Books\Application\BookService;
+use Orbel\Http\Input;
+use Orbel\Http\Page;
+use Orbel\Http\Paginated;
+
+/**
+ * One method per route, each calls one use case of BookService.
+ * An unknown id answers 404 by itself.
+ */
+final readonly class BookController
+{
+    /** The filters and the sort of index(). */
+    public const array INDEX = ['title' => 'string|max:80', 'sort' => 'in:id,title,-id,-title'];
+
+    /** The fields of store(). */
+    public const array STORE = ['title' => 'required|string|max:80'];
+
+    public function __construct(private BookService $service) {}
+
+    /**
+     * @return Paginated<BookResource>
+     */
+    public function index(Page $page, Input $input): Paginated
+    {
+        return BookResource::collection($this->service->list($page, $input));
+    }
+
+    public function show(int $id): BookResource
+    {
+        return BookResource::make($this->service->find($id));
+    }
+
+    public function store(Input $input): BookResource
+    {
+        return BookResource::make($this->service->create($input));
+    }
+}

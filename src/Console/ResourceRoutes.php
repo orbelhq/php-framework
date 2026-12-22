@@ -9,8 +9,8 @@ use Orbel\Validation\Rule;
 
 /**
  * The values of the routes of a domain and of the rules of its controller, written like the skeleton's, for
- * `make:resource` and `make:api`: a function of five routes in `routes/v{n}.php`, their rules as constants of the
- * controller.
+ * `make:resource` and `make:api`: a function of the routes of its actions in `routes/v{n}.php`, their rules as
+ * constants of the controller.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -22,7 +22,8 @@ final class ResourceRoutes
      * @param array<string, string> $rules field => validation rules of the creation
      * @param string $path such as `/order-lines`
      *
-     * @return array<string, string> placeholder => value, for the `routes` and `controller` stubs
+     * @return array<string, string> placeholder => value, for the `routes` stub and the `routes/` and `rules/` parts of
+     *     `ActionStubs`
      */
     public static function values(string $name, array $rules, string $path): array
     {

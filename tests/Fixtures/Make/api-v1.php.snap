@@ -8,23 +8,9 @@ use Orbel\Routing\Router;
 $products = static function (Router $router): void {
     $controller = ProductController::class;
     $path = '/products';
-    $router->get($path, [$controller, 'index'])
-        ->summary('List the products')
-        ->rules(ProductController::INDEX);
-
-    $router->get($path . '/{id}', [$controller, 'show'])
-        ->summary('Show a product');
-
     $router->post($path, [$controller, 'store'])
         ->summary('Create a product')
         ->rules(ProductController::STORE);
-
-    $router->patch($path . '/{id}', [$controller, 'update'])
-        ->summary('Change a product')
-        ->rules(ProductController::UPDATE);
-
-    $router->delete($path . '/{id}', [$controller, 'destroy'])
-        ->summary('Delete a product');
 };
 
 return static function (Router $router) use ($products): void {

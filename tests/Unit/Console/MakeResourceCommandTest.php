@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
+use Orbel\Console\ActionStubs;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
+use Orbel\Console\DomainFiles;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
@@ -201,7 +203,7 @@ final class MakeResourceCommandTest extends TestCase
     public function testAFieldThatIsNotAPlainNameIsNeverWritten(string $field): void
     {
         try {
-            new MakeResourceCommand($this->project)->write('Note', [$field => 'string'], '/notes', 1);
+            new DomainFiles($this->project, ActionStubs::ALL)->write('Note', [$field => 'string'], '/notes', 1);
             self::fail('The field should be refused.');
         } catch (InvalidArgumentException $error) {
             self::assertSame(sprintf(MakeResourceOutputTest::FIELD_REFUSAL, $field), $error->getMessage());
