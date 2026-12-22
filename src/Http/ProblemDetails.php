@@ -98,7 +98,7 @@ final class ProblemDetails
             $problem['detail'] = $detail;
         }
 
-        $body = Json::encode($problem + $extensions);
+        $body = Json::encodeAnyText($problem + $extensions);
         $headers = ['Content-Type' => self::CONTENT_TYPE] + $headers;
 
         return new Response($status, $headers, $body);

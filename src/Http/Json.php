@@ -28,8 +28,8 @@ final class Json
     public static function ok(mixed $body, int $status = 200): ResponseInterface
     {
         $document = $body instanceof Paginated
-            ? ['data' => self::normalize($body->records), 'meta' => $body->pages->meta()]
-            : ['data' => self::normalize($body)];
+            ? ['data' => $body->records, 'meta' => $body->pages->meta()]
+            : ['data' => $body];
 
         return new Response($status, ['Content-Type' => 'application/json'], self::encode($document));
     }
@@ -50,6 +50,17 @@ final class Json
     public static function encode(mixed $value): string
     {
         return json_encode($value, self::FLAGS);
+    }
+
+    /**
+     * Encodes a value whose text may not be UTF-8, such as the message of an error of the system: `\u{FFFD}` stands
+     * for each byte that is not.
+     *
+     * @throws JsonException when the value cannot be encoded
+     */
+    public static function encodeAnyText(mixed $value): string
+    {
+        return json_encode($value, self::FLAGS | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     /**
@@ -140,18 +151,5 @@ final class Json
                 ? sprintf('The request body nests more than %d arrays or objects.', self::MAX_DEPTH)
                 : 'The request body is not valid JSON.');
         }
-    }
-
-    private static function normalize(mixed $value): mixed
-    {
-        if ($value instanceof Resource) {
-            return $value->toArray();
-        }
-
-        if (is_array($value)) {
-            return array_map(self::normalize(...), $value);
-        }
-
-        return $value;
     }
 }

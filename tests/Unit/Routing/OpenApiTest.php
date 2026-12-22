@@ -48,7 +48,7 @@ final class OpenApiTest extends TestCase
                     'name' => 'role',
                     'in' => 'query',
                     'required' => false,
-                    'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member']],
+                    'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member', null]],
                 ],
             ],
             'responses' => [

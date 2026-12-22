@@ -130,7 +130,7 @@ final class RouterTest extends TestCase
         $router = new Router();
         $router->resource('users', ['email' => 'required|email|unique:users', 'name' => 'string']);
         $router->post('/join', static fn(): null => null)
-            ->rules(['login' => 'required | unique:users,x', 'slug' => 'unique:posts', 'email' => 'email']);
+            ->rules(['login' => 'required | unique:users', 'slug' => 'unique:posts', 'email' => 'email']);
 
         self::assertSame($columns, $router->unique($table));
     }

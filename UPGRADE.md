@@ -43,6 +43,13 @@ It also refuses the code that breaks the layers of a domain, in every domain, ev
 - With an empty or missing `parameters.orbel.modules`, each namespace right under `App\` is now a module that uses no
   other one: list the modules that use another, and move the code of `App\` itself into a module.
 
+A rule of a route that is unknown or that has other arguments than its own, such as `min:abc`, `string:80` or
+`unique:users,email`, now stops the start with a message that shows how to write it. A number is written in digits,
+`min:0.5`, not `min:.5` nor `min:1e3`.
+
+A path is matched as it is written, outside its parameters: a path that held a regular expression, such as
+`/files/{name}(json|xml)` or `/users/{id}/?`, is declared once for each path that it stands for.
+
 `orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
 first.
 

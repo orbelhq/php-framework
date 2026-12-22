@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
+use InvalidArgumentException;
 use Orbel\Http\Json;
+use Orbel\Validation\DeclaredRules;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**
@@ -86,10 +88,12 @@ final class Route
 
     /**
      * @param array<string, string> $rules field => "required|string|max:80"
+     *
+     * @throws InvalidArgumentException when a rule is unknown, or its arguments are not those it takes
      */
     public function rules(array $rules): self
     {
-        $this->rules = $rules;
+        $this->rules = DeclaredRules::of($rules);
 
         return $this;
     }

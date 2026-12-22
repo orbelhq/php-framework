@@ -95,6 +95,19 @@ final class ResourceTest extends TestCase
         );
     }
 
+    public function testAResourceRendersInsideAnother(): void
+    {
+        $lamp = LampFieldsResource::make(self::lamp(1, 'Arc'));
+        $lamps = new readonly class ($lamp) {
+            public function __construct(public LampFieldsResource $first) {}
+        };
+
+        self::assertSame(
+            sprintf('{"data":{"main":%1$s,"others":[%1$s],"room":{"first":%1$s}}}', '{"name":"Arc","id":1}'),
+            (string) Json::ok(['main' => $lamp, 'others' => [$lamp], 'room' => $lamps])->getBody(),
+        );
+    }
+
     private static function lamp(int $id, string $name): Lamp
     {
         return Model::make(Lamp::class, ['id' => $id, 'name' => $name, 'secret' => 'hidden']);

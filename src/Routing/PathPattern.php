@@ -23,6 +23,9 @@ final readonly class PathPattern
         'uuid' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
     ];
 
+    /** A parameter in a path whose other characters are quoted: `\{slug\:slug\}`. */
+    private const string PARAMETER = '/\\\\\{([a-z_][a-z0-9_]*)(?:\\\\:([a-z]+))?\\\\\}/';
+
     public bool $isStatic;
 
     public string $regex;
@@ -34,14 +37,14 @@ final readonly class PathPattern
     {
         $parameters = [];
         $regex = preg_replace_callback(
-            '/\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}/',
+            self::PARAMETER,
             static function (array $match) use (&$parameters): string {
                 $type = $match[2] ?? self::defaultType($match[1]);
                 $parameters[$match[1]] = self::assertType($type);
 
                 return '(?P<' . $match[1] . '>' . self::TYPES[$type] . ')';
             },
-            $path,
+            preg_quote($path, '#'),
         );
 
         $this->parameters = $parameters;
