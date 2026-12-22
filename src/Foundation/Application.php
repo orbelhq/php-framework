@@ -32,7 +32,7 @@ use Throwable;
  */
 final class Application implements RequestHandlerInterface
 {
-    public const string VERSION = '2.0.1';
+    public const string VERSION = '2.1.0';
 
     /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
     private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];

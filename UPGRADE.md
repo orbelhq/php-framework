@@ -5,10 +5,9 @@ Patch releases never need one.
 
 ## From 2.0 to 2.1
 
-A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your
-project keeps other PHP files there, such as parts that `routes/v1.php` requires, move them out of that folder:
-otherwise their routes are declared twice, or the file is refused because it returns no function of the router.
-
+- A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your
+  project keeps other PHP files there, such as parts that `routes/v1.php` requires, move them out of that folder:
+  otherwise their routes are declared twice, or the file is refused because it returns no function of the router.
 - A relative path of `.env` or of the process environment, such as `STORAGE_PATH=storage` or
   `DB_DATABASE=database.sqlite`, now starts at the folder of the project, not at the folder the server runs in: check
   that it names the folder or the file you use. An empty path now takes its default: `STORAGE_PATH=` is `storage` of
@@ -56,6 +55,39 @@ otherwise their routes are declared twice, or the file is refused because it ret
   null `$token`, `$this->first(['reset_token' => $token])` finds the first user who has no token.
 - `orbel cache:clear` exits with `1` when the cache could not delete every entry.
 - `Resource` has a final method `only()`: a resource of yours that declares its own `only()` renames it.
+- Install Orbel on a 64-bit PHP build with `ext-mbstring`: Composer now requires both. The `string` rule refuses text
+  that is not valid UTF-8 and a NUL character: send a field that carries binary data in base64.
+- A client that rotates a session sends one rotation at a time: of two `Sessions::rotate()` of the same token at the
+  same time, the second now answers `401`. A `Sessions` that your project builds itself gets the same with
+  `->counting($counter)`, given the `Orbel\Cache\Counter` of the container; without it, it keeps the 2.0 behaviour.
+- Update a log parser or an alert that reads an unexpected error: its text now starts with `Request failed:`, and its
+  place moves from `at` to `exception.at`. The line of each request gives its id as `request_id`, no longer at the
+  end of its text. Every other line logged during a request, yours included, ends with `request_id`, and an exception
+  of a context, `['exception' => $error]`, is an object (`exception.class`, `exception.message`, `exception.at`), no
+  longer the text `Class: message`.
+- `orbel check` refuses a use of the `Infrastructure\` layer of another module, and the new `orbel.layerDependency`
+  checks the order of the layers in each module of `orbel.modules`: go through the façade of the other module, and
+  move the code that breaks the order to its layer.
+- A `Resource` reads its model when it is made: `$this->name` gives the value of that moment. A resource that changes
+  a mutable model afterwards reads `$this->model->name`.
+- `make:controller Order` writes `src/Orders/Interface/OrderController.php`, not `src/Orders/OrderController.php`, and
+  `make:controller`, `make:middleware`, `make:command`, `make:test`, `make:resource` and `make:api` refuse a vague name
+  and a name over 40 characters: update a script that calls them.
+- A `POST` answers a `Location` only when a `GET` route answers it: a client that followed it on an action that
+  creates nothing reads the body instead. Return `Json::ok($result)` from such an action to answer `200`, not `201`.
+- A `Storage` that `bootstrap/app.php` registers itself is now kept in the tests of `Orbel\Testing\TestCase`: build it
+  from `STORAGE_PATH` so that each test keeps its own rows. Code of yours that uses `Database` connects with the
+  `DB_*` values: set them in `phpunit.xml`.
+- The storage folder must be writable for a write with `If-Match` or `If-None-Match`: a lock that cannot be taken
+  fails the write. Otherwise register a lock of your own under `Orbel\Cache\Lock` in `bootstrap/app.php`.
+- Pass `static fn(): PDO => ...` to `new Database()` instead of a `PDO` of your own, so that a worker can open the
+  connection again after the server closed it.
+- `Database::fromEnv()` connects at the first statement: a start-up check that calls it in a `try` to catch a failed
+  connection runs a statement there, such as `SELECT 1`.
+- A JSON body nests 32 arrays and objects at most, 511 before: `400` beyond, `-32700` on `/mcp`. Flatten a body that
+  nests more.
+- `orbel cache:clear` also clears a `CacheInterface` that `bootstrap/app.php` registers: with a shared store that holds
+  the sessions, it ends every session.
 
 ## From 1.x to 2.0
 

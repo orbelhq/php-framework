@@ -38,7 +38,7 @@ Orbel follows the Laravel model: the branch of the current major version is the 
 The previous major branch keeps receiving bug and security fixes for its support period, and every
 fix is carried to the newer branches and `main` without a merge commit, so the history stays linear:
 
-- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/1.x:main`.
+- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/2.x:main`.
 - Once it has, each fix is brought over with `git cherry-pick` in a one-commit pull request.
 
 The core, the skeleton and Capsule (`orbel/capsule`) move together: they share the same branches and the same
@@ -53,7 +53,7 @@ major and minor numbers. Each repository tags its own patch releases.
 | 2.x (released 2026-12-21) | Until 2028-06-21 | Until 2028-12-21 |
 | Each next major | 18 months | 2 years |
 
-The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 for 1.2 and 2.0), 64-bit
+The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 from 1.2), 64-bit
 builds only.
 
 ## Deprecations
