@@ -58,6 +58,46 @@ final class VersionDeprecateOutputTest extends TestCase
         );
     }
 
+    public function testAVersionDeprecatedBeforeKeepsItsDates(): void
+    {
+        $this->writeTwoDeprecatedVersions();
+        touch($this->project . '/routes/v2.php');
+
+        self::assertSame(
+            "Updated: config/versions.php\n"
+            . "Every v2 response now carries the Deprecation header and Sunset 2027-01-01.\n",
+            $this->deprecate(['2']),
+        );
+        self::assertStringContainsString(
+            "2 => ['deprecation' => '2026-02-01', 'sunset' => '2027-01-01'],",
+            (string) file_get_contents($this->project . '/config/versions.php'),
+        );
+    }
+
+    public function testANewSunsetReplacesTheOldOneAndKeepsTheDeprecationDate(): void
+    {
+        $this->writeTwoDeprecatedVersions();
+        touch($this->project . '/routes/v2.php');
+        $this->deprecate(['2', '--sunset=2099-09-01']);
+
+        self::assertStringContainsString(
+            "2 => ['deprecation' => '2026-02-01', 'sunset' => '2099-09-01'],",
+            (string) file_get_contents($this->project . '/config/versions.php'),
+        );
+    }
+
+    public function testASunsetBeforeALaterDeprecationIsRefused(): void
+    {
+        mkdir($this->project . '/config');
+        file_put_contents(
+            $this->project . '/config/versions.php',
+            ProjectFile::config("['deprecated' => [1 => ['deprecation' => '2099-03-01', 'sunset' => null]]]"),
+        );
+
+        $this->expectExceptionMessage('Give the sunset date as YYYY-MM-DD, from today and from the deprecation');
+        $this->deprecate(['1', '--sunset=2099-02-01']);
+    }
+
     /**
      * @param list<string> $argv
      */

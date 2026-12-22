@@ -6,7 +6,6 @@ namespace Orbel\Data;
 
 use Closure;
 use JsonException;
-use Orbel\Filesystem\OpenFile;
 use Orbel\Http\Json;
 
 /**
@@ -17,15 +16,17 @@ use Orbel\Http\Json;
 final class JsonRows
 {
     /**
+     * The rows of the contents of a file, by id, a deleted row being null.
+     *
      * @return array<int, array<array-key, mixed>|null>
      *
      * @throws JsonException when the file is corrupted
      */
-    public static function rows(OpenFile $file): array
+    public static function rows(string $contents): array
     {
         $rows = [];
 
-        foreach (array_filter(self::decoded($file), self::isRow(...)) as $id => $row) {
+        foreach (array_filter(self::decoded($contents), self::isRow(...)) as $id => $row) {
             $rows[(int) $id] = is_array($row) ? $row : null;
         }
 
@@ -47,9 +48,8 @@ final class JsonRows
      *
      * @throws JsonException when the file is corrupted
      */
-    private static function decoded(OpenFile $file): array
+    private static function decoded(string $contents): array
     {
-        $contents = $file->contents();
         $decoded = $contents === '' ? [] : Json::parse($contents);
 
         return is_array($decoded) ? $decoded : [];

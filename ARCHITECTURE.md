@@ -70,7 +70,7 @@ together.
 | `Validation` | `Validator`, `Rule`, `Formats`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
-| `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `JsonRows`, `ListQuery`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` or in SQL tables; fake rows from `database/seeds` |
+| `Data` | `Repository`, `Hydrator`, `Storage`, `Table`, `JsonTable`, `JsonRows`, `ListQuery`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models, in JSON files under `storage/data` (a write replaces the file whole, a temporary file then a rename, under the lock of `<table>.json.lock`; readers take no lock) or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Sql`, `Dsn`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
 | `Filesystem` | `Files`, `Folders`, `OpenFile`, `PhpFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, the modes of `storage/`, and the function a project file returns |
 | `Cache` | `Cache`, `Entry`, `EntryFiles`, `Locks`, `Counter`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; a write, `increment()` and the delete of a dead entry take the lock of their key (`NN.lock` files); an expired entry leaves when read, or when `WorkerRunner` or `orbel cache:prune` prunes |
@@ -105,8 +105,8 @@ Each entry names the file to change and the test to add with it.
 
 `{id}` and `{..._id}` are integers by default. Types such as `{slug:slug}` are regular expressions in `PathPattern::TYPES`
 (`src/Routing/PathPattern.php`). Add the type there, then cover it in `tests/Unit/Routing/RouterTest.php`.
-A value reaches the controller as a string, except `int`: if a new type needs a conversion, add it to
-`PathPattern::match()`.
+A value reaches the controller as a string, percent-decoded once after matching, except `int`: if a new type needs a
+conversion, add it to `PathPattern::typed()`.
 
 ### A validation rule
 
@@ -130,10 +130,10 @@ A route declared with `->mcp()` becomes a tool of `/mcp`: its name comes from `R
 its input schema from `OpenApi::inputSchema()` (path parameters, rules, and `page` and `per_page` when the
 action reads a `Page`) and its result is the response of the route. A call goes through the global middleware and
 `RouteDispatcher` again, with the headers of the MCP request, so global and route middleware such as
-`RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once for `/mcp` and once
-for the route. A route that requires a session is only listed, and only called, for a request that has one. `/mcp`
-takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host` (`403`). Cover a change in
-`tests/Integration/McpTest.php`.
+`RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once: the request of the
+tool carries the count of `/mcp`. A route that requires a session is only listed, and only called, for a request
+that has one. `/mcp` takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host`
+(`403`). Cover a change in `tests/Integration/McpTest.php`, or in `McpEndpointTest.php` for the HTTP side.
 
 ### An HTTP error
 
