@@ -10,6 +10,7 @@ use Orbel\Http\Json;
 use Orbel\Http\Resource;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
+use Orbel\Routing\Router;
 use Orbel\Validation\Rule;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -33,7 +34,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
 
     private const string NOT_UTF8 = 'Send the query and the fields of a form as UTF-8 text.';
 
-    public function __construct(private ControllerInvoker $invoker) {}
+    public function __construct(private ControllerInvoker $invoker, private Router $router) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -42,7 +43,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         self::requireUtf8($request->getQueryParams());
         $result = $this->invoker->invoke($match, $request, self::input($request, $match->route));
 
-        return $result instanceof ResponseInterface ? $result : self::respond($request, $result);
+        return $result instanceof ResponseInterface ? $result : $this->respond($request, $result);
     }
 
     private static function matchOf(ServerRequestInterface $request): RouteMatch
@@ -52,27 +53,36 @@ final readonly class RouteHandler implements RequestHandlerInterface
         return $match instanceof RouteMatch ? $match : throw new LogicException('The request has no matched route.');
     }
 
-    private static function respond(ServerRequestInterface $request, mixed $result): ResponseInterface
+    private function respond(ServerRequestInterface $request, mixed $result): ResponseInterface
     {
         return match (true) {
             $result === null => Json::noContent(),
-            $request->getMethod() === 'POST' => self::created($request, $result),
+            $request->getMethod() === 'POST' => $this->created($request, $result),
             default => Json::ok($result),
         };
     }
 
     /**
-     * `201 Created`, with the `Location` of the new item when it has an `id`: `POST /v1/users` → `/v1/users/3`.
+     * `201 Created`, with the `Location` of the new item when it has an `id` and a `GET` route answers it:
+     * `POST /v1/users` → `/v1/users/3`, but none for `POST /v1/orders/1/cancel` without `GET /v1/orders/1/cancel/{id}`.
      */
-    private static function created(ServerRequestInterface $request, mixed $result): ResponseInterface
+    private function created(ServerRequestInterface $request, mixed $result): ResponseInterface
     {
         $response = Json::created($result);
         $id = self::idOf($result);
         $collection = rtrim($request->getUri()->getPath(), '/');
 
-        return $id === null
-            ? $response
-            : $response->withHeader('Location', $collection . '/' . rawurlencode((string) $id));
+        return $id === null ? $response : $this->located($response, $collection . '/' . rawurlencode((string) $id));
+    }
+
+    /**
+     * The response with the `Location` of the new item, when a `GET` route answers it.
+     */
+    private function located(ResponseInterface $response, string $location): ResponseInterface
+    {
+        return in_array('GET', $this->router->allowed($location), true)
+            ? $response->withHeader('Location', $location)
+            : $response;
     }
 
     private static function idOf(mixed $result): int|string|null

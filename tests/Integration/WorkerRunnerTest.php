@@ -119,12 +119,12 @@ final class WorkerRunnerTest extends TestCase
         new WorkerRunner($this->app(), new ResponseEmitter($sapi))->run();
 
         self::assertSame([
-            'HTTP/1.1 400 Bad Request',
             'Content-Type: application/problem+json',
             'Cache-Control: no-store',
             'X-Content-Type-Options: nosniff',
             "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
             'Referrer-Policy: no-referrer',
+            'HTTP/1.1 400 Bad Request',
         ], $sapi->headers);
     }
 

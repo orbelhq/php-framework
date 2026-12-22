@@ -256,14 +256,15 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The response with its request id, `Vary: Accept-Version` on a path without a version, and the HTTP semantics.
+     * The response with its request id, `Deprecation` and `Sunset` for a deprecated version, `Vary: Accept-Version`
+     * on a path without a version, and the HTTP semantics.
      */
     private function finish(
         ServerRequestInterface $request,
         ResponseInterface $response,
         RequestId $id,
     ): ResponseInterface {
-        $response = $response->withHeader(RequestId::HEADER, $id->value);
+        $response = $this->versions->announce($request, $response->withHeader(RequestId::HEADER, $id->value));
 
         if (!$this->versions->isVersioned($request->getUri()->getPath())) {
             $response = $response->withAddedHeader('Vary', 'Accept-Version');

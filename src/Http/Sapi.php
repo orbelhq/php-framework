@@ -14,7 +14,13 @@ interface Sapi
     public function removeHeader(string $name): void;
 
     /**
-     * Sends the status line, such as `HTTP/1.1 201 Created`, with its code.
+     * Sends no `Content-Type` of its own: PHP adds `default_mimetype`, `text/html`, to a response without one.
+     */
+    public function noDefaultType(): void;
+
+    /**
+     * Sends the status line, such as `HTTP/1.1 201 Created`, with its code. It comes after the headers: PHP turns
+     * the status into `401` for a `WWW-Authenticate` line and into `302` for a `Location` line.
      *
      * @psalm-taint-sink header $line
      */

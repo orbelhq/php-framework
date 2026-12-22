@@ -16,6 +16,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class VersionPolicy
 {
+    /** A path that starts with a version, such as `/v1/users`: its number. */
+    private const string VERSIONED = '#^/v(0|[1-9][0-9]*)(?:/|\z)#';
+
     private const string HTTP_DATE = 'D, d M Y H:i:s \\G\\M\\T';
 
     private const string INVALID = 'Write config/versions.php as '
@@ -80,7 +83,21 @@ final class VersionPolicy
      */
     public function isVersioned(string $path): bool
     {
-        return preg_match('#^/v[0-9]+(/|\z)#', $path) === 1;
+        return self::versionOf($path) !== null;
+    }
+
+    /**
+     * Adds `Deprecation` and `Sunset` to any response of a deprecated version, an error or a path that no route
+     * matches too: the version is the one of the path, or of `Accept-Version`.
+     */
+    public function announce(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return $this->decorate($response, self::versionOf($this->resolve($request)->getUri()->getPath()));
+    }
+
+    private static function versionOf(string $path): ?int
+    {
+        return preg_match(self::VERSIONED, $path, $found) === 1 ? (int) $found[1] : null;
     }
 
     public function decorate(ResponseInterface $response, ?int $version): ResponseInterface

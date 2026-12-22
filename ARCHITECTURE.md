@@ -14,14 +14,14 @@ public/index.php (project)
           │                           debug, with `APP_HOSTS` only otherwise; `/health` answers any
           ├─ ApiDocs                  Foundation: `GET /docs` and `/openapi.json`, in development only
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
-          └─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
-              ├─ McpEndpoint          Foundation: `POST /mcp` (JSON, same origin), each tool call runs the global middleware again
-              └─ RouteDispatcher      Foundation: renders every error below as problem details
-                  ├─ Router::match            Routing: finds the route, or throws 404 / 405
-                  ├─ Pipeline                 Foundation: route middleware (PSR-15), then `IfMatch` (412)
-                  │   └─ RouteHandler         Foundation: reads the query or the JSON body (415 for any other declared type)
-                  │       └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
-                  └─ VersionPolicy::decorate  Routing: adds `Deprecation` and `Sunset` headers
+          ├─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
+          │   ├─ McpEndpoint          Foundation: `POST /mcp` (JSON, same origin), each tool call runs the global middleware again
+          │   └─ RouteDispatcher      Foundation: renders every error below as problem details
+          │       ├─ Router::match            Routing: finds the route, or throws 404 / 405
+          │       └─ Pipeline                 Foundation: route middleware (PSR-15), then `IfMatch` (412)
+          │           └─ RouteHandler         Foundation: reads the query or the JSON body (415 for any other declared type)
+          │               └─ ControllerInvoker Foundation: validates the input, builds the arguments, calls the controller
+          ├─ VersionPolicy::announce  Routing: `Deprecation` and `Sunset` on every response of a deprecated version
           └─ HttpSemantics::finish    Foundation: `Cache-Control`, security headers, `ETag` and `304`, gzip
 ```
 
@@ -38,7 +38,7 @@ What a controller returns decides the response, in `RouteHandler`:
 | --- | --- |
 | A `ResponseInterface` | Sent as is |
 | `null` (a `void` action) | `204 No Content` |
-| Anything else (a `Resource`, an array, a scalar) | `201` for a `POST` (with `Location` when it has an `id`), `200` otherwise, with `{"data": ...}` |
+| Anything else (a `Resource`, an array, a scalar) | `201` for a `POST` (with `Location` when it has an `id` and a `GET` route answers `<path>/<id>`), `200` otherwise, with `{"data": ...}` |
 
 `HEAD` runs the `GET` route and drops the body; `OPTIONS` answers `204` with `Allow`; a known path with
 another method answers `405` with `Allow`.
