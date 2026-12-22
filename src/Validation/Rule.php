@@ -129,6 +129,23 @@ final readonly class Rule
     }
 
     /**
+     * The fields that have the rule `unique:<table>`: the columns of that table that never hold a value twice.
+     *
+     * @param array<string, string> $rules field => "required|email|unique:users"
+     *
+     * @return list<string>
+     */
+    public static function unique(array $rules, string $table): array
+    {
+        $unique = static fn(string $rules): bool => array_any(
+            self::parse($rules),
+            static fn(self $rule): bool => $rule->name === 'unique' && ($rule->arguments[0] ?? '') === $table,
+        );
+
+        return array_keys(array_filter($rules, $unique));
+    }
+
+    /**
      * Whether the rules of a field, such as `required|image`, hold one of these rules without argument.
      *
      * @param list<string> $names

@@ -181,6 +181,18 @@ final class Router
     }
 
     /**
+     * The columns that a `unique:<table>` rule of a route names: the JSON files refuse the same value twice there.
+     *
+     * @return list<string>
+     */
+    public function unique(string $table): array
+    {
+        $columns = array_map(static fn(Route $route): array => Rule::unique($route->rules, $table), $this->routes);
+
+        return array_values(array_unique(array_merge(...$columns)));
+    }
+
+    /**
      * 404 when no route has the path, 405 with the methods it allows otherwise.
      */
     private function missing(string $method, string $path): HttpException

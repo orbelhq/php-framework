@@ -14,6 +14,7 @@ use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
+use Orbel\Routing\Router;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Psr\Log\LoggerInterface;
@@ -44,7 +45,9 @@ final class Services
     {
         $database = static fn(): Database => $container->make(Database::class);
         $sql = $env->get('STORAGE_DRIVER', 'json') === 'database';
-        $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
+        $unique = static fn(string $table): array => $container->make(Router::class)->unique($table);
+        $rows = new Storage($storage, $sql ? $database : null)->unique($unique);
+        $container->instance(Storage::class, $rows);
         self::cache($container, new Cache($storage . '/cache'));
         $container->instance(Locks::class, new Locks($storage . '/cache/locks'));
     }

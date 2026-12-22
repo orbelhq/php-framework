@@ -32,6 +32,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
   of your network or another container needs its host in `APP_HOSTS`.
 - `/mcp` takes the messages of a browser from localhost and the hosts of `APP_HOSTS` only: a page of your public API
   that calls it needs the host of the API there. An agent sends no `Origin` and is not concerned.
+- A JSON table refuses a create or an update of a value that another row holds in a column that a `unique` rule of a
+  route names: `409`, as with a UNIQUE index of SQL. Two requests at the same time could both pass the rule and store
+  the same email.
+- A JSON table takes 8 MiB at most: a create or an update beyond answers `507` and logs the table to move to a
+  database with `STORAGE_DRIVER=database`. Reads and deletes still work.
 - A comment after a value of `.env` is no longer part of it: `APP_ENV=local # my computer` is `local`. A `#` counts only
   after a space and out of quotes: put quotes around a value that holds one, `"a # b"`.
 - A boolean or an integer of `.env` that is neither stops the start: `APP_DEBUG=flase` was false, and
