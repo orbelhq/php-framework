@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Filesystem;
 
+use Closure;
+
 /**
  * Folder operations that fail with an exception naming the folder and the reason given by PHP, instead of a warning
  * and `false`.
@@ -63,30 +65,63 @@ final class Folders
      * The files of the folder and of its subfolders, by path from the folder, in the order of their names; a link
      * to a folder is not followed.
      *
+     * @param list<string> $leftOut names at the root of the folder, neither listed nor opened; a subfolder of the
+     *                             same name is read
+     *
      * @return list<string>
      *
      * @throws FilesystemException when a folder cannot be listed
      */
-    public static function files(string $path): array
+    public static function files(string $path, array $leftOut = []): array
     {
-        $filesOf = static fn(string $name): array => self::filesOf($path, $name);
-
-        return array_merge(...array_map($filesOf, self::names($path)));
+        return self::found($path, $leftOut, is_file(...));
     }
 
     /**
-     * @return list<string> the file of this name, or the files of the folder of this name, by path from the parent
+     * The links to a folder in the folder and in its subfolders, by path from the folder, in the order of their
+     * names; a link is not followed.
+     *
+     * @param list<string> $leftOut names at the root of the folder, neither listed nor opened; a subfolder of the
+     *                             same name is read
+     *
+     * @return list<string>
      *
      * @throws FilesystemException when a folder cannot be listed
      */
-    private static function filesOf(string $parent, string $name): array
+    public static function links(string $path, array $leftOut = []): array
     {
-        $path = $parent . '/' . $name;
-        $inFolder = static fn(string $file): string => $name . '/' . $file;
+        return self::found($path, $leftOut, self::isFolderLink(...));
+    }
+
+    /**
+     * @param list<string> $leftOut
+     * @param Closure(string): bool $kept whether a path is listed rather than opened
+     *
+     * @return list<string>
+     *
+     * @throws FilesystemException when a folder cannot be listed
+     */
+    private static function found(string $path, array $leftOut, Closure $kept): array
+    {
+        $foundIn = static fn(string $name): array => self::foundIn($path . '/' . $name, $name, $kept);
+
+        return array_merge(...array_map($foundIn, array_diff(self::names($path), $leftOut)));
+    }
+
+    /**
+     * @param Closure(string): bool $kept
+     *
+     * @return list<string> the path of this name, or what its folder holds, by path from the parent
+     *
+     * @throws FilesystemException when a folder cannot be listed
+     */
+    private static function foundIn(string $path, string $name, Closure $kept): array
+    {
+        $inFolder = static fn(string $found): string => $name . '/' . $found;
 
         return match (true) {
-            is_file($path) => [$name],
-            self::isFolder($path) => array_map($inFolder, self::files($path)),
+            $kept($path) => [$name],
+            self::isFolder($path) => array_map($inFolder, self::found($path, [], $kept)),
             default => [],
         };
     }
@@ -97,6 +132,11 @@ final class Folders
     private static function isFolder(string $path): bool
     {
         return is_dir($path) && !is_link($path);
+    }
+
+    private static function isFolderLink(string $path): bool
+    {
+        return is_dir($path) && is_link($path);
     }
 
     /**

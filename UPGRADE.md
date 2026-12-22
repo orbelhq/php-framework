@@ -56,6 +56,9 @@ first.
 `Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
 `<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
 `environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.
+`orbel check` now reads the PHP files of `build/` and of any folder but `.git`, `node_modules`, `storage` and
+`vendor` at the root, those a tool writes in an ignored folder included, and the commands of the `bin` section of
+`composer.json`. A link to a folder anywhere else fails the check: replace it with the files of the folder.
 
 ## From 2.0 to 2.1
 

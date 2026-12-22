@@ -66,6 +66,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   until one is registered: a constructor or an action that asked for it failed.
 - A JSON table keeps the id of its last deleted row only: every deleted row stayed in the file for ever.
 - An error whose message is not UTF-8, such as one of the system, is still told in debug: it had no body.
+- `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
+  and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
+  now refuses a link to a folder, which hid the files behind it from the check.
 
 ## [2.1.0] - 2026-12-22
 
