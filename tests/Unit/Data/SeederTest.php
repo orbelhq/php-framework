@@ -50,4 +50,44 @@ final class SeederTest extends TestCase
 
         self::assertSame(['tags' => 3], $seeder->counts);
     }
+
+    public function testASqlTableThatHoldsRowsIsLeftAsItIs(): void
+    {
+        $db = new Database(new PDO('sqlite::memory:'));
+        $db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL)');
+        $db->execute("INSERT INTO tags (name) VALUES ('kept')");
+        $seeder = new Seeder(new Storage(sys_get_temp_dir(), static fn(): Database => $db));
+
+        $seeder->table('tags', 2, static fn(): never => self::fail('A table that holds rows gets no row.'));
+
+        self::assertSame([['id' => 1, 'name' => 'kept']], $db->all('tags'));
+        self::assertSame([], $seeder->counts);
+        self::assertSame(['tags'], $seeder->skipped);
+    }
+
+    public function testAJsonTableThatHoldsRowsIsLeftAsItIsAndTheOthersAreSeeded(): void
+    {
+        $folder = sys_get_temp_dir() . '/orbel-seeder-' . bin2hex(random_bytes(4));
+        $seeder = self::seedNextToAKeptTag(new Storage($folder));
+        $tags = new Storage($folder)->table('tags')->firstRows(10);
+        Folders::remove($folder);
+
+        self::assertSame([['id' => 1, 'name' => 'kept']], $tags);
+        self::assertSame(['users' => 1], $seeder->counts);
+        self::assertSame(['tags'], $seeder->skipped);
+    }
+
+    /**
+     * Seeds two tags and a user, once the storage holds a tag.
+     */
+    private static function seedNextToAKeptTag(Storage $storage): Seeder
+    {
+        $storage->table('tags')->insert(['name' => 'kept']);
+        $seeder = new Seeder($storage);
+        $row = static fn(Fake $fake, int $number): array => ['name' => 'row ' . $number];
+        $seeder->table('tags', 2, $row);
+        $seeder->table('users', 1, $row);
+
+        return $seeder;
+    }
 }

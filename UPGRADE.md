@@ -10,6 +10,9 @@ No code has to change. `make:resource` and `make:api` write the routes of a new 
 of `routes/v1/tasks.php` to `routes/v1.php` as `$tasks = static function (Router $router): void {...};`, list `$tasks` in
 `$domainRoutes`, and delete the file.
 
+`orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
+first.
+
 ## From 2.0 to 2.1
 
 - A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your

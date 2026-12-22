@@ -14,6 +14,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - They write the test of the domain too, `tests/Feature/ProductsTest.php`: its list is served, and an empty body is
   refused, or accepted when no field is required.
 
+### Fixed
+
+- `orbel db:seed` and `Seeder::table()` fill only the tables that hold no row: a second run left the rows of the first
+  and added them again, so a seed with a `unique` column, such as the email of the skeleton's users, failed. A table
+  that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with
+  `--json`.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added
