@@ -6,6 +6,21 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- A JSON body that nests more than 32 arrays and objects answers `400`, and such an MCP message (`/mcp`, `orbel mcp`)
+  a parse error `-32700`, where 511 passed.
+- A request whose body is shorter than its `Content-Length` no longer stops the FrankenPHP worker: it is logged and
+  the worker serves the next one.
+- A request that cannot be read, such as a `Host` with a port above 65535, answers `400` as problem details.
+- The scheme of `$request->getUri()` comes from `X-Forwarded-Proto` only behind a proxy of `TRUSTED_PROXIES`; for
+  any other client it is the scheme of the connection. **If a proxy ends the TLS of your API, list it.**
+
+### Fixed
+
+- The request holds one `Host` header, as sent, where it held it twice: `/mcp` refused every message with an
+  `Origin`, the one of the API included.
+
 ## [1.3.1] - 2026-12-22
 
 ### Fixed

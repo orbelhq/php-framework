@@ -42,14 +42,22 @@ final class JsonBodyTest extends TestCase
         self::assertSame('{"name":"Ada"}', Json::body($request));
     }
 
-    public function testADocumentNestedDeeperThan511LevelsIsRefused(): void
+    public function testABodyNestedDeeperThan32LevelsIsRefused(): void
     {
-        $nested = static fn(int $depth): string => '{"a":' . str_repeat('[', $depth) . str_repeat(']', $depth) . '}';
+        self::assertCount(1, Json::decodeBody(self::nested(32)));
 
-        self::assertCount(1, Json::decodeBody($nested(510)));
+        $this->expectExceptionObject(new HttpException(400, 'The request body nests more than 32 arrays or objects.'));
+        Json::decodeBody(self::nested(33));
+    }
 
-        $this->expectExceptionObject(new HttpException(400, 'The request body is not valid JSON.'));
-        Json::decodeBody($nested(511));
+    public function testADocumentOfTheProjectMayNestDeeper(): void
+    {
+        self::assertCount(1, Json::decode(self::nested(33)));
+    }
+
+    private static function nested(int $levels): string
+    {
+        return '{"a":' . str_repeat('[', $levels - 1) . '1' . str_repeat(']', $levels - 1) . '}';
     }
 
     public function testJsonOfAnotherTypeThanAnArrayIsNotDecoded(): void

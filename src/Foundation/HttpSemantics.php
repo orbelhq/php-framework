@@ -21,6 +21,12 @@ final class HttpSemantics
 {
     private const int MIN_GZIP_BYTES = 1024;
 
+    private const array SECURITY_HEADERS = [
+        'X-Content-Type-Options' => 'nosniff',
+        'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
+        'Referrer-Policy' => 'no-referrer',
+    ];
+
     private const string COMPRESSIBLE = '#^(application/([a-z0-9.-]+\+)?json|text/)#i';
 
     /** Representation headers a `304` drops with its body (RFC 9110 §15.4.5); it keeps `ETag` and `Cache-Control`. */
@@ -76,14 +82,18 @@ final class HttpSemantics
 
     private static function defaults(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $defaults = [
-            'Cache-Control' => self::cacheControl($request, $response),
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
-            'Referrer-Policy' => 'no-referrer',
-        ];
+        return self::secured($response->hasHeader('Cache-Control')
+            ? $response
+            : $response->withHeader('Cache-Control', self::cacheControl($request, $response)));
+    }
+
+    /**
+     * The response with the security headers it does not have.
+     */
+    public static function secured(ResponseInterface $response): ResponseInterface
+    {
         $missing = array_filter(
-            $defaults,
+            self::SECURITY_HEADERS,
             static fn(string $name): bool => !$response->hasHeader($name),
             ARRAY_FILTER_USE_KEY,
         );

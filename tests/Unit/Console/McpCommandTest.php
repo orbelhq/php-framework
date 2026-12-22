@@ -114,6 +114,15 @@ final class McpCommandTest extends TestCase
         );
     }
 
+    public function testAMessageNestedDeeperThan32LevelsIsNotRead(): void
+    {
+        $nested = static fn(int $levels): string => str_repeat('[', $levels) . str_repeat(']', $levels);
+        $responses = $this->exchange([$nested(32), $nested(33)]);
+
+        self::assertSame(['code' => -32600, 'message' => 'Invalid request'], $responses[0]['error']);
+        self::assertSame(['code' => -32700, 'message' => 'Parse error'], $responses[1]['error']);
+    }
+
     public function testALineThatIsNotAMessageIsRejected(): void
     {
         $responses = $this->exchange(['not json', ['id' => 4, 'method' => 'tools/list']]);

@@ -9,8 +9,8 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * The proxies in front of the API, from `TRUSTED_PROXIES` (`10.0.0.0/8,192.168.1.10`): behind them, the address of
- * the client is the last address of `X-Forwarded-For` that is not a trusted proxy. With none, the header is never
- * read, so that a client cannot forge its address.
+ * the client is the last address of `X-Forwarded-For` that is not a trusted proxy, and the scheme of the request is
+ * the one of `X-Forwarded-Proto`. With none, these headers are never read, so that a client cannot forge them.
  */
 final readonly class TrustedProxies
 {
@@ -38,14 +38,27 @@ final readonly class TrustedProxies
      */
     public function clientIp(ServerRequestInterface $request): string
     {
-        $client = self::remote($request);
+        $client = self::remote($request->getServerParams());
 
         return $this->trusts($client) ? $this->forwardedClient($request, $client) : $client;
     }
 
-    private static function remote(ServerRequestInterface $request): string
+    /**
+     * Whether a trusted proxy sent the request of these `$_SERVER` values: its `X-Forwarded-*` headers can be read.
+     *
+     * @param array<array-key, mixed> $server
+     */
+    public function sentWith(array $server): bool
     {
-        $remote = $request->getServerParams()['REMOTE_ADDR'] ?? '';
+        return $this->trusts(self::remote($server));
+    }
+
+    /**
+     * @param array<array-key, mixed> $server
+     */
+    private static function remote(array $server): string
+    {
+        $remote = $server['REMOTE_ADDR'] ?? '';
 
         return is_string($remote) ? $remote : '';
     }
