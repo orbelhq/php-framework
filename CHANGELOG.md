@@ -14,6 +14,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - `Repository::first()` and the `unique` rule read the first rows with `Table::firstRows()`: one SQL query with a
   `LIMIT` and no `COUNT(*)` of the matching rows, where they ran two through `paginate()`.
+- A `Resource` reads the public properties of its model once, when it is made, instead of at each field: a page
+  of 100 models of 10 fields builds 100 arrays of properties instead of 1,000. A property that is private or never
+  set is still an error. `$this->name` gives the value the model had when the resource was made; a later change
+  to a mutable model shows through `$this->model->name`.
 
 ## [2.0.1] - 2026-12-22
 

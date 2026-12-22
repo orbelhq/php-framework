@@ -31,10 +31,16 @@ use LogicException;
  */
 abstract class Resource
 {
+    /** @var array<array-key, mixed> the public properties of the model, read once */
+    private readonly array $properties;
+
     /**
      * @param T $model
      */
-    final public function __construct(protected readonly object $model) {}
+    final public function __construct(protected readonly object $model)
+    {
+        $this->properties = get_object_vars($model);
+    }
 
     /**
      * @param T $model
@@ -68,16 +74,13 @@ abstract class Resource
     abstract public function toArray(): array;
 
     /**
-     * Reads a property of the model: the only magic method of Orbel, read-only and without state.
+     * Reads a property of the model: the only magic method of Orbel, read-only. The properties are those the model
+     * had when the resource was made, read once; a later change to a mutable model shows only through `$this->model`.
      */
     public function __get(string $name): mixed
     {
-        $properties = get_object_vars($this->model);
-
-        if (!array_key_exists($name, $properties)) {
-            throw new LogicException(sprintf('%s has no public property $%s.', $this->model::class, $name));
-        }
-
-        return $properties[$name];
+        return array_key_exists($name, $this->properties)
+            ? $this->properties[$name]
+            : throw new LogicException(sprintf('%s has no public property $%s.', $this->model::class, $name));
     }
 }
