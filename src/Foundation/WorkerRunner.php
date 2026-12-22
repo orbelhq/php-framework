@@ -9,6 +9,7 @@ use FrankenPHP\RequestBodyException;
 use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Config\Env;
+use Orbel\Database\Database;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestLog;
@@ -91,7 +92,18 @@ final readonly class WorkerRunner
 
     private function handleOne(): void
     {
+        $this->recheckDatabase();
         $this->emitter->emit($this->response());
+    }
+
+    /**
+     * The server may have closed the connection since the last request: a restart, a night without a query.
+     */
+    private function recheckDatabase(): void
+    {
+        if ($this->app->container->built(Database::class)) {
+            $this->app->container->make(Database::class)->recheck();
+        }
     }
 
     /**

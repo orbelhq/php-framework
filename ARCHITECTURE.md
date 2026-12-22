@@ -29,7 +29,8 @@ public/index.php (project)
 registers them in the container, then loads every `routes/v{n}.php` file, then each file of `routes/v{n}/` by
 name, under the `/v{n}` prefix. Each of these files returns a function, called with the `Env` or the `Router`
 (`PhpFile`). Nothing is kept between two requests except these services, which are read-only once the worker
-serves traffic; the `Logger` holds the id of the current request until it ends.
+serves traffic; the `Logger` holds the id of the current request until it ends, and the `Database` opens its
+connection again when the server closed it.
 
 What a controller returns decides the response, in `RouteHandler`:
 
@@ -71,7 +72,7 @@ cycle in that map, and any code under `Orbel\` outside a listed module. `Foundat
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Log` | `Logger`, `ThrowableContext` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; the lines of a request carry its `request_id`, which `Application::handle` gives and takes back; an exception gives its causes and its calls, without their arguments |
 | `Data` | `Repository`, `Model`, `Hydrator`, `Fields`, `Storage`, `Table`, `JsonTable`, `JsonRows`, `ListQuery`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models (`#[Model]` classes whose public properties are their fields), in JSON files under `storage/data` (a write replaces the file whole, a temporary file then a rename, under the lock of `<table>.json.lock`; readers take no lock) or in SQL tables; fake rows from `database/seeds` |
-| `Database` | `Database`, `Sql`, `Dsn`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
+| `Database` | `Database`, `Connection`, `Sql`, `Dsn`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and the migrations of `database/migrations` |
 | `Filesystem` | `Files`, `Folders`, `OpenFile`, `PhpFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, the modes of `storage/`, and the function a project file returns |
 | `Cache` | `Cache`, `Entry`, `Expiring`, `EntryFiles`, `Locks`, `Counter`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; a write, `increment()` and the delete of a dead entry take the lock of their key (`NN.lock` files), and `Locks` also gives the conditional writes of `IfMatch` the lock of their resource, in `storage/cache/locks`; an expired entry leaves when read, or when `WorkerRunner` or `orbel cache:prune` prunes |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |

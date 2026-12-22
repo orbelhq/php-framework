@@ -53,6 +53,14 @@ final class Container implements ContainerInterface
         return isset($this->registered[$id]);
     }
 
+    /**
+     * Whether the service exists already: `get()` answers it without calling a factory.
+     */
+    public function built(string $id): bool
+    {
+        return isset($this->instances[$id]);
+    }
+
     #[Override]
     public function has(string $id): bool
     {
