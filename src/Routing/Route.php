@@ -45,7 +45,7 @@ final class Route
         get => $this->endpoint->pattern->path;
     }
 
-    /** The API version of the route, such as `1` for the routes of `routes/v1.php` and `routes/v1/`; null for none. */
+    /** The API version of the route, such as `1` for the routes of `$router->version(1, ...)`; null for none. */
     public ?int $version {
         get => $this->endpoint->pattern->version;
     }

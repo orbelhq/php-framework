@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
+use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
@@ -13,8 +14,8 @@ use Override;
 use RuntimeException;
 
 /**
- * `orbel version:new`: the next version of the API starts as a copy of the routes files of the last one, such as
- * `routes/v1.php` and `routes/v1/users.php` copied to `routes/v2.php` and `routes/v2/users.php`.
+ * `orbel version:new`: the next version of the API serves the domains of the last one, listed in `routes/api.php`. The
+ * routes files of a project that has a file per version, such as `routes/v1.php`, are copied to `routes/v2.php`.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -31,20 +32,46 @@ final readonly class VersionNewCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Start the next API version: copy the routes files of the last version to the next one';
+        return 'Start the next API version: it serves the domains of the last version';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $versions = RoutesFiles::in($this->basePath . '/routes');
-        $last = array_key_last($versions)
-            ?? throw new RuntimeException('No routes/v1.php nor routes/v1/: there is no version to start from.');
-        $copy = fn(string $file): string => $this->copy($file, $last);
+        $last = new ApiRoutes($this->basePath)->lastVersion()
+            ?? throw new RuntimeException('No version in routes/api.php: there is no version to start from.');
         $next = sprintf('Change in v%d only what breaks clients; v%d keeps working.', $last + 1, $last);
-        $output->files($arguments, 'Created', array_map($copy, $versions[$last]), $next);
+        $output->files($arguments, 'Written', [...$this->copyFiles($last), ...$this->copyList($last)], $next);
 
         return 0;
+    }
+
+    /**
+     * @return list<string> the copies of the `routes/v{n}` files of the version
+     */
+    private function copyFiles(int $version): array
+    {
+        $files = RoutesFiles::in($this->basePath . '/routes')[$version] ?? [];
+
+        return array_map(fn(string $file): string => $this->copy($file, $version), $files);
+    }
+
+    /**
+     * Lists the domains of the version in the next one.
+     *
+     * @return list<string> `routes/api.php`, when it lists the version
+     */
+    private function copyList(int $version): array
+    {
+        $routes = new ApiRoutes($this->basePath);
+
+        if (!in_array($version, $routes->versions(), true)) {
+            return [];
+        }
+
+        $routes->copy($version, $version + 1);
+
+        return [ApiRoutes::FILE];
     }
 
     /**

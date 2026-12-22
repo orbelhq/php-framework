@@ -8,12 +8,12 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
+use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Routing\RoutesFiles;
 use Orbel\Routing\VersionPolicy;
 use Override;
 
@@ -53,15 +53,25 @@ final readonly class VersionDeprecateCommand implements Command
     }
 
     /**
-     * @throws InvalidArgumentException when the version has no routes file
+     * @throws InvalidArgumentException when no routes file declares the version
      */
     private function version(string $version): string
     {
-        return ctype_digit($version) && isset(RoutesFiles::in($this->basePath . '/routes')[$version])
+        return ctype_digit($version) && in_array($version, $this->versions(), true)
             ? $version
             : throw new InvalidArgumentException(
                 sprintf('No routes for v%s: give an existing version, such as 1.', $version),
             );
+    }
+
+    /**
+     * The versions of the project as their numbers are written, such as `['1', '2']`.
+     *
+     * @return list<string>
+     */
+    private function versions(): array
+    {
+        return array_map(strval(...), new ApiRoutes($this->basePath)->allVersions());
     }
 
     /**

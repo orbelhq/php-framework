@@ -123,11 +123,22 @@ final class Router
     }
 
     /**
-     * Declares the routes of one API version under the `/v{n}` prefix.
+     * Declares the routes of one API version under the `/v{n}` prefix, one function per domain:
+     * `$router->version(1, Users::routes(...), Orders::routes(...))`.
      *
+     * @param Closure(self): void ...$routes
+     */
+    public function version(int $version, Closure ...$routes): void
+    {
+        foreach ($routes as $domain) {
+            $this->declare($version, $domain);
+        }
+    }
+
+    /**
      * @param Closure(self): void $routes
      */
-    public function version(int $version, Closure $routes): void
+    private function declare(int $version, Closure $routes): void
     {
         $previous = [$this->prefix, $this->version];
         [$this->prefix, $this->version] = ['/v' . $version, $version];

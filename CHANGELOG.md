@@ -8,9 +8,21 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `routes/api.php` lists the domains that each version of the API serves, one line each:
+  `$v1 = [Users::routes(...), Orders::routes(...)]`, served by `$router->version(1, ...$v1)`. `Router::version()` now
+  takes several functions.
+  A project that has a file per version, `routes/v{n}.php` and `routes/v{n}/`, keeps working as it is, and may have both.
 - `make:resource` and `make:api` write the test of the domain, `tests/Feature/ProductsTest.php`: its list is served,
   and an empty body is refused, or accepted when no field is required. A domain whose test is there already is
   refused before any file is written.
+
+### Changed
+
+- `make:resource` and `make:api` write the routes of a domain in its `Interface\` layer,
+  `src/Products/Interface/ProductRoutes.php`, which its façade gives as `Products::routes()`, and add its line to
+  `routes/api.php`, created when it is missing. They no longer write `routes/v{n}/products.php`.
+- `orbel version:new` lists the domains of the last version in the next one, in `routes/api.php`. It still copies the
+  files of a project that has a file per version. It prints `Written:` instead of `Created:`.
 
 ### Fixed
 
@@ -22,7 +34,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
   and added them again, so a seed with a `unique` column, such as the email of the skeleton's users, failed. A table
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with
   `--json`.
-- The next step that `make:controller` prints names the routes file of the domain, `routes/v1/orders.php`.
+- The next step that `make:controller` prints names the routes of the domain, `src/Orders/Interface/OrderRoutes.php`.
 
 ## [2.1.0] - 2026-12-22
 

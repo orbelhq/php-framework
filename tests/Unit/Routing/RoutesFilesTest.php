@@ -71,6 +71,19 @@ final class RoutesFilesTest extends TestCase
         );
     }
 
+    public function testTheApplicationServesTheDomainsThatTheSingleFileListsInEachVersion(): void
+    {
+        $domain = "static fn(Router \$router): mixed => \$router->get('/%s', static fn(): array => [])";
+        $this->write(['api.php' => sprintf("\$router->version(1, {$domain}, {$domain});", 'users', 'notes')]);
+        $app = new Application(new Container());
+        $app->loadRoutes($this->routes);
+
+        self::assertSame(
+            ['/v1/users', '/v1/notes'],
+            array_map(static fn(Route $route): string => $route->path, $app->router->routes),
+        );
+    }
+
     /**
      * Writes routes files, each with these statements in its function.
      *

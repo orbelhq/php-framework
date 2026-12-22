@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Console\ActionStubs;
+use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\ClassName;
 use Orbel\Console\Command;
@@ -16,7 +17,6 @@ use Orbel\Console\Output;
 use Orbel\Data\Plural;
 use Orbel\Foundation\AppLoader;
 use Orbel\Routing\Route;
-use Orbel\Routing\RoutesFiles;
 use Override;
 use RuntimeException;
 
@@ -36,7 +36,7 @@ final readonly class MakeResourceCommand implements Command
     private const string NEXT = 'Run orbel check, then complete the test of the routes.';
 
     private const string NEXT_EJECTED = 'Delete the $router->resource() line: the application starts again once it is '
-        . 'gone, and the new routes replace it. Copy them to each other version that declares the resource.';
+        . 'gone, and the new routes replace it. List the domain in each other version that declares the resource.';
 
     public function __construct(private string $basePath) {}
 
@@ -85,7 +85,7 @@ final readonly class MakeResourceCommand implements Command
      */
     private function lastVersion(): int
     {
-        return array_key_last(RoutesFiles::in($this->basePath . '/routes')) ?? 1;
+        return new ApiRoutes($this->basePath)->lastVersion() ?? 1;
     }
 
     /**
@@ -142,25 +142,8 @@ final readonly class MakeResourceCommand implements Command
         $store = array_find($routes, static fn(Route $route): bool => self::stores($route, $path))
             ?? throw new RuntimeException($message);
         $version = $store->version ?? throw new LogicException('A routes file declares its routes in its version.');
-        $this->assertEjectable($name, $version);
 
         return [$store->rules, $version];
-    }
-
-    /**
-     * @throws RuntimeException when the routes file of the domain already exists
-     */
-    private function assertEjectable(string $name, int $version): void
-    {
-        $file = DomainFiles::routesFile($name, $version);
-
-        if (is_file($this->basePath . '/' . $file)) {
-            throw new RuntimeException(sprintf(
-                '%s already exists: move its routes to routes/v%d.php and delete it, then run the command again.',
-                $file,
-                $version,
-            ));
-        }
     }
 
     /**

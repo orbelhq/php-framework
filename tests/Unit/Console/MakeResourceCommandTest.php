@@ -57,12 +57,13 @@ final class MakeResourceCommandTest extends TestCase
             [
                 'src/Lamps/Lamps.php',
                 'src/Lamps/Interface/LampController.php',
+                'src/Lamps/Interface/LampRoutes.php',
                 'src/Lamps/Interface/LampResource.php',
                 'src/Lamps/Application/LampService.php',
                 'src/Lamps/Domain/Lamp.php',
                 'src/Lamps/Infrastructure/LampRepository.php',
                 'tests/Feature/LampsTest.php',
-                'routes/v1/lamps.php',
+                'routes/api.php',
             ],
             $this->make(['Lamp', 'name:string', 'price:float', '--json'])['files'] ?? null,
         );
@@ -83,10 +84,10 @@ final class MakeResourceCommandTest extends TestCase
         );
         self::assertStringContainsString("        'sort' => 'in:id,name,price,-id,-name,-price',\n", $controller);
         self::assertStringContainsString(
-            "    \$router->post(\$path, [\$controller, 'store'])\n"
-            . "        ->summary('Create a lamp')\n"
-            . '        ->rules(LampController::STORE);',
-            $this->read('routes/v1/lamps.php'),
+            "        \$router->post(\$path, [\$controller, 'store'])\n"
+            . "            ->summary('Create a lamp')\n"
+            . '            ->rules(LampController::STORE);',
+            $this->read('src/Lamps/Interface/LampRoutes.php'),
         );
     }
 
@@ -135,7 +136,10 @@ final class MakeResourceCommandTest extends TestCase
 
         $this->make(['OrderLine', '--eject', '--json']);
 
-        self::assertStringContainsString("\$path = '/order_lines';", $this->read('routes/v1/order-lines.php'));
+        self::assertStringContainsString(
+            "\$path = '/order_lines';",
+            $this->read('src/OrderLines/Interface/OrderLineRoutes.php'),
+        );
         self::assertStringContainsString(
             'Stores the table order_lines:',
             $this->read('src/OrderLines/Infrastructure/OrderLineRepository.php'),
@@ -179,9 +183,9 @@ final class MakeResourceCommandTest extends TestCase
 
         self::assertSame(
             'Written: src/Notes/Notes.php, src/Notes/Interface/NoteController.php, '
-            . 'src/Notes/Interface/NoteResource.php, src/Notes/Application/NoteService.php, '
-            . 'src/Notes/Domain/Note.php, src/Notes/Infrastructure/NoteRepository.php, '
-            . 'tests/Feature/NotesTest.php, routes/v1/notes.php'
+            . 'src/Notes/Interface/NoteRoutes.php, src/Notes/Interface/NoteResource.php, '
+            . 'src/Notes/Application/NoteService.php, src/Notes/Domain/Note.php, '
+            . 'src/Notes/Infrastructure/NoteRepository.php, tests/Feature/NotesTest.php, routes/api.php'
             . "\nRun orbel check, then complete the test of the routes.\n",
             $printed,
         );
@@ -194,13 +198,13 @@ final class MakeResourceCommandTest extends TestCase
     public function testAnExistingDomainIsNotOverwritten(): void
     {
         $this->print(['Note']);
-        Folders::remove($this->project . '/routes/v1');
+        $routes = $this->read('routes/api.php');
         $this->expectExceptionObject(new RuntimeException('src/Notes/Notes.php already exists.'));
 
         try {
             $this->print(['Note']);
         } finally {
-            self::assertFileDoesNotExist($this->project . '/routes/v1/notes.php');
+            self::assertSame($routes, $this->read('routes/api.php'));
         }
     }
 

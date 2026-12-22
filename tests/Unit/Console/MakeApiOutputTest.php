@@ -50,19 +50,15 @@ final class MakeApiOutputTest extends TestCase
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
 
-    public function testEachDomainHasARoutesFileOfItsVersionAndTheFileOfTheVersionStaysAsItIs(): void
+    public function testEachDomainIsListedInItsVersionAndTheFileOfTheVersionStaysAsItIs(): void
     {
         $this->writeTwoVersions();
         $this->make(['api.json']);
         $routes = $this->project . '/routes/';
 
         self::assertStringEqualsFile($routes . 'v1.php', self::PING_ROUTES);
-        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'v1/products.php');
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'api.php');
         self::assertFileExists($this->project . '/src/OrderLines/Interface/OrderLineController.php');
-        self::assertStringContainsString(
-            "use App\\OrderLines\\Interface\\OrderLineController;\n",
-            (string) file_get_contents($routes . 'v2/order-lines.php'),
-        );
         self::assertFileDoesNotExist($routes . 'v2.php');
     }
 
@@ -118,7 +114,7 @@ final class MakeApiOutputTest extends TestCase
 
         $snapshots = __DIR__ . '/../../Fixtures/MakeApi/';
         $domain = $this->project . '/src/Books/';
-        self::assertFileEquals($snapshots . 'routes.snap', $this->project . '/routes/v1/books.php');
+        self::assertFileEquals($snapshots . 'routes.snap', $domain . 'Interface/BookRoutes.php');
         self::assertFileEquals($snapshots . 'BookController.php.snap', $domain . 'Interface/BookController.php');
         self::assertFileEquals($snapshots . 'BookService.php.snap', $domain . 'Application/BookService.php');
     }
@@ -178,8 +174,8 @@ final class MakeApiOutputTest extends TestCase
 
         $this->make([]);
 
-        $routes = (string) file_get_contents($this->project . '/routes/v1/loan-requests.php');
-        self::assertStringContainsString("    \$path = '/loan-requests';\n", $routes);
+        $routes = (string) file_get_contents($this->project . '/src/LoanRequests/Interface/LoanRequestRoutes.php');
+        self::assertStringContainsString("        \$path = '/loan-requests';\n", $routes);
         self::assertStringContainsString(
             'Stores the table loan_requests:',
             (string) file_get_contents($this->project . '/src/LoanRequests/Infrastructure/LoanRequestRepository.php'),
@@ -194,15 +190,15 @@ final class MakeApiOutputTest extends TestCase
         ]]));
 
         $this->make([]);
-        $routes = (string) file_get_contents($this->project . '/routes/v1/order-lines.php');
+        $routes = (string) file_get_contents($this->project . '/src/OrderLines/Interface/OrderLineRoutes.php');
 
         self::assertStringContainsString(
-            "    \$path = '/order_lines';\n"
-            . "    \$router->get(\$path, [\$controller, 'index'])\n"
-            . "        ->summary('List the order lines')\n"
-            . "        ->rules(OrderLineController::INDEX);\n\n"
-            . "    \$router->get(\$path . '/{id}', [\$controller, 'show'])\n"
-            . "        ->summary('Show an order line');",
+            "        \$path = '/order_lines';\n"
+            . "        \$router->get(\$path, [\$controller, 'index'])\n"
+            . "            ->summary('List the order lines')\n"
+            . "            ->rules(OrderLineController::INDEX);\n\n"
+            . "        \$router->get(\$path . '/{id}', [\$controller, 'show'])\n"
+            . "            ->summary('Show an order line');",
             $routes,
         );
     }
@@ -218,7 +214,7 @@ final class MakeApiOutputTest extends TestCase
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
             "\$path = '/categories';",
-            (string) file_get_contents($this->project . '/routes/v1/categories.php'),
+            (string) file_get_contents($this->project . '/src/Categories/Interface/CategoryRoutes.php'),
         );
     }
 

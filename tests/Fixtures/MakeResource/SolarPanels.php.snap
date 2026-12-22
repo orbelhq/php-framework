@@ -6,6 +6,8 @@ namespace App\SolarPanels;
 
 use App\SolarPanels\Application\SolarPanelService;
 use App\SolarPanels\Domain\SolarPanel;
+use App\SolarPanels\Interface\SolarPanelRoutes;
+use Orbel\Routing\Router;
 
 /**
  * The façade of the SolarPanels module.
@@ -14,6 +16,14 @@ use App\SolarPanels\Domain\SolarPanel;
 final readonly class SolarPanels
 {
     public function __construct(private SolarPanelService $service) {}
+
+    /**
+     * The routes of the module: `routes/api.php` lists them in a version.
+     */
+    public static function routes(Router $router): void
+    {
+        SolarPanelRoutes::register($router);
+    }
 
     /**
      * An unknown id answers 404 by itself.

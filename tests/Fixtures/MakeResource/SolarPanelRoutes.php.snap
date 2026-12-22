@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\SolarPanels\Interface;
+
+use Orbel\Routing\Router;
+
+/**
+ * The routes of the module: method, path and handler, then the summary and the rules of the input. The return type of
+ * the handler gives the response.
+ */
+final class SolarPanelRoutes
+{
+    public static function register(Router $router): void
+    {
+        $controller = SolarPanelController::class;
+        $path = '/solar-panels';
+        $router->get($path, [$controller, 'index'])
+            ->summary('List the solar panels')
+            ->rules(SolarPanelController::INDEX);
+
+        $router->get($path . '/{id}', [$controller, 'show'])
+            ->summary('Show a solar panel');
+
+        $router->post($path, [$controller, 'store'])
+            ->summary('Create a solar panel')
+            ->rules(SolarPanelController::STORE);
+
+        $router->patch($path . '/{id}', [$controller, 'update'])
+            ->summary('Change a solar panel')
+            ->rules(SolarPanelController::UPDATE);
+
+        $router->delete($path . '/{id}', [$controller, 'destroy'])
+            ->summary('Delete a solar panel');
+    }
+}
