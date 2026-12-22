@@ -3,18 +3,32 @@
 declare(strict_types=1);
 
 /*
- * The function that FrankenPHP defines in worker mode, for a test in its own process: PHP defines it nowhere else.
+ * What FrankenPHP defines in worker mode, for a test in its own process: PHP defines it nowhere else.
  */
 
-use Orbel\Tests\Fixtures\FrankenPhp;
+namespace FrankenPHP {
+    use RuntimeException;
 
-/**
- * @param callable(): void $handler
- */
-function frankenphp_handle_request(callable $handler): bool
-{
-    ++FrankenPhp::$requests;
-    $handler();
+    class RequestBodyException extends RuntimeException {}
+}
 
-    return array_shift(FrankenPhp::$keepRunning) ?? true;
+namespace {
+    use FrankenPHP\RequestBodyException;
+    use Orbel\Tests\Fixtures\FrankenPhp;
+
+    /**
+     * @param callable(): void $handler
+     */
+    function frankenphp_handle_request(callable $handler): bool
+    {
+        ++FrankenPhp::$requests;
+
+        if (in_array(FrankenPhp::$requests, FrankenPhp::$cutShort, true)) {
+            throw new RequestBodyException('Request body incomplete');
+        }
+
+        $handler();
+
+        return array_shift(FrankenPhp::$keepRunning) ?? true;
+    }
 }

@@ -10,6 +10,7 @@ use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionType;
 
 /**
  * PSR-11 container with autowiring by type. Services are built once per worker and reused.
@@ -25,18 +26,40 @@ final class Container implements ContainerInterface
     /** @var array<string, true> */
     private array $resolving = [];
 
+    /** @var array<string, true> the ids given to `set()` or `instance()` */
+    private array $registered = [];
+
     /**
      * @param Closure(self): mixed $factory
      */
     public function set(string $id, Closure $factory): void
     {
         $this->factories[$id] = $factory;
+        $this->registered[$id] = true;
         unset($this->instances[$id]);
     }
 
     public function instance(string $id, mixed $service): void
     {
         $this->instances[$id] = $service;
+        $this->registered[$id] = true;
+    }
+
+    /**
+     * Whether the id was given to `set()` or `instance()`: `has()` is also true for any class that exists, and a
+     * class that was autowired stays unbound.
+     */
+    public function bound(string $id): bool
+    {
+        return isset($this->registered[$id]);
+    }
+
+    /**
+     * Whether the service exists already: `get()` answers it without calling a factory.
+     */
+    public function built(string $id): bool
+    {
+        return isset($this->instances[$id]);
     }
 
     #[Override]
@@ -116,11 +139,34 @@ final class Container implements ContainerInterface
 
     private function resolveParameter(ReflectionParameter $parameter): mixed
     {
-        $type = $parameter->getType();
+        $service = $this->serviceOf($parameter);
 
-        return $type instanceof ReflectionNamedType && !$type->isBuiltin()
-            ? $this->get($type->getName())
-            : self::defaultValue($parameter);
+        return $service === '' ? self::defaultValue($parameter) : $this->get($service);
+    }
+
+    /**
+     * The id of the service that a parameter takes, or an empty string when its type is no class, or when it has a
+     * default value and the container can build no such service: with an interface `Mailer` that nothing registers,
+     * `?Mailer $mailer = null` is null.
+     *
+     * @internal
+     */
+    public function serviceOf(ReflectionParameter $parameter): string
+    {
+        $class = self::classOf($parameter->getType());
+        $isLeftOut = $parameter->isDefaultValueAvailable() && !$this->canBuild($class);
+
+        return $isLeftOut ? '' : $class;
+    }
+
+    private function canBuild(string $class): bool
+    {
+        return $this->bound($class) || (class_exists($class) && new ReflectionClass($class)->isInstantiable());
+    }
+
+    private static function classOf(?ReflectionType $type): string
+    {
+        return $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : '';
     }
 
     private static function defaultValue(ReflectionParameter $parameter): mixed

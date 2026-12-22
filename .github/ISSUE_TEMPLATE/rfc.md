@@ -11,6 +11,6 @@ labels: rfc
 
 **Behaviour**: HTTP requests and responses, errors.
 
-**PHP, Go and Rust**: how the same feature reads in each language.
+**PHP, Go, Node.js and Rust**: how the same feature reads in each language.
 
 **Alternatives considered**:

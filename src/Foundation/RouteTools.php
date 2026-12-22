@@ -29,7 +29,10 @@ final readonly class RouteTools implements Tools
             'title' => $route->summary,
             'description' => trim($route->summary . "\n\n" . $route->description),
             'inputSchema' => OpenApi::inputSchema($route),
-            'annotations' => ['readOnlyHint' => $route->method === 'GET'],
+            'annotations' => [
+                'readOnlyHint' => $route->method === 'GET',
+                'destructiveHint' => $route->method !== 'GET',
+            ],
         ], $this->routes);
     }
 

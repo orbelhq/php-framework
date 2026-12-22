@@ -15,7 +15,8 @@ use Psr\SimpleCache\CacheInterface;
  * PSR-16 cache stored in files, one per key, under `storage/cache`. Shared by every worker. Expired entries are
  * deleted when read, and by `prune()` (`orbel cache:prune`). The folder is created `0700` and each file `0600`:
  * sessions live here. A write, a count and the delete of a dead entry take the lock of their key ({@see Locks}):
- * up to 256 `NN.lock` files stay in the folder, also after `clear()`.
+ * up to 256 `NN.lock` files stay in the folder, also after `clear()`, like the `locks/` folder of the conditional
+ * writes.
  * A file is named by the SHA-256 of its key and holds an {@see Entry} with the key, which a read checks.
  *
  * Values are stored with `serialize()`: PSR-16 caches any serializable value, objects included, so `unserialize()`

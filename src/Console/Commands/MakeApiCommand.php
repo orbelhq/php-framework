@@ -4,34 +4,36 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use InvalidArgumentException;
-use JsonException;
+use Orbel\Console\ApiDocument;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
+use Orbel\Console\DomainFiles;
 use Orbel\Console\Output;
-use Orbel\Console\ResourceRoutes;
-use Orbel\Console\SafeSchema;
+use Orbel\Console\TerminalJson;
 use Orbel\Data\Plural;
-use Orbel\Filesystem\Files;
-use Orbel\Http\Json;
-use Orbel\Routing\OpenApi;
-use Orbel\Routing\SchemaRules;
 use Override;
 use RuntimeException;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
- * with a JSON body becomes `src/Products/` (model, repository, resource, controller) and its five routes in
- * `routes/v1.php`, with the rules of the body. An existing domain is left as it is.
+ * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, a test,
+ * and its line in `routes/api.php`, with the rules of the body: the routes of the operations that the
+ * document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
+ * operations are listed with the others that were not written.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ *
+ * @phpstan-import-type ApiResource from ApiDocument
  */
 final readonly class MakeApiCommand implements Command
 {
-    private const string ROUTES = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Routing\\Router;\n\n"
-        . "return static function (Router \$router): void {\n};\n";
+    /** What make:api writes, said when the document has other operations. */
+    private const string WRITES = 'make:api writes GET and POST of /v{n}/{plural} and GET, PATCH and DELETE of '
+        . '/v{n}/{plural}/{id}, where the POST takes a JSON object with properties.';
 
-    private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)\z#';
+    private const string NEXT = 'The rules come from the POST body; summaries, query parameters, responses, keywords '
+        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, complete the '
+        . 'tests of the routes and add a migration of each table for STORAGE_DRIVER=database.';
 
     public function __construct(private string $basePath) {}
 
@@ -52,173 +54,118 @@ final readonly class MakeApiCommand implements Command
     {
         $file = $arguments->first() ?? 'openapi.json';
         $path = str_starts_with($file, '/') ? $file : $this->basePath . '/' . $file;
-        $resources = self::resources(self::document($path, $file));
-        $result = array_reduce($resources, $this->generate(...), ['created' => [], 'skipped' => []]);
+        $document = ApiDocument::read($path, $file);
+        $resources = $this->writable($document->resources());
+        $done = array_reduce($resources, $this->generate(...), ['created' => [], 'skipped' => [], 'written' => []]);
+        $result = [
+            'created' => $done['created'],
+            'skipped' => $done['skipped'],
+            'ignored' => $document->ignored($done['written']),
+            'next' => self::next($done['created']),
+        ];
         $output->result($arguments, $result, self::summary($result));
 
         return 0;
     }
 
     /**
+     * The resources, once each new domain can be written: otherwise make:api would stop after writing the domains
+     * before it.
+     *
+     * @param list<ApiResource> $resources
+     *
+     * @return list<ApiResource>
+     *
+     * @throws RuntimeException naming the first file in the way, before any file is written
+     */
+    private function writable(array $resources): array
+    {
+        $new = array_filter($resources, fn(array $resource): bool => !$this->hasDomain($resource['name']));
+
+        foreach ($new as ['name' => $name, 'version' => $version]) {
+            DomainFiles::assertWritable($this->basePath, $name, $version);
+        }
+
+        return $resources;
+    }
+
+    private function hasDomain(string $name): bool
+    {
+        return is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)));
+    }
+
+    /**
      * Writes the domain and the routes of a resource, unless its domain is already there.
      *
-     * @param array{created: list<string>, skipped: list<string>} $result
-     * @param array{int, string, array<string, string>, string} $resource
+     * @param array{created: list<string>, skipped: list<string>, written: list<string>} $result the domains
+     *     created, those already there, and the operations written
+     * @param ApiResource $resource
      *
-     * @return array{created: list<string>, skipped: list<string>}
+     * @return array{created: list<string>, skipped: list<string>, written: list<string>}
      */
     private function generate(array $result, array $resource): array
     {
-        $name = $resource[1];
+        $name = $resource['name'];
 
-        if (is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)))) {
+        if ($this->hasDomain($name)) {
             $result['skipped'][] = $name;
 
             return $result;
         }
 
-        $this->write(...$resource);
-        $result['created'][] = $name;
+        $domain = new DomainFiles($this->basePath, $resource['actions']);
+        $domain->write($name, $resource['rules'], $resource['path'], $resource['version']);
 
-        return $result;
+        return [
+            'created' => [...$result['created'], $name],
+            'skipped' => $result['skipped'],
+            'written' => [...$result['written'], ...$resource['operations']],
+        ];
     }
 
     /**
-     * @param array<string, string> $rules
-     */
-    private function write(int $version, string $name, array $rules, string $uri): void
-    {
-        $routesFile = sprintf('%s/routes/v%d.php', $this->basePath, $version);
-        $routes = self::withRoutes($routesFile, $version, ...ResourceRoutes::of($name, $rules, $uri));
-        new MakeResourceCommand($this->basePath)->write($name, $rules);
-        Files::write($routesFile, $routes);
-    }
-
-    /**
-     * @param array{created: list<string>, skipped: list<string>} $result
+     * The domains created and those already there, the operations not written and what to do next.
+     *
+     * @param array{created: list<string>, skipped: list<string>, ignored: list<string>, next: ?string} $result
      */
     private static function summary(array $result): string
     {
         $text = sprintf('Created: %s', $result['created'] === [] ? 'nothing' : implode(', ', $result['created']));
-
         $skipped = implode(', ', $result['skipped']);
+        $first = $text . ($skipped === '' ? '' : sprintf(' (already there: %s)', $skipped));
 
-        return $text . ($skipped === '' ? '' : sprintf(' (already there: %s)', $skipped));
+        return implode(PHP_EOL, [$first, ...self::ignoredLines($result['ignored']), ...self::nextLine($result)]);
     }
 
     /**
-     * @param array<mixed> $document
+     * @param list<string> $ignored
      *
-     * @return list<array{int, string, array<string, string>, string}> version, model name, rules and path of each
-     *     resource, the path as the document writes it without its version: `/order_items`
+     * @return list<string>
      */
-    private static function resources(array $document): array
+    private static function ignoredLines(array $ignored): array
     {
-        $paths = self::arrayAt($document, 'paths');
+        $quoted = implode(', ', array_map(TerminalJson::encode(...), $ignored));
 
-        return array_merge([], ...array_map(self::resource(...), array_keys($paths), $paths));
+        return $ignored === [] ? [] : ['Not written: ' . $quoted, self::WRITES];
     }
 
     /**
-     * The resource of a path whose POST takes a JSON body, none for another path.
+     * What to do after the domains that were created; null when none was.
      *
-     * @return list<array{int, string, array<string, string>, string}>
+     * @param list<string> $created
      */
-    private static function resource(int|string $path, mixed $operations): array
+    private static function next(array $created): ?string
     {
-        $schema = self::dig($operations, ['post', 'requestBody', 'content', 'application/json', 'schema']);
-        $matched = preg_match(self::PATH, (string) $path, $match) === 1;
-
-        return $matched && is_array($schema) ? [self::described((string) $path, $match[1], $match[2], $schema)] : [];
+        return $created === [] ? null : self::NEXT;
     }
 
     /**
-     * @param array<array-key, mixed> $schema
+     * @param array{next: ?string} $result
      *
-     * @return array{int, string, array<string, string>, string}
+     * @return list<string>
      */
-    private static function described(string $path, string $version, string $plural, array $schema): array
+    private static function nextLine(array $result): array
     {
-        $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($plural))));
-
-        return [(int) $version, $name, SchemaRules::of(SafeSchema::checked($path, $schema)), '/' . $plural];
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function document(string $path, string $file): array
-    {
-        $contents = Files::read($path);
-
-        if ($contents === null) {
-            throw new InvalidArgumentException(sprintf('No OpenAPI document at "%s" (JSON).', $file));
-        }
-
-        try {
-            return Json::decode($contents);
-        } catch (JsonException $error) {
-            throw new InvalidArgumentException(
-                sprintf('"%s" is not an OpenAPI document in JSON: %s.', $file, $error->getMessage()),
-            );
-        }
-    }
-
-    /**
-     * @param list<string> $keys
-     */
-    private static function dig(mixed $value, array $keys): mixed
-    {
-        $step = static fn(mixed $value, string $key): mixed => is_array($value) ? $value[$key] ?? null : null;
-
-        return array_reduce($keys, $step, $value);
-    }
-
-    /**
-     * The array at the key of a JSON object, empty when there is none.
-     *
-     * @return array<array-key, mixed>
-     */
-    private static function arrayAt(mixed $value, string $key): array
-    {
-        $found = self::dig($value, [$key]);
-
-        return is_array($found) ? $found : [];
-    }
-
-    /**
-     * The routes file with the routes at the end of its function, from the template when the version has none.
-     */
-    private static function withRoutes(string $file, int $version, string $use, string $routes): string
-    {
-        $body = self::body(rtrim(self::addUse(Files::read($file) ?? self::ROUTES, $use)), $version);
-
-        return $body . (str_ends_with($body, '{') ? "\n" : "\n\n") . $routes . "\n};\n";
-    }
-
-    /**
-     * The code of a routes file without the `};` that closes its function.
-     *
-     * @throws RuntimeException when the routes file does not end with the `};` of its function
-     */
-    private static function body(string $code, int $version): string
-    {
-        $message = sprintf('routes/v%d.php must end with the "};" of the function it returns.', $version);
-
-        return str_ends_with($code, "\n};") ? rtrim(substr($code, 0, -3)) : throw new RuntimeException($message);
-    }
-
-    /**
-     * Adds a `use` line to the block of imports, kept in alphabetical order.
-     */
-    private static function addUse(string $code, string $use): string
-    {
-        preg_match('/^(?:use [^;]+;\n)+/m', $code, $block, PREG_OFFSET_CAPTURE);
-        $lines = [...explode("\n", trim($block[0][0] ?? '')), $use];
-        sort($lines);
-        $lines = array_filter($lines, static fn(string $line): bool => $line !== '');
-        $imports = implode("\n", array_unique($lines)) . "\n";
-
-        return isset($block[0]) ? substr_replace($code, $imports, $block[0][1], strlen($block[0][0])) : $code;
+        return $result['next'] === null ? [] : [$result['next']];
     }
 }

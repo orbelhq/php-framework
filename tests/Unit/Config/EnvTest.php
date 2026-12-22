@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Config;
 
 use InvalidArgumentException;
 use Orbel\Config\Env;
+use Orbel\Tests\Fixtures\EnvFile;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +21,7 @@ final class EnvTest extends TestCase
 
     public function testTheProcessEnvironmentWinsOverTheFile(): void
     {
-        $file = self::file("ORBEL_ENV_TEST=from-file\nORBEL_ENV_ONLY_FILE=kept\n");
+        $file = EnvFile::write("ORBEL_ENV_TEST=from-file\nORBEL_ENV_ONLY_FILE=kept\n");
         putenv('ORBEL_ENV_TEST=from-process');
 
         try {
@@ -34,23 +35,114 @@ final class EnvTest extends TestCase
         self::assertSame('kept', $env->get('ORBEL_ENV_ONLY_FILE'));
     }
 
-    public function testBooleansIgnoreLetterCaseAndAreFalseWhenMissing(): void
+    #[TestWith(['production # live', 'production'])]
+    #[TestWith([' # nothing', ''])]
+    #[TestWith(["a \t# b # c", 'a'])]
+    #[TestWith(['a#b', 'a#b'])]
+    #[TestWith(['#fff', '#fff'])]
+    #[TestWith(['"a # b"', 'a # b'])]
+    #[TestWith(["'a # b' # c", 'a # b'])]
+    #[TestWith(['"a" # say "b"', 'a'])]
+    #[TestWith(['"it\'s"', "it's"])]
+    #[TestWith(['"a" b', '"a" b'])]
+    #[TestWith(['"a" "b"', '"a" "b"'])]
+    #[TestWith(['"a # b" c', '"a'])]
+    #[TestWith(['"', '"'])]
+    public function testACommentIsNotPartOfAValue(string $text, string $value): void
     {
-        $env = new Env(['A' => 'TRUE', 'B' => 'Yes', 'C' => 'off']);
-
-        self::assertTrue($env->bool('A'));
-        self::assertTrue($env->bool('B'));
-        self::assertFalse($env->bool('C'));
-        self::assertFalse($env->bool('MISSING'));
+        self::assertSame(['NAME' => $value], Env::parse("NAME={$text}\n"));
     }
 
-    public function testIntegersFallBackToTheirDefaultWhenMissingOrNotANumber(): void
+    public function testABooleanIsReadInAnyCase(): void
     {
-        $env = new Env(['PORT' => '8080', 'WORD' => 'many']);
+        foreach (['1', 'TRUE', 'Yes', 'on'] as $value) {
+            self::assertTrue(new Env(['A' => $value])->bool('A'), $value);
+        }
 
-        self::assertSame(8080, $env->int('PORT'));
-        self::assertSame(0, $env->int('MISSING'));
-        self::assertSame(5, $env->int('WORD', 5));
+        foreach (['0', 'FALSE', 'No', 'off'] as $value) {
+            self::assertFalse(new Env(['A' => $value])->bool('A', default: true), $value);
+        }
+    }
+
+    public function testAMissingOrEmptyVariableHasItsDefault(): void
+    {
+        $env = new Env(['EMPTY' => '']);
+
+        self::assertSame([false, true], [$env->bool('MISSING'), $env->bool('EMPTY', default: true)]);
+        self::assertSame([0, 5], [$env->int('MISSING'), $env->int('EMPTY', 5)]);
+    }
+
+    public function testABooleanOfAnotherValueIsRefused(): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException('APP_DEBUG must be true or false, not "ture".'));
+        new Env(['APP_DEBUG' => 'ture'])->bool('APP_DEBUG');
+    }
+
+    public function testAnIntegerIsRead(): void
+    {
+        self::assertSame([8080, -1], [new Env(['A' => '8080'])->int('A'), new Env(['A' => '-1'])->int('A')]);
+    }
+
+    #[TestWith(['many'])]
+    #[TestWith(['1.5'])]
+    #[TestWith(['60 s'])]
+    #[TestWith(['007'])]
+    public function testAnotherValueThanAnIntegerIsRefused(string $value): void
+    {
+        $this->expectExceptionObject(
+            new InvalidArgumentException(sprintf('THROTTLE must be an integer, not "%s".', $value)),
+        );
+        new Env(['THROTTLE' => $value])->int('THROTTLE', 5);
+    }
+
+    public function testARelativePathOfALoadedFileStartsAtItsFolder(): void
+    {
+        $env = EnvFile::load("STORAGE_PATH=storage\nEMPTY=\n");
+        $folder = EnvFile::folder();
+
+        self::assertSame($folder . '/storage', $env->path('STORAGE_PATH'));
+        self::assertSame($folder . '/cache', $env->path('EMPTY', 'cache'));
+        self::assertSame('/srv/cache', $env->path('MISSING', '/srv/cache'));
+        self::assertSame('', $env->path('MISSING'));
+        self::assertSame('storage', new Env(['STORAGE_PATH' => 'storage'])->path('STORAGE_PATH'));
+    }
+
+    public function testTheStorageFolderIsAFolderOfTheProject(): void
+    {
+        self::assertSame(EnvFile::folder() . '/storage', EnvFile::load('')->storage());
+        self::assertSame('/srv/api', EnvFile::load("STORAGE_PATH=/srv/api\n")->storage());
+        self::assertSame('storage', new Env([])->storage());
+    }
+
+    public function testAProjectNamedFromTheWorkingFolderHasAbsolutePaths(): void
+    {
+        $name = 'orbel-env-' . bin2hex(random_bytes(4));
+        mkdir(EnvFile::folder() . '/' . $name);
+
+        try {
+            $env = self::loadFromTheTemporaryFolder($name . '/.env');
+        } finally {
+            rmdir(EnvFile::folder() . '/' . $name);
+        }
+
+        $logs = EnvFile::folder() . "/{$name}/storage/logs";
+        self::assertSame($logs, $env->path('LOG_PATH', $env->storage() . '/logs'));
+    }
+
+    public function testAProjectAtTheRootHasItsStorageAtTheRoot(): void
+    {
+        self::assertSame('/storage', Env::load('/.env')->storage());
+    }
+
+    public function testAPathFromARootIsKeptInALoadedFile(): void
+    {
+        $env = EnvFile::load("ROOTED=/srv/api\nDRIVE=C:\\data\nSLASH=c:/data\nBACKSLASH=\\data\nON_DRIVE=C:data\n");
+
+        self::assertSame('/srv/api', $env->path('ROOTED'));
+        self::assertSame('C:\\data', $env->path('DRIVE'));
+        self::assertSame('c:/data', $env->path('SLASH'));
+        self::assertSame('\\data', $env->path('BACKSLASH'));
+        self::assertSame('C:data', $env->path('ON_DRIVE'));
     }
 
     public function testAPathOfThisMachineIsRead(): void
@@ -104,12 +196,37 @@ final class EnvTest extends TestCase
         new Env(['DB_HOST' => $host])->host('DB_HOST');
     }
 
-    private static function file(string $contents): string
+    public function testAListOfHostsIsRead(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'orbel-env-');
-        self::assertIsString($file);
-        file_put_contents($file, $contents);
+        $env = new Env(['APP_HOSTS' => 'api.example.com, 192.0.2.1,,2001:db8::1 ']);
 
-        return $file;
+        self::assertSame(['api.example.com', '192.0.2.1', '2001:db8::1'], $env->hosts('APP_HOSTS'));
+        self::assertSame([], $env->hosts('OTHER_HOSTS'));
+    }
+
+    #[TestWith(['https://api.example.com'])]
+    #[TestWith(['api.example.com:8000'])]
+    #[TestWith(['*.example.com'])]
+    public function testAnEntryThatIsNoHostIsRefused(string $entry): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            sprintf('APP_HOSTS must be a host name or an IP address, not "%s".', $entry),
+        ));
+        new Env(['APP_HOSTS' => 'localhost,' . $entry])->hosts('APP_HOSTS');
+    }
+
+    /**
+     * The `.env` of this relative path, loaded with the temporary folder as the working folder.
+     */
+    private static function loadFromTheTemporaryFolder(string $file): Env
+    {
+        $folder = (string) getcwd();
+        chdir(EnvFile::folder());
+
+        try {
+            return Env::load($file);
+        } finally {
+            chdir($folder);
+        }
     }
 }

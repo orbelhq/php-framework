@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\TestCase;
 
 final class MakeApiOutputTest extends TestCase
 {
+    private const string PING_ROUTES = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Routing\\Router;\n\n"
+        . "return static function (Router \$router): void {\n"
+        . "    \$router->get('/ping', static fn(): array => []);\n};\n";
+
     private string $project;
 
     #[Override]
@@ -36,35 +39,167 @@ final class MakeApiOutputTest extends TestCase
         $this->writeTwoVersions();
 
         self::assertSame(
-            [0, "Created: Product, OrderItem (already there: User)\n"],
+            [0, "Created: Product, OrderLine (already there: User)\n"
+                . "Not written: \"POST /v1/users\", \"GET /v2/ping\", \"POST /health\"\n"
+                . 'make:api writes GET and POST of /v{n}/{plural} and GET, PATCH and DELETE of /v{n}/{plural}/{id}, '
+                . "where the POST takes a JSON object with properties.\n"
+                . MakeApiCommandTest::NEXT . "\n"],
             $this->make(['api.json']),
-        );
-        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
-        self::assertFileExists($this->project . '/src/OrderItems/Interface/OrderItemController.php');
-        self::assertStringStartsWith(
-            "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use App\\OrderItems\\Interface\\OrderItemController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "return static function (Router \$router): void {\n    \$router->get(",
-            (string) file_get_contents($this->project . '/routes/v2.php'),
         );
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
 
-    public function testTheRoutesKeepThePathOfTheDocument(): void
+    public function testEachDomainIsListedInItsVersionAndTheFileOfTheVersionStaysAsItIs(): void
+    {
+        $this->writeTwoVersions();
+        $this->make(['api.json']);
+        $routes = $this->project . '/routes/';
+
+        self::assertStringEqualsFile($routes . 'v1.php', self::PING_ROUTES);
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'api.php');
+        self::assertFileExists($this->project . '/src/OrderLines/Interface/OrderLineController.php');
+        self::assertFileDoesNotExist($routes . 'v2.php');
+    }
+
+    public function testAPathWhoseNameIsVagueIsRefusedBeforeAnyFile(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
             '/v1/order_items' => self::post(['qty' => ['type' => 'integer']]),
         ]]));
 
+        try {
+            $this->make([]);
+            self::fail('A vague name should be refused.');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(
+                'The name OrderItem is vague (item): name what it holds or does: '
+                . 'rename /v1/order_items in the document',
+                $error->getMessage(),
+            );
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src/OrderItems');
+    }
+
+    public function testAVagueFieldIsRefusedBeforeAnyFile(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/products' => self::post(['name' => ['type' => 'string']]),
+            '/v1/orders' => self::post(['item_count' => ['type' => 'integer']]),
+        ]]));
+
+        try {
+            $this->make([]);
+            self::fail('A vague field should be refused.');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(
+                'The field "item_count" of POST /v1/orders is vague (item): name what it holds: nothing was written.',
+                $error->getMessage(),
+            );
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
+    }
+
+    public function testADomainHasOnlyTheOperationsOfTheDocument(): void
+    {
+        $body = self::post(['title' => ['type' => 'string', 'maxLength' => 80]], ['title']);
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/books' => ['get' => [], ...$body],
+            '/v1/books/{bookId}' => ['get' => []],
+        ]]));
+
         $this->make([]);
-        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+
+        $snapshots = __DIR__ . '/../../Fixtures/MakeApi/';
+        $domain = $this->project . '/src/Books/';
+        self::assertFileEquals($snapshots . 'routes.snap', $domain . 'Interface/BookRoutes.php');
+        self::assertFileEquals($snapshots . 'BookController.php.snap', $domain . 'Interface/BookController.php');
+        self::assertFileEquals($snapshots . 'BookService.php.snap', $domain . 'Application/BookService.php');
+    }
+
+    public function testTheTestOfADomainCallsItsListAndItsCreation(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/books' => ['get' => [], ...self::post(['title' => ['type' => 'string']], ['title'])],
+            '/v1/tags' => self::post(['name' => ['type' => 'string']]),
+        ]]));
+
+        $this->make([]);
+
+        $tests = $this->project . '/tests/Feature/';
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/MakeApi/BooksTest.php.snap', $tests . 'BooksTest.php');
+        self::assertStringContainsString(
+            "testAnEmptyTagIsCreated(): void\n    {\n        \$this->post('/v1/tags', [])\n"
+                . '            ->assertCreated();',
+            (string) file_get_contents($tests . 'TagsTest.php'),
+        );
+    }
+
+    public function testAnOperationOfADomainAlreadyThereIsListed(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/books' => ['get' => [], ...self::post(['title' => ['type' => 'string']])],
+            '/v2/books' => self::post(['title' => ['type' => 'string']]),
+            '/v2/books/{id}' => ['delete' => []],
+            "/v1/ping\u{9b}31m\u{202e}\x7f" => ['get' => []],
+        ]]));
+
+        [, $text] = $this->make([]);
+
+        self::assertStringStartsWith('Created: Book (already there: Book)', $text);
+        self::assertStringContainsString(
+            'Not written: "POST /v2/books", "DELETE /v2/books/{id}", "GET /v1/ping\\u009b31m\\u202e\\u007f"',
+            $text,
+        );
+    }
+
+    public function testTheJsonOfTheCommandEscapesTheControlCharactersOfTheDocument(): void
+    {
+        $path = "/v1/ping\u{9b}31m\u{202e}\x7f";
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [$path => ['get' => []]]]));
+
+        [, $json] = $this->make(['--json']);
+
+        self::assertSame(['GET ' . $path], Json::decode($json)['ignored'] ?? null);
+        self::assertSame(1, preg_match('/^[\x20-\x7e\n]+$/D', $json));
+    }
+
+    public function testAPathInKebabCaseGivesItsDomainRouteAndTable(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/loan-requests' => self::post(['amount' => ['type' => 'integer']]),
+        ]]));
+
+        $this->make([]);
+
+        $routes = (string) file_get_contents($this->project . '/src/LoanRequests/Interface/LoanRequestRoutes.php');
+        self::assertStringContainsString("        \$path = '/loan-requests';\n", $routes);
+        self::assertStringContainsString(
+            'Stores the table loan_requests:',
+            (string) file_get_contents($this->project . '/src/LoanRequests/Infrastructure/LoanRequestRepository.php'),
+        );
+    }
+
+    public function testTheRoutesKeepThePathOfTheDocument(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/order_lines' => ['get' => [], ...self::post(['qty' => ['type' => 'integer']])],
+            '/v1/order_lines/{orderLineId}' => ['get' => []],
+        ]]));
+
+        $this->make([]);
+        $routes = (string) file_get_contents($this->project . '/src/OrderLines/Interface/OrderLineRoutes.php');
 
         self::assertStringContainsString(
-            "    \$router->get('/order_items/{id}', [OrderItemController::class, 'show'])\n"
-            . "        ->summary('Show an order item');",
+            "        \$path = '/order_lines';\n"
+            . "        \$router->get(\$path, [\$controller, 'index'])\n"
+            . "            ->summary('List the order lines')\n"
+            . "            ->rules(OrderLineController::INDEX);\n\n"
+            . "        \$router->get(\$path . '/{id}', [\$controller, 'show'])\n"
+            . "            ->summary('Show an order line');",
             $routes,
         );
-        self::assertStringContainsString("->summary('List the order items')", $routes);
     }
 
     public function testAPluralInIesNamesItsModelInY(): void
@@ -77,8 +212,8 @@ final class MakeApiOutputTest extends TestCase
 
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
-            "\$router->get('/categories/{id}', [CategoryController::class, 'show'])",
-            (string) file_get_contents($this->project . '/routes/v1.php'),
+            "\$path = '/categories';",
+            (string) file_get_contents($this->project . '/src/Categories/Interface/CategoryRoutes.php'),
         );
     }
 
@@ -103,36 +238,30 @@ final class MakeApiOutputTest extends TestCase
         $this->make([]);
     }
 
-    public function testTheErrorWritesTheFieldAsItIs(): void
+    public function testTheErrorQuotesTheFieldWithItsSlashesAndEscapesWhatIsNotAscii(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
-            '/v1/notes' => self::post(['é/x' => ['type' => 'string']]),
+            '/v1/notes' => self::post(["é/x\u{9b}" => ['type' => 'string']]),
         ]]));
 
-        $this->expectExceptionMessage('The field "é/x" of POST /v1/notes is not a valid field name');
+        $this->expectExceptionMessage('The field "\\u00e9/x\\u009b" of POST /v1/notes is not a valid field name');
 
         $this->make([]);
     }
 
     /**
-     * Users, which the project has, and products in version 1; order items in version 2; a path that is no resource.
+     * Users, which the project has, and products in version 1; order lines in version 2; a path that is no resource.
      */
     private function writeTwoVersions(): void
     {
         file_put_contents($this->project . '/api.json', Json::encode(['paths' => [
             '/v1/users' => self::post(['name' => ['type' => 'string']]),
             '/v1/products' => self::post(['name' => ['type' => 'string']], ['name']),
-            '/v2/order_items' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
+            '/v2/order_lines' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
             '/v2/ping' => ['get' => []],
             '/health' => self::post(['ok' => ['type' => 'boolean']]),
         ]]));
-        file_put_contents(
-            $this->project . '/routes/v1.php',
-            "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use App\\Products\\Interface\\ProductController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "return static function (Router \$router): void {\n"
-            . "    \$router->get('/ping', static fn(): array => []);\n\n\n};\n",
-        );
+        file_put_contents($this->project . '/routes/v1.php', self::PING_ROUTES);
     }
 
     /**
@@ -156,10 +285,6 @@ final class MakeApiOutputTest extends TestCase
      */
     private function make(array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new MakeApiCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-
-        return [$exitCode, (string) stream_get_contents($stream, offset: 0)];
+        return CommandRun::of(new MakeApiCommand($this->project), $argv);
     }
 }

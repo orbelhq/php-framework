@@ -19,9 +19,33 @@ final readonly class PhpSapi implements Sapi
         header_remove($name);
     }
 
+    /**
+     * Headers have left, or a body waits in an output buffer, which PHP sends with the headers of its response.
+     */
     #[Override]
-    public function header(string $line, bool $replace = true, int $status = 0): void
+    public function started(): bool
     {
-        header($line, $replace, $status);
+        return headers_sent() || (int) ob_get_length() > 0;
+    }
+
+    /**
+     * Its result is not read: a value that the server locked, with `php_admin_value`, stays, and PHP adds it as before.
+     */
+    #[Override]
+    public function noDefaultType(): void
+    {
+        ini_set('default_mimetype', '');
+    }
+
+    #[Override]
+    public function status(string $line, int $code): void
+    {
+        header($line, true, $code);
+    }
+
+    #[Override]
+    public function header(string $line): void
+    {
+        header($line, false);
     }
 }

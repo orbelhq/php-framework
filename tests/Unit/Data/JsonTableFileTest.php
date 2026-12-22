@@ -44,17 +44,22 @@ final class JsonTableFileTest extends TestCase
         self::assertSame(3, $page->pages->total);
     }
 
-    public function testTheFileIsReadableJsonWithATombstoneForADeletedRow(): void
+    public function testTheFileKeepsTheLastDeletedIdOnlyInReadableJson(): void
     {
         $table = new JsonTable($this->file);
-        $table->insert(['name' => 'Ada']);
-        $table->insert(['name' => 'Linus']);
+
+        foreach (['Mei', 'Ada', 'Grace'] as $name) {
+            $table->insert(['name' => $name]);
+        }
+
         $table->delete(1);
+        $table->delete(3);
 
         self::assertSame(
-            "{\n    \"1\": null,\n    \"2\": {\n        \"name\": \"Linus\"\n    }\n}",
+            "{\n    \"2\": {\n        \"name\": \"Ada\"\n    },\n    \"3\": null\n}",
             file_get_contents($this->file),
         );
+        self::assertSame(['id' => 4, 'name' => 'Linus'], $table->insert(['name' => 'Linus']));
     }
 
     public function testARowThatIsNotAnObjectIsIgnored(): void

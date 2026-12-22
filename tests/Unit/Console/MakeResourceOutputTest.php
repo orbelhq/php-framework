@@ -5,28 +5,34 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
+use Orbel\Console\ActionStubs;
+use Orbel\Console\ApiRoutes;
 use Orbel\Console\Commands\MakeResourceCommand;
-use Orbel\Console\Output;
+use Orbel\Console\DomainFiles;
 use Orbel\Console\ResourceRoutes;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class MakeResourceOutputTest extends TestCase
 {
+    public const string FIELD_REFUSAL = '"%s" cannot be a field of a model: '
+        . 'it is not a valid field name ([a-z_][a-z0-9_]*, not id).';
+
     /** The files of the SolarPanels domain, after `src/SolarPanels/`. */
     private const array FILES = [
-        'SolarPanel',
         'SolarPanels',
-        'Application/SolarPanelRepository',
-        'Interface/SolarPanelResource',
         'Interface/SolarPanelController',
+        'Interface/SolarPanelRoutes',
+        'Interface/SolarPanelResource',
+        'Application/SolarPanelService',
+        'Domain/SolarPanel',
+        'Infrastructure/SolarPanelRepository',
     ];
 
     private const string SNAPSHOTS = __DIR__ . '/../../Fixtures/MakeResource/';
@@ -59,7 +65,10 @@ final class MakeResourceOutputTest extends TestCase
         [$exitCode, $printed] = $this->make(['SolarPanel', 'title:string', 'watts:int', 'ready:bool', '--json']);
 
         self::assertSame(0, $exitCode);
-        self::assertSame(self::snapshot('routes.snap'), $printed['routes'] ?? null);
+        $test = 'tests/Feature/SolarPanelsTest.php';
+        self::assertSame([...self::paths(), $test, 'routes/api.php'], $printed['files'] ?? null);
+        self::assertSame(self::snapshot('routes.snap'), $this->read('routes/api.php'));
+        self::assertSame(self::snapshot('SolarPanelsTest.php.snap'), $this->read($test));
 
         foreach (self::FILES as $file) {
             self::assertSame(
@@ -71,21 +80,12 @@ final class MakeResourceOutputTest extends TestCase
 
     public function testAFieldWithoutTypeIsAString(): void
     {
-        [, $printed] = $this->make(['Note', 'title', '--json']);
+        $this->make(['Note', 'title', '--json']);
 
-        self::assertIsString($printed['routes'] ?? null);
-        self::assertStringContainsString("->rules(['title' => 'required|string']);", $printed['routes']);
-    }
-
-    #[TestWith(['solarPanel'])]
-    #[TestWith(['Solar-panel'])]
-    public function testANameMustBeInPascalCase(string $name): void
-    {
-        $this->expectExceptionObject(
-            new InvalidArgumentException('Give a model name in PascalCase: orbel make:resource Product name:string'),
+        self::assertStringContainsString(
+            "public const array STORE = ['title' => 'required|string'];",
+            (string) file_get_contents($this->project . '/src/Notes/Interface/NoteController.php'),
         );
-
-        $this->make([$name]);
     }
 
     #[DataProvider('invalidFields')]
@@ -114,19 +114,19 @@ final class MakeResourceOutputTest extends TestCase
         mkdir($this->project . '/src/Notes', 0o777, true);
 
         $rules = ['note' => 'string', 'releasedAt' => 'required|string'];
-        new MakeResourceCommand($this->project)->write('Note', $rules);
+        new DomainFiles($this->project, ActionStubs::ALL)->write('Note', $rules, '/notes', 1);
 
         self::assertStringContainsString(
             "    public int \$id;\n\n    public string \$releasedAt;\n\n    public ?string \$note;\n",
-            (string) file_get_contents($this->project . '/src/Notes/Note.php'),
+            (string) file_get_contents($this->project . '/src/Notes/Domain/Note.php'),
         );
     }
 
     public function testNoCaseOfIdCanBeAField(): void
     {
-        $this->expectExceptionObject(new InvalidArgumentException('"ID" cannot be a field of a model.'));
+        $this->expectExceptionObject(new InvalidArgumentException(sprintf(self::FIELD_REFUSAL, 'ID')));
 
-        new MakeResourceCommand($this->project)->write('Note', ['ID' => 'string']);
+        new DomainFiles($this->project, ActionStubs::ALL)->write('Note', ['ID' => 'string'], '/notes', 1);
     }
 
     public function testEjectNeedsTheResourceOfThatExactPath(): void
@@ -144,25 +144,115 @@ final class MakeResourceOutputTest extends TestCase
         $this->make(['Lamp', '--eject']);
     }
 
-    public function testTheSummariesNameAnAcronymAsOneWord(): void
+    public function testANewDomainJoinsTheLastVersion(): void
     {
-        [, $routes] = ResourceRoutes::of('APIKey', []);
+        mkdir($this->project . '/routes/v2', recursive: true);
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes());
+        file_put_contents($this->project . '/routes/v2/users.php', ProjectFile::routes());
 
-        self::assertStringContainsString("\$router->get('/api-keys', [APIKeyController::class, 'index'])", $routes);
-        self::assertStringContainsString("->summary('List the api keys')", $routes);
-        self::assertStringContainsString("->summary('Show an api key')", $routes);
+        $this->make(['Note']);
+
+        self::assertSame([2], new ApiRoutes($this->project)->versions());
+        self::assertStringEqualsFile($this->project . '/routes/v1.php', ProjectFile::routes());
     }
 
-    public function testRulesUpTo120CharactersStayOnOneLine(): void
+    public function testAnEjectedResourceKeepsItsVersion(): void
     {
-        [, $short] = ResourceRoutes::of('Note', ['f' => str_repeat('x', 91)]);
-        [, $long] = ResourceRoutes::of('Note', ['f' => str_repeat('x', 92)]);
+        mkdir($this->project . '/routes');
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes("\$router->resource('notes', []);"));
+        file_put_contents($this->project . '/routes/v2.php', ProjectFile::routes());
 
-        self::assertStringContainsString("\n        ->rules(['f' => '" . str_repeat('x', 91) . "']);\n", $short . "\n");
-        self::assertStringContainsString(
-            "\n        ->rules([\n            'f' => '" . str_repeat('x', 92) . "',\n        ]);",
-            $long,
-        );
+        $this->make(['Note', '--eject']);
+
+        self::assertSame([1], new ApiRoutes($this->project)->versions());
+        self::assertStringEqualsFile($this->project . '/routes/v2.php', ProjectFile::routes());
+    }
+
+    public function testATestOfTheDomainAlreadyThereIsRefusedBeforeAnyFile(): void
+    {
+        $file = 'tests/Feature/NotesTest.php';
+        mkdir(dirname($this->project . '/' . $file), recursive: true);
+        file_put_contents($this->project . '/' . $file, '<?php');
+        $this->expectExceptionObject(new RuntimeException($file . ' already exists.'));
+
+        try {
+            $this->make(['Note']);
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertFileDoesNotExist($this->project . '/routes/api.php');
+        }
+    }
+
+    public function testTheSummariesNameAnAcronymAsOneWord(): void
+    {
+        $values = ResourceRoutes::values('APIKey', [], '/api-keys');
+
+        self::assertSame(['an api key', 'api keys'], [$values['{{one}}'], $values['{{many}}']]);
+    }
+
+    public function testRulesThatFitIn120CharactersStayOnTheLineOfTheirConstant(): void
+    {
+        $short = ResourceRoutes::values('Note', ['f' => str_repeat('x', 77)], '/notes')['{{store}}'];
+        $long = ResourceRoutes::values('Note', ['f' => str_repeat('x', 78)], '/notes')['{{store}}'];
+
+        self::assertSame("['f' => '" . str_repeat('x', 77) . "']", $short);
+        self::assertSame("[\n        'f' => '" . str_repeat('x', 78) . "',\n    ]", $long);
+    }
+
+    public function testARuleWhoseLineHas120CharactersStaysWhole(): void
+    {
+        $whole = ResourceRoutes::values('Note', ['f' => str_repeat('x', 100) . ',y'], '/notes')['{{store}}'];
+        $cut = ResourceRoutes::values('Note', ['f' => str_repeat('x', 101) . ',y'], '/notes')['{{store}}'];
+
+        self::assertSame("[\n        'f' => '" . str_repeat('x', 100) . ",y',\n    ]", $whole);
+        self::assertStringContainsString("'f' => '" . str_repeat('x', 101) . ",'\n            . 'y',", $cut);
+    }
+
+    public function testARuleWithoutACommaStaysWholeHoweverLong(): void
+    {
+        $rule = 'required|string|regex:/^' . str_repeat('a', 130) . '$/';
+        $store = ResourceRoutes::values('Note', ['code' => $rule], '/notes')['{{store}}'];
+
+        self::assertSame("[\n        'code' => '" . $rule . "',\n    ]", $store);
+    }
+
+    public function testTheCodeOfALongModelNameKeepsWithin120Characters(): void
+    {
+        $files = $this->make(['InternationalShippingContainerLabel', 'title:string', '--json'])[1]['files'] ?? null;
+
+        self::assertIsArray($files);
+
+        foreach ($files as $file) {
+            self::assertIsString($file);
+            self::assertDoesNotMatchRegularExpression(
+                '/^.{121,}$/m',
+                (string) file_get_contents($this->project . '/' . $file),
+            );
+        }
+    }
+
+    public function testALongRuleIsCutAfterACommaIntoLinesOf120CharactersAtMost(): void
+    {
+        $rule = 'in:' . implode(',', range(1000, 1040));
+        $store = ResourceRoutes::values('Note', ['size' => $rule], '/notes')['{{store}}'];
+        $lines = explode("\n", $store);
+
+        self::assertSame([], array_filter($lines, static fn(string $line): bool => strlen($line) > 120));
+        self::assertGreaterThan(3, count($lines));
+        self::assertStringContainsString($rule, str_replace("'\n            . '", '', $store));
+    }
+
+    /**
+     * @return list<string> the files of the SolarPanels domain, from the project
+     */
+    private static function paths(): array
+    {
+        return array_map(static fn(string $file): string => sprintf('src/SolarPanels/%s.php', $file), self::FILES);
+    }
+
+    private function read(string $file): string
+    {
+        return (string) file_get_contents($this->project . '/' . $file);
     }
 
     private static function snapshot(string $name): string
@@ -177,11 +267,7 @@ final class MakeResourceOutputTest extends TestCase
      */
     private function make(array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-        rewind($stream);
-        $text = (string) stream_get_contents($stream);
+        [$exitCode, $text] = CommandRun::of(new MakeResourceCommand($this->project), $argv);
 
         return [$exitCode, str_starts_with($text, '{') ? Json::decode($text) : []];
     }

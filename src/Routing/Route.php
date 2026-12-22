@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
+use InvalidArgumentException;
+use Orbel\Http\Json;
+use Orbel\Validation\DeclaredRules;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**
@@ -19,6 +22,9 @@ final class Route
 
     /** @var array<string, string> field => "required|string|max:80" */
     public private(set) array $rules = [];
+
+    /** The largest JSON body of the route, in bytes. */
+    public private(set) int $maxBody = Json::MAX_BODY;
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
     public private(set) array $middleware = [];
@@ -41,7 +47,7 @@ final class Route
         get => $this->endpoint->pattern->path;
     }
 
-    /** The API version of the route, such as `1` for the routes of `routes/v1.php`; null for none. */
+    /** The API version of the route, such as `1` for the routes of `$router->version(1, ...)`; null for none. */
     public ?int $version {
         get => $this->endpoint->pattern->version;
     }
@@ -82,10 +88,23 @@ final class Route
 
     /**
      * @param array<string, string> $rules field => "required|string|max:80"
+     *
+     * @throws InvalidArgumentException when a rule is unknown, or its arguments are not those it takes
      */
     public function rules(array $rules): self
     {
-        $this->rules = $rules;
+        $this->rules = DeclaredRules::of($rules);
+
+        return $this;
+    }
+
+    /**
+     * Takes a JSON body of up to this number of bytes, 128 KiB by default: `->maxBody(1_048_576)` for 1 MiB. The
+     * files of a form have the limits of PHP, `upload_max_filesize` and `post_max_size`.
+     */
+    public function maxBody(int $bytes): self
+    {
+        $this->maxBody = $bytes;
 
         return $this;
     }

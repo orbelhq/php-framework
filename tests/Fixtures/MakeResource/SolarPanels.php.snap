@@ -4,44 +4,32 @@ declare(strict_types=1);
 
 namespace App\SolarPanels;
 
-use App\SolarPanels\Application\SolarPanelRepository;
-use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
+use App\SolarPanels\Application\SolarPanelService;
+use App\SolarPanels\Domain\SolarPanel;
+use App\SolarPanels\Interface\SolarPanelRoutes;
+use Orbel\Routing\Router;
 
 /**
- * The façade of the SolarPanels module: its controller, and any other module, go through it, never through
- * Application/. Each method is one use case; an unknown id answers 404 by itself.
+ * The façade of the SolarPanels module.
+ * It is the only class that another module calls, and offers what the others need, no more.
  */
 final readonly class SolarPanels
 {
-    public function __construct(private SolarPanelRepository $repository) {}
+    public function __construct(private SolarPanelService $service) {}
 
     /**
-     * @return Paginated<SolarPanel>
+     * The routes of the module: `routes/api.php` lists them in a version.
      */
-    public function list(Page $page, Input $query): Paginated
+    public static function routes(Router $router): void
     {
-        return $this->repository->paginate($page, $query);
+        SolarPanelRoutes::register($router);
     }
 
+    /**
+     * An unknown id answers 404 by itself.
+     */
     public function find(int $id): SolarPanel
     {
-        return $this->repository->get($id);
-    }
-
-    public function create(Input $input): SolarPanel
-    {
-        return $this->repository->create($input);
-    }
-
-    public function change(int $id, Input $input): SolarPanel
-    {
-        return $this->repository->update($id, $input);
-    }
-
-    public function delete(int $id): void
-    {
-        $this->repository->delete($id);
+        return $this->service->find($id);
     }
 }

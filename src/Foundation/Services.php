@@ -7,30 +7,35 @@ namespace Orbel\Foundation;
 use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
+use Orbel\Cache\Lock;
+use Orbel\Cache\Locks;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
+use Orbel\Routing\Router;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * Registers the services read from `.env`: storage, cache, sessions, database, logger and trusted proxies.
+ * Registers the services read from `.env`: storage, cache, sessions, database, logger, hosts and trusted
+ * proxies.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class Services
 {
-    public static function register(Container $container, Env $env, string $basePath): void
+    public static function register(Container $container, Env $env): void
     {
-        self::storage($container, $env, $env->path('STORAGE_PATH', $basePath . '/storage'));
+        self::storage($container, $env, $env->storage());
         self::sessions($container, $env);
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
         self::logger($container, new Logger($env->get('LOG_LEVEL', 'debug')));
+        $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
     }
 
@@ -41,8 +46,11 @@ final class Services
     {
         $database = static fn(): Database => $container->make(Database::class);
         $sql = $env->get('STORAGE_DRIVER', 'json') === 'database';
-        $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
+        $unique = static fn(string $table): array => $container->make(Router::class)->unique($table);
+        $rows = new Storage($storage, $sql ? $database : null)->unique($unique);
+        $container->instance(Storage::class, $rows);
         self::cache($container, new Cache($storage . '/cache'));
+        $container->instance(Lock::class, new Locks($storage . '/cache/locks'));
     }
 
     private static function cache(Container $container, Cache $cache): void
@@ -59,7 +67,7 @@ final class Services
         $container->set(Sessions::class, static fn(): Sessions => new Sessions(
             $container->make(CacheInterface::class),
             $lifetime,
-        ));
+        )->counting($container->make(Counter::class)));
         $container->set(RequireSession::class, static fn(): RequireSession => new RequireSession(
             $container->make(Sessions::class),
             $cookies,

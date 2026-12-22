@@ -7,11 +7,15 @@ namespace Orbel\Tests\Integration;
 use Closure;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
+use Orbel\Foundation\Hosts;
 use Orbel\Routing\Router;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\ArrayCounter;
+use Orbel\Tests\Fixtures\JsonPath;
 use Orbel\Tests\Fixtures\RecordPaths;
+use Orbel\Throttle\Throttle;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -22,6 +26,13 @@ use PHPUnit\Framework\TestCase;
 final class McpEndpointTest extends TestCase
 {
     private const array PING = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
+
+    private const array CALL_ADMIN = [
+        'jsonrpc' => '2.0',
+        'id' => 1,
+        'method' => 'tools/call',
+        'params' => ['name' => 'get_admin'],
+    ];
 
     private TestClient $client;
 
@@ -64,9 +75,9 @@ final class McpEndpointTest extends TestCase
     }
 
     #[TestWith(['null', 403])]
-    #[TestWith(['http://api.example.com:9000', 403])]
-    #[TestWith(['http://api.example.com', 403])]
-    #[TestWith(['http://API.example.com:8000', 200])]
+    #[TestWith(['http://localhost:9000', 403])]
+    #[TestWith(['http://localhost', 403])]
+    #[TestWith(['http://LOCALHOST:8000', 200])]
     public function testTheEndpointOnlyTakesMessagesFromItsOwnOrigin(string $origin, int $status): void
     {
         self::assertSame($status, $this->fromOrigin($origin)->status());
@@ -78,6 +89,18 @@ final class McpEndpointTest extends TestCase
 
         self::assertSame(403, $foreign->status());
         self::assertSame('MCP messages from another origin are refused.', $foreign->json()['detail'] ?? null);
+    }
+
+    public function testTheOriginIsAHostOfTheApi(): void
+    {
+        $headers = ['Host' => 'api.example.com', 'Origin' => 'https://api.example.com'];
+        $app = self::app(self::ping(...));
+
+        self::assertSame(403, new TestClient($app)->post('/mcp', self::PING, $headers)->status());
+
+        $app->container->instance(Hosts::class, new Hosts(['api.example.com']));
+
+        self::assertSame(200, new TestClient($app)->post('/mcp', self::PING, $headers)->status());
     }
 
     public function testAMessageWithoutOriginIsAccepted(): void
@@ -98,6 +121,28 @@ final class McpEndpointTest extends TestCase
 
         // A middleware that guards a path also guards the tool of the route on that path.
         self::assertSame(['/mcp', '/admin'], $paths->paths);
+    }
+
+    public function testAToolCallCountsOnceInTheThrottle(): void
+    {
+        $app = self::app(self::admin(...));
+        $app->middleware(new Throttle(new ArrayCounter())->allowing(1, 3600));
+        $client = new TestClient($app);
+        $first = $client->post('/mcp', self::CALL_ADMIN);
+
+        self::assertSame('0', $first->header('RateLimit-Remaining'));
+        self::assertFalse(JsonPath::at($first->json(), 'result.isError'));
+        self::assertSame(429, $client->post('/mcp', self::CALL_ADMIN)->status());
+    }
+
+    public function testAToolCallStillCountsInTheThrottleOfItsRoute(): void
+    {
+        $app = self::app(self::limitedAdmin(...));
+        $app->middleware(new Throttle(new ArrayCounter()));
+        $client = new TestClient($app);
+        $client->post('/mcp', self::CALL_ADMIN);
+
+        self::assertTrue(JsonPath::at($client->post('/mcp', self::CALL_ADMIN)->json(), 'result.isError'));
     }
 
     public function testWithoutExposedRoutesThereIsNoEndpoint(): void
@@ -128,8 +173,15 @@ final class McpEndpointTest extends TestCase
         $router->get('/admin', static fn(): array => ['secret' => true])->mcp();
     }
 
+    private static function limitedAdmin(Router $router): void
+    {
+        $router->get('/admin', static fn(): array => ['secret' => true])
+            ->middleware(new Throttle(new ArrayCounter())->allowing(1, 3600))
+            ->mcp();
+    }
+
     private function fromOrigin(string $origin): TestResponse
     {
-        return $this->client->post('/mcp', self::PING, ['Host' => 'api.example.com:8000', 'Origin' => $origin]);
+        return $this->client->post('/mcp', self::PING, ['Host' => 'localhost:8000', 'Origin' => $origin]);
     }
 }

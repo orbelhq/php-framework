@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Nyholm\Psr7\Response;
+use Orbel\Log\ThrowableContext;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
@@ -15,7 +16,10 @@ final class ProblemDetails
 {
     public const string CONTENT_TYPE = 'application/problem+json';
 
-    /** The reason phrases of RFC 9110 §15, and 428, 429, 431 and 511 of RFC 6585. */
+    /**
+     * The reason phrases of RFC 9110 §15; 428, 429, 431 and 511 of RFC 6585; 423, 424 and 507 of RFC 4918; 418 of
+     * RFC 2324; 425 of RFC 8470; 451 of RFC 7725; 506 of RFC 2295; 508 of RFC 5842; and 510 of RFC 2774.
+     */
     private const array TITLES = [
         400 => 'Bad Request',
         401 => 'Unauthorized',
@@ -35,18 +39,27 @@ final class ProblemDetails
         415 => 'Unsupported Media Type',
         416 => 'Range Not Satisfiable',
         417 => 'Expectation Failed',
+        418 => "I'm a teapot",
         421 => 'Misdirected Request',
         422 => 'Unprocessable Content',
+        423 => 'Locked',
+        424 => 'Failed Dependency',
+        425 => 'Too Early',
         426 => 'Upgrade Required',
         428 => 'Precondition Required',
         429 => 'Too Many Requests',
         431 => 'Request Header Fields Too Large',
+        451 => 'Unavailable For Legal Reasons',
         500 => 'Internal Server Error',
         501 => 'Not Implemented',
         502 => 'Bad Gateway',
         503 => 'Service Unavailable',
         504 => 'Gateway Timeout',
         505 => 'HTTP Version Not Supported',
+        506 => 'Variant Also Negotiates',
+        507 => 'Insufficient Storage',
+        508 => 'Loop Detected',
+        510 => 'Not Extended',
         511 => 'Network Authentication Required',
     ];
 
@@ -62,7 +75,7 @@ final class ProblemDetails
      */
     private static function unexpected(Throwable $error, bool $debug): ResponseInterface
     {
-        $trace = explode("\n", $error->getTraceAsString());
+        $trace = ThrowableContext::trace($error);
 
         return $debug
             ? self::response(500, $error->getMessage(), ['exception' => $error::class, 'trace' => $trace])
@@ -85,7 +98,7 @@ final class ProblemDetails
             $problem['detail'] = $detail;
         }
 
-        $body = Json::encode($problem + $extensions);
+        $body = Json::encodeAnyText($problem + $extensions);
         $headers = ['Content-Type' => self::CONTENT_TYPE] + $headers;
 
         return new Response($status, $headers, $body);

@@ -4,43 +4,13 @@ declare(strict_types=1);
 
 namespace App\{{plural}}\Interface;
 
-use App\{{plural}}\{{plural}};
-use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
-
+use App\{{plural}}\Application\{{name}}Service;
+{{httpUses}}
 /**
- * One method per route, each through the {{plural}} façade.
+ * One method per route, each calls one use case of {{name}}Service.
+ * An unknown id answers 404 by itself.
  */
 final readonly class {{name}}Controller
 {
-    public function __construct(private {{plural}} ${{variablePlural}}) {}
-
-    /**
-     * @return Paginated<{{name}}Resource>
-     */
-    public function index(Page $page, Input $input): Paginated
-    {
-        return {{name}}Resource::collection($this->{{variablePlural}}->list($page, $input));
-    }
-
-    public function show(int $id): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->{{variablePlural}}->find($id));
-    }
-
-    public function store(Input $input): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->{{variablePlural}}->create($input));
-    }
-
-    public function update(int $id, Input $input): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->{{variablePlural}}->change($id, $input));
-    }
-
-    public function destroy(int $id): void
-    {
-        $this->{{variablePlural}}->delete($id);
-    }
-}
+{{rules}}    public function __construct(private {{name}}Service $service) {}
+{{methods}}}

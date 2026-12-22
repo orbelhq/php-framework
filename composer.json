@@ -1,6 +1,6 @@
 {
     "name": "orbel/framework",
-    "description": "Orbel core: a lightweight, AI-friendly, API-first PHP framework.",
+    "description": "Orbel core: an API-first PHP framework for JSON APIs in production, organised by business domain.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -20,6 +20,8 @@
     },
     "require": {
         "php": ">=8.4",
+        "php-64bit": "*",
+        "ext-mbstring": "*",
         "ext-zlib": "*",
         "nyholm/psr7": "^1.8.2",
         "nyholm/psr7-server": "^1.1",
@@ -33,14 +35,14 @@
     },
     "suggest": {
         "phpstan/phpstan": "To hold a project to the Orbel limits with extension.neon (^2.0)",
-        "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.4)"
+        "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.5.19)"
     },
     "require-dev": {
         "ext-pdo_mysql": "*",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "phpunit/phpunit": "^11.4"
+        "phpunit/phpunit": "^11.5.19"
     },
     "autoload": {
         "psr-4": {
@@ -50,6 +52,7 @@
     "autoload-dev": {
         "psr-4": {
             "Orbel\\Fixtures\\": "fixtures/",
+            "Orbel\\ServerTests\\": "server-tests/",
             "Orbel\\Tests\\": "tests/"
         }
     },
@@ -57,7 +60,11 @@
         "bin/orbel"
     ],
     "scripts": {
-        "check": "@php bin/orbel check",
+        "check": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php bin/orbel check",
+            "@composer audit"
+        ],
         "post-install-cmd": "@hooks",
         "post-update-cmd": "@hooks",
         "hooks": "@php -r \"file_exists('.git') && passthru('git config core.hooksPath .githooks');\""

@@ -8,7 +8,9 @@ use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Resource;
+use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
+use Orbel\Routing\Router;
 use Orbel\Validation\Rule;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -30,15 +32,18 @@ final readonly class RouteHandler implements RequestHandlerInterface
 
     private const string JSON_OR_FORM = 'Send the body as application/json, or multipart/form-data with files.';
 
-    public function __construct(private ControllerInvoker $invoker) {}
+    private const string NOT_UTF8 = 'Send the query and the fields of a form as UTF-8 text.';
+
+    public function __construct(private ControllerInvoker $invoker, private Router $router) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $match = self::matchOf($request);
-        $result = $this->invoker->invoke($match, $request, self::input($request, $match->route->rules));
+        self::requireUtf8($request->getQueryParams());
+        $result = $this->invoker->invoke($match, $request, self::input($request, $match->route));
 
-        return $result instanceof ResponseInterface ? $result : self::respond($request, $result);
+        return $result instanceof ResponseInterface ? $result : $this->respond($request, $result);
     }
 
     private static function matchOf(ServerRequestInterface $request): RouteMatch
@@ -48,31 +53,55 @@ final readonly class RouteHandler implements RequestHandlerInterface
         return $match instanceof RouteMatch ? $match : throw new LogicException('The request has no matched route.');
     }
 
-    private static function respond(ServerRequestInterface $request, mixed $result): ResponseInterface
+    private function respond(ServerRequestInterface $request, mixed $result): ResponseInterface
     {
         return match (true) {
             $result === null => Json::noContent(),
-            $request->getMethod() === 'POST' => self::created($request, $result),
+            $request->getMethod() === 'POST' => $this->created($request, $result),
             default => Json::ok($result),
         };
     }
 
     /**
-     * `201 Created`, with the `Location` of the new item when it has an `id`: `POST /v1/users` → `/v1/users/3`.
+     * `201 Created`, with the `Location` of the new item when it has an `id` and a `GET` route answers it:
+     * `POST /v1/users` → `/v1/users/3`, but none for `POST /v1/orders/1/cancel` without `GET /v1/orders/1/cancel/{id}`.
      */
-    private static function created(ServerRequestInterface $request, mixed $result): ResponseInterface
+    private function created(ServerRequestInterface $request, mixed $result): ResponseInterface
     {
         $response = Json::created($result);
         $id = self::idOf($result);
+        $collection = rtrim($request->getUri()->getPath(), '/');
 
-        return $id === null
-            ? $response
-            : $response->withHeader('Location', rtrim($request->getUri()->getPath(), '/') . '/' . $id);
+        return $id === null ? $response : $this->located($response, $collection . '/' . rawurlencode((string) $id));
+    }
+
+    /**
+     * The response with the `Location` of the new item, when a `GET` route answers it.
+     */
+    private function located(ResponseInterface $response, string $location): ResponseInterface
+    {
+        return in_array('GET', $this->router->allowed($location), true)
+            ? $response->withHeader('Location', $location)
+            : $response;
     }
 
     private static function idOf(mixed $result): int|string|null
     {
-        return $result instanceof Resource ? self::scalar($result->toArray()['id'] ?? null) : null;
+        return self::scalar(self::fields($result)['id'] ?? null);
+    }
+
+    /**
+     * The fields of a result: those of a resource or of a row.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function fields(mixed $result): array
+    {
+        return match (true) {
+            $result instanceof Resource => $result->toArray(),
+            is_array($result) => $result,
+            default => [],
+        };
     }
 
     private static function scalar(mixed $id): int|string|null
@@ -83,29 +112,25 @@ final readonly class RouteHandler implements RequestHandlerInterface
     /**
      * The query of a read, the body of a write.
      *
-     * @param array<string, string> $rules
-     *
      * @return array<mixed>
      */
-    private static function input(ServerRequestInterface $request, array $rules): array
+    private static function input(ServerRequestInterface $request, Route $route): array
     {
         return in_array($request->getMethod(), self::BODY_METHODS, true)
-            ? self::body($request, $rules)
-            : Rule::query($request->getQueryParams(), $rules);
+            ? self::body($request, $route)
+            : Rule::query($request->getQueryParams(), $route->rules);
     }
 
     /**
-     * @param array<string, string> $rules
-     *
      * @return array<mixed>
      */
-    private static function body(ServerRequestInterface $request, array $rules): array
+    private static function body(ServerRequestInterface $request, Route $route): array
     {
-        $files = Rule::takeFiles($rules);
+        $files = Rule::takeFiles($route->rules);
 
         return $files && str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')
-            ? self::form($request, $rules)
-            : self::json($request, self::expected($files));
+            ? self::form($request, $route->rules)
+            : self::json($request, $route->maxBody, self::expected($files));
     }
 
     private static function expected(bool $files): string
@@ -120,10 +145,10 @@ final readonly class RouteHandler implements RequestHandlerInterface
      *
      * @throws HttpException 415 when the body is not declared as JSON
      */
-    private static function json(ServerRequestInterface $request, string $expected): array
+    private static function json(ServerRequestInterface $request, int $limit, string $expected): array
     {
         self::refuseForeignType($request, $expected);
-        $body = Json::body($request);
+        $body = Json::body($request, $limit);
 
         return trim($body) === '' ? [] : self::decoded($request, $body, $expected);
     }
@@ -170,6 +195,37 @@ final readonly class RouteHandler implements RequestHandlerInterface
             || $file->getError() !== UPLOAD_ERR_NO_FILE;
         $files = array_filter($request->getUploadedFiles(), $sent);
 
-        return Rule::query([...is_array($form) ? $form : [], ...$files], $rules);
+        $input = [...is_array($form) ? $form : [], ...$files];
+        self::requireUtf8($input);
+
+        return Rule::query($input, $rules);
+    }
+
+    /**
+     * Requires every name and text of a query or a form, and of the lists they hold, such as `?tags[]=a`, to be UTF-8.
+     *
+     * @param array<array-key, mixed> $values
+     *
+     * @throws HttpException 400 when a name or a value is not UTF-8
+     */
+    private static function requireUtf8(array $values): void
+    {
+        if (!self::isUtf8($values)) {
+            throw new HttpException(400, self::NOT_UTF8);
+        }
+    }
+
+    /**
+     * Whether every name and text of the values, and of the lists they hold, is UTF-8. `mb_check_encoding()` takes
+     * only arrays of scalars, and a parsed body of PSR-7 may hold anything.
+     *
+     * @param array<array-key, mixed> $values
+     */
+    private static function isUtf8(array $values): bool
+    {
+        $texts = [...array_map(strval(...), array_keys($values)), ...array_filter($values, is_string(...))];
+        $isUtf8 = static fn(string $text): bool => mb_check_encoding($text, 'UTF-8');
+
+        return array_all($texts, $isUtf8) && array_all(array_filter($values, is_array(...)), self::isUtf8(...));
     }
 }

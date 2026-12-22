@@ -2,27 +2,21 @@
 
 declare(strict_types=1);
 
-use App\Products\Interface\ProductController;
+use App\OrderLines\OrderLines;
+use App\Products\Products;
 use Orbel\Routing\Router;
 
-return static function (Router $router): void {
-    $router->get('/ping', static fn(): array => []);
+// Version 1 of the API, served under /v1: the routes of each domain, one line each.
+$v1 = [
+    Products::routes(...),
+];
 
-    $router->get('/products', [ProductController::class, 'index'])
-        ->summary('List the products')
-        ->rules(['name' => 'string', 'sort' => 'in:id,name,-id,-name']);
+// Version 2 of the API, served under /v2: the routes of each domain, one line each.
+$v2 = [
+    OrderLines::routes(...),
+];
 
-    $router->get('/products/{id}', [ProductController::class, 'show'])
-        ->summary('Show a product');
-
-    $router->post('/products', [ProductController::class, 'store'])
-        ->summary('Create a product')
-        ->rules(['name' => 'required|string']);
-
-    $router->patch('/products/{id}', [ProductController::class, 'update'])
-        ->summary('Change a product')
-        ->rules(['name' => 'string']);
-
-    $router->delete('/products/{id}', [ProductController::class, 'destroy'])
-        ->summary('Delete a product');
+return static function (Router $router) use ($v1, $v2): void {
+    $router->version(1, ...$v1);
+    $router->version(2, ...$v2);
 };

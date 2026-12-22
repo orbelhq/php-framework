@@ -1,24 +1,15 @@
-use App\SolarPanels\Interface\SolarPanelController;
+<?php
 
-    $router->get('/solar-panels', [SolarPanelController::class, 'index'])
-        ->summary('List the solar panels')
-        ->rules([
-            'title' => 'string',
-            'watts' => 'integer',
-            'ready' => 'boolean',
-            'sort' => 'in:id,title,watts,ready,-id,-title,-watts,-ready',
-        ]);
+declare(strict_types=1);
 
-    $router->get('/solar-panels/{id}', [SolarPanelController::class, 'show'])
-        ->summary('Show a solar panel');
+use App\SolarPanels\SolarPanels;
+use Orbel\Routing\Router;
 
-    $router->post('/solar-panels', [SolarPanelController::class, 'store'])
-        ->summary('Create a solar panel')
-        ->rules(['title' => 'required|string', 'watts' => 'required|integer', 'ready' => 'required|boolean']);
+// Version 1 of the API, served under /v1: the routes of each domain, one line each.
+$v1 = [
+    SolarPanels::routes(...),
+];
 
-    $router->patch('/solar-panels/{id}', [SolarPanelController::class, 'update'])
-        ->summary('Change a solar panel')
-        ->rules(['title' => 'string', 'watts' => 'integer', 'ready' => 'boolean']);
-
-    $router->delete('/solar-panels/{id}', [SolarPanelController::class, 'destroy'])
-        ->summary('Delete a solar panel');
+return static function (Router $router) use ($v1): void {
+    $router->version(1, ...$v1);
+};

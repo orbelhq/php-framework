@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use Orbel\Console\ProjectCode;
+use Orbel\Filesystem\Files;
+use Orbel\Filesystem\Folders;
+use Override;
+use PHPUnit\Framework\TestCase;
+
+final class ProjectCodeTest extends TestCase
+{
+    private string $project;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->project = sys_get_temp_dir() . '/orbel-code-' . bin2hex(random_bytes(4));
+        Folders::create($this->project, Folders::PRIVATE_FOLDER);
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        Folders::remove($this->project);
+    }
+
+    public function testTheCodeIsThePhpFilesAndTheCommandsOfComposer(): void
+    {
+        $this->write('composer.json', '{"bin": [3, "orbel", "./bin/tool.php", "missing"]}');
+        array_map($this->write(...), ['orbel', 'bin/tool.php', 'src/User.php', 'vendor/Lib.php', 'README.md']);
+        $this->write('notes.txt', '<?php echo 1;');
+
+        self::assertSame(['bin/tool.php', 'src/User.php', 'orbel'], new ProjectCode($this->project)->files());
+    }
+
+    public function testACommandOfComposerCanBeASingleFile(): void
+    {
+        $this->write('composer.json', '{"bin": "tool"}');
+        $this->write('tool');
+
+        self::assertSame(['tool'], new ProjectCode($this->project)->files());
+    }
+
+    public function testTheLinksToAFolderAreListed(): void
+    {
+        $this->write('storage/legacy/Leak.php');
+        $this->write('src/User.php');
+        symlink($this->project . '/storage/legacy', $this->project . '/src/Legacy');
+        symlink($this->project . '/src', $this->project . '/vendor');
+
+        self::assertSame(['src/Legacy'], new ProjectCode($this->project)->folderLinks());
+    }
+
+    private function write(string $file, string $contents = "<?php\n"): void
+    {
+        Folders::create(dirname($this->project . '/' . $file), Folders::PRIVATE_FOLDER);
+        Files::write($this->project . '/' . $file, $contents);
+    }
+}

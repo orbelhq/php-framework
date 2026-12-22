@@ -30,6 +30,8 @@ final class Sql
     }
 
     /**
+     * `column = ?` for each value, and `column IS NULL` for null, which `=` never matches.
+     *
      * @param array<string, mixed> $where
      *
      * @return array{string, list<mixed>}
@@ -40,11 +42,19 @@ final class Sql
             return ['', []];
         }
 
-        return [' WHERE ' . implode(' AND ', self::equals(array_keys($where))), array_values($where)];
+        $conditions = array_map(self::condition(...), array_keys($where), $where);
+        $bound = array_filter($where, static fn(mixed $value): bool => $value !== null);
+
+        return [' WHERE ' . implode(' AND ', $conditions), array_values($bound)];
+    }
+
+    private static function condition(string $column, mixed $value): string
+    {
+        return Database::identifier($column) . ($value === null ? ' IS NULL' : ' = ?');
     }
 
     /**
-     * `column = ?` for each column, to assign or to compare a bound value.
+     * `column = ?` for each column, to assign a bound value.
      *
      * @param list<string> $columns
      *

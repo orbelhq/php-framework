@@ -7,6 +7,7 @@ namespace Orbel\Tests\Integration;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
 use Orbel\Database\Database;
+use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Testing\TestClient;
@@ -50,14 +51,7 @@ final class ResourceTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        if (is_file($this->path . '/data/products.json')) {
-            unlink($this->path . '/data/products.json');
-            rmdir($this->path . '/data');
-        }
-
-        if (is_dir($this->path)) {
-            rmdir($this->path);
-        }
+        Folders::remove($this->path);
     }
 
     public function testOneLineServesACompleteApi(): void
@@ -85,7 +79,7 @@ final class ResourceTest extends TestCase
     {
         $created = $client->post('/v1/products', ['name' => 'Lamp', 'price' => 40]);
 
-        self::assertSame(201, $created->status());
+        self::assertSame([201, '/v1/products/1'], [$created->status(), $created->header('Location')]);
         self::assertSame(['data' => ['id' => 1, 'name' => 'Lamp', 'price' => 40]], $created->json());
         self::assertSame(['id' => 1, 'name' => 'Lamp', 'price' => 40], $client->get('/v1/products/1')->json()['data']);
 

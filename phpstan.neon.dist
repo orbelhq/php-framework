@@ -6,31 +6,32 @@ parameters:
     level: max
     paths:
         - bin/orbel
+        - server-tests
         - src
         - tests
     scanFiles:
         - stubs/frankenphp.php
-    treatPhpDocTypesAsCertain: false
     checkMissingOverrideMethodAttribute: true
     orbel:
         # The modules that each module may use.
         modules:
             Orbel\Cache: [Orbel\Filesystem]
             Orbel\Config: [Orbel\Filesystem]
-            Orbel\Console: [Orbel\Cache, Orbel\Config, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Mcp, Orbel\Routing, Orbel\Validation]
+            Orbel\Console: [Orbel\Cache, Orbel\Config, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Validation]
             Orbel\Container: []
-            Orbel\Cors: [Orbel\Http]
+            Orbel\Cors: []
             Orbel\Data: [Orbel\Database, Orbel\Filesystem, Orbel\Http]
             Orbel\Database: [Orbel\Config, Orbel\Filesystem, Orbel\Http]
             Orbel\Filesystem: []
-            Orbel\Foundation: [Orbel\Cache, Orbel\Config, Orbel\Container, Orbel\Cors, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Http, Orbel\Log, Orbel\Mcp, Orbel\Routing, Orbel\Session, Orbel\Throttle, Orbel\Validation]
-            Orbel\Http: []
+            Orbel\Foundation: [Orbel\Cache, Orbel\Config, Orbel\Container, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Http, Orbel\Log, Orbel\Mcp, Orbel\Routing, Orbel\Session, Orbel\Validation]
+            Orbel\Http: [Orbel\Log]
             Orbel\Log: [Orbel\Filesystem]
             Orbel\Mcp: [Orbel\Http]
             Orbel\PHPStan: [Orbel\Filesystem]
-            Orbel\Routing: [Orbel\Data, Orbel\Filesystem, Orbel\Http, Orbel\Validation]
-            Orbel\Session: [Orbel\Http]
-            Orbel\Testing: [Orbel\Data, Orbel\Filesystem, Orbel\Foundation, Orbel\Http]
+            Orbel\Routing: [Orbel\Data, Orbel\Filesystem, Orbel\Http, Orbel\Session, Orbel\Validation]
+            Orbel\ServerTests: [Orbel\Config, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Http, Orbel\Validation]
+            Orbel\Session: [Orbel\Cache, Orbel\Http]
+            Orbel\Testing: [Orbel\Filesystem, Orbel\Foundation, Orbel\Http]
             Orbel\Tests: [Orbel\Cache, Orbel\Config, Orbel\Console, Orbel\Container, Orbel\Cors, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Log, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Session, Orbel\Testing, Orbel\Throttle, Orbel\Validation]
             Orbel\Throttle: [Orbel\Cache, Orbel\Http]
             Orbel\Validation: [Orbel\Data, Orbel\Http]

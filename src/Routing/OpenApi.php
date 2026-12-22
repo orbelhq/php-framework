@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
+use Orbel\Session\RequireSession;
 use Orbel\Validation\Rule;
+use Psr\Http\Server\MiddlewareInterface;
 use stdClass;
 
 /**
- * Builds the OpenAPI 3.1 document of the routes: paths, parameters, bodies from the rules, errors.
+ * Builds the OpenAPI 3.1 document of the routes: paths, parameters, bodies from the rules, errors. A route behind
+ * `->middleware(RequireSession::class)` asks for the `bearerAuth` scheme and answers `401`; a global middleware is not
+ * read, as it would guard the sign-in too.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -36,6 +40,14 @@ final readonly class OpenApi
         ]],
     ];
 
+    /** The session token that `RequireSession` reads, under the name that each protected operation gives. */
+    private const array SECURITY_SCHEMES = ['bearerAuth' => [
+        'type' => 'http',
+        'scheme' => 'bearer',
+        'description' => 'The token of a session, in Authorization: Bearer <token>. With SESSION_COOKIE=true the '
+            . 'session cookie works too, and a request that changes something sends X-CSRF-Token with it.',
+    ]];
+
     public function __construct(private VersionPolicy $versions = new VersionPolicy()) {}
 
     /**
@@ -51,7 +63,7 @@ final readonly class OpenApi
             'openapi' => '3.1.0',
             'info' => ['title' => $title, 'version' => $version],
             'paths' => $paths === [] ? new stdClass() : $paths,
-            'components' => self::COMPONENTS,
+            'components' => self::COMPONENTS + self::securitySchemes($routes),
         ];
     }
 
@@ -102,7 +114,37 @@ final readonly class OpenApi
             + $this->deprecation($route)
             + self::parameters($route, $hasBody)
             + ($hasBody ? ['requestBody' => self::requestBody($route->rules)] : [])
-            + ['responses' => self::responses($route)];
+            + ['responses' => self::responses($route)]
+            + self::security($route);
+    }
+
+    /**
+     * @param list<Route> $routes
+     *
+     * @return array{securitySchemes?: array<string, mixed>} the scheme of the session, once a route asks for it
+     */
+    private static function securitySchemes(array $routes): array
+    {
+        return array_any($routes, self::isProtected(...)) ? ['securitySchemes' => self::SECURITY_SCHEMES] : [];
+    }
+
+    /**
+     * @return array{security?: list<array<string, list<string>>>}
+     */
+    private static function security(Route $route): array
+    {
+        return self::isProtected($route) ? ['security' => [['bearerAuth' => []]]] : [];
+    }
+
+    /**
+     * Whether the route answers only with a session: `RequireSession` is one of its middleware.
+     */
+    private static function isProtected(Route $route): bool
+    {
+        return array_any(
+            $route->middleware,
+            static fn(string|MiddlewareInterface $middleware): bool => is_a($middleware, RequireSession::class, true),
+        );
     }
 
     /**
@@ -219,7 +261,7 @@ final readonly class OpenApi
     }
 
     /**
-     * `400` for a bad page, `404` for a missing path parameter, `422` for invalid fields.
+     * `400` for a bad page, `401` without a session, `404` for a missing path parameter, `422` for invalid fields.
      *
      * @return array<int, array<string, string>> by status
      */
@@ -227,6 +269,7 @@ final readonly class OpenApi
     {
         $answers = [
             '400' => Pagination::parameters($route->handler) !== [],
+            '401' => self::isProtected($route),
             '404' => $route->pattern->parameters !== [],
             '422' => $route->rules !== [],
         ];

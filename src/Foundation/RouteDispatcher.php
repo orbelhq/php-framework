@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
+use Closure;
+use Orbel\Cache\Lock;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
+use Orbel\Http\RequestId;
+use Orbel\Log\ThrowableContext;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
 use Orbel\Validation\Validator;
@@ -36,7 +40,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         try {
             return $this->dispatch($request);
         } catch (Throwable $error) {
-            $this->report($error);
+            $this->report($error, $request);
 
             return ProblemDetails::fromThrowable($error, $this->app->debug);
         }
@@ -47,19 +51,36 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         return $this->app->router;
     }
 
-    /**
-     * Logs an unexpected error, the cause of a `500`, with the file and line it comes from.
-     */
-    public function report(Throwable $error): void
+    public function hosts(): Hosts
     {
-        $logger = $this->logger();
+        return $this->app->container->make(Hosts::class);
+    }
 
-        if ($error instanceof HttpException || $logger === null) {
+    /**
+     * Logs the error of a `500` or more, with where it comes from and its request. Its message is a value of
+     * the line, never the text whose placeholders are replaced: it can hold what a client sent.
+     */
+    public function report(Throwable $error, ServerRequestInterface $request): void
+    {
+        if (self::isAnswer($error)) {
             return;
         }
 
-        $at = $error->getFile() . ':' . $error->getLine();
-        $logger->error($error::class . ': ' . $error->getMessage(), ['at' => $at]);
+        $id = $request->getAttribute(RequestId::class);
+        $this->logger()?->error('Request failed: {error}', [
+            'error' => ThrowableContext::summary($error),
+            'exception' => $error,
+            'method' => $request->getMethod(),
+            'path' => $request->getUri()->getPath(),
+        ] + ($id instanceof RequestId ? ['request_id' => $id->value] : []));
+    }
+
+    /**
+     * Whether the error only tells the client what is wrong with the request: a `404`, a `422`...
+     */
+    private static function isAnswer(Throwable $error): bool
+    {
+        return $error instanceof HttpException && $error->status < 500;
     }
 
     /**
@@ -70,7 +91,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         return $middleware instanceof MiddlewareInterface ? $middleware : $this->app->container->make($middleware);
     }
 
-    private function logger(): ?LoggerInterface
+    public function logger(): ?LoggerInterface
     {
         $container = $this->app->container;
         $logger = $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : null;
@@ -101,10 +122,36 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
     {
         $match = $this->app->router->match($request->getMethod(), $request->getUri()->getPath());
         $middleware = array_map($this->resolve(...), $match->route->middleware);
-        $pipeline = new Pipeline([...$middleware, new IfMatch($this)], new RouteHandler($this->invoker()));
-        $response = $pipeline->handle($request->withAttribute(RouteMatch::class, $match));
+        $ifMatch = new IfMatch($this, fn(Closure $work): ResponseInterface => $this->exclusive($match, $work));
+        $pipeline = new Pipeline([...$middleware, $ifMatch], new RouteHandler($this->invoker(), $this->app->router));
 
-        return $this->app->versions->decorate($response, $match->route->version);
+        return $pipeline->handle($request->withAttribute(RouteMatch::class, $match));
+    }
+
+    /**
+     * Runs the work under the lock of the resource of the route, or with no lock in an application that
+     * registers no `Lock`, such as one without a storage folder.
+     *
+     * @param Closure(): ResponseInterface $work
+     */
+    private function exclusive(RouteMatch $match, Closure $work): ResponseInterface
+    {
+        $container = $this->app->container;
+
+        return $container->bound(Lock::class)
+            ? $container->make(Lock::class)->hold(self::lockName($match), $work)
+            : $work();
+    }
+
+    /**
+     * One name for every path that reaches the same resource, such as `/v1/notes/01/` and `/v2/notes/1`: the route
+     * with its version and its parameters erased, then the typed values of the request.
+     */
+    private static function lockName(RouteMatch $match): string
+    {
+        $route = (string) preg_replace(['#^/v[0-9]+(?=/)#', '/\{[^}]*\}/'], ['', '{}'], $match->route->path);
+
+        return hash('xxh128', implode("\0", [$route, ...$match->parameters]));
     }
 
     private function invoker(): ControllerInvoker

@@ -17,8 +17,8 @@ final readonly class ResponseEmitter
     public function __construct(private Sapi $sapi = new PhpSapi()) {}
 
     /**
-     * Sends the status line, each header and the body; nothing is sent when a line could start another header or a
-     * browser could run the body.
+     * Sends each header, the status line and the body; nothing is sent when a line could start another header or a
+     * browser could run the body, and nothing that the response does not hold, such as a `Content-Type` of PHP.
      *
      * @throws LogicException when a header line holds a line break or a NUL byte
      * @throws UnsafeBodyException when a browser could run the body
@@ -35,7 +35,22 @@ final readonly class ResponseEmitter
     }
 
     /**
-     * Sends the status line and each header, once every line is checked.
+     * Sends the response unless the SAPI started another one ({@see Sapi::started()}): the answer of an error that
+     * stopped PHP.
+     *
+     * @throws LogicException when a header line holds a line break or a NUL byte
+     * @throws UnsafeBodyException when a browser could run the body
+     */
+    public function emitFirst(ResponseInterface $response): void
+    {
+        if (!$this->sapi->started()) {
+            $this->emit($response);
+        }
+    }
+
+    /**
+     * Sends each header, then the status line, which PHP would change after a `WWW-Authenticate` or a `Location`
+     * line, once every line is checked.
      *
      * @throws LogicException when a header line holds a line break or a NUL byte
      */
@@ -46,10 +61,18 @@ final readonly class ResponseEmitter
         $statusLine = self::line(sprintf('HTTP/%s %d %s', $version, $status, $response->getReasonPhrase()));
         $headers = self::headerLines($response);
         $this->sapi->removeHeader('X-Powered-By'); // the PHP version helps an attacker only
-        $this->sapi->header($statusLine, true, $status);
+        $this->sapi->noDefaultType();
+        $this->sendLines($headers);
+        $this->sapi->status($statusLine, $status);
+    }
 
+    /**
+     * @param list<string> $headers the checked lines
+     */
+    private function sendLines(array $headers): void
+    {
         foreach ($headers as $header) {
-            $this->sapi->header($header, false);
+            $this->sapi->header($header);
         }
     }
 

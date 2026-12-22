@@ -7,44 +7,47 @@ namespace Orbel\Data;
 use Closure;
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
-use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
-use Psr\Http\Message\ResponseInterface;
 
 /**
  * The five actions behind `$router->resource()`. Each one is a route handler that works on the
- * resource's table; rows come back as they are stored, with their `id`.
+ * resource's table; rows come back with their `id` and the types of the rules.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ResourceActions
 {
-    public function __construct(private string $table) {}
+    /**
+     * @param Closure(array<array-key, mixed>): array<array-key, mixed> $typed gives the values of a stored row the
+     *     types of the rules, the same ones whatever the storage
+     */
+    public function __construct(private string $table, private Closure $typed) {}
 
     public function index(): Closure
     {
         return fn(Storage $storage, Page $page, Input $input): Paginated => $storage->table($this->table)
-            ->paginate($page, $input->all());
+            ->paginate($page, $input->all())->map($this->typed);
     }
 
     public function show(): Closure
     {
-        return fn(Storage $storage, int $id): array => $storage->table($this->table)->find($id)
-            ?? throw $this->notFound($id);
+        return fn(Storage $storage, int $id): array => $this->row($storage->table($this->table)->find($id), $id);
     }
 
     public function store(): Closure
     {
-        return fn(Storage $storage, Input $input): ResponseInterface => Json::created(
+        return fn(Storage $storage, Input $input): array => ($this->typed)(
             $storage->table($this->table)->insert($input->all()),
         );
     }
 
     public function update(): Closure
     {
-        return fn(Storage $storage, int $id, Input $input): array => $storage->table($this->table)
-            ->update($id, $input->all()) ?? throw $this->notFound($id);
+        return fn(Storage $storage, int $id, Input $input): array => $this->row(
+            $storage->table($this->table)->update($id, $input->all()),
+            $id,
+        );
     }
 
     public function destroy(): Closure
@@ -52,6 +55,18 @@ final readonly class ResourceActions
         return fn(Storage $storage, int $id): null => $storage->table($this->table)->delete($id)
             ? null
             : throw $this->notFound($id);
+    }
+
+    /**
+     * @param array<array-key, mixed>|null $row
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws HttpException 404 when the table holds no such row
+     */
+    private function row(?array $row, int $id): array
+    {
+        return $row === null ? throw $this->notFound($id) : ($this->typed)($row);
     }
 
     private function notFound(int $id): HttpException

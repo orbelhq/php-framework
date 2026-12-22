@@ -3,6 +3,165 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 2.2 to 2.3
+
+`Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
+`<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
+`environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.
+
+`orbel check` now reads the PHP files of `build/` and of any folder but `.git`, `node_modules`, `storage` and
+`vendor` at the root, those a tool writes in an ignored folder included, and the commands of the `bin` section of
+`composer.json`. A link to a folder anywhere else fails the check: replace it with the files of the folder.
+
+A PHP warning or notice in a route or a middleware now answers `500`, in the tests of `Orbel\Testing\TestCase` as in
+production: code that read a missing key as `null`, or ignored a warning, must check first (`$row['name'] ?? null`,
+`is_file()`). The log names each one. A deprecation only logs a line. A warning of a command makes it exit `1`.
+
+`orbel check` now runs PHPUnit without `phpunit.xml(.dist)`, over the files of `tests/` whose name ends with
+`Test.php` or `.phpt`: require `phpunit/phpunit` `^11.5.19`, and
+
+- move a test that needs a server out of `tests/`, and rename a test file whose name ends otherwise: it is not run;
+- set the variables of the tests in `environment()` of `TestCase`: the `<env>`, `<server>`, `<ini>` and `<const>` of
+  `phpunit.xml` no longer apply, nor does its `bootstrap` or an `<extensions>`;
+- fix a test that warns, is risky, skipped or incomplete, or raises a deprecation: with no `<source>`, a deprecation
+  raised in `vendor/` fails the run too.
+
+## From 2.1 to 2.2
+
+The files of routes that you have, `routes/v{n}.php` and those of `routes/v{n}/`, are still loaded, under the same paths.
+
+`routes/api.php` is now a routes file too, loaded after them: if your project has a file of that name, move it elsewhere.
+`make:resource` and `make:api` list each new domain there, and write its routes in the domain. To move a domain that you
+have, give its façade a `routes()` function that holds the function of `routes/v1/users.php`, delete that file, and list it:
+
+```php
+// routes/api.php
+$v1 = [
+    Users::routes(...),
+];
+
+return static function (Router $router) use ($v1): void {
+    $router->version(1, ...$v1);
+};
+```
+
+`make:resource` and `make:api` write the test of a new domain in `tests/Feature/` too: a project
+that has `tests/Feature/ProductsTest.php` already is refused `make:resource Product`, so rename that test first.
+
+`orbel check` now sees every name that the code writes, such as `new Invoice()`, `Invoice::of()` or `catch (Invoice)`:
+in the modules of `orbel.modules`, go through the façade of the other module.
+
+It also refuses the code that breaks the layers of a domain, in every domain, even one that
+`parameters.orbel.modules` does not list. Each error names the class and where to move the code:
+
+- SQL, PDO and a repository go in `Infrastructure\`: a service or a controller that asks for `Orbel\Database\Database`
+  calls a class of `Infrastructure\` instead, which also holds a transaction over several tables. A
+  controller gives the file of `$input->file()` to its service, and `Storage::upload()` is called in `Infrastructure\`.
+- A request, a response, a middleware, a resource and the router stay in `Interface\`; the façade uses the router too, to
+  give its routes. A class of `Infrastructure\` may send a request to another API and read its response.
+- The façade calls its service and gives its routes, never the repository nor another folder; a layer never calls the
+  façade of its own domain.
+- A folder of a domain other than the four layers uses none of them.
+- A route calls a controller, never a service or a repository in a closure.
+- With an empty or missing `parameters.orbel.modules`, each namespace right under `App\` is now a module that uses no
+  other one: list the modules that use another, and move the code of `App\` itself into a module.
+
+A rule of a route that is unknown or that has other arguments than its own, such as `min:abc`, `string:80` or
+`unique:users,email`, now stops the start with a message that shows how to write it. A number is written in digits,
+`min:0.5`, not `min:.5` nor `min:1e3`.
+
+A path is matched as it is written, outside its parameters: a path that held a regular expression, such as
+`/files/{name}(json|xml)` or `/users/{id}/?`, is declared once for each path that it stands for.
+
+`orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
+first.
+
+## From 2.0 to 2.1
+
+- A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your
+  project keeps other PHP files there, such as parts that `routes/v1.php` requires, move them out of that folder:
+  otherwise their routes are declared twice, or the file is refused because it returns no function of the router.
+- A relative path of `.env` or of the process environment, such as `STORAGE_PATH=storage` or
+  `DB_DATABASE=database.sqlite`, now starts at the folder of the project, not at the folder the server runs in: check
+  that it names the folder or the file you use. An empty path now takes its default: `STORAGE_PATH=` is `storage` of
+  the project, and an empty `DB_DATABASE` with SQLite, a temporary database before, is the file `database.sqlite` of
+  the folder of `STORAGE_PATH`, which Orbel creates: ignore `/storage/database.sqlite*` in `.gitignore` and
+  `.dockerignore`. Your own calls of `Env::path()` read a relative default from the project too.
+- `Migrator::migrate()` and `orbel migrate` throw a `DatabaseException` that names the failed file, no longer a
+  `PDOException`: catch `DatabaseException`, whose `getPrevious()` gives the `PDOException`.
+- `new HttpException($status)` takes 400 to 599: return a response for any other status, such as a redirect.
+- A field of the wrong type has no `min` or `max` message any more, and the problem title of 418, 423, 424, 425, 451,
+  506, 508 and 510 is its reason phrase: update a test that asserts the old ones.
+- `make:resource` no longer prints routes to paste, and its `--json` has no `routes` key: it writes them, like
+  `make:api`, in `routes/v{n}/{plural}.php`, such as `routes/v1/order-lines.php`, listed in `files`. `make:api` no
+  longer changes `routes/v{n}.php`, whose routes stay and keep working.
+- `make:resource --eject` of a domain that has a routes file already, such as `routes/v1/tasks.php`, asks to move
+  its routes to `routes/v1.php` and to delete it first.
+- `make:api` no longer adds the list, the reading, the change and the deletion to a document that declares only the
+  POST of a collection: declare them in the document, or use `make:resource`.
+- `make:api` no longer writes a domain for a POST body without `properties`, such as an `allOf`: declare the
+  properties, or use `make:resource`.
+- `Output::json()` and `Output::result()` write every character outside ASCII as `\uXXXX`: a test of your own
+  command that compares the printed JSON as text must decode it, or expect the escapes.
+- `make:api` stops with an error, and writes nothing, on a `$ref` to another file, or one that names nothing or
+  loops: bundle the document into one file first, or fix the reference.
+- `APP_DEBUG=true` counts only when `APP_ENV` is `local`, `development` or `testing`.
+- In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
+  `APP_HOSTS=192.168.1.20,api.test`.
+- An API whose own pages call `/mcp` from a browser needs its host in `APP_HOSTS`.
+- Give `->maxBody(1_048_576)` to each route that takes a JSON body of more than 128 KiB.
+- Put quotes around a value of `.env` that holds a space then a `#`: `DB_PASSWORD="a # b"`, with nothing but a comment
+  after them.
+- Write each boolean of `.env` as `true` or `false` (`1`, `yes`, `on`, `0`, `no` and `off` count too) and each integer
+  in digits without a leading zero: any other value stops the start.
+- Move a table whose file in `storage/data` nears 8 MiB to a database, with a migration and `STORAGE_DRIVER=database`:
+  a create or an update beyond answers `507`.
+- A test that puts its own `new Storage($path)` in the container adds `->unique($app->router->unique(...))` to get the
+  `409` of a unique column.
+- List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
+  `X-Forwarded-Proto` behind such a proxy only.
+- `$router->resource()` answers the types of its rules, whatever the column or the JSON file holds: a `boolean` field is
+  `true`, not `1`, a `numeric` or an `integer` one a number, `12.5`, not `"12.50"`, and an `array` one a list, not its
+  JSON text. Update a client or a test that expects the stored value.
+- A filter on `null` of your own code, such as `$this->first(['deleted_at' => null])`, finds the rows without a value
+  in SQL too, where it found none. Refuse `null` before a lookup by a secret or an identifier that may be null: with a
+  null `$token`, `$this->first(['reset_token' => $token])` finds the first user who has no token.
+- `orbel cache:clear` exits with `1` when the cache could not delete every entry.
+- `Resource` has a final method `only()`: a resource of yours that declares its own `only()` renames it.
+- Install Orbel on a 64-bit PHP build with `ext-mbstring`: Composer now requires both. The `string` rule refuses text
+  that is not valid UTF-8 and a NUL character: send a field that carries binary data in base64.
+- A client that rotates a session sends one rotation at a time: of two `Sessions::rotate()` of the same token at the
+  same time, the second now answers `401`. A `Sessions` that your project builds itself gets the same with
+  `->counting($counter)`, given the `Orbel\Cache\Counter` of the container; without it, it keeps the 2.0 behaviour.
+- Update a log parser or an alert that reads an unexpected error: its text now starts with `Request failed:`, and its
+  place moves from `at` to `exception.at`. The line of each request gives its id as `request_id`, no longer at the
+  end of its text. Every other line logged during a request, yours included, ends with `request_id`, and an exception
+  of a context, `['exception' => $error]`, is an object (`exception.class`, `exception.message`, `exception.at`), no
+  longer the text `Class: message`.
+- `orbel check` refuses a use of the `Infrastructure\` layer of another module, and the new `orbel.layerDependency`
+  checks the order of the layers in each module of `orbel.modules`: go through the façade of the other module, and
+  move the code that breaks the order to its layer.
+- A `Resource` reads its model when it is made: `$this->name` gives the value of that moment. A resource that changes
+  a mutable model afterwards reads `$this->model->name`.
+- `make:controller Order` writes `src/Orders/Interface/OrderController.php`, not `src/Orders/OrderController.php`, and
+  `make:controller`, `make:middleware`, `make:command`, `make:test`, `make:resource` and `make:api` refuse a vague name
+  and a name over 40 characters: update a script that calls them.
+- A `POST` answers a `Location` only when a `GET` route answers it: a client that followed it on an action that
+  creates nothing reads the body instead. Return `Json::ok($result)` from such an action to answer `200`, not `201`.
+- A `Storage` that `bootstrap/app.php` registers itself is now kept in the tests of `Orbel\Testing\TestCase`: build it
+  from `STORAGE_PATH` so that each test keeps its own rows. Code of yours that uses `Database` connects with the
+  `DB_*` values: set them in `phpunit.xml`.
+- The storage folder must be writable for a write with `If-Match` or `If-None-Match`: a lock that cannot be taken
+  fails the write. Otherwise register a lock of your own under `Orbel\Cache\Lock` in `bootstrap/app.php`.
+- Pass `static fn(): PDO => ...` to `new Database()` instead of a `PDO` of your own, so that a worker can open the
+  connection again after the server closed it.
+- `Database::fromEnv()` connects at the first statement: a start-up check that calls it in a `try` to catch a failed
+  connection runs a statement there, such as `SELECT 1`.
+- A JSON body nests 32 arrays and objects at most, 511 before: `400` beyond, `-32700` on `/mcp`. Flatten a body that
+  nests more.
+- `orbel cache:clear` also clears a `CacheInterface` that `bootstrap/app.php` registers: with a shared store that holds
+  the sessions, it ends every session.
+
 ## From 1.x to 2.0
 
 Require `orbel/framework` `^2.0` (and `orbel/capsule` `^1.3` if you use it), then go through each section below.
@@ -202,7 +361,7 @@ these changes:
 - A client that sends a body with a `Content-Type` other than JSON gets `415`, even with an empty body: send
   `application/json`, or no `Content-Type` at all with no body.
 - An MCP client that sends an `Origin` must send the one of the API's `Host`, or gets `403`. A global `Throttle`
-  counts each tool call twice: once for `/mcp` and once for the route. Session tools are listed only with a session.
+  counts each tool call twice: once for `/mcp` and once for the route (once since 2.0.1). Session tools are listed only with a session.
 - In debug, open the API on `localhost` or a loopback address, not on a name that resolves to it: other `Host`
   values answer `421` to a client of the same computer.
 - `SESSION_LIFETIME` must be 1 or more: the application no longer starts with 0 or a negative value.

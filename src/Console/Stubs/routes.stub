@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}}\Interface;
+
+use Orbel\Routing\Router;
+
+/**
+ * The routes of the module: method, path and handler, then the summary and the rules of the input. The return type of
+ * the handler gives the response.
+ */
+final class {{name}}Routes
+{
+    public static function register(Router $router): void
+    {
+        $controller = {{name}}Controller::class;
+        $path = '{{path}}';
+{{routes}}    }
+}

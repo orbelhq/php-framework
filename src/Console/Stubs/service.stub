@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}}\Application;
+
+use App\{{plural}}\Domain\{{name}};
+use App\{{plural}}\Infrastructure\{{name}}Repository;
+{{httpUses}}
+/**
+ * The use cases of the {{plural}} module, one per method.
+ * An unknown id answers 404 by itself.
+ */
+final readonly class {{name}}Service
+{
+    public function __construct(private {{name}}Repository $repository) {}
+{{useCases}}}

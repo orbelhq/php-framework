@@ -27,11 +27,13 @@ final class JsonBodyTest extends TestCase
         Json::parse('{');
     }
 
-    public function testABodyOfExactlyOneMegabyteIsRead(): void
+    public function testABodyIsReadUpToItsLimit(): void
     {
-        $body = str_repeat('a', Json::MAX_BODY);
+        self::assertSame(131_072, strlen(Json::body(self::request(str_repeat('a', 131_072)))));
+        self::assertSame('12345', Json::body(self::request('12345'), limit: 5));
 
-        self::assertSame(Json::MAX_BODY, strlen(Json::body(self::request($body))));
+        $this->expectExceptionObject(new HttpException(413, 'The request body is larger than 5 bytes.'));
+        Json::body(self::request('123456'), limit: 5);
     }
 
     public function testABodyAlreadyReadIsReadAgainFromItsStart(): void
@@ -42,14 +44,22 @@ final class JsonBodyTest extends TestCase
         self::assertSame('{"name":"Ada"}', Json::body($request));
     }
 
-    public function testADocumentNestedDeeperThan511LevelsIsRefused(): void
+    public function testABodyNestedDeeperThan32LevelsIsRefused(): void
     {
-        $nested = static fn(int $depth): string => '{"a":' . str_repeat('[', $depth) . str_repeat(']', $depth) . '}';
+        self::assertCount(1, Json::decodeBody(self::nested(32)));
 
-        self::assertCount(1, Json::decodeBody($nested(510)));
+        $this->expectExceptionObject(new HttpException(400, 'The request body nests more than 32 arrays or objects.'));
+        Json::decodeBody(self::nested(33));
+    }
 
-        $this->expectExceptionObject(new HttpException(400, 'The request body is not valid JSON.'));
-        Json::decodeBody($nested(511));
+    public function testADocumentOfTheProjectMayNestDeeper(): void
+    {
+        self::assertCount(1, Json::decode(self::nested(33)));
+    }
+
+    private static function nested(int $levels): string
+    {
+        return '{"a":' . str_repeat('[', $levels - 1) . '1' . str_repeat(']', $levels - 1) . '}';
     }
 
     public function testJsonOfAnotherTypeThanAnArrayIsNotDecoded(): void

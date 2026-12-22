@@ -47,18 +47,18 @@ final readonly class Rule
     }
 
     /**
-     * @return list<self>
+     * @return list<self> none for an empty text, such as the rules of a field that was only `required`
      */
     public static function parse(string $rules): array
     {
-        $parsed = [];
+        return trim($rules) === '' ? [] : array_map(self::one(...), explode('|', $rules));
+    }
 
-        foreach (explode('|', $rules) as $rule) {
-            [$name, $arguments] = array_pad(explode(':', trim($rule), 2), 2, '');
-            $parsed[] = new self($name, $arguments === '' ? [] : explode(',', $arguments));
-        }
+    private static function one(string $rule): self
+    {
+        [$name, $arguments] = array_pad(explode(':', trim($rule), 2), 2, '');
 
-        return $parsed;
+        return new self($name, $arguments === '' ? [] : array_map(trim(...), explode(',', $arguments)));
     }
 
     /**
@@ -129,6 +129,23 @@ final readonly class Rule
     }
 
     /**
+     * The fields that have the rule `unique:<table>`: the columns of that table that never hold a value twice.
+     *
+     * @param array<string, string> $rules field => "required|email|unique:users"
+     *
+     * @return list<string>
+     */
+    public static function unique(array $rules, string $table): array
+    {
+        $unique = static fn(string $rules): bool => array_any(
+            self::parse($rules),
+            static fn(self $rule): bool => $rule->name === 'unique' && ($rule->arguments[0] ?? '') === $table,
+        );
+
+        return array_keys(array_filter($rules, $unique));
+    }
+
+    /**
      * Whether the rules of a field, such as `required|image`, hold one of these rules without argument.
      *
      * @param list<string> $names
@@ -154,7 +171,7 @@ final readonly class Rule
      */
     private static function integer(string $value, array $names): ?int
     {
-        return in_array('integer', $names, true) && preg_match('/^-?[0-9]+\z/', $value) === 1 ? (int) $value : null;
+        return in_array('integer', $names, true) ? Formats::integer($value) : null;
     }
 
     /**
@@ -193,7 +210,7 @@ final readonly class Rule
 
     public function check(mixed $value): ?string
     {
-        return in_array($this->name, ['min', 'max'], true) ? $this->checkSize($value) : $this->checkKind($value);
+        return in_array($this->name, Size::RULES, true) ? $this->checkSize($value) : $this->checkKind($value);
     }
 
     private function checkKind(mixed $value): ?string
@@ -209,7 +226,7 @@ final readonly class Rule
         $format = $this->hasFormat(...);
         $upload = $this->isUpload(...);
         $checks = [
-            'string' => is_string(...), 'integer' => is_int(...), 'numeric' => Formats::isNumber(...),
+            'string' => Formats::isText(...), 'integer' => is_int(...), 'numeric' => Formats::isNumber(...),
             'boolean' => is_bool(...), 'array' => is_array(...), 'in' => $this->isListed(...),
             'email' => $format, 'url' => $format, 'date' => $format, 'datetime' => $format, 'uuid' => $format,
             'file' => $upload, 'image' => $upload,

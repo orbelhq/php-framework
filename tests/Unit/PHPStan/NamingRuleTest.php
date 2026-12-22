@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\NamingRule;
+use Orbel\Tests\Fixtures\GeneratedProject;
 use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -36,6 +37,11 @@ final class NamingRuleTest extends RuleTestCase
             ['The name "data2" is vague (data): name what it holds or does.', 16],
             ['The name "datas" is vague (datas): name what it holds or does.', 18],
         ]);
+    }
+
+    public function testTheGeneratedCodeKeepsTheRuleWhateverTheNameAndTheFields(): void
+    {
+        GeneratedProject::check(fn(array $files) => $this->analyse($files, []));
     }
 
     #[Override]

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\DbSeedCommand;
-use Orbel\Console\Output;
 use Orbel\Data\Fake;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -63,11 +62,46 @@ final class DbSeedCommandTest extends TestCase
     {
         $this->writeSeeds();
 
-        self::assertSame(['seeded' => ['users' => 3, 'tags' => 2]], Json::decode($this->execute(['--json'])));
-        self::assertSame("Seeded users: 3 rows, tags: 2 rows\n", $this->execute([]));
+        self::assertSame(
+            ['seeded' => ['users' => 3, 'tags' => 2], 'skipped' => []],
+            Json::decode($this->execute(['--json'])),
+        );
+    }
 
+    public function testTheSummaryListsEachSeededTable(): void
+    {
+        $this->writeSeeds();
+
+        self::assertSame("Seeded users: 3 rows, tags: 2 rows\n", $this->execute([]));
+    }
+
+    public function testASecondRunLeavesTheTablesAsTheyAre(): void
+    {
+        $this->writeSeeds();
+        $this->execute([]);
+
+        self::assertSame(
+            "Left as they are, since they hold rows: users, tags\n",
+            $this->execute([]),
+        );
+        self::assertSame(
+            ['seeded' => [], 'skipped' => ['users', 'tags']],
+            Json::decode($this->execute(['--json'])),
+        );
         $users = Json::decode((string) file_get_contents($this->project . '/storage/data/users.json'));
-        self::assertSame([1, 2, 3, 4, 5, 6], array_keys($users));
+        self::assertSame([1, 2, 3], array_keys($users));
+    }
+
+    public function testOnlyTheEmptyTablesAreSeeded(): void
+    {
+        $this->writeSeeds();
+        mkdir($this->project . '/storage/data', 0o777, true);
+        file_put_contents($this->project . '/storage/data/tags.json', '{"1":{"name":"kept"}}');
+
+        self::assertSame(
+            "Seeded users: 3 rows\nLeft as they are, since they hold rows: tags\n",
+            $this->execute([]),
+        );
     }
 
     public function testTheSameSeedGivesTheSameValues(): void
@@ -105,11 +139,6 @@ final class DbSeedCommandTest extends TestCase
      */
     private function execute(array $argv): string
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        self::assertSame(0, new DbSeedCommand($this->project)->run(Arguments::parse($argv), new Output($stream)));
-        rewind($stream);
-
-        return (string) stream_get_contents($stream);
+        return CommandRun::passed(new DbSeedCommand($this->project), $argv);
     }
 }

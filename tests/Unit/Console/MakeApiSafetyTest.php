@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
+use Orbel\Routing\Route;
 use Orbel\Routing\Router;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -22,9 +22,8 @@ use RuntimeException;
  */
 final class MakeApiSafetyTest extends TestCase
 {
-    /** A routes file whose function is not at its end. */
-    private const string LOOSE_ROUTES = "<?php\n\nreturn static function (\$router): void {\n};\n\n"
-        . "\$router->get('/ping', static fn() => []);\n";
+    /** A routes file that returns no function that Orbel can add a line to. */
+    private const string FOREIGN_ROUTES = "<?php\n\nreturn App\\Routes::declare(...);\n";
 
     private string $project;
 
@@ -80,47 +79,124 @@ final class MakeApiSafetyTest extends TestCase
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');
-        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+        self::assertFileDoesNotExist($this->project . '/routes/api.php');
+    }
+
+    public function testAnEnumReachedByAReferenceIsCheckedLikeAnother(): void
+    {
+        $schema = ['type' => 'object', 'properties' => ['role' => ['$ref' => '#/components/schemas/Role']]];
+        file_put_contents($this->project . '/openapi.json', Json::encode([
+            'paths' => ['/v1/members' => ['post' => ['requestBody' => ['content' => [
+                'application/json' => ['schema' => $schema],
+            ]]]]],
+            'components' => ['schemas' => ['Role' => ['type' => 'string', 'enum' => ['user', 'admin|unique:users']]]],
+        ]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('enum');
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function laterReferences(): iterable
+    {
+        $body = ['content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/Missing']]]];
+
+        yield 'a schema that is not there' => [['post' => ['requestBody' => $body]]];
+
+        yield 'a path item of another file' => [['$ref' => 'paths.json#/books']];
+    }
+
+    /**
+     * @param array<string, mixed> $booksPath
+     */
+    #[DataProvider('laterReferences')]
+    public function testAReferenceThatCannotBeFollowedAfterAGoodResourceWritesNothing(array $booksPath): void
+    {
+        $schema = ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]];
+        $body = ['content' => ['application/json' => ['schema' => $schema]]];
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/authors' => ['post' => ['requestBody' => $body]],
+            '/v1/books' => $booksPath,
+        ]]));
+
+        $this->expectExceptionMessage('make:api cannot follow the reference');
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertFileDoesNotExist($this->project . '/routes/api.php');
+        }
     }
 
     public function testAFractionalBoundIsANumber(): void
     {
         $this->writePartsAndGadgets(['weight' => ['type' => 'number', 'minimum' => 0.5]]);
 
-        self::assertSame(['created' => ['Part', 'Gadget'], 'skipped' => []], $this->make());
+        self::assertSame(
+            ['created' => ['Part', 'Gadget'], 'skipped' => [], 'ignored' => [], 'next' => MakeApiCommandTest::NEXT],
+            $this->make(),
+        );
     }
 
     public function testQuotesAndBackslashesOfADocumentStayText(): void
     {
         $this->writeNotes();
 
-        self::assertSame(['created' => ['Note'], 'skipped' => []], $this->make());
+        self::assertSame(
+            ['created' => ['Note'], 'skipped' => [], 'ignored' => [], 'next' => MakeApiCommandTest::NEXT],
+            $this->make(),
+        );
 
         $files = [
-            $this->project . '/routes/v1.php',
-            ...(array) glob($this->project . '/src/Notes/{,Application/,Interface/}*.php', GLOB_BRACE),
+            $this->project . '/routes/api.php',
+            $this->project . '/tests/Feature/NotesTest.php',
+            ...(array) glob($this->project . '/src/Notes/{,*/}*.php', GLOB_BRACE),
         ];
         $lints = array_map(static fn(mixed $file): string => self::lint((string) $file), $files);
 
-        self::assertCount(6, $lints);
+        self::assertCount(9, $lints);
         self::assertSame([], preg_grep('/^No syntax errors detected in /', $lints, PREG_GREP_INVERT));
-        self::assertStringContainsString('mood', (string) file_get_contents($this->project . '/routes/v1.php'));
+        self::assertStringContainsString(
+            'mood',
+            (string) file_get_contents($this->project . '/src/Notes/Interface/NoteController.php'),
+        );
     }
 
-    public function testARoutesFileWithoutItsFunctionIsLeftAsItIs(): void
+    public function testARoutesFileThatCannotListTheDomainStopsTheCommandBeforeAnyFile(): void
     {
-        $this->writeShop();
-        file_put_contents($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+        $this->writeShop('/apples', '/products');
+        file_put_contents($this->project . '/routes/api.php', self::FOREIGN_ROUTES);
+        $this->expectExceptionMessage('routes/api.php must return static function (Router $router) use ($v1)');
 
         try {
             $this->make();
-            self::fail('The routes file should be refused.');
-        } catch (RuntimeException $error) {
-            self::assertSame('routes/v1.php must end with the "};" of the function it returns.', $error->getMessage());
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertStringEqualsFile($this->project . '/routes/api.php', self::FOREIGN_ROUTES);
         }
+    }
 
-        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
-        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+    public function testATestThereAlreadyStopsTheCommandBeforeAnyFile(): void
+    {
+        $this->writeShop('/apples', '/products');
+        mkdir($this->project . '/tests/Feature', 0o777, true);
+        file_put_contents($this->project . '/tests/Feature/ProductsTest.php', '<?php');
+        $this->expectExceptionObject(new RuntimeException('tests/Feature/ProductsTest.php already exists.'));
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+        }
     }
 
     /**
@@ -152,11 +228,16 @@ final class MakeApiSafetyTest extends TestCase
         file_put_contents($this->project . '/openapi.json', Json::encode($document));
     }
 
-    private function writeShop(): void
+    /**
+     * The document of a shop whose resources, products by default, each take a required name.
+     */
+    private function writeShop(string ...$paths): void
     {
         $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->post('/products', static fn(): array => [])->rules(['name' => 'required|string']);
+        $router->version(1, static function (Router $router) use ($paths): void {
+            $post = static fn(string $path): Route => $router->post($path, static fn(): array => [])
+                ->rules(['name' => 'required|string']);
+            array_map($post, $paths === [] ? ['/products'] : $paths);
         });
         $document = new OpenApi()->document($router->routes, 'Shop', '1.0.0');
         file_put_contents($this->project . '/openapi.json', Json::encode($document));
@@ -177,10 +258,6 @@ final class MakeApiSafetyTest extends TestCase
      */
     private function make(): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        new MakeApiCommand($this->project)->run(Arguments::parse(['--json']), new Output($stream));
-
-        return Json::decode((string) stream_get_contents($stream, offset: 0));
+        return Json::decode(CommandRun::of(new MakeApiCommand($this->project), ['--json'])[1]);
     }
 }

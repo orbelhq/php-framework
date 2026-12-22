@@ -14,7 +14,11 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class Json
 {
-    public const int MAX_BODY = 1_048_576;
+    /** The largest JSON body read unless the route sets another limit: 128 KiB. */
+    public const int MAX_BODY = 131_072;
+
+    /** The most arrays and objects that the JSON of a client may nest: deeper ones serve attacks only. */
+    public const int MAX_DEPTH = 32;
 
     private const string MEDIA_TYPE = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
 
@@ -24,8 +28,8 @@ final class Json
     public static function ok(mixed $body, int $status = 200): ResponseInterface
     {
         $document = $body instanceof Paginated
-            ? ['data' => self::normalize($body->records), 'meta' => $body->pages->meta()]
-            : ['data' => self::normalize($body)];
+            ? ['data' => $body->records, 'meta' => $body->pages->meta()]
+            : ['data' => $body];
 
         return new Response($status, ['Content-Type' => 'application/json'], self::encode($document));
     }
@@ -49,6 +53,17 @@ final class Json
     }
 
     /**
+     * Encodes a value whose text may not be UTF-8, such as the message of an error of the system: `\u{FFFD}` stands
+     * for each byte that is not.
+     *
+     * @throws JsonException when the value cannot be encoded
+     */
+    public static function encodeAnyText(mixed $value): string
+    {
+        return json_encode($value, self::FLAGS | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
      * Whether the request says its body is `application/json` or a `+json` type. A looser match would accept
      * `text/plain; json`, which a web page of another site can send without a CORS preflight.
      */
@@ -58,16 +73,16 @@ final class Json
     }
 
     /**
-     * The body of a request, 1 MB at most: a larger one is never read whole.
+     * The body of a request, up to a limit in bytes: a larger one is never read whole.
      *
      * @throws HttpException 413 when the body is larger
      */
-    public static function body(ServerRequestInterface $request): string
+    public static function body(ServerRequestInterface $request, int $limit = self::MAX_BODY): string
     {
-        $body = Blocks::head($request->getBody(), self::MAX_BODY + 1);
+        $body = Blocks::head($request->getBody(), $limit + 1);
 
-        if (strlen($body) > self::MAX_BODY) {
-            throw new HttpException(413, 'The request body is larger than 1 MB.');
+        if (strlen($body) > $limit) {
+            throw new HttpException(413, sprintf('The request body is larger than %d bytes.', $limit));
         }
 
         return $body;
@@ -81,6 +96,17 @@ final class Json
     public static function parse(string $json): mixed
     {
         return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Decodes the JSON that a client sent, with objects as arrays.
+     *
+     * @throws JsonException when the text is not JSON, or nests more than `MAX_DEPTH` arrays and objects
+     */
+    public static function parseInput(string $json): mixed
+    {
+        // json_decode() refuses the level that it is given: 33 takes 32 levels.
+        return json_decode($json, true, self::MAX_DEPTH + 1, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -102,7 +128,7 @@ final class Json
      *
      * @return array<mixed>
      *
-     * @throws HttpException 400 when the body is not a JSON object
+     * @throws HttpException 400 when the body is not a JSON object, or is nested too deep
      */
     public static function decodeBody(string $body): array
     {
@@ -114,27 +140,16 @@ final class Json
     }
 
     /**
-     * @throws HttpException 400 when the body is not valid JSON
+     * @throws HttpException 400 when the body is not valid JSON, or is nested too deep
      */
     private static function parseBody(string $body): mixed
     {
         try {
-            return self::parse($body);
-        } catch (JsonException) {
-            throw new HttpException(400, 'The request body is not valid JSON.');
+            return self::parseInput($body);
+        } catch (JsonException $error) {
+            throw new HttpException(400, $error->getCode() === JSON_ERROR_DEPTH
+                ? sprintf('The request body nests more than %d arrays or objects.', self::MAX_DEPTH)
+                : 'The request body is not valid JSON.');
         }
-    }
-
-    private static function normalize(mixed $value): mixed
-    {
-        if ($value instanceof Resource) {
-            return $value->toArray();
-        }
-
-        if (is_array($value)) {
-            return array_map(self::normalize(...), $value);
-        }
-
-        return $value;
     }
 }

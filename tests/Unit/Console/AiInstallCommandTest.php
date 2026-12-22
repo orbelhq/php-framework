@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\AiInstallCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -81,12 +80,6 @@ final class AiInstallCommandTest extends TestCase
      */
     private function install(array $argv): string
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new AiInstallCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-        self::assertSame(0, $exitCode);
-        rewind($stream);
-
-        return (string) stream_get_contents($stream);
+        return CommandRun::passed(new AiInstallCommand($this->project), $argv);
     }
 }

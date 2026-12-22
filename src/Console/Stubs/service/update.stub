@@ -1,0 +1,5 @@
+
+    public function change(int $id, Input $input): {{name}}
+    {
+        return $this->repository->update($id, $input);
+    }
