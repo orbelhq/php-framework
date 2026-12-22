@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\SchemaRules;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -218,10 +217,6 @@ final class MakeApiCommandTest extends TestCase
      */
     private function make(array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        new MakeApiCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-
-        return Json::decode((string) stream_get_contents($stream, offset: 0));
+        return Json::decode(CommandRun::of(new MakeApiCommand($this->project), $argv)[1]);
     }
 }

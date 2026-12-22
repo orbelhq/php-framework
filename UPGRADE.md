@@ -63,6 +63,15 @@ A PHP warning or notice in a route or a middleware now answers `500`, in the tes
 production: code that read a missing key as `null`, or ignored a warning, must check first (`$row['name'] ?? null`,
 `is_file()`). The log names each one. A deprecation only logs a line. A warning of a command makes it exit `1`.
 
+`orbel check` now runs PHPUnit without `phpunit.xml(.dist)`, over the files of `tests/` whose name ends with
+`Test.php` or `.phpt`: require `phpunit/phpunit` `^11.5.19`, and
+
+- move a test that needs a server out of `tests/`, and rename a test file whose name ends otherwise: it is not run;
+- set the variables of the tests in `environment()` of `TestCase`: the `<env>`, `<server>`, `<ini>` and `<const>` of
+  `phpunit.xml` no longer apply, nor does its `bootstrap` or an `<extensions>`;
+- fix a test that warns, is risky, skipped or incomplete, or raises a deprecation: with no `<source>`, a deprecation
+  raised in `vendor/` fails the run too.
+
 ## From 2.0 to 2.1
 
 - A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your

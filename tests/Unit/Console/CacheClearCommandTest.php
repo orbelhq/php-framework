@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\CacheClearCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -68,11 +67,6 @@ final class CacheClearCommandTest extends TestCase
      */
     private function clear(): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new CacheClearCommand($this->project)->run(Arguments::parse([]), new Output($stream));
-        rewind($stream);
-
-        return [$exitCode, (string) stream_get_contents($stream)];
+        return CommandRun::of(new CacheClearCommand($this->project), []);
     }
 }
