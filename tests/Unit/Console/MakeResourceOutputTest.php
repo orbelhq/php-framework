@@ -14,12 +14,14 @@ use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class MakeResourceOutputTest extends TestCase
 {
+    public const string FIELD_REFUSAL = '"%s" cannot be a field of a model: '
+        . 'it is not a valid field name ([a-z_][a-z0-9_]*, not id).';
+
     /** The files of the SolarPanels domain, after `src/SolarPanels/`. */
     private const array FILES = [
         'SolarPanels',
@@ -82,17 +84,6 @@ final class MakeResourceOutputTest extends TestCase
         );
     }
 
-    #[TestWith(['solarPanel'])]
-    #[TestWith(['Solar-panel'])]
-    public function testANameMustBeInPascalCase(string $name): void
-    {
-        $this->expectExceptionObject(
-            new InvalidArgumentException('Give a model name in PascalCase: orbel make:resource Product name:string'),
-        );
-
-        $this->make([$name]);
-    }
-
     #[DataProvider('invalidFields')]
     public function testAFieldMustBeALowercaseNameWithAKnownType(string $definition): void
     {
@@ -129,7 +120,7 @@ final class MakeResourceOutputTest extends TestCase
 
     public function testNoCaseOfIdCanBeAField(): void
     {
-        $this->expectExceptionObject(new InvalidArgumentException('"ID" cannot be a field of a model.'));
+        $this->expectExceptionObject(new InvalidArgumentException(sprintf(self::FIELD_REFUSAL, 'ID')));
 
         new MakeResourceCommand($this->project)->write('Note', ['ID' => 'string'], '/notes', 1);
     }

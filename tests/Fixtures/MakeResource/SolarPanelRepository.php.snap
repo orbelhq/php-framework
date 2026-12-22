@@ -8,8 +8,9 @@ use App\SolarPanels\Domain\SolarPanel;
 use Orbel\Data\Repository;
 
 /**
- * Reads and writes storage/data/solar_panels.json, or the SQL table of that name with
- * STORAGE_DRIVER=database. Only Application/ uses it.
+ * Stores the table solar_panels:
+ * a JSON file in storage/data/, or a SQL table with STORAGE_DRIVER=database.
+ * Only Application/ uses it.
  *
  * @extends Repository<SolarPanel>
  */

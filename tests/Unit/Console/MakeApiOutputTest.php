@@ -36,33 +36,76 @@ final class MakeApiOutputTest extends TestCase
         $this->writeTwoVersions();
 
         self::assertSame(
-            [0, "Created: Product, OrderItem (already there: User)\n"],
+            [0, "Created: Product, OrderLine (already there: User)\n"],
             $this->make(['api.json']),
         );
         self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
-        self::assertFileExists($this->project . '/src/OrderItems/Interface/OrderItemController.php');
+        self::assertFileExists($this->project . '/src/OrderLines/Interface/OrderLineController.php');
         self::assertStringContainsString(
-            "use App\\OrderItems\\Interface\\OrderItemController;\n",
+            "use App\\OrderLines\\Interface\\OrderLineController;\n",
             (string) file_get_contents($this->project . '/routes/v2.php'),
         );
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
 
-    public function testTheRoutesKeepThePathOfTheDocument(): void
+    public function testAPathWhoseNameIsVagueIsRefusedBeforeAnyFile(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
             '/v1/order_items' => self::post(['qty' => ['type' => 'integer']]),
+        ]]));
+
+        try {
+            $this->make([]);
+            self::fail('A vague name should be refused.');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(
+                'The name OrderItem is vague (item): name what it holds or does: '
+                . 'rename /v1/order_items in the document',
+                $error->getMessage(),
+            );
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src/OrderItems');
+    }
+
+    public function testAVagueFieldIsRefusedBeforeAnyFile(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/products' => self::post(['name' => ['type' => 'string']]),
+            '/v1/orders' => self::post(['item_count' => ['type' => 'integer']]),
+        ]]));
+
+        try {
+            $this->make([]);
+            self::fail('A vague field should be refused.');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(
+                'The field "item_count" of POST /v1/orders is vague (item): name what it holds: nothing was written.',
+                $error->getMessage(),
+            );
+        }
+
+        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
+    }
+
+    public function testTheRoutesKeepThePathOfTheDocument(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/order_lines' => self::post(['qty' => ['type' => 'integer']]),
         ]]));
 
         $this->make([]);
         $routes = (string) file_get_contents($this->project . '/routes/v1.php');
 
         self::assertStringContainsString(
-            "    \$router->get('/order_items/{id}', [\$controller, 'show'])\n"
-            . "        ->summary('Show an order item');",
+            "    \$path = '/order_lines';\n"
+            . "    \$router->get(\$path, [\$controller, 'index'])\n"
+            . "        ->summary('List the order lines')\n"
+            . "        ->rules(OrderLineController::INDEX);\n\n"
+            . "    \$router->get(\$path . '/{id}', [\$controller, 'show'])\n"
+            . "        ->summary('Show an order line');",
             $routes,
         );
-        self::assertStringContainsString("->summary('List the order items')", $routes);
     }
 
     public function testAPluralInIesNamesItsModelInY(): void
@@ -75,7 +118,7 @@ final class MakeApiOutputTest extends TestCase
 
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
-            "\$router->get('/categories/{id}', [\$controller, 'show'])",
+            "\$path = '/categories';",
             (string) file_get_contents($this->project . '/routes/v1.php'),
         );
     }
@@ -113,14 +156,14 @@ final class MakeApiOutputTest extends TestCase
     }
 
     /**
-     * Users, which the project has, and products in version 1; order items in version 2; a path that is no resource.
+     * Users, which the project has, and products in version 1; order lines in version 2; a path that is no resource.
      */
     private function writeTwoVersions(): void
     {
         file_put_contents($this->project . '/api.json', Json::encode(['paths' => [
             '/v1/users' => self::post(['name' => ['type' => 'string']]),
             '/v1/products' => self::post(['name' => ['type' => 'string']], ['name']),
-            '/v2/order_items' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
+            '/v2/order_lines' => self::post(['qty' => ['type' => 'integer', 'minimum' => 1]]),
             '/v2/ping' => ['get' => []],
             '/health' => self::post(['ok' => ['type' => 'boolean']]),
         ]]));

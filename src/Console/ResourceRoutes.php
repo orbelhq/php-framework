@@ -20,7 +20,7 @@ final class ResourceRoutes
 
     /**
      * @param array<string, string> $rules field => validation rules of the creation
-     * @param string $path such as `/order-items`
+     * @param string $path such as `/order-lines`
      *
      * @return array<string, string> placeholder => value, for the `routes` and `controller` stubs
      */

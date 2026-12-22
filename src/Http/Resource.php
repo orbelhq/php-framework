@@ -13,9 +13,11 @@ use LogicException;
  * // @extends Resource<User>
  * final class UserResource extends Resource
  * {
+ *     private const array FIELDS = ['id', 'email'];
+ *
  *     public function toArray(): array
  *     {
- *         return ['id' => $this->id, 'email' => $this->email];
+ *         return $this->only(self::FIELDS);
  *     }
  * }
  *
@@ -23,7 +25,8 @@ use LogicException;
  * return UserResource::collection($this->users->paginate($page));
  * ```
  *
- * `$this->email` reads the property of the model, also available as `$this->model`.
+ * `$this->email` reads the property of the model, also available as `$this->model`. A computed field stays written
+ * out: `return [...$this->only(self::FIELDS), 'total' => $this->price * $this->quantity];`.
  *
  * @template T of object
  *
@@ -72,6 +75,21 @@ abstract class Resource
      * @return array<string, mixed>
      */
     abstract public function toArray(): array;
+
+    /**
+     * The listed properties of the model, keyed by their name, in the order of the list. A name is checked when the
+     * resource renders, not by PHPStan as `$this->name` is: a test that renders the resource finds a wrong one.
+     *
+     * @param list<string> $fields
+     *
+     * @return array<string, mixed>
+     *
+     * @throws LogicException when the model has no public property of one of the names
+     */
+    final protected function only(array $fields): array
+    {
+        return array_combine($fields, array_map($this->__get(...), $fields));
+    }
 
     /**
      * Reads a property of the model: the only magic method of Orbel, read-only. The properties are those the model

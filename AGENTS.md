@@ -57,7 +57,7 @@ says where each one keeps each concept.
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
   update it when a module or an extension point changes.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  that map has no cycle and the rules refuse any other use, and any code under `Orbel\` outside a listed module.
+  that map has no cycle and the rules refuse any other use. A folder the map does not list uses no other module.
   `Foundation` wires the modules together.
 - In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
   `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.

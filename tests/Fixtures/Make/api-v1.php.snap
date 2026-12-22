@@ -7,22 +7,23 @@ use Orbel\Routing\Router;
 
 $products = static function (Router $router): void {
     $controller = ProductController::class;
-    $router->get('/products', [$controller, 'index'])
+    $path = '/products';
+    $router->get($path, [$controller, 'index'])
         ->summary('List the products')
         ->rules(ProductController::INDEX);
 
-    $router->get('/products/{id}', [$controller, 'show'])
+    $router->get($path . '/{id}', [$controller, 'show'])
         ->summary('Show a product');
 
-    $router->post('/products', [$controller, 'store'])
+    $router->post($path, [$controller, 'store'])
         ->summary('Create a product')
         ->rules(ProductController::STORE);
 
-    $router->patch('/products/{id}', [$controller, 'update'])
+    $router->patch($path . '/{id}', [$controller, 'update'])
         ->summary('Change a product')
         ->rules(ProductController::UPDATE);
 
-    $router->delete('/products/{id}', [$controller, 'destroy'])
+    $router->delete($path . '/{id}', [$controller, 'destroy'])
         ->summary('Delete a product');
 };
 

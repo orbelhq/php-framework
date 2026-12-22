@@ -8,8 +8,9 @@ use App\{{plural}}\Domain\{{name}};
 use Orbel\Data\Repository;
 
 /**
- * Reads and writes storage/data/{{lowerPlural}}.json, or the SQL table of that name with
- * STORAGE_DRIVER=database. Only Application/ uses it.
+ * Stores the table {{lowerPlural}}:
+ * a JSON file in storage/data/, or a SQL table with STORAGE_DRIVER=database.
+ * Only Application/ uses it.
  *
  * @extends Repository<{{name}}>
  */

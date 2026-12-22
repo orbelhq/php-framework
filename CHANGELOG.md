@@ -8,6 +8,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Resource::only(['id', 'name'])` returns the listed properties of the model in their order: a resource lists its
+  public fields in a constant, whatever their number, and `toArray()` stays one line. `make:resource` writes this.
+- A namespace right under the root of a project that `parameters.orbel.modules` does not list, such as `App\Http`
+  or `App\Console`, is a module that uses no other module and that each module of the map may use, once the map
+  lists one module (the first segment of its first key gives the root, so modules sit right under a root of one
+  segment, such as `App`): the map lists only the modules that use others.
 - The routes of a version can be split into one file per domain: `routes/v1.php`, then each file of `routes/v1/` by
   name, such as `routes/v1/users.php`, is loaded under `/v1`. `orbel version:new` copies them all.
 - `APP_HOSTS`, such as `api.example.com,10.0.0.2`: a request to another host answers `421`, except `GET /health` and
@@ -28,6 +34,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - A JSON body has 128 KiB at most, 1 MB before: `413` beyond. A route that takes more says so with
   `->maxBody(1_048_576)`.
+- `orbel make:controller Order` writes `src/Orders/Interface/OrderController.php`, the place of a controller in its
+  module. `make:controller`, `make:middleware`, `make:command`, `make:test`, `make:resource` and `make:api` refuse a
+  name that `orbel check` refuses, vague such as `UserData` or with a vague plural, and a name over 40 characters;
+  `make:resource` and `make:api` refuse a vague field, such as `item_count`.
+- The generated docblocks and routes hold in 120 columns: the files of a domain pass `orbel check` for a name of 40
+  characters and 30 fields.
+- `ModuleDependencyRule` refuses as in no module only the code right in the root namespace, such as `App`.
 - `APP_DEBUG` counts only when `APP_ENV` is `local`, `development` or `testing`; any other value ignores it, as
   `production` did, and `orbel about` shows debug as it is applied.
 - In debug, the API answers localhost and the hosts of `APP_HOSTS` only, whatever the address of the client: a phone
@@ -97,6 +110,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   checks the connection with `SELECT 1`, and no statement runs twice. Pass `static fn(): PDO => ...` to
   `new Database()` so that a connection of your own can be opened again.
 - `Database::fromEnv()` connects at the first statement: a route that reads no table answers while the database is down.
+- `orbel make:resource List` and the other generators refuse a word of PHP, or a class that the generated code
+  imports such as `Page` or `Model`, as a name, where they wrote code that does not run.
+- `orbel make:middleware` with no name shows the command with a name, `orbel make:middleware RequireAdmin`, where it
+  showed its description.
 - The request holds one `Host` header, as sent, where it held it twice: `/mcp` refused every message with an
   `Origin`, the one of the API included.
 - A query string or a form field (a name or a value) that is not UTF-8 answers 400, before any rule: it could

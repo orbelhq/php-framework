@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Orders;
+namespace App\Orders\Interface;
 
 /**
- * The endpoints of orders. Each method returns a OrderResource, the JSON contract of the API.
+ * The endpoints of the module. Each method returns a resource, the JSON contract of the API.
  */
 final readonly class OrderController
 {

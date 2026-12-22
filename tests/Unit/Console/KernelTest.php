@@ -143,7 +143,7 @@ final class KernelTest extends TestCase
     public function testACommandThatThrowsPrintsTheErrorAndFails(): void
     {
         $kernel = static fn(Output $output): Kernel => new Kernel([new MakeResourceCommand('/project')], $output);
-        $message = 'Give a model name in PascalCase: orbel make:resource Product name:string';
+        $message = 'Give a name in PascalCase, of at most 40 characters: orbel make:resource Product name:string';
 
         self::assertSame([1, 'Error: ' . $message . PHP_EOL], $this->runKernel($kernel, ['orbel', 'make:resource']));
         self::assertSame(

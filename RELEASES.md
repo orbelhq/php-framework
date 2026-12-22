@@ -17,7 +17,9 @@ skeleton (`orbel/php`) share the same major and minor numbers: `orbel/php` 1.2 r
 The public API is every class, interface, method and option that is not marked `@internal`, and the behaviour
 they document. A class marked `@internal`, such as the router's dispatcher or a console command, is the plumbing
 that Orbel runs for you: it may change in any minor release. An interface that Orbel implements and marks "do not
-implement", such as `Orbel\Data\Table`, may gain a method in a minor release.
+implement", such as `Orbel\Data\Table`, may gain a method in a minor release. A base class that you extend, such
+as `Orbel\Http\Resource`, may gain a protected or public method in a minor release: a method of your own of the
+same name is renamed then, as UPGRADE.md says.
 
 Every release is a Git tag `vX.Y.Z` with its GitHub release. Packagist publishes it automatically.
 

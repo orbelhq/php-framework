@@ -80,7 +80,7 @@ final class MakeResourceCommandTest extends TestCase
         );
         self::assertStringContainsString("        'sort' => 'in:id,name,price,-id,-name,-price',\n", $controller);
         self::assertStringContainsString(
-            "    \$router->post('/lamps', [\$controller, 'store'])\n"
+            "    \$router->post(\$path, [\$controller, 'store'])\n"
             . "        ->summary('Create a lamp')\n"
             . '        ->rules(LampController::STORE);',
             $this->read('routes/v1.php'),
@@ -127,15 +127,15 @@ final class MakeResourceCommandTest extends TestCase
         mkdir($this->project . '/routes');
         file_put_contents(
             $this->project . '/routes/v1.php',
-            ProjectFile::routes("\$router->resource('order_items', []);"),
+            ProjectFile::routes("\$router->resource('order_lines', []);"),
         );
 
-        $this->make(['OrderItem', '--eject', '--json']);
+        $this->make(['OrderLine', '--eject', '--json']);
 
-        self::assertStringContainsString("\$router->get('/order_items/{id}'", $this->read('routes/v1.php'));
+        self::assertStringContainsString("\$path = '/order_lines';", $this->read('routes/v1.php'));
         self::assertStringContainsString(
-            'storage/data/order_items.json',
-            $this->read('src/OrderItems/Infrastructure/OrderItemRepository.php'),
+            'Stores the table order_lines:',
+            $this->read('src/OrderLines/Infrastructure/OrderLineRepository.php'),
         );
     }
 
@@ -204,7 +204,7 @@ final class MakeResourceCommandTest extends TestCase
             new MakeResourceCommand($this->project)->write('Note', [$field => 'string'], '/notes', 1);
             self::fail('The field should be refused.');
         } catch (InvalidArgumentException $error) {
-            self::assertSame(sprintf('"%s" cannot be a field of a model.', $field), $error->getMessage());
+            self::assertSame(sprintf(MakeResourceOutputTest::FIELD_REFUSAL, $field), $error->getMessage());
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');

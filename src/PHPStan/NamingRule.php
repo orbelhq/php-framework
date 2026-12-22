@@ -13,17 +13,12 @@ use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Refuses vague names (AGENTS.md): a class, function, method, property, parameter or variable whose name holds a
- * word such as `data` or `manager` says nothing of its role.
+ * word of `VagueName`, such as `data` or `manager`, says nothing of its role.
  *
  * @implements Rule<Node>
  */
 final readonly class NamingRule implements Rule
 {
-    private const array VAGUE = [
-        'data', 'datas', 'item', 'items', 'temp', 'tmp', 'helper', 'helpers', 'manager', 'managers', 'util', 'utils',
-        'misc', 'stuff', 'thing', 'things', 'foo', 'bar', 'baz',
-    ];
-
     #[Override]
     public function getNodeType(): string
     {
@@ -80,19 +75,9 @@ final readonly class NamingRule implements Rule
      */
     private static function errorsOf(string $name): array
     {
-        $vague = array_intersect(self::words($name), self::VAGUE);
+        $vague = VagueName::in($name);
 
         return $vague === [] ? [] : [self::error($name, $vague)];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function words(string $name): array
-    {
-        $words = preg_split('/_|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=\D)(?=\d)|(?<=\d)(?=\D)/', $name);
-
-        return array_map(strtolower(...), $words === false ? [] : $words);
     }
 
     /**

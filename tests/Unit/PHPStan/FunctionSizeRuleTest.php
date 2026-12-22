@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\PHPStan;
 
-use Orbel\Console\Commands\MakeResourceCommand;
-use Orbel\Filesystem\Folders;
 use Orbel\PHPStan\FunctionSizeRule;
+use Orbel\Tests\Fixtures\GeneratedProject;
 use Override;
 use PHPStan\Analyser\Error;
 use PHPStan\Rules\Rule;
@@ -39,22 +38,9 @@ final class FunctionSizeRuleTest extends RuleTestCase
         ]);
     }
 
-    public function testTheGeneratedControllerAndRoutesOfADomainKeepTheLimitsWhateverTheirFields(): void
+    public function testTheGeneratedCodeKeepsTheLimitsWhateverTheNameAndTheFields(): void
     {
-        $project = sys_get_temp_dir() . '/orbel-size-' . bin2hex(random_bytes(4));
-        $fields = array_map(static fn(int $field): string => 'field_' . $field, range(1, 30));
-        $files = new MakeResourceCommand($project)->write(
-            'InternationalShippingContainerLabel',
-            array_fill_keys($fields, 'required|string|max:80'),
-            '/international-shipping-container-labels',
-            1,
-        );
-
-        try {
-            $this->analyse([$project . '/' . $files[4], $project . '/' . $files[5]], []);
-        } finally {
-            Folders::remove($project);
-        }
+        GeneratedProject::check(fn(array $files) => $this->analyse($files, []));
     }
 
     public function testEachLimitHasItsIdentifier(): void

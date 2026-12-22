@@ -21,7 +21,7 @@ final class MakeCommandOutputTest extends TestCase
         'controller' => [
             'controller',
             'Order',
-            'src/Orders/OrderController.php',
+            'src/Orders/Interface/OrderController.php',
             'Add its methods, each returning a resource, and their routes in routes/v1.php.',
         ],
         'middleware' => [
@@ -87,10 +87,11 @@ final class MakeCommandOutputTest extends TestCase
     }
 
     #[TestWith(['xOrder'])]
+    #[TestWith(['ShippingContainerLabelOfAnInternational12'])]
     #[TestWith(['Order-x'])]
     public function testTheNameMustBeWholePascalCase(string $name): void
     {
-        $usage = 'Give a name in PascalCase: orbel ' . new MakeCommand($this->project, 'controller')->description();
+        $usage = 'Give a name in PascalCase, of at most 40 characters: orbel make:controller Order';
 
         try {
             $this->make('controller', [$name]);
@@ -101,6 +102,68 @@ final class MakeCommandOutputTest extends TestCase
         }
 
         self::fail(sprintf('"%s" should be refused.', $name));
+    }
+
+    public function testTheDescriptionEndsWithTheCommandAndAName(): void
+    {
+        self::assertSame(
+            'Create a PSR-15 middleware in src/Http: orbel make:middleware RequireAdmin',
+            new MakeCommand($this->project, 'middleware')->description(),
+        );
+    }
+
+    public function testAVagueNameIsRefusedAsOrbelCheckRefusesIt(): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            'The name UserData is vague (data): name what it holds or does: orbel make:controller Order',
+        ));
+
+        $this->make('controller', ['UserData']);
+    }
+
+    public function testANameWhosePluralIsVagueIsRefused(): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            'The name ADATAS is vague (data): name what it holds or does: orbel make:controller Order',
+        ));
+
+        $this->make('controller', ['ADATAS']);
+    }
+
+    #[TestWith(['Class'])]
+    #[TestWith(['List'])]
+    #[TestWith(['Die'])]
+    #[TestWith(['Page'])]
+    #[TestWith(['Model'])]
+    #[TestWith(['Override'])]
+    #[TestWith(['Implement'])]
+    #[TestWith(['Extend'])]
+    #[TestWith(['Thi'])]
+    public function testAWordOfPhpOrAClassOfTheGeneratedCodeIsRefused(string $name): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            $name . ' is a word of PHP or a class that the generated code uses: orbel make:controller Order',
+        ));
+
+        $this->make('controller', [$name]);
+    }
+
+    public function testEachVagueWordOfANameIsNamed(): void
+    {
+        $this->expectExceptionMessage('The name TempDataManager is vague (temp, data, manager)');
+
+        $this->make('test', ['TempDataManager']);
+    }
+
+    public function testAMissingNameShowsTheCommandWithAName(): void
+    {
+        $this->expectExceptionObject(
+            new InvalidArgumentException(
+                'Give a name in PascalCase, of at most 40 characters: orbel make:middleware RequireAdmin',
+            ),
+        );
+
+        $this->make('middleware', []);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use InvalidArgumentException;
 use JsonException;
 use Orbel\Console\Arguments;
+use Orbel\Console\ClassName;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\SafeSchema;
@@ -102,7 +103,7 @@ final readonly class MakeApiCommand implements Command
      * @param array<mixed> $document
      *
      * @return list<array{int, string, array<string, string>, string}> version, model name, rules and path of each
-     *     resource, the path as the document writes it without its version: `/order_items`
+     *     resource, the path as the document writes it without its version: `/order_lines`
      */
     private static function resources(array $document): array
     {
@@ -131,7 +132,10 @@ final readonly class MakeApiCommand implements Command
      */
     private static function described(string $path, string $version, string $plural, array $schema): array
     {
-        $name = str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($plural))));
+        $name = ClassName::of(
+            str_replace(' ', '', ucwords(str_replace('_', ' ', Plural::singular($plural)))),
+            sprintf('rename %s in the document', $path),
+        );
 
         return [(int) $version, $name, SchemaRules::of(SafeSchema::checked($path, $schema)), '/' . $plural];
     }

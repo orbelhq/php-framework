@@ -40,7 +40,7 @@ final class MakeCommandTest extends TestCase
     public static function kinds(): array
     {
         return [
-            'controller' => ['controller', 'Order', 'src/Orders/OrderController.php'],
+            'controller' => ['controller', 'Order', 'src/Orders/Interface/OrderController.php'],
             'middleware' => ['middleware', 'RequireAdmin', 'src/Http/RequireAdmin.php'],
             'command' => ['command', 'SendReport', 'src/Console/SendReportCommand.php'],
             'test' => ['test', 'BlogPost', 'tests/Feature/BlogPostsTest.php'],
