@@ -17,6 +17,15 @@ use Psr\Http\Message\StreamInterface;
 
 final class ResponseEmitterTest extends TestCase
 {
+    /** The lines that the 201 of testItSendsTheStatusLineEachHeaderValueAndTheBody() sends, a line per value. */
+    private const array SENT = [
+        'HTTP/1.1 201 Created',
+        'Vary: Accept',
+        'Vary: Origin',
+        'Content-Type: application/json',
+        'X-Content-Type-Options: nosniff',
+    ];
+
     public function testItSendsTheStatusLineEachHeaderValueAndTheBody(): void
     {
         $sapi = new RecordingSapi();
@@ -27,16 +36,7 @@ final class ResponseEmitterTest extends TestCase
         $this->expectOutputString('{}');
         new ResponseEmitter($sapi)->emit($response);
 
-        self::assertSame(
-            [
-                ['HTTP/1.1 201 Created', true, 201],
-                ['Vary: Accept', false, 0],
-                ['Vary: Origin', false, 0],
-                ['Content-Type: application/json', false, 0],
-                ['X-Content-Type-Options: nosniff', false, 0],
-            ],
-            $sapi->headers,
-        );
+        self::assertSame([201, self::SENT], [$sapi->status, $sapi->headers]);
         self::assertSame(['X-Powered-By'], $sapi->removed);
     }
 
