@@ -30,6 +30,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
+  file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
+  a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.
+  `addToAssertionCount()` and the attributes `IgnoreDeprecations`, `IgnorePhpunitDeprecations` and
+  `WithoutErrorHandler` are bypasses, and every refused name is found in any letter case. PHPUnit 11.5.19 is required.
 - `make:resource` and `make:api` write the routes of a domain in its `Interface\` layer,
   `src/Products/Interface/ProductRoutes.php`, which its façade gives as `Products::routes()`, and add its line to
   `routes/api.php`, created when it is missing. They no longer write `routes/v{n}/products.php`.

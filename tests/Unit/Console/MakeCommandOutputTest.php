@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -174,10 +173,6 @@ final class MakeCommandOutputTest extends TestCase
      */
     private function make(string $kind, array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new MakeCommand($this->project, $kind)->run(Arguments::parse($argv), new Output($stream));
-
-        return [$exitCode, (string) stream_get_contents($stream, offset: 0)];
+        return CommandRun::of(new MakeCommand($this->project, $kind), $argv);
     }
 }

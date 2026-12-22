@@ -6,12 +6,11 @@ namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
 use Orbel\Console\ActionStubs;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\DomainFiles;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -275,12 +274,7 @@ final class MakeResourceCommandTest extends TestCase
      */
     private function make(array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-        rewind($stream);
-
-        return Json::decode((string) stream_get_contents($stream));
+        return Json::decode(CommandRun::of(new MakeResourceCommand($this->project), $argv)[1]);
     }
 
     /**
@@ -288,12 +282,6 @@ final class MakeResourceCommandTest extends TestCase
      */
     private function print(array $argv): string
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-        self::assertSame(0, $exitCode);
-        rewind($stream);
-
-        return (string) stream_get_contents($stream);
+        return CommandRun::passed(new MakeResourceCommand($this->project), $argv);
     }
 }

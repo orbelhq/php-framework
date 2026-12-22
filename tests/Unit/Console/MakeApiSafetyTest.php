@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -259,10 +258,6 @@ final class MakeApiSafetyTest extends TestCase
      */
     private function make(): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        new MakeApiCommand($this->project)->run(Arguments::parse(['--json']), new Output($stream));
-
-        return Json::decode((string) stream_get_contents($stream, offset: 0));
+        return Json::decode(CommandRun::of(new MakeApiCommand($this->project), ['--json'])[1]);
     }
 }

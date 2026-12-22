@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\VersionDeprecateCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -103,14 +102,7 @@ final class VersionDeprecateOutputTest extends TestCase
      */
     private function deprecate(array $argv): string
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        self::assertSame(
-            0,
-            new VersionDeprecateCommand($this->project)->run(Arguments::parse($argv), new Output($stream)),
-        );
-
-        return (string) stream_get_contents($stream, offset: 0);
+        return CommandRun::passed(new VersionDeprecateCommand($this->project), $argv);
     }
 
     private function writeTwoDeprecatedVersions(): void

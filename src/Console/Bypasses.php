@@ -25,12 +25,14 @@ final readonly class Bypasses
     ];
 
     /**
-     * A call or an attribute that skips a test, runs it only under a condition, accepts a test without assertions
-     * or hides code from the coverage.
+     * A call or an attribute that skips a test, runs it only under a condition, accepts a test without assertions,
+     * counts an assertion that was not made, hides deprecations or the errors of PHP, or hides code from the coverage.
+     * PHP reads names of functions and classes in any case, and so do they.
      */
     private const string NAMES = '/(?:^|\\\\)(markTestSkipped|markTestIncomplete|CodeCoverageIgnore|CoversNothing'
-        . '|DoesNotPerformAssertions|expectNotToPerformAssertions|Requires(?:Php|PhpExtension|Phpunit|PhpunitExtension'
-        . '|OperatingSystem|OperatingSystemFamily|Function|Method|Setting|EnvironmentVariable))$/';
+        . '|DoesNotPerformAssertions|expectNotToPerformAssertions|addToAssertionCount|IgnoreDeprecations'
+        . '|IgnorePhpunitDeprecations|WithoutErrorHandler|Requires(?:Php|PhpExtension|Phpunit|PhpunitExtension'
+        . '|OperatingSystem|OperatingSystemFamily|Function|Method|Setting|EnvironmentVariable))$/i';
 
     /** The settings that turn a check off, by configuration file: what they do, then how to find them. */
     private const array SETTINGS = [

@@ -35,14 +35,14 @@
     },
     "suggest": {
         "phpstan/phpstan": "To hold a project to the Orbel limits with extension.neon (^2.0)",
-        "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.4)"
+        "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.5.19)"
     },
     "require-dev": {
         "ext-pdo_mysql": "*",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "phpunit/phpunit": "^11.4"
+        "phpunit/phpunit": "^11.5.19"
     },
     "autoload": {
         "psr-4": {
