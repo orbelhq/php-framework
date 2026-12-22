@@ -120,6 +120,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
   the version with `Accept-Version` has them on any path, `/health` included. `/v01` is no version.
 - A `POST` answers a `Location` only when a `GET` route answers it: `POST /v1/orders/1/cancel` answered
   `Location: /v1/orders/1/cancel/1`, which answered `404`. An action that creates nothing returns `Json::ok($result)`.
+- A test of `Orbel\Testing\TestCase` keeps its cache, its locks and its sessions in its temporary folder, with its
+  rows: they were in the `storage/cache` of the project, so a value or a session of a test reached the development
+  server and the next test. A service that `bootstrap/app.php` builds from them, such as a throttle, is in that folder
+  too. The project loads with `STORAGE_PATH` at that folder and `STORAGE_DRIVER=json` for the time of the load, and a
+  `Storage` that `bootstrap/app.php` registers itself is now kept: build it from `STORAGE_PATH` to keep the tests
+  isolated. Code that uses `Database` itself connects with the `DB_*` values: set them in `phpunit.xml`.
 - A worker opens the connection to the database again when the server closed it between two requests, after a restart
   or `wait_timeout`: every later request answered `500` until the worker restarted. The first statement of a request
   checks the connection with `SELECT 1`, and no statement runs twice. Pass `static fn(): PDO => ...` to
