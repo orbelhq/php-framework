@@ -20,6 +20,7 @@
     },
     "require": {
         "php": ">=8.4",
+        "php-64bit": "*",
         "ext-zlib": "*",
         "nyholm/psr7": "^1.8.2",
         "nyholm/psr7-server": "^1.1",
