@@ -7,7 +7,8 @@ it. Read it before your first change. The rules a change must follow are in [CON
 
 ```text
 public/index.php (project)
-  └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, builds a PSR-7 request, logs it in debug
+  └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, logs each request in debug
+      ├─ GlobalRequest          Foundation: the PSR-7 request of the PHP globals; `400` when it cannot be read
       └─ Application::handle Foundation: catches every error and renders it as problem details
           ├─ LocalOnly                Foundation: in debug, `421` to a request of this computer to another `Host`
           ├─ ApiDocs                  Foundation: `GET /docs` and `/openapi.json`, in development only
@@ -64,7 +65,7 @@ together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `Services`, `AppLoader`, `WorkerRunner`, `LocalOnly`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteCalls`, `ToolRequests`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
+| `Foundation` | `Application`, `Services`, `AppLoader`, `WorkerRunner`, `GlobalRequest`, `LocalOnly`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteCalls`, `ToolRequests`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `Sapi`, `PhpSapi`, `RequestId`, `RequestLog`, `MimeType`, `InertBody`, `Date`, `Blocks` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, `YYYY-MM-DD` dates, sending the response |
 | `Routing` | `Router`, `Route`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `FieldSchema`, `ResponseSchema`, `NullableFields`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `Formats`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
@@ -88,7 +89,7 @@ Other folders:
 | Folder | Content |
 | --- | --- |
 | `bin/orbel` | Entry point of the command line, installed in a project's `vendor/bin` |
-| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request`) |
+| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request()` and its `RequestBodyException`) |
 | `extension.neon` | The PHPStan configuration of the Orbel rules, included by the core and by projects |
 | `.githooks/` | The pre-commit hook, which runs `orbel check`; `composer install` enables it |
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |

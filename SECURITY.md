@@ -24,14 +24,15 @@ with nothing to turn on:
 - SQL is always prepared, and table and column names are checked against `[A-Za-z_][A-Za-z0-9_]*`.
 - Only the fields declared in the rules of a route reach the controller, and `id` is never written from the
   request body.
-- A JSON body is limited to 1 MB, a list to 100 items per page, and `null` is refused unless the field is
-  `nullable`.
+- A JSON body is limited to 1 MB and 32 nested levels, a list to 100 items per page, and `null` is refused unless
+  the field is `nullable`.
 - Session tokens are 256 random bits; only their SHA-256 hash is stored. The cookie `__Host-orbel_session` is
   `HttpOnly`, `Secure`, `SameSite=Lax`, and unsafe requests need the CSRF token of the session. Call
   `Sessions::rotate()` when a user signs in again or gets new privileges.
 - Errors never show their message or trace unless `APP_DEBUG=true`, and never when `APP_ENV=production`.
 - `Throttle` counts by `REMOTE_ADDR`, which a client cannot forge, or by the address `TrustedProxies` gives behind
-  a proxy you trust. An IPv6 client counts by its /64.
+  a proxy you trust. An IPv6 client counts by its /64. The scheme of the request comes from `X-Forwarded-Proto`
+  behind such a proxy only.
 - An upload keeps only an extension of a known document, image, media or archive type; never a script or a page.
 - `orbel make:api` writes nothing from an `openapi.json` whose names, enum values or bounds are not plain values.
 - A string path parameter is percent-decoded once and may hold `/` or `..` (`/files/a%2F..`): never join it to a

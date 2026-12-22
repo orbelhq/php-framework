@@ -3,4 +3,7 @@
     <projectFiles>
         <directory name="src"/>
     </projectFiles>
+    <stubs>
+        <file name="stubs/frankenphp.php"/>
+    </stubs>
 </psalm>

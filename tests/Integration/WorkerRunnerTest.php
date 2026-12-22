@@ -12,10 +12,12 @@ use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
+use Orbel\Http\ResponseEmitter;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
 use Orbel\Tests\Fixtures\FrankenPhp;
+use Orbel\Tests\Fixtures\RecordingSapi;
 use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -87,6 +89,44 @@ final class WorkerRunnerTest extends TestCase
         new WorkerRunner($this->app())->run();
 
         self::assertSame(2, FrankenPhp::$requests);
+    }
+
+    #[RunInSeparateProcess]
+    public function testAWorkerLogsARequestCutShortAndServesTheNext(): void
+    {
+        $this->worker(responses: 1);
+        FrankenPhp::$cutShort = [1];
+        [$app, $log] = $this->loggedApp(['MAX_REQUESTS' => '2']);
+
+        new WorkerRunner($app)->run();
+
+        self::assertSame(2, FrankenPhp::$requests);
+        self::assertStringContainsString(
+            'NOTICE A request was dropped: Request body incomplete',
+            (string) file_get_contents($log),
+        );
+    }
+
+    #[RunInSeparateProcess]
+    public function testAMalformedRequestAnswers400(): void
+    {
+        $_SERVER['HTTP_HOST'] = 'localhost:99999';
+        $this->expectOutputString(
+            '{"type":"about:blank","title":"Bad Request","status":400,"detail":"The request is malformed."}',
+        );
+
+        $sapi = new RecordingSapi();
+
+        new WorkerRunner($this->app(), new ResponseEmitter($sapi))->run();
+
+        self::assertSame([
+            'HTTP/1.1 400 Bad Request',
+            'Content-Type: application/problem+json',
+            'Cache-Control: no-store',
+            'X-Content-Type-Options: nosniff',
+            "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
+            'Referrer-Policy: no-referrer',
+        ], array_column($sapi->headers, 0));
     }
 
     #[RunInSeparateProcess]
@@ -220,13 +260,15 @@ final class WorkerRunnerTest extends TestCase
     }
 
     /**
+     * @param array<string, string> $env
+     *
      * @return array{Application, string} the application, and the file of its log
      */
-    private function loggedApp(bool $debug = false): array
+    private function loggedApp(array $env = [], bool $debug = false): array
     {
         $log = $this->directory . '/log';
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        $app = $this->app($debug);
+        $app = $this->app($debug, $env);
         $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
 
         return [$app, $log];
