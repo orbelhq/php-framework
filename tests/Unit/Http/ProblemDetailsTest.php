@@ -15,10 +15,18 @@ final class ProblemDetailsTest extends TestCase
     #[TestWith([402, 'Payment Required'])]
     #[TestWith([410, 'Gone'])]
     #[TestWith([414, 'URI Too Long'])]
+    #[TestWith([418, "I'm a teapot"])]
+    #[TestWith([423, 'Locked'])]
+    #[TestWith([424, 'Failed Dependency'])]
+    #[TestWith([425, 'Too Early'])]
     #[TestWith([428, 'Precondition Required'])]
     #[TestWith([431, 'Request Header Fields Too Large'])]
+    #[TestWith([451, 'Unavailable For Legal Reasons'])]
     #[TestWith([501, 'Not Implemented'])]
     #[TestWith([505, 'HTTP Version Not Supported'])]
+    #[TestWith([506, 'Variant Also Negotiates'])]
+    #[TestWith([508, 'Loop Detected'])]
+    #[TestWith([510, 'Not Extended'])]
     #[TestWith([511, 'Network Authentication Required'])]
     public function testTheTitleIsTheReasonPhraseOfTheStatus(int $status, string $title): void
     {

@@ -117,7 +117,8 @@ Rules are parsed from strings such as `required|string|max:80`. Add the name to 
 to `Rule::passes()` and the end of its message (`must be ...`) to `Rule::MESSAGES` (`src/Validation/Rule.php`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
 rule has a JSON schema equivalent, add it to `FieldSchema::TYPES` or `FieldSchema::FORMATS`
 (`src/Routing/FieldSchema.php`), and the reverse
-to `SchemaRules` for `orbel make:api`.
+to `SchemaRules` for `orbel make:api`. If the rule checks a type, add it to `Validator::TYPE_RULES`; if it is a
+format of a text, to `Validator::TEXT_RULES`: `min` and `max` then say nothing of a value of the wrong type.
 
 ### A controller argument
 
@@ -142,7 +143,8 @@ whose host is neither localhost nor in `APP_HOSTS` (`403`). Cover a change in `t
 
 ### An HTTP error
 
-Throw `HttpException($status, $detail, $extensions, $headers)` anywhere: `Application::handle()`
+Throw `new HttpException($status, $detail)`, for a status from 400 to 599, with `->headers()`, `->extensions()` and
+`->causedBy()` chained, anywhere: `Application::handle()`
 turns it into `application/problem+json`. Add a title for a new status code to
 `ProblemDetails::TITLES`. Any other exception becomes a `500`, with its message only when
 `app.debug` is true.

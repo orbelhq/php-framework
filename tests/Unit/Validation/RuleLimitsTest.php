@@ -113,6 +113,35 @@ final class RuleLimitsTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $values
+     */
+    #[TestWith([['price' => 'a'], 'numeric|min:1.5', 'The price field must be a number.'])]
+    #[TestWith([['price' => [1]], 'integer|min:3', 'The price field must be an integer.'])]
+    #[TestWith([['price' => 12345], 'string|max:3', 'The price field must be a string.'])]
+    #[TestWith([['price' => 'abc'], 'array|max:1', 'The price field must be an array.'])]
+    #[TestWith([['price' => 'abc'], 'boolean|max:1', 'The price field must be a boolean.'])]
+    #[TestWith([['price' => 'abcdef'], 'file|max:1', 'The price field must be an uploaded file.'])]
+    #[TestWith([['price' => 12345], 'email|max:80', 'The price field must be a valid email address.'])]
+    #[TestWith([['price' => 5], 'url|max:2', 'The price field must be a valid http or https URL.'])]
+    #[TestWith([['at' => 5], 'datetime|max:2', 'The at field must be a date and time such as 2026-12-31T20:00:00Z.'])]
+    #[TestWith([['price' => 5], 'uuid|max:2', 'The price field must be a UUID.'])]
+    #[TestWith([['price' => [1, 2, 3]], 'date|max:2', 'The price field must be a date such as 2026-12-31.'])]
+    #[TestWith([['price' => 1], 'numeric|min:1.5', 'The price field must be at least 1.5.'])]
+    #[TestWith([['price' => 'ab'], 'min:5', 'The price field must be at least 5 characters.'])]
+    public function testASizeIsMeasuredOnlyOnAValueOfItsType(array $values, string $rules, string $message): void
+    {
+        self::assertSame([(string) array_key_first($values) => [$message]], $this->errors($values, $rules));
+    }
+
+    public function testAFileThatIsNoImageHasNoSizeMessage(): void
+    {
+        self::assertSame(
+            ['photo' => ['The photo field must be a JPEG, PNG, GIF or WebP image.']],
+            $this->errors(['photo' => self::file(2048)], 'image|max:1'),
+        );
+    }
+
     public function testAQueryKeepsTheTextItsRulesDoNotRead(): void
     {
         self::assertSame(

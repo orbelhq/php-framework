@@ -16,6 +16,12 @@ final readonly class Validator
     /** The rules that read the storage: `unique:users`, `exists:venues`. */
     private const array STORAGE_RULES = ['unique', 'exists'];
 
+    /** The rules of a type: when one of them fails, `min` and `max` have nothing to measure. */
+    private const array TYPE_RULES = ['string', 'integer', 'numeric', 'boolean', 'array', 'file', 'image'];
+
+    /** The formats of a text: one of them that fails on another value says its type is wrong too. */
+    private const array TEXT_RULES = ['email', 'url', 'date', 'datetime', 'uuid'];
+
     /**
      * @param Closure(string): Table $tables the tables that `unique:users` and `exists:venues` read
      */
@@ -85,7 +91,7 @@ final readonly class Validator
      */
     private function validateField(array $fields, string $field, array $rules, ?int $id): array
     {
-        $names = array_map(static fn(Rule $rule): string => $rule->name, $rules);
+        $names = self::names($rules);
 
         return self::emptyMessages($fields, $field, $names)
             ?? $this->valueMessages($field, $fields[$field], $rules, $id);
@@ -102,9 +108,50 @@ final readonly class Validator
     private function valueMessages(string $field, mixed $value, array $rules, ?int $id): array
     {
         $reads = static fn(Rule $rule): bool => in_array($rule->name, self::STORAGE_RULES, true);
-        $messages = self::messagesOf($field, array_map(static fn(Rule $rule): ?string => $rule->check($value), $rules));
+        $messages = self::messagesOf($field, self::failures($value, $rules));
 
         return $messages === [] ? $this->storageMessages(array_filter($rules, $reads), $field, $value, $id) : $messages;
+    }
+
+    /**
+     * The failure of each rule, by its place, none for `min` and `max` once the value is of the wrong type:
+     * `numeric|min:1.5` on a text says only that it must be a number, `email|max:80` on a number that it must be an
+     * email address.
+     *
+     * @param list<Rule> $rules
+     *
+     * @return array<int, ?string>
+     */
+    private static function failures(mixed $value, array $rules): array
+    {
+        $names = self::names($rules);
+        $failures = array_map(static fn(Rule $rule): ?string => $rule->check($value), $rules);
+        $failed = array_intersect_key($names, array_filter($failures, is_string(...)));
+        $mistyped = self::isMistyped($value, $failed);
+
+        return $mistyped ? array_diff_key($failures, array_intersect($names, Size::RULES)) : $failures;
+    }
+
+    /**
+     * @param list<Rule> $rules
+     *
+     * @return list<string>
+     */
+    private static function names(array $rules): array
+    {
+        return array_map(static fn(Rule $rule): string => $rule->name, $rules);
+    }
+
+    /**
+     * Whether a failed rule says that the value is of another type: a rule of a type, or a format on no text.
+     *
+     * @param array<int, string> $failed the names of the failed rules
+     */
+    private static function isMistyped(mixed $value, array $failed): bool
+    {
+        $types = is_string($value) ? self::TYPE_RULES : [...self::TYPE_RULES, ...self::TEXT_RULES];
+
+        return array_intersect($failed, $types) !== [];
     }
 
     /**
