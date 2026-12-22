@@ -79,8 +79,9 @@ final class ResponseSchema
      */
     private static function paginated(ReflectionMethod $method): ?array
     {
-        preg_match('/@return\s+Paginated<\\\\?([\w\\\\]+)>/', (string) $method->getDocComment(), $match);
-        $schema = self::resource(self::resolve($match[1] ?? '', $method->getDeclaringClass()));
+        $comment = (string) $method->getDocComment();
+        $named = preg_match('/@return\s+\\\\?(?:[\w\\\\]+\\\\)?Paginated<(\\\\?[\w\\\\]+)>/', $comment, $match) === 1;
+        $schema = $named ? self::resource(self::resolve($match[1], $method->getDeclaringClass())) : null;
 
         return $schema === null ? null : self::page($schema);
     }
@@ -220,7 +221,7 @@ final class ResponseSchema
     {
         $resource = new ReflectionClass($class);
         $comment = (string) $resource->getDocComment();
-        preg_match('/@extends\s+\\\\?(?:[\w\\\\]+\\\\)?Resource<\\\\?([\w\\\\]+)>/', $comment, $match);
+        preg_match('/@extends\s+\\\\?(?:[\w\\\\]+\\\\)?Resource<(\\\\?[\w\\\\]+)>/', $comment, $match);
         $name = $match[1] ?? substr($resource->getShortName(), 0, -strlen('Resource'));
         $model = self::resolve($name, $resource);
 
@@ -228,13 +229,16 @@ final class ResponseSchema
     }
 
     /**
+     * The class that a name of the docblock means in the file of the class, through its `use` imports, or the name
+     * as written when that class does not exist.
+     *
      * @param ReflectionClass<object> $context
      */
     private static function resolve(string $name, ReflectionClass $context): string
     {
-        $sibling = $context->getNamespaceName() . '\\' . $name;
+        $class = Imports::of($context)->resolve($name);
 
-        return class_exists($sibling) ? $sibling : $name;
+        return class_exists($class) ? $class : $name;
     }
 
     /**

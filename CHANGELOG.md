@@ -29,6 +29,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   and calls, never the arguments of the calls, which can hold secrets.
 - The PHPStan rule `orbel.layerDependency`: in a module of `orbel.modules`, `Interface\` never uses `Infrastructure\`,
   `Application\` never uses `Interface\`, `Infrastructure\` uses neither of them, and `Domain\` uses no other layer.
+- The OpenAPI document describes the session: a route behind `->middleware(RequireSession::class)` asks for the
+  `bearerAuth` scheme of `components.securitySchemes` and lists its `401`. A global middleware is not read.
 
 ### Changed
 
@@ -105,6 +107,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- The OpenAPI document gives the response schema of a controller whose resource, or the model of that resource, is
+  imported with `use` from another namespace, such as `App\Users\Domain\User` in `App\Users\Interface\`: it gave
+  none. A name of `@extends Resource<User>` and `@return Paginated<UserResource>` is read as PHP reads it in the file.
 - A worker opens the connection to the database again when the server closed it between two requests, after a restart
   or `wait_timeout`: every later request answered `500` until the worker restarted. The first statement of a request
   checks the connection with `SELECT 1`, and no statement runs twice. Pass `static fn(): PDO => ...` to
