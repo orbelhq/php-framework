@@ -126,6 +126,30 @@ final class TestCaseIsolationTest extends TestCase
         }
     }
 
+    public function testTheTestEnvironmentWinsOverTheProcessForTheTimeOfTheLoad(): void
+    {
+        putenv('APP_ENV=production');
+
+        try {
+            $env = $this->app()->container->make(Env::class);
+
+            self::assertSame(['testing', 'production'], [$env->get('APP_ENV'), getenv('APP_ENV')]);
+        } finally {
+            putenv('APP_ENV');
+        }
+    }
+
+    public function testTheTestsRunInTheTestingEnvironmentWithoutARateLimitInTheirWay(): void
+    {
+        $env = $this->app()->container->make(Env::class);
+
+        self::assertSame(['testing', true, 1_000_000], [
+            $env->get('APP_ENV'),
+            $env->bool('APP_DEBUG'),
+            $env->int('THROTTLE_REQUESTS'),
+        ]);
+    }
+
     /**
      * The temporary folder of the test, which the application reads as `STORAGE_PATH`.
      */

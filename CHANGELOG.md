@@ -23,6 +23,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `HttpException` stays the error of every layer, and an uploaded file still goes down to the storage.
 - The PHPStan rule `orbel.routesFile`: a file of `routes/` never uses `Application\` nor `Infrastructure\` of a
   domain, nor the storage.
+- `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
+  `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
+  changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
+  block of `phpunit.xml.dist`.
 
 ### Changed
 
@@ -31,6 +35,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `routes/api.php`, created when it is missing. They no longer write `routes/v{n}/products.php`.
 - `orbel version:new` lists the domains of the last version in the next one, in `routes/api.php`. It still copies the
   files of a project that has a file per version. It prints `Written:` instead of `Created:`.
+- The three variables of `TestCase::environment()` win over an `<env>` of `phpunit.xml`, forced or not: a test that
+  needs another value, such as a low `THROTTLE_REQUESTS` for a 429, overrides `environment()`.
 
 ### Fixed
 
