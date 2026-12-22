@@ -29,6 +29,12 @@ final class RecordingSapi implements Sapi
     }
 
     #[Override]
+    public function started(): bool
+    {
+        return $this->status !== 0;
+    }
+
+    #[Override]
     public function noDefaultType(): void
     {
         $this->defaultType = false;

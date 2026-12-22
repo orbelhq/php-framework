@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use ErrorException;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
+use Orbel\Foundation\PhpErrors;
 use Throwable;
 
 /**
@@ -192,7 +194,7 @@ final readonly class Kernel
     private function runCommand(Command $command, Arguments $arguments): int
     {
         try {
-            return $command->run($arguments, $this->output);
+            return PhpErrors::ofCommands()->during(fn(): int => $command->run($arguments, $this->output));
         } catch (Throwable $error) {
             return $this->fail($arguments, $error);
         }
@@ -204,13 +206,25 @@ final readonly class Kernel
      */
     private function fail(Arguments $arguments, Throwable $error): int
     {
+        $message = self::message($error);
+
         try {
-            $this->output->result($arguments, ['error' => $error->getMessage()], 'Error: ' . $error->getMessage());
+            $this->output->result($arguments, ['error' => $message], 'Error: ' . $message);
         } catch (FilesystemException) {
             return 1;
         }
 
         return 1;
+    }
+
+    /**
+     * The message of the error, with its place for a PHP warning or notice: no log of a command keeps it.
+     */
+    private static function message(Throwable $error): string
+    {
+        $place = sprintf(' in %s:%d', $error->getFile(), $error->getLine());
+
+        return $error->getMessage() . ($error instanceof ErrorException ? $place : '');
     }
 
     /**

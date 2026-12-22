@@ -69,6 +69,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
   and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
   now refuses a link to a folder, which hid the files behind it from the check.
+- A PHP warning or notice of a route or a middleware, such as a key read that is not there, answers `500` problem+json
+  with the id of the request, and is logged: it gave `200 text/html` with the warning and the paths of the server
+  before the JSON, or went unseen with `display_errors` off. The tests of `Orbel\Testing\TestCase` see the same `500`.
+  A deprecation is logged and the request goes on. The worker sets `display_errors` off, and a fatal error, such as
+  the memory or the time limit, is logged, then answered `500` when nothing of a response has left. A warning of a
+  command is its error: it exits `1`, and its message names the file and the line.
 
 ## [2.1.0] - 2026-12-22
 

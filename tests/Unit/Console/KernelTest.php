@@ -15,6 +15,7 @@ use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
 use Orbel\Tests\Fixtures\ProjectFile;
+use Orbel\Tests\Fixtures\WarningCommand;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -150,6 +151,21 @@ final class KernelTest extends TestCase
             [1, Json::encode(['error' => $message]) . PHP_EOL],
             $this->runKernel($kernel, ['orbel', 'make:resource', '--json']),
         );
+    }
+
+    public function testAWarningOfACommandIsItsError(): void
+    {
+        $kernel = static fn(Output $output): Kernel => new Kernel([new WarningCommand()], $output);
+        $level = error_reporting(E_ALL);
+
+        try {
+            $result = $this->runKernel($kernel, ['orbel', 'warn']);
+        } finally {
+            error_reporting($level);
+        }
+
+        $place = dirname(__DIR__, 2) . '/Fixtures/WarningCommand.php:32';
+        self::assertSame([1, 'Error: Undefined array key "name" in ' . $place . PHP_EOL], $result);
     }
 
     /**
