@@ -19,6 +19,15 @@ final readonly class PhpSapi implements Sapi
         header_remove($name);
     }
 
+    /**
+     * Its result is not read: a value that the server locked, with `php_admin_value`, stays, and PHP adds it as before.
+     */
+    #[Override]
+    public function noDefaultType(): void
+    {
+        ini_set('default_mimetype', '');
+    }
+
     #[Override]
     public function status(string $line, int $code): void
     {

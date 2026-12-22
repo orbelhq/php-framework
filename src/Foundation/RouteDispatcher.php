@@ -123,10 +123,9 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         $match = $this->app->router->match($request->getMethod(), $request->getUri()->getPath());
         $middleware = array_map($this->resolve(...), $match->route->middleware);
         $ifMatch = new IfMatch($this, fn(Closure $work): ResponseInterface => $this->exclusive($match, $work));
-        $pipeline = new Pipeline([...$middleware, $ifMatch], new RouteHandler($this->invoker()));
-        $response = $pipeline->handle($request->withAttribute(RouteMatch::class, $match));
+        $pipeline = new Pipeline([...$middleware, $ifMatch], new RouteHandler($this->invoker(), $this->app->router));
 
-        return $this->app->versions->decorate($response, $match->route->version);
+        return $pipeline->handle($request->withAttribute(RouteMatch::class, $match));
     }
 
     /**

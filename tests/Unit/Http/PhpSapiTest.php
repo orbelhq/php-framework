@@ -24,6 +24,28 @@ final class PhpSapiTest extends TestCase
     }
 
     /**
+     * A status line sent after the line that PHP answers with its own status keeps its code.
+     */
+    #[RunInSeparateProcess]
+    public function testTheStatusLineSentLastKeepsItsCode(): void
+    {
+        $sapi = new PhpSapi();
+        $sapi->header('WWW-Authenticate: Bearer error="insufficient_scope"');
+        $sapi->header('Location: /notes/1');
+        $sapi->status('HTTP/1.1 403 Forbidden', 403);
+
+        self::assertSame(403, http_response_code());
+    }
+
+    #[RunInSeparateProcess]
+    public function testPhpAddsNoTypeOfItsOwn(): void
+    {
+        new PhpSapi()->noDefaultType();
+
+        self::assertSame('', ini_get('default_mimetype'));
+    }
+
+    /**
      * PHP answers 302 to a Location line after a 200: the line reached PHP.
      */
     #[RunInSeparateProcess]

@@ -110,6 +110,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - The OpenAPI document gives the response schema of a controller whose resource, or the model of that resource, is
   imported with `use` from another namespace, such as `App\Users\Domain\User` in `App\Users\Interface\`: it gave
   none. A name of `@extends Resource<User>` and `@return Paginated<UserResource>` is read as PHP reads it in the file.
+- An error that carries `WWW-Authenticate` or `Location` keeps its status, such as a `403` with
+  `WWW-Authenticate: Bearer error="insufficient_scope"`: PHP turned it into `401` or `302`. The status line is sent
+  after the headers.
+- A response without a `Content-Type`, such as a `204` or a `304`, goes out without one: PHP added
+  `Content-Type: text/html; charset=UTF-8`.
+- `Deprecation` and `Sunset` come with every response of a deprecated version, its errors and its paths that no route
+  matches too (`401`, `404`, `405`, `422`, `500`...): only the answers of its routes had them. A request that names
+  the version with `Accept-Version` has them on any path, `/health` included. `/v01` is no version.
+- A `POST` answers a `Location` only when a `GET` route answers it: `POST /v1/orders/1/cancel` answered
+  `Location: /v1/orders/1/cancel/1`, which answered `404`. An action that creates nothing returns `Json::ok($result)`.
 - A worker opens the connection to the database again when the server closed it between two requests, after a restart
   or `wait_timeout`: every later request answered `500` until the worker restarted. The first statement of a request
   checks the connection with `SELECT 1`, and no statement runs twice. Pass `static fn(): PDO => ...` to

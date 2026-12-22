@@ -19,11 +19,11 @@ final class ResponseEmitterTest extends TestCase
 {
     /** The lines that the 201 of testItSendsTheStatusLineEachHeaderValueAndTheBody() sends, a line per value. */
     private const array SENT = [
-        'HTTP/1.1 201 Created',
         'Vary: Accept',
         'Vary: Origin',
         'Content-Type: application/json',
         'X-Content-Type-Options: nosniff',
+        'HTTP/1.1 201 Created',
     ];
 
     public function testItSendsTheStatusLineEachHeaderValueAndTheBody(): void
@@ -38,6 +38,16 @@ final class ResponseEmitterTest extends TestCase
 
         self::assertSame([201, self::SENT], [$sapi->status, $sapi->headers]);
         self::assertSame(['X-Powered-By'], $sapi->removed);
+    }
+
+    public function testANoContentGoesWithoutAContentTypeOfPhp(): void
+    {
+        $sapi = new RecordingSapi();
+
+        new ResponseEmitter($sapi)->emit(new Response(204, ['X-Content-Type-Options' => 'nosniff']));
+
+        self::assertSame(['X-Content-Type-Options: nosniff', 'HTTP/1.1 204 No Content'], $sapi->headers);
+        self::assertFalse($sapi->defaultType);
     }
 
     public function testABodyWithoutNosniffSendsNothing(): void
