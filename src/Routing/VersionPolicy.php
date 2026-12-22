@@ -50,6 +50,19 @@ final class VersionPolicy
     }
 
     /**
+     * The dates of an entry of `config/versions.php`: a `deprecation` date, with no `sunset` (absent or null) or one
+     * not before it. Null for any other entry, such as a sunset before its deprecation or `2027-02-30`.
+     *
+     * @internal `orbel version:deprecate` reads the config with it, as the application does.
+     *
+     * @return ?array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}
+     */
+    public static function datesOf(mixed $entry): ?array
+    {
+        return is_array($entry) ? self::datesIn($entry) : null;
+    }
+
+    /**
      * Adds the `/v{n}` prefix from the `Accept-Version` header when the path has none.
      */
     public function resolve(ServerRequestInterface $request): ServerRequestInterface
@@ -114,38 +127,51 @@ final class VersionPolicy
     /**
      * @throws InvalidArgumentException when the entry is not a version with its dates
      */
-    private function deprecateEntry(int|string $version, mixed $dates): void
+    private function deprecateEntry(int|string $version, mixed $entry): void
     {
-        if (!is_int($version) || !is_array($dates)) {
+        $dates = is_int($version) ? self::datesOf($entry) : null;
+
+        if ($dates === null) {
             throw self::invalid();
         }
 
-        $this->deprecateDates($version, $dates);
+        $this->deprecate($version, $dates['deprecation'], $dates['sunset']);
     }
 
     /**
-     * @param array<array-key, mixed> $dates
+     * @param array<array-key, mixed> $entry
+     *
+     * @return ?array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}
      */
-    private function deprecateDates(int $version, array $dates): void
+    private static function datesIn(array $entry): ?array
     {
-        $deprecation = self::date($dates['deprecation'] ?? null);
+        $deprecation = Date::parse($entry['deprecation'] ?? null);
 
-        $this->deprecate($version, $deprecation, self::sunset($dates['sunset'] ?? null, $deprecation));
+        return $deprecation === null ? null : self::withSunset($deprecation, $entry);
     }
 
-    private static function sunset(mixed $value, DateTimeImmutable $deprecation): ?DateTimeImmutable
+    /**
+     * @param array<array-key, mixed> $entry
+     *
+     * @return ?array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable}
+     */
+    private static function withSunset(DateTimeImmutable $deprecation, array $entry): ?array
     {
-        return $value === null ? null : self::notBefore(self::date($value), $deprecation);
+        $sunset = $entry['sunset'] ?? null;
+
+        return $sunset === null
+            ? ['deprecation' => $deprecation, 'sunset' => null]
+            : self::notBefore($deprecation, Date::parse($sunset));
     }
 
-    private static function notBefore(DateTimeImmutable $sunset, DateTimeImmutable $deprecation): DateTimeImmutable
+    /**
+     * @return ?array{deprecation: DateTimeImmutable, sunset: DateTimeImmutable}
+     */
+    private static function notBefore(DateTimeImmutable $deprecation, ?DateTimeImmutable $sunset): ?array
     {
-        return $sunset < $deprecation ? throw self::invalid() : $sunset;
-    }
-
-    private static function date(mixed $value): DateTimeImmutable
-    {
-        return Date::parse($value) ?? throw self::invalid();
+        return $sunset !== null && $sunset >= $deprecation
+            ? ['deprecation' => $deprecation, 'sunset' => $sunset]
+            : null;
     }
 
     private static function invalid(): InvalidArgumentException
