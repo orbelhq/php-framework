@@ -6,12 +6,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-22
+
 ### Fixed
 
 - A request counts once per limit, whatever the number of `Throttle` with that limit it passes: a tool call of
   `/mcp`, which passes the global middleware again, no longer counts twice, and `RateLimit-Remaining` is right.
   A `Throttle` with another limit, such as one on the route of the tool, still counts the call.
-- `SECURITY.md` lists 2.x among the supported versions.
+- `SECURITY.md` and `RELEASES.md` list 2.x, the default branch, among the supported versions.
 - `Sessions::start()` answers `500` when the cache cannot store the session, instead of returning a token that
   opens nothing; `Sessions::end()` answers `500` when the cache cannot delete it, instead of leaving the token
   working.
@@ -685,7 +687,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/orbelhq/php-framework/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/orbelhq/php-framework/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/orbelhq/php-framework/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/orbelhq/php-framework/compare/v1.0.4...v1.1.0
