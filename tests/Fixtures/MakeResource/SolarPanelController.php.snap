@@ -40,7 +40,7 @@ final readonly class SolarPanelController
      */
     public function index(Page $page, Input $input): Paginated
     {
-        return SolarPanelResource::collection($this->service->list($page, $input));
+        return SolarPanelResource::collection($this->service->list($page, $input->all()));
     }
 
     public function show(int $id): SolarPanelResource
@@ -50,12 +50,12 @@ final readonly class SolarPanelController
 
     public function store(Input $input): SolarPanelResource
     {
-        return SolarPanelResource::make($this->service->create($input));
+        return SolarPanelResource::make($this->service->create($input->all()));
     }
 
     public function update(int $id, Input $input): SolarPanelResource
     {
-        return SolarPanelResource::make($this->service->change($id, $input));
+        return SolarPanelResource::make($this->service->change($id, $input->all()));
     }
 
     public function destroy(int $id): void

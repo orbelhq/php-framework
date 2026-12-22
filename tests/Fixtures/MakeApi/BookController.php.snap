@@ -28,7 +28,7 @@ final readonly class BookController
      */
     public function index(Page $page, Input $input): Paginated
     {
-        return BookResource::collection($this->service->list($page, $input));
+        return BookResource::collection($this->service->list($page, $input->all()));
     }
 
     public function show(int $id): BookResource
@@ -38,6 +38,6 @@ final readonly class BookController
 
     public function store(Input $input): BookResource
     {
-        return BookResource::make($this->service->create($input));
+        return BookResource::make($this->service->create($input->all()));
     }
 }

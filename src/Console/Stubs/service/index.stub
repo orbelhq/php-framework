@@ -1,8 +1,10 @@
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return Paginated<{{name}}>
      */
-    public function list(Page $page, Input $query): Paginated
+    public function list(Page $page, array $query): Paginated
     {
         return $this->repository->paginate($page, $query);
     }

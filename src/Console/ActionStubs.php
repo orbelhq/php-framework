@@ -25,12 +25,15 @@ final class ActionStubs
     /** The actions whose route a generated test calls. */
     private const array TESTED = ['index', 'store'];
 
-    /** The classes that the method and the use case of an action name. */
-    private const array USES = [
+    /** The classes that the method of an action names in the controller, in the order of their names. */
+    private const array CONTROLLER_USES = [
         'index' => [Page::class, Paginated::class, Input::class],
         'store' => [Input::class],
         'update' => [Input::class],
     ];
+
+    /** The classes that the use case of an action names in the service, in the order of their names. */
+    private const array SERVICE_USES = ['index' => [Page::class, Paginated::class]];
 
     /**
      * The placeholders of the `routes`, `controller`, `service` and `domain-test` stubs for these actions.
@@ -52,7 +55,8 @@ final class ActionStubs
             '{{methods}}' => self::part('controller', $ordered, $values, ''),
             '{{useCases}}' => self::part('service', $cases, $values, ''),
             '{{tests}}' => self::part('tests', array_intersect($ordered, self::TESTED), $values, "\n"),
-            '{{uses}}' => self::uses($ordered),
+            '{{controllerUses}}' => self::uses($ordered, self::CONTROLLER_USES),
+            '{{serviceUses}}' => self::uses($ordered, self::SERVICE_USES),
         ];
     }
 
@@ -68,22 +72,15 @@ final class ActionStubs
     }
 
     /**
-     * The imports in the order of `USES`, which is that of their names.
+     * The imports of these actions, each once.
      *
      * @param array<string> $actions
+     * @param array<string, list<class-string>> $uses
      */
-    private static function uses(array $actions): string
+    private static function uses(array $actions, array $uses): string
     {
-        $classes = array_unique(array_merge([], ...array_map(self::classesOf(...), $actions)));
+        $classes = array_unique(array_merge([], ...array_values(array_intersect_key($uses, array_flip($actions)))));
 
         return implode('', array_map(static fn(string $class): string => "use {$class};\n", $classes));
-    }
-
-    /**
-     * @return list<class-string>
-     */
-    private static function classesOf(string $action): array
-    {
-        return self::USES[$action] ?? [];
     }
 }

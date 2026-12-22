@@ -8,20 +8,21 @@ use App\Books\Domain\Book;
 use App\Books\Infrastructure\BookRepository;
 use Orbel\Domain\Page;
 use Orbel\Domain\Paginated;
-use Orbel\Http\Input;
 
 /**
  * The use cases of the Books module, one per method.
- * An unknown id answers 404 by itself.
+ * An unknown id throws a NotFoundException.
  */
 final readonly class BookService
 {
     public function __construct(private BookRepository $repository) {}
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return Paginated<Book>
      */
-    public function list(Page $page, Input $query): Paginated
+    public function list(Page $page, array $query): Paginated
     {
         return $this->repository->paginate($page, $query);
     }
@@ -31,8 +32,11 @@ final readonly class BookService
         return $this->repository->get($id);
     }
 
-    public function create(Input $input): Book
+    /**
+     * @param array<string, mixed> $values
+     */
+    public function create(array $values): Book
     {
-        return $this->repository->create($input);
+        return $this->repository->create($values);
     }
 }

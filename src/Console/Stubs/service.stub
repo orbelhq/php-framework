@@ -6,10 +6,10 @@ namespace App\{{plural}}\Application;
 
 use App\{{plural}}\Domain\{{name}};
 use App\{{plural}}\Infrastructure\{{name}}Repository;
-{{uses}}
+{{serviceUses}}
 /**
  * The use cases of the {{plural}} module, one per method.
- * An unknown id answers 404 by itself.
+ * An unknown id throws a NotFoundException.
  */
 final readonly class {{name}}Service
 {

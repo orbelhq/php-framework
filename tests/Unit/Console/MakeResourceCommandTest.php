@@ -28,7 +28,7 @@ final class MakeResourceCommandTest extends TestCase
         }
         $storage = new Orbel\Data\Storage($argv[2] . '/storage');
         $lamps = new App\Lamps\Application\LampService(new App\Lamps\Infrastructure\LampRepository($storage));
-        $lamps->create(new Orbel\Http\Input(['name' => 'Arc', 'price' => 9.5]));
+        $lamps->create(['name' => 'Arc', 'price' => 9.5]);
         $controller = new App\Lamps\Interface\LampController($lamps);
         $controller->update(1, new Orbel\Http\Input(['price' => 12.5]));
         $shown = $controller->show(1)->toArray();

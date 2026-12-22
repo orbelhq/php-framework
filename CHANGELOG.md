@@ -24,6 +24,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** `Page`, `Pages` and `Paginated` move from `Orbel\Http` to `Orbel\Domain`, so a use case and a
   repository list without naming HTTP. `Page::fromRequest($request)` becomes `Page::fromQuery($query)`. A page out of
   its bounds throws an `InvalidArgumentException`, a `500`; the `Page` that a controller asks for still answers `400`.
+- **Breaking:** `Repository::paginate()`, `create()` and `update()` take arrays only: a controller passes
+  `$input->all()`. The use cases that `make:resource` and `make:api` write take arrays too, so a command or a queue
+  calls them as a controller does.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
   a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.

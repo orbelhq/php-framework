@@ -1,5 +1,8 @@
 
-    public function create(Input $input): {{name}}
+    /**
+     * @param array<string, mixed> $values
+     */
+    public function create(array $values): {{name}}
     {
-        return $this->repository->create($input);
+        return $this->repository->create($values);
     }

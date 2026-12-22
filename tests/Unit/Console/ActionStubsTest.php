@@ -42,8 +42,8 @@ final class ActionStubsTest extends TestCase
     {
         $values = ActionStubs::values($actions, self::VALUES);
 
-        self::assertSame(self::named($values['{{methods}}']), self::imported($values['{{uses}}']));
-        self::assertSame(self::named($values['{{useCases}}']), self::imported($values['{{uses}}']));
+        self::assertSame(self::named($values['{{methods}}']), self::imported($values['{{controllerUses}}']));
+        self::assertSame(self::named($values['{{useCases}}']), self::imported($values['{{serviceUses}}']));
     }
 
     public function testTheServiceFindsAModelForTheFacade(): void

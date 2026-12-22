@@ -83,7 +83,7 @@ final readonly class UserController
 
     public function store(Input $input): UserResource
     {
-        return UserResource::make($this->users->create($input));
+        return UserResource::make($this->users->create($input->all()));
     }
 }
 ```

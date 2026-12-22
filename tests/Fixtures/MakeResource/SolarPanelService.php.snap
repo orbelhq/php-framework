@@ -8,20 +8,21 @@ use App\SolarPanels\Domain\SolarPanel;
 use App\SolarPanels\Infrastructure\SolarPanelRepository;
 use Orbel\Domain\Page;
 use Orbel\Domain\Paginated;
-use Orbel\Http\Input;
 
 /**
  * The use cases of the SolarPanels module, one per method.
- * An unknown id answers 404 by itself.
+ * An unknown id throws a NotFoundException.
  */
 final readonly class SolarPanelService
 {
     public function __construct(private SolarPanelRepository $repository) {}
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return Paginated<SolarPanel>
      */
-    public function list(Page $page, Input $query): Paginated
+    public function list(Page $page, array $query): Paginated
     {
         return $this->repository->paginate($page, $query);
     }
@@ -31,14 +32,20 @@ final readonly class SolarPanelService
         return $this->repository->get($id);
     }
 
-    public function create(Input $input): SolarPanel
+    /**
+     * @param array<string, mixed> $values
+     */
+    public function create(array $values): SolarPanel
     {
-        return $this->repository->create($input);
+        return $this->repository->create($values);
     }
 
-    public function change(int $id, Input $input): SolarPanel
+    /**
+     * @param array<string, mixed> $values
+     */
+    public function change(int $id, array $values): SolarPanel
     {
-        return $this->repository->update($id, $input);
+        return $this->repository->update($id, $values);
     }
 
     public function delete(int $id): void

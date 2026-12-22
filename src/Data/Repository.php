@@ -8,7 +8,6 @@ use Orbel\Domain\NotFoundException;
 use Orbel\Domain\Page;
 use Orbel\Domain\Paginated;
 use Orbel\Domain\RefusedException;
-use Orbel\Http\Input;
 use ReflectionClass;
 
 /**
@@ -101,42 +100,42 @@ abstract class Repository
      * Returns one page of models. The query, such as the validated input of the list, filters by equal values and
      * sorts by `sort` (`-id` for descending): `paginate($page, ['user_id' => 3])`.
      *
-     * @param Input|array<string, mixed> $query
+     * @param array<string, mixed> $query
      *
      * @return Paginated<T>
      */
-    public function paginate(Page $page, Input|array $query = []): Paginated
+    public function paginate(Page $page, array $query = []): Paginated
     {
-        return $this->table->paginate($page, self::values($query))->map($this->build(...));
+        return $this->table->paginate($page, $query)->map($this->build(...));
     }
 
     /**
      * Stores a new row, such as the validated input, and returns it as a model.
      *
-     * @param Input|array<string, mixed> $values
+     * @param array<string, mixed> $values
      *
      * @return T
      *
      * @throws RefusedException when a constraint of the table refuses it
      */
-    public function create(Input|array $values): object
+    public function create(array $values): object
     {
-        return $this->build($this->table->insert(self::values($values)));
+        return $this->build($this->table->insert($values));
     }
 
     /**
      * Changes the given fields of a model and returns it.
      *
-     * @param Input|array<string, mixed> $values
+     * @param array<string, mixed> $values
      *
      * @return T
      *
      * @throws NotFoundException when it does not exist
      * @throws RefusedException when a constraint of the table refuses it
      */
-    public function update(int $id, Input|array $values): object
+    public function update(int $id, array $values): object
     {
-        $row = $this->table->update($id, self::values($values)) ?? throw $this->notFound($id);
+        $row = $this->table->update($id, $values) ?? throw $this->notFound($id);
 
         return $this->build($row);
     }
@@ -150,16 +149,6 @@ abstract class Repository
         if (!$this->table->delete($id)) {
             throw $this->notFound($id);
         }
-    }
-
-    /**
-     * @param Input|array<string, mixed> $values
-     *
-     * @return array<string, mixed>
-     */
-    private static function values(Input|array $values): array
-    {
-        return $values instanceof Input ? $values->all() : $values;
     }
 
     /**
