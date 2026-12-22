@@ -6,6 +6,7 @@ namespace Orbel\Console;
 
 use InvalidArgumentException;
 use Orbel\Data\Plural;
+use Orbel\Validation\ListRules;
 use RuntimeException;
 
 /**
@@ -92,9 +93,10 @@ final readonly class DomainFiles
      */
     private function placeholders(string $name, array $rules, string $path, int $version): array
     {
-        self::assertFields(array_keys($rules));
+        $fields = ListRules::top($rules);
+        self::assertFields(array_keys($fields));
         $routes = ResourceRoutes::values($name, $rules, $path);
-        $domain = [...self::values($name, $rules), ...$routes, '{{version}}' => (string) $version];
+        $domain = [...self::values($name, $fields), ...$routes, '{{version}}' => (string) $version];
 
         return [...$domain, ...ActionStubs::values($this->actions, $domain)];
     }
