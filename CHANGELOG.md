@@ -32,6 +32,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   of your network or another container needs its host in `APP_HOSTS`.
 - `/mcp` takes the messages of a browser from localhost and the hosts of `APP_HOSTS` only: a page of your public API
   that calls it needs the host of the API there. An agent sends no `Origin` and is not concerned.
+- A comment after a value of `.env` is no longer part of it: `APP_ENV=local # my computer` is `local`. A `#` counts only
+  after a space and out of quotes: put quotes around a value that holds one, `"a # b"`.
+- A boolean or an integer of `.env` that is neither stops the start: `APP_DEBUG=flase` was false, and
+  `SESSION_LIFETIME=2h` was the default. An empty one is the default.
 - The line of an unexpected error gives the exception, its causes and its calls, and the method and path of the
   request: `ERROR Request failed: RuntimeException: Disk is full {"exception":{...},"method":"GET",...}`. The place
   moves from `at` to `exception.at`.
