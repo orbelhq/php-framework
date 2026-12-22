@@ -38,6 +38,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Security
 
+- A JSON body that nests more than 32 arrays and objects answers `400`, and such an MCP message (`/mcp`, `orbel mcp`)
+  a parse error `-32700`, where 511 passed.
 - A request whose body is shorter than its `Content-Length` no longer stops the FrankenPHP worker: it is logged and
   the worker serves the next one.
 - A request that cannot be read, such as a `Host` with a port above 65535, answers `400` as problem details.

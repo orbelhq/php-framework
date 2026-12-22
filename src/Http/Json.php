@@ -16,6 +16,9 @@ final class Json
 {
     public const int MAX_BODY = 1_048_576;
 
+    /** The most arrays and objects that the JSON of a client may nest: deeper ones serve attacks only. */
+    public const int MAX_DEPTH = 32;
+
     private const string MEDIA_TYPE = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
 
     private const int FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
@@ -84,6 +87,17 @@ final class Json
     }
 
     /**
+     * Decodes the JSON that a client sent, with objects as arrays.
+     *
+     * @throws JsonException when the text is not JSON, or nests more than `MAX_DEPTH` arrays and objects
+     */
+    public static function parseInput(string $json): mixed
+    {
+        // json_decode() refuses the level that it is given: 33 takes 32 levels.
+        return json_decode($json, true, self::MAX_DEPTH + 1, JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Decodes a JSON object or array, such as a response body or a file.
      *
      * @return array<mixed>
@@ -102,7 +116,7 @@ final class Json
      *
      * @return array<mixed>
      *
-     * @throws HttpException 400 when the body is not a JSON object
+     * @throws HttpException 400 when the body is not a JSON object, or is nested too deep
      */
     public static function decodeBody(string $body): array
     {
@@ -114,14 +128,16 @@ final class Json
     }
 
     /**
-     * @throws HttpException 400 when the body is not valid JSON
+     * @throws HttpException 400 when the body is not valid JSON, or is nested too deep
      */
     private static function parseBody(string $body): mixed
     {
         try {
-            return self::parse($body);
-        } catch (JsonException) {
-            throw new HttpException(400, 'The request body is not valid JSON.');
+            return self::parseInput($body);
+        } catch (JsonException $error) {
+            throw new HttpException(400, $error->getCode() === JSON_ERROR_DEPTH
+                ? sprintf('The request body nests more than %d arrays or objects.', self::MAX_DEPTH)
+                : 'The request body is not valid JSON.');
         }
     }
 
