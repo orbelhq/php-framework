@@ -83,18 +83,79 @@ final class MakeApiSafetyTest extends TestCase
         self::assertFileDoesNotExist($this->project . '/routes/v1.php');
     }
 
+    public function testAnEnumReachedByAReferenceIsCheckedLikeAnother(): void
+    {
+        $schema = ['type' => 'object', 'properties' => ['role' => ['$ref' => '#/components/schemas/Role']]];
+        file_put_contents($this->project . '/openapi.json', Json::encode([
+            'paths' => ['/v1/members' => ['post' => ['requestBody' => ['content' => [
+                'application/json' => ['schema' => $schema],
+            ]]]]],
+            'components' => ['schemas' => ['Role' => ['type' => 'string', 'enum' => ['user', 'admin|unique:users']]]],
+        ]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('enum');
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function laterReferences(): iterable
+    {
+        $body = ['content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/Missing']]]];
+
+        yield 'a schema that is not there' => [['post' => ['requestBody' => $body]]];
+
+        yield 'a path item of another file' => [['$ref' => 'paths.json#/books']];
+    }
+
+    /**
+     * @param array<string, mixed> $booksPath
+     */
+    #[DataProvider('laterReferences')]
+    public function testAReferenceThatCannotBeFollowedAfterAGoodResourceWritesNothing(array $booksPath): void
+    {
+        $schema = ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]];
+        $body = ['content' => ['application/json' => ['schema' => $schema]]];
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/authors' => ['post' => ['requestBody' => $body]],
+            '/v1/books' => $booksPath,
+        ]]));
+
+        $this->expectExceptionMessage('make:api cannot follow the reference');
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+        }
+    }
+
     public function testAFractionalBoundIsANumber(): void
     {
         $this->writePartsAndGadgets(['weight' => ['type' => 'number', 'minimum' => 0.5]]);
 
-        self::assertSame(['created' => ['Part', 'Gadget'], 'skipped' => []], $this->make());
+        self::assertSame(
+            ['created' => ['Part', 'Gadget'], 'skipped' => [], 'ignored' => [], 'next' => MakeApiCommandTest::NEXT],
+            $this->make(),
+        );
     }
 
     public function testQuotesAndBackslashesOfADocumentStayText(): void
     {
         $this->writeNotes();
 
-        self::assertSame(['created' => ['Note'], 'skipped' => []], $this->make());
+        self::assertSame(
+            ['created' => ['Note'], 'skipped' => [], 'ignored' => [], 'next' => MakeApiCommandTest::NEXT],
+            $this->make(),
+        );
 
         $files = [
             $this->project . '/routes/v1.php',

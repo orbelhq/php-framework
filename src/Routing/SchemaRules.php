@@ -22,12 +22,13 @@ final class SchemaRules
         'binary' => 'file',
     ];
 
-    /** JSON schema type => rule; any other type is a string */
+    /** JSON schema type => rule, a nested object being a JSON array of PHP; any other type is a string */
     private const array TYPES = [
         'integer' => 'integer',
         'number' => 'numeric',
         'boolean' => 'boolean',
         'array' => 'array',
+        'object' => 'array',
     ];
 
     /** JSON schema keyword => the rule of its bound, in the order of the rules */

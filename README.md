@@ -99,7 +99,7 @@ What Orbel does for you:
 | Container | PSR-11 with autowiring: no provider to write |
 | Configuration | `config/*.php` files and `.env` |
 | Runtime | FrankenPHP worker mode, no global state |
-| Command line | `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `version:new`, `version:deprecate`, `migrate`, `migrate:status`, `make:migration`, `db:seed`, `make:resource` (`--eject` turns a `resource()` into code), `make:api` (domains and routes from an OpenAPI document), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
+| Command line | `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `version:new`, `version:deprecate`, `migrate`, `migrate:status`, `make:migration`, `db:seed`, `make:resource` (`--eject` turns a `resource()` into code), `make:api` (domains and routes from an OpenAPI document: the operations it declares, the rules of each POST body), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
 | AI tooling | `orbel mcp`: development MCP server on stdio, with the `routes`, `openapi` and `check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
 | API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
 

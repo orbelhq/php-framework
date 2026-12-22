@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use JsonException;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\OpenFile;
-use Orbel\Http\Json;
 
 /**
  * Writes text or JSON to a stream (stdout by default).
@@ -31,9 +31,12 @@ final class Output
         $this->stream->write($text . PHP_EOL);
     }
 
+    /**
+     * @throws JsonException when the value holds text that is no UTF-8
+     */
     public function json(mixed $value): void
     {
-        $this->line(Json::encode($value));
+        $this->line(TerminalJson::encode($value));
     }
 
     /**

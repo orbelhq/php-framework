@@ -91,7 +91,7 @@ final class SafeSchema
     {
         return new InvalidArgumentException(sprintf(
             'The field %s of POST %s %s: nothing was written.',
-            json_encode($field, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            TerminalJson::encode($field),
             $path,
             $problem,
         ));

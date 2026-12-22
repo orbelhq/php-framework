@@ -20,6 +20,10 @@ use PHPUnit\Framework\TestCase;
 
 final class MakeApiCommandTest extends TestCase
 {
+    public const string NEXT = 'The rules come from the POST body; summaries, query parameters, responses, keywords '
+        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, add the tests of the '
+        . 'routes, and a migration of each table for STORAGE_DRIVER=database.';
+
     private const array RULES = [
         'name' => 'required|string|max:80',
         'email' => 'required|email',
@@ -59,7 +63,10 @@ final class MakeApiCommandTest extends TestCase
     {
         $this->writeShopWithUsers();
 
-        self::assertSame(['created' => ['Product'], 'skipped' => ['User']], $this->make(['--json']));
+        self::assertSame(
+            ['created' => ['Product'], 'skipped' => ['User'], 'ignored' => ['POST /v1/users'], 'next' => self::NEXT],
+            $this->make(['--json']),
+        );
         self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
@@ -121,7 +128,10 @@ final class MakeApiCommandTest extends TestCase
         $document['paths'] = ["/v1/lamps\n" => $paths['/v1/products']];
         file_put_contents($this->project . '/openapi.json', Json::encode($document));
 
-        self::assertSame(['created' => [], 'skipped' => []], $this->make(['--json']));
+        self::assertSame(
+            ['created' => [], 'skipped' => [], 'ignored' => ["POST /v1/lamps\n"], 'next' => null],
+            $this->make(['--json']),
+        );
         self::assertDirectoryDoesNotExist($this->project . '/src');
     }
 
