@@ -16,6 +16,7 @@ use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -64,7 +65,7 @@ final class MakeResourceOutputTest extends TestCase
         [$exitCode, $printed] = $this->make(['SolarPanel', 'title:string', 'watts:int', 'ready:bool', '--json']);
 
         self::assertSame(0, $exitCode);
-        $routes = 'routes/v1.php';
+        $routes = 'routes/v1/solar-panels.php';
         self::assertSame(['files' => [...self::paths(), $routes]], array_intersect_key($printed, ['files' => 0]));
         self::assertSame(self::snapshot('routes.snap'), file_get_contents($this->project . '/' . $routes));
 
@@ -150,7 +151,8 @@ final class MakeResourceOutputTest extends TestCase
 
         $this->make(['Note']);
 
-        self::assertFileExists($this->project . '/routes/v2.php');
+        self::assertFileExists($this->project . '/routes/v2/notes.php');
+        self::assertFileDoesNotExist($this->project . '/routes/v2.php');
         self::assertStringEqualsFile($this->project . '/routes/v1.php', ProjectFile::routes());
     }
 
@@ -162,11 +164,41 @@ final class MakeResourceOutputTest extends TestCase
 
         $this->make(['Note', '--eject']);
 
-        self::assertStringContainsString(
-            '    $notes($router);',
-            (string) file_get_contents($this->project . '/routes/v1.php'),
-        );
+        self::assertFileExists($this->project . '/routes/v1/notes.php');
+        self::assertFileDoesNotExist($this->project . '/routes/v2/notes.php');
         self::assertStringEqualsFile($this->project . '/routes/v2.php', ProjectFile::routes());
+    }
+
+    public function testAnExistingRoutesFileOfTheDomainIsNotOverwritten(): void
+    {
+        $this->make(['Note']);
+        Folders::remove($this->project . '/src/Notes');
+        $this->expectExceptionObject(new RuntimeException('routes/v1/notes.php already exists.'));
+
+        try {
+            $this->make(['Note']);
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src/Notes');
+        }
+    }
+
+    /**
+     * @param list<string> $version the statements of `routes/v1.php`
+     * @param list<string> $domain those of the routes file of the domain
+     */
+    #[TestWith([["\$router->resource('order_lines', []);"], []])]
+    #[TestWith([[], ["\$router->resource('order_lines', []);"]])]
+    public function testAnEjectedResourceNeedsTheRoutesFileOfItsDomainFree(array $version, array $domain): void
+    {
+        mkdir($this->project . '/routes/v1', 0o777, true);
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes(...$version));
+        file_put_contents($this->project . '/routes/v1/order-lines.php', ProjectFile::routes(...$domain));
+
+        $this->expectExceptionObject(new RuntimeException(
+            'routes/v1/order-lines.php already exists: move its routes to routes/v1.php and delete it, then run the '
+            . 'command again.',
+        ));
+        $this->make(['OrderLine', '--eject']);
     }
 
     public function testTheSummariesNameAnAcronymAsOneWord(): void

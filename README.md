@@ -35,7 +35,8 @@ Your API answers on http://localhost:8000.
 ## A Quick Example
 
 Each version of your API is a routes file, `routes/v1.php`, or a folder of them, `routes/v1/users.php` for the
-routes of one domain; each file returns a function of the router. Here, `routes/v1.php` declares two endpoints:
+routes of one domain, which is where `make:resource` and `make:api` write them; each file returns a function of the
+router. Here, `routes/v1.php` declares two endpoints:
 
 ```php
 return static function (Router $router): void {

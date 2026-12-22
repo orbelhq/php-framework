@@ -20,6 +20,11 @@ otherwise their routes are declared twice, or the file is refused because it ret
 - `new HttpException($status)` takes 400 to 599: return a response for any other status, such as a redirect.
 - A field of the wrong type has no `min` or `max` message any more, and the problem title of 418, 423, 424, 425, 451,
   506, 508 and 510 is its reason phrase: update a test that asserts the old ones.
+- `make:resource` no longer prints routes to paste, and its `--json` has no `routes` key: it writes them, like
+  `make:api`, in `routes/v{n}/{plural}.php`, such as `routes/v1/order-lines.php`, listed in `files`. `make:api` no
+  longer changes `routes/v{n}.php`, whose routes stay and keep working.
+- `make:resource --eject` of a domain that has a routes file already, such as `routes/v1/tasks.php`, asks to move
+  its routes to `routes/v1.php` and to delete it first.
 - `make:api` no longer adds the list, the reading, the change and the deletion to a document that declares only the
   POST of a collection: declare them in the document, or use `make:resource`.
 - `make:api` no longer writes a domain for a POST body without `properties`, such as an `allOf`: declare the

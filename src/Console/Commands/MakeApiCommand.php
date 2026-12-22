@@ -12,11 +12,12 @@ use Orbel\Console\Output;
 use Orbel\Console\TerminalJson;
 use Orbel\Data\Plural;
 use Override;
+use RuntimeException;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
- * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, and the
- * function of its routes in `routes/v1.php`, with the rules of the body: the routes of the operations that the
+ * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, and
+ * its routes in `routes/v1/products.php`, with the rules of the body: the routes of the operations that the
  * document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
  * operations are listed with the others that were not written.
  *
@@ -54,7 +55,7 @@ final readonly class MakeApiCommand implements Command
         $file = $arguments->first() ?? 'openapi.json';
         $path = str_starts_with($file, '/') ? $file : $this->basePath . '/' . $file;
         $document = ApiDocument::read($path, $file);
-        $resources = $document->resources();
+        $resources = $this->writable($document->resources());
         $done = array_reduce($resources, $this->generate(...), ['created' => [], 'skipped' => [], 'written' => []]);
         $result = [
             'created' => $done['created'],
@@ -65,6 +66,48 @@ final readonly class MakeApiCommand implements Command
         $output->result($arguments, $result, self::summary($result));
 
         return 0;
+    }
+
+    /**
+     * The resources, once none whose domain is new has its routes file already: otherwise make:api would stop after
+     * writing the domains before it.
+     *
+     * @param list<ApiResource> $resources
+     *
+     * @return list<ApiResource>
+     *
+     * @throws RuntimeException naming the first routes file there already, before any file is written
+     */
+    private function writable(array $resources): array
+    {
+        $taken = array_find($resources, $this->isTaken(...));
+
+        return $taken === null
+            ? $resources
+            : throw new RuntimeException(sprintf('%s already exists.', self::routesFile($taken)));
+    }
+
+    /**
+     * Whether the routes file of a resource whose domain is new is there already.
+     *
+     * @param ApiResource $resource
+     */
+    private function isTaken(array $resource): bool
+    {
+        return !$this->hasDomain($resource['name']) && is_file($this->basePath . '/' . self::routesFile($resource));
+    }
+
+    private function hasDomain(string $name): bool
+    {
+        return is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)));
+    }
+
+    /**
+     * @param ApiResource $resource
+     */
+    private static function routesFile(array $resource): string
+    {
+        return DomainFiles::routesFile($resource['name'], $resource['version']);
     }
 
     /**
@@ -80,7 +123,7 @@ final readonly class MakeApiCommand implements Command
     {
         $name = $resource['name'];
 
-        if (is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)))) {
+        if ($this->hasDomain($name)) {
             $result['skipped'][] = $name;
 
             return $result;
