@@ -132,6 +132,10 @@ final class SqlTableServersTest extends TestCase
 
         self::assertSame(['tag_id' => 2], $validator->validate(['tag_id' => 2], $rules)->all());
 
+        $list = ['tags' => 'array|max:9', 'tags.*.tag_id' => 'integer|exists:tags'];
+        $tags = ['tags' => [['tag_id' => 3], ['tag_id' => 1], ['tag_id' => 3]]];
+        self::assertSame($tags, $validator->validate($tags, $list)->all());
+
         $this->expectException(ValidationException::class);
         $validator->validate(['tag_id' => 99], $rules);
     }

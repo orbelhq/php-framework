@@ -8,6 +8,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Orbel\Domain\RefusedException` and `NotFoundException`: a rule in `Domain\` or `Application\` refuses without
+  naming HTTP, `throw new RefusedException('The order is already cancelled.')`. The client reads the message in a `409`
+  or a `404` problem document, from a route and from an MCP tool. A project extends `RefusedException` to name a refusal.
+- The rules of a list of objects: `'lines' => 'required|array|min:1|max:50'` with `'lines.*.product_id' =>
+  'required|integer|exists:products'`, on one level. An error names the path of its field, `lines.0.quantity`, and
+  `$input->list('lines')` gives an `Input` for each element. `exists` reads each table once, whatever the number of
+  elements. The OpenAPI document and the tools of `/mcp` describe the elements.
 - `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
   `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
   changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
@@ -15,6 +22,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- A field whose name holds a `*` is a field of a list: any other form than `lines.*.quantity`, or a list without
+  `array` and `max`, stops the start. Such a field was accepted and never read.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
   a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.

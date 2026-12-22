@@ -122,6 +122,23 @@ final class MakeResourceOutputTest extends TestCase
         );
     }
 
+    public function testAListIsOneFieldOfTheModelAndKeepsTheRulesOfItsElements(): void
+    {
+        $rules = ['lines' => 'required|array|max:9', 'lines.*.quantity' => 'required|integer'];
+        new DomainFiles($this->project, ActionStubs::ALL)->write('Order', $rules, '/orders', 1);
+        $read = fn(string $file): string => (string) file_get_contents($this->project . '/src/Orders/' . $file);
+
+        self::assertStringEndsWith(
+            "    public int \$id;\n\n    /** @var array<mixed> */\n    public array \$lines;\n}\n",
+            $read('Domain/Order.php'),
+        );
+        self::assertStringNotContainsString('.*.', $read('Interface/OrderResource.php'));
+        self::assertStringContainsString(
+            "UPDATE = ['lines' => 'array|max:9', 'lines.*.quantity' => 'required|integer'];",
+            $read('Interface/OrderController.php'),
+        );
+    }
+
     public function testNoCaseOfIdCanBeAField(): void
     {
         $this->expectExceptionObject(new InvalidArgumentException(sprintf(self::FIELD_REFUSAL, 'ID')));

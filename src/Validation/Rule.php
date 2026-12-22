@@ -72,7 +72,8 @@ final readonly class Rule
     }
 
     /**
-     * The rules of a partial update: every field becomes optional.
+     * The rules of a partial update: every field becomes optional. A list that is sent replaces the stored one, so
+     * its elements keep their required fields.
      *
      * @param array<string, string> $rules field => "required|string|max:80"
      *
@@ -82,7 +83,7 @@ final readonly class Rule
     {
         $optional = static fn(string $rule): string => implode('|', array_diff(explode('|', $rule), ['required']));
 
-        return array_map($optional, $rules);
+        return array_replace($rules, array_map($optional, ListRules::top($rules)));
     }
 
     /**
@@ -96,7 +97,7 @@ final readonly class Rule
     public static function filters(array $rules): array
     {
         $queryable = static fn(string $rule): bool => !self::hasAny($rule, ['array', 'file', 'image']);
-        $rules = array_filter($rules, $queryable);
+        $rules = array_filter(ListRules::top($rules), $queryable);
         $columns = ['id', ...array_keys($rules)];
         $sorts = [...$columns, ...array_map(static fn(string $column): string => '-' . $column, $columns)];
 

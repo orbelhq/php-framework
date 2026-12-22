@@ -108,7 +108,7 @@ final readonly class OpenApi
     private function operation(Route $route): array
     {
         $texts = ['summary' => $route->summary, 'description' => $route->description];
-        $hasBody = $route->rules !== [] && in_array($route->method, ['POST', 'PUT', 'PATCH'], true);
+        $hasBody = $route->rules !== [] && $route->takesBody;
 
         return array_filter($texts, static fn(string $text): bool => $text !== '')
             + $this->deprecation($route)

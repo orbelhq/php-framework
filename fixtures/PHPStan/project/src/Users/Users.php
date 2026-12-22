@@ -9,6 +9,7 @@ use Orbel\Data\Repository;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Database\Database;
+use Orbel\Domain\RefusedException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
 use Orbel\Http\Json;
@@ -24,7 +25,7 @@ use Psr\Http\Server\MiddlewareInterface;
 
 final class Users
 {
-    /** One name on each line, from line 29 on. */
+    /** One name on each line, from line 30 on. */
     private const array NAMES = [
         Model::class,
         Repository::class,
@@ -43,5 +44,6 @@ final class Users
         ServerRequestInterface::class,
         UploadedFileInterface::class,
         MiddlewareInterface::class,
+        RefusedException::class,
     ];
 }

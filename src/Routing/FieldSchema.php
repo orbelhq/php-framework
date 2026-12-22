@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
+use Orbel\Validation\ListRules;
 use Orbel\Validation\Rule;
 
 /**
@@ -50,15 +51,21 @@ final class FieldSchema
     ];
 
     /**
+     * The object of the fields, with the object that each element of a list is.
+     *
      * @param array<string, string> $rules
      *
      * @return array{type: 'object', properties: array<string, array<string, mixed>>, required?: list<string>}
      */
     public static function body(array $rules): array
     {
-        $fields = array_map(self::field(...), $rules);
+        $fields = array_map(self::field(...), ListRules::top($rules));
         $required = array_filter($fields, static fn(array $field): bool => $field['required']);
         $schemas = array_map(static fn(array $field): array => $field['schema'], $fields);
+
+        foreach (ListRules::of($rules) as $list => $elementRules) {
+            $schemas[$list]['items'] = self::body($elementRules);
+        }
 
         return ['type' => 'object', 'properties' => $schemas] + self::required(array_keys($required));
     }
