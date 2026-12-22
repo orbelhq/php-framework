@@ -173,7 +173,7 @@ final class DatabaseTest extends TestCase
 
         // Nothing listens on port 1: the driver of the server tries it and refuses the connection.
         $this->expectException(PDOException::class);
-        Database::fromEnv($env);
+        Database::fromEnv($env)->select('SELECT 1');
     }
 
     #[Test]

@@ -100,4 +100,16 @@ final class DatabaseServersTest extends TestCase
             self::assertNotNull($migrator->status()['0001_create_tags.sql']);
         }
     }
+
+    public function testAConnectionThatTheServerClosedIsOpenedAgain(): void
+    {
+        $isMysql = getenv('DB_CONNECTION') === 'mysql';
+        [$session] = $this->db->select($isMysql ? 'SELECT CONNECTION_ID() AS id' : 'SELECT pg_backend_pid() AS id');
+        $close = $isMysql ? 'KILL %d' : 'SELECT pg_terminate_backend(%d, 5000)';
+        Database::fromEnv(new Env(getenv()))->execute(sprintf($close, Database::idOf($session)));
+
+        $this->db->recheck();
+
+        self::assertCount(1, $this->db->select('SELECT 1 AS one'));
+    }
 }

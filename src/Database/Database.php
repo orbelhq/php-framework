@@ -26,23 +26,41 @@ final readonly class Database
 {
     public const string IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*\z/';
 
-    public function __construct(private PDO $pdo)
+    private Connection $connection;
+
+    /**
+     * @param PDO|Closure(): PDO $connection an open connection, or how to open one: only the second can be opened
+     *                                       again in a worker after the server closed it
+     */
+    public function __construct(PDO|Closure $connection)
     {
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->connection = new Connection($connection instanceof PDO ? static fn(): PDO => $connection : $connection);
     }
 
     /**
-     * Connects with `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
-     * `DB_USERNAME`, `DB_PASSWORD`, and TLS with `DB_SSL_MODE` and `DB_SSL_CA` (see {@see Dsn}).
+     * The database of `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
+     * `DB_USERNAME`, `DB_PASSWORD`, and TLS with `DB_SSL_MODE` and `DB_SSL_CA` (see {@see Dsn}). The first statement
+     * connects.
      */
     public static function fromEnv(Env $env): self
     {
         $source = Dsn::fromEnv($env);
         $user = $env->get('DB_USERNAME');
+        $user = $user === '' ? null : $user;
         $password = $env->get('DB_PASSWORD');
         $password = $password === '' ? null : $password;
 
-        return new self(PDO::connect($source->dsn, $user === '' ? null : $user, $password, $source->options));
+        return new self(static fn(): PDO => PDO::connect($source->dsn, $user, $password, $source->options));
+    }
+
+    /**
+     * Checks the connection before the next statement, and opens another one if the server closed it.
+     *
+     * @internal Orbel calls it before each request of a worker: it is not part of the public API.
+     */
+    public function recheck(): void
+    {
+        $this->connection->recheck();
     }
 
     /**
@@ -124,7 +142,7 @@ final readonly class Database
      */
     public function insert(string $table, array $values): int
     {
-        $driver = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $driver = $this->connection->pdo()->getAttribute(PDO::ATTR_DRIVER_NAME);
         $sql = sprintf('INSERT INTO %s %s', self::identifier($table), Sql::inserted(array_keys($values), $driver));
 
         return $driver === 'pgsql' ? $this->insertReturning($sql, $values) : $this->insertWithLastId($sql, $values);
@@ -151,7 +169,7 @@ final readonly class Database
     {
         $this->run($sql, array_values($values));
 
-        return (int) $this->pdo->lastInsertId();
+        return (int) $this->connection->pdo()->lastInsertId();
     }
 
     /**
@@ -213,7 +231,7 @@ final readonly class Database
      */
     public function transaction(Closure $callback): mixed
     {
-        return $this->pdo->inTransaction() ? $callback($this) : $this->inNewTransaction($callback);
+        return $this->connection->pdo()->inTransaction() ? $callback($this) : $this->inNewTransaction($callback);
     }
 
     /**
@@ -225,7 +243,7 @@ final readonly class Database
      */
     private function inNewTransaction(Closure $callback): mixed
     {
-        $this->pdo->beginTransaction();
+        $this->connection->pdo()->beginTransaction();
 
         try {
             $result = $callback($this);
@@ -245,8 +263,10 @@ final readonly class Database
      */
     private function end(bool $commit): void
     {
-        if ($this->pdo->inTransaction()) {
-            $commit ? $this->pdo->commit() : $this->pdo->rollBack();
+        $pdo = $this->connection->pdo();
+
+        if ($pdo->inTransaction()) {
+            $commit ? $pdo->commit() : $pdo->rollBack();
         }
     }
 
@@ -255,7 +275,7 @@ final readonly class Database
      */
     public function execute(string $sql): void
     {
-        $this->pdo->exec($sql);
+        $this->connection->pdo()->exec($sql);
     }
 
     /**
@@ -263,7 +283,7 @@ final readonly class Database
      */
     private function run(string $sql, array $params): PDOStatement
     {
-        $statement = $this->pdo->prepare($sql);
+        $statement = $this->connection->pdo()->prepare($sql);
         // PDO sends false as an empty string, which PostgreSQL refuses in a boolean column: send 1 and 0.
         $statement->execute(array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,

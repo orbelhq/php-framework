@@ -70,6 +70,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A worker opens the connection to the database again when the server closed it between two requests, after a restart
+  or `wait_timeout`: every later request answered `500` until the worker restarted. The first statement of a request
+  checks the connection with `SELECT 1`, and no statement runs twice. Pass `static fn(): PDO => ...` to
+  `new Database()` so that a connection of your own can be opened again.
+- `Database::fromEnv()` connects at the first statement: a route that reads no table answers while the database is down.
 - The request holds one `Host` header, as sent, where it held it twice: `/mcp` refused every message with an
   `Origin`, the one of the API included.
 - A query string or a form field (a name or a value) that is not UTF-8 answers 400, before any rule: it could
