@@ -14,7 +14,6 @@ use PHPStan\Rules\Rule;
  * Keeps each concern in its layer: only `Infrastructure` reads and writes the storage, or calls another API; only
  * `Interface` reads a request of a client and answers it; `Domain` knows neither. A business rule refuses with an
  * error of `Orbel\Domain`, whose `Page` and `Paginated` go from the controller down to the repository.
- * Every layer may still throw `HttpException`.
  *
  * @implements Rule<Namespace_>
  */
@@ -24,14 +23,16 @@ final readonly class LayerConcernRule implements Rule
     public const string STORAGE = 'Orbel\\\\Database\\\\|PDO|mysqli|SQLite3'
         . '|Orbel\\\\Data\\\\(?:Repository|Storage|\w*Table)\z';
 
-    private const string SERVER = 'Psr\\\\Http\\\\(?:Message\\\\ServerRequest|Server\\\\)|Orbel\\\\Http\\\\Resource\z';
+    /** What only a server uses. */
+    private const string SERVER = 'Psr\\\\Http\\\\(?:Message\\\\ServerRequest|Server\\\\)'
+        . '|Orbel\\\\Http\\\\(?:Input|Resource)\z';
 
     /** What declares the routes of a domain, which its façade gives to `routes/api.php`. */
     private const string ROUTING = 'Orbel\\\\Routing\\\\';
 
-    /** What a client of another API uses too, in `Infrastructure`. An uploaded file goes down to the storage. */
-    private const string MESSAGES = 'Psr\\\\Http\\\\Message\\\\(?:Request|Response)|Nyholm\\\\Psr7\\\\Response\z'
-        . '|Orbel\\\\Http\\\\Json\z';
+    /** All of HTTP, what a client of another API uses included, but an uploaded file: it goes down to the storage. */
+    private const string HTTP = 'Psr\\\\Http\\\\(?!Message\\\\UploadedFile)|Nyholm\\\\Psr7\\\\(?!UploadedFile\z)'
+        . '|Orbel\\\\Http\\\\|Orbel\\\\Validation\\\\ValidationException\z';
 
     private const string FACADE = 'the façade';
 
@@ -43,22 +44,20 @@ final readonly class LayerConcernRule implements Rule
         'Infrastructure' => [self::SERVER . '|' . self::ROUTING => self::IS_HTTP],
         'Domain' => [
             self::STORAGE => self::IS_STORAGE,
-            self::SERVER . '|' . self::MESSAGES
-                . '|Orbel\\\\Http\\\\(?!HttpException\z)|Orbel\\\\Session\\\\|' . self::ROUTING
-                => self::IS_HTTP,
+            self::HTTP . '|Orbel\\\\Session\\\\|' . self::ROUTING => self::IS_HTTP,
         ],
     ];
 
     private const array USE_CASES = [
         self::STORAGE => self::IS_STORAGE,
-        self::SERVER . '|' . self::MESSAGES => self::IS_HTTP,
+        self::HTTP => self::IS_HTTP,
     ];
 
     private const string IS_STORAGE = '%s is storage, which only Infrastructure uses, not %s: call it from a class of '
         . 'Infrastructure.';
 
     private const string IS_HTTP = '%s is HTTP, which %s never uses: answer a client in Interface, call another API in '
-        . 'Infrastructure.';
+        . 'Infrastructure, take an array or typed values, refuse with an error of Orbel\Domain.';
 
     #[Override]
     public function getNodeType(): string

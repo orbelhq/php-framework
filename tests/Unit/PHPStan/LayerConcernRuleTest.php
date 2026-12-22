@@ -8,12 +8,15 @@ use Orbel\Data\Repository;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Database\Database;
+use Orbel\Http\Date;
+use Orbel\Http\HttpException;
 use Orbel\Http\Input;
 use Orbel\Http\Json;
 use Orbel\Http\Resource;
 use Orbel\PHPStan\LayerConcernRule;
 use Orbel\Routing\Router;
 use Orbel\Session\Session;
+use Orbel\Validation\ValidationException;
 use Override;
 use PDO;
 use PDOException;
@@ -36,24 +39,25 @@ final class LayerConcernRuleTest extends RuleTestCase
         . 'Infrastructure.';
 
     private const string HTTP = '%s is HTTP, which %s never uses: answer a client in Interface, call another API in '
-        . 'Infrastructure.';
+        . 'Infrastructure, take an array or typed values, refuse with an error of Orbel\Domain.';
 
     /** The lines of the fixtures that name the storage. */
-    private const array STORED = [31 => Repository::class, 32 => Storage::class, 33 => Table::class]
-        + [34 => Database::class, 41 => PDO::class, 42 => PDOException::class];
+    private const array STORED = [33 => Repository::class, 34 => Storage::class, 35 => Table::class]
+        + [36 => Database::class, 43 => PDO::class, 44 => PDOException::class];
 
     /** The lines that name what only a server uses. */
-    private const array SERVED = [38 => Resource::class, 44 => ServerRequestInterface::class]
-        + [46 => MiddlewareInterface::class];
+    private const array SERVED = [38 => Input::class, 40 => Resource::class, 46 => ServerRequestInterface::class]
+        + [48 => MiddlewareInterface::class];
 
     /** The line that names the router, which the façade uses too. */
-    private const array ROUTED = [39 => Router::class];
+    private const array ROUTED = [41 => Router::class];
 
-    /** The lines that name what a client of another API uses too. */
-    private const array SENT = [37 => Json::class, 43 => ResponseInterface::class];
+    /** The lines that name the rest of HTTP, which a client of another API may use. */
+    private const array SENT = [37 => HttpException::class, 39 => Json::class, 45 => ResponseInterface::class]
+        + [49 => Date::class, 50 => ValidationException::class];
 
-    /** The other lines that name a part of HTTP, which goes down to the repository but not to the model. */
-    private const array CARRIED = [36 => Input::class, 40 => Session::class];
+    /** The line that names the session, which a use case may open but the model does not know. */
+    private const array OPENED = [42 => Session::class];
 
     /**
      * @param array<string, array<int, string>> $refused the names refused by their line, for each message
@@ -69,7 +73,7 @@ final class LayerConcernRuleTest extends RuleTestCase
     #[TestWith([
         'Domain/EveryConcern',
         'Domain',
-        [self::STORAGE => self::STORED, self::HTTP => self::SERVED + self::SENT + self::ROUTED + self::CARRIED],
+        [self::STORAGE => self::STORED, self::HTTP => self::SERVED + self::SENT + self::ROUTED + self::OPENED],
     ])]
     public function testEachConcernStaysInItsLayer(string $file, string $layer, array $refused): void
     {

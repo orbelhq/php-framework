@@ -27,6 +27,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** `Repository::paginate()`, `create()` and `update()` take arrays only: a controller passes
   `$input->all()`. The use cases that `make:resource` and `make:api` write take arrays too, so a command or a queue
   calls them as a controller does.
+- **Breaking:** `orbel check` refuses all of HTTP in `Application\`, in `Domain\` and in the façade of a domain
+  (`orbel.layerConcern`): every class of `Orbel\Http`, `Input` and `HttpException` included, `ValidationException`, and
+  the messages and clients of PSR-7 and PSR-18. `Infrastructure\` keeps them to call another API, but no longer `Input`.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
   a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.

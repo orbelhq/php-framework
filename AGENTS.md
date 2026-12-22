@@ -63,8 +63,9 @@ says where each one keeps each concept.
   `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
   `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
   go through the façade. In every domain, listed in the map or not, `LayerDependencyRule` refuses a use that goes
-  against the order of the layers, `LayerConcernRule` SQL out of `Infrastructure/` and an answer to a client out of
-  `Interface/`, and `RoutesFileRule` a use case, a repository or SQL in `routes/`.
+  against the order of the layers, `LayerConcernRule` SQL out of `Infrastructure/`, an answer to a client out of
+  `Interface/` and any HTTP in `Application/`, in `Domain/` and in the façade, and `RoutesFileRule` a use
+  case, a repository or SQL in `routes/`.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
