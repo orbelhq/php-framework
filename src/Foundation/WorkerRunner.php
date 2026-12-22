@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
-use Nyholm\Psr7\Factory\Psr17Factory;
-use Nyholm\Psr7Server\ServerRequestCreator;
+use FrankenPHP\RequestBodyException;
+use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Config\Env;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestLog;
 use Orbel\Http\ResponseEmitter;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -70,21 +71,45 @@ final readonly class WorkerRunner
     }
 
     /**
-     * Serves one request; false when FrankenPHP stops the worker.
+     * Serves one request; false when FrankenPHP stops the worker. FrankenPHP itself answers `400` to a request whose
+     * body is cut short: it is logged, and the worker goes on.
      *
      * @param Closure(callable): bool $handleRequest
      */
     private function serveOne(Closure $handleRequest): bool
     {
-        $keepRunning = $handleRequest($this->handleOne(...));
-        gc_collect_cycles();
+        try {
+            return $handleRequest($this->handleOne(...));
+        } catch (RequestBodyException $error) {
+            $this->logger()->notice('A request was dropped: {message}', ['message' => $error->getMessage()]);
 
-        return $keepRunning;
+            return true;
+        } finally {
+            gc_collect_cycles();
+        }
     }
 
     private function handleOne(): void
     {
-        $this->emitter->emit($this->app->handle($this->createRequest()));
+        $this->emitter->emit($this->response());
+    }
+
+    /**
+     * The answer of the application, or a `400` when the request cannot be read.
+     */
+    private function response(): ResponseInterface
+    {
+        try {
+            $request = $this->app->container->make(GlobalRequest::class)->read();
+        } catch (InvalidArgumentException) {
+            $headers = ['Cache-Control' => 'no-store'];
+
+            return HttpSemantics::secured(
+                ProblemDetails::response(400, 'The request is malformed.', headers: $headers),
+            );
+        }
+
+        return $this->app->handle($request);
     }
 
     /**
@@ -145,12 +170,5 @@ final readonly class WorkerRunner
     private function logger(): LoggerInterface
     {
         return $this->app->container->make(LoggerInterface::class);
-    }
-
-    private function createRequest(): ServerRequestInterface
-    {
-        $factory = new Psr17Factory();
-
-        return new ServerRequestCreator($factory, $factory, $factory, $factory)->fromGlobals();
     }
 }

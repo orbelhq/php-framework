@@ -31,7 +31,8 @@ with nothing to turn on:
   `Sessions::rotate()` when a user signs in again or gets new privileges.
 - Errors never show their message or trace unless `APP_DEBUG=true`, and never when `APP_ENV=production`.
 - `Throttle` counts by `REMOTE_ADDR`, which a client cannot forge, or by the address `TrustedProxies` gives behind
-  a proxy you trust. An IPv6 client counts by its /64.
+  a proxy you trust. An IPv6 client counts by its /64. The scheme of the request comes from `X-Forwarded-Proto`
+  behind such a proxy only.
 - An upload keeps only an extension of a known document, image, media or archive type; never a script or a page.
 - `orbel make:api` writes nothing from an `openapi.json` whose names, enum values or bounds are not plain values.
 - A string path parameter is percent-decoded once and may hold `/` or `..` (`/files/a%2F..`): never join it to a

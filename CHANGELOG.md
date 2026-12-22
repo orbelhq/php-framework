@@ -36,8 +36,18 @@ All notable changes to `orbel/framework` are documented here. The format follows
   set is still an error. `$this->name` gives the value the model had when the resource was made; a later change
   to a mutable model shows through `$this->model->name`.
 
+### Security
+
+- A request whose body is shorter than its `Content-Length` no longer stops the FrankenPHP worker: it is logged and
+  the worker serves the next one.
+- A request that cannot be read, such as a `Host` with a port above 65535, answers `400` as problem details.
+- The scheme of `$request->getUri()` comes from `X-Forwarded-Proto` only behind a proxy of `TRUSTED_PROXIES`; for
+  any other client it is the scheme of the connection. **If a proxy ends the TLS of your API, list it.**
+
 ### Fixed
 
+- The request holds one `Host` header, as sent, where it held it twice: `/mcp` refused every message with an
+  `Origin`, the one of the API included.
 - An integer beyond the range of its column no longer answers 500 outside a transaction. A read, a change or a delete with such an id, such
   as `/users/9999999999` on an `INTEGER` column of PostgreSQL, matches no row (404), a filter gives an empty list
   and `exists` answers 422. A value beyond its column in a write answers 422 with `SqlTable::OUT_OF_RANGE`.
