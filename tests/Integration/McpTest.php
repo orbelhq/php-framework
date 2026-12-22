@@ -58,7 +58,7 @@ final class McpTest extends TestCase
                 'properties' => ['id' => ['type' => 'integer']],
                 'required' => ['id'],
             ],
-            'annotations' => ['readOnlyHint' => true],
+            'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false],
         ], $this->tools()[0]);
     }
 
@@ -73,7 +73,7 @@ final class McpTest extends TestCase
                 'properties' => ['name' => ['type' => 'string', 'maxLength' => 80]],
                 'required' => ['name'],
             ],
-            'annotations' => ['readOnlyHint' => false],
+            'annotations' => ['readOnlyHint' => false, 'destructiveHint' => true],
         ], $this->tools()[1]);
     }
 
@@ -90,7 +90,7 @@ final class McpTest extends TestCase
                     'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
                 ],
             ],
-            'annotations' => ['readOnlyHint' => true],
+            'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false],
         ], $this->tools()[2]);
     }
 

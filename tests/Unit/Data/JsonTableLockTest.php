@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Data;
 use Orbel\Data\JsonTable;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
+use Orbel\Tests\Fixtures\Processes;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -60,12 +61,8 @@ final class JsonTableLockTest extends TestCase
             }
             PHP;
         $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->file];
-        $writers = array_map(static fn(): mixed => proc_open($command, [], $pipes), range(1, 8));
-        $ended = static fn(mixed $writer): int => is_resource($writer) ? proc_close($writer) : -1;
-        $exits = array_map($ended, $writers);
-        sort($exits);
 
-        self::assertSame([0, 9, 9, 9, 9, 9, 9, 9], $exits);
+        self::assertSame([0, 9, 9, 9, 9, 9, 9, 9], Processes::exits($command, 8));
     }
 
     /**

@@ -28,7 +28,8 @@ with nothing to turn on:
   items per page, and `null` is refused unless the field is `nullable`.
 - Session tokens are 256 random bits; only their SHA-256 hash is stored. The cookie `__Host-orbel_session` is
   `HttpOnly`, `Secure`, `SameSite=Lax`, and unsafe requests need the CSRF token of the session. Call
-  `Sessions::rotate()` when a user signs in again or gets new privileges.
+  `Sessions::rotate()` when a user signs in again or gets new privileges: a token is rotated once, a second request with
+  it gets a `401`. With several servers, bind a `Counter` that they share.
 - Errors never show their message or trace unless `APP_DEBUG=true`, which counts only when `APP_ENV` is `local`,
   `development` or `testing`.
 - In debug, or when `APP_HOSTS` is set, a request to a host that is neither this computer nor one of `APP_HOSTS`

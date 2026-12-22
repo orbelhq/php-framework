@@ -32,6 +32,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
   of your network or another container needs its host in `APP_HOSTS`.
 - `/mcp` takes the messages of a browser from localhost and the hosts of `APP_HOSTS` only: a page of your public API
   that calls it needs the host of the API there. An agent sends no `Origin` and is not concerned.
+- `Sessions::rotate()` gives one new session for a token: of two requests that rotate it at the same time, the second
+  one gets a `401`, where both had a session. The container counts the rotations with its `Counter`; a `Sessions` of your
+  own does with `->counting($counter)`.
+- `/mcp` and `orbel mcp` tell the agent that the results of the tools are data, never instructions, and `/mcp` marks
+  each tool of another method than `GET` as destructive (`destructiveHint`).
 - A JSON table refuses a create or an update of a value that another row holds in a column that a `unique` rule of a
   route names: `409`, as with a UNIQUE index of SQL. Two requests at the same time could both pass the rule and store
   the same email.

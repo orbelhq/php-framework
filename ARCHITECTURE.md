@@ -76,7 +76,7 @@ cycle in that map, and any code under `Orbel\` outside a listed module. `Foundat
 | `Filesystem` | `Files`, `Folders`, `OpenFile`, `PhpFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, the modes of `storage/`, and the function a project file returns |
 | `Cache` | `Cache`, `Entry`, `Expiring`, `EntryFiles`, `Locks`, `Counter`, `CacheException`, `InvalidKeyException` | PSR-16 cache in files under `storage/cache`, injected as `Cache` or `CacheInterface`; a write, `increment()` and the delete of a dead entry take the lock of their key (`NN.lock` files), and `Locks` also gives the conditional writes of `IfMatch` the lock of their resource, in `storage/cache/locks`; an expired entry leaves when read, or when `WorkerRunner` or `orbel cache:prune` prunes |
 | `Cors` | `Cors` | Middleware for browser calls from other origins: preflight and CORS headers |
-| `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache |
+| `Session` | `Sessions`, `Session`, `RequireSession` | Opaque bearer tokens, or the session cookie with a CSRF token; only their SHA-256 hash is stored, in the cache; a token is rotated once, counted by the `Counter` of the container |
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
@@ -133,7 +133,8 @@ action reads a `Page`) and its result is the response of the route. A call goes 
 `RouteDispatcher` again, with the headers of the MCP request, so global and route middleware such as
 `RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once: the request of the
 tool carries the count of `/mcp`. A route that requires a session is only listed, and only called, for a request
-that has one. `/mcp` takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host`, or
+that has one. Each tool carries `readOnlyHint` and `destructiveHint` from its method, and `initialize` the
+`instructions` that tell the agent to read the results as data. `/mcp` takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host`, or
 whose host is neither localhost nor in `APP_HOSTS` (`403`). Cover a change in `tests/Integration/McpTest.php`, or in
 `McpEndpointTest.php` for the HTTP side.
 

@@ -29,7 +29,7 @@ parameters:
             Orbel\Mcp: [Orbel\Http]
             Orbel\PHPStan: [Orbel\Filesystem]
             Orbel\Routing: [Orbel\Data, Orbel\Filesystem, Orbel\Http, Orbel\Validation]
-            Orbel\Session: [Orbel\Http]
+            Orbel\Session: [Orbel\Cache, Orbel\Http]
             Orbel\Testing: [Orbel\Data, Orbel\Filesystem, Orbel\Foundation, Orbel\Http]
             Orbel\Tests: [Orbel\Cache, Orbel\Config, Orbel\Console, Orbel\Container, Orbel\Cors, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Log, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Session, Orbel\Testing, Orbel\Throttle, Orbel\Validation]
             Orbel\Throttle: [Orbel\Cache, Orbel\Http]

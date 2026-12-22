@@ -37,7 +37,7 @@ final readonly class RequireSession implements MiddlewareInterface
 
     private function unauthorized(ServerRequestInterface $request): HttpException
     {
-        return $this->token($request) === null ? self::missingToken() : self::invalidToken();
+        return $this->token($request) === null ? self::missingToken() : Sessions::invalidToken();
     }
 
     /**
@@ -82,17 +82,6 @@ final readonly class RequireSession implements MiddlewareInterface
     private static function missingToken(): HttpException
     {
         return new HttpException(401, 'A bearer token is required.')->headers(['WWW-Authenticate' => 'Bearer']);
-    }
-
-    /**
-     * The `401` of RFC 6750 §3 for a wrong or expired token: `error="invalid_token"`.
-     */
-    private static function invalidToken(): HttpException
-    {
-        $detail = 'The token is invalid or expired.';
-        $challenge = sprintf('Bearer error="invalid_token", error_description="%s"', $detail);
-
-        return new HttpException(401, $detail)->headers(['WWW-Authenticate' => $challenge]);
     }
 
     private static function bearer(ServerRequestInterface $request): ?string
