@@ -6,6 +6,7 @@ namespace Orbel\Data;
 
 use Closure;
 use JsonException;
+use Orbel\Domain\RefusedException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\HttpException;
@@ -191,14 +192,15 @@ final readonly class JsonTable implements Table
      * @param array<int, array<array-key, mixed>|null> $rows every row, once written
      * @param array<int, array<array-key, mixed>> $written the values written, by the id of their row
      *
-     * @throws HttpException 409 when another row holds a unique value of a written one, 507 when the file is full
+     * @throws RefusedException when another row holds a unique value of a written one
+     * @throws HttpException 507 when the file is full
      */
     private function write(array $rows, array $written): void
     {
         $table = basename($this->file, '.json');
 
         if ($this->unique !== null && JsonRows::repeat($rows, $written, ($this->unique)($table))) {
-            throw new HttpException(409, SqlTable::CONFLICT);
+            throw new RefusedException(SqlTable::CONFLICT);
         }
 
         $this->store(self::bounded(JsonRows::encode($rows), $table));

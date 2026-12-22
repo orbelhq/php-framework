@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Data\JsonTable;
 use Orbel\Data\SqlTable;
 use Orbel\Data\Table;
+use Orbel\Domain\RefusedException;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\HttpException;
 use Override;
@@ -73,8 +74,8 @@ final class JsonTableLimitsTest extends TestCase
         try {
             $write($users);
             self::fail('The value was stored twice.');
-        } catch (HttpException $error) {
-            self::assertSame([409, SqlTable::CONFLICT], [$error->status, $error->getMessage()]);
+        } catch (RefusedException $error) {
+            self::assertSame(SqlTable::CONFLICT, $error->getMessage());
         }
 
         self::assertSame($stored, file_get_contents($this->file));

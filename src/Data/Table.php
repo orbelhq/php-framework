@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Orbel\Domain\RefusedException;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
@@ -56,6 +57,8 @@ interface Table
      * @param array<string, mixed> $values
      *
      * @return array<array-key, mixed>
+     *
+     * @throws RefusedException when a constraint of the table refuses it
      */
     public function insert(array $values): array;
 
@@ -63,6 +66,8 @@ interface Table
      * Stores new rows at once, such as the rows of a seed: one write of a file, one transaction of a database.
      *
      * @param list<array<string, mixed>> $rows
+     *
+     * @throws RefusedException when a constraint of the table refuses it
      */
     public function insertMany(array $rows): void;
 
@@ -72,8 +77,13 @@ interface Table
      * @param array<string, mixed> $values
      *
      * @return array<array-key, mixed>|null
+     *
+     * @throws RefusedException when a constraint of the table refuses it
      */
     public function update(int $id, array $values): ?array;
 
+    /**
+     * @throws RefusedException when a constraint of the table refuses it
+     */
     public function delete(int $id): bool;
 }

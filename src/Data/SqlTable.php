@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Sql;
+use Orbel\Domain\RefusedException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
@@ -15,6 +16,7 @@ use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
 use Override;
 use PDOException;
+use RuntimeException;
 
 /**
  * A table of the SQL database, with an integer `id` primary key. Its migration creates it.
@@ -196,9 +198,9 @@ final readonly class SqlTable implements Table
     }
 
     /**
-     * A write refused by a constraint of the table (UNIQUE, foreign key, NOT NULL: SQLSTATE class 23) is a 409, such as
-     * two requests that create the same email at the same time, after both passed the `unique` rule. A delete that a
-     * foreign key refuses is one too. A value that its column cannot hold, such as 9999999999 for an INTEGER of
+     * A write refused by a constraint of the table (UNIQUE, foreign key, NOT NULL: SQLSTATE class 23) is a refusal,
+     * such as two requests that create the same email at the same time, after both passed the `unique` rule. A delete
+     * that a foreign key refuses is one too. A value that its column cannot hold, such as 9999999999 for an INTEGER of
      * PostgreSQL or a text too long for its VARCHAR, is a 422.
      *
      * @template R
@@ -217,25 +219,18 @@ final readonly class SqlTable implements Table
     }
 
     /**
-     * The answer to a write the database refused, which keeps the error as its cause, or the error itself.
+     * What a write that the database refused throws, with the error as its cause: a refusal for a constraint of the
+     * table (SQLSTATE class 23), a 422 for a value that its column cannot hold, such as a number or a text too large
+     * for it, else the error itself.
      */
-    private static function refused(PDOException $error): HttpException|PDOException
-    {
-        return self::refusal($error)?->causedBy($error) ?? $error;
-    }
-
-    /**
-     * A 409 for a constraint of the table (SQLSTATE class 23), a 422 for a value that its column cannot hold, such
-     * as a number or a text too large for it, else null.
-     */
-    private static function refusal(PDOException $error): ?HttpException
+    private static function refused(PDOException $error): RuntimeException
     {
         $code = (string) $error->getCode();
 
         return match (true) {
-            str_starts_with($code, '23') => new HttpException(409, self::CONFLICT),
-            in_array($code, self::UNFIT, true) => new HttpException(422, self::UNFIT_VALUE),
-            default => null,
+            str_starts_with($code, '23') => new RefusedException(self::CONFLICT, $error),
+            in_array($code, self::UNFIT, true) => new HttpException(422, self::UNFIT_VALUE)->causedBy($error),
+            default => $error,
         };
     }
 
