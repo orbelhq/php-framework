@@ -83,7 +83,8 @@ says where each one keeps each concept.
 - Critical paths (routing, parsing, the container, middleware, serialization) keep the best time and memory
   complexity: no quadratic loop, no allocation per request that a worker could make once. State the complexity of
   a change to them in the pull request.
-- Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
+- Every behaviour change has a test. An error of a request is an `HttpException`, a refusal of a business rule an
+  error of `Orbel\Domain`; both render as RFC 9457.
 - The wire contract is shared and owned by neither core: statuses, headers, the problem+json and {data, meta} shapes
   and the security defaults follow the RFCs; a divergence there is a bug in whichever core breaks the standard.
 - The code is native: the style of the API, the spelling of names, CLI and validation syntax, error handling and

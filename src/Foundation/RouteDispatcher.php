@@ -8,7 +8,6 @@ use Closure;
 use Orbel\Cache\Lock;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
-use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
@@ -76,11 +75,12 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
     }
 
     /**
-     * Whether the error only tells the client what is wrong with the request: a `404`, a `422`...
+     * Whether the error only tells the client what is wrong with the request, or why a rule refuses it: a `404`, a
+     * `409`, a `422`...
      */
     private static function isAnswer(Throwable $error): bool
     {
-        return $error instanceof HttpException && $error->status < 500;
+        return ProblemDetails::status($error) < 500;
     }
 
     /**
