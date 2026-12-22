@@ -11,19 +11,19 @@ official branches until a maintainer merges your pull request.
 # 1. Fork orbelhq/php-framework on GitHub, then:
 git clone https://github.com/<you>/php-framework.git && cd php-framework
 git remote add upstream https://github.com/orbelhq/php-framework.git
-git switch -c fix/route-slug upstream/1.x   # one branch per change, from the default branch
+git switch -c fix/route-slug upstream/2.x   # one branch per change, from the default branch
 
 # 2. Work, then check
 composer install
-php bin/orbel check
+composer check
 
-# 3. One commit, then open the pull request against 1.x
+# 3. One commit, then open the pull request against 2.x
 git commit -s -m "fix(routing): accept dashes in slug parameters"
 git push -u origin fix/route-slug
 ```
 
-Keep your branch up to date with `git fetch upstream && git rebase upstream/1.x`, then
-`git push --force-with-lease`. Never merge `1.x` into your branch.
+Keep your branch up to date with `git fetch upstream && git rebase upstream/2.x`, then
+`git push --force-with-lease`. Never merge `2.x` into your branch.
 
 ## Before you code
 
@@ -34,7 +34,7 @@ Keep your branch up to date with `git fetch upstream && git rebase upstream/1.x`
 
 ## Branches
 
-- Send fixes and features to the default branch (`1.x`).
+- Send fixes and features to the default branch (`2.x`).
 - Breaking changes go to `main`, which prepares the next major version.
 
 See [RELEASES.md](RELEASES.md).
@@ -42,8 +42,8 @@ See [RELEASES.md](RELEASES.md).
 ## Definition of done
 
 ```bash
-composer install      # also enables the pre-commit hook, which runs the check below
-php bin/orbel check   # bypasses, style, static analysis with the Orbel rules, tests: must pass
+composer install      # also enables the git hooks
+composer check        # orbel check (bypasses, style, static analysis, tests), then composer audit: must pass
 ```
 
 The rules and limits are in [AGENTS.md](AGENTS.md), the single source for people and AI agents alike. A few notes
@@ -54,14 +54,14 @@ on meeting them:
   the function of `tests/Fixtures/frankenphp-worker.php`, loaded by a test that runs in its own process.
 - The `Mutation` job runs [Infection](https://infection.github.io) on the lines of `src/` that the pull request
   changes. Locally, with the phar of Infection:
-  `php infection.phar --git-diff-lines --git-diff-base=origin/1.x --min-msi=85`. The `Mutation` workflow mutates
+  `php infection.phar --git-diff-lines --git-diff-base=origin/2.x --min-msi=85`. The `Mutation` workflow mutates
   the whole of `src/` every Monday; its log lists the mutants that survive.
 - Run the tests as a user other than root: some of them need a file that its owner cannot read.
 
 ## Commits
 
 A pull request holds exactly one commit to be merged: squash your work before asking for review
-(`git rebase -i 1.x`, then `git push --force-with-lease`). The `Single commit` check enforces it,
+(`git rebase -i 2.x`, then `git push --force-with-lease`). The `Single commit` check enforces it,
 and pull requests are merged with "Squash and merge": no branch ever holds a merge commit.
 
 Use [Conventional Commits](https://www.conventionalcommits.org): `feat(routing): add slug parameters`,
@@ -73,7 +73,7 @@ contributions are accepted under the [Developer Certificate of Origin](https://d
 - Contributors work from a fork and need no role in the organization.
 - Regular contributors can be given the **Write** role on a repository: they push branches there and
   open pull requests, but the rulesets still apply to them (no direct push, no force push, CI and a
-  single commit required on `1.x`, `main` and `N.x`).
+  single commit required on `2.x`, `main` and `N.x`).
 - Only maintainers hold the **Admin** role, the one that can bypass the rulesets. They merge pull
   requests, publish releases and fast-forward `main`.
 - A pull request is merged only after the approval of the maintainer named in `.github/CODEOWNERS`.
