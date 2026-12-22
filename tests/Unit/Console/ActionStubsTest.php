@@ -42,8 +42,8 @@ final class ActionStubsTest extends TestCase
     {
         $values = ActionStubs::values($actions, self::VALUES);
 
-        self::assertSame(self::named($values['{{methods}}']), self::imported($values['{{httpUses}}']));
-        self::assertSame(self::named($values['{{useCases}}']), self::imported($values['{{httpUses}}']));
+        self::assertSame(self::named($values['{{methods}}']), self::imported($values['{{uses}}']));
+        self::assertSame(self::named($values['{{useCases}}']), self::imported($values['{{uses}}']));
     }
 
     public function testTheServiceFindsAModelForTheFacade(): void
@@ -78,7 +78,8 @@ final class ActionStubsTest extends TestCase
      */
     private static function imported(string $uses): array
     {
-        preg_match_all('/^use Orbel\\\\Http\\\\(\w+);$/m', $uses, $matches);
+        preg_match_all('/^use Orbel\\\\(?:Domain|Http)\\\\(\w+);$/m', $uses, $matches);
+        sort($matches[1]);
 
         return $matches[1];
     }

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http;
+namespace Orbel\Domain;
 
 use Closure;
 
 /**
- * One page of a list and where it sits. Returned by a controller, it is rendered as
+ * The records of one page of a list, and where it sits. A repository gives it, and a controller answers it as
  * `{"data": [...], "meta": {"page": 2, "per_page": 20, "total": 53, "last_page": 3}}`.
  *
  * @template-covariant T

@@ -6,9 +6,9 @@ namespace Orbel\Database;
 
 use Closure;
 use Orbel\Config\Env;
-use Orbel\Http\Page;
-use Orbel\Http\Pages;
-use Orbel\Http\Paginated;
+use Orbel\Domain\Page;
+use Orbel\Domain\Pages;
+use Orbel\Domain\Paginated;
 use PDO;
 use PDOStatement;
 use Throwable;

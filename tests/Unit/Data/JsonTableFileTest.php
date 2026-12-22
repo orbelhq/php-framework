@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
+use Orbel\Domain\Page;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Page;
 use Override;
 use PHPUnit\Framework\TestCase;
 

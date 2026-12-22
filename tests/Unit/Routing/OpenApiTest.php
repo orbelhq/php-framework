@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Routing;
 
 use DateTimeImmutable;
-use Orbel\Http\Page;
+use Orbel\Domain\Page;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;

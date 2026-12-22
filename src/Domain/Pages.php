@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http;
+namespace Orbel\Domain;
 
 /**
  * Where a page sits in a list: the page asked for and the total number of records.

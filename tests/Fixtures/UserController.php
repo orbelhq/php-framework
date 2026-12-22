@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures;
 
 use Orbel\Data\Model;
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 
 final readonly class UserController
 {

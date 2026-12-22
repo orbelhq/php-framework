@@ -6,9 +6,9 @@ namespace Orbel\Data;
 
 use Closure;
 use Orbel\Domain\NotFoundException;
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 
 /**
  * The five actions behind `$router->resource()`. Each one is a route handler that works on the

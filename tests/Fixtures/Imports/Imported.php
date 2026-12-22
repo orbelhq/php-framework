@@ -6,7 +6,7 @@ namespace Orbel\Tests\Fixtures\Imports;
 
 // use Orbel\Tests\Fixtures\Ghost;
 use Closure;
-use Orbel\Http\{Page, Resource as Base};
+use Orbel\Http\{Input, Resource as Base};
 use Orbel\Tests\Fixtures as Shared;
 use Orbel\Tests\Fixtures\Note;
 use Orbel\Tests\Fixtures\User as Author;
@@ -24,7 +24,9 @@ final class Imported
      */
     public function names(): array
     {
-        return \array_map(static fn(string $name): string => $name . \PHP_EOL, [Page::class, Base::class, Note::class]);
+        $names = [Input::class, Base::class, Note::class];
+
+        return \array_map(static fn(string $name): string => $name . \PHP_EOL, $names);
     }
 
     public function author(): Closure
