@@ -15,6 +15,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Composer refuses to install Orbel on a 32-bit PHP build (`php-64bit` in `require`): there, an SQL id above
   2,147,483,647 was read wrong, the `integer` rule refused such a value from JSON, and times broke in 2038. No
   change on 64-bit.
+- The application and `orbel version:deprecate` read an entry of `config/versions.php` with the same code.
 - `Repository::first()` and the `unique` rule read the first rows with `Table::firstRows()`: one SQL query with a
   `LIMIT` and no `COUNT(*)` of the matching rows, where they ran two through `paginate()`.
 - A `Resource` reads the public properties of its model once, when it is made, instead of at each field: a page

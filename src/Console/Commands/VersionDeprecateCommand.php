@@ -13,7 +13,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Date;
+use Orbel\Routing\VersionPolicy;
 use Override;
 
 /**
@@ -84,7 +84,7 @@ final readonly class VersionDeprecateCommand implements Command
 
     private static function sunsetFrom(string $sunset, string $from): string
     {
-        return self::dates(['deprecation' => $from, 'sunset' => $sunset]) === null
+        return VersionPolicy::datesOf(['deprecation' => $from, 'sunset' => $sunset]) === null
             ? throw new InvalidArgumentException(
                 'Give the sunset date as YYYY-MM-DD, from today and from the deprecation: --sunset=2027-07-01.',
             )
@@ -144,63 +144,28 @@ final readonly class VersionDeprecateCommand implements Command
     }
 
     /**
+     * The entry as the application reads it with VersionPolicy::datesOf(), or nothing when it reads none.
+     *
      * @return array<int, array{deprecation: string, sunset: ?string}>
      */
-    private static function entry(int|string $version, mixed $dates): array
+    private static function entry(int|string $version, mixed $entry): array
     {
-        $read = self::dates($dates);
+        $dates = VersionPolicy::datesOf($entry);
 
-        return is_int($version) && $read !== null ? [$version => $read] : [];
+        return is_int($version) && $dates !== null ? [$version => self::written($dates)] : [];
     }
 
     /**
-     * The dates of an entry, or null when the entry is not a deprecation date with no sunset or a later one, as
-     * the application reads them.
+     * @param array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable} $dates
      *
-     * @return ?array{deprecation: string, sunset: ?string}
+     * @return array{deprecation: string, sunset: ?string}
      */
-    private static function dates(mixed $dates): ?array
+    private static function written(array $dates): array
     {
-        return is_array($dates) ? self::readDates($dates) : null;
-    }
-
-    /**
-     * @param array<array-key, mixed> $dates
-     *
-     * @return ?array{deprecation: string, sunset: ?string}
-     */
-    private static function readDates(array $dates): ?array
-    {
-        $deprecation = self::date($dates, 'deprecation');
-
-        return $deprecation === null ? null : self::withSunset($deprecation, $dates);
-    }
-
-    /**
-     * @param array<array-key, mixed> $dates
-     *
-     * @return ?array{deprecation: string, sunset: ?string}
-     */
-    private static function withSunset(DateTimeImmutable $deprecation, array $dates): ?array
-    {
-        $sunset = self::date($dates, 'sunset');
-
-        return isset($dates['sunset']) && !self::notBefore($sunset, $deprecation)
-            ? null
-            : ['deprecation' => $deprecation->format('Y-m-d'), 'sunset' => $sunset?->format('Y-m-d')];
-    }
-
-    private static function notBefore(?DateTimeImmutable $sunset, DateTimeImmutable $deprecation): bool
-    {
-        return $sunset !== null && $sunset >= $deprecation;
-    }
-
-    /**
-     * @param array<array-key, mixed> $dates
-     */
-    private static function date(array $dates, string $key): ?DateTimeImmutable
-    {
-        return Date::parse($dates[$key] ?? null);
+        return [
+            'deprecation' => $dates['deprecation']->format('Y-m-d'),
+            'sunset' => $dates['sunset']?->format('Y-m-d'),
+        ];
     }
 
     /**
