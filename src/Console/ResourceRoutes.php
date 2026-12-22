@@ -8,8 +8,8 @@ use Orbel\Data\Plural;
 use Orbel\Validation\Rule;
 
 /**
- * The values of the routes file of a domain and of the rules of its controller, written like the skeleton's, for
- * `make:resource` and `make:api`: the five routes in `routes/v{n}/{route}.php`, their rules as constants of the
+ * The values of the routes of a domain and of the rules of its controller, written like the skeleton's, for
+ * `make:resource` and `make:api`: a function of five routes in `routes/v{n}.php`, their rules as constants of the
  * controller.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.

@@ -1,15 +1,4 @@
-<?php
-
-declare(strict_types=1);
-
-use App\{{plural}}\Interface\{{name}}Controller;
-use Orbel\Routing\Router;
-
-/**
- * The routes of the {{many}}, served under the version of this folder.
- * The rules of each route are constants of {{name}}Controller.
- */
-return static function (Router $router): void {
+${{variablePlural}} = static function (Router $router): void {
     $controller = {{name}}Controller::class;
     $router->get('{{path}}', [$controller, 'index'])
         ->summary('List the {{many}}')

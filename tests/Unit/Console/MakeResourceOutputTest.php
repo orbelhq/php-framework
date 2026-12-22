@@ -22,11 +22,12 @@ final class MakeResourceOutputTest extends TestCase
 {
     /** The files of the SolarPanels domain, after `src/SolarPanels/`. */
     private const array FILES = [
-        'SolarPanel',
         'SolarPanels',
-        'Application/SolarPanelRepository',
-        'Interface/SolarPanelResource',
         'Interface/SolarPanelController',
+        'Interface/SolarPanelResource',
+        'Application/SolarPanelService',
+        'Domain/SolarPanel',
+        'Infrastructure/SolarPanelRepository',
     ];
 
     private const string SNAPSHOTS = __DIR__ . '/../../Fixtures/MakeResource/';
@@ -59,7 +60,7 @@ final class MakeResourceOutputTest extends TestCase
         [$exitCode, $printed] = $this->make(['SolarPanel', 'title:string', 'watts:int', 'ready:bool', '--json']);
 
         self::assertSame(0, $exitCode);
-        $routes = 'routes/v1/solar-panels.php';
+        $routes = 'routes/v1.php';
         self::assertSame(['files' => [...self::paths(), $routes]], array_intersect_key($printed, ['files' => 0]));
         self::assertSame(self::snapshot('routes.snap'), file_get_contents($this->project . '/' . $routes));
 
@@ -122,7 +123,7 @@ final class MakeResourceOutputTest extends TestCase
 
         self::assertStringContainsString(
             "    public int \$id;\n\n    public string \$releasedAt;\n\n    public ?string \$note;\n",
-            (string) file_get_contents($this->project . '/src/Notes/Note.php'),
+            (string) file_get_contents($this->project . '/src/Notes/Domain/Note.php'),
         );
     }
 
@@ -156,23 +157,8 @@ final class MakeResourceOutputTest extends TestCase
 
         $this->make(['Note']);
 
-        self::assertFileExists($this->project . '/routes/v2/notes.php');
-        self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
-    }
-
-    public function testAnExistingRoutesFileStopsTheDomainBeforeAnyFileIsWritten(): void
-    {
-        mkdir($this->project . '/routes/v1', recursive: true);
-        file_put_contents($this->project . '/routes/v1/notes.php', ProjectFile::routes());
-
-        try {
-            $this->make(['Note']);
-            self::fail('The domain should be refused.');
-        } catch (RuntimeException $error) {
-            self::assertSame('routes/v1/notes.php already exists.', $error->getMessage());
-        }
-
-        self::assertDirectoryDoesNotExist($this->project . '/src');
+        self::assertFileExists($this->project . '/routes/v2.php');
+        self::assertStringEqualsFile($this->project . '/routes/v1.php', ProjectFile::routes());
     }
 
     public function testAnEjectedResourceKeepsItsVersion(): void
@@ -183,8 +169,11 @@ final class MakeResourceOutputTest extends TestCase
 
         $this->make(['Note', '--eject']);
 
-        self::assertFileExists($this->project . '/routes/v1/notes.php');
-        self::assertDirectoryDoesNotExist($this->project . '/routes/v2');
+        self::assertStringContainsString(
+            '    $notes($router);',
+            (string) file_get_contents($this->project . '/routes/v1.php'),
+        );
+        self::assertStringEqualsFile($this->project . '/routes/v2.php', ProjectFile::routes());
     }
 
     public function testTheSummariesNameAnAcronymAsOneWord(): void
@@ -220,12 +209,19 @@ final class MakeResourceOutputTest extends TestCase
         self::assertSame("[\n        'code' => '" . $rule . "',\n    ]", $store);
     }
 
-    public function testTheRoutesOfALongModelNameKeepWithin120Characters(): void
+    public function testTheCodeOfALongModelNameKeepsWithin120Characters(): void
     {
-        $this->make(['InternationalShippingContainerLabel', 'title:string']);
-        $routes = (string) file_get_contents($this->project . '/routes/v1/international-shipping-container-labels.php');
+        $files = $this->make(['InternationalShippingContainerLabel', 'title:string', '--json'])[1]['files'] ?? null;
 
-        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
+        self::assertIsArray($files);
+
+        foreach ($files as $file) {
+            self::assertIsString($file);
+            self::assertDoesNotMatchRegularExpression(
+                '/^.{121,}$/m',
+                (string) file_get_contents($this->project . '/' . $file),
+            );
+        }
     }
 
     public function testALongRuleIsCutAfterACommaIntoLinesOf120CharactersAtMost(): void

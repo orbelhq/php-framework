@@ -23,5 +23,9 @@ services:
         arguments: [%orbel.modules%]
         tags: [phpstan.rules.rule]
     -
+        class: Orbel\PHPStan\LayerDependencyRule
+        arguments: [%orbel.modules%]
+        tags: [phpstan.rules.rule]
+    -
         class: Orbel\PHPStan\ModelProperties
         tags: [phpstan.properties.readWriteExtension]
