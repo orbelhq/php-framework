@@ -35,6 +35,25 @@ final class Formats
     }
 
     /**
+     * The integer that digits write, with an optional `-` and leading zeros (`007` is 7), or null for any other
+     * text and beyond 64 bits, where `(int)` would give `PHP_INT_MAX` instead.
+     */
+    public static function integer(string $value): ?int
+    {
+        $digits = preg_replace(['/^(-?)0+(?=[0-9])/', '/^-0\z/'], ['$1', '0'], $value);
+
+        return (string) (int) $digits === $digits ? (int) $digits : null;
+    }
+
+    /**
+     * A string with no NUL character, which a database would cut or refuse.
+     */
+    public static function isText(mixed $value): bool
+    {
+        return is_string($value) && !str_contains($value, "\0");
+    }
+
+    /**
      * An integer, or a float that is neither infinite nor NaN.
      */
     public static function isNumber(mixed $value): bool

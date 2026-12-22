@@ -154,7 +154,7 @@ final readonly class Rule
      */
     private static function integer(string $value, array $names): ?int
     {
-        return in_array('integer', $names, true) && preg_match('/^-?[0-9]+\z/', $value) === 1 ? (int) $value : null;
+        return in_array('integer', $names, true) ? Formats::integer($value) : null;
     }
 
     /**
@@ -209,7 +209,7 @@ final readonly class Rule
         $format = $this->hasFormat(...);
         $upload = $this->isUpload(...);
         $checks = [
-            'string' => is_string(...), 'integer' => is_int(...), 'numeric' => Formats::isNumber(...),
+            'string' => Formats::isText(...), 'integer' => is_int(...), 'numeric' => Formats::isNumber(...),
             'boolean' => is_bool(...), 'array' => is_array(...), 'in' => $this->isListed(...),
             'email' => $format, 'url' => $format, 'date' => $format, 'datetime' => $format, 'uuid' => $format,
             'file' => $upload, 'image' => $upload,

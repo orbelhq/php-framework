@@ -15,6 +15,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Composer refuses to install Orbel on a 32-bit PHP build (`php-64bit` in `require`): there, an SQL id above
   2,147,483,647 was read wrong, the `integer` rule refused such a value from JSON, and times broke in 2038. No
   change on 64-bit.
+- The `string` rule refuses a NUL character, which PostgreSQL cut and other storages kept.
 - The application and `orbel version:deprecate` read an entry of `config/versions.php` with the same code.
 - `Repository::first()` and the `unique` rule read the first rows with `Table::firstRows()`: one SQL query with a
   `LIMIT` and no `COUNT(*)` of the matching rows, where they ran two through `paginate()`.
@@ -22,6 +23,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
   of 100 models of 10 fields builds 100 arrays of properties instead of 1,000. A property that is private or never
   set is still an error. `$this->name` gives the value the model had when the resource was made; a later change
   to a mutable model shows through `$this->model->name`.
+
+### Fixed
+
+- An integer beyond the range of its column no longer answers 500 outside a transaction. A read, a change or a delete with such an id, such
+  as `/users/9999999999` on an `INTEGER` column of PostgreSQL, matches no row (404), a filter gives an empty list
+  and `exists` answers 422. A value beyond its column in a write answers 422 with `SqlTable::OUT_OF_RANGE`.
+- An `integer` field of a query string or a form beyond 64 bits stays text, so the rule answers 422, where it was
+  turned into `PHP_INT_MAX`.
 
 ## [2.0.1] - 2026-12-22
 

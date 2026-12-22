@@ -120,6 +120,25 @@ final class RuleLimitsTest extends TestCase
         );
     }
 
+    public function testAQueryIntegerFitsIn64Bits(): void
+    {
+        $query = ['big' => str_repeat('9', 20), 'padded' => '-007', 'min' => (string) PHP_INT_MIN];
+        $query += ['zero' => '-00', 'e' => '1e3', 's' => ' 5'];
+        $rules = array_fill_keys(array_keys($query), 'integer');
+
+        $read = ['big' => str_repeat('9', 20), 'padded' => -7, 'min' => PHP_INT_MIN, 'zero' => 0];
+
+        self::assertSame($read + ['e' => '1e3', 's' => ' 5'], Rule::query($query, $rules));
+    }
+
+    public function testAStringHoldsNoNulCharacter(): void
+    {
+        self::assertSame(
+            ['name' => ['The name field must be a string.']],
+            ValidationErrors::of(new Validator(UnreadTables::get()), ['name' => "a\0b"], ['name' => 'string']),
+        );
+    }
+
     public function testUniqueSeesAnotherRowBesideTheOneBeingUpdated(): void
     {
         $file = new TableFile([['email' => 'ada@orbelhq.com'], ['email' => 'ada@orbelhq.com']]);

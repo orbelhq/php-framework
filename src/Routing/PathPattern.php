@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use InvalidArgumentException;
+use Orbel\Validation\Formats;
 
 /**
  * A compiled route path such as `/users/{id}`, with the API version it belongs to (null for none). A parameter
@@ -85,7 +86,7 @@ final readonly class PathPattern
      */
     private static function typed(string $type, string $value): int|string|null
     {
-        return $type === 'int' ? self::integer($value) : self::text(rawurldecode($value));
+        return $type === 'int' ? Formats::integer($value) : self::text(rawurldecode($value));
     }
 
     /**
@@ -94,16 +95,6 @@ final readonly class PathPattern
     private static function text(string $decoded): ?string
     {
         return preg_match('/^[^\x00-\x1f\x7f]*\z/u', $decoded) === 1 ? $decoded : null;
-    }
-
-    /**
-     * The integer of the digits, or null beyond `PHP_INT_MAX`, which `(int)` would give instead.
-     */
-    private static function integer(string $digits): ?int
-    {
-        $integer = (int) $digits;
-
-        return $integer === PHP_INT_MAX && ltrim($digits, '0') !== (string) PHP_INT_MAX ? null : $integer;
     }
 
     private static function defaultType(string $name): string
