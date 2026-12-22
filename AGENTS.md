@@ -117,8 +117,8 @@ These need a human or AI review, as no tool sees them: never loosen a test or an
 mock a real behaviour to hide a failure, never raise a limit, never turn a rule of
 PHP-CS-Fixer off, never split code into meaningless pieces to pass a limit, never invent a file, symbol, API,
 command or result, never forge the result of a tool, never hide an error with `error_reporting()`, `@` or an error
-handler of a test, never keep dead code or an unused abstraction. A file outside the analysed paths (fixtures,
-stubs) holds no code that runs.
+handler of a test, never keep dead code or an unused abstraction. A file that is not analysed (a `.phps`
+fixture, a stub) holds no code that runs.
 
 ## Before you hand back
 

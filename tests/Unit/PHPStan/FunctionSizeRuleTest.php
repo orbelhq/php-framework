@@ -18,7 +18,7 @@ final class FunctionSizeRuleTest extends RuleTestCase
 {
     public function testEveryFunctionKeepsTheStrictLimits(): void
     {
-        $this->analyse([self::fixtures() . '/Measured.php'], [
+        $this->analyse([self::fixtures() . '/Measured.phps'], [
             ['__construct() has 3 parameters, 2 at most.', 9],
             ['parameters() has 5 parameters, 4 at most.', 35],
             ['complexity() has a cyclomatic complexity of 4, 3 at most.', 40],
@@ -33,7 +33,7 @@ final class FunctionSizeRuleTest extends RuleTestCase
 
     public function testAClosureOutsideAFunctionIsChecked(): void
     {
-        $this->analyse([self::fixtures() . '/routes.php'], [
+        $this->analyse([self::fixtures() . '/routes.phps'], [
             ['A closure has a cyclomatic complexity of 4, 3 at most.', 5],
         ]);
     }
@@ -45,7 +45,7 @@ final class FunctionSizeRuleTest extends RuleTestCase
 
     public function testEachLimitHasItsIdentifier(): void
     {
-        $errors = $this->gatherAnalyserErrors([self::fixtures() . '/Measured.php']);
+        $errors = $this->gatherAnalyserErrors([self::fixtures() . '/Measured.phps']);
         $identifiers = array_map(static fn(Error $error): ?string => $error->getIdentifier(), $errors);
 
         self::assertSame([
@@ -62,6 +62,6 @@ final class FunctionSizeRuleTest extends RuleTestCase
 
     private static function fixtures(): string
     {
-        return dirname(__DIR__, 3) . '/fixtures/PHPStan';
+        return dirname(__DIR__, 2) . '/Fixtures/PHPStan';
     }
 }

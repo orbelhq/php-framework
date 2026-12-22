@@ -18,7 +18,7 @@ final class RoutesFileRuleTest extends RuleTestCase
     {
         $message = 'A routes file never uses %s: it is for a controller of Interface to call the use case.';
 
-        $this->analyse([self::project() . '/routes/v1/users.php'], [
+        $this->analyse([self::project() . '/routes/v1/users.phps'], [
             [sprintf($message, 'Orbel\Database\Database'), 15],
             [sprintf($message, 'Shop\Users\Application\UserService'), 16],
             [sprintf($message, 'Shop\Users\Infrastructure\UserRepository'), 17],
@@ -27,7 +27,7 @@ final class RoutesFileRuleTest extends RuleTestCase
 
     public function testAnotherFileMayUseEveryLayer(): void
     {
-        $this->analyse([self::project() . '/bootstrap.php'], []);
+        $this->analyse([self::project() . '/bootstrap.phps'], []);
     }
 
     #[Override]
@@ -38,6 +38,6 @@ final class RoutesFileRuleTest extends RuleTestCase
 
     private static function project(): string
     {
-        return dirname(__DIR__, 3) . '/fixtures/PHPStan/project';
+        return dirname(__DIR__, 2) . '/Fixtures/PHPStan/project';
     }
 }

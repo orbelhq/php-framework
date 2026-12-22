@@ -120,6 +120,6 @@ final class LayerDependencyRuleTest extends RuleTestCase
 
     private static function fixture(string $name): string
     {
-        return sprintf('%s/fixtures/PHPStan/Layers/%s.php', dirname(__DIR__, 3), $name);
+        return sprintf('%s/Fixtures/PHPStan/Layers/%s.phps', dirname(__DIR__, 2), $name);
     }
 }

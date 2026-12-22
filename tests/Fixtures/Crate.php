@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Fixtures\PHPStan\Models;
+namespace Orbel\Tests\Fixtures;
 
 final class Crate
 {

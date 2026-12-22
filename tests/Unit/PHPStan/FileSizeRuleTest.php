@@ -17,14 +17,14 @@ final class FileSizeRuleTest extends RuleTestCase
 {
     public function testALineHasAtMost120Characters(): void
     {
-        $this->analyse([self::fixtures() . '/Wide.php'], [
+        $this->analyse([self::fixtures() . '/Wide.phps'], [
             ['The line has 121 characters, 120 at most.', 6],
         ]);
     }
 
     public function testAFileHasAtMost300Lines(): void
     {
-        $this->analyse([self::fixtures() . '/Long.php', self::fixtures() . '/AtTheLimit.php'], [
+        $this->analyse([self::fixtures() . '/Long.phps', self::fixtures() . '/AtTheLimit.phps'], [
             ['The file has 301 lines, 300 at most.', 1],
         ]);
     }
@@ -42,6 +42,6 @@ final class FileSizeRuleTest extends RuleTestCase
 
     private static function fixtures(): string
     {
-        return dirname(__DIR__, 3) . '/fixtures/PHPStan';
+        return dirname(__DIR__, 2) . '/Fixtures/PHPStan';
     }
 }

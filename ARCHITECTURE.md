@@ -113,9 +113,8 @@ Other folders:
 | `.githooks/` | The pre-commit hook, which runs `orbel check`; `composer install` enables it |
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
 | `tests/Integration` | Full requests through `Application` |
-| `tests/Fixtures` | Controllers, resources and repositories shared by the tests |
+| `tests/Fixtures` | Controllers, resources and repositories shared by the tests; in `PHPStan/`, code that the Orbel rules must refuse, as `.phps` files that only their tests read |
 | `server-tests` | Tests that reach a real PostgreSQL or MySQL server, run by the `Database servers` job of the CI |
-| `fixtures/PHPStan` | Code that the Orbel rules must refuse, read only by their tests and left out of the analysis |
 | `.github/` | CI, release workflow, rulesets, templates |
 
 ## Extending the core
@@ -214,7 +213,7 @@ stays the same, so that a project switches storage without changing its code.
 The limits are the constants of `FunctionSizeRule` and `FileSizeRule`, the vague words those of `NamingRule`, the
 bypasses those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit is
 never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
-`tests/Unit/PHPStan` with code to refuse in `fixtures/PHPStan`.
+`tests/Unit/PHPStan` with code to refuse in a `.phps` file of `tests/Fixtures/PHPStan`.
 
 ### A new module
 

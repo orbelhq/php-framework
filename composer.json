@@ -51,7 +51,6 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Orbel\\Fixtures\\": "fixtures/",
             "Orbel\\ServerTests\\": "server-tests/",
             "Orbel\\Tests\\": "tests/"
         }

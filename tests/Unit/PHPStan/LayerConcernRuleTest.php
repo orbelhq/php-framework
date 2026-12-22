@@ -106,6 +106,6 @@ final class LayerConcernRuleTest extends RuleTestCase
 
     private static function fixture(string $file): string
     {
-        return sprintf('%s/fixtures/PHPStan/project/%s.php', dirname(__DIR__, 3), $file);
+        return sprintf('%s/Fixtures/PHPStan/project/%s.phps', dirname(__DIR__, 2), $file);
     }
 }
