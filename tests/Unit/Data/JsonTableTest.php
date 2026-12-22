@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
+use Orbel\Domain\Page;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Page;
 use Orbel\Tests\Fixtures\ReadOnlyDisk;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
@@ -121,7 +121,7 @@ final class JsonTableTest extends TestCase
             $table = new Orbel\Data\JsonTable($argv[2]);
             for ($i = 0; $i < 25; ++$i) {
                 $table->insert(['name' => 'row']);
-                $table->paginate(new Orbel\Http\Page());
+                $table->paginate(new Orbel\Domain\Page());
             }
             PHP;
         $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->file];

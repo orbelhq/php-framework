@@ -33,7 +33,7 @@ final class ImportsTest extends TestCase
 
     #[TestWith(['Note', 'Orbel\Tests\Fixtures\Note'])]
     #[TestWith(['Author', 'Orbel\Tests\Fixtures\User'])]
-    #[TestWith(['Page', 'Orbel\Http\Page'])]
+    #[TestWith(['Input', 'Orbel\Http\Input'])]
     #[TestWith(['Base', 'Orbel\Http\Resource'])]
     #[TestWith(['Closure', 'Closure'])]
     #[TestWith(['Shared\Model', 'Orbel\Tests\Fixtures\Model'])]
@@ -54,17 +54,17 @@ final class ImportsTest extends TestCase
     public function testAFullyQualifiedNameIsTheNameAsWritten(): void
     {
         self::assertSame('Note', self::imports()->resolve('\Note'));
-        self::assertSame('Orbel\Http\Page', self::imports()->resolve('\Orbel\Http\Page'));
+        self::assertSame('Orbel\Domain\Page', self::imports()->resolve('\Orbel\Domain\Page'));
     }
 
     public function testAnImportIsReadAsPhpReadsItWhateverItsCaseAndItsComments(): void
     {
         $imports = $this->written(
-            "namespace Orbel\\Tests\\Written;\nUSE \\Orbel\\Http\\Page AS Sheet;\n"
+            "namespace Orbel\\Tests\\Written;\nUSE \\Orbel\\Domain\\Page AS Sheet;\n"
             . "use /* the group */ Orbel\\Data \\ { Model , Plural as Words };\n",
         );
 
-        self::assertSame('Orbel\Http\Page', $imports->resolve('Sheet'));
+        self::assertSame('Orbel\Domain\Page', $imports->resolve('Sheet'));
         self::assertSame('Orbel\Data\Model', $imports->resolve('Model'));
         self::assertSame('Orbel\Data\Plural', $imports->resolve('Words'));
     }
@@ -73,13 +73,13 @@ final class ImportsTest extends TestCase
     {
         $imports = $this->written(
             "namespace Orbel\\Tests\\Written;\nUSE FUNCTION Orbel\\Http\\json;\nuse const Orbel\\Http\\LIMIT;\n"
-            . "use Orbel\\Http\\Page, Orbel\\Http\\Input as Fields;\nuse Orbel\\Data\\{Model, Plural,};\n"
+            . "use Orbel\\Domain\\Page, Orbel\\Http\\Input as Fields;\nuse Orbel\\Data\\{Model, Plural,};\n"
             . "#[Described('please use this; ok')]\n",
         );
 
         self::assertSame('Orbel\Tests\Written\json', $imports->resolve('json'));
         self::assertSame('Orbel\Tests\Written\LIMIT', $imports->resolve('LIMIT'));
-        self::assertSame('Orbel\Http\Page', $imports->resolve('Page'));
+        self::assertSame('Orbel\Domain\Page', $imports->resolve('Page'));
         self::assertSame('Orbel\Http\Input', $imports->resolve('Fields'));
         self::assertSame('Orbel\Data\Plural', $imports->resolve('Plural'));
         self::assertSame('Orbel\Tests\Written\Data\Model', $imports->resolve('Data\Model'));
@@ -88,9 +88,9 @@ final class ImportsTest extends TestCase
 
     public function testAFileWithoutNamespaceReadsItsFirstImport(): void
     {
-        $imports = $this->written("use Orbel\\Http\\Page;\n");
+        $imports = $this->written("use Orbel\\Domain\\Page;\n");
 
-        self::assertSame('Orbel\Http\Page', $imports->resolve('Page'));
+        self::assertSame('Orbel\Domain\Page', $imports->resolve('Page'));
         self::assertSame('Note', $imports->resolve('Note'));
     }
 

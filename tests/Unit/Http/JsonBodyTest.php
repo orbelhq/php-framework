@@ -7,11 +7,11 @@ namespace Orbel\Tests\Unit\Http;
 use JsonException;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
+use Orbel\Domain\Page;
+use Orbel\Domain\Pages;
 use Orbel\Http\ETag;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
-use Orbel\Http\Page;
-use Orbel\Http\Pages;
 use PHPUnit\Framework\TestCase;
 
 /**

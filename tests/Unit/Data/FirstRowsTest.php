@@ -8,7 +8,7 @@ use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Database\Database;
-use Orbel\Http\Page;
+use Orbel\Domain\Page;
 use Orbel\Tests\Fixtures\QueryLog;
 use Orbel\Tests\Fixtures\TableFile;
 use Orbel\Validation\Validator;

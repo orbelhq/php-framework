@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures;
 
 use Orbel\Data\Model;
-use Orbel\Http\Page;
-use Orbel\Http\Pages;
-use Orbel\Http\Paginated;
+use Orbel\Domain\Page;
+use Orbel\Domain\Pages;
+use Orbel\Domain\Paginated;
 
 final class UserRepository
 {

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
+use InvalidArgumentException;
 use LogicException;
 use Orbel\Container\Container;
+use Orbel\Domain\Page;
+use Orbel\Http\HttpException;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
 use Orbel\Routing\RouteMatch;
 use Orbel\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
@@ -144,8 +146,20 @@ final readonly class ControllerInvoker
     private static function page(string $typeName, mixed $request): ?Page
     {
         return $typeName === Page::class && $request instanceof ServerRequestInterface
-            ? Page::fromRequest($request)
+            ? self::pageOf($request)
             : null;
+    }
+
+    /**
+     * @throws HttpException 400 when the query asks for a page that cannot be
+     */
+    private static function pageOf(ServerRequestInterface $request): Page
+    {
+        try {
+            return Page::fromQuery($request->getQueryParams());
+        } catch (InvalidArgumentException $error) {
+            throw new HttpException(400, $error->getMessage())->causedBy($error);
+        }
     }
 
     private function service(ReflectionParameter $parameter): mixed

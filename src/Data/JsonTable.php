@@ -6,14 +6,14 @@ namespace Orbel\Data;
 
 use Closure;
 use JsonException;
+use Orbel\Domain\Page;
+use Orbel\Domain\Pages;
+use Orbel\Domain\Paginated;
 use Orbel\Domain\RefusedException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
-use Orbel\Http\Page;
-use Orbel\Http\Pages;
-use Orbel\Http\Paginated;
 use Override;
 
 /**

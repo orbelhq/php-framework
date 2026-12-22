@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
+use Orbel\Http\Input;
+
 /**
  * The parts of a domain that each action writes: its route, the rules of its controller, its method, its use
- * case and its test, with only the classes of `Orbel\Http` that they name.
+ * case and its test, with only the classes that they name.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -21,11 +25,11 @@ final class ActionStubs
     /** The actions whose route a generated test calls. */
     private const array TESTED = ['index', 'store'];
 
-    /** The classes of `Orbel\Http` that the method and the use case of an action name. */
-    private const array HTTP_USES = [
-        'index' => ['Input', 'Page', 'Paginated'],
-        'store' => ['Input'],
-        'update' => ['Input'],
+    /** The classes that the method and the use case of an action name. */
+    private const array USES = [
+        'index' => [Page::class, Paginated::class, Input::class],
+        'store' => [Input::class],
+        'update' => [Input::class],
     ];
 
     /**
@@ -48,7 +52,7 @@ final class ActionStubs
             '{{methods}}' => self::part('controller', $ordered, $values, ''),
             '{{useCases}}' => self::part('service', $cases, $values, ''),
             '{{tests}}' => self::part('tests', array_intersect($ordered, self::TESTED), $values, "\n"),
-            '{{httpUses}}' => self::httpUses($ordered),
+            '{{uses}}' => self::uses($ordered),
         ];
     }
 
@@ -64,22 +68,22 @@ final class ActionStubs
     }
 
     /**
-     * The imports in the order of `HTTP_USES`, which is that of their names.
+     * The imports in the order of `USES`, which is that of their names.
      *
      * @param array<string> $actions
      */
-    private static function httpUses(array $actions): string
+    private static function uses(array $actions): string
     {
         $classes = array_unique(array_merge([], ...array_map(self::classesOf(...), $actions)));
 
-        return implode('', array_map(static fn(string $class): string => "use Orbel\\Http\\{$class};\n", $classes));
+        return implode('', array_map(static fn(string $class): string => "use {$class};\n", $classes));
     }
 
     /**
-     * @return list<string>
+     * @return list<class-string>
      */
     private static function classesOf(string $action): array
     {
-        return self::HTTP_USES[$action] ?? [];
+        return self::USES[$action] ?? [];
     }
 }

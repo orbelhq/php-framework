@@ -13,8 +13,8 @@ use PHPStan\Rules\Rule;
 /**
  * Keeps each concern in its layer: only `Infrastructure` reads and writes the storage, or calls another API; only
  * `Interface` reads a request of a client and answers it; `Domain` knows neither. A business rule refuses with an
- * error of `Orbel\Domain`. Every layer may still throw `HttpException`, and `Input`, `Page` and `Paginated` go from
- * the controller down to the repository.
+ * error of `Orbel\Domain`, whose `Page` and `Paginated` go from the controller down to the repository, as `Input` does.
+ * Every layer may still throw `HttpException`.
  *
  * @implements Rule<Namespace_>
  */

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Books\Interface;
 
 use App\Books\Application\BookService;
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 
 /**
  * One method per route, each calls one use case of BookService.

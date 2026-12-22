@@ -6,9 +6,9 @@ namespace App\SolarPanels\Application;
 
 use App\SolarPanels\Domain\SolarPanel;
 use App\SolarPanels\Infrastructure\SolarPanelRepository;
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 
 /**
  * The use cases of the SolarPanels module, one per method.

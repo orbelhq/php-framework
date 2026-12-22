@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
-use Orbel\Http\Page;
+use Orbel\Domain\Page;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
