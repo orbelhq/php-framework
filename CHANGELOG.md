@@ -8,6 +8,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Orbel\Domain\RefusedException` and `NotFoundException`: a rule in `Domain\` or `Application\` refuses without
+  naming HTTP, `throw new RefusedException('The order is already cancelled.')`. The client reads the message in a `409`
+  or a `404` problem document, from a route and from an MCP tool. A project extends `RefusedException` to name a refusal.
 - `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
   `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
   changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
