@@ -73,7 +73,7 @@ final class LayerConcernRuleTest extends RuleTestCase
     public function testEachConcernStaysInItsLayer(string $file, string $layer, array $refused): void
     {
         $messages = static fn(string $message): array => self::messages($message, $refused[$message], $layer);
-        $expected = array_replace(...array_values(array_map($messages, array_keys($refused))));
+        $expected = array_replace(...array_map($messages, array_keys($refused)));
         ksort($expected);
         $error = static fn(string $message, int $line): array => [$message, $line];
 
