@@ -51,7 +51,8 @@ major and minor numbers. Each repository tags its own patch releases.
 | 2.x (released 2026-12-21) | Until 2028-06-21 | Until 2028-12-21 |
 | Each next major | 18 months | 2 years |
 
-The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 for 1.2 and 2.0).
+The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 for 1.2 and 2.0), 64-bit
+builds only.
 
 ## Deprecations
 

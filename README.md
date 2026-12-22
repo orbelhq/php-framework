@@ -107,7 +107,7 @@ Planned next: SQL storage for resources. Every release is listed in [CHANGELOG.m
 
 ## Requirements
 
-- PHP 8.4 or later, with the zlib extension
+- PHP 8.4 or later, 64-bit, with the zlib extension
 - Built on PSR-7 ([`nyholm/psr7`](https://github.com/Nyholm/psr7)), PSR-11, PSR-15, PSR-16 and PSR-17
 
 ## Versions and Support
