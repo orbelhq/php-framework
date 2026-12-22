@@ -5,11 +5,7 @@ declare(strict_types=1);
 use App\Products\Interface\ProductController;
 use Orbel\Routing\Router;
 
-/**
- * The routes of the products, served under the version of this folder.
- * The rules of each route are constants of ProductController.
- */
-return static function (Router $router): void {
+$products = static function (Router $router): void {
     $controller = ProductController::class;
     $router->get('/products', [$controller, 'index'])
         ->summary('List the products')
@@ -28,4 +24,10 @@ return static function (Router $router): void {
 
     $router->delete('/products/{id}', [$controller, 'destroy'])
         ->summary('Delete a product');
+};
+
+return static function (Router $router) use ($products): void {
+    $router->get('/ping', static fn(): array => []);
+
+    $products($router);
 };

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\SolarPanels\Interface;
 
-use App\SolarPanels\SolarPanel;
+use App\SolarPanels\Domain\SolarPanel;
 use Orbel\Http\Resource;
 use Override;
 
 /**
- * The JSON shape of one solar panel: `$this->id` reads the field of the solar panel.
+ * The JSON shape of one solar panel.
+ * `$this->id` reads its field.
  *
  * @extends Resource<SolarPanel>
  */

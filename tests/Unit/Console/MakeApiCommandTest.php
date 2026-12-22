@@ -63,12 +63,16 @@ final class MakeApiCommandTest extends TestCase
         self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
-    public function testANewDomainHasItsOwnRoutesFileAndLeavesTheOthers(): void
+    public function testTheRoutesOfANewDomainAreAFunctionOfTheRoutesFile(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
 
-        self::assertSame(self::USERS_ROUTES, file_get_contents($this->project . '/routes/v1.php'));
+        self::assertStringContainsString(
+            "return static function (Router \$router) use (\$products): void {\n"
+            . "    \$router->get('/users', [UserController::class, 'index']);\n\n    \$products(\$router);\n};\n",
+            $this->routes(),
+        );
         self::assertStringContainsString(
             "    \$router->post('/products', [\$controller, 'store'])\n"
             . "        ->summary('Create a product')\n"
@@ -94,7 +98,7 @@ final class MakeApiCommandTest extends TestCase
     {
         $this->writePosts();
         $this->make(['--json']);
-        $model = (string) file_get_contents($this->project . '/src/Posts/Post.php');
+        $model = (string) file_get_contents($this->project . '/src/Posts/Domain/Post.php');
 
         self::assertStringContainsString("    /** @var array<mixed> */\n    public array \$tags;\n", $model);
         self::assertStringContainsString(
@@ -140,9 +144,9 @@ final class MakeApiCommandTest extends TestCase
     public function testARoutesFileThatCannotBeWrittenIsReported(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        mkdir($this->project . '/routes/v1/products.php', recursive: true);
+        mkdir($this->project . '/routes/v1.php');
 
-        $file = $this->project . '/routes/v1/products.php';
+        $file = $this->project . '/routes/v1.php';
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->make(['--json']);
@@ -187,12 +191,9 @@ final class MakeApiCommandTest extends TestCase
         return new OpenApi()->document($router->routes, 'Shop', '1.0.0');
     }
 
-    /**
-     * The routes file of the products.
-     */
     private function routes(): string
     {
-        return (string) file_get_contents($this->project . '/routes/v1/products.php');
+        return (string) file_get_contents($this->project . '/routes/v1.php');
     }
 
     private function controller(string $domain, string $model): string

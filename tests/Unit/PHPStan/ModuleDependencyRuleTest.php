@@ -46,8 +46,9 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         $layer = '%s is in a layer of the module Shop\Catalog: go through the façade at its root.';
 
         $this->analyse([dirname(self::fixture()) . '/Layers.php'], [
-            [sprintf($layer, 'Shop\Catalog\Application\ProductRepository'), 20],
-            [sprintf($layer, 'Shop\Catalog\Interface\ProductResource'), 20],
+            [sprintf($layer, 'Shop\Catalog\Application\ProductRepository'), 22],
+            [sprintf($layer, 'Shop\Catalog\Infrastructure\ProductTable'), 22],
+            [sprintf($layer, 'Shop\Catalog\Interface\ProductResource'), 22],
         ]);
     }
 

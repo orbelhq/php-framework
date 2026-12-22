@@ -39,14 +39,11 @@ final class MakeApiOutputTest extends TestCase
             [0, "Created: Product, OrderItem (already there: User)\n"],
             $this->make(['api.json']),
         );
-        self::assertFileEquals(
-            __DIR__ . '/../../Fixtures/Make/api-products.php.snap',
-            $this->project . '/routes/v1/products.php',
-        );
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
         self::assertFileExists($this->project . '/src/OrderItems/Interface/OrderItemController.php');
         self::assertStringContainsString(
             "use App\\OrderItems\\Interface\\OrderItemController;\n",
-            (string) file_get_contents($this->project . '/routes/v2/order-items.php'),
+            (string) file_get_contents($this->project . '/routes/v2.php'),
         );
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
@@ -58,7 +55,7 @@ final class MakeApiOutputTest extends TestCase
         ]]));
 
         $this->make([]);
-        $routes = (string) file_get_contents($this->project . '/routes/v1/order-items.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
 
         self::assertStringContainsString(
             "    \$router->get('/order_items/{id}', [\$controller, 'show'])\n"
@@ -79,7 +76,7 @@ final class MakeApiOutputTest extends TestCase
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
             "\$router->get('/categories/{id}', [\$controller, 'show'])",
-            (string) file_get_contents($this->project . '/routes/v1/categories.php'),
+            (string) file_get_contents($this->project . '/routes/v1.php'),
         );
     }
 

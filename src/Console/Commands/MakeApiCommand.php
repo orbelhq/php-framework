@@ -19,8 +19,8 @@ use Override;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
- * with a JSON body becomes `src/Products/` (model, repository, resource, controller) and its five routes in
- * `routes/v1/products.php`, with the rules of the body. An existing domain is left as it is.
+ * with a JSON body becomes `src/Products/`, a module with its façade and its four layers, and the function of its five
+ * routes in `routes/v1.php`, with the rules of the body. An existing domain is left as it is.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */

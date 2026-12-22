@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\SolarPanels;
+namespace App\SolarPanels\Domain;
 
 use Orbel\Data\Model;
 
 /**
- * One solar panel. Its JSON shape is SolarPanelResource, the public contract of the API.
+ * One solar panel.
+ * Its JSON shape is SolarPanelResource, the public contract of the API.
  */
 #[Model]
 final readonly class SolarPanel

@@ -5,11 +5,7 @@ declare(strict_types=1);
 use App\SolarPanels\Interface\SolarPanelController;
 use Orbel\Routing\Router;
 
-/**
- * The routes of the solar panels, served under the version of this folder.
- * The rules of each route are constants of SolarPanelController.
- */
-return static function (Router $router): void {
+$solarPanels = static function (Router $router): void {
     $controller = SolarPanelController::class;
     $router->get('/solar-panels', [$controller, 'index'])
         ->summary('List the solar panels')
@@ -28,4 +24,8 @@ return static function (Router $router): void {
 
     $router->delete('/solar-panels/{id}', [$controller, 'destroy'])
         ->summary('Delete a solar panel');
+};
+
+return static function (Router $router) use ($solarPanels): void {
+    $solarPanels($router);
 };

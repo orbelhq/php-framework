@@ -21,6 +21,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   response finds all its lines. A PSR-3 logger of your own receives `request_id` in the context of the lines of Orbel.
 - An exception in the context of a log line, such as `['exception' => $error]`, gives its class, message, place, causes
   and calls, never the arguments of the calls, which can hold secrets.
+- The PHPStan rule `orbel.layerDependency`: in a module of `orbel.modules`, `Interface\` never uses `Infrastructure\`,
+  `Application\` never uses `Interface\`, `Infrastructure\` uses neither of them, and `Domain\` uses no other layer.
 
 ### Changed
 
@@ -54,12 +56,6 @@ All notable changes to `orbel/framework` are documented here. The format follows
   number of calls left out: an endless recursion does not fill the log.
 - A PHP file in a `routes/v{n}/` folder is now a routes file of that version: a project that kept other PHP files
   there, such as parts required by `routes/v1.php`, moves them elsewhere.
-- `orbel make:resource` and `orbel make:api` write the routes of a domain in their own file of the last version,
-  such as `routes/v1/products.php`, and their rules as constants of the controller (`ProductController::STORE`):
-  a generated routes file passes `orbel check`, however many fields or domains. `make:resource` prints no routes to
-  paste (its `--json` output has no `routes` key any more), and `make:api` no longer adds to `routes/v1.php`.
-  `make:resource --eject` writes the routes file in the version of the resource: the application starts again
-  once the `$router->resource()` line is deleted.
 - Composer refuses to install Orbel on a 32-bit PHP build (`php-64bit` in `require`): there, an SQL id above
   2,147,483,647 was read wrong, the `integer` rule refused such a value from JSON, and times broke in 2038. No
   change on 64-bit.
@@ -73,6 +69,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
   of 100 models of 10 fields builds 100 arrays of properties instead of 1,000. A property that is private or never
   set is still an error. `$this->name` gives the value the model had when the resource was made; a later change
   to a mutable model shows through `$this->model->name`.
+- `make:resource` and `make:api` write a module with its façade and four layers: `Interface/` (controller, resource),
+  `Application/` (the use cases, `ProductService`), `Domain/` (the model) and `Infrastructure/` (the repository). The
+  existing modules of a project keep working as they are.
+- `make:resource` and `make:api` write the routes of a module as a function of its own in the file of the last version,
+  `routes/v{n}.php`, which the function that the file returns calls: `$products($router);`. The rules are constants of
+  the controller (`ProductController::STORE`), so that the function passes `orbel check`, however many fields. The
+  routes already in a file stay where they are. `make:resource` prints no routes to paste (its `--json` output has no
+  `routes` key any more), and `--eject` writes them in the version of the resource: the application starts again once
+  the `$router->resource()` line is deleted.
+- `orbel.moduleDependency` also refuses a use of the `Infrastructure\` layer of another module.
 
 ### Security
 

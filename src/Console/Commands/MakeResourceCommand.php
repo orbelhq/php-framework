@@ -11,8 +11,10 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\ResourceRoutes;
+use Orbel\Console\RoutesFile;
 use Orbel\Console\Stub;
 use Orbel\Data\Plural;
+use Orbel\Filesystem\Files;
 use Orbel\Foundation\AppLoader;
 use Orbel\Routing\Route;
 use Orbel\Routing\RoutesFiles;
@@ -30,18 +32,18 @@ final readonly class MakeResourceCommand implements Command
 
     /** The path of each file of a domain, after `src/{plural}/`: `%1$s` is the plural, `%2$s` the model. */
     private const array FILES = [
-        'model' => '%2$s',
         'facade' => '%1$s',
-        'repository' => 'Application/%2$sRepository',
-        'resource' => 'Interface/%2$sResource',
         'controller' => 'Interface/%2$sController',
+        'resource' => 'Interface/%2$sResource',
+        'service' => 'Application/%2$sService',
+        'model' => 'Domain/%2$s',
+        'repository' => 'Infrastructure/%2$sRepository',
     ];
 
     private const string NEXT = 'Run orbel check, then add the tests of the routes.';
 
-    private const string NEXT_EJECTED = 'Delete the $router->resource() line of its routes file: the application '
-        . 'starts again once it is gone, and the new routes file replaces it. Copy that file to each other version '
-        . 'that declares the resource.';
+    private const string NEXT_EJECTED = 'Delete the $router->resource() line: the application starts again once it is '
+        . 'gone, and the new routes replace it. Copy them to each other version that declares the resource.';
 
     public function __construct(private string $basePath) {}
 
@@ -65,7 +67,7 @@ final readonly class MakeResourceCommand implements Command
         $eject = $arguments->has('eject');
         [$rules, $version] = $eject ? $this->ejected($name) : $this->defined($arguments);
         $files = $this->write($name, $rules, self::path($name, $eject), $version);
-        $output->files($arguments, 'Created', $files, $eject ? self::NEXT_EJECTED : self::NEXT);
+        $output->files($arguments, 'Written', $files, $eject ? self::NEXT_EJECTED : self::NEXT);
 
         return 0;
     }
@@ -140,7 +142,7 @@ final readonly class MakeResourceCommand implements Command
 
     /**
      * The rules and the version of the `$router->resource()` that stores the model, such as `products` for
-     * `Product`: its routes file replaces it in that version.
+     * `Product`: its routes replace it in that version.
      *
      * @return array{array<string, string>, int}
      */
@@ -152,32 +154,8 @@ final readonly class MakeResourceCommand implements Command
         $store = array_find($routes, static fn(Route $route): bool => self::stores($route, $path))
             ?? throw new RuntimeException($message);
         $version = $store->version ?? throw new LogicException('A routes file declares its routes in its version.');
-        $this->assertNoRoutesFile($name, $version);
 
         return [$store->rules, $version];
-    }
-
-    /**
-     * The routes file of the domain in the version, such as `routes/v1/order-items.php` for `OrderItem`.
-     */
-    private static function routesFile(string $name, int $version): string
-    {
-        return sprintf('routes/v%d/%s.php', $version, Plural::route($name));
-    }
-
-    /**
-     * @throws RuntimeException when the routes file of the domain exists, such as the file that declares the resource
-     */
-    private function assertNoRoutesFile(string $name, int $version): void
-    {
-        $file = self::routesFile($name, $version);
-
-        if (is_file($this->basePath . '/' . $file)) {
-            throw new RuntimeException(sprintf(
-                '%s already exists: rename the routes file that declares the resource, then eject it again.',
-                $file,
-            ));
-        }
     }
 
     /**
@@ -189,27 +167,29 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * Writes the model and the façade of a domain, such as `src/Products/`, its repository in `Application/`, its
-     * resource and controller in `Interface/`, and its routes in `routes/v{n}/`, such as `routes/v1/products.php`.
+     * Writes the façade of a domain, such as `src/Products/`, its four layers: its controller and resource in
+     * `Interface/`, its use cases in `Application/`, its model in `Domain/`, its repository in `Infrastructure/`; and
+     * the function of its routes in the file of the version, such as `routes/v1.php`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
      * @param string $path the path of its routes, such as `/order-items`
      *
-     * @return list<string> the files created, relative to the project
+     * @return list<string> the files written, relative to the project
      *
-     * @throws RuntimeException when one of the files already exists
+     * @throws RuntimeException when a file of the domain already exists, or the routes file has no place for its routes
      * @throws InvalidArgumentException when a field name is not a plain identifier, or is `id`, which every model has
      */
     public function write(string $name, array $rules, string $path, int $version): array
     {
         self::assertFields(array_keys($rules));
-        $routes = self::routesFile($name, $version);
         $values = [...self::values($name, $rules), ...ResourceRoutes::values($name, $rules, $path)];
+        $routes = sprintf('routes/v%d.php', $version);
+        $code = RoutesFile::of(Files::read($this->basePath . '/' . $routes), $version)->with($values);
         $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
-        $stubs = [...array_combine(array_map($file, self::FILES), array_keys(self::FILES)), $routes => 'routes'];
         $render = static fn(string $stub): string => Stub::render($stub, $values);
+        $stubs = array_combine(array_map($file, self::FILES), array_map($render, array_keys(self::FILES)));
 
-        return Stub::create($this->basePath, array_map($render, $stubs));
+        return [...Stub::create($this->basePath, $stubs), Stub::write($this->basePath, $routes, $code)];
     }
 
     /**

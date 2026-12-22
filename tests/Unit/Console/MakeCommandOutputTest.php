@@ -22,7 +22,7 @@ final class MakeCommandOutputTest extends TestCase
             'controller',
             'Order',
             'src/Orders/OrderController.php',
-            'Add its methods, each returning a resource, and their routes in routes/v1/.',
+            'Add its methods, each returning a resource, and their routes in routes/v1.php.',
         ],
         'middleware' => [
             'middleware',

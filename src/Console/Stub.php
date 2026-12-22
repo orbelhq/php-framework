@@ -42,16 +42,22 @@ final class Stub
             throw new RuntimeException(sprintf('%s already exists.', $existing));
         }
 
-        foreach ($files as $file => $contents) {
-            self::write($basePath . '/' . $file, $contents);
-        }
+        $write = static fn(string $file, string $contents): string => self::write($basePath, $file, $contents);
 
-        return array_keys($files);
+        return array_map($write, array_keys($files), array_values($files));
     }
 
-    private static function write(string $path, string $contents): void
+    /**
+     * Writes a file of the project and its folder, over the file already there.
+     *
+     * @return string the path of the file from the project
+     */
+    public static function write(string $basePath, string $file, string $contents): string
     {
+        $path = $basePath . '/' . $file;
         Folders::create(dirname($path), Folders::PROJECT_FOLDER);
         Files::write($path, $contents);
+
+        return $file;
     }
 }

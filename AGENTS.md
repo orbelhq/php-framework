@@ -59,9 +59,10 @@ says where each one keeps each concept.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
   that map has no cycle and the rules refuse any other use, and any code under `Orbel\` outside a listed module.
   `Foundation` wires the modules together.
-- In an application, a module keeps its façade and model at its root, its controller and resource in `Interface/`
-  and its repository in `Application/`. `ModuleDependencyRule` refuses a use of another module's `Interface\` or
-  `Application\` layer: other modules go through the façade. `make:resource` writes this layout.
+- In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
+  `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
+  `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
+  go through the façade. `LayerDependencyRule` refuses a use that goes against the order of the layers.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
