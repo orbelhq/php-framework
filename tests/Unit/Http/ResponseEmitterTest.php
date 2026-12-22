@@ -40,6 +40,19 @@ final class ResponseEmitterTest extends TestCase
         self::assertSame(['X-Powered-By'], $sapi->removed);
     }
 
+    public function testTheAnswerOfAnErrorIsSentOnlyBeforeAnyOther(): void
+    {
+        $sapi = new RecordingSapi();
+        $emitter = new ResponseEmitter($sapi);
+        $answer = new Response(500, ['X-Content-Type-Options' => 'nosniff'], 'failed');
+
+        $this->expectOutputString('failed');
+        $emitter->emitFirst($answer);
+        $emitter->emitFirst($answer);
+
+        self::assertSame(['X-Content-Type-Options: nosniff', 'HTTP/1.1 500 Internal Server Error'], $sapi->headers);
+    }
+
     public function testANoContentGoesWithoutAContentTypeOfPhp(): void
     {
         $sapi = new RecordingSapi();

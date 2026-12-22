@@ -47,6 +47,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with
   `--json`.
 - The next step that `make:controller` prints names the routes of the domain, `src/Orders/Interface/OrderRoutes.php`.
+- A PHP warning or notice of a route or a middleware, such as a key read that is not there, answers `500` problem+json
+  with the id of the request, and is logged: it gave `200 text/html` with the warning and the paths of the server
+  before the JSON, or went unseen with `display_errors` off. The tests of `Orbel\Testing\TestCase` see the same `500`.
+  A deprecation is logged and the request goes on. The worker sets `display_errors` off, and a fatal error, such as
+  the memory or the time limit, is logged, then answered `500` when nothing of a response has left. A warning of a
+  command is its error: it exits `1`, and its message names the file and the line.
 
 ## [2.1.0] - 2026-12-22
 

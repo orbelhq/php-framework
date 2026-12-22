@@ -46,6 +46,10 @@ It also refuses the code that breaks the layers of a domain, in every domain, ev
 `orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
 first.
 
+A PHP warning or notice in a route or a middleware now answers `500`, in the tests of `Orbel\Testing\TestCase` as in
+production: code that read a missing key as `null`, or ignored a warning, must check first (`$row['name'] ?? null`,
+`is_file()`). The log names each one. A deprecation only logs a line. A warning of a command makes it exit `1`.
+
 ## From 2.0 to 2.1
 
 - A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your
