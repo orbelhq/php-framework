@@ -23,10 +23,18 @@ final readonly class SqlTable implements Table
 {
     public const string CONFLICT = 'The data conflicts with a stored row, such as a value that must be unique.';
 
-    public const string OUT_OF_RANGE = 'A value is out of the range of its column, such as a number too large for it.';
+    public const string UNFIT_VALUE = 'A value does not fit its column, such as a number or a text too large for it.';
 
     /** SQLSTATE of a value out of the range of its column, such as 9999999999 for an INTEGER of PostgreSQL. */
     private const string NUMERIC_OUT_OF_RANGE = '22003';
+
+    /**
+     * The SQLSTATE of a value that its column cannot hold: a text too long, a number out of range, a date or a time
+     * that is none, then, on PostgreSQL only, a character the encoding refuses or a text that is not of the type of
+     * its column. MySQL reports these last two outside class 22, and SQLite never refuses a value: they stay a 500
+     * there. The other codes of class 22, such as a division by zero, are errors of the database and stay a 500.
+     */
+    private const array UNFIT = ['22001', self::NUMERIC_OUT_OF_RANGE, '22007', '22008', '22021', '22P02', '22P05'];
 
     private const int INT4_MIN = -2_147_483_648;
 
@@ -190,8 +198,8 @@ final readonly class SqlTable implements Table
     /**
      * A write refused by a constraint of the table (UNIQUE, foreign key, NOT NULL: SQLSTATE class 23) is a 409, such as
      * two requests that create the same email at the same time, after both passed the `unique` rule. A delete that a
-     * foreign key refuses is one too. A value beyond the range of its column, such as 9999999999 for an INTEGER of
-     * PostgreSQL, is a 422.
+     * foreign key refuses is one too. A value that its column cannot hold, such as 9999999999 for an INTEGER of
+     * PostgreSQL or a text too long for its VARCHAR, is a 422.
      *
      * @template R
      *
@@ -217,13 +225,16 @@ final readonly class SqlTable implements Table
     }
 
     /**
-     * A 409 for a constraint of the table, a 422 for a value out of the range of its column, else null.
+     * A 409 for a constraint of the table (SQLSTATE class 23), a 422 for a value that its column cannot hold, such
+     * as a number or a text too large for it, else null.
      */
     private static function refusal(PDOException $error): ?HttpException
     {
+        $code = (string) $error->getCode();
+
         return match (true) {
-            str_starts_with((string) $error->getCode(), '23') => new HttpException(409, self::CONFLICT),
-            self::isOutOfRange($error) => new HttpException(422, self::OUT_OF_RANGE),
+            str_starts_with($code, '23') => new HttpException(409, self::CONFLICT),
+            in_array($code, self::UNFIT, true) => new HttpException(422, self::UNFIT_VALUE),
             default => null,
         };
     }

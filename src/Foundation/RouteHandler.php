@@ -30,12 +30,15 @@ final readonly class RouteHandler implements RequestHandlerInterface
 
     private const string JSON_OR_FORM = 'Send the body as application/json, or multipart/form-data with files.';
 
+    private const string NOT_UTF8 = 'Send the query and the fields of a form as UTF-8 text.';
+
     public function __construct(private ControllerInvoker $invoker) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $match = self::matchOf($request);
+        self::requireUtf8($request->getQueryParams());
         $result = $this->invoker->invoke($match, $request, self::input($request, $match->route->rules));
 
         return $result instanceof ResponseInterface ? $result : self::respond($request, $result);
@@ -185,6 +188,37 @@ final readonly class RouteHandler implements RequestHandlerInterface
             || $file->getError() !== UPLOAD_ERR_NO_FILE;
         $files = array_filter($request->getUploadedFiles(), $sent);
 
-        return Rule::query([...is_array($form) ? $form : [], ...$files], $rules);
+        $input = [...is_array($form) ? $form : [], ...$files];
+        self::requireUtf8($input);
+
+        return Rule::query($input, $rules);
+    }
+
+    /**
+     * Requires every name and text of a query or a form, and of the lists they hold, such as `?tags[]=a`, to be UTF-8.
+     *
+     * @param array<array-key, mixed> $values
+     *
+     * @throws HttpException 400 when a name or a value is not UTF-8
+     */
+    private static function requireUtf8(array $values): void
+    {
+        if (!self::isUtf8($values)) {
+            throw new HttpException(400, self::NOT_UTF8);
+        }
+    }
+
+    /**
+     * Whether every name and text of the values, and of the lists they hold, is UTF-8. `mb_check_encoding()` takes
+     * only arrays of scalars, and a parsed body of PSR-7 may hold anything.
+     *
+     * @param array<array-key, mixed> $values
+     */
+    private static function isUtf8(array $values): bool
+    {
+        $texts = [...array_map(strval(...), array_keys($values)), ...array_filter($values, is_string(...))];
+        $isUtf8 = static fn(string $text): bool => mb_check_encoding($text, 'UTF-8');
+
+        return array_all($texts, $isUtf8) && array_all(array_filter($values, is_array(...)), self::isUtf8(...));
     }
 }

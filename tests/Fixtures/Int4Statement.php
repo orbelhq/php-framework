@@ -18,7 +18,7 @@ final class Int4Statement extends PDOStatement
     #[Override]
     public function execute(?array $params = null): bool
     {
-        return array_any($params ?? [], self::isTooLarge(...)) ? throw new OutOfRange() : parent::execute($params);
+        return array_any($params ?? [], self::isTooLarge(...)) ? throw new SqlError('22003') : parent::execute($params);
     }
 
     private static function isTooLarge(mixed $value): bool

@@ -93,6 +93,40 @@ final class UploadTest extends TestCase
         self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', is_string($path) ? $path : '');
     }
 
+    /**
+     * @param array<array-key, mixed> $form
+     */
+    #[TestWith([['title' => "A\xffB"]])]
+    #[TestWith([['tags' => ['ok', "\xc3"]]])]
+    #[TestWith([["\xff" => 'name']])]
+    #[TestWith([['tags' => ["\xff" => 'a']]])]
+    public function testAFormWhoseTextIsNotUtf8IsABadRequest(array $form): void
+    {
+        $response = $this->upload((string) base64_decode(self::PNG, true), 'me.png', $form);
+
+        self::assertSame(
+            [400, 'Send the query and the fields of a form as UTF-8 text.'],
+            [$response->status(), $response->json()['detail'] ?? null],
+        );
+    }
+
+    public function testAFormOfUtf8IsRead(): void
+    {
+        $response = $this->upload((string) base64_decode(self::PNG, true), 'me.png', ['title' => 'Zoë', 'rank' => '3']);
+
+        self::assertSame([201, 'Zoë'], [$response->status(), JsonPath::at($response->json(), 'data.title')]);
+    }
+
+    public function testAFileWhoseFieldNameIsNotUtf8IsABadRequest(): void
+    {
+        $response = $this->upload((string) base64_decode(self::PNG, true), 'me.png', field: "\xff");
+
+        self::assertSame(
+            [400, 'Send the query and the fields of a form as UTF-8 text.'],
+            [$response->status(), $response->json()['detail'] ?? null],
+        );
+    }
+
     public function testAFileThatIsNotAnImageIsRefused(): void
     {
         $response = $this->upload('<?php echo 1;', 'photo.png');
@@ -126,12 +160,19 @@ final class UploadTest extends TestCase
         );
     }
 
-    private function upload(string $content, string $name): TestResponse
-    {
+    /**
+     * @param array<array-key, mixed> $form
+     */
+    private function upload(
+        string $content,
+        string $name,
+        array $form = ['title' => 'Me', 'rank' => '3'],
+        string $field = 'photo',
+    ): TestResponse {
         $file = new UploadedFile(Stream::create($content), strlen($content), UPLOAD_ERR_OK, $name, 'image/png');
         $request = new ServerRequest('POST', '/v1/avatars', ['Content-Type' => 'multipart/form-data; boundary=x'])
-            ->withParsedBody(['title' => 'Me', 'rank' => '3'])
-            ->withUploadedFiles(['photo' => $file]);
+            ->withParsedBody($form)
+            ->withUploadedFiles([$field => $file]);
 
         return new TestResponse($this->app->handle($request));
     }

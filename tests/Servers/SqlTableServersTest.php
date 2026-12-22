@@ -12,6 +12,7 @@ use Orbel\Http\Page;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
 use Override;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -78,8 +79,27 @@ final class SqlTableServersTest extends TestCase
         self::assertNull($this->tags->update(9_999_999_999, ['name' => 'z']));
         self::assertFalse($this->tags->delete(9_999_999_999));
 
-        $this->expectExceptionObject(new HttpException(422, SqlTable::OUT_OF_RANGE));
+        $this->expectExceptionObject(new HttpException(422, SqlTable::UNFIT_VALUE));
         new SqlTable($this->db, 'posts')->insert(['tag_id' => 9_999_999_999]);
+    }
+
+    public function testATextTooLongForItsColumnIsUnprocessable(): void
+    {
+        $this->expectExceptionObject(new HttpException(422, SqlTable::UNFIT_VALUE));
+
+        $this->tags->insert(['name' => str_repeat('n', 81), 'pinned' => false]);
+    }
+
+    /**
+     * PostgreSQL refuses it with SQLSTATE 22021, a 422; MySQL with an error outside class 22, which stays an error
+     * of the database.
+     */
+    public function testATextThatTheDatabaseCannotEncodeIsRefused(): void
+    {
+        $this->expectException(getenv('DB_CONNECTION') === 'mysql' ? PDOException::class : HttpException::class);
+        $this->expectExceptionMessageMatches('/SQLSTATE\[HY000\]|' . preg_quote(SqlTable::UNFIT_VALUE, '/') . '/');
+
+        $this->tags->insert(['name' => "A\xffB", 'pinned' => false]);
     }
 
     public function testRowsOfTheSameValueKeepTheOrderOfTheirId(): void
