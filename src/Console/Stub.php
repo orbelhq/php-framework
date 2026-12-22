@@ -48,11 +48,11 @@ final class Stub
     }
 
     /**
-     * Writes a file of the project and its folder, over the file already there.
+     * Writes a file of the project and its folder.
      *
      * @return string the path of the file from the project
      */
-    public static function write(string $basePath, string $file, string $contents): string
+    private static function write(string $basePath, string $file, string $contents): string
     {
         $path = $basePath . '/' . $file;
         Folders::create(dirname($path), Folders::PROJECT_FOLDER);

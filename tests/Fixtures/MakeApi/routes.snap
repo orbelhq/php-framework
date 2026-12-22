@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Books\Interface\BookController;
 use Orbel\Routing\Router;
 
-$books = static function (Router $router): void {
+return static function (Router $router): void {
     $controller = BookController::class;
     $path = '/books';
     $router->get($path, [$controller, 'index'])
@@ -18,15 +18,4 @@ $books = static function (Router $router): void {
     $router->post($path, [$controller, 'store'])
         ->summary('Create a book')
         ->rules(BookController::STORE);
-};
-
-/** The routes of each domain, one line per domain: its function is above. */
-$domainRoutes = [
-    $books,
-];
-
-return static function (Router $router) use ($domainRoutes): void {
-    foreach ($domainRoutes as $routes) {
-        $routes($router);
-    }
 };

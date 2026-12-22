@@ -25,7 +25,7 @@ final readonly class MakeCommand implements Command
             'file' => 'src/{{plural}}/Interface/{{name}}Controller.php',
             'description' => 'Create a controller in its domain',
             'usage' => 'orbel make:controller Order',
-            'next' => 'Add its methods, each returning a resource, and their routes in routes/v1.php.',
+            'next' => 'Add its methods, each returning a resource, and their routes in routes/v1/{{route}}.php.',
         ],
         'middleware' => [
             'stub' => 'middleware',

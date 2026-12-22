@@ -5,23 +5,10 @@ declare(strict_types=1);
 use App\Products\Interface\ProductController;
 use Orbel\Routing\Router;
 
-$products = static function (Router $router): void {
+return static function (Router $router): void {
     $controller = ProductController::class;
     $path = '/products';
     $router->post($path, [$controller, 'store'])
         ->summary('Create a product')
         ->rules(ProductController::STORE);
-};
-
-/** The routes of each domain, one line per domain: its function is above. */
-$domainRoutes = [
-    $products,
-];
-
-return static function (Router $router) use ($domainRoutes): void {
-    $router->get('/ping', static fn(): array => []);
-
-    foreach ($domainRoutes as $routes) {
-        $routes($router);
-    }
 };

@@ -70,12 +70,12 @@ final class MakeApiCommandTest extends TestCase
         self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
-    public function testTheRoutesOfANewDomainAreAFunctionOfTheVersionFile(): void
+    public function testTheRoutesOfANewDomainAreAFileOfTheirOwnAndTheVersionFileStaysAsItIs(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
 
-        self::assertStringContainsString("get('/users', [UserController::class, 'index']);\n", $this->routes());
+        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::USERS_ROUTES);
         self::assertStringContainsString(
             "    \$router->post(\$path, [\$controller, 'store'])\n"
             . "        ->summary('Create a product')\n"
@@ -151,10 +151,11 @@ final class MakeApiCommandTest extends TestCase
     public function testARoutesFileThatCannotBeWrittenIsReported(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        mkdir($this->project . '/routes/v1.php', 0o777, true);
+        mkdir($this->project . '/routes/v1/products.php', 0o777, true);
 
+        $file = $this->project . '/routes/v1/products.php';
         $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage(sprintf('"%s"', $this->project . '/routes/v1.php'));
+        $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->make(['--json']);
     }
 
@@ -200,7 +201,7 @@ final class MakeApiCommandTest extends TestCase
 
     private function routes(): string
     {
-        return (string) file_get_contents($this->project . '/routes/v1.php');
+        return (string) file_get_contents($this->project . '/routes/v1/products.php');
     }
 
     private function controller(string $domain, string $model): string

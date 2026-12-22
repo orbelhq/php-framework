@@ -80,7 +80,7 @@ final class MakeApiSafetyTest extends TestCase
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');
-        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+        self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
     }
 
     public function testAnEnumReachedByAReferenceIsCheckedLikeAnother(): void
@@ -134,7 +134,7 @@ final class MakeApiSafetyTest extends TestCase
             $this->make();
         } finally {
             self::assertDirectoryDoesNotExist($this->project . '/src');
-            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+            self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
         }
     }
 
@@ -158,7 +158,7 @@ final class MakeApiSafetyTest extends TestCase
         );
 
         $files = [
-            $this->project . '/routes/v1.php',
+            $this->project . '/routes/v1/notes.php',
             $this->project . '/tests/Feature/NotesTest.php',
             ...(array) glob($this->project . '/src/Notes/{,*/}*.php', GLOB_BRACE),
         ];
@@ -196,7 +196,7 @@ final class MakeApiSafetyTest extends TestCase
             $this->make();
         } finally {
             self::assertDirectoryDoesNotExist($this->project . '/src');
-            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+            self::assertFileDoesNotExist($this->project . '/routes/v1/apples.php');
         }
     }
 

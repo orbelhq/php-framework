@@ -17,8 +17,8 @@ use RuntimeException;
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
  * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, a test,
- * and the function of its routes in `routes/v1.php`, with the rules of the body: the routes of the operations that
- * the document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
+ * and its routes in `routes/v1/products.php`, with the rules of the body: the routes of the operations that the
+ * document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
  * operations are listed with the others that were not written.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
@@ -82,8 +82,8 @@ final readonly class MakeApiCommand implements Command
     {
         $new = array_filter($resources, fn(array $resource): bool => !$this->hasDomain($resource['name']));
 
-        foreach ($new as ['name' => $name, 'version' => $version, 'actions' => $actions]) {
-            new DomainFiles($this->basePath, $actions)->assertWritable($name, $version);
+        foreach ($new as ['name' => $name, 'version' => $version]) {
+            DomainFiles::assertWritable($this->basePath, $name, $version);
         }
 
         return $resources;
