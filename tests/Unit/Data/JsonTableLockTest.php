@@ -56,8 +56,8 @@ final class JsonTableLockTest extends TestCase
             $users = new Orbel\Data\JsonTable($argv[2], static fn(): array => ['email']);
             try {
                 $users->insert(['email' => 'ada@example.com']);
-            } catch (Orbel\Http\HttpException $error) {
-                exit($error->status === 409 ? 9 : 1);
+            } catch (Orbel\Domain\RefusedException) {
+                exit(9);
             }
             PHP;
         $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->file];

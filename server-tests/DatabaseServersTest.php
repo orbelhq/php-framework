@@ -9,8 +9,8 @@ use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
+use Orbel\Domain\RefusedException;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\HttpException;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -83,7 +83,7 @@ final class DatabaseServersTest extends TestCase
         $tags = new SqlTable($this->db, 'tags');
         $tags->insert(['name' => 'php', 'pinned' => false]);
 
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
         $tags->insert(['name' => 'php', 'pinned' => true]);
     }
 

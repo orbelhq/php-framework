@@ -9,8 +9,8 @@ use Orbel\Container\Container;
 use Orbel\Data\Model;
 use Orbel\Data\ModelException;
 use Orbel\Data\Storage;
+use Orbel\Domain\NotFoundException;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\HttpException;
 use Orbel\Http\Page;
 use Orbel\Tests\Unit\Database\Status;
 use Override;
@@ -77,13 +77,12 @@ final class RepositoryTest extends TestCase
      */
     #[Test]
     #[DataProvider('actionsOnAMissingId')]
-    public function aMissingIdAnswers404(Closure $action): void
+    public function aMissingIdIsNotFound(Closure $action): void
     {
         try {
             $action(new PostRepository(new Storage($this->path)));
             self::fail('No exception was thrown.');
-        } catch (HttpException $exception) {
-            self::assertSame(404, $exception->status);
+        } catch (NotFoundException $exception) {
             self::assertSame('Post 7 does not exist.', $exception->getMessage());
         }
     }

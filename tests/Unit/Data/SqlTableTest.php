@@ -7,7 +7,7 @@ namespace Orbel\Tests\Unit\Data;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
-use Orbel\Http\HttpException;
+use Orbel\Domain\RefusedException;
 use Orbel\Http\Page;
 use Override;
 use PDO;
@@ -105,7 +105,7 @@ final class SqlTableTest extends TestCase
         $labels = $this->uniqueLabels();
         $labels->insert(['name' => 'php']);
 
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
         $labels->insert(['name' => 'php']);
     }
 
@@ -138,8 +138,8 @@ final class SqlTableTest extends TestCase
         try {
             $labels->insertMany([['name' => 'php'], ['name' => 'php']]);
             self::fail('Two equal names are refused.');
-        } catch (HttpException $error) {
-            self::assertSame(409, $error->status);
+        } catch (RefusedException $error) {
+            self::assertInstanceOf(PDOException::class, $error->getPrevious());
         }
 
         self::assertSame([], $labels->findMany([1]));
@@ -151,7 +151,7 @@ final class SqlTableTest extends TestCase
         $labels->insert(['name' => 'php']);
         $labels->insert(['name' => 'go']);
 
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
         $labels->update(2, ['name' => 'php']);
     }
 
@@ -162,7 +162,7 @@ final class SqlTableTest extends TestCase
         $this->table->insert(['name' => 'php']);
         $this->db->insert('posts', ['tag_id' => 1]);
 
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
         $this->table->delete(1);
     }
 

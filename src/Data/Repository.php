@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
-use Orbel\Http\HttpException;
+use Orbel\Domain\NotFoundException;
+use Orbel\Domain\RefusedException;
 use Orbel\Http\Input;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
@@ -23,7 +24,7 @@ use ReflectionClass;
  * ```
  *
  * The table is named after the model: `User` is stored in `users`, `OrderLine` in `order_lines`. `get()`,
- * `update()` and `delete()` answer 404 when the id does not exist, so a controller has no check to write.
+ * `update()` and `delete()` throw a `NotFoundException` when the id does not exist, a `404` for the client.
  *
  * @template T of object
  */
@@ -63,7 +64,7 @@ abstract class Repository
      *
      * @return T
      *
-     * @throws HttpException 404 when it does not exist
+     * @throws NotFoundException when it does not exist
      */
     public function get(int $id): object
     {
@@ -115,6 +116,8 @@ abstract class Repository
      * @param Input|array<string, mixed> $values
      *
      * @return T
+     *
+     * @throws RefusedException when a constraint of the table refuses it
      */
     public function create(Input|array $values): object
     {
@@ -128,7 +131,8 @@ abstract class Repository
      *
      * @return T
      *
-     * @throws HttpException 404 when it does not exist
+     * @throws NotFoundException when it does not exist
+     * @throws RefusedException when a constraint of the table refuses it
      */
     public function update(int $id, Input|array $values): object
     {
@@ -138,7 +142,8 @@ abstract class Repository
     }
 
     /**
-     * @throws HttpException 404 when it does not exist
+     * @throws NotFoundException when it does not exist
+     * @throws RefusedException when a constraint of the table refuses it
      */
     public function delete(int $id): void
     {
@@ -167,8 +172,8 @@ abstract class Repository
         return $this->hydrator->hydrate($row);
     }
 
-    private function notFound(int $id): HttpException
+    private function notFound(int $id): NotFoundException
     {
-        return new HttpException(404, sprintf('%s %d does not exist.', $this->name, $id));
+        return new NotFoundException(sprintf('%s %d does not exist.', $this->name, $id));
     }
 }

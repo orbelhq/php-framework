@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
+use Orbel\Domain\RefusedException;
 use Orbel\Http\HttpException;
 use Orbel\Tests\Fixtures\RefusingSqlite;
 use PDOException;
@@ -35,7 +36,7 @@ final class SqlTableRefusalTest extends TestCase
     #[TestWith(['23000'])]
     public function testAConstraintOfTheTableIsAConflict(string $sqlState): void
     {
-        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->expectExceptionObject(new RefusedException(SqlTable::CONFLICT));
 
         self::table($sqlState)->insert(['name' => 'php']);
     }

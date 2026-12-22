@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Closure;
-use Orbel\Http\HttpException;
+use Orbel\Domain\NotFoundException;
 use Orbel\Http\Input;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
@@ -62,15 +62,15 @@ final readonly class ResourceActions
      *
      * @return array<array-key, mixed>
      *
-     * @throws HttpException 404 when the table holds no such row
+     * @throws NotFoundException when the table holds no such row
      */
     private function row(?array $row, int $id): array
     {
         return $row === null ? throw $this->notFound($id) : ($this->typed)($row);
     }
 
-    private function notFound(int $id): HttpException
+    private function notFound(int $id): NotFoundException
     {
-        return new HttpException(404, sprintf('No item %d in %s.', $id, $this->table));
+        return new NotFoundException(sprintf('No item %d in %s.', $id, $this->table));
     }
 }
