@@ -9,6 +9,7 @@ use Orbel\Foundation\Application;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ProductionTest extends TestCase
@@ -37,20 +38,49 @@ final class ProductionTest extends TestCase
         Folders::remove($this->project);
     }
 
-    public function testDebugShowsTheErrorOutsideProduction(): void
+    #[TestWith(['local'])]
+    #[TestWith(['development'])]
+    #[TestWith(['testing'])]
+    public function testDebugShowsTheErrorInDevelopment(string $environment): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\nLOG_LEVEL=critical\n");
+        $this->env("APP_ENV={$environment}\nAPP_DEBUG=true\n");
 
         self::assertSame('secret', $this->boom()['detail'] ?? null);
     }
 
-    public function testDebugIsIgnoredInProduction(): void
+    #[TestWith(['production'])]
+    #[TestWith(['staging'])]
+    #[TestWith(['Local'])]
+    #[TestWith([''])]
+    public function testDebugIsIgnoredAnywhereElse(string $environment): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=production\nAPP_DEBUG=true\nLOG_LEVEL=critical\n");
+        $this->env("APP_ENV={$environment}\nAPP_DEBUG=true\n");
         $body = $this->boom();
 
         self::assertArrayNotHasKey('detail', $body);
         self::assertArrayNotHasKey('trace', $body);
+    }
+
+    public function testAppHostsNamesTheHostsOfTheApi(): void
+    {
+        $this->env("APP_HOSTS=api.example.com, 192.0.2.1\n");
+        $client = new TestClient(Application::create($this->project));
+
+        self::assertSame(404, $client->get('/v1/none', ['Host' => '192.0.2.1:8000'])->status());
+        self::assertSame(421, $client->get('/v1/none', ['Host' => 'evil.example'])->status());
+    }
+
+    public function testAWrongHostStopsTheStart(): void
+    {
+        $this->env("APP_HOSTS=*.example.com\n");
+        $this->expectExceptionMessage('APP_HOSTS must be a host name or an IP address, not "*.example.com".');
+
+        Application::create($this->project);
+    }
+
+    private function env(string $settings): void
+    {
+        file_put_contents($this->project . '/.env', $settings . "LOG_LEVEL=critical\n");
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Orbel\Tests\Integration;
 use Closure;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
+use Orbel\Foundation\Hosts;
 use Orbel\Routing\Router;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
@@ -74,9 +75,9 @@ final class McpEndpointTest extends TestCase
     }
 
     #[TestWith(['null', 403])]
-    #[TestWith(['http://api.example.com:9000', 403])]
-    #[TestWith(['http://api.example.com', 403])]
-    #[TestWith(['http://API.example.com:8000', 200])]
+    #[TestWith(['http://localhost:9000', 403])]
+    #[TestWith(['http://localhost', 403])]
+    #[TestWith(['http://LOCALHOST:8000', 200])]
     public function testTheEndpointOnlyTakesMessagesFromItsOwnOrigin(string $origin, int $status): void
     {
         self::assertSame($status, $this->fromOrigin($origin)->status());
@@ -88,6 +89,18 @@ final class McpEndpointTest extends TestCase
 
         self::assertSame(403, $foreign->status());
         self::assertSame('MCP messages from another origin are refused.', $foreign->json()['detail'] ?? null);
+    }
+
+    public function testTheOriginIsAHostOfTheApi(): void
+    {
+        $headers = ['Host' => 'api.example.com', 'Origin' => 'https://api.example.com'];
+        $app = self::app(self::ping(...));
+
+        self::assertSame(403, new TestClient($app)->post('/mcp', self::PING, $headers)->status());
+
+        $app->container->instance(Hosts::class, new Hosts(['api.example.com']));
+
+        self::assertSame(200, new TestClient($app)->post('/mcp', self::PING, $headers)->status());
     }
 
     public function testAMessageWithoutOriginIsAccepted(): void
@@ -169,6 +182,6 @@ final class McpEndpointTest extends TestCase
 
     private function fromOrigin(string $origin): TestResponse
     {
-        return $this->client->post('/mcp', self::PING, ['Host' => 'api.example.com:8000', 'Origin' => $origin]);
+        return $this->client->post('/mcp', self::PING, ['Host' => 'localhost:8000', 'Origin' => $origin]);
     }
 }

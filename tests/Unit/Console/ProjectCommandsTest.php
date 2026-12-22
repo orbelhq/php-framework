@@ -41,7 +41,7 @@ final class ProjectCommandsTest extends TestCase
 
     public function testAboutShowsTheVersionsAndSettings(): void
     {
-        $this->writeLocalProject();
+        $this->writeDebugProject();
 
         self::assertSame([
             'orbel' => Application::VERSION,
@@ -53,6 +53,16 @@ final class ProjectCommandsTest extends TestCase
         ], Json::decode($this->execute(new AboutCommand($this->project), ['--json'])));
         self::assertStringContainsString(
             "environment  local\ndebug        yes\n",
+            $this->execute(new AboutCommand($this->project), []),
+        );
+    }
+
+    public function testAboutShowsDebugOffWhereItIsIgnored(): void
+    {
+        $this->writeDebugProject('staging');
+
+        self::assertStringContainsString(
+            "environment  staging\ndebug        no\n",
             $this->execute(new AboutCommand($this->project), []),
         );
     }
@@ -70,11 +80,11 @@ final class ProjectCommandsTest extends TestCase
     }
 
     /**
-     * A local project in debug, with one route.
+     * A project with `APP_DEBUG=true` and one route.
      */
-    private function writeLocalProject(): void
+    private function writeDebugProject(string $environment = 'local'): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
+        file_put_contents($this->project . '/.env', "APP_ENV={$environment}\nAPP_DEBUG=true\n");
         mkdir($this->project . '/config');
         file_put_contents(
             $this->project . '/config/app.php',

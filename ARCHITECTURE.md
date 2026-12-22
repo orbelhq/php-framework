@@ -10,7 +10,8 @@ public/index.php (project)
   └─ WorkerRunner            Foundation: one loop per FrankenPHP worker, logs each request in debug
       ├─ GlobalRequest          Foundation: the PSR-7 request of the PHP globals; `400` when it cannot be read
       └─ Application::handle Foundation: catches every error and renders it as problem details
-          ├─ LocalOnly                Foundation: in debug, `421` to a request of this computer to another `Host`
+          ├─ Hosts                    Foundation: `421` to a `Host` that is not this computer or in `APP_HOSTS`: always in
+          │                           debug, with `APP_HOSTS` only otherwise; `/health` answers any
           ├─ ApiDocs                  Foundation: `GET /docs` and `/openapi.json`, in development only
           ├─ VersionPolicy::resolve   Routing: `Accept-Version` header → `/vN` path
           └─ Pipeline                 Foundation: global middleware (PSR-15), such as `Cors`
@@ -63,7 +64,7 @@ cycle in that map, and any code under `Orbel\` outside a listed module. `Foundat
 
 | Module | Main classes | Role |
 | --- | --- | --- |
-| `Foundation` | `Application`, `Services`, `AppLoader`, `WorkerRunner`, `GlobalRequest`, `LocalOnly`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteCalls`, `ToolRequests`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
+| `Foundation` | `Application`, `Services`, `AppLoader`, `WorkerRunner`, `GlobalRequest`, `Hosts`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteCalls`, `ToolRequests`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Paginated`, `Pages`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `Sapi`, `PhpSapi`, `RequestId`, `RequestLog`, `MimeType`, `InertBody`, `Date`, `Blocks` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, `YYYY-MM-DD` dates, sending the response |
 | `Routing` | `Router`, `Route`, `Endpoint`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `FieldSchema`, `ResponseSchema`, `NullableFields`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `Formats`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
@@ -131,8 +132,9 @@ action reads a `Page`) and its result is the response of the route. A call goes 
 `RouteDispatcher` again, with the headers of the MCP request, so global and route middleware such as
 `RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once: the request of the
 tool carries the count of `/mcp`. A route that requires a session is only listed, and only called, for a request
-that has one. `/mcp` takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host`
-(`403`). Cover a change in `tests/Integration/McpTest.php`, or in `McpEndpointTest.php` for the HTTP side.
+that has one. `/mcp` takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host`, or
+whose host is neither localhost nor in `APP_HOSTS` (`403`). Cover a change in `tests/Integration/McpTest.php`, or in
+`McpEndpointTest.php` for the HTTP side.
 
 ### An HTTP error
 

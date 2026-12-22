@@ -104,6 +104,25 @@ final class EnvTest extends TestCase
         new Env(['DB_HOST' => $host])->host('DB_HOST');
     }
 
+    public function testAListOfHostsIsRead(): void
+    {
+        $env = new Env(['APP_HOSTS' => 'api.example.com, 192.0.2.1,,2001:db8::1 ']);
+
+        self::assertSame(['api.example.com', '192.0.2.1', '2001:db8::1'], $env->hosts('APP_HOSTS'));
+        self::assertSame([], $env->hosts('OTHER_HOSTS'));
+    }
+
+    #[TestWith(['https://api.example.com'])]
+    #[TestWith(['api.example.com:8000'])]
+    #[TestWith(['*.example.com'])]
+    public function testAnEntryThatIsNoHostIsRefused(string $entry): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException(
+            sprintf('APP_HOSTS must be a host name or an IP address, not "%s".', $entry),
+        ));
+        new Env(['APP_HOSTS' => 'localhost,' . $entry])->hosts('APP_HOSTS');
+    }
+
     private static function file(string $contents): string
     {
         $file = tempnam(sys_get_temp_dir(), 'orbel-env-');

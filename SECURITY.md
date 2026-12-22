@@ -29,7 +29,11 @@ with nothing to turn on:
 - Session tokens are 256 random bits; only their SHA-256 hash is stored. The cookie `__Host-orbel_session` is
   `HttpOnly`, `Secure`, `SameSite=Lax`, and unsafe requests need the CSRF token of the session. Call
   `Sessions::rotate()` when a user signs in again or gets new privileges.
-- Errors never show their message or trace unless `APP_DEBUG=true`, and never when `APP_ENV=production`.
+- Errors never show their message or trace unless `APP_DEBUG=true`, which counts only when `APP_ENV` is `local`,
+  `development` or `testing`.
+- In debug, or when `APP_HOSTS` is set, a request to a host that is neither this computer nor one of `APP_HOSTS`
+  answers `421`, except `GET /health`: a page of another site whose DNS name is rebound to the address of the API never reads it. Set
+  `APP_HOSTS` for an API that is not public, such as one of an internal network.
 - `Throttle` counts by `REMOTE_ADDR`, which a client cannot forge, or by the address `TrustedProxies` gives behind
   a proxy you trust. An IPv6 client counts by its /64. The scheme of the request comes from `X-Forwarded-Proto`
   behind such a proxy only.
@@ -38,7 +42,8 @@ with nothing to turn on:
 - A string path parameter is percent-decoded once and may hold `/` or `..` (`/files/a%2F..`): never join it to a
   file path; a parameter that names a file is a `{name:slug}`. One that decodes to invalid UTF-8 or a control
   character answers `404`.
-- `/mcp` runs each tool through the route, its middleware and its validation, like any HTTP request.
+- `/mcp` runs each tool through the route, its middleware and its validation, like any HTTP request. A
+  browser calls it only from a page of the API itself, on localhost or a host of `APP_HOSTS`.
 - The files of `storage/` (JSON rows, cache, sessions, uploads) are created readable by their owner only
   (`0700` folders, `0600` files), and are trusted: the cache unserializes any value, as PSR-16 stores objects.
   Keep that folder out of reach of other users of the machine.
