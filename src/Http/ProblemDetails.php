@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Nyholm\Psr7\Response;
+use Orbel\Domain\NotFoundException;
+use Orbel\Domain\RefusedException;
 use Orbel\Log\ThrowableContext;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
@@ -15,6 +17,9 @@ use Throwable;
 final class ProblemDetails
 {
     public const string CONTENT_TYPE = 'application/problem+json';
+
+    /** The status of the errors that a business rule throws: they name none. */
+    private const array DOMAIN_STATUSES = [RefusedException::class => 409, NotFoundException::class => 404];
 
     /**
      * The reason phrases of RFC 9110 §15; 428, 429, 431 and 511 of RFC 6585; 423, 424 and 507 of RFC 4918; 418 of
@@ -65,9 +70,26 @@ final class ProblemDetails
 
     public static function fromThrowable(Throwable $error, bool $debug): ResponseInterface
     {
+        $status = self::status($error);
+
+        return match (true) {
+            $error instanceof HttpException
+                => self::response($status, $error->getMessage(), $error->extensions, $error->headers),
+            $status === 500 => self::unexpected($error, $debug),
+            default => self::response($status, $error->getMessage()),
+        };
+    }
+
+    /**
+     * The status that answers an error: its own, that of an error of the domain, or `500` for an unexpected one.
+     */
+    public static function status(Throwable $error): int
+    {
+        $isA = static fn(int $status, string $class): bool => $error instanceof $class;
+
         return $error instanceof HttpException
-            ? self::response($error->status, $error->getMessage(), $error->extensions, $error->headers)
-            : self::unexpected($error, $debug);
+            ? $error->status
+            : array_find(self::DOMAIN_STATUSES, $isA) ?? 500;
     }
 
     /**
