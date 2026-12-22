@@ -10,7 +10,6 @@ use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
 use Override;
 use PHPUnit\Framework\TestCase as BaseTestCase;
-use RuntimeException;
 
 /**
  * Base class of the tests of a project: each test gets its own application, with an empty storage folder, and
@@ -108,13 +107,12 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * @throws RuntimeException when PHP cannot change the environment
+     * A null value removes the variable. The result of putenv() is not read: PHP throws a ValueError for an
+     * assignment without a name, and returns false only when the system has no memory left for the environment.
      */
     private static function set(?string $value, string $name): void
     {
-        if (!putenv($value === null ? $name : $name . '=' . $value)) {
-            throw new RuntimeException(sprintf('Cannot set %s in the environment.', $name));
-        }
+        putenv($value === null ? $name : $name . '=' . $value);
     }
 
     /**
