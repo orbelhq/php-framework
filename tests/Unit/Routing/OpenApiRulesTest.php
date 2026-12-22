@@ -68,6 +68,27 @@ final class OpenApiRulesTest extends TestCase
         self::assertSame(self::BODY, $body);
     }
 
+    public function testAListDescribesItsElements(): void
+    {
+        $route = new Router()->post('/orders', static fn(): array => [])->rules([
+            'lines' => 'required|nullable|array|min:1|max:50',
+            'lines.*.product_id' => 'required|integer|exists:products',
+            'lines.*.note' => 'string|max:80',
+        ]);
+        $fields = ['product_id' => ['type' => 'integer'], 'note' => ['type' => 'string', 'maxLength' => 80]];
+
+        self::assertSame([
+            'type' => 'object',
+            'properties' => ['lines' => [
+                'type' => ['array', 'null'],
+                'minItems' => 1,
+                'maxItems' => 50,
+                'items' => ['type' => 'object', 'properties' => $fields, 'required' => ['product_id']],
+            ]],
+            'required' => ['lines'],
+        ], OpenApi::inputSchema($route));
+    }
+
     public function testAFileRuleBecomesAMultipartField(): void
     {
         self::assertSame(

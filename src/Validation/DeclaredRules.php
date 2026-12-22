@@ -39,7 +39,8 @@ final class DeclaredRules
      *
      * @return array<string, string>
      *
-     * @throws InvalidArgumentException when a rule is unknown, or its arguments are not those it takes
+     * @throws InvalidArgumentException when a rule is unknown, its arguments are not those it takes, or a list is not
+     *     one that {@see DeclaredLists} takes
      */
     public static function of(array $rules): array
     {
@@ -49,6 +50,8 @@ final class DeclaredRules
             $write = static fn(Rule $rule): string => self::written($field, $rule);
             $declared[$field] = implode('|', array_map($write, Rule::parse($fieldRules)));
         }
+
+        DeclaredLists::check($declared);
 
         return $declared;
     }

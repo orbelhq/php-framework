@@ -56,6 +56,23 @@ final readonly class Input
     }
 
     /**
+     * The elements of a list of objects, each with typed values: `$input->list('lines')[0]->int('quantity')` for the
+     * rules `'lines' => 'array|max:50'` and `'lines.*.quantity' => 'integer'`. Read a list of texts with `get()`.
+     *
+     * @return list<self>
+     */
+    public function list(string $key): array
+    {
+        $value = $this->values[$key] ?? null;
+        $elements = is_array($value) ? array_values(array_filter($value, is_array(...))) : [];
+
+        return array_map(
+            static fn(array $element): self => new self(array_filter($element, is_string(...), ARRAY_FILTER_USE_KEY)),
+            $elements,
+        );
+    }
+
+    /**
      * An uploaded file of a `multipart/form-data` request, validated with `file` or `image`.
      */
     public function file(string $key): ?UploadedFileInterface
