@@ -9,6 +9,7 @@ use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Http\HttpException;
 use Orbel\Http\Page;
+use Orbel\Validation\StoredRow;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
 use Override;
@@ -150,5 +151,27 @@ final class SqlTableServersTest extends TestCase
         self::assertSame('z', $this->tags->update(1, ['name' => 'z'])['name'] ?? null);
         self::assertNull($this->tags->update(99, ['name' => 'y']));
         self::assertFalse($this->tags->delete(99));
+    }
+
+    public function testANullFilterKeepsTheRowsWithoutTheValue(): void
+    {
+        $this->db->execute('ALTER TABLE tags ADD COLUMN note VARCHAR(80) NULL');
+        $this->tags->update(2, ['note' => 'read']);
+
+        $rows = $this->tags->firstRows(5, ['note' => null, 'pinned' => false]);
+
+        self::assertSame(['b'], array_column($rows, 'name'));
+    }
+
+    public function testARowTakesTheTypesOfItsRules(): void
+    {
+        $this->db->execute('ALTER TABLE tags ADD COLUMN weight NUMERIC(6, 2), ADD COLUMN words JSON');
+        $row = $this->tags->update(1, ['weight' => 12.5, 'words' => ['a', 'b']]);
+        $rules = ['pinned' => 'boolean', 'weight' => 'numeric', 'words' => 'array'];
+
+        self::assertSame(
+            ['id' => 1, 'name' => 'c', 'pinned' => true, 'weight' => 12.5, 'words' => ['a', 'b']],
+            new StoredRow($rules)->typed($row ?? []),
+        );
     }
 }

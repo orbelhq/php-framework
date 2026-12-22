@@ -8,6 +8,7 @@ use Orbel\Data\SqlTable;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Database\Database;
+use Orbel\Http\Page;
 use Orbel\Tests\Fixtures\QueryLog;
 use Orbel\Tests\Fixtures\TableFile;
 use Orbel\Validation\Validator;
@@ -82,6 +83,17 @@ final class FirstRowsTest extends TestCase
         self::assertSame([['id' => 3, 'name' => 'b'], ['id' => 1, 'name' => 'b']], $rows);
         self::assertSame($rows, $this->table->firstRows(101, $query));
         self::assertSame([$rows[0]], self::jsonFirstRows(1, $query));
+    }
+
+    public function testANullFilterKeepsTheRowsWithoutTheValue(): void
+    {
+        $this->db->execute('ALTER TABLE categories ADD COLUMN parent TEXT');
+        $this->table->update(1, ['parent' => 'a']);
+        $query = ['parent' => null, 'name' => 'b'];
+
+        self::assertSame([['id' => 3, 'name' => 'b', 'parent' => null]], $this->table->firstRows(5, $query));
+        self::assertSame(1, $this->table->paginate(new Page(), $query)->pages->total);
+        self::assertSame([1, 3], array_column(self::jsonFirstRows(5, $query), 'id'));
     }
 
     /**

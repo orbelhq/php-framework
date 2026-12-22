@@ -9,6 +9,7 @@ use LogicException;
 use Orbel\Data\ResourceActions;
 use Orbel\Http\HttpException;
 use Orbel\Validation\Rule;
+use Orbel\Validation\StoredRow;
 
 /**
  * Collects routes and matches requests.
@@ -89,7 +90,7 @@ final class Router
      */
     public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): ResourceRoutes
     {
-        $declarations = $this->resourceRoutes(new ResourceActions($name), $rules);
+        $declarations = $this->resourceRoutes(new ResourceActions($name, new StoredRow($rules)->typed(...)), $rules);
         $actions = array_intersect(self::RESOURCE_ACTIONS, $only);
         $routes = array_map(static fn(string $action): Route => $declarations[$action]($name), $actions);
 

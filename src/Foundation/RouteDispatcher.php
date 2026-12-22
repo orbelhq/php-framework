@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
-use Orbel\Cache\Locks;
+use Orbel\Cache\Lock;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Http\HttpException;
@@ -129,8 +129,8 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
     }
 
     /**
-     * Runs the work under the lock of the resource of the route, or with no lock in an application without a
-     * storage folder.
+     * Runs the work under the lock of the resource of the route, or with no lock in an application that
+     * registers no `Lock`, such as one without a storage folder.
      *
      * @param Closure(): ResponseInterface $work
      */
@@ -138,8 +138,8 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
     {
         $container = $this->app->container;
 
-        return $container->bound(Locks::class)
-            ? $container->make(Locks::class)->hold(self::lockName($match), $work)
+        return $container->bound(Lock::class)
+            ? $container->make(Lock::class)->hold(self::lockName($match), $work)
             : $work();
     }
 

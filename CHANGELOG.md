@@ -32,6 +32,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `Application\` never uses `Interface\`, `Infrastructure\` uses neither of them, and `Domain\` uses no other layer.
 - The OpenAPI document describes the session: a route behind `->middleware(RequireSession::class)` asks for the
   `bearerAuth` scheme of `components.securitySchemes` and lists its `401`. A global middleware is not read.
+- `Orbel\Cache\Lock` is the lock that a write with `If-Match` or `If-None-Match` takes: servers that share no storage
+  folder register one that they all reach in `bootstrap/app.php`, under `Lock::class`. The default stays the files of
+  `storage/cache/locks`.
 
 ### Changed
 
@@ -108,6 +111,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- `$router->resource()` answers the same types from SQL as from the JSON files: a `boolean` field came back as `1`, a
+  `numeric` one of a decimal column as text and an `array` one as its JSON text. Code that reads a `Table` itself
+  still gets the stored values.
+- A filter on `null` finds the rows without a value in SQL, as in the JSON files: `column = NULL` matched none.
+- `orbel cache:clear` also clears a `CacheInterface` that `bootstrap/app.php` registers: it cleared the files of
+  `storage/cache` only. It exits with `1` when an entry could not be deleted, where it said that the cache was
+  cleared.
 - `min` and `max` say nothing of a value of the wrong type, that a rule of its type refuses, or a format because it is
   no text: `numeric|min:1.5` on a text answers only "must be a number", not "must be at least 1.5 characters".
 - The problem title of `418`, `423`, `424`, `425`, `451`, `506`, `508` and `510` is its reason phrase: they had the

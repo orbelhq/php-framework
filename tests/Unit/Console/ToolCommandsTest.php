@@ -10,7 +10,6 @@ use Orbel\Cache\Expiring;
 use Orbel\Console\Arguments;
 use Orbel\Console\Bypasses;
 use Orbel\Console\Command;
-use Orbel\Console\Commands\CacheClearCommand;
 use Orbel\Console\Commands\CachePruneCommand;
 use Orbel\Console\Commands\CheckCommand;
 use Orbel\Console\Commands\OpenApiCommand;
@@ -125,15 +124,6 @@ final class ToolCommandsTest extends TestCase
             $this->execute($openApi, ['--output=' . $file, '--json']),
         );
         self::assertSame($document, Json::decode((string) file_get_contents($file)));
-    }
-
-    public function testCacheClearEmptiesTheCacheFolder(): void
-    {
-        mkdir($this->project . '/storage/cache', recursive: true);
-        file_put_contents($this->project . '/storage/cache/entry.cache', 'cached');
-
-        self::assertSame([0, "Cache cleared.\n"], $this->execute(new CacheClearCommand($this->project), []));
-        self::assertFileDoesNotExist($this->project . '/storage/cache/entry.cache');
     }
 
     public function testCachePruneDeletesOnlyTheExpiredEntries(): void

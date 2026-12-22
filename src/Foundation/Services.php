@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
+use Orbel\Cache\Lock;
 use Orbel\Cache\Locks;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
@@ -49,7 +50,7 @@ final class Services
         $rows = new Storage($storage, $sql ? $database : null)->unique($unique);
         $container->instance(Storage::class, $rows);
         self::cache($container, new Cache($storage . '/cache'));
-        $container->instance(Locks::class, new Locks($storage . '/cache/locks'));
+        $container->instance(Lock::class, new Locks($storage . '/cache/locks'));
     }
 
     private static function cache(Container $container, Cache $cache): void
