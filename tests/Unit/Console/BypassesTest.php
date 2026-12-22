@@ -132,13 +132,11 @@ final class BypassesTest extends TestCase
         $this->write('phpunit.xml.dist', "\n<source><exclude><directory>src</directory></exclude></source>\n");
         $this->write('infection.json5', "{\n    mutators: {'@default': true, global-ignoreSourceCodeByRegex: []}\n}\n");
         $this->write('psalm-taint.xml', "<psalm>\n<issueHandlers><TaintedSql/></issueHandlers>\n</psalm>\n");
-        $this->write('composer.json', '{"config": {"audit": {"ignore": ["PKSA-1"]}}}');
 
         self::assertSame([
             'phpunit.xml.dist:2 a path left out of the tests or the coverage',
             'infection.json5:2 an ignored mutant',
             'psalm-taint.xml:2 an ignored issue or file',
-            'composer.json:1 an ignored security advisory',
         ], $this->bypasses());
     }
 
@@ -158,7 +156,8 @@ final class BypassesTest extends TestCase
 
     public function testAWrongMapOfModulesIsABypass(): void
     {
-        $settings = new ProjectSettings(new ModuleMap(new CannedRunner('Could not open input file')));
+        $unreadMap = new ModuleMap(new CannedRunner('Could not open input file'));
+        $settings = new ProjectSettings(self::rightProject(), $unreadMap);
         $bypasses = new Bypasses(new ProjectCode($this->project), $settings);
 
         $unread = 'PHPStan settings: orbel.modules cannot be read. Could not open input file';
@@ -245,7 +244,15 @@ final class BypassesTest extends TestCase
 
     private static function settings(): ProjectSettings
     {
-        return new ProjectSettings(new ModuleMap(CannedRunner::phpstan(self::MAP)));
+        return new ProjectSettings(self::rightProject(), new ModuleMap(CannedRunner::phpstan(self::MAP)));
+    }
+
+    /**
+     * A project whose `composer.json` and folders the map of `MAP` fits.
+     */
+    private static function rightProject(): ProjectCode
+    {
+        return new ProjectCode(dirname(__DIR__, 2) . '/Fixtures/Settings');
     }
 
     private function write(string $file, string $contents): void

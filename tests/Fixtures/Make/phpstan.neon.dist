@@ -1,0 +1,4 @@
+parameters:
+    orbel:
+        # The modules of src/, one per business domain, with the modules each one may use.
+        modules: []

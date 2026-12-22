@@ -43,6 +43,7 @@ final class MakeApiCommandTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', 0o777, true);
+        copy(dirname(__DIR__, 2) . '/Fixtures/Make/phpstan.neon.dist', $this->project . '/phpstan.neon.dist');
     }
 
     #[Override]

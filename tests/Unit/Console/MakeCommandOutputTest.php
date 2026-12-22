@@ -15,24 +15,24 @@ use PHPUnit\Framework\TestCase;
 
 final class MakeCommandOutputTest extends TestCase
 {
-    /** The kind, the name, the file written and the next step of each `orbel make:*`. */
+    /** The kind, the name, the files written, the class first, and the next step of each `orbel make:*`. */
     private const array KINDS = [
         'controller' => [
             'controller',
             'Order',
-            'src/Orders/Interface/OrderController.php',
+            'src/Orders/Interface/OrderController.php, phpstan.neon.dist',
             'Add its methods, each returning a resource, and their routes in src/Orders/Interface/OrderRoutes.php.',
         ],
         'middleware' => [
             'middleware',
             'RequireAdmin',
-            'src/Http/RequireAdmin.php',
+            'src/Http/RequireAdmin.php, phpstan.neon.dist',
             'Add it to a route with ->middleware(...) or to every route with $app->middleware(...).',
         ],
         'command' => [
             'command',
             'SendReport',
-            'src/Console/SendReportCommand.php',
+            'src/Console/SendReportCommand.php, phpstan.neon.dist',
             'List App\Console\SendReportCommand in composer.json, under extra.orbel.commands.',
         ],
         'test' => [
@@ -50,6 +50,7 @@ final class MakeCommandOutputTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
+        copy(dirname(__DIR__, 2) . '/Fixtures/Make/phpstan.neon.dist', $this->project . '/phpstan.neon.dist');
     }
 
     #[Override]
@@ -73,12 +74,13 @@ final class MakeCommandOutputTest extends TestCase
     public function testEachKindWritesItsFileAndSaysWhatComesNext(
         string $kind,
         string $name,
-        string $file,
+        string $written,
         string $next,
     ): void {
         [$exitCode, $printed] = $this->make($kind, [$name]);
+        $file = explode(', ', $written)[0];
 
-        self::assertSame([0, "Created: {$file}\n{$next}\n"], [$exitCode, $printed]);
+        self::assertSame([0, "Created: {$written}\n{$next}\n"], [$exitCode, $printed]);
         self::assertFileEquals(
             __DIR__ . '/../../Fixtures/Make/' . basename($file) . '.snap',
             $this->project . '/' . $file,

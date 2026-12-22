@@ -57,8 +57,8 @@ says where each one keeps each concept.
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
   update it when a module or an extension point changes.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
-  other module. `Foundation` wires the modules together.
+  `orbel check` refuses a cycle in that map, and a folder of `src/` that it does not list, and the rules any other
+  use. `Foundation` wires the modules together. The `make:*` commands list the module they write in the map.
 - In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
   `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
   `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
@@ -110,8 +110,16 @@ PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), and no justi
 - a file name that is not UTF-8 or holds a `\`;
 - an extension of PHPStan that `phpstan/extension-installer` loads: the analysis does not run (`PhpstanExtensions`);
 - an `<exclude>` in `phpunit.xml(.dist)`, which the coverage reads, an ignored mutant or a mutator turned off in
-  `infection.json5`, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, an ignored advisory of
-  `composer audit`;
+  `infection.json5`, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, a `config.audit` in
+  `composer.json`;
+- in `autoload` or `autoload-dev` of `composer.json`, anything but PSR-4 folders (`files`, `classmap`, `psr-0`,
+  `exclude-from-classmap`), a folder outside the code of the project, a prefix that takes over the PSR-4 or PSR-0
+  classes of a package (`Orbel\PHPStan\` and `PHPStan\` included), the empty prefix, or other than one prefix of
+  one name in `autoload`, such as `App\`: every tool loads this autoloader;
+- a key of `orbel.modules` that is not a namespace right under the prefix of `autoload`, such as `App\Users`;
+- a module that `orbel.modules` does not list: a folder right in a PSR-4 folder of the prefix of `autoload`, in
+  `autoload` or `autoload-dev`, and the namespace right under it of a deeper prefix of `autoload-dev`, such as
+  `App\Tests`;
 - a link to a folder in the code of the project: every PHP file but those of `.git`, `node_modules`, `storage` and
   `vendor` at its root, and the commands of the `bin` section of `composer.json`, is read.
 

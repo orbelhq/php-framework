@@ -48,6 +48,15 @@ final class FoldersTest extends TestCase
         self::assertSame([], Files::matching($this->folder . '/kept/*'));
     }
 
+    public function testTheSubfoldersOfAFolderAreItsFoldersOnly(): void
+    {
+        touch($this->folder . '/a-file');
+        mkdir($this->folder . '/b-folder');
+        mkdir($this->folder . '/c-folder');
+
+        self::assertSame(['b-folder', 'c-folder'], Folders::subfolders($this->folder));
+    }
+
     public function testAFolderBehindAFileIsReported(): void
     {
         touch($this->folder . '/file');

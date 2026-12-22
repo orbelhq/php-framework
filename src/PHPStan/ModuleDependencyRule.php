@@ -17,7 +17,8 @@ use PHPStan\Rules\Rule;
  * façade at the root of the module, which gives the models of `Domain`.
  * The first segment of the first key of the map gives the root, `App` when the map is empty, so modules sit right
  * under a root of one segment. A namespace right under it that the map does not list, such as `App\Http`, is a module
- * that uses no other module, and that each module of the map may use. Code right in the root namespace is in no module.
+ * that uses no other module, and that each module of the map may use: `orbel check` refuses such a folder in the code
+ * of a project, so the map names each module. Code right in the root namespace is in no module.
  *
  * @implements Rule<Namespace_>
  */

@@ -42,6 +42,7 @@ final class MakeResourceCommandTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
+        copy(dirname(__DIR__, 2) . '/Fixtures/Make/phpstan.neon.dist', $this->project . '/phpstan.neon.dist');
     }
 
     #[Override]
@@ -63,6 +64,7 @@ final class MakeResourceCommandTest extends TestCase
                 'src/Lamps/Infrastructure/LampRepository.php',
                 'tests/Feature/LampsTest.php',
                 'routes/api.php',
+                'phpstan.neon.dist',
             ],
             $this->make(['Lamp', 'name:string', 'price:float', '--json'])['files'] ?? null,
         );
@@ -184,7 +186,8 @@ final class MakeResourceCommandTest extends TestCase
             'Written: src/Notes/Notes.php, src/Notes/Interface/NoteController.php, '
             . 'src/Notes/Interface/NoteRoutes.php, src/Notes/Interface/NoteResource.php, '
             . 'src/Notes/Application/NoteService.php, src/Notes/Domain/Note.php, '
-            . 'src/Notes/Infrastructure/NoteRepository.php, tests/Feature/NotesTest.php, routes/api.php'
+            . 'src/Notes/Infrastructure/NoteRepository.php, tests/Feature/NotesTest.php, routes/api.php, '
+            . 'phpstan.neon.dist'
             . "\nRun orbel check, then complete the test of the routes.\n",
             $printed,
         );

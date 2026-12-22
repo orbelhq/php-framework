@@ -60,11 +60,32 @@ final class GeneratedProject
     {
         mkdir($path . '/routes', 0o777, true);
         file_put_contents($path . '/routes/v1.php', self::FULL_ROUTES);
+        copy(__DIR__ . '/Make/phpstan.neon.dist', $path . '/phpstan.neon.dist');
+        self::writeMaps($path);
 
         foreach (self::NAMES as $name) {
             self::write($path, $name);
         }
 
+        self::writeSomeActions($path);
+    }
+
+    /**
+     * The map of the modules of the project of each kind of `make:*`.
+     */
+    private static function writeMaps(string $path): void
+    {
+        foreach (self::KINDS as $kind) {
+            Folders::create($path . '/' . $kind, Folders::PROJECT_FOLDER);
+            copy(__DIR__ . '/Make/phpstan.neon.dist', $path . '/' . $kind . '/phpstan.neon.dist');
+        }
+    }
+
+    /**
+     * Domains that serve some of the actions only.
+     */
+    private static function writeSomeActions(string $path): void
+    {
         new DomainFiles($path, ['store', 'index'])->write('Listing', ['title' => 'required|string'], '/listings', 1);
         new DomainFiles($path, ['store'])->write('Signup', ['email' => 'required|email'], '/signups', 1);
         $rental = new DomainFiles($path, ['store', 'update', 'destroy']);

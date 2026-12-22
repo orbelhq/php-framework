@@ -40,7 +40,6 @@ final readonly class Bypasses
         'phpunit.xml' => ['a path left out of the tests or the coverage' => '/<exclude\b/'],
         'infection.json5' => ['an ignored mutant' => '/\bignore/', 'a mutator turned off' => '/:\s*false\b/'],
         'psalm-taint.xml' => ['an ignored issue or file' => '/<(?:issueHandlers|ignoreFiles)\b/'],
-        'composer.json' => ['an ignored security advisory' => '/"audit"\s*:\s*\{[^}]*"ignore"/'],
     ];
 
     private const string NAME = 'a name that is not UTF-8 or holds a backslash, which the tools cannot be given';

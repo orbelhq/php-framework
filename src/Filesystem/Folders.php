@@ -78,6 +78,20 @@ final class Folders
     }
 
     /**
+     * The names of the folders right in the folder, links to a folder counted, in the order of their names.
+     *
+     * @return list<string>
+     *
+     * @throws FilesystemException when the folder cannot be listed
+     */
+    public static function subfolders(string $path): array
+    {
+        $isFolder = static fn(string $name): bool => is_dir($path . '/' . $name);
+
+        return array_values(array_filter(self::names($path), $isFolder));
+    }
+
+    /**
      * The links to a folder in the folder and in its subfolders, by path from the folder, in the order of their
      * names; a link is not followed.
      *

@@ -40,6 +40,18 @@ folders of the root but `.git`, `node_modules`, `storage` and `vendor`, and the 
 - fix what the analysis now finds in the files it did not read, such as `.php-cs-fixer.dist.php` or a script of the
   root.
 
+`orbel check` now refuses some settings of `composer.json`:
+
+- load your code by PSR-4 folders only: move the functions of an `autoload.files` script into a class, and replace a
+  `classmap`, a `psr-0` or an `exclude-from-classmap`;
+- give the code of `autoload` one prefix of one name, such as `App\`, with folders inside the project and out of
+  `vendor/` and `storage/`, and no prefix that a package of `vendor/` or PHPStan already has;
+- list every folder of `src/` in `orbel.modules` of `phpstan.neon.dist`, with the modules it may use, and the module of
+  an `autoload-dev` prefix under that of `autoload`, such as `App\Tests` for `App\Tests\`; the `make:*` commands add the
+  module they write when `modules:` comes first under `parameters.orbel`, after its comments, with `[]` or one module a
+  line below it;
+- remove `config.audit`: `composer audit` reads every advisory.
+
 ## From 2.1 to 2.2
 
 The files of routes that you have, `routes/v{n}.php` and those of `routes/v{n}/`, are still loaded, under the same paths.

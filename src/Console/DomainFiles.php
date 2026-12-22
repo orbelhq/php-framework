@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use Closure;
 use InvalidArgumentException;
 use Orbel\Data\Plural;
 use Orbel\Validation\ListRules;
@@ -11,7 +12,7 @@ use RuntimeException;
 
 /**
  * The files of a new domain, for `make:resource` and `make:api`: its façade, its four layers and its test, with
- * only the actions it serves, and its line in `routes/api.php`.
+ * only the actions it serves, its line in `routes/api.php` and its module in `phpstan.neon.dist`.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -38,29 +39,44 @@ final readonly class DomainFiles
     /**
      * Writes the façade of a domain, such as `src/Products/`, its four layers: its controller, routes and resource in
      * `Interface/`, its use cases in `Application/`, its model in `Domain/`, its repository in `Infrastructure/`; its
-     * test, `tests/Feature/ProductsTest.php`; then lists it in the version, in `routes/api.php`.
+     * test, `tests/Feature/ProductsTest.php`; then lists it in the version, in `routes/api.php`, and as a module that
+     * uses no other one, in `phpstan.neon.dist`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
      * @param string $path the path of its routes, such as `/order-lines`
      *
      * @return list<string> the files written, relative to the project
      *
-     * @throws RuntimeException when a file of the domain or its test already exists, or `routes/api.php` cannot
-     *     list it, before any file is written
+     * @throws RuntimeException when a file of the domain or its test already exists, or `routes/api.php` or
+     *     `phpstan.neon.dist` cannot list it, before any file is written
      * @throws InvalidArgumentException when a field name is not a plain identifier, holds a vague word, or is `id`,
      *     which every model has
      */
     public function write(string $name, array $rules, string $path, int $version): array
     {
         $values = $this->placeholders($name, $rules, $path, $version);
-        $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
         $render = static fn(string $stub): string => Stub::render($stub, $values);
-        $stubs = array_combine(array_map($file, self::FILES), array_map($render, array_keys(self::FILES)));
+        $files = [...self::layers($name, $render), self::testFile($name) => $render('domain-test')];
         $routes = new ApiRoutes($this->basePath);
+        $modules = new ModuleList($this->basePath);
         $listed = $routes->with(Plural::of($name), $version);
-        $files = [...$stubs, self::testFile($name) => $render('domain-test')];
+        $map = $modules->with(Plural::of($name));
 
-        return [...Stub::create($this->basePath, $files), $routes->write($listed)];
+        return [...Stub::create($this->basePath, $files), $routes->write($listed), ...$modules->write($map)];
+    }
+
+    /**
+     * The façade and the layers of a domain, rendered.
+     *
+     * @param Closure(string): string $render
+     *
+     * @return array<string, string> file => contents
+     */
+    private static function layers(string $name, Closure $render): array
+    {
+        $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
+
+        return array_combine(array_map($file, self::FILES), array_map($render, array_keys(self::FILES)));
     }
 
     /**

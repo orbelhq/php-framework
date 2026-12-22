@@ -37,6 +37,18 @@ All notable changes to `orbel/framework` are documented here. The format follows
   run, and fails, while `phpstan/extension-installer` lists an extension: its services and bootstrap files could hide
   an error. The analysis keeps no result between two runs. A file name that is not UTF-8 or holds a `\` is a bypass.
   PHP-CS-Fixer 3.90 is required: it is the first to have the rule set `@PHP8x4Migration:risky`.
+- `orbel check` refuses an `autoload` or `autoload-dev` of `composer.json` that loads anything but PSR-4 folders
+  (`files`, `classmap`, `psr-0`, `exclude-from-classmap`), a PSR-4 folder outside the code of the project, a prefix that
+  takes over the PSR-4 or PSR-0 classes of an installed package or of PHPStan, the empty prefix, and an `autoload` with
+  other than one prefix of one name, such as `App\`: every tool loads this autoloader, so its code ran before any check
+  and could stop one. It refuses a `config.audit`, which can ignore an advisory, where only an ignored advisory was
+  refused. It refuses a module that `orbel.modules` does not list, as each module of the map may use a module that the
+  map leaves out: a folder right in a PSR-4 folder of the prefix of `autoload`, in `autoload` or `autoload-dev`, and the
+  namespace right under it of a deeper prefix of `autoload-dev`, such as `App\Tests`. It refuses a key of the map that
+  is not a namespace right under that prefix, as the rules take the first key for the root of the modules.
+  `make:resource`, `make:api`, `make:controller`, `make:middleware` and `make:command` list the module they write in
+  `orbel.modules`, as one that uses no other, and refuse before writing a file when the map is not written as Orbel
+  writes it.
 - The three variables of `TestCase::environment()` win over an `<env>` of `phpunit.xml`, forced or not: a test that
   needs another value, such as a low `THROTTLE_REQUESTS` for a 429, overrides `environment()`.
 

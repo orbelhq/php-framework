@@ -32,6 +32,7 @@ final class MakeApiSafetyTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
         mkdir($this->project . '/routes', 0o777, true);
+        copy(dirname(__DIR__, 2) . '/Fixtures/Make/phpstan.neon.dist', $this->project . '/phpstan.neon.dist');
     }
 
     #[Override]
@@ -182,6 +183,20 @@ final class MakeApiSafetyTest extends TestCase
         } finally {
             self::assertDirectoryDoesNotExist($this->project . '/src');
             self::assertStringEqualsFile($this->project . '/routes/api.php', self::FOREIGN_ROUTES);
+        }
+    }
+
+    public function testAModuleMapThatCannotListTheDomainStopsTheCommandBeforeAnyFile(): void
+    {
+        $this->writeShop('/apples', '/products');
+        file_put_contents($this->project . '/phpstan.neon.dist', "parameters:\n    orbel:\n        modules: {}\n");
+        $this->expectExceptionMessage('phpstan.neon.dist cannot list App\\Apples: write "modules:" first');
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertFileDoesNotExist($this->project . '/routes/api.php');
         }
     }
 

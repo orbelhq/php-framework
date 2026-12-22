@@ -26,6 +26,7 @@ final class MakeCommandTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
+        copy(dirname(__DIR__, 2) . '/Fixtures/Make/phpstan.neon.dist', $this->project . '/phpstan.neon.dist');
     }
 
     #[Override]
@@ -35,29 +36,43 @@ final class MakeCommandTest extends TestCase
     }
 
     /**
-     * @return array<string, array{'controller'|'middleware'|'command'|'test', string, string}>
+     * @return array<string, array{'controller'|'middleware'|'command'|'test', string, string, list<string>}>
      */
     public static function kinds(): array
     {
+        $map = ['phpstan.neon.dist'];
+
         return [
-            'controller' => ['controller', 'Order', 'src/Orders/Interface/OrderController.php'],
-            'middleware' => ['middleware', 'RequireAdmin', 'src/Http/RequireAdmin.php'],
-            'command' => ['command', 'SendReport', 'src/Console/SendReportCommand.php'],
-            'test' => ['test', 'BlogPost', 'tests/Feature/BlogPostsTest.php'],
+            'controller' => ['controller', 'Order', 'src/Orders/Interface/OrderController.php', $map],
+            'middleware' => ['middleware', 'RequireAdmin', 'src/Http/RequireAdmin.php', $map],
+            'command' => ['command', 'SendReport', 'src/Console/SendReportCommand.php', $map],
+            'test' => ['test', 'BlogPost', 'tests/Feature/BlogPostsTest.php', []],
         ];
     }
 
     /**
      * @param 'controller'|'middleware'|'command'|'test' $kind
+     * @param list<string> $listed
      */
     #[DataProvider('kinds')]
-    public function testEachKindCreatesValidPhpAtItsPlace(string $kind, string $name, string $file): void
+    public function testEachKindCreatesValidPhpAtItsPlace(string $kind, string $name, string $file, array $listed): void
     {
         $printed = Json::decode($this->make($kind, [$name, '--json']));
 
-        self::assertSame([$file], $printed['files']);
+        self::assertSame([$file, ...$listed], $printed['files']);
         exec('php -l ' . escapeshellarg($this->project . '/' . $file), $lint, $exitCode);
         self::assertSame(0, $exitCode);
+    }
+
+    public function testAModuleThatTheMapListsLeavesItAsItIs(): void
+    {
+        $map = "parameters:\n    orbel:\n        modules:\n            App\\Http: []\n";
+        file_put_contents($this->project . '/phpstan.neon.dist', $map);
+
+        $printed = Json::decode($this->make('middleware', ['RequireAdmin', '--json']));
+
+        self::assertSame(['src/Http/RequireAdmin.php'], $printed['files']);
+        self::assertStringEqualsFile($this->project . '/phpstan.neon.dist', $map);
     }
 
     public function testTheTestTargetsTheKebabCaseRoute(): void

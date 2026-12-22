@@ -40,7 +40,7 @@ final class CheckCommandTest extends TestCase
         $this->project = sys_get_temp_dir() . '/orbel-check-test-' . bin2hex(random_bytes(4));
         Folders::create($this->project . '/vendor/bin', Folders::PRIVATE_FOLDER);
         Folders::create($this->project . '/src', Folders::PRIVATE_FOLDER);
-        file_put_contents($this->project . '/composer.json', '{}');
+        file_put_contents($this->project . '/composer.json', '{"autoload": {"psr-4": {"App\\\\": "src/"}}}');
         file_put_contents($this->project . '/vendor/autoload.php', "<?php\n");
     }
 
@@ -185,7 +185,7 @@ final class CheckCommandTest extends TestCase
         $modules = new ModuleMap($runner);
         $tools = new CheckTools($runner, new PhpstanConfig($code, $modules));
 
-        return new CheckCommand(new Bypasses($code, new ProjectSettings($modules)), $tools);
+        return new CheckCommand(new Bypasses($code, new ProjectSettings($code, $modules)), $tools);
     }
 
     /**

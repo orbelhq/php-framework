@@ -16,7 +16,7 @@ use Orbel\Filesystem\Folders;
 final readonly class ProjectCode
 {
     /** Folders at the root of the project that hold no code of its own. */
-    private const array OUTSIDE = ['.git', 'node_modules', 'storage', 'vendor'];
+    public const array OUTSIDE = ['.git', 'node_modules', 'storage', 'vendor'];
 
     public function __construct(public string $basePath) {}
 

@@ -44,6 +44,7 @@ final class MakeResourceOutputTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-make-' . bin2hex(random_bytes(4));
         mkdir($this->project);
+        copy(dirname(__DIR__, 2) . '/Fixtures/Make/phpstan.neon.dist', $this->project . '/phpstan.neon.dist');
     }
 
     #[Override]
@@ -66,7 +67,7 @@ final class MakeResourceOutputTest extends TestCase
 
         self::assertSame(0, $exitCode);
         $test = 'tests/Feature/SolarPanelsTest.php';
-        self::assertSame([...self::paths(), $test, 'routes/api.php'], $printed['files'] ?? null);
+        self::assertSame([...self::paths(), $test, 'routes/api.php', 'phpstan.neon.dist'], $printed['files'] ?? null);
         self::assertSame(self::snapshot('routes.snap'), $this->read('routes/api.php'));
         self::assertSame(self::snapshot('SolarPanelsTest.php.snap'), $this->read($test));
 
