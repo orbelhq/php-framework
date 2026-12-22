@@ -15,18 +15,19 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Answers `412` when a write carries an `If-Match` that the current representation does not match (RFC 9110 §13.1.1),
- * so a write based on a representation read before a change is refused, or an `If-None-Match` that it matches, such as
- * `*` on a resource that exists (§13.1.2). The `GET`, the check and the write run under the lock of the resource, in
- * `storage/cache/locks`, shared by every worker of the machine: of two conditional writes of one resource, the second
- * is checked against what the first wrote. Resources share 256 locks, so a slow conditional write delays about 1 in 256
- * of the others, with no timeout; a lock that cannot be taken fails the write. A write without a condition takes no
- * lock, nor does an application without a storage folder, and servers that share no `storage` folder share no lock:
- * there, only a condition in the storage write itself, such as a version compared in the same statement, refuses the
- * second. The current representation is the `GET` of the same path, with the same headers; a path without one never
- * matches. Runs after the route middleware, so a `401` stays a `401`. The `GET` runs as a `GET` request would, with its
- * own middleware and input: its `401`, `403` or `422` is the answer, so that `If-Match` never shows what the `GET`
- * route keeps from the client.
+ * Answers `412` when a write carries an `If-Match` that the current representation does not match (RFC 9110
+ * §13.1.1), so a write based on a representation read before a change is refused, or an `If-None-Match` that it
+ * matches, such as `*` on a resource that exists (§13.1.2). The `GET`, the check and the write run under the lock of
+ * the resource, taken from the {@see \Orbel\Cache\Lock} of the container: of two conditional writes of one resource,
+ * the second is checked against what the first wrote. By default the workers of the machine share 256 locks, in
+ * `storage/cache/locks`, so a slow conditional write delays about 1 in 256 of the others, with no timeout; a lock
+ * that cannot be taken fails the write. A write without a condition takes no lock, nor does an application that
+ * registers no `Lock`, such as one without a storage folder. Servers that share no `storage` folder share no lock by
+ * default: there, only a `Lock` that they all reach, or a condition in the storage write itself, such as a version
+ * compared in the same statement, refuses the second. The current representation is the `GET` of the same path, with
+ * the same headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`. The
+ * `GET` runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is the answer,
+ * so that `If-Match` never shows what the `GET` route keeps from the client.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */

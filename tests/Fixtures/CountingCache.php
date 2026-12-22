@@ -67,13 +67,15 @@ final class CountingCache implements CacheInterface
     #[Override]
     public function clear(): bool
     {
-        throw new LogicException('Only get, set, delete and has are supported.');
+        $this->values = $this->refusesDeletes ? $this->values : [];
+
+        return !$this->refusesDeletes;
     }
 
     #[Override]
     public function getMultiple(iterable $keys, mixed $default = null): iterable
     {
-        throw new LogicException('Only get, set, delete and has are supported.');
+        throw new LogicException('Only get, set, delete, clear and has are supported.');
     }
 
     /**
@@ -82,13 +84,13 @@ final class CountingCache implements CacheInterface
     #[Override]
     public function setMultiple(iterable $values, int|DateInterval|null $ttl = null): bool
     {
-        throw new LogicException('Only get, set, delete and has are supported.');
+        throw new LogicException('Only get, set, delete, clear and has are supported.');
     }
 
     #[Override]
     public function deleteMultiple(iterable $keys): bool
     {
-        throw new LogicException('Only get, set, delete and has are supported.');
+        throw new LogicException('Only get, set, delete, clear and has are supported.');
     }
 
     #[Override]

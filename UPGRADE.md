@@ -43,6 +43,13 @@ otherwise their routes are declared twice, or the file is refused because it ret
   `409` of a unique column.
 - List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
   `X-Forwarded-Proto` behind such a proxy only.
+- `$router->resource()` answers the types of its rules, whatever the column or the JSON file holds: a `boolean` field is
+  `true`, not `1`, a `numeric` or an `integer` one a number, `12.5`, not `"12.50"`, and an `array` one a list, not its
+  JSON text. Update a client or a test that expects the stored value.
+- A filter on `null` of your own code, such as `$this->first(['deleted_at' => null])`, finds the rows without a value
+  in SQL too, where it found none. Refuse `null` before a lookup by a secret or an identifier that may be null: with a
+  null `$token`, `$this->first(['reset_token' => $token])` finds the first user who has no token.
+- `orbel cache:clear` exits with `1` when the cache could not delete every entry.
 - `Resource` has a final method `only()`: a resource of yours that declares its own `only()` renames it.
 
 ## From 1.x to 2.0

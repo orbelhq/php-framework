@@ -6,7 +6,7 @@ namespace Orbel\Tests\Unit\Testing;
 
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
-use Orbel\Cache\Locks;
+use Orbel\Cache\Lock;
 use Orbel\Config\Env;
 use Orbel\Data\Storage;
 use Orbel\Filesystem\Files;
@@ -84,7 +84,7 @@ final class TestCaseIsolationTest extends TestCase
         $container = $this->app()->container;
         $cache = $container->make(Cache::class);
         $cache->set('greeting', 'hello');
-        $container->make(Locks::class)->hold('notes', static fn(): bool => true);
+        $container->make(Lock::class)->hold('notes', static fn(): bool => true);
 
         self::assertSame([$cache, $cache], [$container->get(CacheInterface::class), $container->get(Counter::class)]);
         self::assertNotSame([], Files::matching($this->storage() . '/cache/*'));
