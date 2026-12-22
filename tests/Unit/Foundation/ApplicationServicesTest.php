@@ -23,7 +23,6 @@ use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\BreakingMiddleware;
 use Orbel\Tests\Fixtures\CollectingLogger;
-use Orbel\Tests\Fixtures\ForeignScripts;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Orbel\Tests\Fixtures\TraceMiddleware;
 use Override;
@@ -213,7 +212,7 @@ final class ApplicationServicesTest extends TestCase
         new TestClient($app)->get('/v1/ping');
 
         self::assertCount(1, $logger->lines);
-        self::assertSame(1, preg_match('#^info GET /v1/ping 200 (\d+\.\d) ms \S+$#', $logger->lines[0], $match));
+        self::assertSame(1, preg_match('#^info GET /v1/ping 200 (\d+\.\d) ms$#', $logger->lines[0], $match));
         self::assertLessThan(5000.0, (float) ($match[1] ?? 'INF'));
     }
 
@@ -224,18 +223,7 @@ final class ApplicationServicesTest extends TestCase
 
         self::assertSame(500, new TestClient($app)->get('/v1/ping')->status());
         self::assertCount(1, $logger->lines);
-        self::assertStringContainsString('The middleware broke.', $logger->lines[0]);
-    }
-
-    public function testAPageThatCouldRunScriptsOfAnotherSiteIsAnErrorReportedToTheLogger(): void
-    {
-        $logger = new CollectingLogger();
-        $response = new TestClient($this->appLoggingTo($logger, new ForeignScripts()))->get('/v1/ping');
-
-        self::assertSame(500, $response->status());
-        self::assertNotSame('', $response->header('X-Request-Id'));
-        self::assertSame("default-src 'none'; frame-ancestors 'none'", $response->header('Content-Security-Policy'));
-        self::assertStringContainsString('runs only its own scripts', $logger->lines[0] ?? '');
+        self::assertSame('RuntimeException: The middleware broke.', $logger->contexts[0]['error'] ?? null);
     }
 
     /**

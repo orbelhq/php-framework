@@ -9,6 +9,7 @@ use Orbel\Console\Bypasses;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\ProcessRunner;
+use Orbel\Console\TestRun;
 use Override;
 
 /**
@@ -22,7 +23,6 @@ final readonly class CheckCommand implements Command
     private const array STEPS = [
         'style' => [PHP_BINARY, 'vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none'],
         'analyse' => [PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G'],
-        'tests' => [PHP_BINARY, 'vendor/bin/phpunit', '--no-progress'],
     ];
 
     public function __construct(private ProcessRunner $runner, private Bypasses $bypasses) {}
@@ -42,7 +42,8 @@ final readonly class CheckCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $steps = [$this->bypassStep(), ...array_map($this->step(...), array_keys(self::STEPS), self::STEPS)];
+        $tools = array_map($this->step(...), array_keys(self::STEPS), self::STEPS);
+        $steps = [$this->bypassStep(), ...$tools, self::stepOf('tests', new TestRun($this->runner)->run())];
         $passed = array_all($steps, static fn(array $step): bool => $step['passed']);
         self::print($arguments, $output, $passed, $steps);
 
@@ -72,8 +73,16 @@ final readonly class CheckCommand implements Command
      */
     private function step(string $name, array $command): array
     {
-        $result = $this->runner->capture($command);
+        return self::stepOf($name, $this->runner->capture($command));
+    }
 
+    /**
+     * @param array{exit_code: int, output: string} $result
+     *
+     * @return array{name: string, passed: bool, exit_code: int, output: string}
+     */
+    private static function stepOf(string $name, array $result): array
+    {
         return ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
     }
 

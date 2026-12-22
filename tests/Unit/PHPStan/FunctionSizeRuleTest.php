@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\FunctionSizeRule;
+use Orbel\Tests\Fixtures\GeneratedProject;
 use Override;
 use PHPStan\Analyser\Error;
 use PHPStan\Rules\Rule;
@@ -35,6 +36,11 @@ final class FunctionSizeRuleTest extends RuleTestCase
         $this->analyse([self::fixtures() . '/routes.php'], [
             ['A closure has a cyclomatic complexity of 4, 3 at most.', 5],
         ]);
+    }
+
+    public function testTheGeneratedCodeKeepsTheLimitsWhateverTheNameAndTheFields(): void
+    {
+        GeneratedProject::check(fn(array $files) => $this->analyse($files, []));
     }
 
     public function testEachLimitHasItsIdentifier(): void

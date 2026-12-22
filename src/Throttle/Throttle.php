@@ -18,7 +18,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Limits each client (by IP address) to 60 requests a minute, or what {@see allowing()} sets, counted by the
  * counter. Behind a load balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address.
  * Beyond the limit, answers `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the
- * counter fails, the request answers `500` and the error is logged.
+ * counter fails, the request answers `500` and the error is logged. A request is counted once per limit, even when it
+ * passes the throttle again, as a tool call of `/mcp` does: the request carries its count.
  */
 final class Throttle implements MiddlewareInterface
 {
@@ -58,15 +59,27 @@ final class Throttle implements MiddlewareInterface
         $window = intdiv($now, $this->seconds);
         $client = hash('sha256', self::client($this->proxies->clientIp($request)));
         $key = sprintf('throttle.%d.%d.%s.%d', $this->requests, $this->seconds, $client, $window);
-        $count = $this->counter->increment($key, $this->seconds);
+        $count = $this->count($request, $key);
         $reset = ($window + 1) * $this->seconds - $now;
 
-        $response = $count > $this->requests ? self::tooMany($reset) : $handler->handle($request);
+        $response = $count > $this->requests
+            ? self::tooMany($reset)
+            : $handler->handle($request->withAttribute($key, $count));
 
         return $response
             ->withHeader('RateLimit-Limit', (string) $this->requests)
             ->withHeader('RateLimit-Remaining', (string) max(0, $this->requests - $count))
             ->withHeader('RateLimit-Reset', (string) $reset);
+    }
+
+    /**
+     * The count this request already took under the key, or a new one.
+     */
+    private function count(ServerRequestInterface $request, string $key): int
+    {
+        $counted = $request->getAttribute($key);
+
+        return is_int($counted) ? $counted : $this->counter->increment($key, $this->seconds);
     }
 
     private static function tooMany(int $reset): ResponseInterface

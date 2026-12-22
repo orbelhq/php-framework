@@ -4,25 +4,29 @@ declare(strict_types=1);
 
 namespace App\SolarPanels\Interface;
 
-use App\SolarPanels\SolarPanel;
+use App\SolarPanels\Domain\SolarPanel;
 use Orbel\Http\Resource;
 use Override;
 
 /**
- * The JSON shape of one solar panel: `$this->id` reads the field of the solar panel.
+ * The JSON shape of one solar panel:
+ * only the fields listed here are public.
  *
  * @extends Resource<SolarPanel>
  */
 final class SolarPanelResource extends Resource
 {
+    /** The public fields, in the order of the JSON. */
+    private const array FIELDS = [
+        'id',
+        'title',
+        'watts',
+        'ready',
+    ];
+
     #[Override]
     public function toArray(): array
     {
-        return [
-            'id' => $this->id,
-            'title' => $this->title,
-            'watts' => $this->watts,
-            'ready' => $this->ready,
-        ];
+        return $this->only(self::FIELDS);
     }
 }

@@ -17,13 +17,15 @@ skeleton (`orbel/php`) share the same major and minor numbers: `orbel/php` 1.2 r
 The public API is every class, interface, method and option that is not marked `@internal`, and the behaviour
 they document. A class marked `@internal`, such as the router's dispatcher or a console command, is the plumbing
 that Orbel runs for you: it may change in any minor release. An interface that Orbel implements and marks "do not
-implement", such as `Orbel\Data\Table`, may gain a method in a minor release.
+implement", such as `Orbel\Data\Table`, may gain a method in a minor release. A base class that you extend, such
+as `Orbel\Http\Resource`, may gain a protected or public method in a minor release: a method of your own of the
+same name is renamed then, as UPGRADE.md says.
 
 Every release is a Git tag `vX.Y.Z` with its GitHub release. Packagist publishes it automatically.
 
 ## Branches
 
-Orbel follows the Laravel model: the branch of the current major version is the default branch.
+The branch of the current major version is the default branch.
 
 | Branch | Role | Receives |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ Orbel follows the Laravel model: the branch of the current major version is the 
 The previous major branch keeps receiving bug and security fixes for its support period, and every
 fix is carried to the newer branches and `main` without a merge commit, so the history stays linear:
 
-- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/1.x:main`.
+- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/2.x:main`.
 - Once it has, each fix is brought over with `git cherry-pick` in a one-commit pull request.
 
 The core, the skeleton and Capsule (`orbel/capsule`) move together: they share the same branches and the same
@@ -51,7 +53,8 @@ major and minor numbers. Each repository tags its own patch releases.
 | 2.x (released 2026-12-21) | Until 2028-06-21 | Until 2028-12-21 |
 | Each next major | 18 months | 2 years |
 
-The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 for 1.2 and 2.0).
+The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 from 1.2), 64-bit
+builds only.
 
 ## Deprecations
 
@@ -78,7 +81,8 @@ Rulesets > New ruleset > Import a ruleset:
   branches still run.
 - `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
 
-Repository admins can bypass these rulesets in an emergency.
+In an emergency, only the maintainer named in `.github/CODEOWNERS` can bypass the rules of the branches. Any
+repository admin can bypass those of the tags.
 
 ## Releasing
 

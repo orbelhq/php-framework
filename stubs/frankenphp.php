@@ -1,10 +1,23 @@
 <?php
 
-/**
- * Stub for static analysis: provided by FrankenPHP at runtime.
- *
- * @param callable(): void $handler
+/*
+ * Stubs for static analysis: provided by FrankenPHP at runtime.
  */
-function frankenphp_handle_request(callable $handler): bool
-{
+
+namespace FrankenPHP {
+    /**
+     * The body of the request could not be read, such as one shorter than its `Content-Length`.
+     */
+    class RequestBodyException extends \RuntimeException
+    {
+    }
+}
+
+namespace {
+    /**
+     * @param callable(): void $handler
+     */
+    function frankenphp_handle_request(callable $handler): bool
+    {
+    }
 }

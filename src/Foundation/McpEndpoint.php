@@ -20,9 +20,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Serves the routes declared with `->mcp()` as MCP tools on `/mcp` (Streamable HTTP transport, JSON
  * responses). Every other request, and `/mcp` when no route is exposed, goes to the dispatcher.
  *
- * A message must be sent as `application/json` and from no other origin than the API itself: a page of another
- * site, or of a DNS name rebound to a local API, never calls a tool. A tool call runs the global middleware again,
- * then the route. A route that requires a session is only a tool for a request that has one.
+ * A message must be sent as `application/json` and from no other origin than the API itself, on one of its
+ * {@see Hosts}: a page of another site, or of a DNS name rebound to the API, never calls a tool. A tool call runs
+ * the global middleware again, then the route. A route that requires a session is only a tool for a request that
+ * has one.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -44,7 +45,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
 
         return $routes === []
             ? $this->dispatcher->handle($request)
-            : (self::refusal($request) ?? $this->answer($routes, $request));
+            : ($this->refusal($request) ?? $this->answer($routes, $request));
     }
 
     /**
@@ -77,30 +78,33 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     /**
      * The `405`, `415` or `403` of a request that is not an MCP message of this API, or null.
      */
-    private static function refusal(ServerRequestInterface $request): ?ResponseInterface
+    private function refusal(ServerRequestInterface $request): ?ResponseInterface
     {
         return $request->getMethod() === 'POST'
-            ? self::refusedMessage($request)
+            ? $this->refusedMessage($request)
             : ProblemDetails::response(405, 'Send MCP messages with POST.', headers: ['Allow' => 'POST']);
     }
 
-    private static function refusedMessage(ServerRequestInterface $request): ?ResponseInterface
+    private function refusedMessage(ServerRequestInterface $request): ?ResponseInterface
     {
         return match (true) {
             !Json::sentBy($request) => ProblemDetails::response(415, 'Send MCP messages as application/json.'),
-            !self::sameOrigin($request) => ProblemDetails::response(403, self::FOREIGN),
+            !$this->isOwnOrigin($request) => ProblemDetails::response(403, self::FOREIGN),
             default => null,
         };
     }
 
     /**
-     * Whether the `Origin` header, when sent, names the host the request was sent to.
+     * Whether the `Origin` header, when sent, names the host the request was sent to, and that host is one of the
+     * API: a rebound DNS name is both the origin and the host.
      */
-    private static function sameOrigin(ServerRequestInterface $request): bool
+    private function isOwnOrigin(ServerRequestInterface $request): bool
     {
         $origin = $request->getHeaderLine('Origin');
+        $host = $request->getHeaderLine('Host');
 
-        return $origin === '' || self::isHost(self::hostOf($origin), $request->getHeaderLine('Host'));
+        return $origin === ''
+            || (self::isHost(self::hostOf($origin), $host) && $this->dispatcher->hosts()->own($host));
     }
 
     /**

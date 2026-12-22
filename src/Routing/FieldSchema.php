@@ -72,7 +72,8 @@ final class FieldSchema
     {
         $rules = self::named($rule);
         $type = self::type($rules);
-        $schema = self::typed($type, $rules) + self::format($rules) + self::enum($rules) + self::bounds($type, $rules);
+        $schema = self::typed($type, $rules) + self::format($rules) + self::enum($type, $rules)
+            + self::bounds($type, $rules);
 
         return ['required' => isset($rules['required']), 'schema' => $schema];
     }
@@ -135,13 +136,28 @@ final class FieldSchema
     }
 
     /**
+     * The values of `in`, of the type of the field, with the `null` that `nullable` accepts.
+     *
      * @param array<string, string> $rules
      *
-     * @return array{enum?: list<string>}
+     * @return array{enum?: list<int|float|string|null>}
      */
-    private static function enum(array $rules): array
+    private static function enum(?string $type, array $rules): array
     {
-        return isset($rules['in']) ? ['enum' => explode(',', $rules['in'])] : [];
+        $null = isset($rules['nullable']) ? [null] : [];
+
+        return isset($rules['in']) ? ['enum' => [...self::values((string) $type, $rules['in']), ...$null]] : [];
+    }
+
+    /**
+     * @return list<int|float|string>
+     */
+    private static function values(string $type, string $listed): array
+    {
+        $values = explode(',', $listed);
+        $number = static fn(string $value): int|float|string => is_numeric($value) ? $value + 0 : $value;
+
+        return in_array($type, ['integer', 'number'], true) ? array_map($number, $values) : $values;
     }
 
     /**

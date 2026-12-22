@@ -12,8 +12,12 @@ use Override;
  */
 final class RecordingSapi implements Sapi
 {
-    /** @var list<array{string, bool, int}> each header sent: line, replace and status code */
+    /** @var list<string> each line sent, the status line last */
     public array $headers = [];
+
+    public int $status = 0;
+
+    public bool $defaultType = true;
 
     /** @var list<string> each header removed */
     public array $removed = [];
@@ -25,8 +29,27 @@ final class RecordingSapi implements Sapi
     }
 
     #[Override]
-    public function header(string $line, bool $replace = true, int $status = 0): void
+    public function started(): bool
     {
-        $this->headers[] = [$line, $replace, $status];
+        return $this->status !== 0;
+    }
+
+    #[Override]
+    public function noDefaultType(): void
+    {
+        $this->defaultType = false;
+    }
+
+    #[Override]
+    public function status(string $line, int $code): void
+    {
+        $this->headers[] = $line;
+        $this->status = $code;
+    }
+
+    #[Override]
+    public function header(string $line): void
+    {
+        $this->headers[] = $line;
     }
 }

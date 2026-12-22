@@ -17,8 +17,6 @@ final class SensorResource extends Resource
     #[Override]
     public function toArray(): array
     {
-        $model = $this->model;
-
-        return ['kind' => $model instanceof Sensor ? $model->kind : 'unknown', 'gone' => null];
+        return ['kind' => $this->model->kind, 'gone' => null];
     }
 }

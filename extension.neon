@@ -23,5 +23,15 @@ services:
         arguments: [%orbel.modules%]
         tags: [phpstan.rules.rule]
     -
+        class: Orbel\PHPStan\LayerDependencyRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\LayerConcernRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\RoutesFileRule
+        arguments: [%currentWorkingDirectory%]
+        tags: [phpstan.rules.rule]
+    -
         class: Orbel\PHPStan\ModelProperties
         tags: [phpstan.properties.readWriteExtension]

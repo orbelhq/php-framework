@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Servers;
+namespace Orbel\ServerTests;
 
 use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
+use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\HttpException;
 use Override;
-use PDOException;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Runs on a real PostgreSQL or MySQL server, reached with the DB_* variables of the environment: the "Database
- * servers" job of the CI starts one. `vendor/bin/phpunit tests/Servers`
+ * servers" job of the CI starts one. `vendor/bin/phpunit server-tests`
  */
 final class DatabaseServersTest extends TestCase
 {
@@ -95,9 +95,22 @@ final class DatabaseServersTest extends TestCase
         try {
             $migrator->migrate();
             self::fail('The second file should fail.');
-        } catch (PDOException) {
+        } catch (DatabaseException $error) {
+            self::assertStringStartsWith('Migration "0002_broken.sql" failed: SQLSTATE', $error->getMessage());
             self::assertNull($migrator->status()['0002_broken.sql']);
             self::assertNotNull($migrator->status()['0001_create_tags.sql']);
         }
+    }
+
+    public function testAConnectionThatTheServerClosedIsOpenedAgain(): void
+    {
+        $isMysql = getenv('DB_CONNECTION') === 'mysql';
+        [$session] = $this->db->select($isMysql ? 'SELECT CONNECTION_ID() AS id' : 'SELECT pg_backend_pid() AS id');
+        $close = $isMysql ? 'KILL %d' : 'SELECT pg_terminate_backend(%d, 5000)';
+        Database::fromEnv(new Env(getenv()))->execute(sprintf($close, Database::idOf($session)));
+
+        $this->db->recheck();
+
+        self::assertCount(1, $this->db->select('SELECT 1 AS one'));
     }
 }

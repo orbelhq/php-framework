@@ -2,21 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Servers;
+namespace Orbel\ServerTests;
 
 use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
 use Orbel\Http\HttpException;
 use Orbel\Http\Page;
+use Orbel\Validation\StoredRow;
 use Orbel\Validation\ValidationException;
 use Orbel\Validation\Validator;
 use Override;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Lists, filters, references and deletes of a resource on a real PostgreSQL or MySQL server, reached with the DB_*
- * variables of the environment. `vendor/bin/phpunit tests/Servers`
+ * variables of the environment. `vendor/bin/phpunit server-tests`
  */
 final class SqlTableServersTest extends TestCase
 {
@@ -62,6 +64,43 @@ final class SqlTableServersTest extends TestCase
         self::assertSame(['a'], array_column($last->records, 'name'));
         self::assertSame(5, $first->pages->total);
         self::assertSame(['page' => 3, 'per_page' => 2, 'total' => 5, 'last_page' => 3], $last->pages->meta());
+    }
+
+    public function testTheFirstRowsFollowTheFiltersAndTheSort(): void
+    {
+        $rows = $this->tags->firstRows(2, ['pinned' => true, 'sort' => '-name']);
+
+        self::assertSame(['e', 'd'], array_column($rows, 'name'));
+    }
+
+    public function testAnIdBeyondItsColumnMatchesNoRowAndIsRefusedOnWrite(): void
+    {
+        self::assertNull($this->tags->find(9_999_999_999));
+        self::assertSame([], $this->tags->firstRows(1, ['id' => 9_999_999_999]));
+        self::assertNull($this->tags->update(9_999_999_999, ['name' => 'z']));
+        self::assertFalse($this->tags->delete(9_999_999_999));
+
+        $this->expectExceptionObject(new HttpException(422, SqlTable::UNFIT_VALUE));
+        new SqlTable($this->db, 'posts')->insert(['tag_id' => 9_999_999_999]);
+    }
+
+    public function testATextTooLongForItsColumnIsUnprocessable(): void
+    {
+        $this->expectExceptionObject(new HttpException(422, SqlTable::UNFIT_VALUE));
+
+        $this->tags->insert(['name' => str_repeat('n', 81), 'pinned' => false]);
+    }
+
+    /**
+     * PostgreSQL refuses it with SQLSTATE 22021, a 422; MySQL with an error outside class 22, which stays an error
+     * of the database.
+     */
+    public function testATextThatTheDatabaseCannotEncodeIsRefused(): void
+    {
+        $this->expectException(getenv('DB_CONNECTION') === 'mysql' ? PDOException::class : HttpException::class);
+        $this->expectExceptionMessageMatches('/SQLSTATE\[HY000\]|' . preg_quote(SqlTable::UNFIT_VALUE, '/') . '/');
+
+        $this->tags->insert(['name' => "A\xffB", 'pinned' => false]);
     }
 
     public function testRowsOfTheSameValueKeepTheOrderOfTheirId(): void
@@ -112,5 +151,27 @@ final class SqlTableServersTest extends TestCase
         self::assertSame('z', $this->tags->update(1, ['name' => 'z'])['name'] ?? null);
         self::assertNull($this->tags->update(99, ['name' => 'y']));
         self::assertFalse($this->tags->delete(99));
+    }
+
+    public function testANullFilterKeepsTheRowsWithoutTheValue(): void
+    {
+        $this->db->execute('ALTER TABLE tags ADD COLUMN note VARCHAR(80) NULL');
+        $this->tags->update(2, ['note' => 'read']);
+
+        $rows = $this->tags->firstRows(5, ['note' => null, 'pinned' => false]);
+
+        self::assertSame(['b'], array_column($rows, 'name'));
+    }
+
+    public function testARowTakesTheTypesOfItsRules(): void
+    {
+        $this->db->execute('ALTER TABLE tags ADD COLUMN weight NUMERIC(6, 2), ADD COLUMN words JSON');
+        $row = $this->tags->update(1, ['weight' => 12.5, 'words' => ['a', 'b']]);
+        $rules = ['pinned' => 'boolean', 'weight' => 'numeric', 'words' => 'array'];
+
+        self::assertSame(
+            ['id' => 1, 'name' => 'c', 'pinned' => true, 'weight' => 12.5, 'words' => ['a', 'b']],
+            new StoredRow($rules)->typed($row ?? []),
+        );
     }
 }

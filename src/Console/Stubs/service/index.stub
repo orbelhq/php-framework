@@ -1,0 +1,8 @@
+
+    /**
+     * @return Paginated<{{name}}>
+     */
+    public function list(Page $page, Input $query): Paginated
+    {
+        return $this->repository->paginate($page, $query);
+    }

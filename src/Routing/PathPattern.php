@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use InvalidArgumentException;
+use Orbel\Validation\Formats;
 
 /**
  * A compiled route path such as `/users/{id}`, with the API version it belongs to (null for none). A parameter
@@ -22,6 +23,9 @@ final readonly class PathPattern
         'uuid' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
     ];
 
+    /** A parameter in a path whose other characters are quoted: `\{slug\:slug\}`. */
+    private const string PARAMETER = '/\\\\\{([a-z_][a-z0-9_]*)(?:\\\\:([a-z]+))?\\\\\}/';
+
     public bool $isStatic;
 
     public string $regex;
@@ -33,14 +37,14 @@ final readonly class PathPattern
     {
         $parameters = [];
         $regex = preg_replace_callback(
-            '/\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}/',
+            self::PARAMETER,
             static function (array $match) use (&$parameters): string {
                 $type = $match[2] ?? self::defaultType($match[1]);
                 $parameters[$match[1]] = self::assertType($type);
 
                 return '(?P<' . $match[1] . '>' . self::TYPES[$type] . ')';
             },
-            $path,
+            preg_quote($path, '#'),
         );
 
         $this->parameters = $parameters;
@@ -51,7 +55,8 @@ final readonly class PathPattern
     /**
      * Matches a path with parameters; the router finds a static path in its table, without the pattern.
      *
-     * An integer beyond `PHP_INT_MAX` does not match.
+     * An integer beyond `PHP_INT_MAX` does not match. Any other value is percent-decoded once; one that decodes to
+     * invalid UTF-8 or a control character does not match.
      *
      * @return array<string, int|string>|null the typed parameters, or null when the path does not match
      */
@@ -78,19 +83,21 @@ final readonly class PathPattern
         return count($typed) === count($values) ? $typed : null;
     }
 
+    /**
+     * The value of a matched segment, percent-decoded once (RFC 3986): `a%20b` gives `a b`, and `a%2Fb` gives `a/b`,
+     * a slash that never splits the path since the route matched it encoded.
+     */
     private static function typed(string $type, string $value): int|string|null
     {
-        return $type === 'int' ? self::integer($value) : $value;
+        return $type === 'int' ? Formats::integer($value) : self::text(rawurldecode($value));
     }
 
     /**
-     * The integer of the digits, or null beyond `PHP_INT_MAX`, which `(int)` would give instead.
+     * The decoded text, or null when it is no valid UTF-8 or holds a control character, such as `%FF` or `%00`.
      */
-    private static function integer(string $digits): ?int
+    private static function text(string $decoded): ?string
     {
-        $integer = (int) $digits;
-
-        return $integer === PHP_INT_MAX && ltrim($digits, '0') !== (string) PHP_INT_MAX ? null : $integer;
+        return preg_match('/^[^\x00-\x1f\x7f]*\z/u', $decoded) === 1 ? $decoded : null;
     }
 
     private static function defaultType(string $name): string

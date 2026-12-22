@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Http;
 
+use InvalidArgumentException;
 use LogicException;
 use Orbel\Http\HttpException;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class HttpExceptionTest extends TestCase
@@ -16,6 +18,24 @@ final class HttpExceptionTest extends TestCase
 
         self::assertSame([404, 404, 'No such user.'], [$error->status, $error->getCode(), $error->getMessage()]);
         self::assertSame([[], [], null], [$error->headers, $error->extensions, $error->getPrevious()]);
+    }
+
+    public function testTheFirstAndTheLastStatusOfAnErrorAreAccepted(): void
+    {
+        self::assertSame([400, 599], [new HttpException(400)->status, new HttpException(599)->status]);
+    }
+
+    #[TestWith([200])]
+    #[TestWith([302])]
+    #[TestWith([399])]
+    #[TestWith([600])]
+    public function testAStatusThatIsNoErrorIsRefused(int $status): void
+    {
+        $message = sprintf('An HttpException takes a status from 400 to 599: %d given.', $status);
+
+        $this->expectExceptionObject(new InvalidArgumentException($message));
+
+        new HttpException($status);
     }
 
     public function testHeadersAndExtensionsAreSetBeforeTheThrow(): void

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Database;
 
 use Orbel\Filesystem\Files;
+use PDOException;
 
 /**
  * Applies the SQL files of `database/migrations/` in name order (`0001_create_products.sql`),
  * each in a transaction, and records the applied ones in the `migrations` table. MySQL commits by itself on `CREATE`,
- * `ALTER` and `DROP`: there, a file that fails can leave its first statements applied.
+ * `ALTER` and `DROP`: there, a file that fails can leave its first statements applied. A file that fails is named in
+ * the error, and the files before it in the run stay applied.
  */
 final readonly class Migrator
 {
@@ -17,6 +19,8 @@ final readonly class Migrator
 
     /**
      * @return list<string> the files applied by this run
+     *
+     * @throws DatabaseException when a file fails, with its name and the error of the database
      */
     public function migrate(): array
     {
@@ -35,10 +39,19 @@ final readonly class Migrator
      */
     private function apply(string $name, string $file): void
     {
-        $this->db->transaction(static function (Database $db) use ($file, $name): void {
-            $db->execute(Files::contents($file));
-            $db->insert('migrations', ['name' => $name, 'applied_at' => gmdate('Y-m-d H:i:s')]);
-        });
+        try {
+            $this->db->transaction(static fn(Database $db) => self::run($db, $name, $file));
+        } catch (PDOException $error) {
+            $message = sprintf('Migration "%s" failed: %s', $name, $error->getMessage());
+
+            throw new DatabaseException($message, previous: $error);
+        }
+    }
+
+    private static function run(Database $db, string $name, string $file): void
+    {
+        $db->execute(Files::contents($file));
+        $db->insert('migrations', ['name' => $name, 'applied_at' => gmdate('Y-m-d H:i:s')]);
     }
 
     /**

@@ -34,6 +34,7 @@ final class ExistsTest extends TestCase
     protected function tearDown(): void
     {
         unlink($this->file);
+        unlink($this->file . '.lock');
     }
 
     public function testAnIdBelowOneIsRefusedWithoutReadingTheTable(): void

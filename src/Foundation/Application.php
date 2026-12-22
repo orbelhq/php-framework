@@ -9,6 +9,7 @@ use Nyholm\Psr7\Stream;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Filesystem\PhpFile;
 use Orbel\Http\InertBody;
 use Orbel\Http\Json;
@@ -16,6 +17,7 @@ use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
 use Orbel\Http\UnsafeBodyException;
+use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\RoutesFiles;
 use Orbel\Routing\VersionPolicy;
@@ -33,6 +35,9 @@ final class Application implements RequestHandlerInterface
 {
     public const string VERSION = '3.0.0-dev';
 
+    /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
+    private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
+
     private const string EXAMPLE = 'return static function (Router $router): void { $router->get(...); };';
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
@@ -45,7 +50,7 @@ final class Application implements RequestHandlerInterface
     public readonly VersionPolicy $versions;
 
     /**
-     * @param bool $debug true outside production with `APP_DEBUG`: errors show their detail, `/docs` is served and
+     * @param bool $debug true in development with `APP_DEBUG`: errors show their detail, `/docs` is served and
      *                    requests are logged
      */
     public function __construct(public readonly Container $container, public readonly bool $debug = false)
@@ -59,13 +64,13 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Builds an application from a project folder: `.env`, `config/*.php` and `routes/v*.php`.
+     * Builds an application from a project folder: `.env`, `config/*.php` and the routes files of `routes/`.
      */
     public static function create(string $basePath): self
     {
         $env = Env::load($basePath . '/.env');
         $config = Config::load($basePath . '/config', $env);
-        $container = self::container($env, $config, $basePath);
+        $container = self::container($env, $config);
         $app = new self($container, self::debug($config));
         $app->versions->deprecateFromConfig($config->get('versions.deprecated'));
         $app->loadRoutes($basePath . '/routes');
@@ -73,31 +78,48 @@ final class Application implements RequestHandlerInterface
         return $app;
     }
 
-    private static function container(Env $env, Config $config, string $basePath): Container
+    private static function container(Env $env, Config $config): Container
     {
         $container = new Container();
         $container->instance(Env::class, $env);
         $container->instance(Config::class, $config);
-        Services::register($container, $env, $basePath);
+        Services::register($container, $env);
 
         return $container;
     }
 
     /**
-     * `APP_DEBUG` counts out of production only.
+     * `APP_DEBUG` counts in the environments of a developer only.
      */
     private static function debug(Config $config): bool
     {
-        return $config->bool('app.debug') && $config->string('app.env', 'production') !== 'production';
+        return $config->bool('app.debug') && in_array($config->string('app.env'), self::DEBUG_ENVIRONMENTS, true);
     }
 
     /**
-     * Loads each `routes/v{n}.php` file under the `/v{n}` prefix. The file returns a function that receives the
-     * `Router`, such as `return static function (Router $router): void { $router->get('/users', ...); };`.
+     * Loads `routes/api.php`, which lists the domains of each version, such as
+     * `return static function (Router $router): void { $router->version(1, Users::routes(...)); };`.
+     *
+     * A project may also have a file per version: `routes/v{n}.php` and each file of `routes/v{n}/`, such as
+     * `routes/v1/users.php`, are loaded under the `/v{n}` prefix. Each one returns such a function too.
      */
     public function loadRoutes(string $directory): void
     {
-        foreach (RoutesFiles::in($directory) as $version => $file) {
+        foreach (RoutesFiles::in($directory) as $version => $files) {
+            $this->loadVersion($version, $files);
+        }
+
+        foreach (Files::matching($directory . '/' . RoutesFiles::API) as $file) {
+            PhpFile::closure($file, self::EXAMPLE)($this->router);
+        }
+    }
+
+    /**
+     * @param list<string> $files
+     */
+    private function loadVersion(int $version, array $files): void
+    {
+        foreach ($files as $file) {
             $this->router->version($version, PhpFile::closure($file, self::EXAMPLE));
         }
     }
@@ -111,7 +133,7 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Writes one line per request to the log, such as `php://stderr`.
+     * Writes one line per request to the log.
      */
     public function log(RequestLog $log): void
     {
@@ -121,9 +143,31 @@ final class Application implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $start = hrtime(true);
         $id = RequestId::from($request);
-        $response = $this->finish($request, $this->dispatch($request->withAttribute(RequestId::class, $id)), $id);
+        $logger = $this->logger();
+        $logger->request($id->value);
+
+        try {
+            return $this->answer($request->withAttribute(RequestId::class, $id), $id);
+        } finally {
+            $logger->request(null);
+        }
+    }
+
+    /**
+     * The logger that gives each line the id of its request; a logger of another class reads it in the context.
+     */
+    private function logger(): Logger
+    {
+        $logger = $this->dispatcher()->logger();
+
+        return $logger instanceof Logger ? $logger : $this->container->make(Logger::class);
+    }
+
+    private function answer(ServerRequestInterface $request, RequestId $id): ResponseInterface
+    {
+        $start = hrtime(true);
+        $response = $this->finish($request, $this->dispatch($request), $id);
         $response = $this->inert($response, $request, $id);
 
         if ($request->getMethod() === 'HEAD') {
@@ -137,22 +181,36 @@ final class Application implements RequestHandlerInterface
 
     private function dispatch(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->builtIn($request) ?? $this->routed($request);
+        $errors = new PhpErrors($this->dispatcher()->logger(...));
+
+        return $this->builtIn($request) ?? $errors->during(fn(): ResponseInterface => $this->routed($request));
     }
 
     /**
-     * The answer of Orbel itself: the `421` of a misdirected request in debug, `/health`, or `/docs` in debug.
+     * The answer of Orbel itself: `/health` to any host, for a probe that calls the API by its address, the `421` of
+     * a request to a host that is not one of the API, or `/docs` in debug.
      */
     private function builtIn(ServerRequestInterface $request): ?ResponseInterface
     {
-        return $this->misdirected($request) ?? self::health($request) ?? $this->docs($request);
+        return self::health($request) ?? $this->misdirected($request) ?? $this->docs($request);
     }
 
     private function misdirected(ServerRequestInterface $request): ?ResponseInterface
     {
-        return $this->debug && LocalOnly::misdirected($request)
-            ? ProblemDetails::response(421, LocalOnly::DETAIL)
+        $hosts = $this->container->make(Hosts::class);
+
+        return $this->checksHost($hosts) && !$hosts->own($request->getHeaderLine('Host'))
+            ? ProblemDetails::response(421, 'This API does not answer this host.')
             : null;
+    }
+
+    /**
+     * The host is always checked in debug, where another site could read `/docs` and the errors; out of debug, when
+     * `APP_HOSTS` is set.
+     */
+    private function checksHost(Hosts $hosts): bool
+    {
+        return $this->debug || $hosts->listed !== [];
     }
 
     private static function health(ServerRequestInterface $request): ?ResponseInterface
@@ -168,7 +226,8 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The answer of the routes, through the global middleware and the MCP endpoint.
+     * The answer of the routes, through the global middleware and the MCP endpoint: a PHP warning or notice there is
+     * an error of the request, as `dispatch()` runs it with {@see PhpErrors}.
      */
     private function routed(ServerRequestInterface $request): ResponseInterface
     {
@@ -180,7 +239,7 @@ final class Application implements RequestHandlerInterface
 
             return new Pipeline($middleware, $handler)->handle($this->versions->resolve($request));
         } catch (Throwable $error) {
-            $dispatcher->report($error);
+            $dispatcher->report($error, $request);
 
             return ProblemDetails::fromThrowable($error, $this->debug);
         }
@@ -198,7 +257,7 @@ final class Application implements RequestHandlerInterface
         try {
             new InertBody($response);
         } catch (UnsafeBodyException $error) {
-            $this->dispatcher()->report($error);
+            $this->dispatcher()->report($error, $request);
 
             return $this->finish($request, ProblemDetails::fromThrowable($error, $this->debug), $id);
         }
@@ -207,14 +266,15 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The response with its request id, `Vary: Accept-Version` on a path without a version, and the HTTP semantics.
+     * The response with its request id, `Deprecation` and `Sunset` for a deprecated version, `Vary: Accept-Version`
+     * on a path without a version, and the HTTP semantics.
      */
     private function finish(
         ServerRequestInterface $request,
         ResponseInterface $response,
         RequestId $id,
     ): ResponseInterface {
-        $response = $response->withHeader(RequestId::HEADER, $id->value);
+        $response = $this->versions->announce($request, $response->withHeader(RequestId::HEADER, $id->value));
 
         if (!$this->versions->isVersioned($request->getUri()->getPath())) {
             $response = $response->withAddedHeader('Vary', 'Accept-Version');

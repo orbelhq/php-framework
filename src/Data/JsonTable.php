@@ -8,7 +8,7 @@ use Closure;
 use JsonException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Filesystem\OpenFile;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
@@ -19,12 +19,19 @@ use Override;
  * A table stored in a JSON file, keyed by an integer id: enough to start without a database; production stores
  * rows in SQL.
  *
- * Every row comes back with its `id`. {@see Repository} turns rows into models. A deleted row stays in the file as
- * `null`, so that its id is never given to a new row, as with an auto-increment key in SQL.
+ * Every row comes back with its `id`. {@see Repository} turns rows into models. When the row of
+ * the highest id is deleted, it stays in the file as `null`, so that its id is never given to a new row, as with an
+ * auto-increment key in SQL.
  */
 final readonly class JsonTable implements Table
 {
-    public function __construct(private string $file) {}
+    /** The most bytes of the file, 8 MiB: every request reads it whole. */
+    private const int MAX_BYTES = 8 * 1024 * 1024;
+
+    /**
+     * @param (Closure(string): list<string>)|null $unique the unique columns of a table, from its name
+     */
+    public function __construct(private string $file, private ?Closure $unique = null) {}
 
     /**
      * @return array<array-key, mixed>|null
@@ -62,12 +69,44 @@ final readonly class JsonTable implements Table
     #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
+        $rows = $this->matching($query);
+
+        return new Paginated(array_slice($rows, $page->offset(), $page->size), new Pages($page, count($rows)));
+    }
+
+    /**
+     * Returns the first rows in the order of paginate(), with no total.
+     *
+     * @param positive-int $limit
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<array-key, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    #[Override]
+    public function firstRows(int $limit, array $query = []): array
+    {
+        return array_slice($this->matching($query), 0, $limit);
+    }
+
+    /**
+     * The rows that match the filters of the query, in its order.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<array-key, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private function matching(array $query): array
+    {
         $list = new ListQuery($query);
         $matches = static fn(array $row): bool => JsonRows::matches($row, $list->filters);
         $rows = array_filter($this->read(), $matches);
         usort($rows, JsonRows::order($list));
 
-        return new Paginated(array_slice($rows, $page->offset(), $page->size), new Pages($page, count($rows)));
+        return $rows;
     }
 
     /**
@@ -84,7 +123,7 @@ final readonly class JsonTable implements Table
     {
         unset($values['id']);
 
-        return ['id' => $this->append([$values]), ...$values];
+        return ['id' => $this->changing(fn(array $rows): int => $this->appended($rows, [$values])), ...$values];
     }
 
     /**
@@ -93,7 +132,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function insertMany(array $rows): void
     {
-        $this->append($rows);
+        $this->changing(fn(array $stored): int => $this->appended($stored, $rows));
     }
 
     /**
@@ -108,7 +147,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function update(int $id, array $values): ?array
     {
-        return $this->changing(static fn(OpenFile $file): ?array => self::updated($file, $id, $values));
+        return $this->changing(fn(array $rows): ?array => $this->updated($rows, $id, $values));
     }
 
     /**
@@ -117,29 +156,16 @@ final readonly class JsonTable implements Table
     #[Override]
     public function delete(int $id): bool
     {
-        return $this->changing(static fn(OpenFile $file): bool => self::deleted($file, $id));
+        return $this->changing(fn(array $rows): bool => $this->deleted($rows, $id));
     }
 
     /**
-     * Stores the new rows under one lock and one write of the file, each with the next id.
-     *
-     * @param list<array<string, mixed>> $added
-     *
-     * @return int the id of the last row
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    private function append(array $added): int
-    {
-        return $this->changing(static fn(OpenFile $file): int => self::appended($file, $added));
-    }
-
-    /**
-     * Runs the change on the file, open under its lock, and closes it.
+     * Runs the change on the rows under the lock of the table, shared by every worker of the machine: two requests
+     * never read the same rows and write over each other.
      *
      * @template R
      *
-     * @param Closure(OpenFile): R $change
+     * @param Closure(array<int, array<array-key, mixed>|null>): R $change
      *
      * @return R
      *
@@ -147,76 +173,116 @@ final readonly class JsonTable implements Table
      */
     private function changing(Closure $change): mixed
     {
-        $file = $this->open();
+        Folders::create(dirname($this->file), Folders::PRIVATE_FOLDER);
+        $lock = Files::open($this->file . '.lock', Files::PRIVATE_FILE);
 
         try {
-            return $change($file);
+            $lock->lock(LOCK_EX);
+
+            return $change(JsonRows::rows(Files::read($this->file) ?? ''));
         } finally {
-            $file->close();
+            $lock->close();
         }
     }
 
     /**
+     * Stores the rows of an insert or an update.
+     *
+     * @param array<int, array<array-key, mixed>|null> $rows every row, once written
+     * @param array<int, array<array-key, mixed>> $written the values written, by the id of their row
+     *
+     * @throws HttpException 409 when another row holds a unique value of a written one, 507 when the file is full
+     */
+    private function write(array $rows, array $written): void
+    {
+        $table = basename($this->file, '.json');
+
+        if ($this->unique !== null && JsonRows::repeat($rows, $written, ($this->unique)($table))) {
+            throw new HttpException(409, SqlTable::CONFLICT);
+        }
+
+        $this->store(self::bounded(JsonRows::encode($rows), $table));
+    }
+
+    /**
+     * The contents, unless the file is full: the cause of the 507, which only the log shows, says what to do.
+     */
+    private static function bounded(string $contents, string $table): string
+    {
+        $cause = 'The JSON file of "%s" would exceed 8 MiB: move its rows to a database with STORAGE_DRIVER=database.';
+
+        return strlen($contents) <= self::MAX_BYTES
+            ? $contents
+            : throw new HttpException(507, 'The storage is full.')->causedBy(
+                new ModelException(sprintf($cause, $table)),
+            );
+    }
+
+    /**
+     * Replaces the file in one step: a full disk leaves the old file whole, and a reader sees the old rows or the new
+     * ones, never half of them.
+     */
+    private function store(string $contents): void
+    {
+        Files::replace($this->file, $contents, Files::PRIVATE_FILE);
+    }
+
+    /**
+     * @param array<int, array<array-key, mixed>|null> $rows
      * @param array<string, mixed> $values
      *
      * @return array<array-key, mixed>|null
-     *
-     * @throws JsonException when the file is corrupted
      */
-    private static function updated(OpenFile $file, int $id, array $values): ?array
+    private function updated(array $rows, int $id, array $values): ?array
     {
-        $rows = JsonRows::rows($file);
-
         if (!isset($rows[$id])) {
             return null;
         }
 
         unset($values['id']);
         $rows[$id] = [...$rows[$id], ...$values];
-        $file->rewrite(JsonRows::encode($rows));
+        $this->write($rows, [$id => $values]);
 
         return ['id' => $id, ...$rows[$id]];
     }
 
     /**
-     * @throws JsonException when the file is corrupted
+     * @param array<int, array<array-key, mixed>|null> $rows
      */
-    private static function deleted(OpenFile $file, int $id): bool
+    private function deleted(array $rows, int $id): bool
     {
-        $rows = JsonRows::rows($file);
-
         if (!isset($rows[$id])) {
             return false;
         }
 
         $rows[$id] = null;
-        $file->rewrite(JsonRows::encode($rows));
+        $this->store(JsonRows::encode($rows));
 
         return true;
     }
 
     /**
+     * @param array<int, array<array-key, mixed>|null> $rows
      * @param list<array<string, mixed>> $added
-     *
-     * @throws JsonException when the file is corrupted
      */
-    private static function appended(OpenFile $file, array $added): int
+    private function appended(array $rows, array $added): int
     {
-        $rows = JsonRows::rows($file);
         $id = $rows === [] ? 0 : max(array_keys($rows));
+        $written = [];
 
         foreach ($added as $values) {
             unset($values['id']);
-            $rows[++$id] = $values;
+            $written[++$id] = $values;
         }
 
-        $file->rewrite(JsonRows::encode($rows));
+        $this->write($rows + $written, $written);
 
         return $id;
     }
 
     /**
-     * The stored rows of the file, by id, each with its `id`; a deleted row is left out.
+     * The stored rows of the file, by id, each with its `id`; a deleted row is left out. No lock is needed: the file
+     * is only ever replaced whole.
      *
      * @return array<int, array<array-key, mixed>>
      *
@@ -224,38 +290,6 @@ final readonly class JsonTable implements Table
      */
     private function read(): array
     {
-        $file = Files::openToRead($this->file);
-
-        return $file === null ? [] : self::stored($file);
+        return JsonRows::withIds(JsonRows::rows(Files::read($this->file) ?? ''));
     }
-
-    /**
-     * @return array<int, array<array-key, mixed>>
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    private static function stored(OpenFile $file): array
-    {
-        try {
-            $file->lock(LOCK_SH);
-
-            return JsonRows::withIds(JsonRows::rows($file));
-        } finally {
-            $file->close();
-        }
-    }
-
-    /**
-     * Opens the file to change it, under a lock shared by every worker of the machine: two requests never read the
-     * same rows and write over each other, and a reader never sees half a file. Closing the file releases the lock.
-     */
-    private function open(): OpenFile
-    {
-        Folders::create(dirname($this->file), Folders::PRIVATE_FOLDER);
-        $file = Files::open($this->file, Files::PRIVATE_FILE);
-        $file->lock(LOCK_EX);
-
-        return $file;
-    }
-
 }

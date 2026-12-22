@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\{{plural}};
+namespace App\{{plural}}\Domain;
 
 use Orbel\Data\Model;
 
 /**
- * One {{lower}}. Its JSON shape is {{name}}Resource, the public contract of the API.
+ * One {{lower}}.
+ * Its JSON shape is {{name}}Resource, the public contract of the API.
  */
 #[Model]
 final readonly class {{name}}

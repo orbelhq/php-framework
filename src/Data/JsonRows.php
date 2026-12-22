@@ -6,7 +6,6 @@ namespace Orbel\Data;
 
 use Closure;
 use JsonException;
-use Orbel\Filesystem\OpenFile;
 use Orbel\Http\Json;
 
 /**
@@ -17,15 +16,17 @@ use Orbel\Http\Json;
 final class JsonRows
 {
     /**
+     * The rows of the contents of a file, by id, a deleted row being null.
+     *
      * @return array<int, array<array-key, mixed>|null>
      *
      * @throws JsonException when the file is corrupted
      */
-    public static function rows(OpenFile $file): array
+    public static function rows(string $contents): array
     {
         $rows = [];
 
-        foreach (array_filter(self::decoded($file), self::isRow(...)) as $id => $row) {
+        foreach (array_filter(self::decoded($contents), self::isRow(...)) as $id => $row) {
             $rows[(int) $id] = is_array($row) ? $row : null;
         }
 
@@ -47,9 +48,8 @@ final class JsonRows
      *
      * @throws JsonException when the file is corrupted
      */
-    private static function decoded(OpenFile $file): array
+    private static function decoded(string $contents): array
     {
-        $contents = $file->contents();
         $decoded = $contents === '' ? [] : Json::parse($contents);
 
         return is_array($decoded) ? $decoded : [];
@@ -105,11 +105,56 @@ final class JsonRows
     }
 
     /**
+     * The contents of the file. Of the deleted rows, it keeps only one of the highest id, which the next row follows.
+     *
      * @param array<int, array<array-key, mixed>|null> $rows
      */
     public static function encode(array $rows): string
     {
-        return json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+        $last = max([0, ...array_keys($rows)]);
+        $isKept = static fn(?array $row, int $id): bool => $row !== null || $id === $last;
+        $kept = array_filter($rows, $isKept, ARRAY_FILTER_USE_BOTH);
+
+        return json_encode($kept, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * Whether one of the written rows holds, in a unique column that it writes, a value that another row holds too.
+     * A null or absent value is held by none.
+     *
+     * @param array<int, array<array-key, mixed>|null> $rows every row, once written
+     * @param array<int, array<array-key, mixed>> $written the values written, by the id of their row
+     * @param list<string> $unique
+     */
+    public static function repeat(array $rows, array $written, array $unique): bool
+    {
+        return array_any($unique, static fn(string $column): bool => self::repeatIn($rows, $written, $column));
+    }
+
+    /**
+     * @param array<int, array<array-key, mixed>|null> $rows
+     * @param array<int, array<array-key, mixed>> $written
+     */
+    private static function repeatIn(array $rows, array $written, string $column): bool
+    {
+        $counts = array_count_values(self::held($rows, $column));
+
+        return array_any(self::held($written, $column), static fn(string $value): bool => $counts[$value] > 1);
+    }
+
+    /**
+     * The values that the rows hold in the column, as JSON: `1` is not `"1"`.
+     *
+     * @param array<int, array<array-key, mixed>|null> $rows
+     *
+     * @return list<string>
+     */
+    private static function held(array $rows, string $column): array
+    {
+        $values = array_column(self::withIds($rows), $column);
+        $present = array_filter($values, static fn(mixed $value): bool => $value !== null);
+
+        return array_values(array_map(Json::encode(...), $present));
     }
 
     /**

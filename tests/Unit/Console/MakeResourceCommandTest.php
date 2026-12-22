@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
+use Orbel\Console\ActionStubs;
 use Orbel\Console\Commands\MakeResourceCommand;
-use Orbel\Console\Output;
+use Orbel\Console\DomainFiles;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -18,19 +19,20 @@ use RuntimeException;
 
 final class MakeResourceCommandTest extends TestCase
 {
-    /** Stores a lamp with the generated façade, changes it and prints it with the generated controller. */
+    /** Stores a lamp with the generated service, changes it with the controller and prints it with the façade. */
     private const string RUN_LAMPS = <<<'PHP'
         <?php
         require $argv[1];
-        foreach (glob($argv[2] . '/src/Lamps/{,Application/,Interface/}*.php', GLOB_BRACE) as $file) {
+        foreach (glob($argv[2] . '/src/Lamps/{,*/}*.php', GLOB_BRACE) as $file) {
             require_once $file;
         }
         $storage = new Orbel\Data\Storage($argv[2] . '/storage');
-        $lamps = new App\Lamps\Lamps(new App\Lamps\Application\LampRepository($storage));
+        $lamps = new App\Lamps\Application\LampService(new App\Lamps\Infrastructure\LampRepository($storage));
         $lamps->create(new Orbel\Http\Input(['name' => 'Arc', 'price' => 9.5]));
         $controller = new App\Lamps\Interface\LampController($lamps);
         $controller->update(1, new Orbel\Http\Input(['price' => 12.5]));
-        echo json_encode($controller->show(1)->toArray());
+        $shown = $controller->show(1)->toArray();
+        echo $shown['id'] === new App\Lamps\Lamps($lamps)->find(1)->id ? json_encode($shown) : '';
         PHP;
 
     private string $project;
@@ -52,11 +54,15 @@ final class MakeResourceCommandTest extends TestCase
     {
         self::assertSame(
             [
-                'src/Lamps/Lamp.php',
                 'src/Lamps/Lamps.php',
-                'src/Lamps/Application/LampRepository.php',
-                'src/Lamps/Interface/LampResource.php',
                 'src/Lamps/Interface/LampController.php',
+                'src/Lamps/Interface/LampRoutes.php',
+                'src/Lamps/Interface/LampResource.php',
+                'src/Lamps/Application/LampService.php',
+                'src/Lamps/Domain/Lamp.php',
+                'src/Lamps/Infrastructure/LampRepository.php',
+                'tests/Feature/LampsTest.php',
+                'routes/api.php',
             ],
             $this->make(['Lamp', 'name:string', 'price:float', '--json'])['files'] ?? null,
         );
@@ -64,23 +70,23 @@ final class MakeResourceCommandTest extends TestCase
 
     public function testTheRoutesOfADomainCarryTheRulesOfItsFields(): void
     {
-        $routes = $this->routes(['Lamp', 'name:string', 'price:float', '--json']);
+        $this->make(['Lamp', 'name:string', 'price:float', '--json']);
+        $controller = $this->read('src/Lamps/Interface/LampController.php');
 
         self::assertStringContainsString(
-            "    \$router->post('/lamps', [LampController::class, 'store'])\n"
-            . "        ->summary('Create a lamp')\n"
-            . "        ->rules(['name' => 'required|string', 'price' => 'required|numeric']);",
-            $routes,
+            "    public const array STORE = ['name' => 'required|string', 'price' => 'required|numeric'];",
+            $controller,
         );
         self::assertStringContainsString(
-            "    \$router->patch('/lamps/{id}', [LampController::class, 'update'])\n"
-            . "        ->summary('Change a lamp')\n"
-            . "        ->rules(['name' => 'string', 'price' => 'numeric']);",
-            $routes,
+            "    public const array UPDATE = ['name' => 'string', 'price' => 'numeric'];",
+            $controller,
         );
+        self::assertStringContainsString("        'sort' => 'in:id,name,price,-id,-name,-price',\n", $controller);
         self::assertStringContainsString(
-            "    ->rules(['name' => 'string', 'price' => 'numeric', 'sort' => 'in:id,name,price,-id,-name,-price']);",
-            $routes,
+            "        \$router->post(\$path, [\$controller, 'store'])\n"
+            . "            ->summary('Create a lamp')\n"
+            . '            ->rules(LampController::STORE);',
+            $this->read('src/Lamps/Interface/LampRoutes.php'),
         );
     }
 
@@ -94,13 +100,17 @@ final class MakeResourceCommandTest extends TestCase
     public function testEjectKeepsTheRulesOfTheDeclaredResource(): void
     {
         $this->writeLamps();
-        $routes = $this->routes(['Lamp', '--eject', '--json']);
+        $this->make(['Lamp', '--eject', '--json']);
+        $controller = $this->read('src/Lamps/Interface/LampController.php');
 
         self::assertStringContainsString(
-            "->rules(['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);",
-            $routes,
+            "STORE = ['name' => 'required|string|max:80', 'price' => 'numeric|min:0'];",
+            $controller,
         );
-        self::assertStringContainsString("->rules(['name' => 'string|max:80', 'price' => 'numeric|min:0']);", $routes);
+        self::assertStringContainsString(
+            "UPDATE = ['name' => 'string|max:80', 'price' => 'numeric|min:0'];",
+            $controller,
+        );
     }
 
     public function testEjectTurnsADeclaredResourceIntoCode(): void
@@ -110,7 +120,7 @@ final class MakeResourceCommandTest extends TestCase
 
         self::assertStringContainsString(
             "public string \$name;\n\n    public ?float \$price;",
-            (string) file_get_contents($this->project . '/src/Lamps/Lamp.php'),
+            (string) file_get_contents($this->project . '/src/Lamps/Domain/Lamp.php'),
         );
         self::assertSame(['id' => 1, 'name' => 'Arc', 'price' => 12.5], $this->runGeneratedCode());
     }
@@ -120,16 +130,18 @@ final class MakeResourceCommandTest extends TestCase
         mkdir($this->project . '/routes');
         file_put_contents(
             $this->project . '/routes/v1.php',
-            ProjectFile::routes("\$router->resource('order_items', []);"),
+            ProjectFile::routes("\$router->resource('order_lines', []);"),
         );
 
-        $printed = $this->make(['OrderItem', '--eject', '--json']);
+        $this->make(['OrderLine', '--eject', '--json']);
 
-        self::assertIsString($printed['routes'] ?? null);
-        self::assertStringContainsString("\$router->get('/order_items/{id}'", $printed['routes']);
         self::assertStringContainsString(
-            'storage/data/order_items.json',
-            (string) file_get_contents($this->project . '/src/OrderItems/Application/OrderItemRepository.php'),
+            "\$path = '/order_lines';",
+            $this->read('src/OrderLines/Interface/OrderLineRoutes.php'),
+        );
+        self::assertStringContainsString(
+            'Stores the table order_lines:',
+            $this->read('src/OrderLines/Infrastructure/OrderLineRepository.php'),
         );
     }
 
@@ -139,7 +151,7 @@ final class MakeResourceCommandTest extends TestCase
         file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes("\$router->resource('notes', []);"));
 
         self::assertStringContainsString(
-            "\nReplace the \$router->resource() line of the routes file with:\n\n",
+            "\nDelete the \$router->resource() line: the application starts again once it is gone",
             $this->print(['Note', '--eject']),
         );
     }
@@ -164,28 +176,35 @@ final class MakeResourceCommandTest extends TestCase
         $this->make($argv);
     }
 
-    public function testWithoutFieldsTheRoutesHaveNoRulesAndArePrinted(): void
+    public function testWithoutFieldsTheRulesAreEmptyAndTheFilesArePrinted(): void
     {
         $printed = $this->print(['Note']);
 
-        self::assertStringStartsWith(
-            'Created: src/Notes/Note.php, src/Notes/Notes.php, src/Notes/Application/NoteRepository.php, '
-            . "src/Notes/Interface/NoteResource.php, src/Notes/Interface/NoteController.php\n"
-            . "Add the routes to the function of a routes file, such as routes/v1.php:\n\n",
+        self::assertSame(
+            'Written: src/Notes/Notes.php, src/Notes/Interface/NoteController.php, '
+            . 'src/Notes/Interface/NoteRoutes.php, src/Notes/Interface/NoteResource.php, '
+            . 'src/Notes/Application/NoteService.php, src/Notes/Domain/Note.php, '
+            . 'src/Notes/Infrastructure/NoteRepository.php, tests/Feature/NotesTest.php, routes/api.php'
+            . "\nRun orbel check, then complete the test of the routes.\n",
             $printed,
         );
         self::assertStringContainsString(
-            "    \$router->post('/notes', [NoteController::class, 'store'])\n        ->summary('Create a note');\n",
-            $printed,
+            "    public const array STORE = [];\n",
+            $this->read('src/Notes/Interface/NoteController.php'),
         );
     }
 
     public function testAnExistingDomainIsNotOverwritten(): void
     {
         $this->print(['Note']);
+        $routes = $this->read('routes/api.php');
+        $this->expectExceptionObject(new RuntimeException('src/Notes/Notes.php already exists.'));
 
-        $this->expectExceptionObject(new RuntimeException('src/Notes/Note.php already exists.'));
-        $this->print(['Note']);
+        try {
+            $this->print(['Note']);
+        } finally {
+            self::assertSame($routes, $this->read('routes/api.php'));
+        }
     }
 
     #[TestWith(['x = null) {} } phpinfo(); class Y { function z($a'])]
@@ -193,10 +212,10 @@ final class MakeResourceCommandTest extends TestCase
     public function testAFieldThatIsNotAPlainNameIsNeverWritten(string $field): void
     {
         try {
-            new MakeResourceCommand($this->project)->write('Note', [$field => 'string']);
+            new DomainFiles($this->project, ActionStubs::ALL)->write('Note', [$field => 'string'], '/notes', 1);
             self::fail('The field should be refused.');
         } catch (InvalidArgumentException $error) {
-            self::assertSame(sprintf('"%s" cannot be a field of a model.', $field), $error->getMessage());
+            self::assertSame(sprintf(MakeResourceOutputTest::FIELD_REFUSAL, $field), $error->getMessage());
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');
@@ -217,29 +236,21 @@ final class MakeResourceCommandTest extends TestCase
     private function writeLamps(): void
     {
         mkdir($this->project . '/routes');
-        file_put_contents($this->project . '/routes/v1.php', <<<'PHP'
-            <?php
-            return static function (Orbel\Routing\Router $router): void {
-                $router->resource('lamps', ['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);
-            };
-            PHP);
+        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes(
+            "\$router->resource('lamps', ['name' => 'required|string|max:80', 'price' => 'numeric|min:0']);",
+        ));
     }
 
     /**
-     * The routes that `make:resource --json` prints.
-     *
-     * @param list<string> $argv
+     * A file that the command wrote, from the project.
      */
-    private function routes(array $argv): string
+    private function read(string $file): string
     {
-        $routes = $this->make($argv)['routes'] ?? null;
-        self::assertIsString($routes);
-
-        return $routes;
+        return (string) file_get_contents($this->project . '/' . $file);
     }
 
     /**
-     * Stores a lamp with the generated façade and shows it with the generated controller, in a
+     * Stores a lamp with the generated code and shows it, in a
      * separate PHP process since the classes belong to the project.
      *
      * @return array<mixed>
@@ -263,12 +274,7 @@ final class MakeResourceCommandTest extends TestCase
      */
     private function make(array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-        rewind($stream);
-
-        return Json::decode((string) stream_get_contents($stream));
+        return Json::decode(CommandRun::of(new MakeResourceCommand($this->project), $argv)[1]);
     }
 
     /**
@@ -276,12 +282,6 @@ final class MakeResourceCommandTest extends TestCase
      */
     private function print(array $argv): string
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        $exitCode = new MakeResourceCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-        self::assertSame(0, $exitCode);
-        rewind($stream);
-
-        return (string) stream_get_contents($stream);
+        return CommandRun::passed(new MakeResourceCommand($this->project), $argv);
     }
 }

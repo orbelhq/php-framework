@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
-use Orbel\Filesystem\Files;
+use ErrorException;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
+use Orbel\Foundation\PhpErrors;
 use Throwable;
 
 /**
@@ -73,7 +74,7 @@ final readonly class Kernel
             'openapi' => new Commands\OpenApiCommand(new AppLoader($basePath)),
             'check' => new Commands\CheckCommand(
                 $runner,
-                new Bypasses($basePath, new PhpstanSettings($basePath, $runner)),
+                new Bypasses(new ProjectCode($basePath), new PhpstanSettings($basePath, $runner)),
             ),
         ];
     }
@@ -129,23 +130,12 @@ final readonly class Kernel
      */
     private static function packageCommands(string $basePath): array
     {
-        $installed = self::readJson($basePath . '/vendor/composer/installed.json');
-        $packages = [...self::entry($installed, 'packages'), self::readJson($basePath . '/composer.json')];
+        $installed = JsonFile::decoded($basePath . '/vendor/composer/installed.json');
+        $packages = [...self::entry($installed, 'packages'), JsonFile::decoded($basePath . '/composer.json')];
         $classes = array_merge(...array_map(self::declaredCommands(...), array_values($packages)));
         $commands = array_map(static fn(mixed $class): ?Command => self::command($class, $basePath), $classes);
 
         return array_values(array_filter($commands, static fn(?Command $command): bool => $command !== null));
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function readJson(string $file): array
-    {
-        $contents = Files::read($file);
-        $decoded = $contents === null ? null : json_decode($contents, true);
-
-        return is_array($decoded) ? $decoded : [];
     }
 
     /**
@@ -204,7 +194,7 @@ final readonly class Kernel
     private function runCommand(Command $command, Arguments $arguments): int
     {
         try {
-            return $command->run($arguments, $this->output);
+            return PhpErrors::ofCommands()->during(fn(): int => $command->run($arguments, $this->output));
         } catch (Throwable $error) {
             return $this->fail($arguments, $error);
         }
@@ -216,13 +206,25 @@ final readonly class Kernel
      */
     private function fail(Arguments $arguments, Throwable $error): int
     {
+        $message = self::message($error);
+
         try {
-            $this->output->result($arguments, ['error' => $error->getMessage()], 'Error: ' . $error->getMessage());
+            $this->output->result($arguments, ['error' => $message], 'Error: ' . $message);
         } catch (FilesystemException) {
             return 1;
         }
 
         return 1;
+    }
+
+    /**
+     * The message of the error, with its place for a PHP warning or notice: no log of a command keeps it.
+     */
+    private static function message(Throwable $error): string
+    {
+        $place = sprintf(' in %s:%d', $error->getFile(), $error->getLine());
+
+        return $error->getMessage() . ($error instanceof ErrorException ? $place : '');
     }
 
     /**

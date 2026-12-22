@@ -83,4 +83,35 @@ final class VersionPolicyTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         new VersionPolicy()->deprecateFromConfig(new stdClass());
     }
+
+    #[TestWith([null])]
+    #[TestWith(['2026-12-19'])]
+    #[TestWith([['sunset' => '2027-07-01']])]
+    #[TestWith([['deprecation' => '2027-02-30']])]
+    #[TestWith([['deprecation' => '2026-12-19', 'sunset' => 'tomorrow']])]
+    #[TestWith([['deprecation' => '2026-12-19', 'sunset' => '2026-12-18']])]
+    #[TestWith([['deprecation' => '2026-12-19', 'sunset' => 20270701]])]
+    public function testAnEntryThatIsNotADeprecationWithALaterSunsetHasNoDates(mixed $entry): void
+    {
+        self::assertNull(self::datesOf($entry));
+    }
+
+    public function testTheDatesOfAnEntryAreItsDeprecationAndASunsetNotBeforeIt(): void
+    {
+        $sameDay = ['deprecation' => '2026-12-19', 'sunset' => '2026-12-19'];
+
+        self::assertSame(['2026-12-19', '2026-12-19'], self::datesOf($sameDay));
+        self::assertSame(['2026-12-19', null], self::datesOf(['deprecation' => '2026-12-19']));
+        self::assertSame(['2026-12-19', null], self::datesOf(['deprecation' => '2026-12-19', 'sunset' => null]));
+    }
+
+    /**
+     * @return array{string, ?string}|null
+     */
+    private static function datesOf(mixed $entry): ?array
+    {
+        $dates = VersionPolicy::datesOf($entry);
+
+        return $dates === null ? null : [$dates['deprecation']->format('Y-m-d'), $dates['sunset']?->format('Y-m-d')];
+    }
 }

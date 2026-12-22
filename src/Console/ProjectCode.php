@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console;
+
+use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
+
+/**
+ * The code of a project, as `orbel check` reads it: every PHP file outside the folders that hold none of it, and the
+ * commands that its `composer.json` declares. A link to a folder is not followed: it is a bypass of its own.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
+final readonly class ProjectCode
+{
+    /** Folders at the root of the project that hold no code of its own. */
+    private const array OUTSIDE = ['.git', 'node_modules', 'storage', 'vendor'];
+
+    public function __construct(public string $basePath) {}
+
+    /**
+     * @return list<string> the files of its code, by path from its folder
+     *
+     * @throws FilesystemException when a folder cannot be listed or `composer.json` cannot be read
+     */
+    public function files(): array
+    {
+        $php = array_filter(Folders::files($this->basePath, self::OUTSIDE), self::isPhp(...));
+        $commands = ComposerManifest::of($this->basePath)->bin();
+        $bin = array_filter($commands, fn(string $file): bool => is_file($this->basePath . '/' . $file));
+
+        return array_values(array_unique([...$php, ...$bin]));
+    }
+
+    /**
+     * @return list<string> the links to a folder in its code, by path from its folder
+     *
+     * @throws FilesystemException when a folder cannot be listed
+     */
+    public function folderLinks(): array
+    {
+        return Folders::links($this->basePath, self::OUTSIDE);
+    }
+
+    private static function isPhp(string $file): bool
+    {
+        return str_ends_with($file, '.php');
+    }
+}

@@ -9,6 +9,10 @@ use Orbel\Http\Page;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
+use Orbel\Session\RequireSession;
+use Orbel\Session\Sessions;
+use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\CountingCache;
 use Orbel\Tests\Fixtures\JsonPath;
 use Orbel\Tests\Fixtures\UserController;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +48,7 @@ final class OpenApiTest extends TestCase
                     'name' => 'role',
                     'in' => 'query',
                     'required' => false,
-                    'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member']],
+                    'schema' => ['type' => ['string', 'null'], 'enum' => ['admin', 'member', null]],
                 ],
             ],
             'responses' => [
@@ -170,6 +174,32 @@ final class OpenApiTest extends TestCase
         self::assertNull(JsonPath::at($document, 'paths./health.get.deprecated'));
     }
 
+    public function testARouteBehindASessionAsksForTheBearerTokenAndAnswers401(): void
+    {
+        $document = self::sessionsDocument();
+
+        self::assertSame([['bearerAuth' => []]], JsonPath::at($document, 'paths./me.get.security'));
+        self::assertSame([['bearerAuth' => []]], JsonPath::at($document, 'paths./notes/{id}.patch.security'));
+        self::assertSame(
+            [200, 401, 404, 422, 'default'],
+            array_keys((array) JsonPath::at($document, 'paths./notes/{id}.patch.responses')),
+        );
+        self::assertSame('bearer', JsonPath::at($document, 'components.securitySchemes.bearerAuth.scheme'));
+        self::assertNull(JsonPath::at($document, 'paths./sign-in.post.security'));
+        self::assertNull(JsonPath::at($document, 'paths./sign-in.post.responses.401'));
+    }
+
+    public function testAnApiWithoutSessionsHasNoSecurityScheme(): void
+    {
+        $router = new Router();
+        $router->get('/ping', static fn(): array => [])->middleware(AddHeader::class);
+
+        $document = new OpenApi()->document($router->routes, 'API', '1');
+
+        self::assertNull(JsonPath::at($document, 'components.securitySchemes'));
+        self::assertNull(JsonPath::at($document, 'paths./ping.get.security'));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -180,6 +210,21 @@ final class OpenApiTest extends TestCase
             ->description('Replaces every field.')
             ->rules(['tags' => 'required|array|min:1|max:5', 'note' => 'nullable|max:200']);
         $router->delete('/gadgets/{id:int}', [GadgetController::class, 'show']);
+
+        return new OpenApi()->document($router->routes, 'API', '1');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function sessionsDocument(): array
+    {
+        $router = new Router();
+        $router->post('/sign-in', static fn(): array => [])->rules(['email' => 'required|email']);
+        $router->get('/me', static fn(): array => [])->middleware(AddHeader::class, RequireSession::class);
+        $router->patch('/notes/{id:int}', static fn(): array => [])
+            ->rules(['text' => 'string'])
+            ->middleware(new RequireSession(new Sessions(new CountingCache())));
 
         return new OpenApi()->document($router->routes, 'API', '1');
     }

@@ -13,8 +13,10 @@ use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
+use Orbel\Http\ResponseEmitter;
 use Orbel\Log\Logger;
 use Orbel\Tests\Fixtures\FrankenPhp;
+use Orbel\Tests\Fixtures\RecordingSapi;
 use Orbel\Tests\Fixtures\UndeletableEntry;
 use Override;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -89,6 +91,44 @@ final class WorkerRunnerTest extends TestCase
     }
 
     #[RunInSeparateProcess]
+    public function testAWorkerLogsARequestCutShortAndServesTheNext(): void
+    {
+        $this->worker(responses: 1);
+        FrankenPhp::$cutShort = [1];
+        [$app, $log] = $this->loggedApp(['MAX_REQUESTS' => '2']);
+
+        new WorkerRunner($app)->run();
+
+        self::assertSame(2, FrankenPhp::$requests);
+        self::assertStringContainsString(
+            'NOTICE A request was dropped: Request body incomplete',
+            (string) file_get_contents($log),
+        );
+    }
+
+    #[RunInSeparateProcess]
+    public function testAMalformedRequestAnswers400(): void
+    {
+        $_SERVER['HTTP_HOST'] = 'localhost:99999';
+        $this->expectOutputString(
+            '{"type":"about:blank","title":"Bad Request","status":400,"detail":"The request is malformed."}',
+        );
+
+        $sapi = new RecordingSapi();
+
+        new WorkerRunner($this->app(), new ResponseEmitter($sapi))->run();
+
+        self::assertSame([
+            'Content-Type: application/problem+json',
+            'Cache-Control: no-store',
+            'X-Content-Type-Options: nosniff',
+            "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
+            'Referrer-Policy: no-referrer',
+            'HTTP/1.1 400 Bad Request',
+        ], $sapi->headers);
+    }
+
+    #[RunInSeparateProcess]
     public function testOneWorkerPrunesTheCacheAfterItsFirstResponse(): void
     {
         $this->worker(responses: 1);
@@ -137,7 +177,7 @@ final class WorkerRunnerTest extends TestCase
 
         $logged = (string) file_get_contents($log);
         self::assertStringContainsString('ERROR The cache prune could not be counted: Cannot open', $logged);
-        self::assertStringContainsString('{"exception":"Orbel\\\\Filesystem\\\\FilesystemException: ', $logged);
+        self::assertStringContainsString('{"exception":{"class":"Orbel\\\\Filesystem\\\\FilesystemException"', $logged);
         self::assertStringContainsString('WARNING Some expired cache entries are left for the next prune.', $logged);
     }
 

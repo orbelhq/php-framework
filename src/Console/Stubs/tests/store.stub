@@ -1,0 +1,5 @@
+    public function testAnEmpty{{name}}Is{{emptyAnswer}}(): void
+    {
+        $this->post('/v{{version}}{{path}}', [])
+            ->assert{{emptyAssertion}}();
+    }

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Arguments;
-use Orbel\Console\Command;
 use Orbel\Console\Commands\AboutCommand;
 use Orbel\Console\Commands\ComposeCommand;
-use Orbel\Console\Output;
 use Orbel\Console\SystemRunner;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +40,7 @@ final class ProjectCommandsTest extends TestCase
 
     public function testAboutShowsTheVersionsAndSettings(): void
     {
-        $this->writeLocalProject();
+        $this->writeDebugProject();
 
         self::assertSame([
             'orbel' => Application::VERSION,
@@ -50,10 +49,20 @@ final class ProjectCommandsTest extends TestCase
             'debug' => true,
             'database' => 'sqlite',
             'routes' => 1,
-        ], Json::decode($this->execute(new AboutCommand($this->project), ['--json'])));
+        ], Json::decode(CommandRun::passed(new AboutCommand($this->project), ['--json'])));
         self::assertStringContainsString(
             "environment  local\ndebug        yes\n",
-            $this->execute(new AboutCommand($this->project), []),
+            CommandRun::passed(new AboutCommand($this->project), []),
+        );
+    }
+
+    public function testAboutShowsDebugOffWhereItIsIgnored(): void
+    {
+        $this->writeDebugProject('staging');
+
+        self::assertStringContainsString(
+            "environment  staging\ndebug        no\n",
+            CommandRun::passed(new AboutCommand($this->project), []),
         );
     }
 
@@ -62,19 +71,19 @@ final class ProjectCommandsTest extends TestCase
         $this->fakeDocker();
         $runner = new SystemRunner($this->project);
 
-        $this->execute(new ComposeCommand($runner, 'logs'), ['--follow', '--tail=20', 'api']);
+        CommandRun::passed(new ComposeCommand($runner, 'logs'), ['--follow', '--tail=20', 'api']);
         self::assertStringEqualsFile($this->project . '/called', "compose logs --follow --tail=20 api\n");
 
-        $this->execute(new ComposeCommand($runner, 'down'), []);
+        CommandRun::passed(new ComposeCommand($runner, 'down'), []);
         self::assertStringEqualsFile($this->project . '/called', "compose down\n");
     }
 
     /**
-     * A local project in debug, with one route.
+     * A project with `APP_DEBUG=true` and one route.
      */
-    private function writeLocalProject(): void
+    private function writeDebugProject(string $environment = 'local'): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV=local\nAPP_DEBUG=true\n");
+        file_put_contents($this->project . '/.env', "APP_ENV={$environment}\nAPP_DEBUG=true\n");
         mkdir($this->project . '/config');
         file_put_contents(
             $this->project . '/config/app.php',
@@ -100,18 +109,5 @@ final class ProjectCommandsTest extends TestCase
         chmod($bin . '/docker', 0o755);
         $this->path = (string) getenv('PATH');
         putenv('PATH=' . $bin . ':' . $this->path);
-    }
-
-    /**
-     * @param list<string> $argv
-     */
-    private function execute(Command $command, array $argv): string
-    {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        self::assertSame(0, $command->run(Arguments::parse($argv), new Output($stream)));
-        rewind($stream);
-
-        return (string) stream_get_contents($stream);
     }
 }

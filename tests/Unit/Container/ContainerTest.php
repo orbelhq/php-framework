@@ -8,10 +8,13 @@ use Orbel\Container\Container;
 use Orbel\Container\ContainerException;
 use Orbel\Container\NotFoundException;
 use Orbel\Data\Repository;
+use Orbel\Tests\Fixtures\OptionalLog;
 use Orbel\Tests\Fixtures\UserController;
 use Orbel\Tests\Fixtures\UserRepository;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use RuntimeException;
 
 final class ContainerTest extends TestCase
@@ -35,6 +38,18 @@ final class ContainerTest extends TestCase
         self::assertSame($repository, $container->get(UserRepository::class));
     }
 
+    public function testOnlyARegisteredIdIsBound(): void
+    {
+        $container = new Container();
+        $container->set('factory', static fn(): int => 1);
+        $container->instance('nothing', null);
+        $container->get(UserRepository::class);
+
+        self::assertSame([true, true], [$container->bound('factory'), $container->bound('nothing')]);
+        self::assertFalse($container->bound(UserRepository::class));
+        self::assertTrue($container->has(UserRepository::class));
+    }
+
     public function testUnknownServicesThrowNotFound(): void
     {
         $this->expectException(NotFoundException::class);
@@ -47,6 +62,16 @@ final class ContainerTest extends TestCase
         $this->expectException(ContainerException::class);
 
         new Container()->get(MiddlewareInterface::class);
+    }
+
+    public function testAnOptionalServiceIsLeftOutUntilItIsRegistered(): void
+    {
+        self::assertNull(new Container()->make(OptionalLog::class)->log);
+        self::assertNull(new Container()->make(OptionalLog::class)->handler);
+
+        $container = new Container();
+        $container->instance(LoggerInterface::class, $log = new NullLogger());
+        self::assertSame($log, $container->make(OptionalLog::class)->log);
     }
 
     public function testAnAbstractClassNeedsAFactory(): void

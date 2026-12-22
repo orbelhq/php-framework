@@ -8,12 +8,13 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
+use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Date;
+use Orbel\Routing\VersionPolicy;
 use Override;
 
 /**
@@ -42,40 +43,76 @@ final readonly class VersionDeprecateCommand implements Command
     {
         $version = $this->version($arguments->first() ?? '');
         $today = gmdate('Y-m-d');
-        $sunset = self::sunset($arguments->options['sunset'] ?? null, $today);
-        $this->write(self::with($this->deprecated(), $version, ['deprecation' => $today, 'sunset' => $sunset]));
-        $output->files($arguments, 'Updated', ['config/versions.php'], self::next($version, $sunset));
+        $deprecated = $this->deprecated();
+        $kept = self::kept($deprecated, $version, $today);
+        $dates = self::sunsetOf($kept, $arguments->options['sunset'] ?? null, $today);
+        $this->write(self::with($deprecated, $version, $dates));
+        $output->files($arguments, 'Updated', ['config/versions.php'], self::next($version, $dates['sunset']));
 
         return 0;
     }
 
     /**
-     * @throws InvalidArgumentException when the version has no routes file
+     * @throws InvalidArgumentException when no routes file declares the version
      */
     private function version(string $version): string
     {
-        return ctype_digit($version) && is_file(sprintf('%s/routes/v%s.php', $this->basePath, $version))
+        return ctype_digit($version) && in_array($version, $this->versions(), true)
             ? $version
             : throw new InvalidArgumentException(
-                sprintf('No routes/v%s.php: give an existing version, such as 1.', $version),
+                sprintf('No routes for v%s: give an existing version, such as 1.', $version),
             );
     }
 
     /**
-     * The `--sunset` date, null without one.
+     * The versions of the project as their numbers are written, such as `['1', '2']`.
      *
-     * @throws InvalidArgumentException when it is not a date from today
+     * @return list<string>
      */
-    private static function sunset(mixed $sunset, string $today): ?string
+    private function versions(): array
     {
-        return is_string($sunset) ? self::sunsetFrom($sunset, $today) : null;
+        return array_map(strval(...), new ApiRoutes($this->basePath)->allVersions());
     }
 
-    private static function sunsetFrom(string $sunset, string $today): string
+    /**
+     * The dates of the version with the `--sunset` date, or with the sunset it had without one.
+     *
+     * @param array{deprecation: string, sunset: ?string} $dates
+     *
+     * @return array{deprecation: string, sunset: ?string}
+     *
+     * @throws InvalidArgumentException when it is not a date from today and from the deprecation
+     */
+    private static function sunsetOf(array $dates, mixed $sunset, string $today): array
     {
-        return self::dates(['deprecation' => $today, 'sunset' => $sunset]) === null
-            ? throw new InvalidArgumentException('Give the sunset date as YYYY-MM-DD, from today: --sunset=2027-07-01.')
+        $from = max($today, $dates['deprecation']);
+
+        return [
+            'deprecation' => $dates['deprecation'],
+            'sunset' => is_string($sunset) ? self::sunsetFrom($sunset, $from) : $dates['sunset'],
+        ];
+    }
+
+    private static function sunsetFrom(string $sunset, string $from): string
+    {
+        return VersionPolicy::datesOf(['deprecation' => $from, 'sunset' => $sunset]) === null
+            ? throw new InvalidArgumentException(
+                'Give the sunset date as YYYY-MM-DD, from today and from the deprecation: --sunset=2027-07-01.',
+            )
             : $sunset;
+    }
+
+    /**
+     * The dates of the version: a version deprecated before keeps them, its deprecation date being the day it was
+     * announced (RFC 9745); a new one is deprecated today, with no sunset.
+     *
+     * @param array<int, array{deprecation: string, sunset: ?string}> $deprecated
+     *
+     * @return array{deprecation: string, sunset: ?string}
+     */
+    private static function kept(array $deprecated, string $version, string $today): array
+    {
+        return $deprecated[(int) $version] ?? ['deprecation' => $today, 'sunset' => null];
     }
 
     /**
@@ -118,63 +155,28 @@ final readonly class VersionDeprecateCommand implements Command
     }
 
     /**
+     * The entry as the application reads it with VersionPolicy::datesOf(), or nothing when it reads none.
+     *
      * @return array<int, array{deprecation: string, sunset: ?string}>
      */
-    private static function entry(int|string $version, mixed $dates): array
+    private static function entry(int|string $version, mixed $entry): array
     {
-        $read = self::dates($dates);
+        $dates = VersionPolicy::datesOf($entry);
 
-        return is_int($version) && $read !== null ? [$version => $read] : [];
+        return is_int($version) && $dates !== null ? [$version => self::written($dates)] : [];
     }
 
     /**
-     * The dates of an entry, or null when the entry is not a deprecation date with no sunset or a later one, as
-     * the application reads them.
+     * @param array{deprecation: DateTimeImmutable, sunset: ?DateTimeImmutable} $dates
      *
-     * @return ?array{deprecation: string, sunset: ?string}
+     * @return array{deprecation: string, sunset: ?string}
      */
-    private static function dates(mixed $dates): ?array
+    private static function written(array $dates): array
     {
-        return is_array($dates) ? self::readDates($dates) : null;
-    }
-
-    /**
-     * @param array<array-key, mixed> $dates
-     *
-     * @return ?array{deprecation: string, sunset: ?string}
-     */
-    private static function readDates(array $dates): ?array
-    {
-        $deprecation = self::date($dates, 'deprecation');
-
-        return $deprecation === null ? null : self::withSunset($deprecation, $dates);
-    }
-
-    /**
-     * @param array<array-key, mixed> $dates
-     *
-     * @return ?array{deprecation: string, sunset: ?string}
-     */
-    private static function withSunset(DateTimeImmutable $deprecation, array $dates): ?array
-    {
-        $sunset = self::date($dates, 'sunset');
-
-        return isset($dates['sunset']) && !self::notBefore($sunset, $deprecation)
-            ? null
-            : ['deprecation' => $deprecation->format('Y-m-d'), 'sunset' => $sunset?->format('Y-m-d')];
-    }
-
-    private static function notBefore(?DateTimeImmutable $sunset, DateTimeImmutable $deprecation): bool
-    {
-        return $sunset !== null && $sunset >= $deprecation;
-    }
-
-    /**
-     * @param array<array-key, mixed> $dates
-     */
-    private static function date(array $dates, string $key): ?DateTimeImmutable
-    {
-        return Date::parse($dates[$key] ?? null);
+        return [
+            'deprecation' => $dates['deprecation']->format('Y-m-d'),
+            'sunset' => $dates['sunset']?->format('Y-m-d'),
+        ];
     }
 
     /**

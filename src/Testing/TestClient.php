@@ -7,6 +7,7 @@ namespace Orbel\Testing;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Sends requests to the application in memory, without a server.
@@ -58,10 +59,18 @@ final readonly class TestClient
         $body = $json === null ? null : Json::encode((object) $json);
         $headers += $json === null ? [] : ['Content-Type' => 'application/json'];
 
-        $request = new ServerRequest($method, $uri, $headers, $body);
+        $request = self::withHost(new ServerRequest($method, $uri, $headers, $body));
         parse_str($request->getUri()->getQuery(), $query);
         parse_str(strtr($request->getHeaderLine('Cookie'), ['; ' => '&']), $cookies);
 
         return new TestResponse($this->app->handle($request->withQueryParams($query)->withCookieParams($cookies)));
+    }
+
+    /**
+     * The request to `localhost`, unless its URI or a `Host` header names another host.
+     */
+    private static function withHost(ServerRequestInterface $request): ServerRequestInterface
+    {
+        return $request->hasHeader('Host') ? $request : $request->withHeader('Host', 'localhost');
     }
 }

@@ -10,13 +10,14 @@ never lives here: it lives in a project created from the skeleton `orbel/php`, w
 ## Verify
 
 ```bash
-composer install       # also enables the pre-commit hook of .githooks
+composer install       # also enables the hooks of .githooks
+composer check         # orbel check, then composer audit: everything, before declaring a task done
 php bin/orbel check    # bypasses, style, PHPStan max with the Orbel rules, PHPUnit; --json for machines
 ```
 
-A task is finished only when `orbel check` passes. The pre-commit hook and the `PHP` jobs of the CI run this same
-command. The CI also blocks on: 100 % line coverage, 85 % of the mutants of the changed lines killed (Infection),
-no duplicated block (jscpd), `composer audit`, Psalm taint analysis, lowest dependencies, PostgreSQL and MySQL,
+A task is finished only when `composer check` passes. The pre-commit hook runs `orbel check`; the pre-push hook and
+the `PHP` jobs of the CI run `composer check`. The CI also blocks on: 100 % line coverage, 85 % of the mutants of the
+changed lines killed (Infection), no duplicated block (jscpd), Psalm taint analysis, lowest dependencies, PostgreSQL and MySQL,
 and one commit per pull request. Run the tests as a user other than root.
 
 ## Limits
@@ -39,16 +40,31 @@ are in `FunctionSizeRule::STRICT`.
   closure each open a level. A closure counts in its function and is also checked alone.
 - No function is exempt: there is no list of functions that keep higher ceilings.
 
+## Parity
+
+The cores of all languages share one design: the same responsibilities, modules and boundaries, the same names for
+the same concepts, the same behaviour, a public API in the same spirit. [The table of the cores](https://github.com/orbelhq/.github/blob/main/parity/cores.md)
+says where each one keeps each concept.
+
+- A version differs only where an idiom, the official tools or the style guide of its language require it; the table
+  names that reason (`idiom:`). Any other difference is a drift to fix (`gap:`), never a choice.
+- A new module, or a new role for one, enters the table first. Blocking, in CI (`Parity`): a file that no concept
+  holds, or a file of the table that is missing. In review: behaviour, names and public API, which no tool compares.
+- Share the concept, write native PHP: never translate the code of another core.
+
 ## Architecture
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
   update it when a module or an extension point changes.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  that map has no cycle and the rules refuse any other use, and any code under `Orbel\` outside a listed module.
-  `Foundation` wires the modules together.
-- In an application, a module keeps its façade and model at its root, its controller and resource in `Interface/`
-  and its repository in `Application/`. `ModuleDependencyRule` refuses a use of another module's `Interface\` or
-  `Application\` layer: other modules go through the façade. `make:resource` writes this layout.
+  `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
+  other module. `Foundation` wires the modules together.
+- In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
+  `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
+  `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
+  go through the façade. In every domain, listed in the map or not, `LayerDependencyRule` refuses a use that goes
+  against the order of the layers, `LayerConcernRule` SQL out of `Infrastructure/` and an answer to a client out of
+  `Interface/`, and `RoutesFileRule` a use case, a repository or SQL in `routes/`.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
@@ -70,9 +86,9 @@ are in `FunctionSizeRule::STRICT`.
 - Every behaviour change has a test. Errors are `HttpException` and render as RFC 9457.
 - The wire contract is shared and owned by neither core: statuses, headers, the problem+json and {data, meta} shapes
   and the security defaults follow the RFCs; a divergence there is a bug in whichever core breaks the standard.
-- Everything else is native: API design, names, CLI, validation syntax, error handling, runtime model, `detail`
-  wording and debug output follow this language's conventions. Never port from the other core or cite it as a
-  reference: design each feature from the standard and this language's idioms, and test it against the standard.
+- The code is native: the style of the API, the spelling of names, CLI and validation syntax, error handling and
+  runtime model follow PHP's conventions. The reference of a behaviour is the standard, never another core: test it
+  against the standard.
 - Code, comments, messages and documentation in English.
 
 ## Never
@@ -81,31 +97,39 @@ are in `FunctionSizeRule::STRICT`.
 
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;
-- `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, or the PHPUnit attributes
-  `CodeCoverageIgnore`, `CoversNothing`, `DoesNotPerformAssertions` and `Requires…` (a test that runs only under a
-  condition);
+- `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, `addToAssertionCount`, or the PHPUnit
+  attributes `CodeCoverageIgnore`, `CoversNothing`, `DoesNotPerformAssertions`, `IgnoreDeprecations`,
+  `IgnorePhpunitDeprecations`, `WithoutErrorHandler` and `Requires…` (a test that runs only under a condition);
+- a test that fails, warns, is risky, skipped or incomplete, raises a deprecation or a notice, or ends PHP early
+  with `exit(0)`: `orbel check` runs every `*Test.php` and `*.phpt` of `tests/` without
+  `phpunit.xml(.dist)`;
 - PHPStan settings, as PHPStan resolves them, includes and local `phpstan.neon` counted, with a level other than
-  `max`, an ignored error or a baseline, an `excludePaths`, no strict rules, no Orbel rules, or a folder of code
-  (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
+  `max`, an ignored error or a baseline, an `excludePaths`, no strict rules, no Orbel rules, a cycle in
+  `orbel.modules`, or a folder of code (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
 - an `<exclude>` in `phpunit.xml(.dist)`, an ignored mutant or a mutator turned off in `infection.json5`, a path
   left out of PHP-CS-Fixer, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, an ignored advisory of
-  `composer audit`.
+  `composer audit`;
+- a link to a folder in the code of the project: every PHP file but those of `.git`, `node_modules`, `storage` and
+  `vendor` at its root, and the commands of the `bin` section of `composer.json`, is read.
 
 These need a human or AI review, as no tool sees them: never loosen a test or an assertion to make it pass, never
 mock a real behaviour to hide a failure, never raise a limit, never turn a rule of
 PHP-CS-Fixer off, never split code into meaningless pieces to pass a limit, never invent a file, symbol, API,
-command or result, never keep dead code or an unused abstraction. A file outside the analysed paths (fixtures,
+command or result, never forge the result of a tool, never hide an error with `error_reporting()`, `@` or an error
+handler of a test, never keep dead code or an unused abstraction. A file outside the analysed paths (fixtures,
 stubs) holds no code that runs.
 
 ## Before you hand back
 
 1. Read your own diff: over-engineering, dead code, useless comments, vague names, a limit worked around by
    splitting code into meaningless pieces.
-2. Run `php bin/orbel check` and read its whole output.
-3. Fix each failure at its root, without turning a rule off or changing a test to make it pass.
-4. Report what you ran and its result, what failed, and what you could not verify and why.
+2. Check the parity: a change of a module, a concept or a behaviour matches the other cores and their table, or a
+   named idiom explains the difference.
+3. Run `composer check` and read its whole output.
+4. Fix each failure at its root, without turning a rule off or changing a test to make it pass.
+5. Report what you ran and its result, what failed, and what you could not verify and why.
 
 ## Git
 
 - Conventional Commits. A pull request holds exactly one commit (`Single commit` check): squash before review.
-- Fixes and features go to the default branch `1.x`; breaking changes of the public API to `main` (`RELEASES.md`).
+- Fixes and features go to the default branch `2.x`; breaking changes of the public API to `main` (`RELEASES.md`).

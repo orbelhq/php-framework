@@ -17,6 +17,15 @@ use Psr\Http\Message\StreamInterface;
 
 final class ResponseEmitterTest extends TestCase
 {
+    /** The lines that the 201 of testItSendsTheStatusLineEachHeaderValueAndTheBody() sends, a line per value. */
+    private const array SENT = [
+        'Vary: Accept',
+        'Vary: Origin',
+        'Content-Type: application/json',
+        'X-Content-Type-Options: nosniff',
+        'HTTP/1.1 201 Created',
+    ];
+
     public function testItSendsTheStatusLineEachHeaderValueAndTheBody(): void
     {
         $sapi = new RecordingSapi();
@@ -27,17 +36,31 @@ final class ResponseEmitterTest extends TestCase
         $this->expectOutputString('{}');
         new ResponseEmitter($sapi)->emit($response);
 
-        self::assertSame(
-            [
-                ['HTTP/1.1 201 Created', true, 201],
-                ['Vary: Accept', false, 0],
-                ['Vary: Origin', false, 0],
-                ['Content-Type: application/json', false, 0],
-                ['X-Content-Type-Options: nosniff', false, 0],
-            ],
-            $sapi->headers,
-        );
+        self::assertSame([201, self::SENT], [$sapi->status, $sapi->headers]);
         self::assertSame(['X-Powered-By'], $sapi->removed);
+    }
+
+    public function testTheAnswerOfAnErrorIsSentOnlyBeforeAnyOther(): void
+    {
+        $sapi = new RecordingSapi();
+        $emitter = new ResponseEmitter($sapi);
+        $answer = new Response(500, ['X-Content-Type-Options' => 'nosniff'], 'failed');
+
+        $this->expectOutputString('failed');
+        $emitter->emitFirst($answer);
+        $emitter->emitFirst($answer);
+
+        self::assertSame(['X-Content-Type-Options: nosniff', 'HTTP/1.1 500 Internal Server Error'], $sapi->headers);
+    }
+
+    public function testANoContentGoesWithoutAContentTypeOfPhp(): void
+    {
+        $sapi = new RecordingSapi();
+
+        new ResponseEmitter($sapi)->emit(new Response(204, ['X-Content-Type-Options' => 'nosniff']));
+
+        self::assertSame(['X-Content-Type-Options: nosniff', 'HTTP/1.1 204 No Content'], $sapi->headers);
+        self::assertFalse($sapi->defaultType);
     }
 
     public function testABodyWithoutNosniffSendsNothing(): void

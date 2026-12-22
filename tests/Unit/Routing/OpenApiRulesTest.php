@@ -50,6 +50,8 @@ final class OpenApiRulesTest extends TestCase
             'price' => ['type' => 'number', 'minimum' => 1.5, 'maximum' => 10],
             'slot' => ['type' => 'string', 'enum' => ['10:30', '11:00']],
             'at' => ['type' => 'string', 'format' => 'date-time'],
+            'size' => ['type' => 'integer', 'enum' => [1, 2]],
+            'rate' => ['type' => 'number', 'enum' => [0.5, 1]],
         ],
         'required' => ['price'],
     ];
@@ -116,6 +118,8 @@ final class OpenApiRulesTest extends TestCase
             'price' => 'required|numeric|min:1.5|max:10',
             'slot' => 'in:10:30,11:00',
             'at' => 'datetime',
+            'size' => 'integer|in:1,2',
+            'rate' => 'numeric|in:0.5,1',
         ]);
         $router->post('/photos', static fn(): array => [])->rules(['photo' => 'image|max:512']);
 

@@ -65,7 +65,7 @@ final class StorageTest extends TestCase
      */
     public static function uploads(): array
     {
-        $png = (string) base64_decode(
+        $png = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
             true,
         );

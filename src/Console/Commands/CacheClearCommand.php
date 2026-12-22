@@ -10,8 +10,13 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Foundation\AppLoader;
 use Override;
+use Psr\SimpleCache\CacheInterface;
 
 /**
+ * `orbel cache:clear`: empties the `CacheInterface` of the container, then the `Cache` of the files, which still
+ * holds the counts of `Throttle` when a project registers a cache of its own. They are one cache by default: the
+ * second pass then finds nothing.
+ *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class CacheClearCommand implements Command
@@ -27,15 +32,19 @@ final readonly class CacheClearCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Delete every entry of the cache (storage/cache)';
+        return 'Delete every entry of the cache';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        new AppLoader($this->basePath)->load()->container->make(Cache::class)->clear();
-        $output->result($arguments, ['cleared' => true], 'Cache cleared.');
+        $container = new AppLoader($this->basePath)->load()->container;
+        $caches = [$container->make(CacheInterface::class), $container->make(Cache::class)];
+        $results = array_map(static fn(CacheInterface $cache): bool => $cache->clear(), $caches);
+        $cleared = !in_array(false, $results, true);
+        $text = $cleared ? 'Cache cleared.' : 'Some cache entries could not be deleted.';
+        $output->result($arguments, ['cleared' => $cleared], $text);
 
-        return 0;
+        return $cleared ? 0 : 1;
     }
 }

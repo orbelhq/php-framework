@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
-use Orbel\Console\Command;
 use Orbel\Console\Commands\MakeMigrationCommand;
 use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\Commands\MigrateStatusCommand;
-use Orbel\Console\Output;
+use Orbel\Database\DatabaseException;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Override;
+use PDOException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -41,10 +41,10 @@ final class MigrationCommandsTest extends TestCase
 
         self::assertSame(
             "Created: database/migrations/0001_create_orders.sql\nWrite its SQL, then run orbel migrate.\n",
-            $this->execute($make, ['create_orders']),
+            CommandRun::passed($make, ['create_orders']),
         );
         file_put_contents($this->project . '/database/migrations/0007_create_tags.sql', '');
-        $printed = Json::decode($this->execute($make, ['add_total_to_orders', '--json']));
+        $printed = Json::decode(CommandRun::passed($make, ['add_total_to_orders', '--json']));
 
         self::assertSame(['database/migrations/0008_add_total_to_orders.sql'], $printed['files']);
         self::assertStringStartsWith(
@@ -58,14 +58,14 @@ final class MigrationCommandsTest extends TestCase
     public function testMakeMigrationRefusesANameThatIsNotSnakeCase(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->execute(new MakeMigrationCommand($this->project), [$name]);
+        CommandRun::passed(new MakeMigrationCommand($this->project), [$name]);
     }
 
     public function testStatusWithoutMigrationsSaysSo(): void
     {
         $status = new MigrateStatusCommand($this->project);
 
-        self::assertSame("No migration in database/migrations.\n", $this->execute($status, []));
+        self::assertSame("No migration in database/migrations.\n", CommandRun::passed($status, []));
     }
 
     public function testStatusListsAppliedAndPendingFiles(): void
@@ -73,13 +73,13 @@ final class MigrationCommandsTest extends TestCase
         $status = new MigrateStatusCommand($this->project);
         $this->migrateOneOfTwo();
 
-        $migrations = Json::decode($this->execute($status, ['--json']))['migrations'];
+        $migrations = Json::decode(CommandRun::passed($status, ['--json']))['migrations'];
         self::assertIsArray($migrations);
         self::assertCount(2, $migrations);
         self::assertSame(['name' => '0002_create_orders.sql', 'applied_at' => null], $migrations[1]);
         self::assertMatchesRegularExpression(
             '/^Applied  0001_create_tags\.sql    \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nPending  0002_create_orders\.sql\n$/',
-            $this->execute($status, []),
+            CommandRun::passed($status, []),
         );
     }
 
@@ -92,21 +92,64 @@ final class MigrationCommandsTest extends TestCase
         );
         $migrate = new MigrateCommand($this->project);
 
-        self::assertSame(['applied' => ['0001_create_tags.sql']], Json::decode($this->execute($migrate, ['--json'])));
-        self::assertSame(['applied' => []], Json::decode($this->execute($migrate, ['--json'])));
+        $applied = Json::decode(CommandRun::passed($migrate, ['--json']));
+        self::assertSame(['applied' => ['0001_create_tags.sql']], $applied);
+        self::assertSame(['applied' => []], Json::decode(CommandRun::passed($migrate, ['--json'])));
+    }
+
+    public function testARelativeDatabaseIsAFileOfTheProject(): void
+    {
+        file_put_contents($this->project . '/.env', 'DB_DATABASE=database.sqlite');
+        $this->migrateOneOfTwo();
+
+        self::assertFileExists($this->project . '/database.sqlite');
+        $status = CommandRun::passed(new MigrateStatusCommand($this->project), []);
+
+        self::assertStringContainsString('0001_create_tags.sql', $status);
+    }
+
+    public function testWithoutDbDatabaseTheMigrationsStayInTheStorageFolder(): void
+    {
+        file_put_contents($this->project . '/.env', '');
+        $this->migrateOneOfTwo();
+
+        $migrate = new MigrateCommand($this->project);
+        self::assertSame("Applied: 0002_create_orders.sql\n", CommandRun::passed($migrate, []));
+        self::assertFileExists($this->project . '/storage/database.sqlite');
+    }
+
+    public function testAFailingMigrationIsNamedWithTheErrorOfTheDatabase(): void
+    {
+        $error = $this->failingRun();
+
+        self::assertStringStartsWith('Migration "0003_broken.sql" failed: SQLSTATE[HY000]', $error->getMessage());
+        self::assertInstanceOf(PDOException::class, $error->getPrevious());
+    }
+
+    public function testTheMigrationsBeforeAFailingOneStayApplied(): void
+    {
+        $this->failingRun();
+
+        $status = CommandRun::passed(new MigrateStatusCommand($this->project), []);
+        self::assertMatchesRegularExpression('/Applied  0002_create_orders\.sql +\d{4}-/', $status);
+        self::assertStringContainsString('Pending  0003_broken.sql', $status);
     }
 
     /**
-     * @param list<string> $argv
+     * The error of a run whose third file fails, after a second file that applies.
      */
-    private function execute(Command $command, array $argv): string
+    private function failingRun(): DatabaseException
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        self::assertSame(0, $command->run(Arguments::parse($argv), new Output($stream)));
-        rewind($stream);
+        $this->migrateOneOfTwo();
+        file_put_contents($this->project . '/database/migrations/0003_broken.sql', 'CREATE TABL tags (id INTEGER);');
 
-        return (string) stream_get_contents($stream);
+        try {
+            CommandRun::passed(new MigrateCommand($this->project), []);
+        } catch (DatabaseException $error) {
+            return $error;
+        }
+
+        self::fail('The third file should fail.');
     }
 
     /**
@@ -119,7 +162,7 @@ final class MigrationCommandsTest extends TestCase
             $this->project . '/database/migrations/0001_create_tags.sql',
             'CREATE TABLE tags (id INTEGER PRIMARY KEY);',
         );
-        $this->execute(new MigrateCommand($this->project), []);
+        CommandRun::passed(new MigrateCommand($this->project), []);
         file_put_contents(
             $this->project . '/database/migrations/0002_create_orders.sql',
             'CREATE TABLE orders (id INTEGER PRIMARY KEY);',

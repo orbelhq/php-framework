@@ -6,6 +6,8 @@ namespace Shop\Orders\Interface;
 
 use Shop\Catalog\Application\ProductRepository;
 use Shop\Catalog\ApplicationForm;
+use Shop\Catalog\Domain\Product;
+use Shop\Catalog\Infrastructure\ProductTable;
 use Shop\Catalog\Interface\ProductResource;
 use Shop\Catalog\Products;
 use Shop\Catalog\SearchInterface\Query;
@@ -17,6 +19,6 @@ final class OrderController
     {
         $names = $products::class . $orders::class . $form::class . $query::class;
 
-        return $names . ProductRepository::class . ProductResource::class;
+        return $names . Product::class . ProductRepository::class . ProductTable::class . ProductResource::class;
     }
 }

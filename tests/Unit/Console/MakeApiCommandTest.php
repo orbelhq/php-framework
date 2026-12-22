@@ -5,21 +5,24 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeApiCommand;
-use Orbel\Console\Output;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\Router;
 use Orbel\Routing\SchemaRules;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
 
 final class MakeApiCommandTest extends TestCase
 {
+    public const string NEXT = 'The rules come from the POST body; summaries, query parameters, responses, keywords '
+        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, complete the '
+        . 'tests of the routes and add a migration of each table for STORAGE_DRIVER=database.';
+
     private const array RULES = [
         'name' => 'required|string|max:80',
         'email' => 'required|email',
@@ -59,54 +62,56 @@ final class MakeApiCommandTest extends TestCase
     {
         $this->writeShopWithUsers();
 
-        self::assertSame(['created' => ['Product'], 'skipped' => ['User']], $this->make(['--json']));
+        self::assertSame(
+            ['created' => ['Product'], 'skipped' => ['User'], 'ignored' => ['POST /v1/users'], 'next' => self::NEXT],
+            $this->make(['--json']),
+        );
         self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
-    public function testTheRoutesOfANewDomainFollowThoseOfTheFile(): void
+    public function testTheRoutesOfANewDomainAreInItsInterfaceAndTheVersionFileStaysAsItIs(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
-        $routes = $this->routes();
 
+        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::USERS_ROUTES);
         self::assertStringContainsString(
-            "use App\\Products\\Interface\\ProductController;\nuse App\\Users\\UserController;\n"
-            . "use Orbel\\Routing\\Router;\n",
-            $routes,
+            "        \$router->post(\$path, [\$controller, 'store'])\n"
+            . "            ->summary('Create a product')\n"
+            . '            ->rules(ProductController::STORE);',
+            $this->routes(),
         );
-        self::assertStringContainsString(
-            "    \$router->get('/users', [UserController::class, 'index']);\n\n    \$router->get('/products', ",
-            $routes,
-        );
-        self::assertStringEndsWith("->summary('Delete a product');\n};\n", $routes);
+        self::assertStringNotContainsString("'destroy'", $this->routes());
     }
 
-    public function testTheRoutesOfANewDomainCarryTheRulesOfItsBody(): void
+    public function testTheRulesOfANewDomainAreThoseOfItsBody(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
-        $routes = $this->routes();
+        $controller = $this->controller('Products', 'Product');
 
-        self::assertStringContainsString("\$router->post('/products', [ProductController::class, 'store'])", $routes);
         self::assertStringContainsString(
-            "        ->rules([\n            'name' => 'required|string|max:80',\n",
-            $routes,
+            "    public const array STORE = [\n        'name' => 'required|string|max:80',\n",
+            $controller,
         );
-        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
+        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $controller . $this->routes());
     }
 
     public function testAListIsTypedForPhpStanAndIsNeitherAFilterNorASort(): void
     {
         $this->writePosts();
         $this->make(['--json']);
-        $model = (string) file_get_contents($this->project . '/src/Posts/Post.php');
+        $model = (string) file_get_contents($this->project . '/src/Posts/Domain/Post.php');
 
         self::assertStringContainsString("    /** @var array<mixed> */\n    public array \$tags;\n", $model);
         self::assertStringContainsString(
             "    /** @var array<mixed>|null */\n    public ?array \$links;\n",
             $model,
         );
-        self::assertStringContainsString("'title' => 'string', 'sort' => 'in:id,title,-id,-title'", $this->routes());
+        self::assertStringContainsString(
+            "'title' => 'string', 'sort' => 'in:id,title,-id,-title'",
+            $this->controller('Posts', 'Post'),
+        );
     }
 
     public function testAPathWithALineBreakIsNoResource(): void
@@ -118,7 +123,10 @@ final class MakeApiCommandTest extends TestCase
         $document['paths'] = ["/v1/lamps\n" => $paths['/v1/products']];
         file_put_contents($this->project . '/openapi.json', Json::encode($document));
 
-        self::assertSame(['created' => [], 'skipped' => []], $this->make(['--json']));
+        self::assertSame(
+            ['created' => [], 'skipped' => [], 'ignored' => ["POST /v1/lamps\n"], 'next' => null],
+            $this->make(['--json']),
+        );
         self::assertDirectoryDoesNotExist($this->project . '/src');
     }
 
@@ -142,9 +150,9 @@ final class MakeApiCommandTest extends TestCase
     public function testARoutesFileThatCannotBeWrittenIsReported(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        mkdir($this->project . '/routes/v1.php');
+        mkdir($this->project . '/routes/api.php');
 
-        $file = $this->project . '/routes/v1.php';
+        $file = $this->project . '/routes/api.php';
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->make(['--json']);
@@ -167,6 +175,7 @@ final class MakeApiCommandTest extends TestCase
     {
         $router = new Router();
         $router->version(1, static function (Router $router): void {
+            $router->get('/posts', static fn(): array => []);
             $router->post('/posts', static fn(): array => [])
                 ->rules(['title' => 'required|string', 'tags' => 'required|array|max:5', 'links' => 'array']);
         });
@@ -191,7 +200,14 @@ final class MakeApiCommandTest extends TestCase
 
     private function routes(): string
     {
-        return (string) file_get_contents($this->project . '/routes/v1.php');
+        return (string) file_get_contents($this->project . '/src/Products/Interface/ProductRoutes.php');
+    }
+
+    private function controller(string $domain, string $model): string
+    {
+        return (string) file_get_contents(
+            sprintf('%s/src/%s/Interface/%sController.php', $this->project, $domain, $model),
+        );
     }
 
     /**
@@ -201,10 +217,6 @@ final class MakeApiCommandTest extends TestCase
      */
     private function make(array $argv): array
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        new MakeApiCommand($this->project)->run(Arguments::parse($argv), new Output($stream));
-
-        return Json::decode((string) stream_get_contents($stream, offset: 0));
+        return Json::decode(CommandRun::of(new MakeApiCommand($this->project), $argv)[1]);
     }
 }

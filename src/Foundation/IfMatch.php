@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
+use Closure;
 use Nyholm\Psr7\Stream;
 use Orbel\Http\ETag;
 use Orbel\Http\HttpException;
@@ -16,12 +17,17 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Answers `412` when a write carries an `If-Match` that the current representation does not match (RFC 9110
  * §13.1.1), so a write based on a representation read before a change is refused, or an `If-None-Match` that it
- * matches, such as `*` on a resource that exists (§13.1.2). The check and the write are two steps, with no lock: two
- * writes that overlap in time can both pass the check. Only a condition in the storage write itself, such as a
- * version compared in the same statement, refuses the second. The current representation is the `GET` of the same
- * path, with the same headers; a path without one never matches. Runs after the route middleware, so a `401` stays
- * a `401`. The `GET` runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is
- * the answer, so that `If-Match` never shows what the `GET` route keeps from the client.
+ * matches, such as `*` on a resource that exists (§13.1.2). The `GET`, the check and the write run under the lock of
+ * the resource, taken from the {@see \Orbel\Cache\Lock} of the container: of two conditional writes of one resource,
+ * the second is checked against what the first wrote. By default the workers of the machine share 256 locks, in
+ * `storage/cache/locks`, so a slow conditional write delays about 1 in 256 of the others, with no timeout; a lock
+ * that cannot be taken fails the write. A write without a condition takes no lock, nor does an application that
+ * registers no `Lock`, such as one without a storage folder. Servers that share no `storage` folder share no lock by
+ * default: there, only a `Lock` that they all reach, or a condition in the storage write itself, such as a version
+ * compared in the same statement, refuses the second. The current representation is the `GET` of the same path, with
+ * the same headers; a path without one never matches. Runs after the route middleware, so a `401` stays a `401`. The
+ * `GET` runs as a `GET` request would, with its own middleware and input: its `401`, `403` or `422` is the answer,
+ * so that `If-Match` never shows what the `GET` route keeps from the client.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -42,13 +48,17 @@ final readonly class IfMatch implements MiddlewareInterface
 
     private const string EXISTS = 'If-None-Match matches the current resource: it was not changed.';
 
-    public function __construct(private RequestHandlerInterface $routes) {}
+    /**
+     * @param Closure(Closure(): ResponseInterface): ResponseInterface $exclusive runs the check and the write under
+     *     the lock of the resource
+     */
+    public function __construct(private RequestHandlerInterface $routes, private Closure $exclusive) {}
 
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         return self::isConditionalWrite($request)
-            ? $this->conditional($request, $handler)
+            ? ($this->exclusive)(fn(): ResponseInterface => $this->conditional($request, $handler))
             : $handler->handle($request);
     }
 
