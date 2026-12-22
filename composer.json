@@ -1,6 +1,6 @@
 {
     "name": "orbel/framework",
-    "description": "Orbel core: a lightweight, AI-friendly, API-first PHP framework.",
+    "description": "Orbel core: an API-first PHP framework for JSON APIs in production, organised by business domain.",
     "type": "library",
     "license": "MIT",
     "keywords": [

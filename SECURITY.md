@@ -18,7 +18,7 @@ You get an answer within 72 hours. A fix is released, then the advisory is publi
 
 ## Security model
 
-Orbel builds APIs from the first prototype to large production projects. These defaults hold in every project,
+Orbel builds JSON APIs that run in production. These defaults hold in every project,
 with nothing to turn on:
 
 - SQL is always prepared, and table and column names are checked against `[A-Za-z_][A-Za-z0-9_]*`.
