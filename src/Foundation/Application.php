@@ -16,6 +16,7 @@ use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
 use Orbel\Http\UnsafeBodyException;
+use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Routing\RoutesFiles;
 use Orbel\Routing\VersionPolicy;
@@ -111,7 +112,7 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Writes one line per request to the log, such as `php://stderr`.
+     * Writes one line per request to the log.
      */
     public function log(RequestLog $log): void
     {
@@ -121,9 +122,31 @@ final class Application implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $start = hrtime(true);
         $id = RequestId::from($request);
-        $response = $this->finish($request, $this->dispatch($request->withAttribute(RequestId::class, $id)), $id);
+        $logger = $this->logger();
+        $logger->request($id->value);
+
+        try {
+            return $this->answer($request->withAttribute(RequestId::class, $id), $id);
+        } finally {
+            $logger->request(null);
+        }
+    }
+
+    /**
+     * The logger that gives each line the id of its request; a logger of another class reads it in the context.
+     */
+    private function logger(): Logger
+    {
+        $logger = $this->dispatcher()->logger();
+
+        return $logger instanceof Logger ? $logger : $this->container->make(Logger::class);
+    }
+
+    private function answer(ServerRequestInterface $request, RequestId $id): ResponseInterface
+    {
+        $start = hrtime(true);
+        $response = $this->finish($request, $this->dispatch($request), $id);
         $response = $this->inert($response, $request, $id);
 
         if ($request->getMethod() === 'HEAD') {
@@ -180,7 +203,7 @@ final class Application implements RequestHandlerInterface
 
             return new Pipeline($middleware, $handler)->handle($this->versions->resolve($request));
         } catch (Throwable $error) {
-            $dispatcher->report($error);
+            $dispatcher->report($error, $request);
 
             return ProblemDetails::fromThrowable($error, $this->debug);
         }
@@ -198,7 +221,7 @@ final class Application implements RequestHandlerInterface
         try {
             new InertBody($response);
         } catch (UnsafeBodyException $error) {
-            $this->dispatcher()->report($error);
+            $this->dispatcher()->report($error, $request);
 
             return $this->finish($request, ProblemDetails::fromThrowable($error, $this->debug), $id);
         }

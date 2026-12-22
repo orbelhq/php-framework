@@ -11,9 +11,19 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `Container::bound($id)` tells whether an id was registered with `set()` or `instance()`; `has()` is also true
   for any class that exists.
 - `Table::firstRows($limit, $query)` returns the first rows in the order of `paginate()`, with no total.
+- Every line logged during a request ends with its `request_id`, those of your code included: the `X-Request-Id` of a
+  response finds all its lines. A PSR-3 logger of your own receives `request_id` in the context of the lines of Orbel.
+- An exception in the context of a log line, such as `['exception' => $error]`, gives its class, message, place, causes
+  and calls, never the arguments of the calls, which can hold secrets.
 
 ### Changed
 
+- The line of an unexpected error gives the exception, its causes and its calls, and the method and path of the
+  request: `ERROR Request failed: RuntimeException: Disk is full {"exception":{...},"method":"GET",...}`. The place
+  moves from `at` to `exception.at`.
+- The line of each request gives its id as `request_id`, like every other line, instead of at the end of its text.
+- The `trace` of a `500` in debug leaves out the arguments of the calls and stops after 50 calls, like the log, with the
+  number of calls left out: an endless recursion does not fill the log.
 - Composer refuses to install Orbel on a 32-bit PHP build (`php-64bit` in `require`): there, an SQL id above
   2,147,483,647 was read wrong, the `integer` rule refused such a value from JSON, and times broke in 2038. No
   change on 64-bit.
@@ -39,6 +49,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
   share the lock. Servers that share no storage folder share no lock, and an application made with `new
   Application()`, which has none, takes no lock. The storage folder must be writable: a lock that cannot be taken
   fails the write.
+- The logger also escapes the control characters of Unicode and its marks that break a line, change the order of the
+  text shown or hide, and any byte beyond ASCII of a message that is not UTF-8: a value cannot drive a terminal,
+  start a line of its own or hide a part of its line.
+- A context value that is not UTF-8 is written with its bad bytes replaced, instead of as `null`.
+- The message of an error is a value of its line: `{at}` in it is no longer replaced.
+- An `HttpException` of `500` or more is logged, with the error given to `causedBy()`: it left no trace.
 
 ## [2.0.1] - 2026-12-22
 

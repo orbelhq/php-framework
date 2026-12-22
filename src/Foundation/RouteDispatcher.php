@@ -11,6 +11,8 @@ use Orbel\Data\Table;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
+use Orbel\Http\RequestId;
+use Orbel\Log\ThrowableContext;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
 use Orbel\Validation\Validator;
@@ -38,7 +40,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         try {
             return $this->dispatch($request);
         } catch (Throwable $error) {
-            $this->report($error);
+            $this->report($error, $request);
 
             return ProblemDetails::fromThrowable($error, $this->app->debug);
         }
@@ -50,18 +52,30 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
     }
 
     /**
-     * Logs an unexpected error, the cause of a `500`, with the file and line it comes from.
+     * Logs the error of a `500` or more, with where it comes from and its request. Its message is a value of
+     * the line, never the text whose placeholders are replaced: it can hold what a client sent.
      */
-    public function report(Throwable $error): void
+    public function report(Throwable $error, ServerRequestInterface $request): void
     {
-        $logger = $this->logger();
-
-        if ($error instanceof HttpException || $logger === null) {
+        if (self::isAnswer($error)) {
             return;
         }
 
-        $at = $error->getFile() . ':' . $error->getLine();
-        $logger->error($error::class . ': ' . $error->getMessage(), ['at' => $at]);
+        $id = $request->getAttribute(RequestId::class);
+        $this->logger()?->error('Request failed: {error}', [
+            'error' => ThrowableContext::summary($error),
+            'exception' => $error,
+            'method' => $request->getMethod(),
+            'path' => $request->getUri()->getPath(),
+        ] + ($id instanceof RequestId ? ['request_id' => $id->value] : []));
+    }
+
+    /**
+     * Whether the error only tells the client what is wrong with the request: a `404`, a `422`...
+     */
+    private static function isAnswer(Throwable $error): bool
+    {
+        return $error instanceof HttpException && $error->status < 500;
     }
 
     /**
@@ -72,7 +86,7 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         return $middleware instanceof MiddlewareInterface ? $middleware : $this->app->container->make($middleware);
     }
 
-    private function logger(): ?LoggerInterface
+    public function logger(): ?LoggerInterface
     {
         $container = $this->app->container;
         $logger = $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : null;

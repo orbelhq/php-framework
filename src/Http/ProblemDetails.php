@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Nyholm\Psr7\Response;
+use Orbel\Log\ThrowableContext;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
@@ -62,7 +63,7 @@ final class ProblemDetails
      */
     private static function unexpected(Throwable $error, bool $debug): ResponseInterface
     {
-        $trace = explode("\n", $error->getTraceAsString());
+        $trace = ThrowableContext::trace($error);
 
         return $debug
             ? self::response(500, $error->getMessage(), ['exception' => $error::class, 'trace' => $trace])

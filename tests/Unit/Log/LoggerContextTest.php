@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Log;
 
 use Orbel\Log\Logger;
+use Orbel\Log\ThrowableContext;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\InvalidArgumentException;
@@ -49,7 +50,7 @@ final class LoggerContextTest extends TestCase
         new Logger('verbose');
     }
 
-    public function testAnErrorIsWrittenWithItsClassInThePlaceholderOrInTheJson(): void
+    public function testAnErrorIsWrittenInItsPlaceholderAndWithItsDetailsInTheJson(): void
     {
         $logger = new Logger('debug', $this->file);
         $error = new RuntimeException('Disk is full');
@@ -57,13 +58,34 @@ final class LoggerContextTest extends TestCase
         $logger->error('Upload failed: {error}', ['error' => $error]);
         $logger->error('Upload failed', ['error' => $error]);
 
+        $details = json_encode(['error' => ThrowableContext::of($error)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         self::assertSame(
-            [
-                ' ERROR Upload failed: RuntimeException: Disk is full',
-                ' ERROR Upload failed {"error":"RuntimeException: Disk is full"}',
-            ],
+            [' ERROR Upload failed: RuntimeException: Disk is full ' . $details, ' ERROR Upload failed ' . $details],
             $this->messages(),
         );
+    }
+
+    public function testTheLinesOfARequestCarryItsIdUntilItEnds(): void
+    {
+        $logger = new Logger('debug', $this->file);
+
+        $logger->request('r1');
+        $logger->info('Saved', ['id' => 3]);
+        $logger->request(null);
+        $logger->info('Pruned');
+
+        self::assertSame([' INFO Saved {"id":3,"request_id":"r1"}', ' INFO Pruned'], $this->messages());
+    }
+
+    public function testNeitherAPlaceholderNorTheContextTakesTheIdOfTheRequest(): void
+    {
+        $logger = new Logger('debug', $this->file);
+
+        $logger->request('r1');
+        $logger->info('Gone {request_id} {"request_id":"forged"}', ['request_id' => 'forged']);
+
+        self::assertStringEndsWith('{"request_id":"r1"}', $this->messages()[0] ?? '');
+        self::assertStringNotContainsString('r1 ', $this->messages()[0] ?? '');
     }
 
     public function testStringableValuesFillTheirPlaceholderAndArraysGoToTheJson(): void
@@ -88,9 +110,9 @@ final class LoggerContextTest extends TestCase
     {
         $logger = new Logger('debug', $this->file);
 
-        $logger->info('Saved', ['path' => '/files/é.txt', 'bad' => "\xB1"]);
+        $logger->info('Saved', ['path' => '/files/é.txt', 'bad' => NAN]);
 
-        self::assertSame([' INFO Saved {"path":"/files/é.txt","bad":null}'], $this->messages());
+        self::assertSame([' INFO Saved {"path":"/files/é.txt","bad":0}'], $this->messages());
     }
 
     /**
