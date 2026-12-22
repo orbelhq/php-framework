@@ -35,6 +35,18 @@ final class ContainerTest extends TestCase
         self::assertSame($repository, $container->get(UserRepository::class));
     }
 
+    public function testOnlyARegisteredIdIsBound(): void
+    {
+        $container = new Container();
+        $container->set('factory', static fn(): int => 1);
+        $container->instance('nothing', null);
+        $container->get(UserRepository::class);
+
+        self::assertSame([true, true], [$container->bound('factory'), $container->bound('nothing')]);
+        self::assertFalse($container->bound(UserRepository::class));
+        self::assertTrue($container->has(UserRepository::class));
+    }
+
     public function testUnknownServicesThrowNotFound(): void
     {
         $this->expectException(NotFoundException::class);

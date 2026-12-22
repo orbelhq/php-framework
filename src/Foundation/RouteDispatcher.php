@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
+use Closure;
+use Orbel\Cache\Locks;
 use Orbel\Data\Storage;
 use Orbel\Data\Table;
 use Orbel\Http\HttpException;
@@ -101,10 +103,37 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
     {
         $match = $this->app->router->match($request->getMethod(), $request->getUri()->getPath());
         $middleware = array_map($this->resolve(...), $match->route->middleware);
-        $pipeline = new Pipeline([...$middleware, new IfMatch($this)], new RouteHandler($this->invoker()));
+        $ifMatch = new IfMatch($this, fn(Closure $work): ResponseInterface => $this->exclusive($match, $work));
+        $pipeline = new Pipeline([...$middleware, $ifMatch], new RouteHandler($this->invoker()));
         $response = $pipeline->handle($request->withAttribute(RouteMatch::class, $match));
 
         return $this->app->versions->decorate($response, $match->route->version);
+    }
+
+    /**
+     * Runs the work under the lock of the resource of the route, or with no lock in an application without a
+     * storage folder.
+     *
+     * @param Closure(): ResponseInterface $work
+     */
+    private function exclusive(RouteMatch $match, Closure $work): ResponseInterface
+    {
+        $container = $this->app->container;
+
+        return $container->bound(Locks::class)
+            ? $container->make(Locks::class)->hold(self::lockName($match), $work)
+            : $work();
+    }
+
+    /**
+     * One name for every path that reaches the same resource, such as `/v1/notes/01/` and `/v2/notes/1`: the route
+     * with its version and its parameters erased, then the typed values of the request.
+     */
+    private static function lockName(RouteMatch $match): string
+    {
+        $route = (string) preg_replace(['#^/v[0-9]+(?=/)#', '/\{[^}]*\}/'], ['', '{}'], $match->route->path);
+
+        return hash('xxh128', implode("\0", [$route, ...$match->parameters]));
     }
 
     private function invoker(): ControllerInvoker

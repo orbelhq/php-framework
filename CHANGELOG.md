@@ -8,6 +8,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Container::bound($id)` tells whether an id was registered with `set()` or `instance()`; `has()` is also true
+  for any class that exists.
 - `Table::firstRows($limit, $query)` returns the first rows in the order of `paginate()`, with no total.
 
 ### Changed
@@ -31,6 +33,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
   and `exists` answers 422. A value beyond its column in a write answers 422 with `SqlTable::OUT_OF_RANGE`.
 - An `integer` field of a query string or a form beyond 64 bits stays text, so the rule answers 422, where it was
   turned into `PHP_INT_MAX`.
+- A write with `If-Match` or `If-None-Match` reads the resource, checks it and writes under a lock of the resource,
+  in `storage/cache/locks`, that every worker of the machine shares: of two writes sent with the same ETag, the
+  second is checked against what the first wrote, where both could pass the check. `/v1/notes/01/` and `/v2/notes/1`
+  share the lock. Servers that share no storage folder share no lock, and an application made with `new
+  Application()`, which has none, takes no lock. The storage folder must be writable: a lock that cannot be taken
+  fails the write.
 
 ## [2.0.1] - 2026-12-22
 
