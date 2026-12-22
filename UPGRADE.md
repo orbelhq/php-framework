@@ -5,7 +5,7 @@ Patch releases never need one.
 
 ## From 2.1 to 2.2
 
-No code has to change: `routes/v{n}.php` and the files of `routes/v{n}/` are still loaded, under the same paths.
+The files of routes that you have, `routes/v{n}.php` and those of `routes/v{n}/`, are still loaded, under the same paths.
 
 `routes/api.php` is now a routes file too, loaded after them: if your project has a file of that name, move it elsewhere.
 `make:resource` and `make:api` list each new domain there, and write its routes in the domain. To move a domain that you
@@ -24,6 +24,10 @@ return static function (Router $router) use ($v1): void {
 
 `make:resource` and `make:api` write the test of a new domain in `tests/Feature/` too: a project
 that has `tests/Feature/ProductsTest.php` already is refused `make:resource Product`, so rename that test first.
+
+`orbel check` now sees every name that the code writes, such as `new Invoice()`, `Invoice::of()` or `catch (Invoice)`,
+and refuses HTTP out of `Interface\`. In the modules of `orbel.modules`, go through the façade of the other module, and
+move the code that reads a request or builds a response to `Interface\`.
 
 `orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
 first.
