@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
+use Orbel\Cache\Locks;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Data\Storage;
@@ -43,6 +44,7 @@ final class Services
         $sql = $env->get('STORAGE_DRIVER', 'json') === 'database';
         $container->instance(Storage::class, new Storage($storage, $sql ? $database : null));
         self::cache($container, new Cache($storage . '/cache'));
+        $container->instance(Locks::class, new Locks($storage . '/cache/locks'));
     }
 
     private static function cache(Container $container, Cache $cache): void

@@ -25,18 +25,32 @@ final class Container implements ContainerInterface
     /** @var array<string, true> */
     private array $resolving = [];
 
+    /** @var array<string, true> the ids given to `set()` or `instance()` */
+    private array $registered = [];
+
     /**
      * @param Closure(self): mixed $factory
      */
     public function set(string $id, Closure $factory): void
     {
         $this->factories[$id] = $factory;
+        $this->registered[$id] = true;
         unset($this->instances[$id]);
     }
 
     public function instance(string $id, mixed $service): void
     {
         $this->instances[$id] = $service;
+        $this->registered[$id] = true;
+    }
+
+    /**
+     * Whether the id was given to `set()` or `instance()`: `has()` is also true for any class that exists, and a
+     * class that was autowired stays unbound.
+     */
+    public function bound(string $id): bool
+    {
+        return isset($this->registered[$id]);
     }
 
     #[Override]
