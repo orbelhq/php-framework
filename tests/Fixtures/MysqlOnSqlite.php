@@ -14,6 +14,9 @@ use PDOStatement;
  */
 final class MysqlOnSqlite extends PDO
 {
+    /** The reads that lock their rows, `SELECT ... FOR UPDATE`, which SQLite runs without that lock. */
+    public private(set) int $lockingReads = 0;
+
     public function __construct()
     {
         parent::__construct('sqlite::memory:');
@@ -50,6 +53,12 @@ final class MysqlOnSqlite extends PDO
             throw new PDOException('MySQL has no DEFAULT VALUES.');
         }
 
-        return parent::prepare(str_replace(' () VALUES ()', ' DEFAULT VALUES', $query), $options);
+        if (str_ends_with($query, ' FOR UPDATE')) {
+            ++$this->lockingReads;
+        }
+
+        $query = str_replace([' () VALUES ()', ' FOR UPDATE'], [' DEFAULT VALUES', ''], $query);
+
+        return parent::prepare($query, $options);
     }
 }

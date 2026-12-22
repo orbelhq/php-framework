@@ -17,7 +17,7 @@ final class Sql
      *
      * @param list<string> $columns
      */
-    public static function inserted(array $columns, mixed $driver): string
+    public static function inserted(array $columns, string $driver): string
     {
         if ($columns === []) {
             return $driver === 'mysql' ? '() VALUES ()' : 'DEFAULT VALUES';
@@ -27,6 +27,21 @@ final class Sql
         $names = implode(', ', array_map(Database::identifier(...), $columns));
 
         return sprintf('(%s) VALUES (%s)', $names, $placeholders);
+    }
+
+    /**
+     * The end of a `SELECT` that locks its rows until the transaction ends. On PostgreSQL, it is the lock that an
+     * `UPDATE` of columns other than the key takes, which still lets another transaction insert a row that refers to
+     * them. SQLite has no such lock and
+     * needs none: the transaction of Connection::writing() holds the write lock of the whole database there.
+     */
+    public static function forUpdate(string $driver): string
+    {
+        return match ($driver) {
+            'sqlite' => '',
+            'pgsql' => ' FOR NO KEY UPDATE',
+            default => ' FOR UPDATE',
+        };
     }
 
     /**

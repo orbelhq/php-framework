@@ -5,6 +5,9 @@ Patch releases never need one.
 
 ## From 2.2 to 2.3
 
+`Orbel\Data\Repository` gains `change(int $id, Closure $change)`: rename a method of that name in a repository of
+yours.
+
 `Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
 `<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
 `environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.

@@ -11,7 +11,6 @@ use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
 use PDO;
 use PDOStatement;
-use Throwable;
 
 /**
  * A small SQL layer on PDO. Queries are written in SQL and always prepared; helpers cover the
@@ -147,7 +146,7 @@ final readonly class Database
      */
     public function insert(string $table, array $values): int
     {
-        $driver = $this->connection->pdo()->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $driver = $this->connection->driver();
         $sql = sprintf('INSERT INTO %s %s', self::identifier($table), Sql::inserted(array_keys($values), $driver));
 
         return $driver === 'pgsql' ? $this->insertReturning($sql, $values) : $this->insertWithLastId($sql, $values);
@@ -236,43 +235,41 @@ final readonly class Database
      */
     public function transaction(Closure $callback): mixed
     {
-        return $this->connection->pdo()->inTransaction() ? $callback($this) : $this->inNewTransaction($callback);
+        return $this->connection->transaction(fn(): mixed => $callback($this));
     }
 
     /**
+     * Runs the callback, which writes what it reads, in a transaction or in the one already open: on SQLite, a new
+     * one takes the write lock of the database at its start (see Connection::writing()).
+     *
+     * @internal Orbel runs it for you: it is not part of the public API.
+     *
      * @template R
      *
      * @param Closure(self): R $callback
      *
      * @return R
      */
-    private function inNewTransaction(Closure $callback): mixed
+    public function writing(Closure $callback): mixed
     {
-        $this->connection->pdo()->beginTransaction();
-
-        try {
-            $result = $callback($this);
-            $this->end(commit: true);
-
-            return $result;
-        } catch (Throwable $error) {
-            $this->end(commit: false);
-
-            throw $error;
-        }
+        return $this->connection->writing(fn(): mixed => $callback($this));
     }
 
     /**
-     * Commits or rolls back the open transaction. MySQL commits by itself on CREATE, ALTER and DROP: there is then
-     * no transaction left to end.
+     * The row, which no other transaction changes before this one ends: another change of it waits. `SELECT ... FOR
+     * UPDATE` on MySQL, `FOR NO KEY UPDATE` on PostgreSQL; on SQLite, the transaction of writing() holds the write
+     * lock of the whole database.
+     *
+     * @internal Orbel runs it for you, inside writing(): it is not part of the public API.
+     *
+     * @return array<array-key, mixed>|null
      */
-    private function end(bool $commit): void
+    public function findForUpdate(string $table, int $id): ?array
     {
-        $pdo = $this->connection->pdo();
+        $lock = Sql::forUpdate($this->connection->driver());
+        $sql = sprintf('SELECT * FROM %s WHERE id = ?%s', self::identifier($table), $lock);
 
-        if ($pdo->inTransaction()) {
-            $commit ? $pdo->commit() : $pdo->rollBack();
-        }
+        return $this->select($sql, [$id])[0] ?? null;
     }
 
     /**

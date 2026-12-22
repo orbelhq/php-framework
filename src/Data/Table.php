@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Closure;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
@@ -74,6 +75,20 @@ interface Table
      * @return array<array-key, mixed>|null
      */
     public function update(int $id, array $values): ?array;
+
+    /**
+     * Gives the row to the function and writes the values that it returns, as one step: of two changes of the same
+     * row at the same time, the second waits, then receives the row that the first wrote. Returns the row with these
+     * values, not read again, or null when it does not exist: the function is then not called. It writes nothing when
+     * the function returns no value or throws, and never the `id`. The function must be short and must not use the
+     * storage: it runs under the lock of the row, of the whole database on SQLite, or of the table on a JSON
+     * file.
+     *
+     * @param Closure(array<array-key, mixed>): array<string, mixed> $change
+     *
+     * @return array<array-key, mixed>|null
+     */
+    public function change(int $id, Closure $change): ?array;
 
     public function delete(int $id): bool;
 }

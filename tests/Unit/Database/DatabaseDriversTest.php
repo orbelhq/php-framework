@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Database;
 
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
+use Orbel\Database\Sql;
 use Orbel\Filesystem\Folders;
 use Orbel\Tests\Fixtures\MysqlOnSqlite;
 use Override;
@@ -89,6 +90,14 @@ final class DatabaseDriversTest extends TestCase
 
             throw new RuntimeException('migration failed');
         });
+    }
+
+    public function testAReadThatLocksItsRowTakesTheLockOfEachDriver(): void
+    {
+        self::assertSame(
+            ['', ' FOR NO KEY UPDATE', ' FOR UPDATE'],
+            array_map(Sql::forUpdate(...), ['sqlite', 'pgsql', 'mysql']),
+        );
     }
 
     public function testARowOfDefaultValuesIsInsertedOnEachDriver(): void

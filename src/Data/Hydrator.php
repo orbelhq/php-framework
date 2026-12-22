@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use BackedEnum;
 use Closure;
 use DateTimeImmutable;
+use DateTimeZone;
 use Exception;
 use Orbel\Http\Json;
 use ReflectionClass;
@@ -22,7 +23,7 @@ use ValueError;
  * file and from SQL. Integers, floats and booleans follow the conversion PHP gives a typed property set by
  * reflection, such as `"7"` to `7`, except that a number with a fraction is refused for an integer. A field that
  * allows null may be missing from the row. The class and the conversion of each of its fields are read once, for all
- * the rows of a hydrator.
+ * the rows of a hydrator. It also turns a model back into its row, and gives the fields that a change of it wrote.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  *
@@ -66,6 +67,58 @@ final readonly class Hydrator
         }
 
         return $model;
+    }
+
+    /**
+     * The row of the model, as a table stores it: the reverse of hydrate(). A date is the text of {@see DATE_ATOM}, to
+     * the second, in the timezone of PHP, the one in which hydrate() reads a date without an offset: a column without
+     * a timezone keeps the same instant. MySQL (8.0.19 or later) reads the offset in the timezone of its session,
+     * which must then be the one of PHP. A backed enum is its value, and an array stays one, which a JSON file holds
+     * as it is and a SQL table as JSON text. Each conversion added to cast() has its reverse in stored().
+     *
+     * @param T $model
+     *
+     * @return array<string, mixed>
+     */
+    public function row(object $model): array
+    {
+        $row = [];
+
+        foreach ($this->fields as $field) {
+            $row[$field->getName()] = self::stored($field->getValue($model));
+        }
+
+        return $row;
+    }
+
+    /**
+     * The fields of the model whose stored value differs from the row, with their value. The row is taken before the
+     * model is changed: a model whose fields are not readonly may be the same object, changed in place. A date is
+     * compared to the second.
+     *
+     * @param array<string, mixed> $before the row of the model before its change, from row()
+     * @param T $to
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ModelException when the id differs
+     */
+    public function changes(array $before, object $to): array
+    {
+        $differs = static fn(mixed $value, string $name): bool => $value !== $before[$name];
+        $changes = array_filter($this->row($to), $differs, ARRAY_FILTER_USE_BOTH);
+
+        return array_key_exists('id', $changes) ? throw ModelException::idChanged($this->class) : $changes;
+    }
+
+    private static function stored(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof DateTimeImmutable => $value->setTimezone(new DateTimeZone(date_default_timezone_get()))
+                ->format(DATE_ATOM),
+            $value instanceof BackedEnum => $value->value,
+            default => $value,
+        };
     }
 
     /**

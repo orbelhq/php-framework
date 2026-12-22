@@ -8,13 +8,11 @@ use Closure;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Sql;
-use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
 use Orbel\Http\Paginated;
 use Override;
-use PDOException;
 
 /**
  * A table of the SQL database, with an integer `id` primary key. Its migration creates it.
@@ -24,21 +22,6 @@ final readonly class SqlTable implements Table
     public const string CONFLICT = 'The data conflicts with a stored row, such as a value that must be unique.';
 
     public const string UNFIT_VALUE = 'A value does not fit its column, such as a number or a text too large for it.';
-
-    /** SQLSTATE of a value out of the range of its column, such as 9999999999 for an INTEGER of PostgreSQL. */
-    private const string NUMERIC_OUT_OF_RANGE = '22003';
-
-    /**
-     * The SQLSTATE of a value that its column cannot hold: a text too long, a number out of range, a date or a time
-     * that is none, then, on PostgreSQL only, a character the encoding refuses or a text that is not of the type of
-     * its column. MySQL reports these last two outside class 22, and SQLite never refuses a value: they stay a 500
-     * there. The other codes of class 22, such as a division by zero, are errors of the database and stay a 500.
-     */
-    private const array UNFIT = ['22001', self::NUMERIC_OUT_OF_RANGE, '22007', '22008', '22021', '22P02', '22P05'];
-
-    private const int INT4_MIN = -2_147_483_648;
-
-    private const int INT4_MAX = 2_147_483_647;
 
     private string $name;
 
@@ -53,15 +36,15 @@ final readonly class SqlTable implements Table
     #[Override]
     public function find(int $id): ?array
     {
-        return self::reading(fn(): ?array => $this->db->find($this->name, $id), static fn(): null => null);
+        return SqlRefusal::reading(fn(): ?array => $this->db->find($this->name, $id), static fn(): null => null);
     }
 
     #[Override]
     public function findMany(array $ids): array
     {
-        $fitting = fn(): array => $this->rowsOf(array_values(array_filter($ids, self::fitsInt4(...))));
+        $fitting = fn(): array => $this->rowsOf(array_values(array_filter($ids, SqlRefusal::fitsInt4(...))));
 
-        return self::reading(fn(): array => $this->rowsOf($ids), $fitting);
+        return SqlRefusal::reading(fn(): array => $this->rowsOf($ids), $fitting);
     }
 
     /**
@@ -93,7 +76,7 @@ final readonly class SqlTable implements Table
         [$sql, $params] = $this->listing($query);
         $none = static fn(): Paginated => new Paginated([], new Pages($page, 0));
 
-        return self::reading(fn(): Paginated => $this->db->paginate($sql, $params, $page), $none);
+        return SqlRefusal::reading(fn(): Paginated => $this->db->paginate($sql, $params, $page), $none);
     }
 
     #[Override]
@@ -103,7 +86,7 @@ final readonly class SqlTable implements Table
 
         $rows = fn(): array => $this->db->select(sprintf('%s LIMIT %d', $sql, $limit), $params);
 
-        return self::reading($rows, static fn(): array => []);
+        return SqlRefusal::reading($rows, static fn(): array => []);
     }
 
     /**
@@ -124,7 +107,7 @@ final readonly class SqlTable implements Table
     #[Override]
     public function insert(array $values): array
     {
-        $id = self::guard(fn(): int => $this->insertRow($values));
+        $id = SqlRefusal::guard(fn(): int => $this->insertRow($values));
 
         return $this->db->find($this->name, $id) ?? throw new DatabaseException(sprintf(
             'The row inserted in "%s" is stored but cannot be read back: the table needs an integer "id" primary key.',
@@ -139,7 +122,7 @@ final readonly class SqlTable implements Table
     public function insertMany(array $rows): void
     {
         $insert = fn(): array => array_map($this->insertRow(...), $rows);
-        self::guard(fn(): array => $this->db->transaction($insert));
+        SqlRefusal::guard(fn(): array => $this->db->transaction($insert));
     }
 
     /**
@@ -149,39 +132,61 @@ final readonly class SqlTable implements Table
      */
     private function insertRow(array $values): int
     {
-        unset($values['id']);
-
-        return $this->db->insert($this->name, self::columns($values));
+        return $this->db->insert($this->name, self::written($values));
     }
 
     #[Override]
     public function update(int $id, array $values): ?array
     {
-        unset($values['id']);
+        $columns = self::written($values);
+        $write = fn(): int => $this->db->update($this->name, $id, $columns);
 
-        return $values === [] || $this->changes($id, $values) ? $this->find($id) : null;
+        return $columns === [] || SqlRefusal::unlessMissing($id, $write) !== null ? $this->find($id) : null;
     }
 
     /**
-     * Writes the values of the row, or answers false when its id is beyond the range of an INTEGER id column, which
-     * holds no such row.
-     *
-     * @param non-empty-array<string, mixed> $values
+     * Reads the row under its lock (see Database::findForUpdate()) and writes the values in the same transaction,
+     * the open one when there is one: the lock is then held until that one ends. On MySQL, the read of an unknown id
+     * locks the gap where it would be, and an insert there waits for that end too. On PostgreSQL, an id beyond the
+     * range of its column leaves the open transaction aborted, as a read does.
      */
-    private function changes(int $id, array $values): bool
+    #[Override]
+    public function change(int $id, Closure $change): ?array
     {
-        try {
-            $this->db->update($this->name, $id, self::columns($values));
+        $changed = fn(): ?array => $this->changed($id, $change);
 
-            return true;
-        } catch (PDOException $error) {
-            return $this->isMissing($id, $error) ? false : throw self::refused($error);
-        }
+        return SqlRefusal::unlessMissing($id, fn(): ?array => $this->db->writing($changed));
     }
 
-    private function isMissing(int $id, PDOException $error): bool
+    /**
+     * @param Closure(array<array-key, mixed>): array<string, mixed> $change
+     *
+     * @return array<array-key, mixed>|null
+     */
+    private function changed(int $id, Closure $change): ?array
     {
-        return self::isOutOfRange($error) && !self::fitsInt4($id);
+        $row = $this->db->findForUpdate($this->name, $id);
+
+        return $row === null ? null : $this->rewritten($id, $row, $change($row));
+    }
+
+    /**
+     * Writes the values, when there are some, and returns the row with them.
+     *
+     * @param array<array-key, mixed> $row
+     * @param array<string, mixed> $values
+     *
+     * @return array<array-key, mixed>
+     */
+    private function rewritten(int $id, array $row, array $values): array
+    {
+        $columns = self::written($values);
+
+        if ($columns !== []) {
+            $this->db->update($this->name, $id, $columns);
+        }
+
+        return [...$row, ...$columns];
     }
 
     /**
@@ -192,85 +197,7 @@ final readonly class SqlTable implements Table
     {
         $delete = fn(): bool => $this->db->delete($this->name, $id);
 
-        return self::guard(static fn(): bool => self::reading($delete, static fn(): bool => false));
-    }
-
-    /**
-     * A write refused by a constraint of the table (UNIQUE, foreign key, NOT NULL: SQLSTATE class 23) is a 409, such as
-     * two requests that create the same email at the same time, after both passed the `unique` rule. A delete that a
-     * foreign key refuses is one too. A value that its column cannot hold, such as 9999999999 for an INTEGER of
-     * PostgreSQL or a text too long for its VARCHAR, is a 422.
-     *
-     * @template R
-     *
-     * @param Closure(): R $write
-     *
-     * @return R
-     */
-    private static function guard(Closure $write): mixed
-    {
-        try {
-            return $write();
-        } catch (PDOException $error) {
-            throw self::refused($error);
-        }
-    }
-
-    /**
-     * The answer to a write the database refused, which keeps the error as its cause, or the error itself.
-     */
-    private static function refused(PDOException $error): HttpException|PDOException
-    {
-        return self::refusal($error)?->causedBy($error) ?? $error;
-    }
-
-    /**
-     * A 409 for a constraint of the table (SQLSTATE class 23), a 422 for a value that its column cannot hold, such
-     * as a number or a text too large for it, else null.
-     */
-    private static function refusal(PDOException $error): ?HttpException
-    {
-        $code = (string) $error->getCode();
-
-        return match (true) {
-            str_starts_with($code, '23') => new HttpException(409, self::CONFLICT),
-            in_array($code, self::UNFIT, true) => new HttpException(422, self::UNFIT_VALUE),
-            default => null,
-        };
-    }
-
-    /**
-     * A read with a value out of the range of its column, such as an id over 2,147,483,647 in an INTEGER column of
-     * PostgreSQL, matches no row: it gives the result of no row instead of an error. Inside a transaction,
-     * PostgreSQL still aborts the transaction: its next statement fails.
-     *
-     * @template R
-     *
-     * @param Closure(): R $read
-     * @param Closure(): R $none
-     *
-     * @return R
-     */
-    private static function reading(Closure $read, Closure $none): mixed
-    {
-        try {
-            return $read();
-        } catch (PDOException $error) {
-            return self::isOutOfRange($error) ? $none() : throw $error;
-        }
-    }
-
-    /**
-     * Whether the id fits an INTEGER column, the only id column a 64-bit id overflows.
-     */
-    private static function fitsInt4(int $id): bool
-    {
-        return $id >= self::INT4_MIN && $id <= self::INT4_MAX;
-    }
-
-    private static function isOutOfRange(PDOException $error): bool
-    {
-        return $error->getCode() === self::NUMERIC_OUT_OF_RANGE;
+        return SqlRefusal::guard(static fn(): bool => SqlRefusal::reading($delete, static fn(): bool => false));
     }
 
     /**
@@ -284,14 +211,17 @@ final readonly class SqlTable implements Table
     }
 
     /**
-     * A column holds text: an array is stored as JSON, which a model reads back as an array.
+     * The columns that a write sets: every value but the `id`, which the table gives, and an array as JSON text,
+     * which a model reads back as an array.
      *
      * @param array<string, mixed> $values
      *
      * @return array<string, mixed>
      */
-    private static function columns(array $values): array
+    private static function written(array $values): array
     {
+        unset($values['id']);
+
         return array_map(static fn(mixed $value): mixed => is_array($value) ? Json::encode($value) : $value, $values);
     }
 }

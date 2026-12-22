@@ -15,6 +15,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
   'required|integer|exists:products'`, on one level. An error names the path of its field, `lines.0.quantity`, and
   `$input->list('lines')` gives an `Input` for each element. `exists` reads each table once, whatever the number of
   elements. The OpenAPI document and the tools of `/mcp` describe the elements.
+- `Repository::change($id, $change)` gives the model to a function and stores the model that it returns, as one step:
+  of two requests at once, the second receives what the first stored, so a rule of the model holds, such as
+  `$repository->change($id, static fn(Order $order): Order => $order->cancelled())`. It answers `404` for an unknown
+  id and `409` for a unique value held already, writes only the changed fields, and nothing when the function throws.
+  The row is locked with `SELECT ... FOR UPDATE` on MySQL and `FOR NO KEY UPDATE` on PostgreSQL, and SQLite takes
+  its write lock when the change begins. A date is written to the second in the timezone of PHP, which the session of
+  MySQL (8.0.19 or later) must share. `Table` gains `change()`.
 - `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
   `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
   changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
