@@ -50,19 +50,20 @@ final class MakeApiOutputTest extends TestCase
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
 
-    public function testEachDomainIsAFunctionOfTheRoutesFileOfItsVersion(): void
+    public function testEachDomainHasARoutesFileOfItsVersionAndTheFileOfTheVersionStaysAsItIs(): void
     {
         $this->writeTwoVersions();
         $this->make(['api.json']);
         $routes = $this->project . '/routes/';
 
-        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'v1.php');
+        self::assertStringEqualsFile($routes . 'v1.php', self::PING_ROUTES);
+        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $routes . 'v1/products.php');
         self::assertFileExists($this->project . '/src/OrderLines/Interface/OrderLineController.php');
         self::assertStringContainsString(
             "use App\\OrderLines\\Interface\\OrderLineController;\n",
-            (string) file_get_contents($routes . 'v2.php'),
+            (string) file_get_contents($routes . 'v2/order-lines.php'),
         );
-        self::assertDirectoryDoesNotExist($routes . 'v2');
+        self::assertFileDoesNotExist($routes . 'v2.php');
     }
 
     public function testAPathWhoseNameIsVagueIsRefusedBeforeAnyFile(): void
@@ -117,7 +118,7 @@ final class MakeApiOutputTest extends TestCase
 
         $snapshots = __DIR__ . '/../../Fixtures/MakeApi/';
         $domain = $this->project . '/src/Books/';
-        self::assertFileEquals($snapshots . 'routes.snap', $this->project . '/routes/v1.php');
+        self::assertFileEquals($snapshots . 'routes.snap', $this->project . '/routes/v1/books.php');
         self::assertFileEquals($snapshots . 'BookController.php.snap', $domain . 'Interface/BookController.php');
         self::assertFileEquals($snapshots . 'BookService.php.snap', $domain . 'Application/BookService.php');
     }
@@ -177,7 +178,7 @@ final class MakeApiOutputTest extends TestCase
 
         $this->make([]);
 
-        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1/loan-requests.php');
         self::assertStringContainsString("    \$path = '/loan-requests';\n", $routes);
         self::assertStringContainsString(
             'Stores the table loan_requests:',
@@ -193,7 +194,7 @@ final class MakeApiOutputTest extends TestCase
         ]]));
 
         $this->make([]);
-        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1/order-lines.php');
 
         self::assertStringContainsString(
             "    \$path = '/order_lines';\n"
@@ -217,7 +218,7 @@ final class MakeApiOutputTest extends TestCase
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
             "\$path = '/categories';",
-            (string) file_get_contents($this->project . '/routes/v1.php'),
+            (string) file_get_contents($this->project . '/routes/v1/categories.php'),
         );
     }
 

@@ -1,4 +1,11 @@
-{{variable}} = static function (Router $router): void {
+<?php
+
+declare(strict_types=1);
+
+use App\{{plural}}\Interface\{{name}}Controller;
+use Orbel\Routing\Router;
+
+return static function (Router $router): void {
     $controller = {{name}}Controller::class;
     $path = '{{path}}';
 {{routes}}};

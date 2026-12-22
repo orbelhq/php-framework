@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * The files of a new domain, for `make:resource` and `make:api`: its façade, its four layers, its test and the
- * function of its routes, with only the actions it serves.
+ * file of its routes, with only the actions it serves.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -36,16 +36,16 @@ final readonly class DomainFiles
     /**
      * Writes the façade of a domain, such as `src/Products/`, its four layers: its controller and resource in
      * `Interface/`, its use cases in `Application/`, its model in `Domain/`, its repository in `Infrastructure/`; its
-     * test, `tests/Feature/ProductsTest.php`; and the function of its routes in the file of the version,
-     * `routes/v1.php`.
+     * test, `tests/Feature/ProductsTest.php`; and its routes in a file of the version, such as
+     * `routes/v1/order-lines.php`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
      * @param string $path the path of its routes, such as `/order-lines`
      *
      * @return list<string> the files written, relative to the project
      *
-     * @throws RuntimeException when a file of the domain already exists, or the routes file has no place for its
-     *     routes, before any file is written
+     * @throws RuntimeException when a file of the domain, its test or its routes file already exists, before any file
+     *     is written
      * @throws InvalidArgumentException when a field name is not a plain identifier, holds a vague word, or is `id`,
      *     which every model has
      */
@@ -53,44 +53,33 @@ final readonly class DomainFiles
     {
         self::assertFields(array_keys($rules));
         $values = $this->placeholders($name, $rules, $path, $version);
-        $routes = $this->routesFile($name, $version);
-        $code = $routes->with($name, $values);
         $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
         $render = static fn(string $stub): string => Stub::render($stub, $values);
         $stubs = array_combine(array_map($file, self::FILES), array_map($render, array_keys(self::FILES)));
+        $own = [self::testFile($name) => 'domain-test', self::routesFile($name, $version) => 'routes'];
 
-        return [
-            ...Stub::create($this->basePath, [...$stubs, self::testFile($name) => $render('domain-test')]),
-            Stub::write($this->basePath, $routes->path, $code),
-        ];
+        return Stub::create($this->basePath, [...$stubs, ...array_map($render, $own)]);
     }
 
     /**
-     * @throws RuntimeException when the test of the domain already exists, or the routes file of the version has no
-     *     place for its routes
+     * @throws RuntimeException when the test or the routes file of the domain already exists
      */
-    public function assertWritable(string $name, int $version): void
+    public static function assertWritable(string $basePath, string $name, int $version): void
     {
-        $this->routesFile($name, $version)->assertFree($name);
+        $exists = static fn(string $file): bool => is_file($basePath . '/' . $file);
+        $taken = array_find([self::testFile($name), self::routesFile($name, $version)], $exists);
 
-        if (is_file($this->basePath . '/' . self::testFile($name))) {
-            throw new RuntimeException(sprintf('%s already exists.', self::testFile($name)));
+        if ($taken !== null) {
+            throw new RuntimeException(sprintf('%s already exists.', $taken));
         }
     }
 
     /**
-     * The routes file of the version, once the domain has no file of routes, such as `routes/v1/order-lines.php`, which
-     * would declare the same routes.
-     *
-     * @throws RuntimeException when it has one
+     * The routes file of a domain in a version, from the project: `routes/v1/order-lines.php` for `OrderLine`.
      */
-    private function routesFile(string $name, int $version): RoutesFile
+    public static function routesFile(string $name, int $version): string
     {
-        $own = sprintf('routes/v%d/%s.php', $version, Plural::route($name));
-
-        return is_file($this->basePath . '/' . $own)
-            ? throw new RuntimeException(sprintf('%s already exists.', $own))
-            : RoutesFile::in($this->basePath, $version);
+        return sprintf('routes/v%d/%s.php', $version, Plural::route($name));
     }
 
     private static function testFile(string $name): string
@@ -143,7 +132,6 @@ final readonly class DomainFiles
             '{{plural}}' => Plural::of($name),
             '{{lower}}' => Plural::words($name, ' '),
             '{{lowerPlural}}' => Plural::table($name),
-            '{{variable}}' => RoutesFile::variable($name),
             '{{emptyAnswer}}' => $isRefused ? 'Refused' : 'Created',
             '{{emptyAssertion}}' => $isRefused ? 'Unprocessable' : 'Created',
             '{{properties}}' => self::properties($rules),

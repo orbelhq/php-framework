@@ -6,13 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- `make:resource` and `make:api` write the routes of a domain in the file of its version, `routes/v1.php`: one function
-  per domain, `$products`, listed in `$domainRoutes`, which the version runs. A file without the list gets it and keeps
-  its routes. The files of `routes/v1/` still load, and a domain that has one there is refused.
-- They write the test of the domain too, `tests/Feature/ProductsTest.php`: its list is served, and an empty body is
-  refused, or accepted when no field is required.
+- `make:resource` and `make:api` write the test of the domain, `tests/Feature/ProductsTest.php`: its list is served,
+  and an empty body is refused, or accepted when no field is required. A domain whose test is there already is
+  refused before any file is written.
 
 ### Fixed
 
@@ -20,6 +18,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
   and added them again, so a seed with a `unique` column, such as the email of the skeleton's users, failed. A table
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with
   `--json`.
+- The next step that `make:controller` prints names the routes file of the domain, `routes/v1/orders.php`.
 
 ## [2.1.0] - 2026-12-22
 
