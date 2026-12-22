@@ -15,7 +15,8 @@ use Orbel\Foundation\AppLoader;
 use Override;
 
 /**
- * `orbel db:seed`: runs the files of `database/seeds`, in name order, to fill the tables with fake rows.
+ * `orbel db:seed`: runs the files of `database/seeds`, in name order, to fill the empty tables with fake rows; a table
+ * that holds rows is left as it is.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -34,31 +35,31 @@ final readonly class DbSeedCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Fill the tables with the rows of database/seeds/*.php';
+        return 'Fill the empty tables with the rows of database/seeds/*.php';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $counts = $this->seed();
+        $seeder = $this->seed();
 
         if ($arguments->json()) {
-            $output->json(['seeded' => $counts]);
+            $output->json(['seeded' => $seeder->counts, 'skipped' => $seeder->skipped]);
 
             return 0;
         }
 
-        $output->line(self::summary($counts));
+        foreach (self::summary($seeder) as $line) {
+            $output->line($line);
+        }
 
         return 0;
     }
 
     /**
      * Runs each seed file.
-     *
-     * @return array<string, int> the rows added, by table
      */
-    private function seed(): array
+    private function seed(): Seeder
     {
         $seed = new Seeder(new AppLoader($this->basePath)->load()->container->make(Storage::class));
 
@@ -66,20 +67,42 @@ final readonly class DbSeedCommand implements Command
             PhpFile::closure($file, self::EXAMPLE)($seed);
         }
 
-        return $seed->counts;
+        return $seed;
+    }
+
+    /**
+     * @return non-empty-list<string> the tables seeded, then the tables left as they are
+     */
+    private static function summary(Seeder $seeder): array
+    {
+        $lines = [...self::seeded($seeder->counts), ...self::skipped($seeder->skipped)];
+
+        return $lines === [] ? ['Nothing to seed: add a file to database/seeds.'] : $lines;
     }
 
     /**
      * @param array<string, int> $counts
+     *
+     * @return list<string> the line of the tables seeded, none without any
      */
-    private static function summary(array $counts): string
+    private static function seeded(array $counts): array
     {
-        $lines = array_map(
+        $tables = array_map(
             static fn(string $table, int $rows): string => sprintf('%s: %d rows', $table, $rows),
             array_keys($counts),
             $counts,
         );
 
-        return $lines === [] ? 'Nothing to seed: add a file to database/seeds.' : 'Seeded ' . implode(', ', $lines);
+        return $tables === [] ? [] : ['Seeded ' . implode(', ', $tables)];
+    }
+
+    /**
+     * @param list<string> $tables
+     *
+     * @return list<string> the line of the tables left as they are, none without any
+     */
+    private static function skipped(array $tables): array
+    {
+        return $tables === [] ? [] : ['Left as they are, since they hold rows: ' . implode(', ', $tables)];
     }
 }
