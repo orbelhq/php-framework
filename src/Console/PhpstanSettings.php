@@ -9,8 +9,9 @@ use Orbel\Filesystem\FilesystemException;
 
 /**
  * Reads the settings that PHPStan resolves, includes and local overrides counted, and finds those that turn a check
- * off: a level under max, an ignored error or a baseline, a path left out, missing strict or Orbel rules, or a folder
- * of code (the PSR-4 folders of `autoload` in composer.json, and tests/) that is not analysed.
+ * off: a level under max, an ignored error or a baseline, a path left out, missing strict or Orbel rules, a map of
+ * modules with a cycle, or a folder of code (the PSR-4 folders of `autoload` in composer.json, and tests/) that is not
+ * analysed.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -49,7 +50,12 @@ final readonly class PhpstanSettings
             return [$parameters];
         }
 
-        return [...self::differences($parameters), ...self::orbelRules($parameters), ...$this->unanalysed($parameters)];
+        return [
+            ...self::differences($parameters),
+            ...self::orbelRules($parameters),
+            ...self::moduleCycle($parameters),
+            ...$this->unanalysed($parameters),
+        ];
     }
 
     /**
@@ -87,6 +93,41 @@ final readonly class PhpstanSettings
         $missing = 'PHPStan settings: the Orbel rules are not included (vendor/orbel/framework/extension.neon)';
 
         return array_key_exists('orbel', $parameters) ? [] : [$missing];
+    }
+
+    /**
+     * @param array<mixed> $parameters
+     *
+     * @return list<string>
+     */
+    private static function moduleCycle(array $parameters): array
+    {
+        $orbel = (array) ($parameters['orbel'] ?? []);
+        $cycle = self::cycle(array_filter((array) ($orbel['modules'] ?? []), is_array(...)));
+        $message = 'PHPStan settings: orbel.modules has a cycle among %s: remove one of these uses or merge modules';
+
+        return array_map(static fn(array $names): string => sprintf($message, implode(', ', $names)), $cycle);
+    }
+
+    /**
+     * Removes the modules that use no remaining module, or that none uses, until all the others do both: a cycle.
+     *
+     * @param array<array<mixed>> $modules each module, with the modules it may use
+     *
+     * @return list<list<array-key>> the modules left, or nothing
+     */
+    private static function cycle(array $modules): array
+    {
+        $names = array_keys($modules);
+        $used = array_merge(...array_values($modules));
+        $using = static fn(array $uses): bool => array_any(
+            $uses,
+            static fn(mixed $module): bool => in_array($module, $names, true),
+        );
+        $isUsed = static fn(int|string $module): bool => in_array($module, $used, true);
+        $left = array_filter(array_filter($modules, $using), $isUsed, ARRAY_FILTER_USE_KEY);
+
+        return count($left) < count($modules) ? self::cycle($left) : array_values(array_filter([$names]));
     }
 
     /**

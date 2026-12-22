@@ -72,6 +72,22 @@ final class PhpstanSettingsTest extends TestCase
         ], $this->bypasses($parameters));
     }
 
+    public function testAMapOfModulesWithACycleIsRefused(): void
+    {
+        $modules = [
+            'App\Billing' => ['App\Orders'],
+            'App\Orders' => ['App\Users', 'App\Billing'],
+            'App\Reports' => ['App\Orders'],
+            'App\Users' => [],
+        ];
+
+        self::assertSame(
+            ['PHPStan settings: orbel.modules has a cycle among App\Billing, App\Orders: remove one of these uses or '
+                . 'merge modules'],
+            $this->bypasses(['orbel' => ['modules' => $modules], 'paths' => [$this->project]] + self::REQUIRED),
+        );
+    }
+
     public function testSettingsThatCannotBeReadAreABypass(): void
     {
         $missing = new CannedRunner('Could not open input file: vendor/bin/phpstan');

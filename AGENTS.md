@@ -57,13 +57,14 @@ says where each one keeps each concept.
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
   update it when a module or an extension point changes.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  that map has no cycle and the rules refuse any other use. A folder the map does not list uses no other module.
-  `Foundation` wires the modules together.
+  `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
+  other module. `Foundation` wires the modules together.
 - In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
   `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
   `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
-  go through the façade. `LayerDependencyRule` refuses a use that goes against the order of the
-  layers, and a PSR request, response or middleware out of `Interface/`.
+  go through the façade. In every domain, listed in the map or not, `LayerDependencyRule` refuses a use that goes
+  against the order of the layers, `LayerConcernRule` SQL out of `Infrastructure/` and an answer to a client out of
+  `Interface/`, and `RoutesFileRule` a use case, a repository or SQL in `routes/`.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
@@ -100,8 +101,8 @@ says where each one keeps each concept.
   `CodeCoverageIgnore`, `CoversNothing`, `DoesNotPerformAssertions` and `Requires…` (a test that runs only under a
   condition);
 - PHPStan settings, as PHPStan resolves them, includes and local `phpstan.neon` counted, with a level other than
-  `max`, an ignored error or a baseline, an `excludePaths`, no strict rules, no Orbel rules, or a folder of code
-  (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
+  `max`, an ignored error or a baseline, an `excludePaths`, no strict rules, no Orbel rules, a cycle in
+  `orbel.modules`, or a folder of code (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
 - an `<exclude>` in `phpunit.xml(.dist)`, an ignored mutant or a mutator turned off in `infection.json5`, a path
   left out of PHP-CS-Fixer, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, an ignored advisory of
   `composer audit`.

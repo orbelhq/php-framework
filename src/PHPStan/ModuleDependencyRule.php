@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\PHPStan;
 
-use LogicException;
 use Override;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Namespace_;
@@ -13,13 +12,12 @@ use PHPStan\Rules\Rule;
 
 /**
  * Keeps the modules apart: the code of a module names a class of another module only when the map of allowed
- * dependencies lets it, and that map has no cycle. It never names a class in a layer of that module, `Interface`,
- * `Application` or `Infrastructure` (`App\Users\Infrastructure\UserRepository`): it goes through the façade at the
- * root of the module, which gives the models of `Domain`.
- * The first segment of the first key of the map gives the root, so modules sit right under a root of one segment,
- * such as `App`. A namespace right under it that the map does not list, such as `App\Http`, is a module that uses no
- * other module, and that each module of the map may use. Code right in the root namespace is in no module. An empty
- * map checks nothing.
+ * dependencies lets it; `orbel check` refuses a map with a cycle. It never names a class in a layer of that module,
+ * `Interface`, `Application` or `Infrastructure` (`App\Users\Infrastructure\UserRepository`): it goes through the
+ * façade at the root of the module, which gives the models of `Domain`.
+ * The first segment of the first key of the map gives the root, `App` when the map is empty, so modules sit right
+ * under a root of one segment. A namespace right under it that the map does not list, such as `App\Http`, is a module
+ * that uses no other module, and that each module of the map may use. Code right in the root namespace is in no module.
  *
  * @implements Rule<Namespace_>
  */
@@ -30,16 +28,10 @@ final readonly class ModuleDependencyRule implements Rule
 
     /**
      * @param array<string, list<string>> $modules each module namespace, with the modules it may use
-     *
-     * @throws LogicException when the allowed dependencies form a cycle
      */
     public function __construct(private array $modules)
     {
-        if (!self::acyclic($modules)) {
-            throw new LogicException('The allowed dependencies between modules form a cycle.');
-        }
-
-        $this->root = explode('\\', (string) array_key_first($modules))[0];
+        $this->root = explode('\\', array_key_first($modules) ?? 'App')[0];
     }
 
     #[Override]
@@ -57,7 +49,7 @@ final readonly class ModuleDependencyRule implements Rule
             ? fn(): string => $this->outsideModules($namespace)
             : fn(string $class): string => $this->crossing($from, $class);
 
-        return ClassNames::errors($node, 'orbel.moduleDependency', $refusal);
+        return ClassNames::errors($node->stmts, 'orbel.moduleDependency', $refusal);
     }
 
     /**
@@ -127,23 +119,6 @@ final readonly class ModuleDependencyRule implements Rule
     private function allowed(string $from): array
     {
         return ['', $from, ...$this->modules[$from] ?? []];
-    }
-
-    /**
-     * Removes the modules that use no remaining module until none is left; a cycle leaves some that all use one.
-     *
-     * @param array<string, list<string>> $modules
-     */
-    private static function acyclic(array $modules): bool
-    {
-        $remaining = array_keys($modules);
-        $leaves = array_filter($modules, static fn(array $uses): bool => array_intersect($uses, $remaining) === []);
-
-        if ($leaves === []) {
-            return $modules === [];
-        }
-
-        return self::acyclic(array_diff_key($modules, $leaves));
     }
 
     /**
