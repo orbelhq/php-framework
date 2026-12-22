@@ -94,7 +94,9 @@ says where each one keeps each concept.
 
 ## Never
 
-`orbel check` refuses these (`Bypasses`, `PhpstanSettings`), and no justification makes one acceptable:
+`orbel check` runs PHP-CS-Fixer with `php-cs-fixer.php` and PHPStan at `max` with the strict and the Orbel rules,
+both on every file of the code of the project, whatever its own settings say; `orbel.modules` is the only setting of
+PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), and no justification makes one acceptable:
 
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;
@@ -104,11 +106,11 @@ says where each one keeps each concept.
 - a test that fails, warns, is risky, skipped or incomplete, raises a deprecation or a notice, or ends PHP early
   with `exit(0)`: `orbel check` runs every `*Test.php` and `*.phpt` of `tests/` without
   `phpunit.xml(.dist)`;
-- PHPStan settings, as PHPStan resolves them, includes and local `phpstan.neon` counted, with a level other than
-  `max`, an ignored error or a baseline, an `excludePaths`, no strict rules, no Orbel rules, a cycle in
-  `orbel.modules`, or a folder of code (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
-- an `<exclude>` in `phpunit.xml(.dist)`, an ignored mutant or a mutator turned off in `infection.json5`, a path
-  left out of PHP-CS-Fixer, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, an ignored advisory of
+- a map `orbel.modules` that cannot be read from `phpstan.neon.dist`, or that has another shape or a cycle;
+- a file name that is not UTF-8 or holds a `\`;
+- an extension of PHPStan that `phpstan/extension-installer` loads: the analysis does not run (`PhpstanExtensions`);
+- an `<exclude>` in `phpunit.xml(.dist)`, which the coverage reads, an ignored mutant or a mutator turned off in
+  `infection.json5`, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, an ignored advisory of
   `composer audit`;
 - a link to a folder in the code of the project: every PHP file but those of `.git`, `node_modules`, `storage` and
   `vendor` at its root, and the commands of the `bin` section of `composer.json`, is read.

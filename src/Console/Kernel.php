@@ -72,11 +72,17 @@ final readonly class Kernel
         return [
             'routes' => new Commands\RoutesCommand(new AppLoader($basePath)),
             'openapi' => new Commands\OpenApiCommand(new AppLoader($basePath)),
-            'check' => new Commands\CheckCommand(
-                $runner,
-                new Bypasses(new ProjectCode($basePath), new PhpstanSettings($basePath, $runner)),
-            ),
+            'check' => self::check($basePath, $runner),
         ];
+    }
+
+    private static function check(string $basePath, SystemRunner $runner): Commands\CheckCommand
+    {
+        $code = new ProjectCode($basePath);
+        $modules = new ModuleMap($runner);
+        $bypasses = new Bypasses($code, new ProjectSettings($modules));
+
+        return new Commands\CheckCommand($bypasses, new CheckTools($runner, new PhpstanConfig($code, $modules)));
     }
 
     /**

@@ -5,6 +5,9 @@ parametersSchema:
     ])
 
 parameters:
+    # The functions of FrankenPHP, which the worker of the core calls.
+    scanFiles:
+        - stubs/frankenphp.stub
     orbel:
         modules: []
 

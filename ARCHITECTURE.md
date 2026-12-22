@@ -61,7 +61,7 @@ another method answers `405` with `Allow`.
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
 `phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, the use of
 a class in the `Interface`, `Application` or `Infrastructure` layer of another module (a project's domains have them),
-and any code right in `Orbel\`; `PhpstanSettings` refuses a cycle in that map. A namespace of the first level that the
+and any code right in `Orbel\`; `ProjectSettings` refuses a cycle in that map. A namespace of the first level that the
 map does not list is a module that uses no other module. `Foundation` wires the others together.
 
 A domain of a project has four layers, which `Layer` reads from its names, with no line in the map:
@@ -99,7 +99,7 @@ a request, a response or a middleware of PSR-7 and PSR-15, `Orbel\Http\Resource`
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
-| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `JsonFile`, `ComposerManifest`, `ProjectCode`, `Bypasses`, `PhpstanSettings`, `TestRun`, `ResourceRoutes`, `DomainFiles`, `ActionStubs`, `ApiDocument`, `LocalReference`, `SafeSchema`, `TerminalJson`, `ClassName`, `FieldName`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ClassName` and `FieldName` check the names of what they write, `DomainFiles` writes a domain with the parts of its actions (`ActionStubs`), `ApiDocument` reads the resources of the document of `make:api`, following its references with `LocalReference`, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code, `TerminalJson` encodes what the commands print, with every character outside ASCII and DEL escaped; `McpCommand` is the development MCP server; `ProjectCode` lists the code of a project that `orbel check` reads, `Bypasses` finds what turns a check of it off, `PhpstanSettings` the PHPStan settings below those required, `TestRun` runs every test and reads the log of PHPUnit |
+| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `JsonFile`, `ComposerManifest`, `ProjectCode`, `Bypasses`, `ModuleMap`, `ProjectSettings`, `PhpstanConfig`, `PhpstanExtensions`, `CheckTools`, `TestRun`, `ResourceRoutes`, `DomainFiles`, `ActionStubs`, `ApiDocument`, `LocalReference`, `SafeSchema`, `TerminalJson`, `ClassName`, `FieldName`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ClassName` and `FieldName` check the names of what they write, `DomainFiles` writes a domain with the parts of its actions (`ActionStubs`), `ApiDocument` reads the resources of the document of `make:api`, following its references with `LocalReference`, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code, `TerminalJson` encodes what the commands print, with every character outside ASCII and DEL escaped; `McpCommand` is the development MCP server; `ProjectCode` lists the code of a project that `orbel check` reads, `Bypasses` finds what turns a check of it off, `ModuleMap` reads the map of its modules and `ProjectSettings` refuses one that is wrong, `CheckTools` runs the style of `php-cs-fixer.php`, PHPStan with the settings of `PhpstanConfig` unless `PhpstanExtensions` finds an extension that it would load, and the tests of `TestRun`, which reads the log of PHPUnit |
 | `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `LayerDependencyRule`, `LayerConcernRule`, `RoutesFileRule`, `Layer`, `ClassNames`, `ModelProperties`, `VagueName` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; `ClassNames` gives the names that some code writes, `Layer` the domain and the layer of a name; `VagueName`, the words that `NamingRule` refuses, is also read by the `make:*` commands; never loaded by the API at run time |
 | `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: loads the project with its storage, cache and sessions in a temporary folder, sends requests to the application in memory and asserts on the responses |
 
@@ -108,9 +108,10 @@ Other folders:
 | Folder | Content |
 | --- | --- |
 | `bin/orbel` | Entry point of the command line, installed in a project's `vendor/bin` |
-| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request()` and its `RequestBodyException`) |
+| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request()` and its `RequestBodyException`), read by `extension.neon` |
 | `extension.neon` | The PHPStan configuration of the Orbel rules, included by the core and by projects |
-| `.githooks/` | The pre-commit hook, which runs `orbel check`; `composer install` enables it |
+| `php-cs-fixer.php` | The code style of the core and of every project, with which `orbel check` runs PHP-CS-Fixer |
+| `.githooks/` | The pre-commit hook runs `orbel check`, the pre-push hook `composer check`; `composer install` enables them |
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
 | `tests/Integration` | Full requests through `Application` |
 | `tests/Fixtures` | Controllers, resources and repositories shared by the tests; in `PHPStan/`, code that the Orbel rules must refuse, as `.phps` files that only their tests read |
@@ -211,7 +212,7 @@ stays the same, so that a project switches storage without changing its code.
 ### A limit or a rule of the code
 
 The limits are the constants of `FunctionSizeRule` and `FileSizeRule`, the vague words those of `NamingRule`, the
-bypasses those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit is
+bypasses those of `Bypasses` and the settings of PHPStan those of `PhpstanConfig` (`src/Console`). A limit is
 never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
 `tests/Unit/PHPStan` with code to refuse in a `.phps` file of `tests/Fixtures/PHPStan`.
 

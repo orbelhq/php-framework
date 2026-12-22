@@ -26,6 +26,20 @@ production: code that read a missing key as `null`, or ignored a warning, must c
 - fix a test that warns, is risky, skipped or incomplete, or raises a deprecation: with no `<source>`, a deprecation
   raised in `vendor/` fails the run too.
 
+`orbel check` now styles and analyses the code with the settings of the core, on every PHP file of the project (the
+folders of the root but `.git`, `node_modules`, `storage` and `vendor`, and the commands of the `bin` section of
+`composer.json`):
+
+- require `friendsofphp/php-cs-fixer` `^3.90`, the first version with the rule set `@PHP8x4Migration:risky`;
+- `.php-cs-fixer.dist.php` becomes `return require __DIR__ . '/vendor/orbel/framework/php-cs-fixer.php';`, so that
+  `php-cs-fixer fix` and the editor style as the check does; a rule or a finder of the project no longer applies;
+- `phpstan.neon.dist` only gives `orbel.modules` to the check, which reads it with `--configuration`, so a local
+  `phpstan.neon` is left out too: an ignored error, a baseline, an excluded path or a lower level no longer hide an
+  error;
+- remove the extensions of PHPStan that `phpstan/extension-installer` loads: the analysis fails while there is one;
+- fix what the analysis now finds in the files it did not read, such as `.php-cs-fixer.dist.php` or a script of the
+  root.
+
 ## From 2.1 to 2.2
 
 The files of routes that you have, `routes/v{n}.php` and those of `routes/v{n}/`, are still loaded, under the same paths.
