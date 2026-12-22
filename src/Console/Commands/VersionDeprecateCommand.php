@@ -13,6 +13,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
+use Orbel\Routing\RoutesFiles;
 use Orbel\Routing\VersionPolicy;
 use Override;
 
@@ -56,10 +57,10 @@ final readonly class VersionDeprecateCommand implements Command
      */
     private function version(string $version): string
     {
-        return ctype_digit($version) && is_file(sprintf('%s/routes/v%s.php', $this->basePath, $version))
+        return ctype_digit($version) && isset(RoutesFiles::in($this->basePath . '/routes')[$version])
             ? $version
             : throw new InvalidArgumentException(
-                sprintf('No routes/v%s.php: give an existing version, such as 1.', $version),
+                sprintf('No routes for v%s: give an existing version, such as 1.', $version),
             );
     }
 

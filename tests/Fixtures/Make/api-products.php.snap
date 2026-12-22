@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Products\Interface\ProductController;
+use Orbel\Routing\Router;
+
+/**
+ * The routes of the products, served under the version of this folder.
+ * The rules of each route are constants of ProductController.
+ */
+return static function (Router $router): void {
+    $controller = ProductController::class;
+    $router->get('/products', [$controller, 'index'])
+        ->summary('List the products')
+        ->rules(ProductController::INDEX);
+
+    $router->get('/products/{id}', [$controller, 'show'])
+        ->summary('Show a product');
+
+    $router->post('/products', [$controller, 'store'])
+        ->summary('Create a product')
+        ->rules(ProductController::STORE);
+
+    $router->patch('/products/{id}', [$controller, 'update'])
+        ->summary('Change a product')
+        ->rules(ProductController::UPDATE);
+
+    $router->delete('/products/{id}', [$controller, 'destroy'])
+        ->summary('Delete a product');
+};

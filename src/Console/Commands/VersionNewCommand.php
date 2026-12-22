@@ -13,7 +13,8 @@ use Override;
 use RuntimeException;
 
 /**
- * `orbel version:new`: the next version of the API, `routes/v2.php`, starts as a copy of the last one.
+ * `orbel version:new`: the next version of the API starts as a copy of the routes files of the last one, such as
+ * `routes/v1.php` and `routes/v1/users.php` copied to `routes/v2.php` and `routes/v2/users.php`.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -30,24 +31,33 @@ final readonly class VersionNewCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Start the next API version: copy the last routes/vN.php to routes/vN+1.php';
+        return 'Start the next API version: copy the routes files of the last version to the next one';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $last = self::lastVersion($this->basePath . '/routes')
-            ?? throw new RuntimeException('No routes/v1.php: there is no version to start from.');
-        $file = sprintf('routes/v%d.php', $last + 1);
-        Files::copy(sprintf('%s/routes/v%d.php', $this->basePath, $last), $this->basePath . '/' . $file);
-        $next = sprintf('Change in %s only what breaks clients; v%d keeps working.', $file, $last);
-        $output->files($arguments, 'Created', [$file], $next);
+        $versions = RoutesFiles::in($this->basePath . '/routes');
+        $last = array_key_last($versions)
+            ?? throw new RuntimeException('No routes/v1.php nor routes/v1/: there is no version to start from.');
+        $copy = fn(string $file): string => $this->copy($file, $last);
+        $next = sprintf('Change in v%d only what breaks clients; v%d keeps working.', $last + 1, $last);
+        $output->files($arguments, 'Created', array_map($copy, $versions[$last]), $next);
 
         return 0;
     }
 
-    private static function lastVersion(string $routes): ?int
+    /**
+     * Copies a routes file of the version to the next one, such as `routes/v1/users.php` to `routes/v2/users.php`.
+     *
+     * @return string the copy, from the project folder
+     */
+    private function copy(string $file, int $version): string
     {
-        return array_key_last(RoutesFiles::in($routes));
+        $from = substr($file, strlen($this->basePath) + 1);
+        $to = sprintf('routes/v%d%s', $version + 1, substr($from, strlen('routes/v' . $version)));
+        Files::copy($file, $this->basePath . '/' . $to);
+
+        return $to;
     }
 }

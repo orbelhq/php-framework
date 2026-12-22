@@ -8,6 +8,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- The routes of a version can be split into one file per domain: `routes/v1.php`, then each file of `routes/v1/` by
+  name, such as `routes/v1/users.php`, is loaded under `/v1`. `orbel version:new` copies them all.
 - `Container::bound($id)` tells whether an id was registered with `set()` or `instance()`; `has()` is also true
   for any class that exists.
 - `Table::firstRows($limit, $query)` returns the first rows in the order of `paginate()`, with no total.
@@ -24,6 +26,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - The line of each request gives its id as `request_id`, like every other line, instead of at the end of its text.
 - The `trace` of a `500` in debug leaves out the arguments of the calls and stops after 50 calls, like the log, with the
   number of calls left out: an endless recursion does not fill the log.
+- A PHP file in a `routes/v{n}/` folder is now a routes file of that version: a project that kept other PHP files
+  there, such as parts required by `routes/v1.php`, moves them elsewhere.
+- `orbel make:resource` and `orbel make:api` write the routes of a domain in their own file of the last version,
+  such as `routes/v1/products.php`, and their rules as constants of the controller (`ProductController::STORE`):
+  a generated routes file passes `orbel check`, however many fields or domains. `make:resource` prints no routes to
+  paste (its `--json` output has no `routes` key any more), and `make:api` no longer adds to `routes/v1.php`.
+  `make:resource --eject` writes the routes file in the version of the resource: the application starts again
+  once the `$router->resource()` line is deleted.
 - Composer refuses to install Orbel on a 32-bit PHP build (`php-64bit` in `require`): there, an SQL id above
   2,147,483,647 was read wrong, the `integer` rule refused such a value from JSON, and times broke in 2038. No
   change on 64-bit.

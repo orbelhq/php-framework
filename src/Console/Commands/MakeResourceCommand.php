@@ -6,6 +6,7 @@ namespace Orbel\Console\Commands;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
@@ -14,6 +15,7 @@ use Orbel\Console\Stub;
 use Orbel\Data\Plural;
 use Orbel\Foundation\AppLoader;
 use Orbel\Routing\Route;
+use Orbel\Routing\RoutesFiles;
 use Override;
 use RuntimeException;
 
@@ -35,6 +37,12 @@ final readonly class MakeResourceCommand implements Command
         'controller' => 'Interface/%2$sController',
     ];
 
+    private const string NEXT = 'Run orbel check, then add the tests of the routes.';
+
+    private const string NEXT_EJECTED = 'Delete the $router->resource() line of its routes file: the application '
+        . 'starts again once it is gone, and the new routes file replaces it. Copy that file to each other version '
+        . 'that declares the resource.';
+
     public function __construct(private string $basePath) {}
 
     #[Override]
@@ -55,11 +63,9 @@ final readonly class MakeResourceCommand implements Command
     {
         $name = self::modelName($arguments->first());
         $eject = $arguments->has('eject');
-        $rules = $eject ? $this->resourceRules($name) : self::rules(array_slice($arguments->positional, 1));
-        $files = $this->write($name, $rules);
-        // An ejected resource keeps its path, which is its table: `$router->resource('order_items', ...)`.
-        $routes = implode("\n\n", ResourceRoutes::of($name, $rules, $eject ? '/' . Plural::table($name) : null));
-        $output->result($arguments, ['files' => $files, 'routes' => $routes], self::text($files, $routes, $eject));
+        [$rules, $version] = $eject ? $this->ejected($name) : $this->defined($arguments);
+        $files = $this->write($name, $rules, self::path($name, $eject), $version);
+        $output->files($arguments, 'Created', $files, $eject ? self::NEXT_EJECTED : self::NEXT);
 
         return 0;
     }
@@ -76,17 +82,20 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * The files created, then the routes to add or, for `--eject`, to put in place of `$router->resource()`.
-     *
-     * @param list<string> $files
+     * The path of the routes: an ejected resource keeps its own, which is its table: `/order_items` for
+     * `$router->resource('order_items', ...)`.
      */
-    private static function text(array $files, string $routes, bool $eject): string
+    private static function path(string $name, bool $eject): string
     {
-        $next = $eject
-            ? 'Replace the $router->resource() line of the routes file with:'
-            : 'Add the routes to the function of a routes file, such as routes/v1.php:';
+        return '/' . ($eject ? Plural::table($name) : Plural::route($name));
+    }
 
-        return implode(PHP_EOL, ['Created: ' . implode(', ', $files), $next, '', $routes]);
+    /**
+     * The last version of the API, whose routes get the new domain; 1 in a project with no routes yet.
+     */
+    private function lastVersion(): int
+    {
+        return array_key_last(RoutesFiles::in($this->basePath . '/routes')) ?? 1;
     }
 
     /**
@@ -120,18 +129,55 @@ final readonly class MakeResourceCommand implements Command
     }
 
     /**
-     * The rules of the `$router->resource()` that stores the model, such as `products` for `Product`.
+     * The rules of the fields of the command line, such as `price:float`, in the last version of the API.
      *
-     * @return array<string, string>
+     * @return array{array<string, string>, int}
      */
-    private function resourceRules(string $name): array
+    private function defined(Arguments $arguments): array
     {
-        $path = '/' . Plural::table($name);
-        $routes = new AppLoader($this->basePath)->load()->router->routes;
-        $store = array_find($routes, static fn(Route $route): bool => self::stores($route, $path));
-        $message = "No \$router->resource('%s', ...) with a store action in the routes.";
+        return [self::rules(array_slice($arguments->positional, 1)), $this->lastVersion()];
+    }
 
-        return $store->rules ?? throw new RuntimeException(sprintf($message, substr($path, 1)));
+    /**
+     * The rules and the version of the `$router->resource()` that stores the model, such as `products` for
+     * `Product`: its routes file replaces it in that version.
+     *
+     * @return array{array<string, string>, int}
+     */
+    private function ejected(string $name): array
+    {
+        $path = self::path($name, true);
+        $routes = new AppLoader($this->basePath)->load()->router->routes;
+        $message = sprintf("No \$router->resource('%s', ...) with a store action in the routes.", substr($path, 1));
+        $store = array_find($routes, static fn(Route $route): bool => self::stores($route, $path))
+            ?? throw new RuntimeException($message);
+        $version = $store->version ?? throw new LogicException('A routes file declares its routes in its version.');
+        $this->assertNoRoutesFile($name, $version);
+
+        return [$store->rules, $version];
+    }
+
+    /**
+     * The routes file of the domain in the version, such as `routes/v1/order-items.php` for `OrderItem`.
+     */
+    private static function routesFile(string $name, int $version): string
+    {
+        return sprintf('routes/v%d/%s.php', $version, Plural::route($name));
+    }
+
+    /**
+     * @throws RuntimeException when the routes file of the domain exists, such as the file that declares the resource
+     */
+    private function assertNoRoutesFile(string $name, int $version): void
+    {
+        $file = self::routesFile($name, $version);
+
+        if (is_file($this->basePath . '/' . $file)) {
+            throw new RuntimeException(sprintf(
+                '%s already exists: rename the routes file that declares the resource, then eject it again.',
+                $file,
+            ));
+        }
     }
 
     /**
@@ -144,23 +190,26 @@ final readonly class MakeResourceCommand implements Command
 
     /**
      * Writes the model and the façade of a domain, such as `src/Products/`, its repository in `Application/`, its
-     * resource and controller in `Interface/`.
+     * resource and controller in `Interface/`, and its routes in `routes/v{n}/`, such as `routes/v1/products.php`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
+     * @param string $path the path of its routes, such as `/order-items`
      *
      * @return list<string> the files created, relative to the project
      *
      * @throws RuntimeException when one of the files already exists
      * @throws InvalidArgumentException when a field name is not a plain identifier, or is `id`, which every model has
      */
-    public function write(string $name, array $rules): array
+    public function write(string $name, array $rules, string $path, int $version): array
     {
         self::assertFields(array_keys($rules));
-        $values = self::values($name, $rules);
-        $path = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
-        $files = array_map(static fn(string $stub): string => Stub::render($stub, $values), array_keys(self::FILES));
+        $routes = self::routesFile($name, $version);
+        $values = [...self::values($name, $rules), ...ResourceRoutes::values($name, $rules, $path)];
+        $file = static fn(string $file): string => sprintf('src/%1$s/' . $file . '.php', Plural::of($name), $name);
+        $stubs = [...array_combine(array_map($file, self::FILES), array_keys(self::FILES)), $routes => 'routes'];
+        $render = static fn(string $stub): string => Stub::render($stub, $values);
 
-        return Stub::create($this->basePath, array_combine(array_map($path, self::FILES), $files));
+        return Stub::create($this->basePath, array_map($render, $stubs));
     }
 
     /**

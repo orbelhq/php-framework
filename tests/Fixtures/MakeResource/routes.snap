@@ -1,24 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
 use App\SolarPanels\Interface\SolarPanelController;
+use Orbel\Routing\Router;
 
-    $router->get('/solar-panels', [SolarPanelController::class, 'index'])
+/**
+ * The routes of the solar panels, served under the version of this folder.
+ * The rules of each route are constants of SolarPanelController.
+ */
+return static function (Router $router): void {
+    $controller = SolarPanelController::class;
+    $router->get('/solar-panels', [$controller, 'index'])
         ->summary('List the solar panels')
-        ->rules([
-            'title' => 'string',
-            'watts' => 'integer',
-            'ready' => 'boolean',
-            'sort' => 'in:id,title,watts,ready,-id,-title,-watts,-ready',
-        ]);
+        ->rules(SolarPanelController::INDEX);
 
-    $router->get('/solar-panels/{id}', [SolarPanelController::class, 'show'])
+    $router->get('/solar-panels/{id}', [$controller, 'show'])
         ->summary('Show a solar panel');
 
-    $router->post('/solar-panels', [SolarPanelController::class, 'store'])
+    $router->post('/solar-panels', [$controller, 'store'])
         ->summary('Create a solar panel')
-        ->rules(['title' => 'required|string', 'watts' => 'required|integer', 'ready' => 'required|boolean']);
+        ->rules(SolarPanelController::STORE);
 
-    $router->patch('/solar-panels/{id}', [SolarPanelController::class, 'update'])
+    $router->patch('/solar-panels/{id}', [$controller, 'update'])
         ->summary('Change a solar panel')
-        ->rules(['title' => 'string', 'watts' => 'integer', 'ready' => 'boolean']);
+        ->rules(SolarPanelController::UPDATE);
 
-    $router->delete('/solar-panels/{id}', [SolarPanelController::class, 'destroy'])
+    $router->delete('/solar-panels/{id}', [$controller, 'destroy'])
         ->summary('Delete a solar panel');
+};

@@ -10,10 +10,28 @@ use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
 /**
- * One method per route, each through the SolarPanels façade.
+ * One method per route of its routes file, each through the SolarPanels façade.
  */
 final readonly class SolarPanelController
 {
+    /** The filters and the sort of index(). */
+    public const array INDEX = [
+        'title' => 'string',
+        'watts' => 'integer',
+        'ready' => 'boolean',
+        'sort' => 'in:id,title,watts,ready,-id,-title,-watts,-ready',
+    ];
+
+    /** The fields of store(). */
+    public const array STORE = [
+        'title' => 'required|string',
+        'watts' => 'required|integer',
+        'ready' => 'required|boolean',
+    ];
+
+    /** The fields of update(), each optional. */
+    public const array UPDATE = ['title' => 'string', 'watts' => 'integer', 'ready' => 'boolean'];
+
     public function __construct(private SolarPanels $solarPanels) {}
 
     /**
