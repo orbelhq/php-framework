@@ -18,6 +18,5 @@ final class FieldsTest extends TestCase
         $names = array_map(static fn(ReflectionProperty $field): string => $field->name, $fields);
 
         self::assertSame(['label', 'shape'], $names);
-        self::assertTrue(array_is_list($fields));
     }
 }

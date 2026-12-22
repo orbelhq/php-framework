@@ -53,10 +53,7 @@ final class MimeTypeTest extends TestCase
 
     private static function png(): string
     {
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9'
+        return base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9'
             . 'awAAAABJRU5ErkJggg==', true);
-        self::assertIsString($png);
-
-        return $png;
     }
 }

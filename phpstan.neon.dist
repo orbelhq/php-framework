@@ -10,7 +10,6 @@ parameters:
         - tests
     scanFiles:
         - stubs/frankenphp.php
-    treatPhpDocTypesAsCertain: false
     checkMissingOverrideMethodAttribute: true
     orbel:
         # The modules that each module may use.

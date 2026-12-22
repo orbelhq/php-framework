@@ -68,7 +68,7 @@ final class UploadTest extends TestCase
 
     public function testAnImageIsStoredUnderARandomName(): void
     {
-        $response = $this->upload((string) base64_decode(self::PNG, true), '../../evil.png');
+        $response = $this->upload(base64_decode(self::PNG, true), '../../evil.png');
         $path = JsonPath::at($response->json(), 'data.path');
         $path = is_string($path) ? $path : '';
 
@@ -86,7 +86,7 @@ final class UploadTest extends TestCase
     #[TestWith(['.htaccess'])]
     public function testAnImageTakesTheExtensionOfItsContentNeverARunnableOne(string $name): void
     {
-        $response = $this->upload((string) base64_decode(self::PNG, true), $name);
+        $response = $this->upload(base64_decode(self::PNG, true), $name);
         $path = JsonPath::at($response->json(), 'data.path');
 
         self::assertSame(201, $response->status());
@@ -102,7 +102,7 @@ final class UploadTest extends TestCase
     #[TestWith([['tags' => ["\xff" => 'a']]])]
     public function testAFormWhoseTextIsNotUtf8IsABadRequest(array $form): void
     {
-        $response = $this->upload((string) base64_decode(self::PNG, true), 'me.png', $form);
+        $response = $this->upload(base64_decode(self::PNG, true), 'me.png', $form);
 
         self::assertSame(
             [400, 'Send the query and the fields of a form as UTF-8 text.'],
@@ -112,14 +112,14 @@ final class UploadTest extends TestCase
 
     public function testAFormOfUtf8IsRead(): void
     {
-        $response = $this->upload((string) base64_decode(self::PNG, true), 'me.png', ['title' => 'Zoë', 'rank' => '3']);
+        $response = $this->upload(base64_decode(self::PNG, true), 'me.png', ['title' => 'Zoë', 'rank' => '3']);
 
         self::assertSame([201, 'Zoë'], [$response->status(), JsonPath::at($response->json(), 'data.title')]);
     }
 
     public function testAFileWhoseFieldNameIsNotUtf8IsABadRequest(): void
     {
-        $response = $this->upload((string) base64_decode(self::PNG, true), 'me.png', field: "\xff");
+        $response = $this->upload(base64_decode(self::PNG, true), 'me.png', field: "\xff");
 
         self::assertSame(
             [400, 'Send the query and the fields of a form as UTF-8 text.'],
