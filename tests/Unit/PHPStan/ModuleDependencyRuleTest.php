@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\PHPStan;
 
-use LogicException;
 use Orbel\PHPStan\ModuleDependencyRule;
 use Override;
 use PHPStan\Rules\Rule;
@@ -80,7 +79,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         ]);
     }
 
-    public function testWithNoModulesNoCodeIsInAModule(): void
+    public function testAnEmptyMapLeavesAnotherRootAlone(): void
     {
         $this->modules = [];
         $files = array_map(static fn(string $file): string => dirname(self::fixture()) . '/' . $file, [
@@ -97,12 +96,14 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         $this->analyse([dirname(self::fixture()) . '/Outside.php', dirname(self::fixture()) . '/global.php'], []);
     }
 
-    public function testTheAllowedDependenciesHaveNoCycle(): void
+    public function testAnEmptyMapStillKeepsTheModulesOfAppApart(): void
     {
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The allowed dependencies between modules form a cycle.');
+        $this->modules = [];
+        $join = 'list App\Orders in parameters.orbel.modules with the modules it uses.';
 
-        new ModuleDependencyRule(['Shop\Orders' => ['Shop\Billing'], 'Shop\Billing' => ['Shop\Orders']]);
+        $this->analyse([dirname(self::fixture()) . '/Project.php'], [
+            ['The module App\Orders may not use App\Users: ' . $join, 13],
+        ]);
     }
 
     public function testAModuleOfTheMapMayBeDeeperThanTheRoot(): void

@@ -17,6 +17,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `make:resource` and `make:api` write the test of the domain, `tests/Feature/ProductsTest.php`: its list is served,
   and an empty body is refused, or accepted when no field is required. A domain whose test is there already is
   refused before any file is written.
+- The PHPStan rule `orbel.layerConcern`: only `Infrastructure\` uses the storage (`Orbel\Database`, PDO, `Repository`),
+  only `Interface\` answers a client (a request, a response, a middleware, `Resource`, the router), and `Domain\` knows
+  neither. The façade gives the routes of its domain. `Infrastructure\` may still call another API with a PSR-18 client,
+  `HttpException` stays the error of every layer, and an uploaded file still goes down to the storage.
+- The PHPStan rule `orbel.routesFile`: a file of `routes/` never uses `Application\` nor `Infrastructure\` of a
+  domain, nor the storage.
 
 ### Changed
 
@@ -30,8 +36,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - `orbel.moduleDependency` and `orbel.layerDependency` see every name that the code writes. They missed `new Invoice()`,
   `Invoice::of()`, `Invoice::$last`, `instanceof Invoice` and `catch (Invoice)`: only a type or `Invoice::class` was refused.
-- `orbel.layerDependency` refuses HTTP out of `Interface\`: a request, a response, or a middleware of PSR-7 and PSR-15.
-  An uploaded file still goes down to the storage.
+- The layers of a domain hold in every domain: `orbel.layerDependency` skipped one that `parameters.orbel.modules` did not
+  list, such as each domain that `make:resource` or `make:api` writes. It also refuses the use of the façade or of a
+  folder that is no layer by a layer, of `Infrastructure\` by the façade, and of a layer by a folder that is none.
+- `orbel check` names a cycle of `parameters.orbel.modules` and ends: the check, the hooks and the CI hung for ever.
+- With an empty `parameters.orbel.modules`, such as after the example `Users` is removed, the modules of `App\` are still
+  kept apart.
 - `orbel db:seed` and `Seeder::table()` fill only the tables that hold no row: a second run left the rows of the first
   and added them again, so a seed with a `unique` column, such as the email of the skeleton's users, failed. A table
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with

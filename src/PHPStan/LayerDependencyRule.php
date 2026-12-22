@@ -11,28 +11,24 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 
 /**
- * Keeps the layers of a module in order: `Interface` calls `Application`, which calls `Infrastructure`, and each one
- * may use `Domain`, which uses none of them. Only `Interface` reads a request or writes a response.
+ * Keeps the layers of a domain in order: `Interface` calls `Application`, which calls `Infrastructure`, and each one
+ * may use `Domain`, which uses none of them. The façade gives the use cases to the other modules, never to its own
+ * layers. The names alone tell the domain, so that it needs no line in the map of the modules.
  *
  * @implements Rule<Namespace_>
  */
 final readonly class LayerDependencyRule implements Rule
 {
-    /** Each layer, with the layers of its own module it never uses. */
-    private const array REFUSED = [
-        'Interface' => ['Infrastructure'],
-        'Application' => ['Interface'],
-        'Domain' => ['Interface', 'Application', 'Infrastructure'],
-        'Infrastructure' => ['Interface', 'Application'],
+    /** Each layer, with the layers of its own domain it uses. */
+    private const array USES = [
+        'Interface' => ['Interface', 'Application', 'Domain'],
+        'Application' => ['Application', 'Infrastructure', 'Domain'],
+        'Domain' => ['Domain'],
+        'Infrastructure' => ['Infrastructure', 'Domain'],
     ];
 
-    /** What only the `Interface` layer uses; an uploaded file goes down to the storage. */
-    private const string HTTP = '/^Psr\\\\Http\\\\(?:Message\\\\(?:Server)?Request|Message\\\\Response|Server\\\\)/';
-
-    /**
-     * @param array<string, list<string>> $modules each module namespace, with the modules it may use
-     */
-    public function __construct(private array $modules) {}
+    /** The layers that the façade, at the root of the domain, uses: `Interface` holds the routes it gives. */
+    private const array FACADE_USES = ['Interface', 'Application', 'Domain'];
 
     #[Override]
     public function getNodeType(): string
@@ -43,44 +39,78 @@ final readonly class LayerDependencyRule implements Rule
     #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
-        [$module, $from] = $this->place($node->name . '\\');
+        $namespace = $node->name . '\\';
+        $domain = Layer::isFacade($namespace, $scope->getFile()) ? $namespace : Layer::domain($namespace);
 
-        return ClassNames::errors($node, 'orbel.layerDependency', fn(string $class): string => match (true) {
-            self::isHttp($from, $class) => sprintf('%s is HTTP, which only Interface uses, not %s.', $class, $from),
-            default => $this->crossing($module, $from, $class),
-        });
-    }
-
-    private static function isHttp(string $layer, string $class): bool
-    {
-        return in_array($layer, ['Application', 'Domain', 'Infrastructure'], true)
-            && preg_match(self::HTTP, $class) === 1;
+        return ClassNames::errors(
+            $node->stmts,
+            'orbel.layerDependency',
+            static fn(string $class): string => self::crossing($namespace, $domain, $class),
+        );
     }
 
     /**
-     * Why a layer may not use a class: it is in a layer of the same module that this one never uses.
+     * Why the code of a namespace, of a domain or of none, may not use a class of the same domain, empty when it may.
      */
-    private function crossing(string $module, string $from, string $class): string
+    private static function crossing(string $namespace, string $domain, string $class): string
     {
-        [$used, $to] = $this->place($class);
-        $message = sprintf('%s is in %s, which %s never uses: see the layers of a module.', $class, $to, $from);
+        $domains = array_diff([$domain, Layer::domain($class)], ['']);
+        $holdsBoth = static fn(string $domain): bool => str_starts_with($namespace, $domain)
+            && str_starts_with($class, $domain);
+        $shared = array_find($domains, $holdsBoth);
 
-        return $module === $used && self::refuses($from, $to) ? $message : '';
-    }
-
-    private static function refuses(string $from, string $to): bool
-    {
-        return in_array($to, self::REFUSED[$from] ?? [], true);
+        return $shared === null
+            ? ''
+            : self::inside(self::folder($namespace, $shared), self::folder($class, $shared), $class);
     }
 
     /**
-     * @return array{string, string} the module of a name and its layer, empty when it has none
+     * Why a folder of a domain may not use a class of another of its folders, empty when it may.
      */
-    private function place(string $name): array
+    private static function inside(string $from, string $to, string $class): string
     {
-        $holds = static fn(string $module): bool => str_starts_with($name, $module . '\\');
-        $module = array_find(array_keys($this->modules), $holds) ?? '';
+        return match (true) {
+            array_key_exists($from, self::USES) => self::fromLayer($from, $to, $class),
+            $from === '' => self::fromFacade($to, $class),
+            default => self::fromElsewhere($from, $to, $class),
+        };
+    }
 
-        return [$module, explode('\\', substr($name, strlen($module) + 1))[0]];
+    /**
+     * @param key-of<self::USES> $from
+     */
+    private static function fromLayer(string $from, string $to, string $class): string
+    {
+        $uses = implode(', ', self::USES[$from]);
+        $place = $to === '' ? 'the façade, made for the other modules' : $to;
+        $message = '%s is in %s, which %s never uses: it uses only %s of its domain.';
+
+        return in_array($to, self::USES[$from], true) ? '' : sprintf($message, $class, $place, $from, $uses);
+    }
+
+    private static function fromFacade(string $to, string $class): string
+    {
+        $isRefused = $to !== '' && !in_array($to, self::FACADE_USES, true);
+        $message = '%s is in %s, which the façade never uses: call a use case of Application.';
+
+        return $isRefused ? sprintf($message, $class, $to) : '';
+    }
+
+    private static function fromElsewhere(string $from, string $to, string $class): string
+    {
+        $message = '%s is in the layer %s, but %s is no layer: move this code into Interface, Application, Domain or '
+            . 'Infrastructure.';
+
+        return array_key_exists($to, self::USES) ? sprintf($message, $class, $to, $from) : '';
+    }
+
+    /**
+     * The folder of a name in its domain, such as `Interface`, or an empty string at the root of the domain.
+     */
+    private static function folder(string $name, string $domain): string
+    {
+        $parts = explode('\\', substr($name, strlen($domain)));
+
+        return count($parts) > 1 ? $parts[0] : '';
     }
 }

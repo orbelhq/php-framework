@@ -61,9 +61,25 @@ another method answers `405` with `Allow`.
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
 `phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, the use of
 a class in the `Interface`, `Application` or `Infrastructure` layer of another module (a project's domains have them),
-any cycle in that map, and any code right in `Orbel\`. Once the map lists a module, a namespace of the first level that
-it does not list is a module that uses no other module. `LayerDependencyRule` keeps the layers of a domain in order.
-`Foundation` wires the others together.
+and any code right in `Orbel\`; `PhpstanSettings` refuses a cycle in that map. A namespace of the first level that the
+map does not list is a module that uses no other module. `Foundation` wires the others together.
+
+A domain of a project has four layers, which `Layer` reads from its names, with no line in the map:
+
+| From | Uses in its domain | Never uses |
+| --- | --- | --- |
+| `Interface` | `Interface`, `Application`, `Domain` | the storage |
+| `Application` | `Application`, `Infrastructure`, `Domain` | the storage, HTTP |
+| `Infrastructure` | `Infrastructure`, `Domain` | HTTP, but a request that it sends to another API and its response |
+| `Domain` | `Domain` | the storage, HTTP, `Orbel\Session`, `Orbel\Http` but `HttpException` |
+| The façade | `Interface`, for its routes, `Application`, `Domain` | the storage, HTTP except the router |
+| A folder that is no layer | no layer | |
+| A file of `routes/` | `Interface`, `Domain`, the façade | the storage |
+
+The storage is `Orbel\Database`, PDO, mysqli, SQLite3, and `Repository`, `Storage` and the tables of `Orbel\Data`. HTTP is
+a request, a response or a middleware of PSR-7 and PSR-15, `Orbel\Http\Resource`, `Orbel\Http\Json` and
+`Orbel\Routing`. A test, under `Tests\`, is in no layer. `LayerDependencyRule` holds the second column,
+`LayerConcernRule` the third one and `RoutesFileRule` the last line.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
@@ -83,7 +99,7 @@ it does not list is a module that uses no other module. `LayerDependencyRule` ke
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
 | `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Bypasses`, `PhpstanSettings`, `ResourceRoutes`, `DomainFiles`, `ActionStubs`, `ApiDocument`, `LocalReference`, `SafeSchema`, `TerminalJson`, `ClassName`, `FieldName`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ClassName` and `FieldName` check the names of what they write, `DomainFiles` writes a domain with the parts of its actions (`ActionStubs`), `ApiDocument` reads the resources of the document of `make:api`, following its references with `LocalReference`, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code, `TerminalJson` encodes what the commands print, with every character outside ASCII and DEL escaped; `McpCommand` is the development MCP server; `Bypasses` finds what turns a check of `orbel check` off, `PhpstanSettings` the PHPStan settings below those required |
-| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `LayerDependencyRule`, `ModelProperties`, `VagueName` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; `ClassNames`, the names that a namespace writes, which the two dependency rules read; `VagueName`, the words that `NamingRule` refuses, is also read by the `make:*` commands; never loaded by the API at run time |
+| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `LayerDependencyRule`, `LayerConcernRule`, `RoutesFileRule`, `Layer`, `ClassNames`, `ModelProperties`, `VagueName` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; `ClassNames` gives the names that some code writes, `Layer` the domain and the layer of a name; `VagueName`, the words that `NamingRule` refuses, is also read by the `make:*` commands; never loaded by the API at run time |
 | `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: loads the project with its storage, cache and sessions in a temporary folder, sends requests to the application in memory and asserts on the responses |
 
 Other folders:

@@ -25,9 +25,23 @@ return static function (Router $router) use ($v1): void {
 `make:resource` and `make:api` write the test of a new domain in `tests/Feature/` too: a project
 that has `tests/Feature/ProductsTest.php` already is refused `make:resource Product`, so rename that test first.
 
-`orbel check` now sees every name that the code writes, such as `new Invoice()`, `Invoice::of()` or `catch (Invoice)`,
-and refuses HTTP out of `Interface\`. In the modules of `orbel.modules`, go through the façade of the other module, and
-move the code that reads a request or builds a response to `Interface\`.
+`orbel check` now sees every name that the code writes, such as `new Invoice()`, `Invoice::of()` or `catch (Invoice)`:
+in the modules of `orbel.modules`, go through the façade of the other module.
+
+It also refuses the code that breaks the layers of a domain, in every domain, even one that
+`parameters.orbel.modules` does not list. Each error names the class and where to move the code:
+
+- SQL, PDO and a repository go in `Infrastructure\`: a service or a controller that asks for `Orbel\Database\Database`
+  calls a class of `Infrastructure\` instead, which also holds a transaction over several tables. A
+  controller gives the file of `$input->file()` to its service, and `Storage::upload()` is called in `Infrastructure\`.
+- A request, a response, a middleware, a resource and the router stay in `Interface\`; the façade uses the router too, to
+  give its routes. A class of `Infrastructure\` may send a request to another API and read its response.
+- The façade calls its service and gives its routes, never the repository nor another folder; a layer never calls the
+  façade of its own domain.
+- A folder of a domain other than the four layers uses none of them.
+- A route calls a controller, never a service or a repository in a closure.
+- With an empty or missing `parameters.orbel.modules`, each namespace right under `App\` is now a module that uses no
+  other one: list the modules that use another, and move the code of `App\` itself into a module.
 
 `orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
 first.

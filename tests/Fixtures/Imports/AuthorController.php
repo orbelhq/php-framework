@@ -6,7 +6,7 @@ namespace Orbel\Tests\Fixtures\Imports;
 
 use LogicException;
 use Orbel\Http\Paginated;
-use Orbel\Tests\Fixtures\Imports\Interface\AuthorResource;
+use Orbel\Tests\Fixtures\Imports\Resources\AuthorResource;
 
 /**
  * A controller whose resource is imported from another namespace, as in a module of a project.

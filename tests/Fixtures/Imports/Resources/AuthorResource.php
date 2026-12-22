@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Fixtures\Imports\Interface;
+namespace Orbel\Tests\Fixtures\Imports\Resources;
 
 use Orbel\Http\Resource;
 use Orbel\Tests\Fixtures\User;
