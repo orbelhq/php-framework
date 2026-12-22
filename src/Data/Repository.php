@@ -79,7 +79,9 @@ abstract class Repository
      */
     public function first(array $where): ?object
     {
-        return $this->paginate(new Page(1, 1), $where)->records[0] ?? null;
+        $row = $this->table->firstRows(1, $where)[0] ?? null;
+
+        return $row === null ? null : $this->build($row);
     }
 
     /**

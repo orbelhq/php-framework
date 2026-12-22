@@ -64,6 +64,13 @@ final class SqlTableServersTest extends TestCase
         self::assertSame(['page' => 3, 'per_page' => 2, 'total' => 5, 'last_page' => 3], $last->pages->meta());
     }
 
+    public function testTheFirstRowsFollowTheFiltersAndTheSort(): void
+    {
+        $rows = $this->tags->firstRows(2, ['pinned' => true, 'sort' => '-name']);
+
+        self::assertSame(['e', 'd'], array_column($rows, 'name'));
+    }
+
     public function testRowsOfTheSameValueKeepTheOrderOfTheirId(): void
     {
         $list = $this->tags->paginate(new Page(1, 5), ['sort' => 'pinned']);

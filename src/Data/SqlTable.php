@@ -60,11 +60,32 @@ final readonly class SqlTable implements Table
     #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
-        $list = new ListQuery($query);
-        [$condition, $params] = Sql::where($list->filters);
-        $sql = sprintf('SELECT * FROM %s%s ORDER BY %s', $this->name, $condition, self::orderBy($list));
+        [$sql, $params] = $this->listing($query);
 
         return $this->db->paginate($sql, $params, $page);
+    }
+
+    #[Override]
+    public function firstRows(int $limit, array $query = []): array
+    {
+        [$sql, $params] = $this->listing($query);
+
+        return $this->db->select(sprintf('%s LIMIT %d', $sql, $limit), $params);
+    }
+
+    /**
+     * The SELECT of the matching rows in their order, and its parameters.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array{string, list<mixed>}
+     */
+    private function listing(array $query): array
+    {
+        $list = new ListQuery($query);
+        [$condition, $params] = Sql::where($list->filters);
+
+        return [sprintf('SELECT * FROM %s%s ORDER BY %s', $this->name, $condition, self::orderBy($list)), $params];
     }
 
     #[Override]

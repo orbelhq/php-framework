@@ -40,6 +40,17 @@ interface Table
     public function paginate(Page $page, array $query = []): Paginated;
 
     /**
+     * Returns the first rows in the order of paginate(), with no total: `firstRows(1, $query)` is the first match.
+     * The limit has no ceiling, unlike the size of a page.
+     *
+     * @param positive-int $limit
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<array-key, mixed>>
+     */
+    public function firstRows(int $limit, array $query = []): array;
+
+    /**
      * Stores a new row and returns it with its id.
      *
      * @param array<string, mixed> $values
