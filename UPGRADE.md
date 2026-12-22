@@ -53,6 +53,10 @@ A path is matched as it is written, outside its parameters: a path that held a r
 `orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
 first.
 
+`Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
+`<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
+`environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.
+
 ## From 2.0 to 2.1
 
 - A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your
