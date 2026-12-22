@@ -8,6 +8,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- A request counts once per limit, whatever the number of `Throttle` with that limit it passes: a tool call of
+  `/mcp`, which passes the global middleware again, no longer counts twice, and `RateLimit-Remaining` is right.
+  A `Throttle` with another limit, such as one on the route of the tool, still counts the call.
+- `SECURITY.md` lists 2.x among the supported versions.
 - `Sessions::start()` answers `500` when the cache cannot store the session, instead of returning a token that
   opens nothing; `Sessions::end()` answers `500` when the cache cannot delete it, instead of leaving the token
   working.

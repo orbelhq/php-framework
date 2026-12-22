@@ -128,10 +128,10 @@ A route declared with `->mcp()` becomes a tool of `/mcp`: its name comes from `R
 its input schema from `OpenApi::inputSchema()` (path parameters, rules, and `page` and `per_page` when the
 action reads a `Page`) and its result is the response of the route. A call goes through the global middleware and
 `RouteDispatcher` again, with the headers of the MCP request, so global and route middleware such as
-`RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once for `/mcp` and once
-for the route. A route that requires a session is only listed, and only called, for a request that has one. `/mcp`
-takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host` (`403`). Cover a change in
-`tests/Integration/McpTest.php`.
+`RequireSession` protect a tool as they protect the route; a `Throttle` counts the call once: the request of the
+tool carries the count of `/mcp`. A route that requires a session is only listed, and only called, for a request
+that has one. `/mcp` takes `application/json` only (`415`) and refuses an `Origin` other than its own `Host`
+(`403`). Cover a change in `tests/Integration/McpTest.php`, or in `McpEndpointTest.php` for the HTTP side.
 
 ### An HTTP error
 
