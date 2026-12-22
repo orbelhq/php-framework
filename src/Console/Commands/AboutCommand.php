@@ -63,7 +63,7 @@ final readonly class AboutCommand implements Command
             'orbel' => Application::VERSION,
             'php' => PHP_VERSION,
             'environment' => $config->string('app.env', 'production'),
-            'debug' => $config->bool('app.debug'),
+            'debug' => $app->debug,
             'database' => $env->get('DB_CONNECTION', 'sqlite'),
             'routes' => count($app->router->routes),
         ];

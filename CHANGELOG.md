@@ -10,6 +10,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - The routes of a version can be split into one file per domain: `routes/v1.php`, then each file of `routes/v1/` by
   name, such as `routes/v1/users.php`, is loaded under `/v1`. `orbel version:new` copies them all.
+- `APP_HOSTS`, such as `api.example.com,10.0.0.2`: a request to another host answers `421`, except `GET /health` and
+  the requests to localhost. Unset, a request to any host is served out of debug.
+- `Env::hosts($name)` reads such a list. `TestClient` sends its requests to `localhost` unless a `Host` header names
+  another host.
 - `Container::bound($id)` tells whether an id was registered with `set()` or `instance()`; `has()` is also true
   for any class that exists.
 - `Table::firstRows($limit, $query)` returns the first rows in the order of `paginate()`, with no total.
@@ -20,6 +24,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- `APP_DEBUG` counts only when `APP_ENV` is `local`, `development` or `testing`; any other value ignores it, as
+  `production` did, and `orbel about` shows debug as it is applied.
+- In debug, the API answers localhost and the hosts of `APP_HOSTS` only, whatever the address of the client: a phone
+  of your network or another container needs its host in `APP_HOSTS`.
+- `/mcp` takes the messages of a browser from localhost and the hosts of `APP_HOSTS` only: a page of your public API
+  that calls it needs the host of the API there. An agent sends no `Origin` and is not concerned.
 - The line of an unexpected error gives the exception, its causes and its calls, and the method and path of the
   request: `ERROR Request failed: RuntimeException: Disk is full {"exception":{...},"method":"GET",...}`. The place
   moves from `at` to `exception.at`.

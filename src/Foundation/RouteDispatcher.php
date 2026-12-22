@@ -51,6 +51,11 @@ final readonly class RouteDispatcher implements RequestHandlerInterface
         return $this->app->router;
     }
 
+    public function hosts(): Hosts
+    {
+        return $this->app->container->make(Hosts::class);
+    }
+
     /**
      * Logs the error of a `500` or more, with where it comes from and its request. Its message is a value of
      * the line, never the text whose placeholders are replaced: it can hold what a client sent.

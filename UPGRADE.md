@@ -9,6 +9,13 @@ A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loade
 project keeps other PHP files there, such as parts that `routes/v1.php` requires, move them out of that folder:
 otherwise their routes are declared twice, or the file is refused because it returns no function of the router.
 
+- `APP_DEBUG=true` counts only when `APP_ENV` is `local`, `development` or `testing`.
+- In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
+  `APP_HOSTS=192.168.1.20,api.test`.
+- An API whose own pages call `/mcp` from a browser needs its host in `APP_HOSTS`.
+- List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
+  `X-Forwarded-Proto` behind such a proxy only.
+
 ## From 1.x to 2.0
 
 Require `orbel/framework` `^2.0` (and `orbel/capsule` `^1.3` if you use it), then go through each section below.

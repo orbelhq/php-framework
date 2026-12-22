@@ -34,6 +34,9 @@ final class Application implements RequestHandlerInterface
 {
     public const string VERSION = '2.0.1';
 
+    /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
+    private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
+
     private const string EXAMPLE = 'return static function (Router $router): void { $router->get(...); };';
 
     /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
@@ -46,7 +49,7 @@ final class Application implements RequestHandlerInterface
     public readonly VersionPolicy $versions;
 
     /**
-     * @param bool $debug true outside production with `APP_DEBUG`: errors show their detail, `/docs` is served and
+     * @param bool $debug true in development with `APP_DEBUG`: errors show their detail, `/docs` is served and
      *                    requests are logged
      */
     public function __construct(public readonly Container $container, public readonly bool $debug = false)
@@ -85,11 +88,11 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * `APP_DEBUG` counts out of production only.
+     * `APP_DEBUG` counts in the environments of a developer only.
      */
     private static function debug(Config $config): bool
     {
-        return $config->bool('app.debug') && $config->string('app.env', 'production') !== 'production';
+        return $config->bool('app.debug') && in_array($config->string('app.env'), self::DEBUG_ENVIRONMENTS, true);
     }
 
     /**
@@ -175,18 +178,30 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The answer of Orbel itself: the `421` of a misdirected request in debug, `/health`, or `/docs` in debug.
+     * The answer of Orbel itself: `/health` to any host, for a probe that calls the API by its address, the `421` of
+     * a request to a host that is not one of the API, or `/docs` in debug.
      */
     private function builtIn(ServerRequestInterface $request): ?ResponseInterface
     {
-        return $this->misdirected($request) ?? self::health($request) ?? $this->docs($request);
+        return self::health($request) ?? $this->misdirected($request) ?? $this->docs($request);
     }
 
     private function misdirected(ServerRequestInterface $request): ?ResponseInterface
     {
-        return $this->debug && LocalOnly::misdirected($request)
-            ? ProblemDetails::response(421, LocalOnly::DETAIL)
+        $hosts = $this->container->make(Hosts::class);
+
+        return $this->checksHost($hosts) && !$hosts->own($request->getHeaderLine('Host'))
+            ? ProblemDetails::response(421, 'This API does not answer this host.')
             : null;
+    }
+
+    /**
+     * The host is always checked in debug, where another site could read `/docs` and the errors; out of debug, when
+     * `APP_HOSTS` is set.
+     */
+    private function checksHost(Hosts $hosts): bool
+    {
+        return $this->debug || $hosts->listed !== [];
     }
 
     private static function health(ServerRequestInterface $request): ?ResponseInterface

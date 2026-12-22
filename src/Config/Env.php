@@ -119,6 +119,21 @@ final readonly class Env
         return $host === null ? $default : self::validHost($name, $host);
     }
 
+    /**
+     * The host names and IP addresses of a list separated by commas, such as `APP_HOSTS`.
+     *
+     * @return list<string>
+     *
+     * @throws InvalidArgumentException when an entry is neither
+     */
+    public function hosts(string $name): array
+    {
+        $entries = array_map(trim(...), explode(',', $this->values[$name] ?? ''));
+        $named = array_filter($entries, static fn(string $entry): bool => $entry !== '');
+
+        return array_values(array_map(static fn(string $host): string => self::validHost($name, $host), $named));
+    }
+
     private static function validHost(string $name, string $host): string
     {
         $named = preg_match('/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?\z/i', $host) === 1;

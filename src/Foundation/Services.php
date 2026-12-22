@@ -20,7 +20,8 @@ use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * Registers the services read from `.env`: storage, cache, sessions, database, logger and trusted proxies.
+ * Registers the services read from `.env`: storage, cache, sessions, database, logger, hosts and trusted
+ * proxies.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -32,6 +33,7 @@ final class Services
         self::sessions($container, $env);
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
         self::logger($container, new Logger($env->get('LOG_LEVEL', 'debug')));
+        $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
     }
 
