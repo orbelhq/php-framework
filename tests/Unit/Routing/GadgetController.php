@@ -13,6 +13,11 @@ final class GadgetController
         throw new LogicException('Only its return type is read.');
     }
 
+    public function nothing(): void
+    {
+        throw new LogicException('Only its return type is read.');
+    }
+
     public function memo(): MemoResource
     {
         throw new LogicException('Only its return type is read.');

@@ -132,6 +132,24 @@ final class OpenApiTest extends TestCase
         );
     }
 
+    public function testAHandlerThatReturnsNothingAnswersNoContentWhateverItsMethod(): void
+    {
+        $router = new Router();
+        $router->post('/pings', static function (): void {});
+        $router->put('/pings', [GadgetController::class, 'nothing']);
+        $router->patch('/pings', static fn(): null => null);
+        $document = new OpenApi()->document($router->routes, 'API', '1');
+        $operation = ['responses' => [
+            '204' => ['description' => 'No content'],
+            'default' => ['$ref' => '#/components/responses/Problem'],
+        ]];
+
+        self::assertSame(
+            ['post' => $operation, 'put' => $operation, 'patch' => $operation],
+            JsonPath::at($document, 'paths./pings'),
+        );
+    }
+
     public function testAPaginatedListTellsHowToReachEachPage(): void
     {
         $document = self::pagesDocument();

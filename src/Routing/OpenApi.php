@@ -27,8 +27,10 @@ final readonly class OpenApi
 
     private const array PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
+    private const array NO_CONTENT = ['204', 'No content'];
+
     /** The status and description of the success of a method; any other method answers `200`. */
-    private const array SUCCESS = ['POST' => ['201', 'Created'], 'DELETE' => ['204', 'No content']];
+    private const array SUCCESS = ['POST' => ['201', 'Created'], 'DELETE' => self::NO_CONTENT];
 
     private const array COMPONENTS = [
         'schemas' => ['Problem' => ResponseSchema::PROBLEM],
@@ -232,10 +234,22 @@ final readonly class OpenApi
      */
     private static function responses(Route $route): array
     {
-        [$status, $description] = self::SUCCESS[$route->method] ?? ['200', 'Success, in the data envelope'];
+        [$status, $description] = self::success($route);
         $success = ['description' => $description] + self::content($route, $status);
 
         return [$status => $success] + self::errors($route) + ['default' => self::PROBLEM];
+    }
+
+    /**
+     * The status and description of the success, those of its method unless the handler returns nothing.
+     *
+     * @return array{string, string}
+     */
+    private static function success(Route $route): array
+    {
+        return HandlerReflection::returnsNothing($route->handler)
+            ? self::NO_CONTENT
+            : self::SUCCESS[$route->method] ?? ['200', 'Success, in the data envelope'];
     }
 
     /**

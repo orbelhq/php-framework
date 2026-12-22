@@ -34,6 +34,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- The OpenAPI document gives `204` to a route whose handler returns nothing (`void`), whatever its method, as the
+  application answers it: `POST /orders/{id}/cancel` was documented `201`.
 - `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
   and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
   now refuses a link to a folder, which hid the files behind it from the check.
