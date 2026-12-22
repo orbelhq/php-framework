@@ -56,7 +56,7 @@ final readonly class Server
      *
      * @return array<string, mixed>|null null for a notification, which gets no response
      */
-    public function respond(mixed $message): ?array
+    private function respond(mixed $message): ?array
     {
         if (!self::isMessage($message)) {
             return self::error(null, self::INVALID_REQUEST, 'Invalid request');

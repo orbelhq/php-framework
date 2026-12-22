@@ -14,9 +14,16 @@ interface Sapi
     public function removeHeader(string $name): void;
 
     /**
-     * Sends a header line; a status line with `$replace` and the status code.
+     * Sends the status line, such as `HTTP/1.1 201 Created`, with its code.
      *
      * @psalm-taint-sink header $line
      */
-    public function header(string $line, bool $replace = true, int $status = 0): void;
+    public function status(string $line, int $code): void;
+
+    /**
+     * Sends a header line, kept beside the lines of the same name sent before it.
+     *
+     * @psalm-taint-sink header $line
+     */
+    public function header(string $line): void;
 }

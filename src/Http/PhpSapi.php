@@ -20,8 +20,14 @@ final readonly class PhpSapi implements Sapi
     }
 
     #[Override]
-    public function header(string $line, bool $replace = true, int $status = 0): void
+    public function status(string $line, int $code): void
     {
-        header($line, $replace, $status);
+        header($line, true, $code);
+    }
+
+    #[Override]
+    public function header(string $line): void
+    {
+        header($line, false);
     }
 }

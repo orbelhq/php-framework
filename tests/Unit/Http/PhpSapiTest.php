@@ -18,8 +18,21 @@ final class PhpSapiTest extends TestCase
     {
         $sapi = new PhpSapi();
         $sapi->removeHeader('X-Powered-By');
-        $sapi->header('HTTP/1.1 201 Created', true, 201);
+        $sapi->status('HTTP/1.1 201 Created', 201);
 
         self::assertSame(201, http_response_code());
+    }
+
+    /**
+     * PHP answers 302 to a Location line after a 200: the line reached PHP.
+     */
+    #[RunInSeparateProcess]
+    public function testAHeaderLineReachesPhp(): void
+    {
+        $sapi = new PhpSapi();
+        $sapi->status('HTTP/1.1 200 OK', 200);
+        $sapi->header('Location: /notes/1');
+
+        self::assertSame(302, http_response_code());
     }
 }

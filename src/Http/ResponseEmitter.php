@@ -46,10 +46,10 @@ final readonly class ResponseEmitter
         $statusLine = self::line(sprintf('HTTP/%s %d %s', $version, $status, $response->getReasonPhrase()));
         $headers = self::headerLines($response);
         $this->sapi->removeHeader('X-Powered-By'); // the PHP version helps an attacker only
-        $this->sapi->header($statusLine, true, $status);
+        $this->sapi->status($statusLine, $status);
 
         foreach ($headers as $header) {
-            $this->sapi->header($header, false);
+            $this->sapi->header($header);
         }
     }
 
