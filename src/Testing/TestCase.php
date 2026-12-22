@@ -68,18 +68,33 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Loads the project with `STORAGE_PATH` at this folder and `STORAGE_DRIVER=json`, which the process environment
-     * gives over `.env` for the time of the load only: the application reads its environment once.
+     * The variables of the environment of the tests, over those of `.env` and of the process. A project adds or
+     * changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`; `STORAGE_PATH` and `STORAGE_DRIVER`
+     * stay those of the temporary folder. Each test has its own cache: a high limit keeps the rate limit away from a
+     * test of many requests.
+     *
+     * @return array<string, string>
+     */
+    protected function environment(): array
+    {
+        return ['APP_ENV' => 'testing', 'APP_DEBUG' => 'true', 'THROTTLE_REQUESTS' => '1000000'];
+    }
+
+    /**
+     * Loads the project with its test environment, `STORAGE_PATH` at this folder and `STORAGE_DRIVER=json`, which
+     * the process environment gives over `.env` for the time of the load only: the application reads its environment
+     * once.
      */
     private function load(string $storage): Application
     {
         $this->storage = $storage;
-        $project = self::environment(['STORAGE_PATH' => $storage, 'STORAGE_DRIVER' => 'json']);
+        $tests = [...$this->environment(), 'STORAGE_PATH' => $storage, 'STORAGE_DRIVER' => 'json'];
+        $project = self::swap($tests);
 
         try {
             return new AppLoader($this->basePath())->load();
         } finally {
-            self::environment($project);
+            self::swap($project);
         }
     }
 
@@ -90,7 +105,7 @@ abstract class TestCase extends BaseTestCase
      *
      * @return array<string, ?string> the values they had
      */
-    private static function environment(array $variables): array
+    private static function swap(array $variables): array
     {
         $names = array_keys($variables);
         $previous = array_combine($names, array_map(self::variable(...), $names));
