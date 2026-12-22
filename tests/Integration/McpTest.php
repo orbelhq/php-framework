@@ -9,6 +9,7 @@ use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\AlreadyCancelled;
 use Orbel\Tests\Fixtures\JsonPath;
 use Orbel\Tests\Fixtures\UserController;
 use Override;
@@ -36,6 +37,7 @@ final class McpTest extends TestCase
             ->mcp();
         $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
         $router->get('/users', [UserController::class, 'index'])->summary('List the users')->mcp();
+        $router->post('/orders/{id}/cancel', static fn(int $id): never => throw new AlreadyCancelled($id))->mcp();
     }
 
     public function testOnlyTheExposedRoutesAreListed(): void
@@ -44,7 +46,10 @@ final class McpTest extends TestCase
 
         self::assertIsArray($result);
         self::assertSame(['tools'], array_keys($result));
-        self::assertSame(['get_v1_users_id', 'post_v1_users', 'get_v1_users'], array_column($this->tools(), 'name'));
+        self::assertSame(
+            ['get_v1_users_id', 'post_v1_users', 'get_v1_users', 'post_v1_orders_id_cancel'],
+            array_column($this->tools(), 'name'),
+        );
     }
 
     public function testAToolTakesThePathParametersOfItsRoute(): void
@@ -121,6 +126,16 @@ final class McpTest extends TestCase
         self::assertTrue($result['isError']);
         self::assertIsArray($result['structuredContent']);
         self::assertSame(422, $result['structuredContent']['status']);
+    }
+
+    public function testARefusalOfABusinessRuleIsAToolErrorWithItsReason(): void
+    {
+        $result = $this->rpc('tools/call', ['name' => 'post_v1_orders_id_cancel', 'arguments' => ['id' => 7]])->json();
+        $problem = JsonPath::at($result, 'result.structuredContent');
+
+        self::assertTrue(JsonPath::at($result, 'result.isError'));
+        self::assertIsArray($problem);
+        self::assertSame([409, 'Order 7 is already cancelled.'], [$problem['status'], $problem['detail']]);
     }
 
     public function testAnArgumentThatNoRouteAcceptsIsAToolError(): void

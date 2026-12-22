@@ -25,7 +25,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**
- * Each fixture is in another place of a domain and names the same classes.
+ * Each fixture is in another place of a domain and names the same classes, the last one an error of `Orbel\Domain`,
+ * which every place may throw.
  *
  * @extends RuleTestCase<LayerConcernRule>
  */
@@ -38,21 +39,21 @@ final class LayerConcernRuleTest extends RuleTestCase
         . 'Infrastructure.';
 
     /** The lines of the fixtures that name the storage. */
-    private const array STORED = [30 => Repository::class, 31 => Storage::class, 32 => Table::class]
-        + [33 => Database::class, 40 => PDO::class, 41 => PDOException::class];
+    private const array STORED = [31 => Repository::class, 32 => Storage::class, 33 => Table::class]
+        + [34 => Database::class, 41 => PDO::class, 42 => PDOException::class];
 
     /** The lines that name what only a server uses. */
-    private const array SERVED = [37 => Resource::class, 43 => ServerRequestInterface::class]
-        + [45 => MiddlewareInterface::class];
+    private const array SERVED = [38 => Resource::class, 44 => ServerRequestInterface::class]
+        + [46 => MiddlewareInterface::class];
 
     /** The line that names the router, which the façade uses too. */
-    private const array ROUTED = [38 => Router::class];
+    private const array ROUTED = [39 => Router::class];
 
     /** The lines that name what a client of another API uses too. */
-    private const array SENT = [36 => Json::class, 42 => ResponseInterface::class];
+    private const array SENT = [37 => Json::class, 43 => ResponseInterface::class];
 
     /** The other lines that name a part of HTTP, which goes down to the repository but not to the model. */
-    private const array CARRIED = [35 => Input::class, 39 => Session::class];
+    private const array CARRIED = [36 => Input::class, 40 => Session::class];
 
     /**
      * @param array<string, array<int, string>> $refused the names refused by their line, for each message

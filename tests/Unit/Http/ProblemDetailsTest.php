@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Http;
 
+use LogicException;
+use Orbel\Domain\NotFoundException;
+use Orbel\Domain\RefusedException;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
+use Orbel\Tests\Fixtures\AlreadyCancelled;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -74,6 +80,47 @@ final class ProblemDetailsTest extends TestCase
             ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500],
             self::problemOf(new RuntimeException('Disk is full'), false),
         );
+    }
+
+    #[DataProvider('domainErrors')]
+    public function testAnErrorOfTheDomainIsAnsweredWithItsMessage(RuntimeException $error, int $status): void
+    {
+        $shown = self::problemOf($error, false);
+
+        self::assertSame($status, ProblemDetails::status($error));
+        self::assertSame([$status, $error->getMessage()], [$shown['status'] ?? null, $shown['detail'] ?? null]);
+    }
+
+    /**
+     * @return iterable<string, array{RuntimeException, int}>
+     */
+    public static function domainErrors(): iterable
+    {
+        yield 'a refusal' => [new RefusedException('The order is already cancelled.'), 409];
+
+        yield 'a refusal that the project names' => [new AlreadyCancelled(7), 409];
+
+        yield 'what does not exist' => [new NotFoundException('Order 7 does not exist.'), 404];
+    }
+
+    /**
+     * @param class-string<RefusedException|NotFoundException> $class
+     */
+    #[TestWith([RefusedException::class])]
+    #[TestWith([NotFoundException::class])]
+    public function testAnErrorOfTheDomainKeepsItsCauseOutOfTheAnswer(string $class): void
+    {
+        $cause = new LogicException('constraint orders_number');
+        $error = new $class('The number is taken.', $cause);
+
+        self::assertSame([0, $cause], [$error->getCode(), $error->getPrevious()]);
+        self::assertSame(['type', 'title', 'status', 'detail'], array_keys(self::problemOf($error, true)));
+    }
+
+    public function testTheStatusOfAnErrorOfTheRequestIsItsOwn(): void
+    {
+        self::assertSame(503, ProblemDetails::status(new HttpException(503)));
+        self::assertSame(500, ProblemDetails::status(new RuntimeException('Disk is full')));
     }
 
     /**

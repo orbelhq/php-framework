@@ -85,6 +85,7 @@ a request, a response or a middleware of PSR-7 and PSR-15, `Orbel\Http\Resource`
 | --- | --- | --- |
 | `Foundation` | `Application`, `Services`, `AppLoader`, `WorkerRunner`, `PhpErrors`, `GlobalRequest`, `Hosts`, `ApiDocs`, `Pipeline`, `McpEndpoint`, `RouteTools`, `RouteCalls`, `ToolRequests`, `RouteDispatcher`, `IfMatch`, `RouteHandler`, `ControllerInvoker`, `HttpSemantics` | Builds the app and runs the request flow above |
 | `Http` | `Json`, `Resource`, `Paginated`, `Pages`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `Sapi`, `PhpSapi`, `RequestId`, `RequestLog`, `MimeType`, `InertBody`, `Date`, `Blocks` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, `YYYY-MM-DD` dates, sending the response |
+| `Domain` | `RefusedException`, `NotFoundException` | The errors that a business rule throws without naming HTTP: `ProblemDetails::status()` gives `409` to the first, `404` to the second |
 | `Routing` | `Router`, `Route`, `Endpoint`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `FieldSchema`, `ResponseSchema`, `Imports`, `NullableFields`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `DeclaredRules`, `Rule`, `Formats`, `Size`, `StoredRow`, `ValidationException` | Rules declared on a route, which `DeclaredRules` checks at the start, `422` with every failing field; `StoredRow` gives the rows of `$router->resource()` the types of their rules, whatever the storage |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
@@ -158,15 +159,19 @@ that has one. Each tool carries `readOnlyHint` and `destructiveHint` from its me
 whose host is neither localhost nor in `APP_HOSTS` (`403`). Cover a change in `tests/Integration/McpTest.php`, or in
 `McpEndpointTest.php` for the HTTP side.
 
-### An HTTP error
+### An error answered to the client
 
-Throw `new HttpException($status, $detail)`, for a status from 400 to 599, with `->headers()`, `->extensions()` and
-`->causedBy()` chained, anywhere: `Application::handle()`
-turns it into `application/problem+json`. Add a title for a new status code to
-`ProblemDetails::TITLES`. Any other exception becomes a `500`, with its message only when
-`app.debug` is true. A PHP warning or notice of the middleware and the routes is such an exception (`PhpErrors`), and
-a deprecation a line of the log. A fatal error is logged, then answered `500` by the worker when nothing of a
-response has left.
+A business rule throws `Orbel\Domain\RefusedException` (`409`) or `NotFoundException` (`404`): it names no status, so
+the same rule serves a route, a tool and a command. To answer another status, the controller catches the error and
+throws an `HttpException`.
+
+For an error of the request itself, throw `new HttpException($status, $detail)`, for a status from 400 to 599, with
+`->headers()`, `->extensions()` and `->causedBy()` chained.
+
+`Application::handle()` turns these errors into `application/problem+json`. Add a title for a new status code to
+`ProblemDetails::TITLES`. Any other exception becomes a `500`, with its message only when `app.debug` is true. A PHP
+warning or notice of the middleware and the routes is such an exception (`PhpErrors`), and a deprecation a line of the
+log. A fatal error is logged, then answered `500` by the worker when nothing of a response has left.
 
 ### Middleware
 

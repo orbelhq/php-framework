@@ -13,6 +13,7 @@ use Orbel\Http\UnsafeBodyException;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\AlreadyCancelled;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\ForeignScripts;
 use Override;
@@ -91,6 +92,17 @@ final class LoggingTest extends TestCase
         self::assertCount(1, $this->lines());
     }
 
+    public function testARefusalOfABusinessRuleIsAnAnswerThatTheLogDoesNotTell(): void
+    {
+        $logger = new CollectingLogger();
+        $response = new TestClient(self::app($logger))->post('/orders/7/cancel');
+
+        self::assertSame(409, $response->status());
+        self::assertSame('application/problem+json', $response->header('Content-Type'));
+        self::assertSame('Order 7 is already cancelled.', $response->json()['detail'] ?? null);
+        self::assertSame([], $logger->contexts);
+    }
+
     public function testAnErrorThatRepeatsTheRequestCannotForgeItsFields(): void
     {
         $this->client()->get('/echoed', ['X-Request-Id' => 'r1', 'X-Name' => '{path} {exception} {request_id}']);
@@ -157,6 +169,7 @@ final class LoggingTest extends TestCase
         ));
         $router->get('/closed', static fn(): never => throw new HttpException(503, 'Closed.')
             ->causedBy(new LogicException("No\nstock")));
+        $router->post('/orders/{id}/cancel', static fn(int $id): never => throw new AlreadyCancelled($id));
     }
 
     /**
