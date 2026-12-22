@@ -8,11 +8,20 @@ use InvalidArgumentException;
 use Orbel\Filesystem\Files;
 
 /**
- * Read-only environment: values from `.env`, overridden by the real process environment.
+ * Read-only environment: values from `.env`, overridden by the real process environment. Once loaded, a relative path,
+ * of the file or of the process environment, is read from the folder of the `.env`, the project, made absolute: it
+ * does not depend on the working folder of the server. A path that starts with a drive, such as `C:data`, is kept as
+ * written.
  */
 final readonly class Env
 {
     private const string QUOTED = '/^\s*(?:"([^"]*)"|\'([^\']*)\')\s*(?:\s#.*)?\z/s';
+
+    /** A path that does not start at a root, `/` or `\\`, nor at a drive such as `C:`. */
+    private const string RELATIVE = '#^(?![a-z]:)[^/\\\\]#i';
+
+    /** The storage folder of a project that names none in `STORAGE_PATH`. */
+    private const string STORAGE = 'storage';
 
     private const array BOOLEANS = [
         '1' => true, 'true' => true, 'yes' => true, 'on' => true,
@@ -21,14 +30,17 @@ final readonly class Env
 
     /**
      * @param array<string, string> $values
+     * @param string $folder the folder that a relative path starts from; none keeps it as it is
      */
-    public function __construct(private array $values) {}
+    public function __construct(private array $values, private string $folder = '') {}
 
     public static function load(string $file): self
     {
         $values = self::parse(Files::read($file) ?? '');
+        $folder = dirname($file);
+        $absolute = realpath($folder);
 
-        return new self(array_replace($values, getenv()));
+        return new self(array_replace($values, getenv()), $absolute === false ? $folder : $absolute);
     }
 
     /**
@@ -89,7 +101,8 @@ final readonly class Env
      * A path of this machine, such as `STORAGE_PATH`: never a URL or another stream (`data:`, `php://`...), a path
      * of a network share (`//host/share`), a NUL byte or a `..` that climbs out of a folder. It is safe for a file
      * function, which would otherwise open a URL.
-     * The default, written in the code, is taken as it is.
+     * An empty value takes the default, written in the code. Once the `.env` is loaded, a relative path, the value or
+     * the default, starts at its folder: `STORAGE_PATH=storage` is the `storage` folder of the project.
      *
      * @psalm-taint-escape file
      * @psalm-taint-escape ssrf
@@ -100,9 +113,29 @@ final readonly class Env
      */
     public function path(string $name, string $default = ''): string
     {
-        $path = $this->values[$name] ?? null;
+        $path = $this->get($name);
 
-        return $path === null ? $default : self::localPath($name, $path);
+        return $this->fromFolder($path === '' ? $default : self::localPath($name, $path));
+    }
+
+    /**
+     * The folder of `STORAGE_PATH`, `storage` of the project without one, that holds the files the API writes.
+     *
+     * @throws InvalidArgumentException when it is not a path of this machine
+     */
+    public function storage(): string
+    {
+        return $this->path('STORAGE_PATH', self::STORAGE);
+    }
+
+    /**
+     * The path from the folder of the `.env` when it is relative, such as `storage/database.sqlite`.
+     */
+    private function fromFolder(string $path): string
+    {
+        $relative = $this->folder !== '' && preg_match(self::RELATIVE, $path) === 1;
+
+        return $relative ? rtrim($this->folder, '/\\') . '/' . $path : $path;
     }
 
     private static function localPath(string $name, string $path): string

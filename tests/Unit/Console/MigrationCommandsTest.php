@@ -11,9 +11,11 @@ use Orbel\Console\Commands\MakeMigrationCommand;
 use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\Commands\MigrateStatusCommand;
 use Orbel\Console\Output;
+use Orbel\Database\DatabaseException;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Override;
+use PDOException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -96,6 +98,43 @@ final class MigrationCommandsTest extends TestCase
         self::assertSame(['applied' => []], Json::decode($this->execute($migrate, ['--json'])));
     }
 
+    public function testARelativeDatabaseIsAFileOfTheProject(): void
+    {
+        file_put_contents($this->project . '/.env', 'DB_DATABASE=database.sqlite');
+        $this->migrateOneOfTwo();
+
+        self::assertFileExists($this->project . '/database.sqlite');
+        $status = $this->execute(new MigrateStatusCommand($this->project), []);
+
+        self::assertStringContainsString('0001_create_tags.sql', $status);
+    }
+
+    public function testWithoutDbDatabaseTheMigrationsStayInTheStorageFolder(): void
+    {
+        file_put_contents($this->project . '/.env', '');
+        $this->migrateOneOfTwo();
+
+        self::assertSame("Applied: 0002_create_orders.sql\n", $this->execute(new MigrateCommand($this->project), []));
+        self::assertFileExists($this->project . '/storage/database.sqlite');
+    }
+
+    public function testAFailingMigrationIsNamedWithTheErrorOfTheDatabase(): void
+    {
+        $error = $this->failingRun();
+
+        self::assertStringStartsWith('Migration "0003_broken.sql" failed: SQLSTATE[HY000]', $error->getMessage());
+        self::assertInstanceOf(PDOException::class, $error->getPrevious());
+    }
+
+    public function testTheMigrationsBeforeAFailingOneStayApplied(): void
+    {
+        $this->failingRun();
+
+        $status = $this->execute(new MigrateStatusCommand($this->project), []);
+        self::assertMatchesRegularExpression('/Applied  0002_create_orders\.sql +\d{4}-/', $status);
+        self::assertStringContainsString('Pending  0003_broken.sql', $status);
+    }
+
     /**
      * @param list<string> $argv
      */
@@ -107,6 +146,23 @@ final class MigrationCommandsTest extends TestCase
         rewind($stream);
 
         return (string) stream_get_contents($stream);
+    }
+
+    /**
+     * The error of a run whose third file fails, after a second file that applies.
+     */
+    private function failingRun(): DatabaseException
+    {
+        $this->migrateOneOfTwo();
+        file_put_contents($this->project . '/database/migrations/0003_broken.sql', 'CREATE TABL tags (id INTEGER);');
+
+        try {
+            $this->execute(new MigrateCommand($this->project), []);
+        } catch (DatabaseException $error) {
+            return $error;
+        }
+
+        self::fail('The third file should fail.');
     }
 
     /**

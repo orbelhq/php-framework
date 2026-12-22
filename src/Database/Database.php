@@ -39,8 +39,9 @@ final readonly class Database
 
     /**
      * The database of `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
-     * `DB_USERNAME`, `DB_PASSWORD`, and TLS with `DB_SSL_MODE` and `DB_SSL_CA` (see {@see Dsn}). The first statement
-     * connects.
+     * `DB_USERNAME`, `DB_PASSWORD`, and TLS with `DB_SSL_MODE` and `DB_SSL_CA` (see {@see Dsn}). With SQLite, the file
+     * is `database.sqlite` of the folder of `STORAGE_PATH` when `DB_DATABASE` names none. The first statement connects,
+     * once it has created the folder of a SQLite file.
      */
     public static function fromEnv(Env $env): self
     {
@@ -50,7 +51,11 @@ final readonly class Database
         $password = $env->get('DB_PASSWORD');
         $password = $password === '' ? null : $password;
 
-        return new self(static fn(): PDO => PDO::connect($source->dsn, $user, $password, $source->options));
+        return new self(static function () use ($env, $source, $user, $password): PDO {
+            Dsn::createFolder($env);
+
+            return PDO::connect($source->dsn, $user, $password, $source->options);
+        });
     }
 
     /**

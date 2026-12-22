@@ -8,6 +8,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- `Env::storage()` gives the folder of `STORAGE_PATH`, `storage` of the project without one.
 - `Resource::only(['id', 'name'])` returns the listed properties of the model in their order: a resource lists its
   public fields in a constant, whatever their number, and `toArray()` stays one line. `make:resource` writes this.
 - A namespace right under the root of a project that `parameters.orbel.modules` does not list, such as `App\Http`
@@ -126,6 +127,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
   too. The project loads with `STORAGE_PATH` at that folder and `STORAGE_DRIVER=json` for the time of the load, and a
   `Storage` that `bootstrap/app.php` registers itself is now kept: build it from `STORAGE_PATH` to keep the tests
   isolated. Code that uses `Database` itself connects with the `DB_*` values: set them in `phpunit.xml`.
+- A relative path of `.env` or of the process environment, such as `STORAGE_PATH=storage` or
+  `DB_DATABASE=database.sqlite`, starts at the folder of the project, whatever the folder the server or the command
+  runs in; an empty value takes the default. With SQLite, a project that names no `DB_DATABASE` gets the file
+  `database.sqlite` of the folder of `STORAGE_PATH`, not a temporary database that each connection loses;
+  `DB_DATABASE=:memory:` still gives one. The folder of a SQLite file is created before the first connection.
+- `DB_SSL_CA` of PostgreSQL is written in quotes, so that the folder of a project may hold a space.
+- `orbel migrate` names the file that fails, such as `Migration "0002_create_orders.sql" failed: ...`, with the error of
+  the database, in a `DatabaseException`; the files before it stay applied.
 - A worker opens the connection to the database again when the server closed it between two requests, after a restart
   or `wait_timeout`: every later request answered `500` until the worker restarted. The first statement of a request
   checks the connection with `SELECT 1`, and no statement runs twice. Pass `static fn(): PDO => ...` to

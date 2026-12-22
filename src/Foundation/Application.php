@@ -69,7 +69,7 @@ final class Application implements RequestHandlerInterface
     {
         $env = Env::load($basePath . '/.env');
         $config = Config::load($basePath . '/config', $env);
-        $container = self::container($env, $config, $basePath);
+        $container = self::container($env, $config);
         $app = new self($container, self::debug($config));
         $app->versions->deprecateFromConfig($config->get('versions.deprecated'));
         $app->loadRoutes($basePath . '/routes');
@@ -77,12 +77,12 @@ final class Application implements RequestHandlerInterface
         return $app;
     }
 
-    private static function container(Env $env, Config $config, string $basePath): Container
+    private static function container(Env $env, Config $config): Container
     {
         $container = new Container();
         $container->instance(Env::class, $env);
         $container->instance(Config::class, $config);
-        Services::register($container, $env, $basePath);
+        Services::register($container, $env);
 
         return $container;
     }

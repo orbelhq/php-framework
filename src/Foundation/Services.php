@@ -28,9 +28,9 @@ use Psr\SimpleCache\CacheInterface;
  */
 final class Services
 {
-    public static function register(Container $container, Env $env, string $basePath): void
+    public static function register(Container $container, Env $env): void
     {
-        self::storage($container, $env, $env->path('STORAGE_PATH', $basePath . '/storage'));
+        self::storage($container, $env, $env->storage());
         self::sessions($container, $env);
         $container->set(Database::class, static fn(): Database => Database::fromEnv($env));
         self::logger($container, new Logger($env->get('LOG_LEVEL', 'debug')));
