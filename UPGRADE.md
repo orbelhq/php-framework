@@ -14,6 +14,10 @@ otherwise their routes are declared twice, or the file is refused because it ret
   `APP_HOSTS=192.168.1.20,api.test`.
 - An API whose own pages call `/mcp` from a browser needs its host in `APP_HOSTS`.
 - Give `->maxBody(1_048_576)` to each route that takes a JSON body of more than 128 KiB.
+- Put quotes around a value of `.env` that holds a space then a `#`: `DB_PASSWORD="a # b"`, with nothing but a comment
+  after them.
+- Write each boolean of `.env` as `true` or `false` (`1`, `yes`, `on`, `0`, `no` and `off` count too) and each integer
+  in digits without a leading zero: any other value stops the start.
 - List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
   `X-Forwarded-Proto` behind such a proxy only.
 

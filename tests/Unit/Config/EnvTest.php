@@ -34,23 +34,64 @@ final class EnvTest extends TestCase
         self::assertSame('kept', $env->get('ORBEL_ENV_ONLY_FILE'));
     }
 
-    public function testBooleansIgnoreLetterCaseAndAreFalseWhenMissing(): void
+    #[TestWith(['production # live', 'production'])]
+    #[TestWith([' # nothing', ''])]
+    #[TestWith(["a \t# b # c", 'a'])]
+    #[TestWith(['a#b', 'a#b'])]
+    #[TestWith(['#fff', '#fff'])]
+    #[TestWith(['"a # b"', 'a # b'])]
+    #[TestWith(["'a # b' # c", 'a # b'])]
+    #[TestWith(['"a" # say "b"', 'a'])]
+    #[TestWith(['"it\'s"', "it's"])]
+    #[TestWith(['"a" b', '"a" b'])]
+    #[TestWith(['"a" "b"', '"a" "b"'])]
+    #[TestWith(['"a # b" c', '"a'])]
+    #[TestWith(['"', '"'])]
+    public function testACommentIsNotPartOfAValue(string $text, string $value): void
     {
-        $env = new Env(['A' => 'TRUE', 'B' => 'Yes', 'C' => 'off']);
-
-        self::assertTrue($env->bool('A'));
-        self::assertTrue($env->bool('B'));
-        self::assertFalse($env->bool('C'));
-        self::assertFalse($env->bool('MISSING'));
+        self::assertSame(['NAME' => $value], Env::parse("NAME={$text}\n"));
     }
 
-    public function testIntegersFallBackToTheirDefaultWhenMissingOrNotANumber(): void
+    public function testABooleanIsReadInAnyCase(): void
     {
-        $env = new Env(['PORT' => '8080', 'WORD' => 'many']);
+        foreach (['1', 'TRUE', 'Yes', 'on'] as $value) {
+            self::assertTrue(new Env(['A' => $value])->bool('A'), $value);
+        }
 
-        self::assertSame(8080, $env->int('PORT'));
-        self::assertSame(0, $env->int('MISSING'));
-        self::assertSame(5, $env->int('WORD', 5));
+        foreach (['0', 'FALSE', 'No', 'off'] as $value) {
+            self::assertFalse(new Env(['A' => $value])->bool('A', default: true), $value);
+        }
+    }
+
+    public function testAMissingOrEmptyVariableHasItsDefault(): void
+    {
+        $env = new Env(['EMPTY' => '']);
+
+        self::assertSame([false, true], [$env->bool('MISSING'), $env->bool('EMPTY', default: true)]);
+        self::assertSame([0, 5], [$env->int('MISSING'), $env->int('EMPTY', 5)]);
+    }
+
+    public function testABooleanOfAnotherValueIsRefused(): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException('APP_DEBUG must be true or false, not "ture".'));
+        new Env(['APP_DEBUG' => 'ture'])->bool('APP_DEBUG');
+    }
+
+    public function testAnIntegerIsRead(): void
+    {
+        self::assertSame([8080, -1], [new Env(['A' => '8080'])->int('A'), new Env(['A' => '-1'])->int('A')]);
+    }
+
+    #[TestWith(['many'])]
+    #[TestWith(['1.5'])]
+    #[TestWith(['60 s'])]
+    #[TestWith(['007'])]
+    public function testAnotherValueThanAnIntegerIsRefused(string $value): void
+    {
+        $this->expectExceptionObject(
+            new InvalidArgumentException(sprintf('THROTTLE must be an integer, not "%s".', $value)),
+        );
+        new Env(['THROTTLE' => $value])->int('THROTTLE', 5);
     }
 
     public function testAPathOfThisMachineIsRead(): void

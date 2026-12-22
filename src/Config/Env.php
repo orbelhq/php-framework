@@ -12,6 +12,13 @@ use Orbel\Filesystem\Files;
  */
 final readonly class Env
 {
+    private const string QUOTED = '/^\s*(?:"([^"]*)"|\'([^\']*)\')\s*(?:\s#.*)?\z/s';
+
+    private const array BOOLEANS = [
+        '1' => true, 'true' => true, 'yes' => true, 'on' => true,
+        '0' => false, 'false' => false, 'no' => false, 'off' => false,
+    ];
+
     /**
      * @param array<string, string> $values
      */
@@ -56,7 +63,18 @@ final readonly class Env
     {
         $parts = explode('=', $line, 2);
 
-        return [trim($parts[0]), trim(trim($parts[1] ?? ''), '"\'')];
+        return [trim($parts[0]), self::value($parts[1] ?? '')];
+    }
+
+    /**
+     * What follows the `=` of a line: a text between quotes as it is, any other one up to its comment, which starts
+     * with a space then `#`. `API_KEY=a#b` has no comment.
+     */
+    private static function value(string $text): string
+    {
+        return preg_match(self::QUOTED, $text, $quoted) === 1
+            ? $quoted[1] . ($quoted[2] ?? '')
+            : trim((string) preg_replace('/\s#.*\z/s', '', $text));
     }
 
     /**
@@ -147,17 +165,32 @@ final readonly class Env
         return $host;
     }
 
+    /**
+     * True for `true`, `1`, `yes` and `on`, false for `false`, `0`, `no` and `off`, in any case; the default when the
+     * variable is missing or empty.
+     *
+     * @throws InvalidArgumentException when the value is another one
+     */
     public function bool(string $name, bool $default = false): bool
     {
-        $value = $this->values[$name] ?? null;
+        $value = $this->get($name);
 
-        return $value === null ? $default : in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true);
+        return $value === '' ? $default : self::BOOLEANS[strtolower($value)]
+            ?? throw new InvalidArgumentException(sprintf('%s must be true or false, not "%s".', $name, $value));
     }
 
+    /**
+     * The default when the variable is missing or empty.
+     *
+     * @throws InvalidArgumentException when the value is not an integer
+     */
     public function int(string $name, int $default = 0): int
     {
-        $value = $this->values[$name] ?? '';
+        $value = $this->get($name);
+        $number = $value === '' ? $default : filter_var($value, FILTER_VALIDATE_INT);
 
-        return is_numeric($value) ? (int) $value : $default;
+        return $number === false
+            ? throw new InvalidArgumentException(sprintf('%s must be an integer, not "%s".', $name, $value))
+            : $number;
     }
 }
