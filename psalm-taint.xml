@@ -4,6 +4,6 @@
         <directory name="src"/>
     </projectFiles>
     <stubs>
-        <file name="stubs/frankenphp.php"/>
+        <file name="stubs/frankenphp.stub"/>
     </stubs>
 </psalm>

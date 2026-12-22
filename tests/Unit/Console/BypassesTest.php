@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Bypasses;
-use Orbel\Console\PhpstanSettings;
+use Orbel\Console\ModuleMap;
 use Orbel\Console\ProjectCode;
+use Orbel\Console\ProjectSettings;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
@@ -16,13 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 final class BypassesTest extends TestCase
 {
-    private const array REQUIRED = [
-        'level' => 'max',
-        'ignoreErrors' => [],
-        'excludePaths' => ['analyseAndScan' => [], 'analyse' => []],
-        'strictRulesInstalled' => true,
-        'orbel' => [],
-    ];
+    /** A map of modules that PHPStan resolves, with no cycle. */
+    private const array MAP = ['orbel' => ['modules' => ['App\\Users' => []]]];
 
     private string $project;
 
@@ -135,39 +131,38 @@ final class BypassesTest extends TestCase
     {
         $this->write('phpunit.xml.dist', "\n<source><exclude><directory>src</directory></exclude></source>\n");
         $this->write('infection.json5', "{\n    mutators: {'@default': true, global-ignoreSourceCodeByRegex: []}\n}\n");
-        $this->write('.php-cs-fixer.php', "<?php\n\$finder->in('src')->notPath('Generated');\n");
         $this->write('psalm-taint.xml', "<psalm>\n<issueHandlers><TaintedSql/></issueHandlers>\n</psalm>\n");
         $this->write('composer.json', '{"config": {"audit": {"ignore": ["PKSA-1"]}}}');
 
         self::assertSame([
             'phpunit.xml.dist:2 a path left out of the tests or the coverage',
             'infection.json5:2 an ignored mutant',
-            '.php-cs-fixer.php:2 a path left out of the style',
             'psalm-taint.xml:2 an ignored issue or file',
             'composer.json:1 an ignored security advisory',
         ], $this->bypasses());
     }
 
-    public function testATurnedOffMutatorAndAPathLeftOutOfTheStyleAreBypasses(): void
+    public function testATurnedOffMutatorIsABypass(): void
     {
         $this->write('infection.json5', "{\n    mutators: {'@default': true,\n        TrueValue: false}\n}\n");
-        $this->write('.php-cs-fixer.dist.php', "<?php\n\n\$finder->exclude('generated');\n");
 
-        self::assertSame([
-            'infection.json5:3 a mutator turned off',
-            '.php-cs-fixer.dist.php:3 a path left out of the style',
-        ], $this->bypasses());
+        self::assertSame(['infection.json5:3 a mutator turned off'], $this->bypasses());
     }
 
-    public function testPhpstanSettingsBelowTheRequiredOnesAreBypasses(): void
+    public function testTheSettingsOfTheStyleThatTheCoreSetsAreNotRead(): void
     {
-        $settings = new PhpstanSettings($this->project, CannedRunner::phpstan(['level' => 5] + self::REQUIRED));
+        $this->write('.php-cs-fixer.dist.php', "<?php\n\n\$finder->exclude('generated');\n");
+
+        self::assertSame([], $this->bypasses());
+    }
+
+    public function testAWrongMapOfModulesIsABypass(): void
+    {
+        $settings = new ProjectSettings(new ModuleMap(new CannedRunner('Could not open input file')));
         $bypasses = new Bypasses(new ProjectCode($this->project), $settings);
 
-        self::assertSame(
-            ['PHPStan settings: the level is under max', 'PHPStan settings: src/ is not analysed'],
-            $bypasses->find(),
-        );
+        $unread = 'PHPStan settings: orbel.modules cannot be read. Could not open input file';
+        self::assertSame([$unread], $bypasses->find());
     }
 
     public function testAFileThatIsNeitherCodeNorSettingsIsNotRead(): void
@@ -219,13 +214,14 @@ final class BypassesTest extends TestCase
         self::assertSame([$link], $this->bypasses());
     }
 
-    public function testASettingsFileThatIsCodeIsReadForBoth(): void
+    public function testAFileWhoseNameTheToolsCannotBeGivenIsABypass(): void
     {
-        $this->write('.php-cs-fixer.php', "<?php\n\n\$finder->notPath('generated'); // @phpstan-ignore-line\n");
+        $this->write("src/Caf\xE9.php", "<?php\n");
+        $this->write('src/Back\\Slash.php', "<?php\n");
 
         self::assertSame([
-            '.php-cs-fixer.php:3 @phpstan-ignore',
-            '.php-cs-fixer.php:3 a path left out of the style',
+            'src/Back\\Slash.php a name that is not UTF-8 or holds a backslash, which the tools cannot be given',
+            'src/Caf?.php a name that is not UTF-8 or holds a backslash, which the tools cannot be given',
         ], $this->bypasses());
     }
 
@@ -236,8 +232,7 @@ final class BypassesTest extends TestCase
 
         $missing = $this->project . '/missing';
 
-        $settings = new PhpstanSettings($missing, CannedRunner::phpstan(self::REQUIRED));
-        new Bypasses(new ProjectCode($missing), $settings)->find();
+        new Bypasses(new ProjectCode($missing), self::settings())->find();
     }
 
     /**
@@ -245,10 +240,12 @@ final class BypassesTest extends TestCase
      */
     private function bypasses(): array
     {
-        $paths = ['paths' => [$this->project . '/src', $this->project . '/tests']];
-        $settings = new PhpstanSettings($this->project, CannedRunner::phpstan($paths + self::REQUIRED));
+        return new Bypasses(new ProjectCode($this->project), self::settings())->find();
+    }
 
-        return new Bypasses(new ProjectCode($this->project), $settings)->find();
+    private static function settings(): ProjectSettings
+    {
+        return new ProjectSettings(new ModuleMap(CannedRunner::phpstan(self::MAP)));
     }
 
     private function write(string $file, string $contents): void

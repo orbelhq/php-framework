@@ -11,8 +11,8 @@ use PhpToken;
 /**
  * Finds what turns a check of `orbel check` off: a comment that silences PHPStan, PHP-CS-Fixer, the coverage, the
  * mutation tests or the duplication check, a skipped or conditional test, a test that asserts nothing, a setting
- * or a link to a folder that hides code from a tool, or PHPStan settings below those required
- * ({@see PhpstanSettings}). No justification makes one acceptable: fix the code instead.
+ * or a link to a folder that hides code from a tool, or a map of modules that is wrong ({@see ProjectSettings}). No
+ * justification makes one acceptable: fix the code instead.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -39,17 +39,15 @@ final readonly class Bypasses
         'phpunit.xml.dist' => ['a path left out of the tests or the coverage' => '/<exclude\b/'],
         'phpunit.xml' => ['a path left out of the tests or the coverage' => '/<exclude\b/'],
         'infection.json5' => ['an ignored mutant' => '/\bignore/', 'a mutator turned off' => '/:\s*false\b/'],
-        '.php-cs-fixer.dist.php' => self::STYLE,
-        '.php-cs-fixer.php' => self::STYLE,
         'psalm-taint.xml' => ['an ignored issue or file' => '/<(?:issueHandlers|ignoreFiles)\b/'],
         'composer.json' => ['an ignored security advisory' => '/"audit"\s*:\s*\{[^}]*"ignore"/'],
     ];
 
-    private const array STYLE = ['a path left out of the style' => '/->(?:notPath|notName|exclude)\(/'];
+    private const string NAME = 'a name that is not UTF-8 or holds a backslash, which the tools cannot be given';
 
     private const string FOLDER_LINK = 'a link to a folder, which hides its files from the check';
 
-    public function __construct(private ProjectCode $code, private PhpstanSettings $phpstan) {}
+    public function __construct(private ProjectCode $code, private ProjectSettings $settings) {}
 
     /**
      * @return list<string> one line for each bypass: the file, its line when it has one, and what it turns off
@@ -58,12 +56,28 @@ final readonly class Bypasses
      */
     public function find(): array
     {
-        $code = array_merge(...array_map($this->inCodeFile(...), $this->code->files()));
+        $files = $this->code->files();
+        $code = array_merge(...array_map($this->inCodeFile(...), $files));
         $settingsFiles = array_filter(array_keys(self::SETTINGS), $this->exists(...));
         $settings = array_merge(...array_map($this->inSettingsFile(...), $settingsFiles));
         $links = array_map(self::folderLink(...), $this->code->folderLinks());
+        $names = array_map(self::nameOf(...), array_filter($files, self::isUnreadable(...)));
 
-        return [...$code, ...$settings, ...$links, ...$this->phpstan->bypasses()];
+        return [...$code, ...$settings, ...$links, ...$names, ...$this->settings->bypasses()];
+    }
+
+    /**
+     * Whether the tools could not be given this name: one that is not UTF-8, or that holds a `\`, which PHPStan reads
+     * as a separator of folders.
+     */
+    private static function isUnreadable(string $file): bool
+    {
+        return !mb_check_encoding($file, 'UTF-8') || str_contains($file, '\\');
+    }
+
+    private static function nameOf(string $file): string
+    {
+        return mb_scrub($file, 'UTF-8') . ' ' . self::NAME;
     }
 
     private static function folderLink(string $link): string

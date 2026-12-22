@@ -22,6 +22,7 @@ final class TestRunTest extends TestCase
     {
         $this->project = sys_get_temp_dir() . '/orbel-test-run-' . bin2hex(random_bytes(4));
         Folders::create($this->project . '/tests', Folders::PRIVATE_FOLDER);
+        Folders::create($this->project . '/log', Folders::PRIVATE_FOLDER);
         symlink(dirname(__DIR__, 2) . '/vendor', $this->project . '/vendor');
     }
 
@@ -66,6 +67,6 @@ final class TestRunTest extends TestCase
      */
     private function tested(): array
     {
-        return new TestRun(new SystemRunner($this->project))->run();
+        return new TestRun(new SystemRunner($this->project))->run($this->project . '/log');
     }
 }

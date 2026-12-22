@@ -81,7 +81,7 @@ bound.
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
 `phpstan.neon.dist` lists the modules that each one may use; `ModuleDependencyRule` refuses any other use, and
-`PhpstanSettings` a cycle in that map. `Foundation` wires the others together.
+`ProjectSettings` a cycle in that map. `Foundation` wires the others together.
 
 | Module | Role | Start reading at |
 | --- | --- | --- |
@@ -109,8 +109,10 @@ Other folders:
 | Folder | Content |
 | --- | --- |
 | `bin/orbel` | Entry point of the command line, installed in a project's `vendor/bin` |
-| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request()` and its `RequestBodyException`) |
-| `.githooks/` | The hooks that run the checks; `composer install` enables them |
+| `stubs/` | Declarations for static analysis only (`frankenphp_handle_request()` and its `RequestBodyException`), read by `extension.neon` |
+| `extension.neon` | The PHPStan configuration of the Orbel rules, included by the core and by projects |
+| `php-cs-fixer.php` | The code style of the core and of every project, with which `orbel check` runs PHP-CS-Fixer |
+| `.githooks/` | The pre-commit hook runs `orbel check`, the pre-push hook `composer check`; `composer install` enables them |
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
 | `tests/Integration` | Full requests through `Application`, on the small shop of `tests/Fixtures/Shop` |
 | `tests/Contracts` | What a table and a migration do on every database, run on SQLite by `tests/Unit` |
@@ -199,7 +201,7 @@ Every command answers `--json`, so that tools and AI agents can read its output.
 ### A limit or a rule of the code
 
 The limits are the constants of `FunctionSizeRule` and `FileSizeRule`, the vague words those of `VagueName`, the bypasses
-those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit is
+those of `Bypasses` and the settings of PHPStan those of `PhpstanConfig` (`src/Console`). A limit is
 never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
 `tests/Unit/PHPStan` with code to refuse in a `.phps` file of `tests/Fixtures/PHPStan`.
 

@@ -6,7 +6,6 @@ namespace Orbel\Console;
 
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
-use Orbel\Filesystem\Folders;
 
 /**
  * The tests of `orbel check`: every test of `tests/`, without the settings of the project, failing on any issue,
@@ -31,20 +30,15 @@ final readonly class TestRun
     public function __construct(private ProcessRunner $runner) {}
 
     /**
+     * @param string $folder a private folder that holds the log of PHPUnit
+     *
      * @return array{exit_code: int, output: string}
      *
-     * @throws FilesystemException when the folder of the log cannot be created, read or removed
+     * @throws FilesystemException when the log exists and cannot be read
      */
-    public function run(): array
+    public function run(string $folder): array
     {
-        $folder = sys_get_temp_dir() . '/orbel-check-' . bin2hex(random_bytes(8));
-        Folders::create($folder, Folders::PRIVATE_FOLDER);
-
-        try {
-            return self::checked($this->runner->capture(self::command($folder . '/phpunit.log')), $folder);
-        } finally {
-            Folders::remove($folder);
-        }
+        return self::checked($this->runner->capture(self::command($folder . '/phpunit.log')), $folder);
     }
 
     /**
