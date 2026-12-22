@@ -31,6 +31,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `routes/api.php`, created when it is missing. They no longer write `routes/v{n}/products.php`.
 - `orbel version:new` lists the domains of the last version in the next one, in `routes/api.php`. It still copies the
   files of a project that has a file per version. It prints `Written:` instead of `Created:`.
+- A rule of a route with other arguments than its own stops the start, with a message that shows how to write it:
+  `min:abc`, `string:80`, `unique` without a table or `unique:users,email` passed without a word.
 
 ### Fixed
 
@@ -47,6 +49,17 @@ All notable changes to `orbel/framework` are documented here. The format follows
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with
   `--json`.
 - The next step that `make:controller` prints names the routes of the domain, `src/Orders/Interface/OrderRoutes.php`.
+- A resource renders wherever the body holds it: one in a field of a plain object was `{}`.
+- A path is matched as it is written: the `.` of `/files/{slug}.json` matched any character.
+- An unknown rule of a route stops the start, instead of failing every request to that route.
+- `$router->resource('tags', ['name' => 'required'])` failed on its list and its update: `required` was the only rule.
+- `required | in:a, b`, with spaces, is `required|in:a,b` everywhere: the field was required in a partial update, and
+  a filter or a stored row of it kept its text.
+- The OpenAPI document gives the values of `integer|in:1,2` as numbers, and `null` among those of a `nullable` field.
+- An optional service of an interface or an abstract class, such as `?Mailer $mailer = null`, takes its default value
+  until one is registered: a constructor or an action that asked for it failed.
+- A JSON table keeps the id of its last deleted row only: every deleted row stayed in the file for ever.
+- An error whose message is not UTF-8, such as one of the system, is still told in debug: it had no body.
 
 ## [2.1.0] - 2026-12-22
 

@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Routing;
 
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cors\Cors;
+use Orbel\Routing\PathPattern;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
@@ -69,6 +70,14 @@ final class RouterEdgesTest extends TestCase
             ['List books', 'Show one of books', 'Create in books', 'Update in books', 'Delete from books'],
             array_map(static fn(Route $route): string => $route->summary, $router->routes),
         );
+    }
+
+    public function testAPathIsMatchedAsItIsWritten(): void
+    {
+        $pattern = new PathPattern('/files/{slug:slug}.v1+zip#{id}');
+
+        self::assertSame(['slug' => 'a-b', 'id' => 7], $pattern->match('/files/a-b.v1+zip#7'));
+        self::assertNull($pattern->match('/files/a-bxv11zip#7'));
     }
 
     public function testAToolIsNamedInLowerCase(): void

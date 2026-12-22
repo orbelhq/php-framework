@@ -47,18 +47,18 @@ final readonly class Rule
     }
 
     /**
-     * @return list<self>
+     * @return list<self> none for an empty text, such as the rules of a field that was only `required`
      */
     public static function parse(string $rules): array
     {
-        $parsed = [];
+        return trim($rules) === '' ? [] : array_map(self::one(...), explode('|', $rules));
+    }
 
-        foreach (explode('|', $rules) as $rule) {
-            [$name, $arguments] = array_pad(explode(':', trim($rule), 2), 2, '');
-            $parsed[] = new self($name, $arguments === '' ? [] : explode(',', $arguments));
-        }
+    private static function one(string $rule): self
+    {
+        [$name, $arguments] = array_pad(explode(':', trim($rule), 2), 2, '');
 
-        return $parsed;
+        return new self($name, $arguments === '' ? [] : array_map(trim(...), explode(',', $arguments)));
     }
 
     /**

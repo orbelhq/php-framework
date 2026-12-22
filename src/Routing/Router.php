@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use Orbel\Data\ResourceActions;
 use Orbel\Http\HttpException;
+use Orbel\Validation\DeclaredRules;
 use Orbel\Validation\Rule;
 use Orbel\Validation\StoredRow;
 
@@ -90,6 +91,7 @@ final class Router
      */
     public function resource(string $name, array $rules, array $only = self::RESOURCE_ACTIONS): ResourceRoutes
     {
+        $rules = DeclaredRules::of($rules);
         $declarations = $this->resourceRoutes(new ResourceActions($name, new StoredRow($rules)->typed(...)), $rules);
         $actions = array_intersect(self::RESOURCE_ACTIONS, $only);
         $routes = array_map(static fn(string $action): Route => $declarations[$action]($name), $actions);
@@ -131,22 +133,7 @@ final class Router
     public function version(int $version, Closure ...$routes): void
     {
         foreach ($routes as $domain) {
-            $this->declare($version, $domain);
-        }
-    }
-
-    /**
-     * @param Closure(self): void $routes
-     */
-    private function declare(int $version, Closure $routes): void
-    {
-        $previous = [$this->prefix, $this->version];
-        [$this->prefix, $this->version] = ['/v' . $version, $version];
-
-        try {
-            $routes($this);
-        } finally {
-            [$this->prefix, $this->version] = $previous;
+            $this->within('/v' . $version, $version, $domain);
         }
     }
 
@@ -155,13 +142,23 @@ final class Router
      */
     public function group(string $prefix, Closure $routes): void
     {
-        $previous = $this->prefix;
-        $this->prefix .= '/' . trim($prefix, '/');
+        $this->within($this->prefix . '/' . trim($prefix, '/'), $this->version, $routes);
+    }
+
+    /**
+     * Declares routes under a prefix and in a version, then takes back those of before.
+     *
+     * @param Closure(self): void $routes
+     */
+    private function within(string $prefix, ?int $version, Closure $routes): void
+    {
+        $previous = [$this->prefix, $this->version];
+        [$this->prefix, $this->version] = [$prefix, $version];
 
         try {
             $routes($this);
         } finally {
-            $this->prefix = $previous;
+            [$this->prefix, $this->version] = $previous;
         }
     }
 

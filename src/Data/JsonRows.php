@@ -105,11 +105,17 @@ final class JsonRows
     }
 
     /**
+     * The contents of the file. Of the deleted rows, it keeps only one of the highest id, which the next row follows.
+     *
      * @param array<int, array<array-key, mixed>|null> $rows
      */
     public static function encode(array $rows): string
     {
-        return json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+        $last = max([0, ...array_keys($rows)]);
+        $isKept = static fn(?array $row, int $id): bool => $row !== null || $id === $last;
+        $kept = array_filter($rows, $isKept, ARRAY_FILTER_USE_BOTH);
+
+        return json_encode($kept, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
     }
 
     /**

@@ -56,6 +56,13 @@ final class ProblemDetailsTest extends TestCase
         self::assertSame('Disk is full', $shown['detail'] ?? null);
     }
 
+    public function testTheMessageOfASystemThatIsNotUtf8IsStillTold(): void
+    {
+        $shown = self::problemOf(new RuntimeException("Acc\xE8s refus\xE9"), true);
+
+        self::assertSame("Acc\u{FFFD}s refus\u{FFFD}", $shown['detail'] ?? null);
+    }
+
     public function testAnUnexpectedErrorTellsItsTraceInDebug(): void
     {
         self::assertIsList(self::problemOf(new RuntimeException('Disk is full'), true)['trace'] ?? null);

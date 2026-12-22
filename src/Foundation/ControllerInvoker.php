@@ -150,11 +150,9 @@ final readonly class ControllerInvoker
 
     private function service(ReflectionParameter $parameter): mixed
     {
-        $type = $parameter->getType();
+        $service = $this->container->serviceOf($parameter);
 
-        return $type instanceof ReflectionNamedType && !$type->isBuiltin()
-            ? $this->container->get($type->getName())
-            : self::defaultValue($parameter);
+        return $service === '' ? self::defaultValue($parameter) : $this->container->get($service);
     }
 
     private static function defaultValue(ReflectionParameter $parameter): mixed

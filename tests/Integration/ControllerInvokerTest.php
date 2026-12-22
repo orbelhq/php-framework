@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use ArrayObject;
+use Countable;
 use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Router;
@@ -25,6 +27,7 @@ final class ControllerInvokerTest extends TestCase
         $app = new Application($this->container, debug: true);
         $app->routes(static function (Router $router): void {
             $router->get('/limit', static fn(int $limit = 10): array => ['limit' => $limit]);
+            $router->get('/counter', static fn(?Countable $counter = null): array => ['size' => $counter?->count()]);
             $router->get('/name', static fn(string $name): array => ['name' => $name]);
             $router->get('/users/{id}', [UserController::class, 'show']);
         });
@@ -34,6 +37,14 @@ final class ControllerInvokerTest extends TestCase
     public function testAParameterOutsideTheRouteTakesItsDefault(): void
     {
         self::assertSame(['data' => ['limit' => 10]], $this->client->get('/limit')->json());
+    }
+
+    public function testAnOptionalServiceTakesItsDefaultUntilItIsRegistered(): void
+    {
+        self::assertSame(['data' => ['size' => null]], $this->client->get('/counter')->json());
+
+        $this->container->instance(Countable::class, new ArrayObject(['a', 'b']));
+        self::assertSame(['data' => ['size' => 2]], $this->client->get('/counter')->json());
     }
 
     public function testAParameterThatNothingProvidesIsAnError(): void

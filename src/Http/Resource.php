@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use JsonSerializable;
 use LogicException;
+use Override;
 
 /**
  * The JSON shape of a model, the public contract of the API. A resource only lists its fields:
@@ -32,7 +34,7 @@ use LogicException;
  *
  * @mixin T
  */
-abstract class Resource
+abstract class Resource implements JsonSerializable
 {
     /** @var array<array-key, mixed> the public properties of the model, read once */
     private readonly array $properties;
@@ -75,6 +77,15 @@ abstract class Resource
      * @return array<string, mixed>
      */
     abstract public function toArray(): array;
+
+    /**
+     * A resource renders wherever the body holds it: as the whole of it, in a list, or in a field of another one.
+     */
+    #[Override]
+    public function jsonSerialize(): mixed
+    {
+        return $this->toArray();
+    }
 
     /**
      * The listed properties of the model, keyed by their name, in the order of the list. A name is checked when the
