@@ -74,7 +74,7 @@ final class MakeApiCommandTest extends TestCase
             $this->routes(),
         );
         self::assertStringContainsString(
-            "    \$router->post('/products', [\$controller, 'store'])\n"
+            "    \$router->post(\$path, [\$controller, 'store'])\n"
             . "        ->summary('Create a product')\n"
             . '        ->rules(ProductController::STORE);',
             $this->routes(),

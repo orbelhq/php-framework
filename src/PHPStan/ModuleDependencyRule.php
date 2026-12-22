@@ -17,7 +17,10 @@ use PHPStan\Rules\RuleErrorBuilder;
  * dependencies lets it, and that map has no cycle. It never names a class in a layer of that module, `Interface`,
  * `Application` or `Infrastructure` (`App\Users\Infrastructure\UserRepository`): it goes through the façade at the
  * root of the module, which gives the models of `Domain`.
- * Code under the root namespace of the modules, such as `Orbel`, belongs to one of them.
+ * The first segment of the first key of the map gives the root, so modules sit right under a root of one segment,
+ * such as `App`. A namespace right under it that the map does not list, such as `App\Http`, is a module that uses no
+ * other module, and that each module of the map may use. Code right in the root namespace is in no module. An empty
+ * map checks nothing.
  *
  * @implements Rule<Node\Name>
  */
@@ -51,34 +54,65 @@ final readonly class ModuleDependencyRule implements Rule
     {
         $namespace = (string) $scope->getNamespace();
         $from = $this->moduleOf($namespace);
-        $to = $this->moduleOf($node->toString());
+        $to = $this->moduleOf(self::namespaceOf($node->toString()));
 
         return match (true) {
             $from === '' => $this->outsideModules($namespace),
-            in_array($to, $this->allowed($from), true) => self::outsideLayers($from, $to, $node->toString()),
-            default => [self::error($from, $to)],
+            $this->mayUse($from, $to) => self::outsideLayers($from, $to, $node->toString()),
+            default => [$this->error($from, $to)],
         };
     }
 
     /**
-     * @return list<IdentifierRuleError> an error for code under the root namespace that is in no module
+     * @return list<IdentifierRuleError> an error for code right in the root namespace, which is in no module
      */
     private function outsideModules(string $namespace): array
     {
-        $message = sprintf('The namespace %s is in no module: add its module to parameters.orbel.modules.', $namespace);
+        $message = sprintf('The code of %1$s is in no module: move it into one, such as %1$s\\Orders.', $namespace);
         $error = RuleErrorBuilder::message($message)->identifier('orbel.moduleDependency')->build();
 
-        return $this->root !== '' && str_starts_with($namespace . '\\', $this->root . '\\') ? [$error] : [];
+        return $namespace !== '' && $namespace === $this->root ? [$error] : [];
     }
 
     /**
-     * The module of a namespace or a class name, or an empty string outside every module.
+     * The module of a namespace: the module of the map that holds it, else its namespace right under the root, such
+     * as `App\Http` for `App\Http\Middleware`, else an empty string outside every module.
      */
-    private function moduleOf(string $name): string
+    private function moduleOf(string $namespace): string
     {
-        $holds = static fn(string $module): bool => $name === $module || str_starts_with($name, $module . '\\');
+        $holds = static fn(string $module): bool => str_starts_with($namespace . '\\', $module . '\\');
 
-        return array_find(array_keys($this->modules), $holds) ?? '';
+        return array_find(array_keys($this->modules), $holds) ?? $this->rightUnderTheRoot($namespace);
+    }
+
+    /**
+     * The namespace right under the root that holds a namespace, such as `App\Http` for `App\Http\Middleware`, or an
+     * empty string outside the root.
+     */
+    private function rightUnderTheRoot(string $namespace): string
+    {
+        $parts = explode('\\', $namespace);
+
+        return $parts[0] === $this->root && count($parts) > 1 ? $parts[0] . '\\' . $parts[1] : '';
+    }
+
+    /**
+     * Whether a module may use another: one it lists, or, for a module of the map, one the map does not list.
+     */
+    private function mayUse(string $from, string $to): bool
+    {
+        return in_array($to, $this->allowed($from), true)
+            || (array_key_exists($from, $this->modules) && !array_key_exists($to, $this->modules));
+    }
+
+    /**
+     * The namespace of a class name, such as `App\Users` for `App\Users\User`, or an empty string for a global name.
+     */
+    private static function namespaceOf(string $class): string
+    {
+        $last = strrpos($class, '\\');
+
+        return $last === false ? '' : substr($class, 0, $last);
     }
 
     /**
@@ -119,9 +153,16 @@ final readonly class ModuleDependencyRule implements Rule
         return $layer && $to !== $from ? [$error] : [];
     }
 
-    private static function error(string $from, string $to): IdentifierRuleError
+    /**
+     * The error of a use that the map does not allow: a module of the map goes through a module it depends on, a
+     * module that the map does not list joins it.
+     */
+    private function error(string $from, string $to): IdentifierRuleError
     {
-        $message = sprintf('The module %s may not use %s: go through a module it depends on.', $from, $to);
+        $remedy = array_key_exists($from, $this->modules)
+            ? 'go through a module it depends on'
+            : sprintf('list %s in parameters.orbel.modules with the modules it uses', $from);
+        $message = sprintf('The module %s may not use %s: %s.', $from, $to, $remedy);
 
         return RuleErrorBuilder::message($message)->identifier('orbel.moduleDependency')->build();
     }

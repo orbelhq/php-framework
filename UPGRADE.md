@@ -24,6 +24,7 @@ otherwise their routes are declared twice, or the file is refused because it ret
   `409` of a unique column.
 - List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
   `X-Forwarded-Proto` behind such a proxy only.
+- `Resource` has a final method `only()`: a resource of yours that declares its own `only()` renames it.
 
 ## From 1.x to 2.0
 

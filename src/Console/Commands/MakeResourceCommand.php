@@ -8,7 +8,9 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Console\Arguments;
+use Orbel\Console\ClassName;
 use Orbel\Console\Command;
+use Orbel\Console\FieldName;
 use Orbel\Console\Output;
 use Orbel\Console\ResourceRoutes;
 use Orbel\Console\RoutesFile;
@@ -26,6 +28,12 @@ use RuntimeException;
  */
 final readonly class MakeResourceCommand implements Command
 {
+    /** What to give instead of a name that `orbel check` refuses. */
+    private const string NAME_HINT = 'orbel make:resource Product name:string';
+
+    /** What to do with a resource whose name `orbel check` refuses, before it is ejected. */
+    private const string EJECT_HINT = 'orbel make:resource Product --eject, after renaming the resource and its table';
+
     private const array TYPES = ['string' => 'string', 'int' => 'integer', 'float' => 'numeric', 'bool' => 'boolean'];
 
     private const array PHP_TYPES = ['integer' => 'int', 'numeric' => 'float', 'boolean' => 'bool', 'array' => 'array'];
@@ -63,8 +71,8 @@ final readonly class MakeResourceCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $name = self::modelName($arguments->first());
         $eject = $arguments->has('eject');
+        $name = self::modelName($arguments, $eject);
         [$rules, $version] = $eject ? $this->ejected($name) : $this->defined($arguments);
         $files = $this->write($name, $rules, self::path($name, $eject), $version);
         $output->files($arguments, 'Written', $files, $eject ? self::NEXT_EJECTED : self::NEXT);
@@ -72,20 +80,14 @@ final readonly class MakeResourceCommand implements Command
         return 0;
     }
 
-    private static function modelName(?string $name): string
+    private static function modelName(Arguments $arguments, bool $eject): string
     {
-        $name ??= '';
-
-        return preg_match('/^[A-Z][A-Za-z0-9]*\z/', $name) === 1
-            ? $name
-            : throw new InvalidArgumentException(
-                'Give a model name in PascalCase: orbel make:resource Product name:string',
-            );
+        return ClassName::of((string) $arguments->first(), $eject ? self::EJECT_HINT : self::NAME_HINT);
     }
 
     /**
-     * The path of the routes: an ejected resource keeps its own, which is its table: `/order_items` for
-     * `$router->resource('order_items', ...)`.
+     * The path of the routes: an ejected resource keeps its own, which is its table: `/order_lines` for
+     * `$router->resource('order_lines', ...)`.
      */
     private static function path(string $name, bool $eject): string
     {
@@ -172,12 +174,13 @@ final readonly class MakeResourceCommand implements Command
      * the function of its routes in the file of the version, such as `routes/v1.php`.
      *
      * @param array<string, string> $rules field => validation rules of the creation
-     * @param string $path the path of its routes, such as `/order-items`
+     * @param string $path the path of its routes, such as `/order-lines`
      *
      * @return list<string> the files written, relative to the project
      *
      * @throws RuntimeException when a file of the domain already exists, or the routes file has no place for its routes
-     * @throws InvalidArgumentException when a field name is not a plain identifier, or is `id`, which every model has
+     * @throws InvalidArgumentException when a field name is not a plain identifier, holds a vague word, or is `id`,
+     *     which every model has
      */
     public function write(string $name, array $rules, string $path, int $version): array
     {
@@ -197,16 +200,14 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function assertFields(array $fields): void
     {
-        $invalid = array_find($fields, static fn(int|string $field): bool => !self::isField((string) $field));
+        $problems = array_map(static fn(int|string $field): ?string => FieldName::problem((string) $field), $fields);
+        $first = array_find_key($problems, static fn(?string $problem): bool => $problem !== null);
 
-        if ($invalid !== null) {
-            throw new InvalidArgumentException(sprintf('"%s" cannot be a field of a model.', $invalid));
+        if ($first !== null) {
+            $message = sprintf('"%s" cannot be a field of a model: it %s.', $fields[$first], $problems[$first]);
+
+            throw new InvalidArgumentException($message);
         }
-    }
-
-    private static function isField(string $field): bool
-    {
-        return preg_match('/^[a-z_][a-z0-9_]*\z/i', $field) === 1 && strtolower($field) !== 'id';
     }
 
     /**
@@ -216,16 +217,14 @@ final readonly class MakeResourceCommand implements Command
      */
     private static function values(string $name, array $rules): array
     {
-        $variable = lcfirst($name);
-        $line = static fn(string $field): string => sprintf("            '%s' => \$this->%s,\n", $field, $field);
+        $line = static fn(string $field): string => sprintf("        '%s',\n", $field);
 
         return [
             '{{name}}' => $name,
             '{{plural}}' => Plural::of($name),
             '{{lower}}' => Plural::words($name, ' '),
             '{{lowerPlural}}' => Plural::table($name),
-            '{{variable}}' => $variable,
-            '{{variablePlural}}' => Plural::of($variable),
+            '{{variablePlural}}' => Plural::of(lcfirst($name)),
             '{{properties}}' => self::properties($rules),
             '{{fields}}' => implode('', array_map($line, array_keys($rules))),
         ];

@@ -14,11 +14,6 @@ use InvalidArgumentException;
 final class SafeSchema
 {
     /**
-     * A field name that can be written as a PHP property and an array key, never as code.
-     */
-    private const string FIELD = '/^[a-z_][a-z0-9_]*\z/i';
-
-    /**
      * An enum value cannot hold what separates rules (`|`) or values (`,`), nor a control character.
      */
     private const string ENUM_VALUE = '/^[^|,\x00-\x1f\x7f]+\z/';
@@ -48,19 +43,16 @@ final class SafeSchema
      */
     private static function checkField(string $path, string $name, array $field): void
     {
-        $problems = [self::nameProblem($name), self::enumProblem($field), self::boundProblem($field)];
+        $problems = [
+            FieldName::problem($name),
+            self::enumProblem($field),
+            self::boundProblem($field),
+        ];
         $problem = array_find($problems, static fn(?string $problem): bool => $problem !== null);
 
         if ($problem !== null) {
             throw self::unsafe($path, $name, $problem);
         }
-    }
-
-    private static function nameProblem(string $name): ?string
-    {
-        return preg_match(self::FIELD, $name) === 1 && strtolower($name) !== 'id'
-            ? null
-            : 'is not a valid field name ([a-z_][a-z0-9_]*, not id)';
     }
 
     /**

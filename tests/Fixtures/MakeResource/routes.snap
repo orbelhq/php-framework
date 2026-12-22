@@ -7,22 +7,23 @@ use Orbel\Routing\Router;
 
 $solarPanels = static function (Router $router): void {
     $controller = SolarPanelController::class;
-    $router->get('/solar-panels', [$controller, 'index'])
+    $path = '/solar-panels';
+    $router->get($path, [$controller, 'index'])
         ->summary('List the solar panels')
         ->rules(SolarPanelController::INDEX);
 
-    $router->get('/solar-panels/{id}', [$controller, 'show'])
+    $router->get($path . '/{id}', [$controller, 'show'])
         ->summary('Show a solar panel');
 
-    $router->post('/solar-panels', [$controller, 'store'])
+    $router->post($path, [$controller, 'store'])
         ->summary('Create a solar panel')
         ->rules(SolarPanelController::STORE);
 
-    $router->patch('/solar-panels/{id}', [$controller, 'update'])
+    $router->patch($path . '/{id}', [$controller, 'update'])
         ->summary('Change a solar panel')
         ->rules(SolarPanelController::UPDATE);
 
-    $router->delete('/solar-panels/{id}', [$controller, 'destroy'])
+    $router->delete($path . '/{id}', [$controller, 'destroy'])
         ->summary('Delete a solar panel');
 };
 

@@ -17,7 +17,7 @@ parameters:
         modules:
             Orbel\Cache: [Orbel\Filesystem]
             Orbel\Config: [Orbel\Filesystem]
-            Orbel\Console: [Orbel\Cache, Orbel\Config, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Mcp, Orbel\Routing, Orbel\Validation]
+            Orbel\Console: [Orbel\Cache, Orbel\Config, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Validation]
             Orbel\Container: []
             Orbel\Cors: []
             Orbel\Data: [Orbel\Database, Orbel\Filesystem, Orbel\Http]

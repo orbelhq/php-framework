@@ -11,7 +11,8 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Add it to a route with ->middleware(RequireAdmin::class), or to every route with $app->middleware(RequireAdmin::class).
+ * Add it to a route with ->middleware(RequireAdmin::class),
+ * or to every route with $app->middleware(RequireAdmin::class).
  */
 final readonly class RequireAdmin implements MiddlewareInterface
 {

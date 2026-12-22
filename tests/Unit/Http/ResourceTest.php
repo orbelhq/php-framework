@@ -23,6 +23,21 @@ final class ResourceTest extends TestCase
         );
     }
 
+    public function testAResourceListsTheFieldsOfItsModelInTheirOrder(): void
+    {
+        $resource = LampFieldsResource::make(self::lamp(1, 'Arc'));
+
+        self::assertSame(['name' => 'Arc', 'id' => 1], $resource->toArray());
+        self::assertSame([], $resource->listed([]));
+    }
+
+    public function testAListedFieldThatTheModelLacksIsAnError(): void
+    {
+        $this->expectExceptionObject(new LogicException(sprintf('%s has no public property $color.', Lamp::class)));
+
+        LampFieldsResource::make(self::lamp(1, 'Arc'))->listed(['id', 'color']);
+    }
+
     public function testAMissingPropertyIsAnErrorAtRuntimeAsForPhpStan(): void
     {
         $this->expectException(LogicException::class);

@@ -61,8 +61,9 @@ another method answers `405` with `Allow`.
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
 `phpstan.neon.dist` lists the modules that each module may use; `ModuleDependencyRule` refuses any other use, the use of
 a class in the `Interface`, `Application` or `Infrastructure` layer of another module (a project's domains have them),
-any cycle in that map, and any code under `Orbel\` outside a listed module. `LayerDependencyRule` keeps the layers of a
-domain in order. `Foundation` wires the others together.
+any cycle in that map, and any code right in `Orbel\`. Once the map lists a module, a namespace of the first level that
+it does not list is a module that uses no other module. `LayerDependencyRule` keeps the layers of a domain in order.
+`Foundation` wires the others together.
 
 | Module | Main classes | Role |
 | --- | --- | --- |
@@ -81,8 +82,8 @@ domain in order. `Foundation` wires the others together.
 | `Throttle` | `Throttle` | Middleware that limits the requests of each client, counted with the `increment()` of the cache |
 | `Mcp` | `Server`, `Tools` | Answers the JSON-RPC messages of the Model Context Protocol for a list of tools |
 | `Config` | `Config`, `Env` | `config/*.php` files and the `.env` file |
-| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Bypasses`, `PhpstanSettings`, `ResourceRoutes`, `RoutesFile`, `SafeSchema`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code; `McpCommand` is the development MCP server; `Bypasses` finds what turns a check of `orbel check` off, `PhpstanSettings` the PHPStan settings below those required |
-| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `LayerDependencyRule`, `ModelProperties` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; never loaded at run time |
+| `Console` | `Kernel`, `Command`, `Arguments`, `Output`, `ProcessRunner`, `SystemRunner`, `Bypasses`, `PhpstanSettings`, `ResourceRoutes`, `RoutesFile`, `SafeSchema`, `ClassName`, `FieldName`, `Commands\*` | The `orbel` command line (`bin/orbel`); `Stubs/` holds the templates of the `make:*` commands, `ClassName` and `FieldName` check the names of what they write, `ResourceRoutes` writes their routes and `SafeSchema` checks the OpenAPI body that `make:api` writes as code; `McpCommand` is the development MCP server; `Bypasses` finds what turns a check of `orbel check` off, `PhpstanSettings` the PHPStan settings below those required |
+| `PHPStan` | `FunctionSizeRule`, `FileSizeRule`, `NamingRule`, `ModuleDependencyRule`, `LayerDependencyRule`, `ModelProperties`, `VagueName` | The PHPStan rules of the Orbel limits, loaded by `extension.neon` in the core and in every project; `ModelProperties` tells PHPStan that the hydrator initializes the properties of a `#[Model]`; `VagueName`, the words that `NamingRule` refuses, is also read by the `make:*` commands; never loaded by the API at run time |
 | `Testing` | `TestCase`, `TestClient`, `TestResponse` | Base class of project tests: sends requests to the application in memory and asserts on the responses |
 
 Other folders:

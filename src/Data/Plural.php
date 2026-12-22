@@ -12,7 +12,7 @@ namespace Orbel\Data;
  */
 final class Plural
 {
-    /** Where a new word starts in a model name: `OrderItem` is `Order Item`, `APIKey` is `API Key`. */
+    /** Where a new word starts in a model name: `OrderLine` is `Order Line`, `APIKey` is `API Key`. */
     private const string WORD = '/(?<=[a-z0-9])[A-Z]|(?<=[A-Z])[A-Z](?=[a-z])/';
 
     public static function of(string $word): string
@@ -25,7 +25,7 @@ final class Plural
     }
 
     /**
-     * The table of a model: its plural in snake_case, `OrderItem` is `order_items`, `APIKey` is `api_keys`.
+     * The table of a model: its plural in snake_case, `OrderLine` is `order_lines`, `APIKey` is `api_keys`.
      */
     public static function table(string $model): string
     {
@@ -33,7 +33,7 @@ final class Plural
     }
 
     /**
-     * The route of a model: its plural in kebab-case, `OrderItem` is `order-items`.
+     * The route of a model: its plural in kebab-case, `OrderLine` is `order-lines`.
      */
     public static function route(string $model): string
     {

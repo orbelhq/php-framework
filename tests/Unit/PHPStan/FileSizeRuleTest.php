@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\FileSizeRule;
+use Orbel\Tests\Fixtures\GeneratedProject;
 use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -26,6 +27,11 @@ final class FileSizeRuleTest extends RuleTestCase
         $this->analyse([self::fixtures() . '/Long.php', self::fixtures() . '/AtTheLimit.php'], [
             ['The file has 301 lines, 300 at most.', 1],
         ]);
+    }
+
+    public function testTheGeneratedCodeKeepsTheRuleWhateverTheNameAndTheFields(): void
+    {
+        GeneratedProject::check(fn(array $files) => $this->analyse($files, []));
     }
 
     #[Override]
