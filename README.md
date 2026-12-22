@@ -13,24 +13,27 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
 </p>
 
-## About
+## About Orbel
 
-This is the core of Orbel for PHP, published as `orbel/framework`: a lightweight, open source framework
-for building JSON APIs. You write one line per endpoint and a typed controller; the framework validates
-the input, injects your services, shapes the response and formats every error. Projects are strict from
-the first commit and easy for AI coding agents to work on.
+> **Note:** This repository holds the core of Orbel for PHP. To build an API, start from the skeleton,
+> [orbelhq/php](https://github.com/orbelhq/php).
+
+Orbel is a small, open source framework for building JSON APIs. You write one line per endpoint and a typed controller;
+Orbel validates the input, shapes the response, formats every error and documents the route. It follows the same design
+in PHP, Go, Node.js and Rust, and keeps the idioms of each language.
 
 ## Getting Started
 
-Create a project from the skeleton, [`orbel/php`](https://github.com/orbelhq/php):
+Create a project from the skeleton with Composer, then start it with Docker:
 
 ```bash
 composer create-project orbel/php my-api
 cd my-api
-orbel up
+./orbel up
 ```
 
-Your API answers on http://localhost:8000.
+Your API answers on http://localhost:8000. The [installation guide](https://orbelhq.com/php/2.x/installation) also
+covers the global `orbel` command and a start without Docker.
 
 ## A Quick Example
 
@@ -78,57 +81,52 @@ What Orbel does for you:
 
 | Feature | What you get |
 | --- | --- |
-| Routing | One file per version (`routes/v1.php`) or per domain of a version (`routes/v1/users.php`), typed parameters, groups, `404` and `405` |
-| Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
-| Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
-| Responses | `{"data": ...}` envelope, `Resource` (`UserResource::make($user)`, `::collection($page)`), `201 Created`, `204 No Content` |
-| Resources | `$router->resource('products', $rules)`: list, show, create, update and delete in one line, stored in JSON or, with `STORAGE_DRIVER=database`, in SQL |
-| Database | `Database`: prepared SQL, helpers (`find`, `insert`, `update`, `paginate`...), typed objects, `orbel migrate`, `migrate:status` and `make:migration` for `database/migrations/*.sql` |
-| Pagination | `?page=2&per_page=20` (100 at most) read by `Page`, `{"meta": ...}` with the total |
-| Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear`; expired entries pruned by the worker every 15 minutes, or by `orbel cache:prune` from cron |
-| Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
-| Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
-| Log | `LoggerInterface` injected anywhere: `$logger->info('User {id} created', ['id' => 3])`, one line per message on the standard error, with the `request_id` of its request; every error of `500` or more is logged with its causes and its calls |
-| Data | `Repository` and models stored in JSON files to start, or in SQL tables for production with `STORAGE_DRIVER=database`; uploaded files in `storage/uploads`; `orbel db:seed` fills the empty ones with the fake rows of `database/seeds/*.php` |
-| OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, responses, errors, and the session of a route behind `RequireSession`; in development, `/docs` lets you read and try every endpoint |
-| Errors | `application/problem+json` (RFC 9457) for every error |
-| Health | `GET /health` answers `200` with `{"data": {"status": "ok"}}`, before the middleware, for load balancers and containers |
-| Request ID | `X-Request-Id` on every response (the client's when it is a safe token), `RequestId` in the controller; in debug, one log line per request on `stderr` |
-| Middleware | PSR-15, global or per route |
-| Tests | `Orbel\Testing\TestCase`: a fresh application and storage per test, `$this->get('/v1/users')->assertOk()`, `assertCreated()`, `assertJsonPath('data.email', ...)` |
-| CORS | `Cors` middleware: allowed origins, preflight requests, headers on errors too |
-| Container | PSR-11 with autowiring: no provider to write |
-| Configuration | `config/*.php` files and `.env` |
-| Runtime | FrankenPHP worker mode, no global state |
-| Command line | `serve`, `up`, `down`, `logs`, `about`, `check`, `routes`, `version:new`, `version:deprecate`, `migrate`, `migrate:status`, `make:migration`, `db:seed`, `make:resource` (`--eject` turns a `resource()` into code), `make:api` (domains and routes from an OpenAPI document: the operations it declares, the rules of each POST body), `make:controller`, `make:middleware`, `make:command`, `make:test`, with `--json` output; projects and packages can add their own commands |
-| AI tooling | `orbel mcp`: development MCP server on stdio, with the `routes`, `openapi` and `check` tools; `orbel ai:install` copies the skills of `.ai/skills` to the folders that agents read |
-| API as MCP | `->mcp()` on a route (or a resource) makes it a tool of the MCP endpoint `/mcp`, through the same middleware and validation |
+| [Routing](https://orbelhq.com/php/2.x/routing) and [versions](https://orbelhq.com/php/2.x/versioning) | One routes file per version, or per domain of a version, typed parameters, groups, and headers that announce the end of a version |
+| [Validation](https://orbelhq.com/php/2.x/validation) | Rules declared on the route, [uploaded files](https://orbelhq.com/php/2.x/uploads) included; only the declared fields reach the controller |
+| [Responses and errors](https://orbelhq.com/php/2.x/responses) | A `{"data": ...}` envelope, resources, pages, and RFC 9457 problem details for every error |
+| [Resources in one line](https://orbelhq.com/php/2.x/resources) | List, show, create, update and delete from `$router->resource('products', $rules)` |
+| [Database](https://orbelhq.com/php/2.x/database) and [models](https://orbelhq.com/php/2.x/repositories) | JSON files to start, then SQL from `.env`, with migrations and seeds |
+| [Sessions](https://orbelhq.com/php/2.x/sessions), [rate limiting](https://orbelhq.com/php/2.x/rate-limiting), [CORS](https://orbelhq.com/php/2.x/cors) | Bearer tokens stored as hashes, a limit per client, [PSR-15 middleware](https://orbelhq.com/php/2.x/middleware) |
+| [Cache](https://orbelhq.com/php/2.x/cache) and [log](https://orbelhq.com/php/2.x/logging) | A PSR-16 cache shared by every worker, a log line that carries the id of its request |
+| [OpenAPI](https://orbelhq.com/php/2.x/openapi) | The OpenAPI 3.1 document built from the routes, and a `/docs` page in development |
+| [MCP](https://orbelhq.com/php/2.x/mcp) | A development server for coding agents, and an endpoint that exposes your routes as tools |
+| [Tests](https://orbelhq.com/php/2.x/testing) | Requests without a server, an empty storage for each test |
 
-Planned next: SQL storage for resources. Every release is listed in [CHANGELOG.md](CHANGELOG.md).
+Every release is listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Documentation
+
+The guide is on [orbelhq.com](https://orbelhq.com/php/2.x/installation). Start with [your first
+endpoint](https://orbelhq.com/php/2.x/first-endpoint), then read the page of each feature above.
 
 ## Requirements
 
-- PHP 8.4 or later, 64-bit, with the mbstring and zlib extensions
-- Built on PSR-7 ([`nyholm/psr7`](https://github.com/Nyholm/psr7)), PSR-11, PSR-15, PSR-16 and PSR-17
+PHP 8.4 or later, 64-bit, with the mbstring and zlib extensions. Orbel is built on PSR-7, PSR-11, PSR-15, PSR-16 and
+PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
 
 ## Versions and Support
 
-Orbel follows Semantic Versioning. The default branch `2.x` holds the current version and `main` the
-next major one. The support policy, deprecations and release steps are in [RELEASES.md](RELEASES.md);
-upgrade notes are in [UPGRADE.md](UPGRADE.md).
+Orbel follows [Semantic Versioning](https://semver.org). The default branch `2.x` holds the current version and `main`
+the next major one. The support policy is in [RELEASES.md](RELEASES.md), and the upgrade notes are in
+[UPGRADE.md](UPGRADE.md).
 
 ## Contributing
 
-Thank you for considering contributing to Orbel! Read [ARCHITECTURE.md](ARCHITECTURE.md) to find your way in
-the code and [CONTRIBUTING.md](CONTRIBUTING.md) to set up the project from your fork. A change is ready when `php bin/orbel check` passes.
+Thank you for considering contributing to Orbel! The [contribution guide](CONTRIBUTING.md) explains how to set up the
+project from your fork and send a change, and [ARCHITECTURE.md](ARCHITECTURE.md) shows where each feature lives.
+
+Questions, bugs and ideas go to the [issues of php-framework](https://github.com/orbelhq/php-framework/issues),
+whatever the language.
 
 ## Code of Conduct
 
-Please read and respect the [Code of Conduct](https://github.com/orbelhq/.github/blob/main/CODE_OF_CONDUCT.md).
+To keep the Orbel community welcoming to all, please read and respect the
+[Code of Conduct](https://github.com/orbelhq/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Security Vulnerabilities
 
-Please do not open a public issue for a security problem: follow [SECURITY.md](SECURITY.md).
+Please do not open a public issue for a security problem: follow the
+[security policy](SECURITY.md).
 
 ## License
 

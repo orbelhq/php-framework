@@ -30,7 +30,7 @@ Keep your branch up to date with `git fetch upstream && git rebase upstream/2.x`
 - Read [ARCHITECTURE.md](ARCHITECTURE.md): it shows where each feature lives and how to extend it.
 - Bug: open an issue with a failing example, or send a pull request with a failing test and its fix.
 - New feature in the core: open an issue titled `RFC: ...` first. Describe the problem, the proposed API,
-  and how it behaves in PHP, Go and Rust. Code comes after the RFC is accepted.
+  and how it behaves in PHP, Go, Node.js and Rust. Code comes after the RFC is accepted.
 
 ## Branches
 
