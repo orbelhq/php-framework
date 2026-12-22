@@ -7,7 +7,6 @@ namespace Orbel\Validation;
 use Closure;
 use Orbel\Data\Table;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
 
 /**
  * Validates input against route rules and keeps only the declared fields.
@@ -211,7 +210,7 @@ final readonly class Validator
 
     private function uniqueMessage(Rule $rule, string $field, int|float|string|bool $value, ?int $id): ?string
     {
-        $rows = ($this->tables)(self::table($rule))->paginate(new Page(1, 2), [$field => $value])->records;
+        $rows = ($this->tables)(self::table($rule))->firstRows(2, [$field => $value]);
         $taken = array_any($rows, static fn(array $row): bool => ($row['id'] ?? null) !== $id);
 
         return $taken ? 'is already taken' : null;

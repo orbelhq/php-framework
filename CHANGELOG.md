@@ -6,6 +6,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Table::firstRows($limit, $query)` returns the first rows in the order of `paginate()`, with no total.
+
+### Changed
+
+- `Repository::first()` and the `unique` rule read the first rows with `Table::firstRows()`: one SQL query with a
+  `LIMIT` and no `COUNT(*)` of the matching rows, where they ran two through `paginate()`.
+
 ## [2.0.1] - 2026-12-22
 
 ### Fixed

@@ -61,12 +61,44 @@ final readonly class JsonTable implements Table
     #[Override]
     public function paginate(Page $page, array $query = []): Paginated
     {
+        $rows = $this->matching($query);
+
+        return new Paginated(array_slice($rows, $page->offset(), $page->size), new Pages($page, count($rows)));
+    }
+
+    /**
+     * Returns the first rows in the order of paginate(), with no total.
+     *
+     * @param positive-int $limit
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<array-key, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    #[Override]
+    public function firstRows(int $limit, array $query = []): array
+    {
+        return array_slice($this->matching($query), 0, $limit);
+    }
+
+    /**
+     * The rows that match the filters of the query, in its order.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<array-key, mixed>>
+     *
+     * @throws JsonException when the file is corrupted
+     */
+    private function matching(array $query): array
+    {
         $list = new ListQuery($query);
         $matches = static fn(array $row): bool => JsonRows::matches($row, $list->filters);
         $rows = array_filter($this->read(), $matches);
         usort($rows, JsonRows::order($list));
 
-        return new Paginated(array_slice($rows, $page->offset(), $page->size), new Pages($page, count($rows)));
+        return $rows;
     }
 
     /**
