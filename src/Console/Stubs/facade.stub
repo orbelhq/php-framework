@@ -6,6 +6,8 @@ namespace App\{{plural}};
 
 use App\{{plural}}\Application\{{name}}Service;
 use App\{{plural}}\Domain\{{name}};
+use App\{{plural}}\Interface\{{name}}Routes;
+use Orbel\Routing\Router;
 
 /**
  * The façade of the {{plural}} module.
@@ -14,6 +16,14 @@ use App\{{plural}}\Domain\{{name}};
 final readonly class {{plural}}
 {
     public function __construct(private {{name}}Service $service) {}
+
+    /**
+     * The routes of the module: `routes/api.php` lists them in a version.
+     */
+    public static function routes(Router $router): void
+    {
+        {{name}}Routes::register($router);
+    }
 
     /**
      * An unknown id answers 404 by itself.

@@ -9,6 +9,7 @@ use Nyholm\Psr7\Stream;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
+use Orbel\Filesystem\Files;
 use Orbel\Filesystem\PhpFile;
 use Orbel\Http\InertBody;
 use Orbel\Http\Json;
@@ -96,14 +97,20 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Loads `routes/v{n}.php` and each file of `routes/v{n}/`, such as `routes/v1/users.php`, under the `/v{n}`
-     * prefix. A file returns a function that receives the `Router`, such as
-     * `return static function (Router $router): void { $router->get('/users', ...); };`.
+     * Loads `routes/api.php`, which lists the domains of each version, such as
+     * `return static function (Router $router): void { $router->version(1, Users::routes(...)); };`.
+     *
+     * A project may also have a file per version: `routes/v{n}.php` and each file of `routes/v{n}/`, such as
+     * `routes/v1/users.php`, are loaded under the `/v{n}` prefix. Each one returns such a function too.
      */
     public function loadRoutes(string $directory): void
     {
         foreach (RoutesFiles::in($directory) as $version => $files) {
             $this->loadVersion($version, $files);
+        }
+
+        foreach (Files::matching($directory . '/' . RoutesFiles::API) as $file) {
+            PhpFile::closure($file, self::EXAMPLE)($this->router);
         }
     }
 

@@ -17,7 +17,7 @@ use RuntimeException;
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
  * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, a test,
- * and its routes in `routes/v1/products.php`, with the rules of the body: the routes of the operations that the
+ * and its line in `routes/api.php`, with the rules of the body: the routes of the operations that the
  * document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
  * operations are listed with the others that were not written.
  *

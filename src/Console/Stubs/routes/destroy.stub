@@ -1,2 +1,2 @@
-    $router->delete($path . '/{id}', [$controller, 'destroy'])
-        ->summary('Delete {{one}}');
+        $router->delete($path . '/{id}', [$controller, 'destroy'])
+            ->summary('Delete {{one}}');

@@ -7,14 +7,17 @@ namespace Orbel\Routing;
 use Orbel\Filesystem\Files;
 
 /**
- * The routes files of a project, by version of the API: `routes/v{n}.php`, then the files of the `routes/v{n}/`
- * folder by name, such as `routes/v1/users.php` for the routes of one domain. A file or folder of another name,
- * such as `v1-draft.php` or `v02/`, is no version and is never loaded.
+ * The routes files of a project that has a file per version of the API: `routes/v{n}.php`, then the files of the
+ * `routes/v{n}/` folder by name, such as `routes/v1/users.php` for the routes of one domain. A file or folder of
+ * another name, such as `v1-draft.php` or `v02/`, is no version and is never loaded.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class RoutesFiles
 {
+    /** The file that lists the domains of every version, in the same folder. */
+    public const string API = 'api.php';
+
     /**
      * @return array<int, list<string>> the paths of the files of each version, in the order of the versions
      */

@@ -9,6 +9,7 @@ use DateTimeZone;
 use InvalidArgumentException;
 use Orbel\Config\Config;
 use Orbel\Config\Env;
+use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Commands\VersionDeprecateCommand;
@@ -49,7 +50,7 @@ final class VersionCommandsTest extends TestCase
     public function testNewCopiesTheLastVersion(): void
     {
         self::assertSame(
-            "Created: routes/v2.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
+            "Written: routes/v2.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
             $this->execute(new VersionNewCommand($this->project), []),
         );
         $this->execute(new VersionNewCommand($this->project), []);
@@ -63,10 +64,23 @@ final class VersionCommandsTest extends TestCase
         file_put_contents($this->project . '/routes/v1/users.php', ProjectFile::routes());
 
         self::assertSame(
-            "Created: routes/v2.php, routes/v2/users.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
+            "Written: routes/v2.php, routes/v2/users.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
             $this->execute(new VersionNewCommand($this->project), []),
         );
         self::assertFileEquals($this->project . '/routes/v1/users.php', $this->project . '/routes/v2/users.php');
+    }
+
+    public function testNewListsTheDomainsOfTheLastVersion(): void
+    {
+        unlink($this->project . '/routes/v1.php');
+        $routes = new ApiRoutes($this->project);
+        $routes->write($routes->with('Users', 1));
+
+        self::assertSame(
+            "Written: routes/api.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
+            $this->execute(new VersionNewCommand($this->project), []),
+        );
+        self::assertSame([1, 2], $routes->versions());
     }
 
     public function testNewNeedsAFirstVersion(): void

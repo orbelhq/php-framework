@@ -2,10 +2,19 @@
 
 declare(strict_types=1);
 
-use App\{{plural}}\Interface\{{name}}Controller;
+namespace App\{{plural}}\Interface;
+
 use Orbel\Routing\Router;
 
-return static function (Router $router): void {
-    $controller = {{name}}Controller::class;
-    $path = '{{path}}';
-{{routes}}};
+/**
+ * The routes of the module: method, path and handler, then the summary and the rules of the input. The return type of
+ * the handler gives the response.
+ */
+final class {{name}}Routes
+{
+    public static function register(Router $router): void
+    {
+        $controller = {{name}}Controller::class;
+        $path = '{{path}}';
+{{routes}}    }
+}

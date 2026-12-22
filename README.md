@@ -37,19 +37,33 @@ covers the global `orbel` command and a start without Docker.
 
 ## A Quick Example
 
-Each version of your API is a routes file, `routes/v1.php`, or a folder of them, `routes/v1/users.php` for the
-routes of one domain, which is where `make:resource` and `make:api` write them; each file returns a function of the
-router. Here, `routes/v1.php` declares two endpoints:
+`routes/api.php` lists the domains that each version of your API serves, one line each:
 
 ```php
-return static function (Router $router): void {
+$v1 = [
+    Users::routes(...),
+];
+
+return static function (Router $router) use ($v1): void {
+    $router->version(1, ...$v1);
+};
+```
+
+Each domain declares its own endpoints. Here, `Users::routes()` declares two, served under `/v1`:
+
+```php
+public static function routes(Router $router): void
+{
     $router->post('/users', [UserController::class, 'store'])
         ->summary('Create a user')
         ->rules(['email' => 'required|email', 'name' => 'required|string|max:80']);
 
-    $router->get('/users/{id}', [UserController::class, 'show']);
-};
+    $router->get('/users/{id}', [UserController::class, 'show'])
+        ->summary('Show a user');
+}
 ```
+
+`make:resource` and `make:api` write the domain, its endpoints and its line in `routes/api.php`.
 
 The controller receives typed parameters and returns a resource, the public shape of the data:
 
@@ -81,7 +95,7 @@ What Orbel does for you:
 
 | Feature | What you get |
 | --- | --- |
-| [Routing](https://orbelhq.com/php/2.x/routing) and [versions](https://orbelhq.com/php/2.x/versioning) | One routes file per version, or per domain of a version, typed parameters, groups, and headers that announce the end of a version |
+| [Routing](https://orbelhq.com/php/2.x/routing) and [versions](https://orbelhq.com/php/2.x/versioning) | One file that lists the domains of each version, typed parameters, groups, and headers that announce the end of a version |
 | [Validation](https://orbelhq.com/php/2.x/validation) | Rules declared on the route, [uploaded files](https://orbelhq.com/php/2.x/uploads) included; only the declared fields reach the controller |
 | [Responses and errors](https://orbelhq.com/php/2.x/responses) | A `{"data": ...}` envelope, resources, pages, and RFC 9457 problem details for every error |
 | [Resources in one line](https://orbelhq.com/php/2.x/resources) | List, show, create, update and delete from `$router->resource('products', $rules)` |

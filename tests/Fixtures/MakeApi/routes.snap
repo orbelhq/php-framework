@@ -2,20 +2,29 @@
 
 declare(strict_types=1);
 
-use App\Books\Interface\BookController;
+namespace App\Books\Interface;
+
 use Orbel\Routing\Router;
 
-return static function (Router $router): void {
-    $controller = BookController::class;
-    $path = '/books';
-    $router->get($path, [$controller, 'index'])
-        ->summary('List the books')
-        ->rules(BookController::INDEX);
+/**
+ * The routes of the module: method, path and handler, then the summary and the rules of the input. The return type of
+ * the handler gives the response.
+ */
+final class BookRoutes
+{
+    public static function register(Router $router): void
+    {
+        $controller = BookController::class;
+        $path = '/books';
+        $router->get($path, [$controller, 'index'])
+            ->summary('List the books')
+            ->rules(BookController::INDEX);
 
-    $router->get($path . '/{id}', [$controller, 'show'])
-        ->summary('Show a book');
+        $router->get($path . '/{id}', [$controller, 'show'])
+            ->summary('Show a book');
 
-    $router->post($path, [$controller, 'store'])
-        ->summary('Create a book')
-        ->rules(BookController::STORE);
-};
+        $router->post($path, [$controller, 'store'])
+            ->summary('Create a book')
+            ->rules(BookController::STORE);
+    }
+}
