@@ -3,6 +3,29 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 2.2 to 2.3
+
+`Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
+`<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
+`environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.
+
+`orbel check` now reads the PHP files of `build/` and of any folder but `.git`, `node_modules`, `storage` and
+`vendor` at the root, those a tool writes in an ignored folder included, and the commands of the `bin` section of
+`composer.json`. A link to a folder anywhere else fails the check: replace it with the files of the folder.
+
+A PHP warning or notice in a route or a middleware now answers `500`, in the tests of `Orbel\Testing\TestCase` as in
+production: code that read a missing key as `null`, or ignored a warning, must check first (`$row['name'] ?? null`,
+`is_file()`). The log names each one. A deprecation only logs a line. A warning of a command makes it exit `1`.
+
+`orbel check` now runs PHPUnit without `phpunit.xml(.dist)`, over the files of `tests/` whose name ends with
+`Test.php` or `.phpt`: require `phpunit/phpunit` `^11.5.19`, and
+
+- move a test that needs a server out of `tests/`, and rename a test file whose name ends otherwise: it is not run;
+- set the variables of the tests in `environment()` of `TestCase`: the `<env>`, `<server>`, `<ini>` and `<const>` of
+  `phpunit.xml` no longer apply, nor does its `bootstrap` or an `<extensions>`;
+- fix a test that warns, is risky, skipped or incomplete, or raises a deprecation: with no `<source>`, a deprecation
+  raised in `vendor/` fails the run too.
+
 ## From 2.1 to 2.2
 
 The files of routes that you have, `routes/v{n}.php` and those of `routes/v{n}/`, are still loaded, under the same paths.
@@ -52,25 +75,6 @@ A path is matched as it is written, outside its parameters: a path that held a r
 
 `orbel db:seed` and `Seeder::table()` now leave a table that holds rows as it is: to seed a table again, empty it
 first.
-
-`Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
-`<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
-`environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.
-`orbel check` now reads the PHP files of `build/` and of any folder but `.git`, `node_modules`, `storage` and
-`vendor` at the root, those a tool writes in an ignored folder included, and the commands of the `bin` section of
-`composer.json`. A link to a folder anywhere else fails the check: replace it with the files of the folder.
-A PHP warning or notice in a route or a middleware now answers `500`, in the tests of `Orbel\Testing\TestCase` as in
-production: code that read a missing key as `null`, or ignored a warning, must check first (`$row['name'] ?? null`,
-`is_file()`). The log names each one. A deprecation only logs a line. A warning of a command makes it exit `1`.
-
-`orbel check` now runs PHPUnit without `phpunit.xml(.dist)`, over the files of `tests/` whose name ends with
-`Test.php` or `.phpt`: require `phpunit/phpunit` `^11.5.19`, and
-
-- move a test that needs a server out of `tests/`, and rename a test file whose name ends otherwise: it is not run;
-- set the variables of the tests in `environment()` of `TestCase`: the `<env>`, `<server>`, `<ini>` and `<const>` of
-  `phpunit.xml` no longer apply, nor does its `bootstrap` or an `<extensions>`;
-- fix a test that warns, is risky, skipped or incomplete, or raises a deprecation: with no `<source>`, a deprecation
-  raised in `vendor/` fails the run too.
 
 ## From 2.0 to 2.1
 

@@ -6,6 +6,35 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
+  `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
+  changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
+  block of `phpunit.xml.dist`.
+
+### Changed
+
+- `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
+  file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
+  a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.
+  `addToAssertionCount()` and the attributes `IgnoreDeprecations`, `IgnorePhpunitDeprecations` and
+  `WithoutErrorHandler` are bypasses, and every refused name is found in any letter case. PHPUnit 11.5.19 is required.
+- The three variables of `TestCase::environment()` win over an `<env>` of `phpunit.xml`, forced or not: a test that
+  needs another value, such as a low `THROTTLE_REQUESTS` for a 429, overrides `environment()`.
+
+### Fixed
+
+- `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
+  and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
+  now refuses a link to a folder, which hid the files behind it from the check.
+- A PHP warning or notice of a route or a middleware, such as a key read that is not there, answers `500` problem+json
+  with the id of the request, and is logged: it gave `200 text/html` with the warning and the paths of the server
+  before the JSON, or went unseen with `display_errors` off. The tests of `Orbel\Testing\TestCase` see the same `500`.
+  A deprecation is logged and the request goes on. The worker sets `display_errors` off, and a fatal error, such as
+  the memory or the time limit, is logged, then answered `500` when nothing of a response has left. A warning of a
+  command is its error: it exits `1`, and its message names the file and the line.
+
 ## [2.2.0] - 2026-12-22
 
 ### Added
@@ -23,18 +52,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `HttpException` stays the error of every layer, and an uploaded file still goes down to the storage.
 - The PHPStan rule `orbel.routesFile`: a file of `routes/` never uses `Application\` nor `Infrastructure\` of a
   domain, nor the storage.
-- `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
-  `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
-  changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
-  block of `phpunit.xml.dist`.
 
 ### Changed
 
-- `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
-  file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
-  a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.
-  `addToAssertionCount()` and the attributes `IgnoreDeprecations`, `IgnorePhpunitDeprecations` and
-  `WithoutErrorHandler` are bypasses, and every refused name is found in any letter case. PHPUnit 11.5.19 is required.
 - `make:resource` and `make:api` write the routes of a domain in its `Interface\` layer,
   `src/Products/Interface/ProductRoutes.php`, which its façade gives as `Products::routes()`, and add its line to
   `routes/api.php`, created when it is missing. They no longer write `routes/v{n}/products.php`.
@@ -42,8 +62,6 @@ All notable changes to `orbel/framework` are documented here. The format follows
   files of a project that has a file per version. It prints `Written:` instead of `Created:`.
 - A rule of a route with other arguments than its own stops the start, with a message that shows how to write it:
   `min:abc`, `string:80`, `unique` without a table or `unique:users,email` passed without a word.
-- The three variables of `TestCase::environment()` win over an `<env>` of `phpunit.xml`, forced or not: a test that
-  needs another value, such as a low `THROTTLE_REQUESTS` for a 429, overrides `environment()`.
 
 ### Fixed
 
@@ -71,15 +89,6 @@ All notable changes to `orbel/framework` are documented here. The format follows
   until one is registered: a constructor or an action that asked for it failed.
 - A JSON table keeps the id of its last deleted row only: every deleted row stayed in the file for ever.
 - An error whose message is not UTF-8, such as one of the system, is still told in debug: it had no body.
-- `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
-  and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
-  now refuses a link to a folder, which hid the files behind it from the check.
-- A PHP warning or notice of a route or a middleware, such as a key read that is not there, answers `500` problem+json
-  with the id of the request, and is logged: it gave `200 text/html` with the warning and the paths of the server
-  before the JSON, or went unseen with `display_errors` off. The tests of `Orbel\Testing\TestCase` see the same `500`.
-  A deprecation is logged and the request goes on. The worker sets `display_errors` off, and a fatal error, such as
-  the memory or the time limit, is logged, then answered `500` when nothing of a response has left. A warning of a
-  command is its error: it exits `1`, and its message names the file and the line.
 
 ## [2.1.0] - 2026-12-22
 
