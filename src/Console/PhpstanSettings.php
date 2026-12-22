@@ -127,7 +127,7 @@ final readonly class PhpstanSettings
         $isUsed = static fn(int|string $module): bool => in_array($module, $used, true);
         $left = array_filter(array_filter($modules, $using), $isUsed, ARRAY_FILTER_USE_KEY);
 
-        return count($left) < count($modules) ? self::cycle($left) : array_values(array_filter([$names]));
+        return count($left) < count($modules) ? self::cycle($left) : array_filter([$names]);
     }
 
     /**
