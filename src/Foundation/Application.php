@@ -31,7 +31,7 @@ use Throwable;
  */
 final class Application implements RequestHandlerInterface
 {
-    public const string VERSION = '1.3.1';
+    public const string VERSION = '1.3.2';
 
     private const string EXAMPLE = 'return static function (Router $router): void { $router->get(...); };';
 
