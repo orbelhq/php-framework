@@ -64,15 +64,30 @@ final readonly class RouteHandler implements RequestHandlerInterface
     {
         $response = Json::created($result);
         $id = self::idOf($result);
+        $collection = rtrim($request->getUri()->getPath(), '/');
 
         return $id === null
             ? $response
-            : $response->withHeader('Location', rtrim($request->getUri()->getPath(), '/') . '/' . $id);
+            : $response->withHeader('Location', $collection . '/' . rawurlencode((string) $id));
     }
 
     private static function idOf(mixed $result): int|string|null
     {
-        return $result instanceof Resource ? self::scalar($result->toArray()['id'] ?? null) : null;
+        return self::scalar(self::fields($result)['id'] ?? null);
+    }
+
+    /**
+     * The fields of a result: those of a resource or of a row.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function fields(mixed $result): array
+    {
+        return match (true) {
+            $result instanceof Resource => $result->toArray(),
+            is_array($result) => $result,
+            default => [],
+        };
     }
 
     private static function scalar(mixed $id): int|string|null

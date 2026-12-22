@@ -74,10 +74,9 @@ final class FilesTest extends TestCase
         self::assertSame(0o640, fileperms($this->folder . '/class') & 0o777);
     }
 
-    public function testAMissingFileIsNoContentsAndNoHandle(): void
+    public function testAMissingFileIsNoContents(): void
     {
         self::assertNull(Files::read($this->folder . '/missing'));
-        self::assertNull(Files::openToRead($this->folder . '/missing'));
     }
 
     public function testAFileDeletedByAnotherProcessIsMissing(): void
@@ -107,14 +106,15 @@ final class FilesTest extends TestCase
         FailingStream::$refusesToOpen = true;
 
         $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage(sprintf('Cannot open "%s": fopen(%1$s): Failed to open stream', self::STREAM));
-        Files::openToRead(self::STREAM);
+        $this->expectExceptionMessage(
+            sprintf('Cannot read "%s": file_get_contents(%1$s): Failed to open stream', self::STREAM),
+        );
+        Files::read(self::STREAM);
     }
 
     public function testALockThatCannotBeTakenIsReported(): void
     {
-        $file = Files::openToRead(self::STREAM);
-        self::assertNotNull($file);
+        $file = Files::open(self::STREAM, Files::PRIVATE_FILE);
 
         $this->expectExceptionObject(new FilesystemException(sprintf('Cannot lock "%s": it failed', self::STREAM)));
         $file->lock(LOCK_EX);

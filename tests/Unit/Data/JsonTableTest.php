@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\JsonTable;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 use Orbel\Http\Page;
 use Orbel\Tests\Fixtures\ReadOnlyDisk;
 use Override;
@@ -25,10 +26,7 @@ final class JsonTableTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        if (is_file($this->file)) {
-            unlink($this->file);
-            rmdir(dirname($this->file));
-        }
+        Folders::remove(dirname($this->file));
     }
 
     #[Test]
@@ -171,14 +169,9 @@ final class JsonTableTest extends TestCase
     {
         mkdir($this->file, recursive: true);
 
-        try {
-            $this->expectException(FilesystemException::class);
-            $this->expectExceptionMessage(sprintf('Cannot open "%s": ', $this->file));
-            new JsonTable($this->file)->insert(['name' => 'Ada']);
-        } finally {
-            rmdir($this->file);
-            rmdir(dirname($this->file));
-        }
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Cannot replace "%s": ', $this->file));
+        new JsonTable($this->file)->insert(['name' => 'Ada']);
     }
 
     #[Test]
@@ -188,10 +181,39 @@ final class JsonTableTest extends TestCase
 
         try {
             $this->expectException(FilesystemException::class);
-            $this->expectExceptionMessage(sprintf('Cannot write "%s://data/rows.json": ', ReadOnlyDisk::SCHEME));
+            $this->expectExceptionMessageMatches(
+                '~^Cannot write "readonly-disk://data/rows\.json\.[0-9a-f]{8}\.tmp": 0 of \d+ bytes were written$~',
+            );
             new JsonTable(ReadOnlyDisk::SCHEME . '://data/rows.json')->insert(['name' => 'Ada']);
         } finally {
             stream_wrapper_unregister(ReadOnlyDisk::SCHEME);
         }
+    }
+
+    #[Test]
+    public function aTableWhoseFolderRefusesANewFileKeepsItsRows(): void
+    {
+        // Run as a user other than root: the superuser writes in any folder.
+        $table = new JsonTable($this->file);
+        $table->insert(['name' => 'Ada']);
+        chmod(dirname($this->file), 0o500);
+
+        $this->expectException(FilesystemException::class);
+
+        try {
+            $table->insert(['name' => 'Grace']);
+        } finally {
+            $this->assertOnlyAdaIsStored($table);
+        }
+    }
+
+    /**
+     * Gives the folder of the table its mode back, then checks the table holds Ada alone and no temporary file.
+     */
+    private function assertOnlyAdaIsStored(JsonTable $table): void
+    {
+        chmod(dirname($this->file), 0o700);
+        self::assertSame([1 => ['id' => 1, 'name' => 'Ada']], $table->findMany([1, 2]));
+        self::assertSame([], glob($this->file . '.*.tmp'));
     }
 }

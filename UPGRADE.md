@@ -73,7 +73,8 @@ these changes:
 - A client that sends a body with a `Content-Type` other than JSON gets `415`, even with an empty body: send
   `application/json`, or no `Content-Type` at all with no body.
 - An MCP client that sends an `Origin` must send the one of the API's `Host`, or gets `403`. A global `Throttle`
-  counts each tool call twice: once for `/mcp` and once for the route. Session tools are listed only with a session.
+  counts each tool call twice: once for `/mcp` and once for the route (once since 1.3.1). Session tools are listed
+  only with a session.
 - In debug, open the API on `localhost` or a loopback address, not on a name that resolves to it: other `Host`
   values answer `421` to a client of the same computer.
 - `SESSION_LIFETIME` must be 1 or more: the application no longer starts with 0 or a negative value.

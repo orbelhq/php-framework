@@ -4,6 +4,7 @@
 
 | Version | Security fixes |
 | --- | --- |
+| 2.x | Yes, until 2028-12-21 |
 | 1.x | Yes, until 2028-12-20 |
 | 0.x | No |
 
@@ -33,6 +34,9 @@ with nothing to turn on:
   a proxy you trust. An IPv6 client counts by its /64.
 - An upload keeps only an extension of a known document, image, media or archive type; never a script or a page.
 - `orbel make:api` writes nothing from an `openapi.json` whose names, enum values or bounds are not plain values.
+- A string path parameter is percent-decoded once and may hold `/` or `..` (`/files/a%2F..`): never join it to a
+  file path; a parameter that names a file is a `{name:slug}`. One that decodes to invalid UTF-8 or a control
+  character answers `404`.
 - `/mcp` runs each tool through the route, its middleware and its validation, like any HTTP request.
 - The files of `storage/` (JSON rows, cache, sessions, uploads) are created readable by their owner only
   (`0700` folders, `0600` files), and are trusted: the cache unserializes any value, as PSR-16 stores objects.

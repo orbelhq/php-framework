@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Session;
 
+use Orbel\Http\HttpException;
 use Psr\SimpleCache\CacheInterface;
 
 /**
@@ -31,13 +32,15 @@ final readonly class Sessions
      * Starts a session, for example after a login. Return its token to the client once.
      *
      * @param array<mixed> $data
+     *
+     * @throws HttpException 500 when the cache cannot store it
      */
     public function start(array $data): Session
     {
         $session = new Session(bin2hex(random_bytes(32)), $data);
-        $this->cache->set(self::key($session->token), $data, $this->lifetime);
+        $stored = $this->cache->set(self::key($session->token), $data, $this->lifetime);
 
-        return $session;
+        return $stored ? $session : throw new HttpException(500, 'The session could not be stored.');
     }
 
     public function find(string $token): ?Session
@@ -53,21 +56,29 @@ final readonly class Sessions
 
     /**
      * Gives the session a new token and ends the old one, for example after a login or a change of password: a token
-     * that leaked before stops working. Return the new token, or the new cookie, to the client.
+     * that leaked before stops working. Return the new token, or the new cookie, to the client. The new session is
+     * stored before the old one ends: a failed write keeps the old session. When the old one cannot end, its token
+     * keeps working, and the new session, which nobody received, lasts until its lifetime.
+     *
+     * @throws HttpException 500 when the cache cannot store the new session or end the old one
      */
     public function rotate(Session $session): Session
     {
+        $rotated = $this->start($session->data);
         $this->end($session);
 
-        return $this->start($session->data);
+        return $rotated;
     }
 
     /**
      * Ends a session, for example on logout: its token stops working.
+     *
+     * @throws HttpException 500 when the cache cannot delete it: the token would keep working
      */
     public function end(Session $session): void
     {
-        $this->cache->delete(self::key($session->token));
+        $this->cache->delete(self::key($session->token))
+            || throw new HttpException(500, 'The session could not be ended.');
     }
 
     /**

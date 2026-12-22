@@ -6,6 +6,29 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A request counts once per limit, whatever the number of `Throttle` with that limit it passes: a tool call of
+  `/mcp`, which passes the global middleware again, no longer counts twice, and `RateLimit-Remaining` is right.
+  A `Throttle` with another limit, such as one on the route of the tool, still counts the call.
+- `SECURITY.md` lists 2.x among the supported versions.
+- `Sessions::start()` answers `500` when the cache cannot store the session, instead of returning a token that
+  opens nothing; `Sessions::end()` answers `500` when the cache cannot delete it, instead of leaving the token
+  working.
+- `Sessions::rotate()` stores the new session before it ends the old one: a failed write keeps the user signed in.
+- `JsonTable` replaces its file in one step (a temporary file, then a rename) under a lock file of its own,
+  `<table>.json.lock`: a full disk leaves the rows whole instead of an empty or half-written table, and readers
+  take no lock.
+- A path parameter reaches the controller percent-decoded once (RFC 3986): `/files/a%20b` gives `a b`, and an
+  encoded slash `%2F` gives `/` without splitting the path. A value that decodes to invalid UTF-8 or a control
+  character answers `404`, and an integer parameter still matches digits only. A controller that decoded a
+  parameter itself now drops that call; a string parameter may hold `/` or `..`, so never join it to a file path.
+- The `201` of a `POST` that returns an array with an `id`, such as the store action of `$router->resource()`,
+  carries the `Location` of the new item, as a `Resource` with an `id` already did; a `Location` encodes its id. An
+  action route such as `POST /login` returns a `Resource` without `id`, or a response.
+- `orbel version:deprecate` keeps the deprecation date of a version deprecated before, and its sunset unless
+  `--sunset` gives another one, instead of moving the deprecation to today and losing the sunset.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

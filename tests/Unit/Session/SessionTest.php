@@ -8,6 +8,7 @@ use Orbel\Cache\Cache;
 use Orbel\Container\Container;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
@@ -15,6 +16,7 @@ use Orbel\Session\RequireSession;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\CountingCache;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -130,5 +132,60 @@ final class SessionTest extends TestCase
         self::assertNotSame($old->token, $new->token);
         self::assertNull($sessions->find($old->token));
         self::assertSame(['user_id' => 7], $sessions->find($new->token)?->data);
+    }
+
+    public function testASessionTheCacheCannotStoreIsRefused(): void
+    {
+        $cache = new CountingCache();
+        $cache->refusesWrites = true;
+
+        $this->expectExceptionObject(new HttpException(500, 'The session could not be stored.'));
+
+        new Sessions($cache)->start(['user_id' => 7]);
+    }
+
+    public function testAFailedRotationKeepsTheOldSession(): void
+    {
+        $cache = new CountingCache();
+        $sessions = new Sessions($cache);
+        $old = $sessions->start(['user_id' => 7]);
+        $cache->refusesWrites = true;
+
+        self::assertSame('The session could not be stored.', self::rotationError($sessions, $old));
+        self::assertSame(['user_id' => 7], $sessions->find($old->token)?->data);
+    }
+
+    public function testASessionTheCacheCannotDeleteIsReported(): void
+    {
+        $cache = new CountingCache();
+        $sessions = new Sessions($cache);
+        $session = $sessions->start(['user_id' => 7]);
+        $cache->refusesDeletes = true;
+
+        $this->expectExceptionObject(new HttpException(500, 'The session could not be ended.'));
+
+        $sessions->end($session);
+    }
+
+    public function testARotationThatCannotEndTheOldSessionIsReportedAndKeepsIt(): void
+    {
+        $cache = new CountingCache();
+        $sessions = new Sessions($cache);
+        $old = $sessions->start(['user_id' => 7]);
+        $cache->refusesDeletes = true;
+
+        self::assertSame('The session could not be ended.', self::rotationError($sessions, $old));
+        self::assertSame(['user_id' => 7], $sessions->find($old->token)?->data);
+    }
+
+    private static function rotationError(Sessions $sessions, Session $session): string
+    {
+        try {
+            $sessions->rotate($session);
+        } catch (HttpException $error) {
+            return $error->getMessage();
+        }
+
+        return 'The rotation succeeded.';
     }
 }

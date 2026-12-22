@@ -7,10 +7,8 @@ namespace Orbel\Data;
 use Closure;
 use Orbel\Http\HttpException;
 use Orbel\Http\Input;
-use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Paginated;
-use Psr\Http\Message\ResponseInterface;
 
 /**
  * The five actions behind `$router->resource()`. Each one is a route handler that works on the
@@ -36,9 +34,7 @@ final readonly class ResourceActions
 
     public function store(): Closure
     {
-        return fn(Storage $storage, Input $input): ResponseInterface => Json::created(
-            $storage->table($this->table)->insert($input->all()),
-        );
+        return fn(Storage $storage, Input $input): array => $storage->table($this->table)->insert($input->all());
     }
 
     public function update(): Closure
