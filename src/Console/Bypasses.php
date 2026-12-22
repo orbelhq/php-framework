@@ -6,14 +6,13 @@ namespace Orbel\Console;
 
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
-use Orbel\Filesystem\Folders;
 use PhpToken;
 
 /**
  * Finds what turns a check of `orbel check` off: a comment that silences PHPStan, PHP-CS-Fixer, the coverage, the
  * mutation tests or the duplication check, a skipped or conditional test, a test that asserts nothing, a setting
- * that hides code from a tool, or PHPStan settings below those required ({@see PhpstanSettings}). No justification
- * makes one acceptable: fix the code instead.
+ * or a link to a folder that hides code from a tool, or PHPStan settings below those required
+ * ({@see PhpstanSettings}). No justification makes one acceptable: fix the code instead.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -46,59 +45,54 @@ final readonly class Bypasses
 
     private const array STYLE = ['a path left out of the style' => '/->(?:notPath|notName|exclude)\(/'];
 
-    /** Folders that hold no code of the project. */
-    private const array OUTSIDE = ['.git', 'build', 'node_modules', 'storage', 'vendor'];
+    private const string FOLDER_LINK = 'a link to a folder, which hides its files from the check';
 
-    public function __construct(private string $basePath, private PhpstanSettings $phpstan) {}
+    public function __construct(private ProjectCode $code, private PhpstanSettings $phpstan) {}
 
     /**
-     * @return list<string> one line for each bypass: the file, the line and what it turns off
+     * @return list<string> one line for each bypass: the file, its line when it has one, and what it turns off
      *
      * @throws FilesystemException when a folder cannot be listed or a file cannot be read
      */
     public function find(): array
     {
-        $files = array_filter($this->files(), self::isInspected(...));
+        $code = array_merge(...array_map($this->inCodeFile(...), $this->code->files()));
+        $settingsFiles = array_filter(array_keys(self::SETTINGS), $this->exists(...));
+        $settings = array_merge(...array_map($this->inSettingsFile(...), $settingsFiles));
+        $links = array_map(self::folderLink(...), $this->code->folderLinks());
 
-        return [...array_merge(...array_map($this->inFile(...), $files)), ...$this->phpstan->bypasses()];
+        return [...$code, ...$settings, ...$links, ...$this->phpstan->bypasses()];
+    }
+
+    private static function folderLink(string $link): string
+    {
+        return $link . ' ' . self::FOLDER_LINK;
+    }
+
+    private function exists(string $file): bool
+    {
+        return is_file($this->code->basePath . '/' . $file);
     }
 
     /**
-     * @return list<string> the files of the project, by path from its folder
+     * @return array<int, string>
      */
-    private function files(): array
+    private function inCodeFile(string $file): array
     {
-        $list = fn(): array|false => scandir($this->basePath);
-        $names = array_diff(Files::attempt($list, 'list the project'), ['.', '..', ...self::OUTSIDE]);
-
-        return array_merge(...array_map($this->filesUnder(...), $names));
+        return self::inCode($file, $this->contents($file));
     }
 
     /**
-     * @return list<string> the file of this name, or the files of the folder of this name
+     * @return array<int, string>
      */
-    private function filesUnder(string $name): array
+    private function inSettingsFile(string $file): array
     {
-        $path = $this->basePath . '/' . $name;
-        $inFolder = static fn(string $file): string => $name . '/' . $file;
-
-        return is_dir($path) ? array_map($inFolder, Folders::files($path)) : [$name];
+        return self::inSettings($file, $this->contents($file));
     }
 
-    private static function isInspected(string $file): bool
+    private function contents(string $file): string
     {
-        return str_ends_with($file, '.php') || isset(self::SETTINGS[$file]);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function inFile(string $file): array
-    {
-        $contents = Files::contents($this->basePath . '/' . $file);
-        $code = str_ends_with($file, '.php') ? self::inCode($file, $contents) : [];
-
-        return [...$code, ...self::inSettings($file, $contents)];
+        return Files::contents($this->code->basePath . '/' . $file);
     }
 
     /**
@@ -141,7 +135,7 @@ final readonly class Bypasses
      */
     private static function inSettings(string $file, string $contents): array
     {
-        $settings = self::SETTINGS[$file] ?? [];
+        $settings = self::SETTINGS[$file];
         $line = static fn(string $pattern, string $name): ?string => self::setting($file, $contents, $pattern, $name);
 
         return array_filter(array_map($line, $settings, array_keys($settings)), is_string(...));

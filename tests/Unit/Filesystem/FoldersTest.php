@@ -70,6 +70,30 @@ final class FoldersTest extends TestCase
         self::assertSame(['a', 'b/file', 'c'], Folders::files($this->folder . '/tree'));
     }
 
+    public function testTheLinksToAFolderAreListedWithoutBeingFollowed(): void
+    {
+        mkdir($this->folder . '/other/inner', recursive: true);
+        symlink($this->folder . '/other', $this->folder . '/other/inner/back');
+        mkdir($this->folder . '/tree/b', recursive: true);
+        Files::write($this->folder . '/tree/a', 'x');
+        symlink($this->folder . '/other', $this->folder . '/tree/b/linked');
+        symlink($this->folder . '/tree/a', $this->folder . '/tree/file');
+
+        self::assertSame(['b/linked'], Folders::links($this->folder . '/tree'));
+    }
+
+    public function testTheNamesLeftOutOfTheFolderAreNotListed(): void
+    {
+        mkdir($this->folder . '/tree/vendor/sub', recursive: true);
+        Files::write($this->folder . '/tree/vendor/file', 'x');
+        mkdir($this->folder . '/tree/src/vendor', recursive: true);
+        Files::write($this->folder . '/tree/src/vendor/file', 'x');
+        symlink($this->folder . '/tree/src', $this->folder . '/tree/vendor/linked');
+
+        self::assertSame(['src/vendor/file'], Folders::files($this->folder . '/tree', ['vendor']));
+        self::assertSame([], Folders::links($this->folder . '/tree', ['vendor']));
+    }
+
     public function testAMissingFolderCannotBeListed(): void
     {
         $this->expectException(FilesystemException::class);

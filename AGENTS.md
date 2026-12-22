@@ -105,7 +105,9 @@ says where each one keeps each concept.
   `orbel.modules`, or a folder of code (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
 - an `<exclude>` in `phpunit.xml(.dist)`, an ignored mutant or a mutator turned off in `infection.json5`, a path
   left out of PHP-CS-Fixer, an `<issueHandlers>` or `<ignoreFiles>` in `psalm-taint.xml`, an ignored advisory of
-  `composer audit`.
+  `composer audit`;
+- a link to a folder in the code of the project: every PHP file but those of `.git`, `node_modules`, `storage` and
+  `vendor` at its root, and the commands of the `bin` section of `composer.json`, is read.
 
 These need a human or AI review, as no tool sees them: never loosen a test or an assertion to make it pass, never
 mock a real behaviour to hide a failure, never raise a limit, never turn a rule of
