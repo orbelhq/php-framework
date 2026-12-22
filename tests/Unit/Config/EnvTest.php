@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Config;
 
 use InvalidArgumentException;
 use Orbel\Config\Env;
+use Orbel\Tests\Fixtures\EnvFile;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +21,7 @@ final class EnvTest extends TestCase
 
     public function testTheProcessEnvironmentWinsOverTheFile(): void
     {
-        $file = self::file("ORBEL_ENV_TEST=from-file\nORBEL_ENV_ONLY_FILE=kept\n");
+        $file = EnvFile::write("ORBEL_ENV_TEST=from-file\nORBEL_ENV_ONLY_FILE=kept\n");
         putenv('ORBEL_ENV_TEST=from-process');
 
         try {
@@ -94,6 +95,56 @@ final class EnvTest extends TestCase
         new Env(['THROTTLE' => $value])->int('THROTTLE', 5);
     }
 
+    public function testARelativePathOfALoadedFileStartsAtItsFolder(): void
+    {
+        $env = EnvFile::load("STORAGE_PATH=storage\nEMPTY=\n");
+        $folder = EnvFile::folder();
+
+        self::assertSame($folder . '/storage', $env->path('STORAGE_PATH'));
+        self::assertSame($folder . '/cache', $env->path('EMPTY', 'cache'));
+        self::assertSame('/srv/cache', $env->path('MISSING', '/srv/cache'));
+        self::assertSame('', $env->path('MISSING'));
+        self::assertSame('storage', new Env(['STORAGE_PATH' => 'storage'])->path('STORAGE_PATH'));
+    }
+
+    public function testTheStorageFolderIsAFolderOfTheProject(): void
+    {
+        self::assertSame(EnvFile::folder() . '/storage', EnvFile::load('')->storage());
+        self::assertSame('/srv/api', EnvFile::load("STORAGE_PATH=/srv/api\n")->storage());
+        self::assertSame('storage', new Env([])->storage());
+    }
+
+    public function testAProjectNamedFromTheWorkingFolderHasAbsolutePaths(): void
+    {
+        $name = 'orbel-env-' . bin2hex(random_bytes(4));
+        mkdir(EnvFile::folder() . '/' . $name);
+
+        try {
+            $env = self::loadFromTheTemporaryFolder($name . '/.env');
+        } finally {
+            rmdir(EnvFile::folder() . '/' . $name);
+        }
+
+        $logs = EnvFile::folder() . "/{$name}/storage/logs";
+        self::assertSame($logs, $env->path('LOG_PATH', $env->storage() . '/logs'));
+    }
+
+    public function testAProjectAtTheRootHasItsStorageAtTheRoot(): void
+    {
+        self::assertSame('/storage', Env::load('/.env')->storage());
+    }
+
+    public function testAPathFromARootIsKeptInALoadedFile(): void
+    {
+        $env = EnvFile::load("ROOTED=/srv/api\nDRIVE=C:\\data\nSLASH=c:/data\nBACKSLASH=\\data\nON_DRIVE=C:data\n");
+
+        self::assertSame('/srv/api', $env->path('ROOTED'));
+        self::assertSame('C:\\data', $env->path('DRIVE'));
+        self::assertSame('c:/data', $env->path('SLASH'));
+        self::assertSame('\\data', $env->path('BACKSLASH'));
+        self::assertSame('C:data', $env->path('ON_DRIVE'));
+    }
+
     public function testAPathOfThisMachineIsRead(): void
     {
         $env = new Env(['STORAGE_PATH' => '/srv/api/storage', 'DB_DATABASE' => 'C:\\data\\api.sqlite']);
@@ -164,12 +215,18 @@ final class EnvTest extends TestCase
         new Env(['APP_HOSTS' => 'localhost,' . $entry])->hosts('APP_HOSTS');
     }
 
-    private static function file(string $contents): string
+    /**
+     * The `.env` of this relative path, loaded with the temporary folder as the working folder.
+     */
+    private static function loadFromTheTemporaryFolder(string $file): Env
     {
-        $file = tempnam(sys_get_temp_dir(), 'orbel-env-');
-        self::assertIsString($file);
-        file_put_contents($file, $contents);
+        $folder = (string) getcwd();
+        chdir(EnvFile::folder());
 
-        return $file;
+        try {
+            return Env::load($file);
+        } finally {
+            chdir($folder);
+        }
     }
 }

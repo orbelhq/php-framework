@@ -7,11 +7,11 @@ namespace Orbel\Tests\Servers;
 use Orbel\Config\Env;
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
+use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\HttpException;
 use Override;
-use PDOException;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -95,7 +95,8 @@ final class DatabaseServersTest extends TestCase
         try {
             $migrator->migrate();
             self::fail('The second file should fail.');
-        } catch (PDOException) {
+        } catch (DatabaseException $error) {
+            self::assertStringStartsWith('Migration "0002_broken.sql" failed: SQLSTATE', $error->getMessage());
             self::assertNull($migrator->status()['0002_broken.sql']);
             self::assertNotNull($migrator->status()['0001_create_tags.sql']);
         }

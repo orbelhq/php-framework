@@ -9,6 +9,14 @@ A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loade
 project keeps other PHP files there, such as parts that `routes/v1.php` requires, move them out of that folder:
 otherwise their routes are declared twice, or the file is refused because it returns no function of the router.
 
+- A relative path of `.env` or of the process environment, such as `STORAGE_PATH=storage` or
+  `DB_DATABASE=database.sqlite`, now starts at the folder of the project, not at the folder the server runs in: check
+  that it names the folder or the file you use. An empty path now takes its default: `STORAGE_PATH=` is `storage` of
+  the project, and an empty `DB_DATABASE` with SQLite, a temporary database before, is the file `database.sqlite` of
+  the folder of `STORAGE_PATH`, which Orbel creates: ignore `/storage/database.sqlite*` in `.gitignore` and
+  `.dockerignore`. Your own calls of `Env::path()` read a relative default from the project too.
+- `Migrator::migrate()` and `orbel migrate` throw a `DatabaseException` that names the failed file, no longer a
+  `PDOException`: catch `DatabaseException`, whose `getPrevious()` gives the `PDOException`.
 - `APP_DEBUG=true` counts only when `APP_ENV` is `local`, `development` or `testing`.
 - In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
   `APP_HOSTS=192.168.1.20,api.test`.
