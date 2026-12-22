@@ -36,7 +36,11 @@ final class MakeApiOutputTest extends TestCase
         $this->writeTwoVersions();
 
         self::assertSame(
-            [0, "Created: Product, OrderLine (already there: User)\n"],
+            [0, "Created: Product, OrderLine (already there: User)\n"
+                . "Not written: \"POST /v1/users\", \"GET /v2/ping\", \"POST /health\"\n"
+                . 'make:api writes GET and POST of /v{n}/{plural} and GET, PATCH and DELETE of /v{n}/{plural}/{id}, '
+                . "where the POST takes a JSON object with properties.\n"
+                . MakeApiCommandTest::NEXT . "\n"],
             $this->make(['api.json']),
         );
         self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
@@ -105,6 +109,51 @@ final class MakeApiOutputTest extends TestCase
         self::assertFileEquals($snapshots . 'BookService.php.snap', $domain . 'Application/BookService.php');
     }
 
+    public function testAnOperationOfADomainAlreadyThereIsListed(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/books' => ['get' => [], ...self::post(['title' => ['type' => 'string']])],
+            '/v2/books' => self::post(['title' => ['type' => 'string']]),
+            '/v2/books/{id}' => ['delete' => []],
+            "/v1/ping\u{9b}31m\u{202e}\x7f" => ['get' => []],
+        ]]));
+
+        [, $text] = $this->make([]);
+
+        self::assertStringStartsWith('Created: Book (already there: Book)', $text);
+        self::assertStringContainsString(
+            'Not written: "POST /v2/books", "DELETE /v2/books/{id}", "GET /v1/ping\\u009b31m\\u202e\\u007f"',
+            $text,
+        );
+    }
+
+    public function testTheJsonOfTheCommandEscapesTheControlCharactersOfTheDocument(): void
+    {
+        $path = "/v1/ping\u{9b}31m\u{202e}\x7f";
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [$path => ['get' => []]]]));
+
+        [, $json] = $this->make(['--json']);
+
+        self::assertSame(['GET ' . $path], Json::decode($json)['ignored'] ?? null);
+        self::assertSame(1, preg_match('/^[\x20-\x7e\n]+$/D', $json));
+    }
+
+    public function testAPathInKebabCaseGivesItsDomainRouteAndTable(): void
+    {
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/loan-requests' => self::post(['amount' => ['type' => 'integer']]),
+        ]]));
+
+        $this->make([]);
+
+        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+        self::assertStringContainsString("    \$path = '/loan-requests';\n", $routes);
+        self::assertStringContainsString(
+            'Stores the table loan_requests:',
+            (string) file_get_contents($this->project . '/src/LoanRequests/Infrastructure/LoanRequestRepository.php'),
+        );
+    }
+
     public function testTheRoutesKeepThePathOfTheDocument(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
@@ -162,13 +211,13 @@ final class MakeApiOutputTest extends TestCase
         $this->make([]);
     }
 
-    public function testTheErrorWritesTheFieldAsItIs(): void
+    public function testTheErrorQuotesTheFieldWithItsSlashesAndEscapesWhatIsNotAscii(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
-            '/v1/notes' => self::post(['é/x' => ['type' => 'string']]),
+            '/v1/notes' => self::post(["é/x\u{9b}" => ['type' => 'string']]),
         ]]));
 
-        $this->expectExceptionMessage('The field "é/x" of POST /v1/notes is not a valid field name');
+        $this->expectExceptionMessage('The field "\\u00e9/x\\u009b" of POST /v1/notes is not a valid field name');
 
         $this->make([]);
     }

@@ -22,6 +22,12 @@ otherwise their routes are declared twice, or the file is refused because it ret
   506, 508 and 510 is its reason phrase: update a test that asserts the old ones.
 - `make:api` no longer adds the list, the reading, the change and the deletion to a document that declares only the
   POST of a collection: declare them in the document, or use `make:resource`.
+- `make:api` no longer writes a domain for a POST body without `properties`, such as an `allOf`: declare the
+  properties, or use `make:resource`.
+- `Output::json()` and `Output::result()` write every character outside ASCII as `\uXXXX`: a test of your own
+  command that compares the printed JSON as text must decode it, or expect the escapes.
+- `make:api` stops with an error, and writes nothing, on a `$ref` to another file, or one that names nothing or
+  loops: bundle the document into one file first, or fix the reference.
 - `APP_DEBUG=true` counts only when `APP_ENV` is `local`, `development` or `testing`.
 - In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
   `APP_HOSTS=192.168.1.20,api.test`.

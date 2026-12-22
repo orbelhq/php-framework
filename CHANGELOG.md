@@ -114,6 +114,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
   title of their class, such as "Bad Request".
 - `new HttpException($status)` refuses a status outside 400 to 599 with an `InvalidArgumentException`: a `200` or a
   `302` gave a problem document titled "Internal Server Error".
+- `make:api` follows the references inside the document (`$ref: '#/components/schemas/Book'`) to each path, the
+  request body, its schema and each of its properties: a body given by reference gave a model without fields and no
+  rules. It takes kebab-case paths, such as `/v1/loan-requests`, which it skipped; it types a nested object as
+  `array`, not `string`; and it writes no model for a body without properties, such as an `allOf`.
+- The JSON of the commands, and the names that `make:api` quotes in its messages, write every character outside
+  ASCII as `\uXXXX`: a control character of a document no longer reaches the terminal.
+- `make:api` lists every operation of the document that it did not write and says what it does not read; `--json`
+  gains `ignored` and `next`, which is `null` when nothing was created.
 - `make:api` writes the routes, the controller methods and the use cases of the operations that the document
   declares, GET and POST of the collection, GET, PATCH and DELETE of `/{id}`: it wrote five routes for every POST.
 - The OpenAPI document gives the response schema of a controller whose resource, or the model of that resource, is
