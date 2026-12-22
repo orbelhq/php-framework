@@ -74,6 +74,7 @@ contributions are accepted under the [Developer Certificate of Origin](https://d
 - Regular contributors can be given the **Write** role on a repository: they push branches there and
   open pull requests, but the rulesets still apply to them (no direct push, no force push, CI and a
   single commit required on `2.x`, `main` and `N.x`).
-- Only maintainers hold the **Admin** role, the one that can bypass the rulesets. They merge pull
-  requests, publish releases and fast-forward `main`.
+- Only maintainers hold the **Admin** role. They merge pull requests and publish releases.
+- Only the maintainer named in `.github/CODEOWNERS` can bypass the rulesets of the branches, an admin cannot.
+  That maintainer fast-forwards `main`.
 - A pull request is merged only after the approval of the maintainer named in `.github/CODEOWNERS`.
