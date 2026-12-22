@@ -82,6 +82,17 @@ final class ExistsTest extends TestCase
         }
     }
 
+    public function testTheErrorsFollowTheOrderOfTheRules(): void
+    {
+        $errors = ValidationErrors::of(
+            $this->validator,
+            ['name' => 1, 'venue_id' => 2, 'code' => 3],
+            ['venue_id' => 'exists:venues', 'name' => 'string', 'code' => 'string|unique:venues'],
+        );
+
+        self::assertSame(['venue_id', 'name', 'code'], array_keys($errors));
+    }
+
     public function testAListFilterDoesNotCheckIt(): void
     {
         self::assertSame('integer', Rule::filters(['venue_id' => 'required|integer|exists:venues'])['venue_id']);

@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Orbel\Http\Json;
 use Orbel\Validation\DeclaredRules;
+use Orbel\Validation\ListRules;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**
@@ -68,6 +69,16 @@ final class Route
     }
 
     /**
+     * Whether the OpenAPI document gives the fields of the rules as a body. That of a `DELETE` is read when it is sent,
+     * but a server on the way may refuse it (RFC 9110 §9.3.5): the document gives its fields as a query.
+     *
+     * @internal Orbel reads it for you: it is not part of the public API and may change in a minor release.
+     */
+    public bool $takesBody {
+        get => in_array($this->method, ['POST', 'PUT', 'PATCH'], true);
+    }
+
+    /**
      * @param array{class-string, string}|Closure $handler
      */
     public function __construct(public readonly Endpoint $endpoint, public readonly array|Closure $handler) {}
@@ -93,9 +104,23 @@ final class Route
      */
     public function rules(array $rules): self
     {
-        $this->rules = DeclaredRules::of($rules);
+        $this->rules = $this->takesBody ? DeclaredRules::of($rules) : self::queryRules(DeclaredRules::of($rules));
 
         return $this;
+    }
+
+    /**
+     * @param array<string, string> $rules
+     *
+     * @return array<string, string>
+     *
+     * @throws InvalidArgumentException when one is a field of a list: a query is text, which gives it no type
+     */
+    private static function queryRules(array $rules): array
+    {
+        return ListRules::of($rules) === [] ? $rules : throw new InvalidArgumentException(
+            'The fields of a list, such as "lines.*.quantity", come in the JSON body of a POST, PUT or PATCH.',
+        );
     }
 
     /**
