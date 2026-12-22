@@ -65,9 +65,10 @@ final class MakeResourceOutputTest extends TestCase
         [$exitCode, $printed] = $this->make(['SolarPanel', 'title:string', 'watts:int', 'ready:bool', '--json']);
 
         self::assertSame(0, $exitCode);
-        $routes = 'routes/v1/solar-panels.php';
-        self::assertSame(['files' => [...self::paths(), $routes]], array_intersect_key($printed, ['files' => 0]));
-        self::assertSame(self::snapshot('routes.snap'), file_get_contents($this->project . '/' . $routes));
+        $test = 'tests/Feature/SolarPanelsTest.php';
+        self::assertSame([...self::paths(), $test, 'routes/v1.php'], $printed['files'] ?? null);
+        self::assertSame(self::snapshot('routes.snap'), $this->read('routes/v1.php'));
+        self::assertSame(self::snapshot('SolarPanelsTest.php.snap'), $this->read($test));
 
         foreach (self::FILES as $file) {
             self::assertSame(
@@ -151,8 +152,7 @@ final class MakeResourceOutputTest extends TestCase
 
         $this->make(['Note']);
 
-        self::assertFileExists($this->project . '/routes/v2/notes.php');
-        self::assertFileDoesNotExist($this->project . '/routes/v2.php');
+        self::assertStringContainsString("\n    \$notes,\n", $this->read('routes/v2.php'));
         self::assertStringEqualsFile($this->project . '/routes/v1.php', ProjectFile::routes());
     }
 
@@ -164,41 +164,24 @@ final class MakeResourceOutputTest extends TestCase
 
         $this->make(['Note', '--eject']);
 
-        self::assertFileExists($this->project . '/routes/v1/notes.php');
-        self::assertFileDoesNotExist($this->project . '/routes/v2/notes.php');
+        self::assertStringContainsString("\n    \$notes,\n", $this->read('routes/v1.php'));
         self::assertStringEqualsFile($this->project . '/routes/v2.php', ProjectFile::routes());
     }
 
-    public function testAnExistingRoutesFileOfTheDomainIsNotOverwritten(): void
+    #[TestWith(['routes/v1/notes.php', 'routes/v1/notes.php already exists.'])]
+    #[TestWith(['tests/Feature/NotesTest.php', 'tests/Feature/NotesTest.php already exists.'])]
+    public function testAFileOfTheDomainAlreadyThereIsRefusedBeforeAnyFile(string $file, string $message): void
     {
-        $this->make(['Note']);
-        Folders::remove($this->project . '/src/Notes');
-        $this->expectExceptionObject(new RuntimeException('routes/v1/notes.php already exists.'));
+        mkdir(dirname($this->project . '/' . $file), recursive: true);
+        file_put_contents($this->project . '/' . $file, ProjectFile::routes());
+        $this->expectExceptionObject(new RuntimeException($message));
 
         try {
             $this->make(['Note']);
         } finally {
-            self::assertDirectoryDoesNotExist($this->project . '/src/Notes');
+            self::assertDirectoryDoesNotExist($this->project . '/src');
+            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
         }
-    }
-
-    /**
-     * @param list<string> $version the statements of `routes/v1.php`
-     * @param list<string> $domain those of the routes file of the domain
-     */
-    #[TestWith([["\$router->resource('order_lines', []);"], []])]
-    #[TestWith([[], ["\$router->resource('order_lines', []);"]])]
-    public function testAnEjectedResourceNeedsTheRoutesFileOfItsDomainFree(array $version, array $domain): void
-    {
-        mkdir($this->project . '/routes/v1', 0o777, true);
-        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes(...$version));
-        file_put_contents($this->project . '/routes/v1/order-lines.php', ProjectFile::routes(...$domain));
-
-        $this->expectExceptionObject(new RuntimeException(
-            'routes/v1/order-lines.php already exists: move its routes to routes/v1.php and delete it, then run the '
-            . 'command again.',
-        ));
-        $this->make(['OrderLine', '--eject']);
     }
 
     public function testTheSummariesNameAnAcronymAsOneWord(): void
@@ -266,6 +249,11 @@ final class MakeResourceOutputTest extends TestCase
     private static function paths(): array
     {
         return array_map(static fn(string $file): string => sprintf('src/SolarPanels/%s.php', $file), self::FILES);
+    }
+
+    private function read(string $file): string
+    {
+        return (string) file_get_contents($this->project . '/' . $file);
     }
 
     private static function snapshot(string $name): string

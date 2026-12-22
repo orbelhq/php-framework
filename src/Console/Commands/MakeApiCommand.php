@@ -16,9 +16,9 @@ use RuntimeException;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
- * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, and
- * its routes in `routes/v1/products.php`, with the rules of the body: the routes of the operations that the
- * document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
+ * with a JSON body that has properties becomes `src/Products/`, a module with its façade and its four layers, a test,
+ * and the function of its routes in `routes/v1.php`, with the rules of the body: the routes of the operations that
+ * the document declares on `/v1/products` and `/v1/products/{id}`. An existing domain is left as it is, and its
  * operations are listed with the others that were not written.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
@@ -32,8 +32,8 @@ final readonly class MakeApiCommand implements Command
         . '/v{n}/{plural}/{id}, where the POST takes a JSON object with properties.';
 
     private const string NEXT = 'The rules come from the POST body; summaries, query parameters, responses, keywords '
-        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, add the tests of the '
-        . 'routes, and a migration of each table for STORAGE_DRIVER=database.';
+        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, complete the '
+        . 'tests of the routes and add a migration of each table for STORAGE_DRIVER=database.';
 
     public function __construct(private string $basePath) {}
 
@@ -69,45 +69,29 @@ final readonly class MakeApiCommand implements Command
     }
 
     /**
-     * The resources, once none whose domain is new has its routes file already: otherwise make:api would stop after
-     * writing the domains before it.
+     * The resources, once each new domain can be written: otherwise make:api would stop after writing the domains
+     * before it.
      *
      * @param list<ApiResource> $resources
      *
      * @return list<ApiResource>
      *
-     * @throws RuntimeException naming the first routes file there already, before any file is written
+     * @throws RuntimeException naming the first file in the way, before any file is written
      */
     private function writable(array $resources): array
     {
-        $taken = array_find($resources, $this->isTaken(...));
+        $new = array_filter($resources, fn(array $resource): bool => !$this->hasDomain($resource['name']));
 
-        return $taken === null
-            ? $resources
-            : throw new RuntimeException(sprintf('%s already exists.', self::routesFile($taken)));
-    }
+        foreach ($new as ['name' => $name, 'version' => $version, 'actions' => $actions]) {
+            new DomainFiles($this->basePath, $actions)->assertWritable($name, $version);
+        }
 
-    /**
-     * Whether the routes file of a resource whose domain is new is there already.
-     *
-     * @param ApiResource $resource
-     */
-    private function isTaken(array $resource): bool
-    {
-        return !$this->hasDomain($resource['name']) && is_file($this->basePath . '/' . self::routesFile($resource));
+        return $resources;
     }
 
     private function hasDomain(string $name): bool
     {
         return is_dir(sprintf('%s/src/%s', $this->basePath, Plural::of($name)));
-    }
-
-    /**
-     * @param ApiResource $resource
-     */
-    private static function routesFile(array $resource): string
-    {
-        return DomainFiles::routesFile($resource['name'], $resource['version']);
     }
 
     /**

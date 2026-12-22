@@ -21,8 +21,8 @@ use PHPUnit\Framework\TestCase;
 final class MakeApiCommandTest extends TestCase
 {
     public const string NEXT = 'The rules come from the POST body; summaries, query parameters, responses, keywords '
-        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, add the tests of the '
-        . 'routes, and a migration of each table for STORAGE_DRIVER=database.';
+        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, complete the '
+        . 'tests of the routes and add a migration of each table for STORAGE_DRIVER=database.';
 
     private const array RULES = [
         'name' => 'required|string|max:80',
@@ -70,12 +70,12 @@ final class MakeApiCommandTest extends TestCase
         self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
-    public function testTheRoutesOfANewDomainAreAFileOfTheirOwnAndTheVersionFileStaysAsItIs(): void
+    public function testTheRoutesOfANewDomainAreAFunctionOfTheVersionFile(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
 
-        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::USERS_ROUTES);
+        self::assertStringContainsString("get('/users', [UserController::class, 'index']);\n", $this->routes());
         self::assertStringContainsString(
             "    \$router->post(\$path, [\$controller, 'store'])\n"
             . "        ->summary('Create a product')\n"
@@ -151,11 +151,10 @@ final class MakeApiCommandTest extends TestCase
     public function testARoutesFileThatCannotBeWrittenIsReported(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        mkdir($this->project . '/routes/v1/products.php', 0o777, true);
+        mkdir($this->project . '/routes/v1.php', 0o777, true);
 
-        $file = $this->project . '/routes/v1/products.php';
         $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
+        $this->expectExceptionMessage(sprintf('"%s"', $this->project . '/routes/v1.php'));
         $this->make(['--json']);
     }
 
@@ -201,7 +200,7 @@ final class MakeApiCommandTest extends TestCase
 
     private function routes(): string
     {
-        return (string) file_get_contents($this->project . '/routes/v1/products.php');
+        return (string) file_get_contents($this->project . '/routes/v1.php');
     }
 
     private function controller(string $domain, string $model): string

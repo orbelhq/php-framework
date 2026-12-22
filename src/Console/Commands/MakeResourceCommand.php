@@ -33,7 +33,7 @@ final readonly class MakeResourceCommand implements Command
 
     private const array TYPES = ['string' => 'string', 'int' => 'integer', 'float' => 'numeric', 'bool' => 'boolean'];
 
-    private const string NEXT = 'Run orbel check, then add the tests of the routes.';
+    private const string NEXT = 'Run orbel check, then complete the test of the routes.';
 
     private const string NEXT_EJECTED = 'Delete the $router->resource() line: the application starts again once it is '
         . 'gone, and the new routes replace it. Copy them to each other version that declares the resource.';
@@ -142,25 +142,8 @@ final readonly class MakeResourceCommand implements Command
         $store = array_find($routes, static fn(Route $route): bool => self::stores($route, $path))
             ?? throw new RuntimeException($message);
         $version = $store->version ?? throw new LogicException('A routes file declares its routes in its version.');
-        $this->assertEjectable($name, $version);
 
         return [$store->rules, $version];
-    }
-
-    /**
-     * @throws RuntimeException when the routes file of the domain already exists
-     */
-    private function assertEjectable(string $name, int $version): void
-    {
-        $file = DomainFiles::routesFile($name, $version);
-
-        if (is_file($this->basePath . '/' . $file)) {
-            throw new RuntimeException(sprintf(
-                '%s already exists: move its routes to routes/v%d.php and delete it, then run the command again.',
-                $file,
-                $version,
-            ));
-        }
     }
 
     /**

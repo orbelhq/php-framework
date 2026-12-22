@@ -6,6 +6,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `make:resource` and `make:api` write the routes of a domain in the file of its version, `routes/v1.php`: one function
+  per domain, `$products`, listed in `$domainRoutes`, which the version runs. A file without the list gets it and keeps
+  its routes. The files of `routes/v1/` still load, and a domain that has one there is refused.
+- They write the test of the domain too, `tests/Feature/ProductsTest.php`: its list is served, and an empty body is
+  refused, or accepted when no field is required.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added

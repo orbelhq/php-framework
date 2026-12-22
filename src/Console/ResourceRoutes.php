@@ -9,8 +9,8 @@ use Orbel\Validation\Rule;
 
 /**
  * The values of the routes of a domain and of the rules of its controller, written like the skeleton's, for
- * `make:resource` and `make:api`: the routes of its actions in a file of the version, `routes/v{n}/{plural}.php`,
- * their rules as constants of the controller.
+ * `make:resource` and `make:api`: a function of the routes of its actions in `routes/v{n}.php`, their rules as
+ * constants of the controller.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */

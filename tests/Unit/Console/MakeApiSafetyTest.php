@@ -80,7 +80,7 @@ final class MakeApiSafetyTest extends TestCase
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');
-        self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
+        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
     }
 
     public function testAnEnumReachedByAReferenceIsCheckedLikeAnother(): void
@@ -134,7 +134,7 @@ final class MakeApiSafetyTest extends TestCase
             $this->make();
         } finally {
             self::assertDirectoryDoesNotExist($this->project . '/src');
-            self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
+            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
         }
     }
 
@@ -158,12 +158,13 @@ final class MakeApiSafetyTest extends TestCase
         );
 
         $files = [
-            $this->project . '/routes/v1/notes.php',
+            $this->project . '/routes/v1.php',
+            $this->project . '/tests/Feature/NotesTest.php',
             ...(array) glob($this->project . '/src/Notes/{,*/}*.php', GLOB_BRACE),
         ];
         $lints = array_map(static fn(mixed $file): string => self::lint((string) $file), $files);
 
-        self::assertCount(7, $lints);
+        self::assertCount(8, $lints);
         self::assertSame([], preg_grep('/^No syntax errors detected in /', $lints, PREG_GREP_INVERT));
         self::assertStringContainsString(
             'mood',
@@ -195,7 +196,21 @@ final class MakeApiSafetyTest extends TestCase
             $this->make();
         } finally {
             self::assertDirectoryDoesNotExist($this->project . '/src');
-            self::assertFileDoesNotExist($this->project . '/routes/v1/apples.php');
+            self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+        }
+    }
+
+    public function testATestThereAlreadyStopsTheCommandBeforeAnyFile(): void
+    {
+        $this->writeShop('/apples', '/products');
+        mkdir($this->project . '/tests/Feature', 0o777, true);
+        file_put_contents($this->project . '/tests/Feature/ProductsTest.php', '<?php');
+        $this->expectExceptionObject(new RuntimeException('tests/Feature/ProductsTest.php already exists.'));
+
+        try {
+            $this->make();
+        } finally {
+            self::assertDirectoryDoesNotExist($this->project . '/src');
         }
     }
 
