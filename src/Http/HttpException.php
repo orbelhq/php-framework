@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Exception;
+use InvalidArgumentException;
 use ReflectionProperty;
 use RuntimeException;
 use Throwable;
@@ -22,8 +23,17 @@ class HttpException extends RuntimeException
     /** @var array<string, string> headers added to the error response */
     public private(set) array $headers = [];
 
+    /**
+     * @throws InvalidArgumentException when the status is no error, outside 400 to 599: return a response instead
+     */
     public function __construct(public readonly int $status, string $detail = '')
     {
+        if ($status < 400 || $status > 599) {
+            throw new InvalidArgumentException(
+                sprintf('An HttpException takes a status from 400 to 599: %d given.', $status),
+            );
+        }
+
         parent::__construct($detail, $status);
     }
 

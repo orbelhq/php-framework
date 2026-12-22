@@ -108,6 +108,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Fixed
 
+- `min` and `max` say nothing of a value of the wrong type, that a rule of its type refuses, or a format because it is
+  no text: `numeric|min:1.5` on a text answers only "must be a number", not "must be at least 1.5 characters".
+- The problem title of `418`, `423`, `424`, `425`, `451`, `506`, `508` and `510` is its reason phrase: they had the
+  title of their class, such as "Bad Request".
+- `new HttpException($status)` refuses a status outside 400 to 599 with an `InvalidArgumentException`: a `200` or a
+  `302` gave a problem document titled "Internal Server Error".
 - The OpenAPI document gives the response schema of a controller whose resource, or the model of that resource, is
   imported with `use` from another namespace, such as `App\Users\Domain\User` in `App\Users\Interface\`: it gave
   none. A name of `@extends Resource<User>` and `@return Paginated<UserResource>` is read as PHP reads it in the file.

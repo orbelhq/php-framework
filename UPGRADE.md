@@ -17,6 +17,9 @@ otherwise their routes are declared twice, or the file is refused because it ret
   `.dockerignore`. Your own calls of `Env::path()` read a relative default from the project too.
 - `Migrator::migrate()` and `orbel migrate` throw a `DatabaseException` that names the failed file, no longer a
   `PDOException`: catch `DatabaseException`, whose `getPrevious()` gives the `PDOException`.
+- `new HttpException($status)` takes 400 to 599: return a response for any other status, such as a redirect.
+- A field of the wrong type has no `min` or `max` message any more, and the problem title of 418, 423, 424, 425, 451,
+  506, 508 and 510 is its reason phrase: update a test that asserts the old ones.
 - `APP_DEBUG=true` counts only when `APP_ENV` is `local`, `development` or `testing`.
 - In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
   `APP_HOSTS=192.168.1.20,api.test`.

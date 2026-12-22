@@ -13,6 +13,9 @@ use Psr\Http\Message\UploadedFileInterface;
  */
 final class Size
 {
+    /** The rules that compare a size. */
+    public const array RULES = ['min', 'max'];
+
     /** A `max` or `min` of a file counts kilobytes. */
     private const int BYTES_PER_KILOBYTE = 1024;
 

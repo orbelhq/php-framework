@@ -210,7 +210,7 @@ final readonly class Rule
 
     public function check(mixed $value): ?string
     {
-        return in_array($this->name, ['min', 'max'], true) ? $this->checkSize($value) : $this->checkKind($value);
+        return in_array($this->name, Size::RULES, true) ? $this->checkSize($value) : $this->checkKind($value);
     }
 
     private function checkKind(mixed $value): ?string
