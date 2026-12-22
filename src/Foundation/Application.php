@@ -60,7 +60,7 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Builds an application from a project folder: `.env`, `config/*.php` and `routes/v*.php`.
+     * Builds an application from a project folder: `.env`, `config/*.php` and the routes files of `routes/`.
      */
     public static function create(string $basePath): self
     {
@@ -93,12 +93,23 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Loads each `routes/v{n}.php` file under the `/v{n}` prefix. The file returns a function that receives the
-     * `Router`, such as `return static function (Router $router): void { $router->get('/users', ...); };`.
+     * Loads `routes/v{n}.php` and each file of `routes/v{n}/`, such as `routes/v1/users.php`, under the `/v{n}`
+     * prefix. A file returns a function that receives the `Router`, such as
+     * `return static function (Router $router): void { $router->get('/users', ...); };`.
      */
     public function loadRoutes(string $directory): void
     {
-        foreach (RoutesFiles::in($directory) as $version => $file) {
+        foreach (RoutesFiles::in($directory) as $version => $files) {
+            $this->loadVersion($version, $files);
+        }
+    }
+
+    /**
+     * @param list<string> $files
+     */
+    private function loadVersion(int $version, array $files): void
+    {
+        foreach ($files as $file) {
             $this->router->version($version, PhpFile::closure($file, self::EXAMPLE));
         }
     }

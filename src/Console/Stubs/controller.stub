@@ -10,10 +10,19 @@ use Orbel\Http\Page;
 use Orbel\Http\Paginated;
 
 /**
- * One method per route, each through the {{plural}} façade.
+ * One method per route of its routes file, each through the {{plural}} façade.
  */
 final readonly class {{name}}Controller
 {
+    /** The filters and the sort of index(). */
+    public const array INDEX = {{index}};
+
+    /** The fields of store(). */
+    public const array STORE = {{store}};
+
+    /** The fields of update(), each optional. */
+    public const array UPDATE = {{update}};
+
     public function __construct(private {{plural}} ${{variablePlural}}) {}
 
     /**

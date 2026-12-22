@@ -24,11 +24,11 @@ public/index.php (project)
           └─ HttpSemantics::finish    Foundation: `Cache-Control`, security headers, `ETag` and `304`, gzip
 ```
 
-`Application::create($basePath)` builds the application once per worker: it reads `.env` and
-`config/*.php`, registers them in the container, then loads every `routes/v{n}.php` file under the
-`/v{n}` prefix. Each of these files returns a function, called with the `Env` or the `Router` (`PhpFile`).
-Nothing is kept between two requests except these services, which are read-only once the worker serves
-traffic; the `Logger` holds the id of the current request until it ends.
+`Application::create($basePath)` builds the application once per worker: it reads `.env` and `config/*.php`,
+registers them in the container, then loads every `routes/v{n}.php` file, then each file of `routes/v{n}/` by
+name, under the `/v{n}` prefix. Each of these files returns a function, called with the `Env` or the `Router`
+(`PhpFile`). Nothing is kept between two requests except these services, which are read-only once the worker
+serves traffic; the `Logger` holds the id of the current request until it ends.
 
 What a controller returns decides the response, in `RouteHandler`:
 

@@ -10,22 +10,15 @@ use Orbel\Console\Commands\MakeApiCommand;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
-use Orbel\Routing\OpenApi;
-use Orbel\Routing\Router;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 /**
  * What `make:api` refuses to write, and the text of a document that it writes as text.
  */
 final class MakeApiSafetyTest extends TestCase
 {
-    /** A routes file whose function is not at its end. */
-    private const string LOOSE_ROUTES = "<?php\n\nreturn static function (\$router): void {\n};\n\n"
-        . "\$router->get('/ping', static fn() => []);\n";
-
     private string $project;
 
     #[Override]
@@ -80,7 +73,7 @@ final class MakeApiSafetyTest extends TestCase
         }
 
         self::assertDirectoryDoesNotExist($this->project . '/src');
-        self::assertFileDoesNotExist($this->project . '/routes/v1.php');
+        self::assertDirectoryDoesNotExist($this->project . '/routes/v1');
     }
 
     public function testAFractionalBoundIsANumber(): void
@@ -97,30 +90,17 @@ final class MakeApiSafetyTest extends TestCase
         self::assertSame(['created' => ['Note'], 'skipped' => []], $this->make());
 
         $files = [
-            $this->project . '/routes/v1.php',
+            $this->project . '/routes/v1/notes.php',
             ...(array) glob($this->project . '/src/Notes/{,Application/,Interface/}*.php', GLOB_BRACE),
         ];
         $lints = array_map(static fn(mixed $file): string => self::lint((string) $file), $files);
 
         self::assertCount(6, $lints);
         self::assertSame([], preg_grep('/^No syntax errors detected in /', $lints, PREG_GREP_INVERT));
-        self::assertStringContainsString('mood', (string) file_get_contents($this->project . '/routes/v1.php'));
-    }
-
-    public function testARoutesFileWithoutItsFunctionIsLeftAsItIs(): void
-    {
-        $this->writeShop();
-        file_put_contents($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
-
-        try {
-            $this->make();
-            self::fail('The routes file should be refused.');
-        } catch (RuntimeException $error) {
-            self::assertSame('routes/v1.php must end with the "};" of the function it returns.', $error->getMessage());
-        }
-
-        self::assertDirectoryDoesNotExist($this->project . '/src/Products');
-        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::LOOSE_ROUTES);
+        self::assertStringContainsString(
+            'mood',
+            (string) file_get_contents($this->project . '/src/Notes/Interface/NoteController.php'),
+        );
     }
 
     /**
@@ -149,16 +129,6 @@ final class MakeApiSafetyTest extends TestCase
             'summary' => "Create a note: it's \\ \"quoted\"",
             'requestBody' => ['content' => ['application/json' => ['schema' => $schema]]],
         ]]]];
-        file_put_contents($this->project . '/openapi.json', Json::encode($document));
-    }
-
-    private function writeShop(): void
-    {
-        $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->post('/products', static fn(): array => [])->rules(['name' => 'required|string']);
-        });
-        $document = new OpenApi()->document($router->routes, 'Shop', '1.0.0');
         file_put_contents($this->project . '/openapi.json', Json::encode($document));
     }
 

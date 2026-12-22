@@ -49,12 +49,24 @@ final class VersionCommandsTest extends TestCase
     public function testNewCopiesTheLastVersion(): void
     {
         self::assertSame(
-            "Created: routes/v2.php\nChange in routes/v2.php only what breaks clients; v1 keeps working.\n",
+            "Created: routes/v2.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
             $this->execute(new VersionNewCommand($this->project), []),
         );
         $this->execute(new VersionNewCommand($this->project), []);
 
         self::assertFileEquals($this->project . '/routes/v1.php', $this->project . '/routes/v3.php');
+    }
+
+    public function testNewCopiesTheRoutesFileOfEachDomain(): void
+    {
+        mkdir($this->project . '/routes/v1');
+        file_put_contents($this->project . '/routes/v1/users.php', ProjectFile::routes());
+
+        self::assertSame(
+            "Created: routes/v2.php, routes/v2/users.php\nChange in v2 only what breaks clients; v1 keeps working.\n",
+            $this->execute(new VersionNewCommand($this->project), []),
+        );
+        self::assertFileEquals($this->project . '/routes/v1/users.php', $this->project . '/routes/v2/users.php');
     }
 
     public function testNewNeedsAFirstVersion(): void
@@ -133,10 +145,14 @@ final class VersionCommandsTest extends TestCase
         self::assertSame(self::SAME_DAY, $versions[8] ?? null);
     }
 
-    public function testDeprecateRefusesAnUnknownVersionOrDate(): void
+    #[TestWith(['3'])]
+    #[TestWith(['01'])]
+    public function testDeprecateRefusesAnUnknownVersion(string $version): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->execute(new VersionDeprecateCommand($this->project), ['3']);
+        $this->expectExceptionObject(new InvalidArgumentException(
+            sprintf('No routes for v%s: give an existing version, such as 1.', $version),
+        ));
+        $this->execute(new VersionDeprecateCommand($this->project), [$version]);
     }
 
     #[TestWith(['July'])]

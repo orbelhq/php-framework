@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+use App\{{plural}}\Interface\{{name}}Controller;
+use Orbel\Routing\Router;
+
+/**
+ * The routes of the {{many}}, served under the version of this folder.
+ * The rules of each route are constants of {{name}}Controller.
+ */
+return static function (Router $router): void {
+    $controller = {{name}}Controller::class;
+    $router->get('{{path}}', [$controller, 'index'])
+        ->summary('List the {{many}}')
+        ->rules({{name}}Controller::INDEX);
+
+    $router->get('{{path}}/{id}', [$controller, 'show'])
+        ->summary('Show {{one}}');
+
+    $router->post('{{path}}', [$controller, 'store'])
+        ->summary('Create {{one}}')
+        ->rules({{name}}Controller::STORE);
+
+    $router->patch('{{path}}/{id}', [$controller, 'update'])
+        ->summary('Change {{one}}')
+        ->rules({{name}}Controller::UPDATE);
+
+    $router->delete('{{path}}/{id}', [$controller, 'destroy'])
+        ->summary('Delete {{one}}');
+};

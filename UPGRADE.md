@@ -3,6 +3,12 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 2.0 to 2.1
+
+A PHP file in a `routes/v{n}/` folder is now a routes file of version `n`, loaded after `routes/v{n}.php`. If your
+project keeps other PHP files there, such as parts that `routes/v1.php` requires, move them out of that folder:
+otherwise their routes are declared twice, or the file is refused because it returns no function of the router.
+
 ## From 1.x to 2.0
 
 Require `orbel/framework` `^2.0` (and `orbel/capsule` `^1.3` if you use it), then go through each section below.

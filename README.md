@@ -34,8 +34,8 @@ Your API answers on http://localhost:8000.
 
 ## A Quick Example
 
-Each version of your API is a routes file that returns a function of the router. Here, `routes/v1.php` declares
-two endpoints:
+Each version of your API is a routes file, `routes/v1.php`, or a folder of them, `routes/v1/users.php` for the
+routes of one domain; each file returns a function of the router. Here, `routes/v1.php` declares two endpoints:
 
 ```php
 return static function (Router $router): void {
@@ -77,7 +77,7 @@ What Orbel does for you:
 
 | Feature | What you get |
 | --- | --- |
-| Routing | One file per version (`routes/v1.php`), typed parameters, groups, `404` and `405` |
+| Routing | One file per version (`routes/v1.php`) or per domain of a version (`routes/v1/users.php`), typed parameters, groups, `404` and `405` |
 | Versioning | `/v1` prefix, `Accept-Version` header, `Deprecation` and `Sunset` headers |
 | Validation | Rules declared on the route, `422` errors, only declared fields reach the controller |
 | Responses | `{"data": ...}` envelope, `Resource` (`UserResource::make($user)`, `::collection($page)`), `201 Created`, `204 No Content` |

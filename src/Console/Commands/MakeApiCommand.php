@@ -9,7 +9,6 @@ use JsonException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
-use Orbel\Console\ResourceRoutes;
 use Orbel\Console\SafeSchema;
 use Orbel\Data\Plural;
 use Orbel\Filesystem\Files;
@@ -17,20 +16,16 @@ use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Orbel\Routing\SchemaRules;
 use Override;
-use RuntimeException;
 
 /**
  * Design first: turns the resources of an OpenAPI document into domains and routes. Each `POST /v1/products`
  * with a JSON body becomes `src/Products/` (model, repository, resource, controller) and its five routes in
- * `routes/v1.php`, with the rules of the body. An existing domain is left as it is.
+ * `routes/v1/products.php`, with the rules of the body. An existing domain is left as it is.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class MakeApiCommand implements Command
 {
-    private const string ROUTES = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Routing\\Router;\n\n"
-        . "return static function (Router \$router): void {\n};\n";
-
     private const string PATH = '#^/v(\d+)/([a-z][a-z0-9_]*s)\z#';
 
     public function __construct(private string $basePath) {}
@@ -88,10 +83,7 @@ final readonly class MakeApiCommand implements Command
      */
     private function write(int $version, string $name, array $rules, string $uri): void
     {
-        $routesFile = sprintf('%s/routes/v%d.php', $this->basePath, $version);
-        $routes = self::withRoutes($routesFile, $version, ...ResourceRoutes::of($name, $rules, $uri));
-        new MakeResourceCommand($this->basePath)->write($name, $rules);
-        Files::write($routesFile, $routes);
+        new MakeResourceCommand($this->basePath)->write($name, $rules, $uri, $version);
     }
 
     /**
@@ -184,41 +176,5 @@ final readonly class MakeApiCommand implements Command
         $found = self::dig($value, [$key]);
 
         return is_array($found) ? $found : [];
-    }
-
-    /**
-     * The routes file with the routes at the end of its function, from the template when the version has none.
-     */
-    private static function withRoutes(string $file, int $version, string $use, string $routes): string
-    {
-        $body = self::body(rtrim(self::addUse(Files::read($file) ?? self::ROUTES, $use)), $version);
-
-        return $body . (str_ends_with($body, '{') ? "\n" : "\n\n") . $routes . "\n};\n";
-    }
-
-    /**
-     * The code of a routes file without the `};` that closes its function.
-     *
-     * @throws RuntimeException when the routes file does not end with the `};` of its function
-     */
-    private static function body(string $code, int $version): string
-    {
-        $message = sprintf('routes/v%d.php must end with the "};" of the function it returns.', $version);
-
-        return str_ends_with($code, "\n};") ? rtrim(substr($code, 0, -3)) : throw new RuntimeException($message);
-    }
-
-    /**
-     * Adds a `use` line to the block of imports, kept in alphabetical order.
-     */
-    private static function addUse(string $code, string $use): string
-    {
-        preg_match('/^(?:use [^;]+;\n)+/m', $code, $block, PREG_OFFSET_CAPTURE);
-        $lines = [...explode("\n", trim($block[0][0] ?? '')), $use];
-        sort($lines);
-        $lines = array_filter($lines, static fn(string $line): bool => $line !== '');
-        $imports = implode("\n", array_unique($lines)) . "\n";
-
-        return isset($block[0]) ? substr_replace($code, $imports, $block[0][1], strlen($block[0][0])) : $code;
     }
 }

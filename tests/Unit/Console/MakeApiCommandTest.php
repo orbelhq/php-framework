@@ -63,36 +63,31 @@ final class MakeApiCommandTest extends TestCase
         self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
     }
 
-    public function testTheRoutesOfANewDomainFollowThoseOfTheFile(): void
+    public function testANewDomainHasItsOwnRoutesFileAndLeavesTheOthers(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
-        $routes = $this->routes();
 
+        self::assertSame(self::USERS_ROUTES, file_get_contents($this->project . '/routes/v1.php'));
         self::assertStringContainsString(
-            "use App\\Products\\Interface\\ProductController;\nuse App\\Users\\UserController;\n"
-            . "use Orbel\\Routing\\Router;\n",
-            $routes,
+            "    \$router->post('/products', [\$controller, 'store'])\n"
+            . "        ->summary('Create a product')\n"
+            . '        ->rules(ProductController::STORE);',
+            $this->routes(),
         );
-        self::assertStringContainsString(
-            "    \$router->get('/users', [UserController::class, 'index']);\n\n    \$router->get('/products', ",
-            $routes,
-        );
-        self::assertStringEndsWith("->summary('Delete a product');\n};\n", $routes);
     }
 
-    public function testTheRoutesOfANewDomainCarryTheRulesOfItsBody(): void
+    public function testTheRulesOfANewDomainAreThoseOfItsBody(): void
     {
         $this->writeShopWithUsers();
         $this->make(['--json']);
-        $routes = $this->routes();
+        $controller = $this->controller('Products', 'Product');
 
-        self::assertStringContainsString("\$router->post('/products', [ProductController::class, 'store'])", $routes);
         self::assertStringContainsString(
-            "        ->rules([\n            'name' => 'required|string|max:80',\n",
-            $routes,
+            "    public const array STORE = [\n        'name' => 'required|string|max:80',\n",
+            $controller,
         );
-        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $routes);
+        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $controller . $this->routes());
     }
 
     public function testAListIsTypedForPhpStanAndIsNeitherAFilterNorASort(): void
@@ -106,7 +101,10 @@ final class MakeApiCommandTest extends TestCase
             "    /** @var array<mixed>|null */\n    public ?array \$links;\n",
             $model,
         );
-        self::assertStringContainsString("'title' => 'string', 'sort' => 'in:id,title,-id,-title'", $this->routes());
+        self::assertStringContainsString(
+            "'title' => 'string', 'sort' => 'in:id,title,-id,-title'",
+            $this->controller('Posts', 'Post'),
+        );
     }
 
     public function testAPathWithALineBreakIsNoResource(): void
@@ -142,9 +140,9 @@ final class MakeApiCommandTest extends TestCase
     public function testARoutesFileThatCannotBeWrittenIsReported(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        mkdir($this->project . '/routes/v1.php');
+        mkdir($this->project . '/routes/v1/products.php', recursive: true);
 
-        $file = $this->project . '/routes/v1.php';
+        $file = $this->project . '/routes/v1/products.php';
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
         $this->make(['--json']);
@@ -189,9 +187,19 @@ final class MakeApiCommandTest extends TestCase
         return new OpenApi()->document($router->routes, 'Shop', '1.0.0');
     }
 
+    /**
+     * The routes file of the products.
+     */
     private function routes(): string
     {
-        return (string) file_get_contents($this->project . '/routes/v1.php');
+        return (string) file_get_contents($this->project . '/routes/v1/products.php');
+    }
+
+    private function controller(string $domain, string $model): string
+    {
+        return (string) file_get_contents(
+            sprintf('%s/src/%s/Interface/%sController.php', $this->project, $domain, $model),
+        );
     }
 
     /**

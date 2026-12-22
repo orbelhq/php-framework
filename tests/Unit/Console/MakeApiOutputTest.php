@@ -39,13 +39,14 @@ final class MakeApiOutputTest extends TestCase
             [0, "Created: Product, OrderItem (already there: User)\n"],
             $this->make(['api.json']),
         );
-        self::assertFileEquals(__DIR__ . '/../../Fixtures/Make/api-v1.php.snap', $this->project . '/routes/v1.php');
+        self::assertFileEquals(
+            __DIR__ . '/../../Fixtures/Make/api-products.php.snap',
+            $this->project . '/routes/v1/products.php',
+        );
         self::assertFileExists($this->project . '/src/OrderItems/Interface/OrderItemController.php');
-        self::assertStringStartsWith(
-            "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "use App\\OrderItems\\Interface\\OrderItemController;\nuse Orbel\\Routing\\Router;\n\n"
-            . "return static function (Router \$router): void {\n    \$router->get(",
-            (string) file_get_contents($this->project . '/routes/v2.php'),
+        self::assertStringContainsString(
+            "use App\\OrderItems\\Interface\\OrderItemController;\n",
+            (string) file_get_contents($this->project . '/routes/v2/order-items.php'),
         );
         self::assertDirectoryDoesNotExist($this->project . '/src/Healths');
     }
@@ -57,10 +58,10 @@ final class MakeApiOutputTest extends TestCase
         ]]));
 
         $this->make([]);
-        $routes = (string) file_get_contents($this->project . '/routes/v1.php');
+        $routes = (string) file_get_contents($this->project . '/routes/v1/order-items.php');
 
         self::assertStringContainsString(
-            "    \$router->get('/order_items/{id}', [OrderItemController::class, 'show'])\n"
+            "    \$router->get('/order_items/{id}', [\$controller, 'show'])\n"
             . "        ->summary('Show an order item');",
             $routes,
         );
@@ -77,8 +78,8 @@ final class MakeApiOutputTest extends TestCase
 
         self::assertFileExists($this->project . '/src/Categories/Interface/CategoryController.php');
         self::assertStringContainsString(
-            "\$router->get('/categories/{id}', [CategoryController::class, 'show'])",
-            (string) file_get_contents($this->project . '/routes/v1.php'),
+            "\$router->get('/categories/{id}', [\$controller, 'show'])",
+            (string) file_get_contents($this->project . '/routes/v1/categories.php'),
         );
     }
 
