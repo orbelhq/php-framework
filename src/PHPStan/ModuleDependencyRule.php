@@ -7,10 +7,9 @@ namespace Orbel\PHPStan;
 use LogicException;
 use Override;
 use PhpParser\Node;
+use PhpParser\Node\Stmt\Namespace_;
 use PHPStan\Analyser\Scope;
-use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
-use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Keeps the modules apart: the code of a module names a class of another module only when the map of allowed
@@ -22,7 +21,7 @@ use PHPStan\Rules\RuleErrorBuilder;
  * other module, and that each module of the map may use. Code right in the root namespace is in no module. An empty
  * map checks nothing.
  *
- * @implements Rule<Node\Name>
+ * @implements Rule<Namespace_>
  */
 final readonly class ModuleDependencyRule implements Rule
 {
@@ -46,32 +45,39 @@ final readonly class ModuleDependencyRule implements Rule
     #[Override]
     public function getNodeType(): string
     {
-        return Node\Name::class;
+        return Namespace_::class;
     }
 
     #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
-        $namespace = (string) $scope->getNamespace();
+        $namespace = (string) $node->name;
         $from = $this->moduleOf($namespace);
-        $to = $this->moduleOf(self::namespaceOf($node->toString()));
+        $refusal = $from === ''
+            ? fn(): string => $this->outsideModules($namespace)
+            : fn(string $class): string => $this->crossing($from, $class);
 
-        return match (true) {
-            $from === '' => $this->outsideModules($namespace),
-            $this->mayUse($from, $to) => self::outsideLayers($from, $to, $node->toString()),
-            default => [$this->error($from, $to)],
-        };
+        return ClassNames::errors($node, 'orbel.moduleDependency', $refusal);
     }
 
     /**
-     * @return list<IdentifierRuleError> an error for code right in the root namespace, which is in no module
+     * Why a module may not use a class, empty when it may.
      */
-    private function outsideModules(string $namespace): array
+    private function crossing(string $from, string $class): string
+    {
+        $to = $this->moduleOf(self::namespaceOf($class));
+
+        return $this->mayUse($from, $to) ? self::behindFacade($from, $to, $class) : $this->notListed($from, $to);
+    }
+
+    /**
+     * Why the code right in the root namespace is refused: it is in no module.
+     */
+    private function outsideModules(string $namespace): string
     {
         $message = sprintf('The code of %1$s is in no module: move it into one, such as %1$s\\Orders.', $namespace);
-        $error = RuleErrorBuilder::message($message)->identifier('orbel.moduleDependency')->build();
 
-        return $namespace !== '' && $namespace === $this->root ? [$error] : [];
+        return $namespace !== '' && $namespace === $this->root ? $message : '';
     }
 
     /**
@@ -141,29 +147,26 @@ final readonly class ModuleDependencyRule implements Rule
     }
 
     /**
-     * @return list<IdentifierRuleError> an error when the class is in the `Interface`, `Application` or
-     *     `Infrastructure` layer of another module
+     * Why a class of another module is refused: it is in its `Interface`, `Application` or `Infrastructure` layer.
      */
-    private static function outsideLayers(string $from, string $to, string $class): array
+    private static function behindFacade(string $from, string $to, string $class): string
     {
         $layer = preg_match('/^(?:Interface|Application|Infrastructure)\\\\/', substr($class, strlen($to) + 1)) === 1;
         $message = sprintf('%s is in a layer of the module %s: go through the façade at its root.', $class, $to);
-        $error = RuleErrorBuilder::message($message)->identifier('orbel.moduleDependency')->build();
 
-        return $layer && $to !== $from ? [$error] : [];
+        return $layer && $to !== $from ? $message : '';
     }
 
     /**
-     * The error of a use that the map does not allow: a module of the map goes through a module it depends on, a
-     * module that the map does not list joins it.
+     * Why the map does not allow a use: a module of the map goes through a module it depends on, a module that the
+     * map does not list joins it.
      */
-    private function error(string $from, string $to): IdentifierRuleError
+    private function notListed(string $from, string $to): string
     {
         $remedy = array_key_exists($from, $this->modules)
             ? 'go through a module it depends on'
             : sprintf('list %s in parameters.orbel.modules with the modules it uses', $from);
-        $message = sprintf('The module %s may not use %s: %s.', $from, $to, $remedy);
 
-        return RuleErrorBuilder::message($message)->identifier('orbel.moduleDependency')->build();
+        return sprintf('The module %s may not use %s: %s.', $from, $to, $remedy);
     }
 }

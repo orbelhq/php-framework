@@ -6,15 +6,15 @@ namespace Orbel\PHPStan;
 
 use Override;
 use PhpParser\Node;
+use PhpParser\Node\Stmt\Namespace_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
-use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Keeps the layers of a module in order: `Interface` calls `Application`, which calls `Infrastructure`, and each one
- * may use `Domain`, which uses none of them.
+ * may use `Domain`, which uses none of them. Only `Interface` reads a request or writes a response.
  *
- * @implements Rule<Node\Name>
+ * @implements Rule<Namespace_>
  */
 final readonly class LayerDependencyRule implements Rule
 {
@@ -26,6 +26,9 @@ final readonly class LayerDependencyRule implements Rule
         'Infrastructure' => ['Interface', 'Application'],
     ];
 
+    /** What only the `Interface` layer uses; an uploaded file goes down to the storage. */
+    private const string HTTP = '/^Psr\\\\Http\\\\(?:Message\\\\(?:Server)?Request|Message\\\\Response|Server\\\\)/';
+
     /**
      * @param array<string, list<string>> $modules each module namespace, with the modules it may use
      */
@@ -34,19 +37,35 @@ final readonly class LayerDependencyRule implements Rule
     #[Override]
     public function getNodeType(): string
     {
-        return Node\Name::class;
+        return Namespace_::class;
     }
 
     #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
-        $class = $node->toString();
-        [$module, $from] = $this->place($scope->getNamespace() . '\\');
+        [$module, $from] = $this->place($node->name . '\\');
+
+        return ClassNames::errors($node, 'orbel.layerDependency', fn(string $class): string => match (true) {
+            self::isHttp($from, $class) => sprintf('%s is HTTP, which only Interface uses, not %s.', $class, $from),
+            default => $this->crossing($module, $from, $class),
+        });
+    }
+
+    private static function isHttp(string $layer, string $class): bool
+    {
+        return in_array($layer, ['Application', 'Domain', 'Infrastructure'], true)
+            && preg_match(self::HTTP, $class) === 1;
+    }
+
+    /**
+     * Why a layer may not use a class: it is in a layer of the same module that this one never uses.
+     */
+    private function crossing(string $module, string $from, string $class): string
+    {
         [$used, $to] = $this->place($class);
         $message = sprintf('%s is in %s, which %s never uses: see the layers of a module.', $class, $to, $from);
-        $error = RuleErrorBuilder::message($message)->identifier('orbel.layerDependency')->build();
 
-        return $module === $used && self::refuses($from, $to) ? [$error] : [];
+        return $module === $used && self::refuses($from, $to) ? $message : '';
     }
 
     private static function refuses(string $from, string $to): bool

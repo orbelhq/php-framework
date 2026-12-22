@@ -38,6 +38,13 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAnotherModuleIsUsedWhereverItsNameIsWritten(): void
+    {
+        $message = 'The module Shop\Orders may not use Shop\Billing: go through a module it depends on.';
+
+        $this->analyse([dirname(self::fixture()) . '/Uses.php'], [[$message, 13], [$message, 14], [$message, 15]]);
+    }
+
     public function testAModuleMayUseEachModuleItLists(): void
     {
         $this->modules['Shop\Orders'] = ['Shop\Catalog', 'Shop\Billing', 'Shop\Shipping'];

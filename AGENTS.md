@@ -62,7 +62,8 @@ says where each one keeps each concept.
 - In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
   `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
   `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
-  go through the façade. `LayerDependencyRule` refuses a use that goes against the order of the layers.
+  go through the façade. `LayerDependencyRule` refuses a use that goes against the order of the
+  layers, and a PSR request, response or middleware out of `Interface/`.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
