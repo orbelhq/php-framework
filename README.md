@@ -87,7 +87,7 @@ What Orbel does for you:
 | Cache | PSR-16 `Cache` in `storage/cache`, shared by every worker, `remember()`, `orbel cache:clear`; expired entries pruned by the worker every 15 minutes, or by `orbel cache:prune` from cron |
 | Session | Opaque `Bearer` tokens: `Sessions::start()`, `RequireSession` middleware (`401` otherwise), `Session` injected into the controller; for browsers, an `HttpOnly` cookie with CSRF check (`SESSION_COOKIE=true`) |
 | Rate limiting | `Throttle` middleware: requests per client and window, `429` with `Retry-After`, `RateLimit-*` headers |
-| Log | `LoggerInterface` injected anywhere: `$logger->info('User {id} created', ['id' => 3])`, one line per message on the standard error; every `500` is logged |
+| Log | `LoggerInterface` injected anywhere: `$logger->info('User {id} created', ['id' => 3])`, one line per message on the standard error, with the `request_id` of its request; every error of `500` or more is logged with its causes and its calls |
 | Data | `Repository` and models stored in JSON files to start, or in SQL tables for production with `STORAGE_DRIVER=database`; uploaded files in `storage/uploads`; `orbel db:seed` fills them with the fake rows of `database/seeds/*.php` |
 | OpenAPI | `orbel openapi` builds the OpenAPI 3.1 document from the routes: parameters, bodies from the rules, errors; in development, `/docs` lets you read and try every endpoint |
 | Errors | `application/problem+json` (RFC 9457) for every error |

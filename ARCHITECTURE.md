@@ -27,7 +27,7 @@ public/index.php (project)
 `config/*.php`, registers them in the container, then loads every `routes/v{n}.php` file under the
 `/v{n}` prefix. Each of these files returns a function, called with the `Env` or the `Router` (`PhpFile`).
 Nothing is kept between two requests except these services, which are read-only once the worker serves
-traffic.
+traffic; the `Logger` holds the id of the current request until it ends.
 
 What a controller returns decides the response, in `RouteHandler`:
 
@@ -67,7 +67,7 @@ cycle in that map, and any code under `Orbel\` outside a listed module. `Foundat
 | `Routing` | `Router`, `Route`, `Endpoint`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `FieldSchema`, `ResponseSchema`, `NullableFields`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
 | `Validation` | `Validator`, `Rule`, `Formats`, `Size`, `ValidationException` | Rules declared on a route, `422` with every failing field |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
-| `Log` | `Logger` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; logs every `500` |
+| `Log` | `Logger`, `ThrowableContext` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; the lines of a request carry its `request_id`, which `Application::handle` gives and takes back; an exception gives its causes and its calls, without their arguments |
 | `Data` | `Repository`, `Model`, `Hydrator`, `Fields`, `Storage`, `Table`, `JsonTable`, `JsonRows`, `ListQuery`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models (`#[Model]` classes whose public properties are their fields), in JSON files under `storage/data` (a write replaces the file whole, a temporary file then a rename, under the lock of `<table>.json.lock`; readers take no lock) or in SQL tables; fake rows from `database/seeds` |
 | `Database` | `Database`, `Sql`, `Dsn`, `Migrator`, `DatabaseException` | SQL on PDO, always prepared, and the migrations of `database/migrations` |
 | `Filesystem` | `Files`, `Folders`, `OpenFile`, `PhpFile`, `FilesystemException` | File and folder operations that raise an exception naming the path and the reason, the modes of `storage/`, and the function a project file returns |

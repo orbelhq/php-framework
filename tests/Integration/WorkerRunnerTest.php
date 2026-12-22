@@ -137,7 +137,7 @@ final class WorkerRunnerTest extends TestCase
 
         $logged = (string) file_get_contents($log);
         self::assertStringContainsString('ERROR The cache prune could not be counted: Cannot open', $logged);
-        self::assertStringContainsString('{"exception":"Orbel\\\\Filesystem\\\\FilesystemException: ', $logged);
+        self::assertStringContainsString('{"exception":{"class":"Orbel\\\\Filesystem\\\\FilesystemException"', $logged);
         self::assertStringContainsString('WARNING Some expired cache entries are left for the next prune.', $logged);
     }
 

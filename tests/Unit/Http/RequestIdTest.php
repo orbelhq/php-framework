@@ -73,7 +73,7 @@ final class RequestIdTest extends TestCase
         $line = (string) file_get_contents($file);
 
         self::assertMatchesRegularExpression(
-            '#^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO GET /v1/ping 200 \d+\.\d ms r1\n$#',
+            '#^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO GET /v1/ping 200 \d+\.\d ms \{"request_id":"r1"\}\n$#',
             $line,
         );
     }
