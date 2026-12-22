@@ -18,6 +18,10 @@ otherwise their routes are declared twice, or the file is refused because it ret
   after them.
 - Write each boolean of `.env` as `true` or `false` (`1`, `yes`, `on`, `0`, `no` and `off` count too) and each integer
   in digits without a leading zero: any other value stops the start.
+- Move a table whose file in `storage/data` nears 8 MiB to a database, with a migration and `STORAGE_DRIVER=database`:
+  a create or an update beyond answers `507`.
+- A test that puts its own `new Storage($path)` in the container adds `->unique($app->router->unique(...))` to get the
+  `409` of a unique column.
 - List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
   `X-Forwarded-Proto` behind such a proxy only.
 

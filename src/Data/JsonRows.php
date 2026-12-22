@@ -113,6 +113,45 @@ final class JsonRows
     }
 
     /**
+     * Whether one of the written rows holds, in a unique column that it writes, a value that another row holds too.
+     * A null or absent value is held by none.
+     *
+     * @param array<int, array<array-key, mixed>|null> $rows every row, once written
+     * @param array<int, array<array-key, mixed>> $written the values written, by the id of their row
+     * @param list<string> $unique
+     */
+    public static function repeat(array $rows, array $written, array $unique): bool
+    {
+        return array_any($unique, static fn(string $column): bool => self::repeatIn($rows, $written, $column));
+    }
+
+    /**
+     * @param array<int, array<array-key, mixed>|null> $rows
+     * @param array<int, array<array-key, mixed>> $written
+     */
+    private static function repeatIn(array $rows, array $written, string $column): bool
+    {
+        $counts = array_count_values(self::held($rows, $column));
+
+        return array_any(self::held($written, $column), static fn(string $value): bool => $counts[$value] > 1);
+    }
+
+    /**
+     * The values that the rows hold in the column, as JSON: `1` is not `"1"`.
+     *
+     * @param array<int, array<array-key, mixed>|null> $rows
+     *
+     * @return list<string>
+     */
+    private static function held(array $rows, string $column): array
+    {
+        $values = array_column(self::withIds($rows), $column);
+        $present = array_filter($values, static fn(mixed $value): bool => $value !== null);
+
+        return array_values(array_map(Json::encode(...), $present));
+    }
+
+    /**
      * @param array<array-key, mixed> $row
      */
     private static function value(array $row, string $column): mixed

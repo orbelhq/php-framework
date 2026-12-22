@@ -8,6 +8,7 @@ use Closure;
 use JsonException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Page;
 use Orbel\Http\Pages;
@@ -23,7 +24,13 @@ use Override;
  */
 final readonly class JsonTable implements Table
 {
-    public function __construct(private string $file) {}
+    /** The most bytes of the file, 8 MiB: every request reads it whole. */
+    private const int MAX_BYTES = 8 * 1024 * 1024;
+
+    /**
+     * @param (Closure(string): list<string>)|null $unique the unique columns of a table, from its name
+     */
+    public function __construct(private string $file, private ?Closure $unique = null) {}
 
     /**
      * @return array<array-key, mixed>|null
@@ -115,7 +122,7 @@ final readonly class JsonTable implements Table
     {
         unset($values['id']);
 
-        return ['id' => $this->append([$values]), ...$values];
+        return ['id' => $this->changing(fn(array $rows): int => $this->appended($rows, [$values])), ...$values];
     }
 
     /**
@@ -124,7 +131,7 @@ final readonly class JsonTable implements Table
     #[Override]
     public function insertMany(array $rows): void
     {
-        $this->append($rows);
+        $this->changing(fn(array $stored): int => $this->appended($stored, $rows));
     }
 
     /**
@@ -149,20 +156,6 @@ final readonly class JsonTable implements Table
     public function delete(int $id): bool
     {
         return $this->changing(fn(array $rows): bool => $this->deleted($rows, $id));
-    }
-
-    /**
-     * Stores the new rows under one lock and one write of the file, each with the next id.
-     *
-     * @param list<array<string, mixed>> $added
-     *
-     * @return int the id of the last row
-     *
-     * @throws JsonException when the file is corrupted
-     */
-    private function append(array $added): int
-    {
-        return $this->changing(fn(array $rows): int => $this->appended($rows, $added));
     }
 
     /**
@@ -192,14 +185,45 @@ final readonly class JsonTable implements Table
     }
 
     /**
-     * Replaces the file with the rows in one step: a full disk leaves the old file whole, and a reader sees the old
-     * rows or the new ones, never half of them.
+     * Stores the rows of an insert or an update.
      *
-     * @param array<int, array<array-key, mixed>|null> $rows
+     * @param array<int, array<array-key, mixed>|null> $rows every row, once written
+     * @param array<int, array<array-key, mixed>> $written the values written, by the id of their row
+     *
+     * @throws HttpException 409 when another row holds a unique value of a written one, 507 when the file is full
      */
-    private function store(array $rows): void
+    private function write(array $rows, array $written): void
     {
-        Files::replace($this->file, JsonRows::encode($rows), Files::PRIVATE_FILE);
+        $table = basename($this->file, '.json');
+
+        if ($this->unique !== null && JsonRows::repeat($rows, $written, ($this->unique)($table))) {
+            throw new HttpException(409, SqlTable::CONFLICT);
+        }
+
+        $this->store(self::bounded(JsonRows::encode($rows), $table));
+    }
+
+    /**
+     * The contents, unless the file is full: the cause of the 507, which only the log shows, says what to do.
+     */
+    private static function bounded(string $contents, string $table): string
+    {
+        $cause = 'The JSON file of "%s" would exceed 8 MiB: move its rows to a database with STORAGE_DRIVER=database.';
+
+        return strlen($contents) <= self::MAX_BYTES
+            ? $contents
+            : throw new HttpException(507, 'The storage is full.')->causedBy(
+                new ModelException(sprintf($cause, $table)),
+            );
+    }
+
+    /**
+     * Replaces the file in one step: a full disk leaves the old file whole, and a reader sees the old rows or the new
+     * ones, never half of them.
+     */
+    private function store(string $contents): void
+    {
+        Files::replace($this->file, $contents, Files::PRIVATE_FILE);
     }
 
     /**
@@ -216,7 +240,7 @@ final readonly class JsonTable implements Table
 
         unset($values['id']);
         $rows[$id] = [...$rows[$id], ...$values];
-        $this->store($rows);
+        $this->write($rows, [$id => $values]);
 
         return ['id' => $id, ...$rows[$id]];
     }
@@ -231,7 +255,7 @@ final readonly class JsonTable implements Table
         }
 
         $rows[$id] = null;
-        $this->store($rows);
+        $this->store(JsonRows::encode($rows));
 
         return true;
     }
@@ -243,13 +267,14 @@ final readonly class JsonTable implements Table
     private function appended(array $rows, array $added): int
     {
         $id = $rows === [] ? 0 : max(array_keys($rows));
+        $written = [];
 
         foreach ($added as $values) {
             unset($values['id']);
-            $rows[++$id] = $values;
+            $written[++$id] = $values;
         }
 
-        $this->store($rows);
+        $this->write($rows + $written, $written);
 
         return $id;
     }

@@ -15,7 +15,7 @@ use Psr\Http\Message\UploadedFileInterface;
  * Where resources and repositories keep their rows. By default each table is a JSON file in `data/`:
  * `users` is `data/users.json`. With `STORAGE_DRIVER=database`, it is the SQL table `users`.
  */
-final readonly class Storage
+final class Storage
 {
     /**
      * The extensions an upload keeps: images, documents, sound, video and archives, never one that a web server could
@@ -35,10 +35,27 @@ final readonly class Storage
         'image/webp' => 'webp',
     ];
 
+    /** @var (Closure(string): list<string>)|null the unique columns of a table, from its name */
+    private ?Closure $unique = null;
+
     /**
      * @param (Closure(): Database)|null $database the SQL database, null to use JSON files
      */
-    public function __construct(private string $path, private ?Closure $database = null) {}
+    public function __construct(private readonly string $path, private readonly ?Closure $database = null) {}
+
+    /**
+     * The same storage, whose JSON tables refuse a row that shares a value of these columns with another row, as the
+     * UNIQUE constraints of the SQL tables do.
+     *
+     * @param Closure(string): list<string> $columns the unique columns of a table, from its name
+     */
+    public function unique(Closure $columns): self
+    {
+        $storage = clone $this;
+        $storage->unique = $columns;
+
+        return $storage;
+    }
 
     /**
      * @throws ModelException when the name is not a plain identifier, such as `../users`
@@ -53,7 +70,7 @@ final readonly class Storage
             return new SqlTable(($this->database)(), $name);
         }
 
-        return new JsonTable(sprintf('%s/data/%s.json', $this->path, $name));
+        return new JsonTable(sprintf('%s/data/%s.json', $this->path, $name), $this->unique);
     }
 
     /**

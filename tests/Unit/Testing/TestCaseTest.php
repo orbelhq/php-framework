@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Testing;
 
+use Orbel\Data\SqlTable;
+use Orbel\Data\Storage;
+use Orbel\Http\HttpException;
 use Orbel\Testing\TestCase;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
@@ -20,7 +23,7 @@ final class TestCaseTest extends TestCase
         mkdir(self::$project . '/routes', 0o777, true);
         file_put_contents(
             self::$project . '/routes/v1.php',
-            ProjectFile::routes("\$router->resource('notes', ['title' => 'required|string']);"),
+            ProjectFile::routes("\$router->resource('notes', ['title' => 'required|string|unique:notes']);"),
         );
     }
 
@@ -46,6 +49,14 @@ final class TestCaseTest extends TestCase
     public function testEachTestStartsWithAnEmptyStorage(): void
     {
         $this->get('/v1/notes')->assertOk()->assertJsonPath('data', []);
+    }
+
+    public function testAWriteThatSkipsTheUniqueRuleIsRefusedToo(): void
+    {
+        $this->post('/v1/notes', ['title' => 'Buy milk'])->assertCreated();
+
+        $this->expectExceptionObject(new HttpException(409, SqlTable::CONFLICT));
+        $this->app()->container->make(Storage::class)->table('notes')->insert(['title' => 'Buy milk']);
     }
 
     public function testAWrongStatusFailsWithTheBody(): void

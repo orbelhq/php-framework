@@ -11,6 +11,7 @@ use Orbel\Routing\PathPattern;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Routing\VersionPolicy;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RouterTest extends TestCase
@@ -116,5 +117,21 @@ final class RouterTest extends TestCase
         );
 
         self::assertSame(['get_v1_products', 'get_v1_products_id'], array_values($tools));
+    }
+
+    /**
+     * @param list<string> $columns
+     */
+    #[TestWith(['users', ['email', 'login']])]
+    #[TestWith(['posts', ['slug']])]
+    #[TestWith(['notes', []])]
+    public function testTheUniqueColumnsOfATableComeFromTheRulesOfEveryRoute(string $table, array $columns): void
+    {
+        $router = new Router();
+        $router->resource('users', ['email' => 'required|email|unique:users', 'name' => 'string']);
+        $router->post('/join', static fn(): null => null)
+            ->rules(['login' => 'required | unique:users,x', 'slug' => 'unique:posts', 'email' => 'email']);
+
+        self::assertSame($columns, $router->unique($table));
     }
 }

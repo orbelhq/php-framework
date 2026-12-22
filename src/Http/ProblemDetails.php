@@ -16,7 +16,7 @@ final class ProblemDetails
 {
     public const string CONTENT_TYPE = 'application/problem+json';
 
-    /** The reason phrases of RFC 9110 §15, and 428, 429, 431 and 511 of RFC 6585. */
+    /** The reason phrases of RFC 9110 §15, 428, 429, 431 and 511 of RFC 6585, and 507 of RFC 4918. */
     private const array TITLES = [
         400 => 'Bad Request',
         401 => 'Unauthorized',
@@ -48,6 +48,7 @@ final class ProblemDetails
         503 => 'Service Unavailable',
         504 => 'Gateway Timeout',
         505 => 'HTTP Version Not Supported',
+        507 => 'Insufficient Storage',
         511 => 'Network Authentication Required',
     ];
 

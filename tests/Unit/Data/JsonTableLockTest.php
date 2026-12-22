@@ -48,6 +48,26 @@ final class JsonTableLockTest extends TestCase
         self::assertSame(0o600, fileperms($this->file . '.lock') & 0o777);
     }
 
+    public function testOneOfManyWritersAtOnceStoresAUniqueValue(): void
+    {
+        $code = <<<'PHP'
+            require $argv[1] . '/vendor/autoload.php';
+            $users = new Orbel\Data\JsonTable($argv[2], static fn(): array => ['email']);
+            try {
+                $users->insert(['email' => 'ada@example.com']);
+            } catch (Orbel\Http\HttpException $error) {
+                exit($error->status === 409 ? 9 : 1);
+            }
+            PHP;
+        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->file];
+        $writers = array_map(static fn(): mixed => proc_open($command, [], $pipes), range(1, 8));
+        $ended = static fn(mixed $writer): int => is_resource($writer) ? proc_close($writer) : -1;
+        $exits = array_map($ended, $writers);
+        sort($exits);
+
+        self::assertSame([0, 9, 9, 9, 9, 9, 9, 9], $exits);
+    }
+
     /**
      * Takes the lock of the table, tells the writer to insert, and stores a row while the writer waits for the lock.
      *
