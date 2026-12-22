@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
 use Orbel\Http\Resource;
+use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
 use Orbel\Validation\Rule;
 use Override;
@@ -39,7 +40,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
     {
         $match = self::matchOf($request);
         self::requireUtf8($request->getQueryParams());
-        $result = $this->invoker->invoke($match, $request, self::input($request, $match->route->rules));
+        $result = $this->invoker->invoke($match, $request, self::input($request, $match->route));
 
         return $result instanceof ResponseInterface ? $result : self::respond($request, $result);
     }
@@ -101,29 +102,25 @@ final readonly class RouteHandler implements RequestHandlerInterface
     /**
      * The query of a read, the body of a write.
      *
-     * @param array<string, string> $rules
-     *
      * @return array<mixed>
      */
-    private static function input(ServerRequestInterface $request, array $rules): array
+    private static function input(ServerRequestInterface $request, Route $route): array
     {
         return in_array($request->getMethod(), self::BODY_METHODS, true)
-            ? self::body($request, $rules)
-            : Rule::query($request->getQueryParams(), $rules);
+            ? self::body($request, $route)
+            : Rule::query($request->getQueryParams(), $route->rules);
     }
 
     /**
-     * @param array<string, string> $rules
-     *
      * @return array<mixed>
      */
-    private static function body(ServerRequestInterface $request, array $rules): array
+    private static function body(ServerRequestInterface $request, Route $route): array
     {
-        $files = Rule::takeFiles($rules);
+        $files = Rule::takeFiles($route->rules);
 
         return $files && str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')
-            ? self::form($request, $rules)
-            : self::json($request, self::expected($files));
+            ? self::form($request, $route->rules)
+            : self::json($request, $route->maxBody, self::expected($files));
     }
 
     private static function expected(bool $files): string
@@ -138,10 +135,10 @@ final readonly class RouteHandler implements RequestHandlerInterface
      *
      * @throws HttpException 415 when the body is not declared as JSON
      */
-    private static function json(ServerRequestInterface $request, string $expected): array
+    private static function json(ServerRequestInterface $request, int $limit, string $expected): array
     {
         self::refuseForeignType($request, $expected);
-        $body = Json::body($request);
+        $body = Json::body($request, $limit);
 
         return trim($body) === '' ? [] : self::decoded($request, $body, $expected);
     }

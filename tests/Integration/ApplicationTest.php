@@ -45,6 +45,7 @@ final class ApplicationTest extends TestCase
         $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
         $router->post('/users', [UserController::class, 'store'])->rules(['name' => 'required|string|max:80']);
         $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
+        $router->post('/notes', static fn(): array => ['id' => 1])->maxBody(200_000);
         $router->get('/ping', static fn(): array => ['pong' => true])->middleware(AddHeader::class);
         $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
     }
@@ -204,12 +205,12 @@ final class ApplicationTest extends TestCase
         self::assertSame([415, $json], [$response->status(), $response->json()['detail'] ?? null]);
     }
 
-    public function testABodyAboveOneMegabyteIsRefused(): void
+    public function testABodyAbove128KiBIsRefusedUnlessTheRouteTakesMore(): void
     {
-        $response = $this->client->post('/v1/users', ['name' => str_repeat('a', 1_048_577)]);
-
-        self::assertSame(413, $response->status());
-        self::assertSame('Content Too Large', $response->json()['title']);
+        $body = ['name' => str_repeat('a', 131_072)];
+        self::assertSame('Content Too Large', $this->client->post('/v1/users', $body)->json()['title']);
+        self::assertSame(201, $this->client->post('/v1/notes', $body)->status());
+        self::assertSame(413, $this->client->post('/v1/notes', ['name' => str_repeat('a', 200_000)])->status());
     }
 
     public function testItResolvesTheVersionFromTheAcceptVersionHeader(): void

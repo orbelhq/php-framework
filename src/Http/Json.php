@@ -14,7 +14,8 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class Json
 {
-    public const int MAX_BODY = 1_048_576;
+    /** The largest JSON body read unless the route sets another limit: 128 KiB. */
+    public const int MAX_BODY = 131_072;
 
     /** The most arrays and objects that the JSON of a client may nest: deeper ones serve attacks only. */
     public const int MAX_DEPTH = 32;
@@ -61,16 +62,16 @@ final class Json
     }
 
     /**
-     * The body of a request, 1 MB at most: a larger one is never read whole.
+     * The body of a request, up to a limit in bytes: a larger one is never read whole.
      *
      * @throws HttpException 413 when the body is larger
      */
-    public static function body(ServerRequestInterface $request): string
+    public static function body(ServerRequestInterface $request, int $limit = self::MAX_BODY): string
     {
-        $body = Blocks::head($request->getBody(), self::MAX_BODY + 1);
+        $body = Blocks::head($request->getBody(), $limit + 1);
 
-        if (strlen($body) > self::MAX_BODY) {
-            throw new HttpException(413, 'The request body is larger than 1 MB.');
+        if (strlen($body) > $limit) {
+            throw new HttpException(413, sprintf('The request body is larger than %d bytes.', $limit));
         }
 
         return $body;

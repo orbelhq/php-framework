@@ -27,11 +27,13 @@ final class JsonBodyTest extends TestCase
         Json::parse('{');
     }
 
-    public function testABodyOfExactlyOneMegabyteIsRead(): void
+    public function testABodyIsReadUpToItsLimit(): void
     {
-        $body = str_repeat('a', Json::MAX_BODY);
+        self::assertSame(131_072, strlen(Json::body(self::request(str_repeat('a', 131_072)))));
+        self::assertSame('12345', Json::body(self::request('12345'), limit: 5));
 
-        self::assertSame(Json::MAX_BODY, strlen(Json::body(self::request($body))));
+        $this->expectExceptionObject(new HttpException(413, 'The request body is larger than 5 bytes.'));
+        Json::body(self::request('123456'), limit: 5);
     }
 
     public function testABodyAlreadyReadIsReadAgainFromItsStart(): void

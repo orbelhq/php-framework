@@ -13,6 +13,7 @@ otherwise their routes are declared twice, or the file is refused because it ret
 - In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
   `APP_HOSTS=192.168.1.20,api.test`.
 - An API whose own pages call `/mcp` from a browser needs its host in `APP_HOSTS`.
+- Give `->maxBody(1_048_576)` to each route that takes a JSON body of more than 128 KiB.
 - List the proxy that ends the TLS of your API in `TRUSTED_PROXIES`: the scheme of a request is read from
   `X-Forwarded-Proto` behind such a proxy only.
 
