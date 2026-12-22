@@ -47,6 +47,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
   that holds rows is left as it is and listed, `Left as they are, since they hold rows: users`, and under `skipped` with
   `--json`.
 - The next step that `make:controller` prints names the routes of the domain, `src/Orders/Interface/OrderRoutes.php`.
+- `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
+  and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
+  now refuses a link to a folder, which hid the files behind it from the check.
 
 ## [2.1.0] - 2026-12-22
 

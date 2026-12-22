@@ -17,6 +17,7 @@ use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Commands\ServeCommand;
 use Orbel\Console\Output;
 use Orbel\Console\PhpstanSettings;
+use Orbel\Console\ProjectCode;
 use Orbel\Console\SystemRunner;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
@@ -218,7 +219,9 @@ final class ToolCommandsTest extends TestCase
     {
         $runner = new SystemRunner($this->project);
 
-        return new CheckCommand($runner, new Bypasses($this->project, new PhpstanSettings($this->project, $runner)));
+        $bypasses = new Bypasses(new ProjectCode($this->project), new PhpstanSettings($this->project, $runner));
+
+        return new CheckCommand($runner, $bypasses);
     }
 
     /**

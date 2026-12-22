@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
-use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\AppLoader;
@@ -73,7 +72,7 @@ final readonly class Kernel
             'openapi' => new Commands\OpenApiCommand(new AppLoader($basePath)),
             'check' => new Commands\CheckCommand(
                 $runner,
-                new Bypasses($basePath, new PhpstanSettings($basePath, $runner)),
+                new Bypasses(new ProjectCode($basePath), new PhpstanSettings($basePath, $runner)),
             ),
         ];
     }
@@ -129,23 +128,12 @@ final readonly class Kernel
      */
     private static function packageCommands(string $basePath): array
     {
-        $installed = self::readJson($basePath . '/vendor/composer/installed.json');
-        $packages = [...self::entry($installed, 'packages'), self::readJson($basePath . '/composer.json')];
+        $installed = JsonFile::decoded($basePath . '/vendor/composer/installed.json');
+        $packages = [...self::entry($installed, 'packages'), JsonFile::decoded($basePath . '/composer.json')];
         $classes = array_merge(...array_map(self::declaredCommands(...), array_values($packages)));
         $commands = array_map(static fn(mixed $class): ?Command => self::command($class, $basePath), $classes);
 
         return array_values(array_filter($commands, static fn(?Command $command): bool => $command !== null));
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function readJson(string $file): array
-    {
-        $contents = Files::read($file);
-        $decoded = $contents === null ? null : json_decode($contents, true);
-
-        return is_array($decoded) ? $decoded : [];
     }
 
     /**

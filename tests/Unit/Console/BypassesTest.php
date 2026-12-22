@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Bypasses;
 use Orbel\Console\PhpstanSettings;
+use Orbel\Console\ProjectCode;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
@@ -119,11 +120,11 @@ final class BypassesTest extends TestCase
         $this->write('composer.json', '{"config": {"audit": {"ignore": ["PKSA-1"]}}}');
 
         self::assertSame([
-            '.php-cs-fixer.php:2 a path left out of the style',
-            'composer.json:1 an ignored security advisory',
-            'infection.json5:2 an ignored mutant',
             'phpunit.xml.dist:2 a path left out of the tests or the coverage',
+            'infection.json5:2 an ignored mutant',
+            '.php-cs-fixer.php:2 a path left out of the style',
             'psalm-taint.xml:2 an ignored issue or file',
+            'composer.json:1 an ignored security advisory',
         ], $this->bypasses());
     }
 
@@ -133,15 +134,15 @@ final class BypassesTest extends TestCase
         $this->write('.php-cs-fixer.dist.php', "<?php\n\n\$finder->exclude('generated');\n");
 
         self::assertSame([
-            '.php-cs-fixer.dist.php:3 a path left out of the style',
             'infection.json5:3 a mutator turned off',
+            '.php-cs-fixer.dist.php:3 a path left out of the style',
         ], $this->bypasses());
     }
 
     public function testPhpstanSettingsBelowTheRequiredOnesAreBypasses(): void
     {
         $settings = new PhpstanSettings($this->project, CannedRunner::phpstan(['level' => 5] + self::REQUIRED));
-        $bypasses = new Bypasses($this->project, $settings);
+        $bypasses = new Bypasses(new ProjectCode($this->project), $settings);
 
         self::assertSame(
             ['PHPStan settings: the level is under max', 'PHPStan settings: src/ is not analysed'],
@@ -159,21 +160,64 @@ final class BypassesTest extends TestCase
 
     public function testTheFoldersOutsideTheCodeAreNotRead(): void
     {
-        foreach (['vendor', 'storage', 'build', 'node_modules', '.git'] as $folder) {
+        foreach (['vendor', 'storage', 'node_modules', '.git'] as $folder) {
             $this->write($folder . '/Skipped.php', "<?php\n// @phpstan-ignore-line\n");
         }
 
         self::assertSame([], $this->bypasses());
     }
 
+    public function testTheCodeOfAnyOtherFolderIsRead(): void
+    {
+        foreach (['build', 'src/.hidden', 'src/vendor', 'lib'] as $folder) {
+            $this->write($folder . '/Read.php', "<?php\n// @phpstan-ignore-line\n");
+        }
+
+        self::assertSame([
+            'build/Read.php:2 @phpstan-ignore',
+            'lib/Read.php:2 @phpstan-ignore',
+            'src/.hidden/Read.php:2 @phpstan-ignore',
+            'src/vendor/Read.php:2 @phpstan-ignore',
+        ], $this->bypasses());
+    }
+
+    public function testACommandOfTheProjectIsReadAsCode(): void
+    {
+        $this->write('composer.json', '{"bin": ["orbel", "missing", 3]}');
+        $this->write('orbel', "#!/usr/bin/env php\n<?php\n// @phpstan-ignore-line\n");
+
+        self::assertSame(['orbel:3 @phpstan-ignore'], $this->bypasses());
+    }
+
+    public function testALinkToAFolderIsABypass(): void
+    {
+        $this->write('storage/legacy/Leak.php', "<?php\n// @phpstan-ignore-line\n");
+        $this->write('src/Users/User.php', "<?php\n");
+        symlink($this->project . '/storage/legacy', $this->project . '/src/Users/Legacy');
+
+        $link = 'src/Users/Legacy a link to a folder, which hides its files from the check';
+        self::assertSame([$link], $this->bypasses());
+    }
+
+    public function testASettingsFileThatIsCodeIsReadForBoth(): void
+    {
+        $this->write('.php-cs-fixer.php', "<?php\n\n\$finder->notPath('generated'); // @phpstan-ignore-line\n");
+
+        self::assertSame([
+            '.php-cs-fixer.php:3 @phpstan-ignore',
+            '.php-cs-fixer.php:3 a path left out of the style',
+        ], $this->bypasses());
+    }
+
     public function testAProjectThatCannotBeListedFails(): void
     {
         $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage('Cannot list the project');
+        $this->expectExceptionMessage('Cannot list "' . $this->project . '/missing"');
 
         $missing = $this->project . '/missing';
 
-        new Bypasses($missing, new PhpstanSettings($missing, CannedRunner::phpstan(self::REQUIRED)))->find();
+        $settings = new PhpstanSettings($missing, CannedRunner::phpstan(self::REQUIRED));
+        new Bypasses(new ProjectCode($missing), $settings)->find();
     }
 
     /**
@@ -184,7 +228,7 @@ final class BypassesTest extends TestCase
         $paths = ['paths' => [$this->project . '/src', $this->project . '/tests']];
         $settings = new PhpstanSettings($this->project, CannedRunner::phpstan($paths + self::REQUIRED));
 
-        return new Bypasses($this->project, $settings)->find();
+        return new Bypasses(new ProjectCode($this->project), $settings)->find();
     }
 
     private function write(string $file, string $contents): void
