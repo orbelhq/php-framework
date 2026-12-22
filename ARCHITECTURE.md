@@ -87,7 +87,7 @@ a request, a response or a middleware of PSR-7 and PSR-15, `Orbel\Http\Resource`
 | `Http` | `Json`, `Resource`, `Paginated`, `Pages`, `Input`, `HttpException`, `ProblemDetails`, `ETag`, `ResponseEmitter`, `Sapi`, `PhpSapi`, `RequestId`, `RequestLog`, `MimeType`, `InertBody`, `Date`, `Blocks` | JSON encoding, the `data` envelope, validated input, RFC 9457 errors, entity tags, `YYYY-MM-DD` dates, sending the response |
 | `Domain` | `RefusedException`, `NotFoundException` | The errors that a business rule throws without naming HTTP: `ProblemDetails::status()` gives `409` to the first, `404` to the second |
 | `Routing` | `Router`, `Route`, `Endpoint`, `RoutesFiles`, `ResourceRoutes`, `PathPattern`, `RouteMatch`, `VersionPolicy`, `OpenApi`, `FieldSchema`, `ResponseSchema`, `Imports`, `NullableFields`, `ModelSample`, `Pagination`, `SchemaRules` | Route declaration and matching, typed parameters, API versions and their routes files, the OpenAPI document and the rules read back from it |
-| `Validation` | `Validator`, `DeclaredRules`, `Rule`, `Formats`, `Size`, `StoredRow`, `ValidationException` | Rules declared on a route, which `DeclaredRules` checks at the start, `422` with every failing field; `StoredRow` gives the rows of `$router->resource()` the types of their rules, whatever the storage |
+| `Validation` | `Validator`, `FieldCheck`, `ListRules`, `ListElements`, `StorageRules`, `DeclaredRules`, `DeclaredLists`, `Rule`, `Formats`, `Size`, `StoredRow`, `ValidationException` | Rules declared on a route, which `DeclaredRules` and `DeclaredLists` check at the start, `422` with every failing field; `FieldCheck` checks a value alone, `StorageRules` reads the tables of `unique` and `exists`, each table of `exists` once; `ListElements` gives the fields of the elements of a list, such as `lines.0.quantity`, to both; `StoredRow` gives the rows of `$router->resource()` the types of their rules, whatever the storage |
 | `Container` | `Container` | PSR-11 container: instances, factories and autowiring by constructor type |
 | `Log` | `Logger`, `ThrowableContext` | PSR-3 logger, one line per message on the standard error, `LOG_LEVEL`; the lines of a request carry its `request_id`, which `Application::handle` gives and takes back; an exception gives its causes and its calls, without their arguments |
 | `Data` | `Repository`, `Model`, `Hydrator`, `Fields`, `Storage`, `Table`, `JsonTable`, `JsonRows`, `ListQuery`, `SqlTable`, `Seeder`, `Fake`, `ModelException` | Rows of resources and models (`#[Model]` classes whose public properties are their fields), in JSON files under `storage/data` (a write replaces the file whole, a temporary file then a rename, under the lock of `<table>.json.lock`; readers take no lock; a value held twice in a column of a `unique` rule is a `409`, a file above 8 MiB a `507`) or in SQL tables; fake rows from `database/seeds` |
@@ -135,8 +135,8 @@ Rules are parsed from strings such as `required|string|max:80`. Add the name to 
 to `Rule::passes()` and the end of its message (`must be ...`) to `Rule::MESSAGES` (`src/Validation/Rule.php`). Cover it in `tests/Unit/Validation/ValidatorTest.php`. If the
 rule has a JSON schema equivalent, add it to `FieldSchema::TYPES` or `FieldSchema::FORMATS`
 (`src/Routing/FieldSchema.php`), and the reverse
-to `SchemaRules` for `orbel make:api`. If the rule checks a type, add it to `Validator::TYPE_RULES`; if it is a
-format of a text, to `Validator::TEXT_RULES`: `min` and `max` then say nothing of a value of the wrong type.
+to `SchemaRules` for `orbel make:api`. If the rule checks a type, add it to `FieldCheck::TYPE_RULES`; if it is a
+format of a text, to `FieldCheck::TEXT_RULES`: `min` and `max` then say nothing of a value of the wrong type.
 
 ### A controller argument
 
