@@ -79,6 +79,7 @@ final class MakeApiCommandTest extends TestCase
             . '        ->rules(ProductController::STORE);',
             $this->routes(),
         );
+        self::assertStringNotContainsString("'destroy'", $this->routes());
     }
 
     public function testTheRulesOfANewDomainAreThoseOfItsBody(): void
@@ -169,6 +170,7 @@ final class MakeApiCommandTest extends TestCase
     {
         $router = new Router();
         $router->version(1, static function (Router $router): void {
+            $router->get('/posts', static fn(): array => []);
             $router->post('/posts', static fn(): array => [])
                 ->rules(['title' => 'required|string', 'tags' => 'required|array|max:5', 'links' => 'array']);
         });

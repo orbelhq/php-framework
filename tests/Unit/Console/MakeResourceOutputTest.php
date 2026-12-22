@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
+use Orbel\Console\ActionStubs;
 use Orbel\Console\Arguments;
 use Orbel\Console\Commands\MakeResourceCommand;
+use Orbel\Console\DomainFiles;
 use Orbel\Console\Output;
 use Orbel\Console\ResourceRoutes;
 use Orbel\Filesystem\Folders;
@@ -110,7 +112,7 @@ final class MakeResourceOutputTest extends TestCase
         mkdir($this->project . '/src/Notes', 0o777, true);
 
         $rules = ['note' => 'string', 'releasedAt' => 'required|string'];
-        new MakeResourceCommand($this->project)->write('Note', $rules, '/notes', 1);
+        new DomainFiles($this->project, ActionStubs::ALL)->write('Note', $rules, '/notes', 1);
 
         self::assertStringContainsString(
             "    public int \$id;\n\n    public string \$releasedAt;\n\n    public ?string \$note;\n",
@@ -122,7 +124,7 @@ final class MakeResourceOutputTest extends TestCase
     {
         $this->expectExceptionObject(new InvalidArgumentException(sprintf(self::FIELD_REFUSAL, 'ID')));
 
-        new MakeResourceCommand($this->project)->write('Note', ['ID' => 'string'], '/notes', 1);
+        new DomainFiles($this->project, ActionStubs::ALL)->write('Note', ['ID' => 'string'], '/notes', 1);
     }
 
     public function testEjectNeedsTheResourceOfThatExactPath(): void

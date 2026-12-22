@@ -1,0 +1,3 @@
+    /** The fields of store(). */
+    public const array STORE = {{store}};
+

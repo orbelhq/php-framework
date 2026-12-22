@@ -20,6 +20,8 @@ otherwise their routes are declared twice, or the file is refused because it ret
 - `new HttpException($status)` takes 400 to 599: return a response for any other status, such as a redirect.
 - A field of the wrong type has no `min` or `max` message any more, and the problem title of 418, 423, 424, 425, 451,
   506, 508 and 510 is its reason phrase: update a test that asserts the old ones.
+- `make:api` no longer adds the list, the reading, the change and the deletion to a document that declares only the
+  POST of a collection: declare them in the document, or use `make:resource`.
 - `APP_DEBUG=true` counts only when `APP_ENV` is `local`, `development` or `testing`.
 - In debug, list in `APP_HOSTS` each name or address other than localhost that you call the API by:
   `APP_HOSTS=192.168.1.20,api.test`.

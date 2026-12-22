@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Books\Interface\BookController;
+use Orbel\Routing\Router;
+
+$books = static function (Router $router): void {
+    $controller = BookController::class;
+    $path = '/books';
+    $router->get($path, [$controller, 'index'])
+        ->summary('List the books')
+        ->rules(BookController::INDEX);
+
+    $router->get($path . '/{id}', [$controller, 'show'])
+        ->summary('Show a book');
+
+    $router->post($path, [$controller, 'store'])
+        ->summary('Create a book')
+        ->rules(BookController::STORE);
+};
+
+return static function (Router $router) use ($books): void {
+    $books($router);
+};

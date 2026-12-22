@@ -88,10 +88,28 @@ final class MakeApiOutputTest extends TestCase
         self::assertDirectoryDoesNotExist($this->project . '/src/Products');
     }
 
+    public function testADomainHasOnlyTheOperationsOfTheDocument(): void
+    {
+        $body = self::post(['title' => ['type' => 'string', 'maxLength' => 80]], ['title']);
+        file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
+            '/v1/books' => ['get' => [], ...$body],
+            '/v1/books/{bookId}' => ['get' => []],
+        ]]));
+
+        $this->make([]);
+
+        $snapshots = __DIR__ . '/../../Fixtures/MakeApi/';
+        $domain = $this->project . '/src/Books/';
+        self::assertFileEquals($snapshots . 'routes.snap', $this->project . '/routes/v1.php');
+        self::assertFileEquals($snapshots . 'BookController.php.snap', $domain . 'Interface/BookController.php');
+        self::assertFileEquals($snapshots . 'BookService.php.snap', $domain . 'Application/BookService.php');
+    }
+
     public function testTheRoutesKeepThePathOfTheDocument(): void
     {
         file_put_contents($this->project . '/openapi.json', Json::encode(['paths' => [
-            '/v1/order_lines' => self::post(['qty' => ['type' => 'integer']]),
+            '/v1/order_lines' => ['get' => [], ...self::post(['qty' => ['type' => 'integer']])],
+            '/v1/order_lines/{orderLineId}' => ['get' => []],
         ]]));
 
         $this->make([]);

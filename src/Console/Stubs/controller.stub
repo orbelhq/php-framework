@@ -5,52 +5,12 @@ declare(strict_types=1);
 namespace App\{{plural}}\Interface;
 
 use App\{{plural}}\Application\{{name}}Service;
-use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
-
+{{httpUses}}
 /**
  * One method per route, each calls one use case of {{name}}Service.
  * An unknown id answers 404 by itself.
  */
 final readonly class {{name}}Controller
 {
-    /** The filters and the sort of index(). */
-    public const array INDEX = {{index}};
-
-    /** The fields of store(). */
-    public const array STORE = {{store}};
-
-    /** The fields of update(), each optional. */
-    public const array UPDATE = {{update}};
-
-    public function __construct(private {{name}}Service $service) {}
-
-    /**
-     * @return Paginated<{{name}}Resource>
-     */
-    public function index(Page $page, Input $input): Paginated
-    {
-        return {{name}}Resource::collection($this->service->list($page, $input));
-    }
-
-    public function show(int $id): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->service->find($id));
-    }
-
-    public function store(Input $input): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->service->create($input));
-    }
-
-    public function update(int $id, Input $input): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->service->change($id, $input));
-    }
-
-    public function destroy(int $id): void
-    {
-        $this->service->delete($id);
-    }
-}
+{{rules}}    public function __construct(private {{name}}Service $service) {}
+{{methods}}}

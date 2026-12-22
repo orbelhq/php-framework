@@ -1,0 +1,5 @@
+
+    public function create(Input $input): {{name}}
+    {
+        return $this->repository->create($input);
+    }
