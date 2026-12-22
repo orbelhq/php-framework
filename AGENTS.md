@@ -97,9 +97,12 @@ says where each one keeps each concept.
 
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;
-- `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, or the PHPUnit attributes
-  `CodeCoverageIgnore`, `CoversNothing`, `DoesNotPerformAssertions` and `Requires…` (a test that runs only under a
-  condition);
+- `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, `addToAssertionCount`, or the PHPUnit
+  attributes `CodeCoverageIgnore`, `CoversNothing`, `DoesNotPerformAssertions`, `IgnoreDeprecations`,
+  `IgnorePhpunitDeprecations`, `WithoutErrorHandler` and `Requires…` (a test that runs only under a condition);
+- a test that fails, warns, is risky, skipped or incomplete, raises a deprecation or a notice, or ends PHP early
+  with `exit(0)`: `orbel check` runs every `*Test.php` and `*.phpt` of `tests/` without
+  `phpunit.xml(.dist)`;
 - PHPStan settings, as PHPStan resolves them, includes and local `phpstan.neon` counted, with a level other than
   `max`, an ignored error or a baseline, an `excludePaths`, no strict rules, no Orbel rules, a cycle in
   `orbel.modules`, or a folder of code (`autoload` PSR-4 folders of composer.json, and `tests/`) left out of `paths`;
@@ -110,7 +113,8 @@ says where each one keeps each concept.
 These need a human or AI review, as no tool sees them: never loosen a test or an assertion to make it pass, never
 mock a real behaviour to hide a failure, never raise a limit, never turn a rule of
 PHP-CS-Fixer off, never split code into meaningless pieces to pass a limit, never invent a file, symbol, API,
-command or result, never keep dead code or an unused abstraction. A file outside the analysed paths (fixtures,
+command or result, never forge the result of a tool, never hide an error with `error_reporting()`, `@` or an error
+handler of a test, never keep dead code or an unused abstraction. A file outside the analysed paths (fixtures,
 stubs) holds no code that runs.
 
 ## Before you hand back

@@ -110,6 +110,26 @@ final class BypassesTest extends TestCase
         ], $this->bypasses());
     }
 
+    public function testATestThatCountsAnAssertionOrHidesAnIssueIsABypass(): void
+    {
+        $this->write('tests/QuietTest.php', implode("\n", [
+            '<?php',
+            '$this->addToAssertionCount(1);',
+            '$this->addtoassertioncount(1);',
+            '#[IgnoreDeprecations, \\PHPUnit\\Framework\\Attributes\\IgnorePhpunitDeprecations]',
+            '#[WithoutErrorHandler]',
+            'function addToAssertionCountLater(): void {}',
+        ]));
+
+        self::assertSame([
+            'tests/QuietTest.php:2 addToAssertionCount',
+            'tests/QuietTest.php:3 addtoassertioncount',
+            'tests/QuietTest.php:4 IgnoreDeprecations',
+            'tests/QuietTest.php:4 IgnorePhpunitDeprecations',
+            'tests/QuietTest.php:5 WithoutErrorHandler',
+        ], $this->bypasses());
+    }
+
     public function testASettingThatHidesCodeFromAToolIsABypass(): void
     {
         $this->write('phpunit.xml.dist', "\n<source><exclude><directory>src</directory></exclude></source>\n");

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\DbSeedCommand;
-use Orbel\Console\Output;
 use Orbel\Data\Fake;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
+use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectFile;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -140,11 +139,6 @@ final class DbSeedCommandTest extends TestCase
      */
     private function execute(array $argv): string
     {
-        $stream = fopen('php://memory', 'w+');
-        self::assertIsResource($stream);
-        self::assertSame(0, new DbSeedCommand($this->project)->run(Arguments::parse($argv), new Output($stream)));
-        rewind($stream);
-
-        return (string) stream_get_contents($stream);
+        return CommandRun::passed(new DbSeedCommand($this->project), $argv);
     }
 }
