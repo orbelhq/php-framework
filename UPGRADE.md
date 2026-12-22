@@ -23,6 +23,19 @@ try {
 These errors have no `status`, and their code is `0`. A value that its column cannot hold (`422`) and a JSON file that is
 full (`507`) are still an `HttpException`: keep its `catch` where the code handled them.
 
+`Page`, `Pages` and `Paginated` are in `Orbel\Domain`. Change the imports, `orbel check` names those left:
+
+```php
+use Orbel\Domain\Page;      // was Orbel\Http\Page
+use Orbel\Domain\Paginated; // was Orbel\Http\Paginated
+```
+
+A controller that asks for a `Page` needs no other change: `?page=0` still answers `400`. Code that calls
+`Page::fromRequest($request)` itself asks for a `Page` in the controller instead, or calls
+`Page::fromQuery($request->getQueryParams())`. A page out of its bounds now throws an `InvalidArgumentException`, a `500`
+if no code catches it: for a value that a client sent, catch it and throw
+`new HttpException(400, $error->getMessage())`.
+
 ## From 2.2 to 2.3
 
 `Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an

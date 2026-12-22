@@ -18,7 +18,7 @@ final class ResponseSchemaTest extends TestCase
 {
     /** The lines before a controller that a test writes. */
     private const string SCHEMAS_HEADER = "namespace Orbel\\Tests\\Schemas;\nuse LogicException;\n"
-        . "use Orbel\\Data\\Model;\nuse Orbel\\Http\\Paginated;\nuse Orbel\\Http\\Resource;\n";
+        . "use Orbel\\Data\\Model;\nuse Orbel\\Domain\\Paginated;\nuse Orbel\\Http\\Resource;\n";
 
     private string $folder;
 

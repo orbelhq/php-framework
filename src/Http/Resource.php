@@ -6,6 +6,7 @@ namespace Orbel\Http;
 
 use JsonSerializable;
 use LogicException;
+use Orbel\Domain\Paginated;
 use Override;
 
 /**

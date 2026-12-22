@@ -6,8 +6,8 @@ namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\SqlTable;
 use Orbel\Database\Database;
+use Orbel\Domain\Page;
 use Orbel\Http\HttpException;
-use Orbel\Http\Page;
 use Orbel\Tests\Fixtures\Int4OnSqlite;
 use Override;
 use PDOException;

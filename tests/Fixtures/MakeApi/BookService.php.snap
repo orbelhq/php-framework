@@ -6,9 +6,9 @@ namespace App\Books\Application;
 
 use App\Books\Domain\Book;
 use App\Books\Infrastructure\BookRepository;
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 
 /**
  * The use cases of the Books module, one per method.

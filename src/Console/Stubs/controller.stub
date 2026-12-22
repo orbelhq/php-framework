@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\{{plural}}\Interface;
 
 use App\{{plural}}\Application\{{name}}Service;
-{{httpUses}}
+{{uses}}
 /**
  * One method per route, each calls one use case of {{name}}Service.
  * An unknown id answers 404 by itself.

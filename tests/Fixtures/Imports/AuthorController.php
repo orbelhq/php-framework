@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Fixtures\Imports;
 
 use LogicException;
-use Orbel\Http\Paginated;
+use Orbel\Domain\Paginated;
 use Orbel\Tests\Fixtures\Imports\Resources\AuthorResource;
 
 /**

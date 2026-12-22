@@ -6,6 +6,7 @@ namespace Orbel\Http;
 
 use JsonException;
 use Nyholm\Psr7\Response;
+use Orbel\Domain\Paginated;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 

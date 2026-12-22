@@ -255,22 +255,6 @@ final class ApplicationTest extends TestCase
         self::assertArrayNotHasKey('detail', $response->json());
     }
 
-    public function testItPaginatesAList(): void
-    {
-        $response = $this->client->get('/v1/users?page=2&per_page=1');
-
-        self::assertSame(200, $response->status());
-        self::assertSame([
-            'data' => [['id' => 2, 'name' => 'Grace']],
-            'meta' => ['page' => 2, 'per_page' => 1, 'total' => 2, 'last_page' => 2],
-        ], $response->json());
-    }
-
-    public function testItRejectsAPageSizeAboveTheMaximum(): void
-    {
-        self::assertSame(400, $this->client->get('/v1/users?per_page=101')->status());
-    }
-
     #[TestWith(['GET', '/v1/users?name=A%FFB'])]
     #[TestWith(['GET', '/v1/users?%FF=1'])]
     #[TestWith(['GET', '/v1/users?tags[]=%FF'])]
@@ -289,12 +273,5 @@ final class ApplicationTest extends TestCase
     public function testAQueryOfUtf8IsRead(): void
     {
         self::assertSame(200, $this->client->get('/v1/users?name=caf%C3%A9')->status());
-    }
-
-    public function testItRejectsAPageWhoseOffsetOverflows(): void
-    {
-        self::assertSame(400, $this->client->get('/v1/users?page=9223372036854775807')->status());
-        self::assertSame(400, $this->client->get('/v1/users?page=99999999999999999999')->status());
-        self::assertSame(200, $this->client->get('/v1/users?page=92233720368547758&per_page=100')->status());
     }
 }

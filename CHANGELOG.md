@@ -25,6 +25,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** `Repository`, `$router->resource()` and the tables throw the errors of `Orbel\Domain`:
   `NotFoundException` for an id that does not exist, `RefusedException` for a write that a constraint of the table
   refuses, in place of an `HttpException` `404` and `409`. The client reads the same answers.
+- **Breaking:** `Page`, `Pages` and `Paginated` move from `Orbel\Http` to `Orbel\Domain`, so a use case and a
+  repository list without naming HTTP. `Page::fromRequest($request)` becomes `Page::fromQuery($query)`. A page out of
+  its bounds throws an `InvalidArgumentException`, a `500`; the `Page` that a controller asks for still answers `400`.
 - A field whose name holds a `*` is a field of a list: any other form than `lines.*.quantity`, or a list without
   `array` and `max`, stops the start. Such a field was accepted and never read.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Domain\RefusedException;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 
 /**
  * The rows of one resource, keyed by an integer id. Every row comes back with its `id`.

@@ -6,10 +6,10 @@ namespace Orbel\Tests\Unit\Http;
 
 use LogicException;
 use Orbel\Data\Model;
+use Orbel\Domain\Page;
+use Orbel\Domain\Pages;
+use Orbel\Domain\Paginated;
 use Orbel\Http\Json;
-use Orbel\Http\Page;
-use Orbel\Http\Pages;
-use Orbel\Http\Paginated;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

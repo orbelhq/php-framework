@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Domain\NotFoundException;
+use Orbel\Domain\Page;
+use Orbel\Domain\Paginated;
 use Orbel\Domain\RefusedException;
 use Orbel\Http\Input;
-use Orbel\Http\Page;
-use Orbel\Http\Paginated;
 use ReflectionClass;
 
 /**
