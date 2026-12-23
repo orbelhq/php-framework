@@ -128,29 +128,25 @@ final readonly class Table
      */
     public function update(int|string $id, iterable $values, ?Closure $check = null): object
     {
-        return $this->change($id, static function (object $stored) use ($values, $check): iterable {
-            if ($check !== null) {
-                $check($stored);
-            }
-
-            return $values;
-        });
+        return $this->change($id, static fn(): iterable => $values, $check);
     }
 
     /**
      * Applies a rule of the model as one step: it gets the stored row, and gives the fields to change or throws to
-     * refuse. Of two requests at once, the second gets what the first stored.
+     * refuse. Of two requests at once, the second gets what the first stored. `$check` runs
+     * before the rule, on the same row.
      *
      * @param Closure(T): iterable<string, mixed> $rule
+     * @param (Closure(T): mixed)|null $check throws to refuse, such as a {@see \Orbel\Http\Precondition}
      *
      * @return T
      *
      * @throws NotFoundException|TakenException
      */
-    public function change(int|string $id, Closure $rule): object
+    public function change(int|string $id, Closure $rule, ?Closure $check = null): object
     {
-        return $this->write(function () use ($id, $rule): object {
-            $row = array_diff_key(Values::of($rule($this->hold($id, Hold::Change))), ['id' => true]);
+        return $this->write(function () use ($id, $rule, $check): object {
+            $row = array_diff_key(Values::of($rule($this->accepted($id, $check))), ['id' => true]);
             $this->refuseTaken($row, $id);
             $this->rows->update($id, $row);
 
@@ -168,12 +164,7 @@ final readonly class Table
     public function delete(int|string $id, ?Closure $check = null): void
     {
         $this->write(function () use ($id, $check): null {
-            $stored = $this->hold($id, Hold::Delete);
-
-            if ($check !== null) {
-                $check($stored);
-            }
-
+            $this->accepted($id, $check, Hold::Delete);
             $this->rows->delete($id);
 
             return null;
@@ -181,13 +172,21 @@ final readonly class Table
     }
 
     /**
-     * The row of the id, that no other request changes before the end of the transaction.
+     * The row of the id, once `$check` accepts it: no other request changes it before the end of the transaction.
+     *
+     * @param (Closure(T): mixed)|null $check
      *
      * @return T
      */
-    private function hold(int|string $id, Hold $hold): object
+    private function accepted(int|string $id, ?Closure $check, Hold $hold = Hold::Change): object
     {
-        return $this->hydrator->hydrate($this->row($id, $hold));
+        $stored = $this->hydrator->hydrate($this->row($id, $hold));
+
+        if ($check !== null) {
+            $check($stored);
+        }
+
+        return $stored;
     }
 
     /**

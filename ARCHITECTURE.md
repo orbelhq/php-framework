@@ -32,9 +32,9 @@ the middlewares that a route names by their class. A service that can fail to be
 its first use: `/health` answers without it. A service set after the first request reaches the domains that are not built
 yet, never these objects.
 
-Nothing is kept between two requests except these services, read-only once the worker serves traffic. The `Logger`
-holds the id of the current request until it ends, and the `Database` opens its connection again when the server
-closed it.
+Nothing is kept between two requests except these services, read-only once the worker serves traffic. The
+`RequestLogger` around the logger, that of Orbel or of the project, holds the id of the current request until it ends,
+and the `Database` opens its connection again when the server closed it.
 
 ### Finding the route
 
@@ -130,7 +130,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters | `Cache`, `Counter` |
 | `Filesystem` | File operations that raise an exception naming the path, the files that clients sent | `Files`, `Uploads` |
 | `Config` | `.env` and the process environment | `Env` |
-| `Log` | A PSR-3 logger, one line per message on the standard error | `Logger` |
+| `Log` | A PSR-3 logger, one line per message on the standard error, and the id of the request in the lines of any logger | `Logger`, `RequestLogger` |
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |

@@ -34,12 +34,11 @@ final class Outage
     {
         return match (true) {
             array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isBusy($error))
-                => new HttpException(503, 'The API is busy. Try again in a moment.')
-                    ->headers(['Retry-After' => '1'])
-                    ->causedBy($error),
+                => new HttpException(503, 'The API is busy. Try again in a moment.', $error)
+                    ->headers(['Retry-After' => '1']),
             // Without `Retry-After`: a client that sends its POST again could make the change twice.
             array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isLost($error))
-                => new HttpException(503, self::LOST)->causedBy($error),
+                => new HttpException(503, self::LOST, $error),
             default => $error,
         };
     }

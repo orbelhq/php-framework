@@ -10,6 +10,7 @@ use Orbel\Container\Container;
 use Orbel\Database\Database;
 use Orbel\Http\RequestLog;
 use Orbel\Idempotency\Keys;
+use Orbel\Log\RequestLogger;
 use Orbel\Routing\Endpoint;
 use Orbel\Session\RequireSession;
 use Psr\Log\LoggerInterface;
@@ -32,7 +33,7 @@ final readonly class Wiring
 
     public function dispatcher(): Dispatcher
     {
-        $logger = $this->container->make(LoggerInterface::class);
+        $logger = $this->logger();
         $failures = new Failures($logger, $this->app->problems, $this->app->isDebug);
         $errors = new PhpErrors(static fn(): LoggerInterface => $logger);
         $build = fn(): Pipeline => $errors->during(fn(): Pipeline => $this->pipeline($errors, $failures));
@@ -41,6 +42,18 @@ final readonly class Wiring
         $responder = new Responder($this->entryPoints(), $pipeline, $failures);
 
         return new Dispatcher($logger, $this->container->make(RequestLog::class), $responder);
+    }
+
+    /**
+     * The logger of the project, or that of Orbel, whose lines carry the ids of the request for every class that asks
+     * the container for it from then on.
+     */
+    public function logger(): RequestLogger
+    {
+        $logger = RequestLogger::around($this->container->make(LoggerInterface::class));
+        $this->container->instance(LoggerInterface::class, $logger);
+
+        return $logger;
     }
 
     public function documentation(): ApiDocs

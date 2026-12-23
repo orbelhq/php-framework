@@ -83,9 +83,9 @@ final class LoggingTest extends TestCase
 
     public function testALineAfterAFailedRequestHasNoId(): void
     {
-        $logger = new Logger('info', $this->file);
-        new TestClient(self::app($logger))->get('/closed', ['X-Request-Id' => 'r1']);
-        $logger->info('Pruned');
+        $app = self::app(new Logger('info', $this->file));
+        new TestClient($app)->get('/closed', ['X-Request-Id' => 'r1']);
+        $app->container->make(LoggerInterface::class)->info('Pruned');
 
         self::assertSame('INFO Pruned', $this->lines()[1] ?? null);
     }
@@ -123,6 +123,15 @@ final class LoggingTest extends TestCase
         $line = $this->lines()[0] ?? '';
         self::assertStringContainsString('RuntimeException: No {path} {exception} {request_id} {"exception":', $line);
         self::assertStringEndsWith('"method":"GET","path":"/echoed","request_id":"r1"}', $line);
+    }
+
+    public function testALineOfAControllerCarriesTheIdOfItsRequestInAnotherLogger(): void
+    {
+        $logger = new CollectingLogger();
+        new TestClient(self::app($logger))->post('/notes', [], ['X-Request-Id' => 'r1']);
+
+        self::assertSame(['info Note {id} saved'], $logger->lines);
+        self::assertSame([['id' => 3, 'request_id' => 'r1']], $logger->contexts);
     }
 
     public function testAnotherLoggerReceivesTheExceptionAndItsRequest(): void
@@ -206,7 +215,7 @@ final class LoggingTest extends TestCase
 
     private static function closed(): never
     {
-        throw new HttpException(503, 'Closed.')->causedBy(new LogicException("No\nstock"));
+        throw new HttpException(503, 'Closed.', new LogicException("No\nstock"));
     }
 
     /**

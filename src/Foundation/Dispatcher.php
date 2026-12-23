@@ -7,10 +7,9 @@ namespace Orbel\Foundation;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TraceId;
-use Orbel\Log\Logger;
+use Orbel\Log\RequestLogger;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Log\LoggerInterface;
 
 /**
  * The life of a request: its ids, its response, and its line in the log.
@@ -20,7 +19,7 @@ use Psr\Log\LoggerInterface;
 final readonly class Dispatcher
 {
     public function __construct(
-        private LoggerInterface $logger,
+        private RequestLogger $logger,
         private RequestLog $requests,
         private Responder $responder,
     ) {}
@@ -30,14 +29,11 @@ final readonly class Dispatcher
         $request = $request
             ->withAttribute(RequestId::class, RequestId::from($request))
             ->withAttribute(TraceId::class, TraceId::from($request));
-        $lines = $this->logger instanceof Logger ? $this->logger : null;
-        $lines?->request(RequestLog::context($request));
 
-        try {
-            return $this->answer($request);
-        } finally {
-            $lines?->request([]);
-        }
+        return $this->logger->during(
+            RequestLog::context($request),
+            fn(): ResponseInterface => $this->answer($request),
+        );
     }
 
     private function answer(ServerRequestInterface $request): ResponseInterface
