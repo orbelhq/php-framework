@@ -54,7 +54,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     private function check(ServerRequestInterface $request): void
     {
         if ($request->getMethod() !== 'POST') {
-            throw new HttpException(405, 'Send MCP messages with POST.')->headers(['Allow' => 'POST']);
+            throw new HttpException(405, 'Send MCP messages with POST.')->withHeaders(['Allow' => 'POST']);
         }
 
         if (!JsonBody::sentBy($request)) {

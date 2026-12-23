@@ -7,7 +7,6 @@ namespace Orbel\Tests\Unit\Http;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Http\HttpException;
-use Orbel\Tests\Fixtures\DeprecatedCalls;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -39,12 +38,44 @@ final class HttpExceptionTest extends TestCase
         new HttpException($status);
     }
 
-    public function testHeadersAndExtensionsAreSetBeforeTheThrow(): void
+    public function testHeadersAndExtensionsAreGivenToACopy(): void
     {
-        $error = new HttpException(429)->headers(['Retry-After' => '60'])->extensions(['limit' => 60]);
+        $cause = new LogicException('constraint');
+        $error = new HttpException(429, 'Slow down.', $cause);
 
-        self::assertSame(['Retry-After' => '60'], $error->headers);
-        self::assertSame(['limit' => 60], $error->extensions);
+        $complete = $error->withHeaders(['Retry-After' => '60'])->withExtensions(['limit' => 60]);
+
+        self::assertSame([[], []], [$error->headers, $error->extensions]);
+        self::assertSame([['Retry-After' => '60'], ['limit' => 60]], [$complete->headers, $complete->extensions]);
+        self::assertSame([429, 'Slow down.'], [$complete->status, $complete->getMessage()]);
+        self::assertSame($cause, $complete->getPrevious());
+    }
+
+    public function testACopyAddsToWhatTheErrorHasAndItsOwnValuesWin(): void
+    {
+        $error = new HttpException(429)
+            ->withExtensions(['limit' => 60, 'plan' => 'free'])
+            ->withHeaders(['Retry-After' => '60', 'X-Plan' => 'free'])
+            ->withHeaders(['Retry-After' => '5'])
+            ->withExtensions(['limit' => 5]);
+
+        self::assertSame(['Retry-After' => '5', 'X-Plan' => 'free'], $error->headers);
+        self::assertSame(['limit' => 5, 'plan' => 'free'], $error->extensions);
+    }
+
+    public function testACopyKeepsThePlaceOfTheError(): void
+    {
+        $error = new HttpException(503);
+        $complete = $error
+            ->withHeaders(['Retry-After' => '1']);
+
+        self::assertSame([__FILE__, $error->getLine()], [$complete->getFile(), $complete->getLine()]);
+    }
+
+    public function testAHeaderIsFoundInAnyLetterCase(): void
+    {
+        $error = new HttpException(429)->withHeaders(['Retry-After' => '60']);
+
         self::assertTrue($error->hasHeader('retry-AFTER'));
         self::assertFalse($error->hasHeader('Allow'));
     }
@@ -54,19 +85,5 @@ final class HttpExceptionTest extends TestCase
         $cause = new LogicException('constraint');
 
         self::assertSame($cause, new HttpException(409, 'Conflict.', $cause)->getPrevious());
-    }
-
-    public function testTheCauseGivenAfterTheConstructorStillWorksAndSaysWhatReplacesIt(): void
-    {
-        $cause = new LogicException('constraint');
-        $error = new HttpException(409, 'Conflict.');
-
-        $messages = DeprecatedCalls::of(static fn(): HttpException => $error->causedBy($cause));
-
-        self::assertSame($cause, $error->getPrevious());
-        self::assertSame([
-            'Method Orbel\Http\HttpException::causedBy() is deprecated since 3.3, removed in 4.0: give it to the '
-            . "constructor, new HttpException(503, 'Closed.', \$error)",
-        ], $messages);
     }
 }

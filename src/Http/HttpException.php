@@ -4,22 +4,19 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
-use Deprecated;
-use Exception;
 use InvalidArgumentException;
-use ReflectionProperty;
 use RuntimeException;
 use Throwable;
 
 /**
- * An error that maps to an HTTP status and is rendered as RFC 9457 problem details. Headers and extra
- * members are set before the `throw`:
- * `throw new HttpException(401, 'Sign in.')->headers(['WWW-Authenticate' => 'Basic realm="api"']);`
+ * An error that maps to an HTTP status and is rendered as RFC 9457 problem details. It never changes: headers and extra
+ * members are given to a copy, before the `throw`:
+ * `throw new HttpException(401, 'Sign in.')->withHeaders(['WWW-Authenticate' => 'Basic realm="api"']);`
  *
  * A `401` without a challenge asks for a bearer token, and a `405` names the methods of the path in `Allow`
  * (RFC 9110 §15.5.2, §15.5.6).
  */
-class HttpException extends RuntimeException
+final class HttpException extends RuntimeException
 {
     /** @var array<string, mixed> extra members added to the problem document */
     public private(set) array $extensions = [];
@@ -44,13 +41,13 @@ class HttpException extends RuntimeException
     }
 
     /**
+     * The same error with these headers too. One that it already has takes the new value.
+     *
      * @param array<string, string> $headers
      */
-    public function headers(array $headers): static
+    public function withHeaders(array $headers): self
     {
-        $this->headers = $headers;
-
-        return $this;
+        return $this->with(array_replace($this->headers, $headers), $this->extensions);
     }
 
     /**
@@ -62,28 +59,31 @@ class HttpException extends RuntimeException
     }
 
     /**
-     * Other members of the problem document. `type`, the URI that names the problem, and `title`, what it is in a few
-     * words, replace those of the status: `['type' => 'https://example.com/problems/out-of-stock']`.
+     * The same error with these members of the problem document too. `type`, the URI that names the problem, and
+     * `title`, what it is in a few words, replace those of the status:
+     * `['type' => 'https://example.com/problems/out-of-stock']`.
      *
      * @param array<string, mixed> $extensions
      */
-    public function extensions(array $extensions): static
+    public function withExtensions(array $extensions): self
     {
-        $this->extensions = $extensions;
-
-        return $this;
+        return $this->with($this->headers, array_replace($this->extensions, $extensions));
     }
 
     /**
-     * Keeps the error that caused this one, read back by `getPrevious()`.
+     * PHP clones no exception: the new one keeps the file and the line of this one, which the log shows.
      *
-     * @deprecated 3.x Will be removed in 4.0; pass $previous to the constructor instead.
+     * @param array<string, string> $headers
+     * @param array<string, mixed> $extensions
      */
-    #[Deprecated("removed in 4.0: give it to the constructor, new HttpException(503, 'Closed.', \$error)", '3.3')]
-    public function causedBy(Throwable $cause): static
+    private function with(array $headers, array $extensions): self
     {
-        new ReflectionProperty(Exception::class, 'previous')->setValue($this, $cause);
+        $error = new self($this->status, $this->getMessage(), $this->getPrevious());
+        $error->headers = $headers;
+        $error->extensions = $extensions;
+        $error->file = $this->file;
+        $error->line = $this->line;
 
-        return $this;
+        return $error;
     }
 }

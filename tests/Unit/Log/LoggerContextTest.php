@@ -6,7 +6,6 @@ namespace Orbel\Tests\Unit\Log;
 
 use Orbel\Log\Logger;
 use Orbel\Log\ThrowableContext;
-use Orbel\Tests\Fixtures\DeprecatedCalls;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\InvalidArgumentException;
@@ -64,34 +63,6 @@ final class LoggerContextTest extends TestCase
             [' ERROR Upload failed: RuntimeException: Disk is full ' . $details, ' ERROR Upload failed ' . $details],
             $this->messages(),
         );
-    }
-
-    public function testTheLinesOfARequestCarryItsIdUntilItEnds(): void
-    {
-        $logger = new Logger('debug', $this->file);
-
-        $messages = DeprecatedCalls::of(static function () use ($logger): void {
-            $logger->request(['request_id' => 'r1', 'trace_id' => 't1']);
-            $logger->info('Saved', ['id' => 3]);
-            $logger->request([]);
-            $logger->info('Pruned');
-        });
-
-        $message = 'Method Orbel\Log\Logger::request() is deprecated since 3.3, removed in 4.0: Orbel gives its ids to '
-            . 'the lines of any PSR-3 logger';
-        self::assertSame([$message, $message], $messages);
-        self::assertSame([' INFO Saved {"id":3,"request_id":"r1","trace_id":"t1"}', ' INFO Pruned'], $this->messages());
-    }
-
-    public function testNeitherAPlaceholderNorTheContextTakesTheIdOfTheRequest(): void
-    {
-        $logger = new Logger('debug', $this->file);
-
-        self::assertCount(1, DeprecatedCalls::of(static fn() => $logger->request(['request_id' => 'r1'])));
-        $logger->info('Gone {request_id} {"request_id":"forged"}', ['request_id' => 'forged']);
-
-        self::assertStringEndsWith('{"request_id":"r1"}', $this->messages()[0] ?? '');
-        self::assertStringNotContainsString('r1 ', $this->messages()[0] ?? '');
     }
 
     public function testStringableValuesFillTheirPlaceholderAndArraysGoToTheJson(): void

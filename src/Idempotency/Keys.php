@@ -214,6 +214,6 @@ final readonly class Keys
         $left = (int) ($row['expires_at'] ?? 0) - time();
 
         return new HttpException(409, 'The first request with this Idempotency-Key still runs. Try again in a moment.')
-            ->headers(['Retry-After' => (string) max(1, $left)]);
+            ->withHeaders(['Retry-After' => (string) max(1, $left)]);
     }
 }

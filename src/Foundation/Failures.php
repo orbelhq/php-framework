@@ -22,7 +22,7 @@ use Throwable;
  */
 final readonly class Failures
 {
-    private const string MUTE = "A 405 names the methods of its path: ->headers(['Allow' => 'GET']).";
+    private const string MUTE = "A 405 names the methods of its path: ->withHeaders(['Allow' => 'GET']).";
 
     public function __construct(private LoggerInterface $logger, private Problems $problems, private bool $isDebug) {}
 
@@ -47,7 +47,7 @@ final readonly class Failures
 
         return match (true) {
             $error instanceof ValidationException => new HttpException(422, $error->getMessage(), $error)
-                ->extensions(['errors' => $error->errors]),
+                ->withExtensions(['errors' => $error->errors]),
             $isMute => new LogicException(self::MUTE, 0, $error),
             default => $error,
         };

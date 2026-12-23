@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Log;
 
-use Deprecated;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Override;
@@ -51,23 +50,9 @@ final class Logger extends AbstractLogger
 
     private readonly int $minimum;
 
-    /** @var array<string, string> the `request_id` of the current request, and its `trace_id` */
-    private array $request = [];
-
     public function __construct(string $level = 'debug', private readonly string $file = 'php://stderr')
     {
         $this->minimum = self::rank($level);
-    }
-
-    /**
-     * Gives the lines that follow the ids of a request, or none.
-     *
-     * @param array<string, string> $ids
-     */
-    #[Deprecated('removed in 4.0: Orbel gives its ids to the lines of any PSR-3 logger', '3.3')]
-    public function request(array $ids): void
-    {
-        $this->request = $ids;
     }
 
     /**
@@ -79,7 +64,7 @@ final class Logger extends AbstractLogger
         $name = is_string($level) ? $level : '';
 
         if (self::rank($name) >= $this->minimum) {
-            $text = self::escape(self::interpolate($message, $context, $this->request));
+            $text = self::escape(self::interpolate($message, $context));
             $this->write(sprintf('%s %s %s', gmdate('Y-m-d H:i:s'), strtoupper($name), $text));
         }
     }
@@ -95,23 +80,21 @@ final class Logger extends AbstractLogger
     }
 
     /**
-     * Replaces each `{name}` once, in one pass: a value that holds a placeholder is written as it is. No placeholder
-     * takes the id of the request, and no value of the context replaces it.
+     * Replaces each `{name}` once, in one pass: a value that holds a placeholder is written as it is.
      *
      * @param array<mixed> $context
-     * @param array<string, string> $request
      */
-    private static function interpolate(string|Stringable $message, array $context, array $request): string
+    private static function interpolate(string|Stringable $message, array $context): string
     {
         $text = (string) $message;
         $fits = static fn(mixed $value, int|string $key): bool => self::fits($text, $key, $value);
         $placed = array_filter($context, $fits, ARRAY_FILTER_USE_BOTH);
         $placeholders = array_map(static fn(int|string $key): string => '{' . $key . '}', array_keys($placed));
 
-        $rest = array_diff_key($context, array_filter($placed, self::isPlain(...)), $request);
+        $rest = array_diff_key($context, array_filter($placed, self::isPlain(...)));
 
         return strtr($text, array_combine($placeholders, array_map(self::text(...), $placed)))
-            . self::rest($rest + $request);
+            . self::rest($rest);
     }
 
     /**
