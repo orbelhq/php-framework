@@ -96,6 +96,21 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
+     * How the OpenAPI document and the server of the tools name the API.
+     *
+     * @return array{name: string, version: string}
+     *
+     * @internal
+     */
+    public function identity(): array
+    {
+        return [
+            'name' => $this->env->get('APP_NAME', 'Orbel API'),
+            'version' => $this->env->get('APP_VERSION', '1.0.0'),
+        ];
+    }
+
+    /**
      * Runs the middlewares around every route, the first one outermost. The call of a tool passes them as a request to
      * `/mcp`: guard some of the routes with a {@see Route::group()}, never by their path here.
      *

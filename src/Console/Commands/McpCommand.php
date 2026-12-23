@@ -51,7 +51,7 @@ final readonly class McpCommand implements Command, Tools
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $server = new Server(Version::ofCore(), $this);
+        $server = new Server(['name' => 'orbel', 'version' => Version::ofCore()], $this);
 
         while (($line = fgets($this->input)) !== false) {
             self::answer($server, $line, $output);
@@ -89,10 +89,10 @@ final readonly class McpCommand implements Command, Tools
      */
     private static function answer(Server $server, string $line, Output $output): void
     {
-        $response = $server->answer($line);
+        $answer = $server->answer($line);
 
-        if ($response !== null) {
-            $output->json($response);
+        if ($answer !== null) {
+            $output->json($answer->message);
         }
     }
 

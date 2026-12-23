@@ -10,14 +10,14 @@ use Orbel\Session\Session;
 use Orbel\Session\Sessions;
 use Orbel\Tests\Fixtures\AddHeader;
 use Orbel\Tests\Fixtures\Api;
-use Orbel\Tests\Fixtures\CountingCache;
+use Orbel\Tests\Fixtures\MemorySessions;
 use Orbel\Tests\Fixtures\ToolClient;
 use Override;
 use PHPUnit\Framework\TestCase;
 
 final class McpSessionTest extends TestCase
 {
-    private CountingCache $cache;
+    private MemorySessions $store;
 
     private Application $app;
 
@@ -27,9 +27,9 @@ final class McpSessionTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $this->cache = new CountingCache();
-        $sessions = new Sessions($this->cache);
-        $this->signedIn = ['Authorization' => 'Bearer ' . $sessions->start(['user_id' => 7])->token];
+        $this->store = new MemorySessions();
+        $sessions = new Sessions($this->store);
+        $this->signedIn = ['Authorization' => 'Bearer ' . $sessions->start('7', ['user_id' => 7])->token];
         $me = static fn(Session $session): array => ['user_id' => $session->values['user_id'] ?? null];
         $this->app = Api::of([
             Route::get('/public', static fn(): array => [])->mcp(),
@@ -64,9 +64,11 @@ final class McpSessionTest extends TestCase
 
     public function testTheSessionIsReadOnceForAllTheTools(): void
     {
+        $before = count($this->store->reads);
         new ToolClient($this->app, $this->signedIn)->tools();
 
-        self::assertSame(1, $this->cache->reads);
+        // The session, then the mark of its account.
+        self::assertCount($before + 2, $this->store->reads);
     }
 
     /**

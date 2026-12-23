@@ -83,7 +83,8 @@ final readonly class DatabaseUrl
         }
 
         $pdo = PDO::connect('sqlite:' . $file);
-        $pdo->exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL');
+        $pdo->exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON');
+        WriteAheadLog::start($pdo);
 
         return $pdo;
     }

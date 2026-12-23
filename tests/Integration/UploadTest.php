@@ -52,9 +52,10 @@ final class UploadTest extends TestCase
         $answer = $this->upload(self::photo(name: $name), $sent)->assertOk()->json();
         $path = $answer['data']['path'];
 
-        self::assertMatchesRegularExpression('#^avatars/[0-9a-f]{32}\.png$#', $path);
-        self::assertStringEqualsFile($this->folder . '/' . $path, base64_decode(self::PNG, true));
-        self::assertSame(0o600, fileperms($this->folder . '/' . $path) & 0o777);
+        self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{32}\.png$#', $path);
+        $file = $this->folder . '/' . substr($path, strlen('uploads/'));
+        self::assertStringEqualsFile($file, base64_decode(self::PNG, true));
+        self::assertSame(0o600, fileperms($file) & 0o777);
         self::assertSame(['data' => ['path' => $path, 'title' => 'Zoë', 'rank' => 3]], $answer);
     }
 

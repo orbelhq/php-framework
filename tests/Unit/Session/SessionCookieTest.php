@@ -8,6 +8,7 @@ use Orbel\Cache\Cache;
 use Orbel\Filesystem\Folders;
 use Orbel\Http\Json;
 use Orbel\Routing\Route;
+use Orbel\Session\CachedSessions;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
@@ -30,7 +31,7 @@ final class SessionCookieTest extends TestCase
     {
         $this->directory = sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4));
         $this->cache = new Cache($this->directory);
-        $this->sessions = new Sessions($this->cache, 3600);
+        $this->sessions = new Sessions(new CachedSessions($this->cache), 3600);
     }
 
     #[Override]
@@ -60,7 +61,7 @@ final class SessionCookieTest extends TestCase
 
     public function testTheCookieOpensTheSessionAndChangesNeedTheCsrfToken(): void
     {
-        $session = $this->sessions->start(['user_id' => 7]);
+        $session = $this->sessions->start('7', ['user_id' => 7]);
         $client = $this->client();
         $cookie = ['Cookie' => 'theme=dark; __Host-orbel_session=' . $session->token];
 
@@ -71,7 +72,7 @@ final class SessionCookieTest extends TestCase
 
     public function testTheLogoutWithTheCsrfTokenEndsTheSessionAndClearsTheCookie(): void
     {
-        $session = $this->sessions->start(['user_id' => 7]);
+        $session = $this->sessions->start('7', ['user_id' => 7]);
         $client = $this->client();
         $cookie = ['Cookie' => 'theme=dark; __Host-orbel_session=' . $session->token];
         $logout = $client->delete('/sessions', $cookie + ['X-CSRF-Token' => $session->csrf()]);
@@ -91,7 +92,7 @@ final class SessionCookieTest extends TestCase
 
     public function testTheCookieWithoutItsHostPrefixIsRefused(): void
     {
-        $session = $this->sessions->start(['user_id' => 7]);
+        $session = $this->sessions->start('7', ['user_id' => 7]);
         $response = $this->client()->get('/me', ['Cookie' => 'orbel_session=' . $session->token]);
 
         self::assertSame(401, $response->status());
@@ -99,7 +100,7 @@ final class SessionCookieTest extends TestCase
 
     public function testTheCookieIsIgnoredUnlessEnabled(): void
     {
-        $session = $this->sessions->start(['user_id' => 7]);
+        $session = $this->sessions->start('7', ['user_id' => 7]);
         $response = $this->client(cookies: false)->get(
             '/me',
             ['Cookie' => Sessions::COOKIE . '=' . $session->token],
@@ -111,7 +112,7 @@ final class SessionCookieTest extends TestCase
 
     public function testTheBearerTokenComesBeforeTheCookie(): void
     {
-        $session = $this->sessions->start(['user_id' => 7]);
+        $session = $this->sessions->start('7', ['user_id' => 7]);
         $response = $this->client()->get('/me', [
             'Authorization' => 'Bearer nope',
             'Cookie' => Sessions::COOKIE . '=' . $session->token,
@@ -136,7 +137,7 @@ final class SessionCookieTest extends TestCase
 
     private static function login(Sessions $sessions): ResponseInterface
     {
-        $session = $sessions->start(['user_id' => 7]);
+        $session = $sessions->start('7', ['user_id' => 7]);
 
         return Json::ok(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
     }

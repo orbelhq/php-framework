@@ -54,12 +54,12 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     private function answer(array $tools, ServerRequestInterface $request): ResponseInterface
     {
         $calls = new ToolCalls($request, $this->routes);
-        $server = new Server(Version::ofCore(), new RouteTools($this->visible($tools, $request), $calls));
-        $answer = $server->answer(Json::body($request));
+        $server = new Server($this->app->identity(), new RouteTools($this->visible($tools, $request), $calls));
+        $answer = $server->answer(Json::body($request), $request);
 
         return $answer === null
             ? new Response(202)
-            : new Response(200, ['Content-Type' => 'application/json'], Json::encode($answer));
+            : new Response($answer->status, ['Content-Type' => 'application/json'], Json::encode($answer->message));
     }
 
     /**

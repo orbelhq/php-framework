@@ -24,6 +24,15 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
   HTTP. The client reads the message in a `409`, a `404` or a `422` problem document, from a route and from an MCP tool.
 - `Session::int()` and `Session::string()` read a value of the session with its type, and answer `401` when it is not
   there. **Breaking:** they replace `Session::get()`.
+- `Sessions::endAll($account)` ends every session of an account, for example when its password changes. **Breaking:** a
+  session names its account, `$sessions->start((string) $user->id, ['role' => 'admin'])`, and lasts 400 days at most.
+- `Orbel\Session\SessionStore`: where the sessions are. The cache keeps them on one machine; `DatabaseSessions` keeps
+  them in the database, for several. **Breaking:** `Sessions` takes a store, no longer a cache nor a `Counter`.
+- `Uploads::locate()` gives the file of a stored path, to send it, and `Uploads::delete()` deletes it. **Breaking:**
+  `store()` gives a path of the storage, `uploads/avatars/9f2c….png`: it started at `avatars/`.
+- `Cache::take()` deletes an entry and tells whether it was there: of the calls made at once, one alone gets true.
+- `/mcp` and `orbel mcp` speak the version 2026-07-28 of the Model Context Protocol, and still those before it. On
+  `/mcp`, an error of the protocol has the HTTP status of the specification, no longer always `200`.
 - `DATABASE_URL`, one setting for SQLite, PostgreSQL and MySQL. `GET /ready` answers `503` while the database does not.
 - `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
   and another domain through the service.
@@ -52,6 +61,7 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
   included: they were 3, 8, 20, 1 and 2 or 4.
 - `Orbel\Testing\TestCase` gives each test tables that the migrations just created: in memory with SQLite, and in
   `app_test` beside the `app` of `DATABASE_URL` on PostgreSQL and MySQL. `settings()` changes the settings of a test.
+- The server of `/mcp` has the name and the version of the API, `APP_NAME` and `APP_VERSION`, no longer those of Orbel.
 - `Cache::remember()` has the type of what its closure gives, no longer `mixed`.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
@@ -77,6 +87,7 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 ### Fixed
 
 - `Table::findMany()` refuses an id that is not an integer: a text of a client, given without a check, was SQL.
+- Several processes that open a new SQLite file together no longer fail with `database is locked`.
 - A route with a limit of its own, inside the one of the API, tells it in `RateLimit-*`: the limit of the API replaced
   its headers, so a `429` said that requests were left.
 - `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`

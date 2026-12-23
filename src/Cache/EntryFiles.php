@@ -43,6 +43,23 @@ final readonly class EntryFiles
     }
 
     /**
+     * Deletes the entry of the key, and tells whether it was live: of the calls made at once, one alone gets true.
+     *
+     * @throws FilesystemException when it cannot be read or deleted, or its lock cannot be taken
+     */
+    public function take(string $key): bool
+    {
+        $file = $this->file($key);
+
+        return $this->locks->hold($file, function () use ($file): bool {
+            $isLive = $this->decode($file, Files::read($file) ?? '') !== null;
+            Files::remove($file);
+
+            return $isLive;
+        });
+    }
+
+    /**
      * Writes the entry under the lock of its file: a reader that found the file dead never deletes it meanwhile.
      *
      * @throws FilesystemException when it cannot be written

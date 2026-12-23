@@ -81,6 +81,23 @@ applies a rule of the model to the row that it holds.
 `$session->int('user_id')` and `$session->string('role')` read a value with its type, and answer `401` when the session
 does not hold it. They replace `$session->get()`; `$session->values` still holds every value.
 
+A session belongs to an account: `$sessions->start(['user_id' => 7])` becomes `$sessions->start('7', ['user_id' => 7])`,
+and `$sessions->endAll('7')` ends all of them. The sessions of 2.x are not read: each client signs in again once.
+
+`Sessions` keeps them in a `SessionStore`, by default the cache of the machine. For several servers, share them through
+the database, with the migration that `DatabaseSessions` documents, in `routes/api.php`:
+
+```php
+$app->container->instance(SessionStore::class, new DatabaseSessions($app->container->make(Database::class)));
+```
+
+A project that bound its own `CacheInterface` for the sessions, or gave a `Counter` to `Sessions`, binds a `SessionStore`.
+
+### Uploads
+
+`$uploads->store($file, 'avatars')` gives `uploads/avatars/<name>`, no longer `avatars/<name>`. Add `uploads/` before the
+paths that you stored, for `$uploads->locate($path)` and `$uploads->delete($path)` to take them.
+
 ### Settings, commands and tests
 
 - `CACHE_PATH`, `UPLOAD_PATH`, `APP_NAME` and `APP_VERSION` replace the files of `config/`.
