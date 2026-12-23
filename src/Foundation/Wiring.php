@@ -24,12 +24,7 @@ use ReflectionClass;
  */
 final readonly class Wiring
 {
-    private Container $container;
-
-    public function __construct(private Application $app)
-    {
-        $this->container = $app->container;
-    }
+    public function __construct(private Application $app, private Container $container) {}
 
     public function dispatcher(): Dispatcher
     {

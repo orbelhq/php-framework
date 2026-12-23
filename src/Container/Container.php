@@ -16,6 +16,8 @@ use ReflectionType;
 
 /**
  * PSR-11 container with autowiring by type. Services are built once per worker and reused.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final class Container implements ContainerInterface
 {

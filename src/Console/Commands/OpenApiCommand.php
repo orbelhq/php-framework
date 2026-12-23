@@ -9,7 +9,6 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Foundation\Application;
-use Orbel\Foundation\Wiring;
 use Override;
 
 /**
@@ -37,7 +36,7 @@ final readonly class OpenApiCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
-        $document = json_encode(new Wiring(Application::open($this->basePath))->documentation()->document(), $flags);
+        $document = json_encode(Application::open($this->basePath)->wiring->documentation()->document(), $flags);
         $file = $arguments->options['output'] ?? null;
 
         if (!is_string($file)) {

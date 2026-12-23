@@ -9,6 +9,7 @@ use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
+use Orbel\Container\ContainerException;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseUrl;
 use Orbel\Database\Migrator;
@@ -35,7 +36,7 @@ final class Services
     public static function of(Env $env, string $folder): Container
     {
         $container = new Container();
-        $container->instance(Container::class, $container);
+        self::refuseInternals($container);
         $container->instance(Env::class, $env);
         $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
@@ -47,6 +48,18 @@ final class Services
         self::addSessions($container, $env);
 
         return $container;
+    }
+
+    /**
+     * Neither is given to a class: without this, a constructor that asks for one would get another one, empty.
+     */
+    private static function refuseInternals(Container $container): void
+    {
+        foreach ([Container::class, Application::class] as $class) {
+            $container->factory($class, static fn(): never => throw new ContainerException(
+                sprintf('%s is no service: name the services that the class uses in its constructor.', $class),
+            ));
+        }
     }
 
     /**

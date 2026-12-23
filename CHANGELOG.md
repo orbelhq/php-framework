@@ -17,10 +17,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
   `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
 - **Breaking:** an `HttpException` never changes. `withHeaders()` and `withExtensions()` give a copy that has more, where
   `headers()` and `extensions()` replaced what the error had. The class is `final`.
-- **Breaking:** `Container::factory()` calls its function with the services that its parameters name by their type.
 
 ### Removed
 
+- **Breaking:** `Application::$container`, and the `Container` and the `Application` given to a constructor or to an
+  action. `services()` and `service()` take their place.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
 
 ## [3.3.0] - 2026-12-23
