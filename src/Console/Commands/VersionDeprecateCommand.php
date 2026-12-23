@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use InvalidArgumentException;
 use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Console\UsageException;
 use Orbel\Http\Date;
 use Override;
 
@@ -39,7 +39,7 @@ final readonly class VersionDeprecateCommand implements Command
         $version = $arguments->first() ?? '';
 
         if (preg_match('/^[1-9]\d*\z/', $version) !== 1) {
-            throw new InvalidArgumentException('Give the version to deprecate: orbel version deprecate 1');
+            throw new UsageException('Give the version to deprecate: orbel version deprecate 1');
         }
 
         $sunset = self::sunset($arguments);
@@ -52,7 +52,7 @@ final readonly class VersionDeprecateCommand implements Command
     }
 
     /**
-     * @throws InvalidArgumentException when it is not a day to come
+     * @throws UsageException when it is not a day to come
      */
     private static function sunset(Arguments $arguments): ?string
     {
@@ -64,6 +64,6 @@ final readonly class VersionDeprecateCommand implements Command
 
         return Date::parse($day) !== null && $day >= gmdate('Y-m-d')
             ? (string) $day
-            : throw new InvalidArgumentException('Give the day it stops answering, from today: --sunset=2027-07-01');
+            : throw new UsageException('Give the day it stops answering, from today: --sunset=2027-07-01');
     }
 }

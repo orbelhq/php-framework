@@ -10,7 +10,6 @@ use Orbel\Console\Kernel;
 use Orbel\Console\Output;
 use Orbel\Console\PackageCommands;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Version;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
@@ -78,8 +77,7 @@ final class KernelTest extends TestCase
             ['orbel', 'deploy'],
         );
 
-        self::assertSame(1, $exitCode);
-        self::assertStringContainsString('Unknown command "deploy".', $printed);
+        self::assertSame([2, 'Error: Unknown command "deploy": run orbel list.' . PHP_EOL], [$exitCode, $printed]);
     }
 
     public function testTheListGivesEveryCommandWithItsDescription(): void
@@ -90,40 +88,37 @@ final class KernelTest extends TestCase
         $descriptions = array_column($commands, 'description');
 
         self::assertSame(
-            [0, null, self::COMMANDS],
-            [$exitCode, $list['error'] ?? null, array_column($commands, 'name')],
+            [0, ['version', 'commands'], self::COMMANDS],
+            [$exitCode, array_keys($list), array_column($commands, 'name')],
         );
         self::assertCount(count($commands), $descriptions);
         self::assertContainsOnlyString($descriptions);
         self::assertNotContains('', $descriptions);
     }
 
-    public function testAnUnknownCommandIsAnErrorInTheJsonList(): void
+    public function testAnUnknownCommandIsAnErrorInJson(): void
     {
         [$exitCode, $printed] = $this->runKernel(
             static fn(Output $output): Kernel => new Kernel([], $output),
             ['orbel', 'deploy', '--json'],
         );
 
-        self::assertSame(1, $exitCode);
-        self::assertSame(
-            ['version' => Version::ofCore(), 'commands' => [], 'error' => 'Unknown command "deploy".'],
-            Json::decode($printed),
-        );
+        self::assertSame(2, $exitCode);
+        self::assertSame(['error' => 'Unknown command "deploy": run orbel list.'], Json::decode($printed));
     }
 
-    public function testACommandThatThrowsPrintsTheErrorAndFails(): void
+    public function testACommandThatIsNotWrittenWellSaysHow(): void
     {
         $kernel = static fn(Output $output): Kernel => new Kernel([new MakeResourceCommand('/project')], $output);
         $message = 'The name "" is not in PascalCase, or has over 24 characters: '
             . 'orbel make resource Product name:string';
 
         self::assertSame(
-            [1, 'Error: ' . $message . PHP_EOL],
+            [2, 'Error: ' . $message . PHP_EOL],
             $this->runKernel($kernel, ['orbel', 'make', 'resource']),
         );
         self::assertSame(
-            [1, Json::encode(['error' => $message]) . PHP_EOL],
+            [2, Json::encode(['error' => $message]) . PHP_EOL],
             $this->runKernel($kernel, ['orbel', 'make', 'resource', '--json']),
         );
     }

@@ -8,7 +8,6 @@ use Nyholm\Psr7\Response as HttpResponse;
 use Orbel\Domain\NotFoundException;
 use Orbel\Domain\RefusedException;
 use Orbel\Domain\TakenException;
-use Orbel\Log\ThrowableContext;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
@@ -82,8 +81,7 @@ final class ProblemDetails
             $error instanceof TakenException => self::response($status, 'The request is invalid.', [
                 'errors' => [$error->field => [$error->getMessage()]],
             ]),
-            $status === 500 => self::unexpected($error, $debug),
-            default => self::response($status, $error->getMessage()),
+            default => self::response($status, $status < 500 || $debug ? $error->getMessage() : ''),
         };
     }
 
@@ -108,18 +106,6 @@ final class ProblemDetails
         return $error instanceof HttpException
             ? $error->status
             : array_find(self::DOMAIN_STATUSES, $isA) ?? 500;
-    }
-
-    /**
-     * A 500 that tells the error and its trace in debug only.
-     */
-    private static function unexpected(Throwable $error, bool $debug): ResponseInterface
-    {
-        $trace = ThrowableContext::trace($error);
-
-        return $debug
-            ? self::response(500, $error->getMessage(), ['exception' => $error::class, 'trace' => $trace])
-            : self::response(500);
     }
 
     /**

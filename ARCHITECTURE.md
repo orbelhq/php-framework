@@ -173,7 +173,7 @@ is neither this computer nor in `APP_HOSTS`. Cover a change in `tests/Integratio
 A business rule throws `RefusedException` (`409`), `NotFoundException` (`404`) or, for a taken value, `TakenException`
 (`422`), of `Orbel\Domain`. None names a status, so the same rule serves a route, a tool and a command. An error of the
 request itself is an `HttpException`. `Failures` turns them into `application/problem+json`. Any other exception is
-logged and answered `500`, with its message only in debug.
+logged and answered `500`, with its message only in debug, and an outage of the database `503` (`Outage`).
 
 ### Middleware
 

@@ -32,7 +32,8 @@ final readonly class Table
     /**
      * One page of the rows with these values, in the order of `sort`, a field with `-` first for descending:
      * `paginate($page, ['user_id' => 3, 'sort' => '-id'])`. A value that is null filters nothing. Rows with the same
-     * value follow their id, so the pages never repeat nor skip one.
+     * value follow their id, so the pages never repeat nor skip one. `sort` is always the order: a column of this name
+     * cannot be a filter.
      *
      * @param iterable<string, mixed> $query
      *

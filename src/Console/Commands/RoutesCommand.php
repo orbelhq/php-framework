@@ -56,14 +56,14 @@ final readonly class RoutesCommand implements Command
     }
 
     /**
-     * @return array{method: string, path: string, version: int|string, handler: string, summary: string, tool: bool}
+     * @return array{method: string, path: string, version: int|null, handler: string, summary: string, tool: bool}
      */
     private static function describe(Endpoint $endpoint): array
     {
         return [
             'method' => $endpoint->route->method,
             'path' => $endpoint->route->path,
-            'version' => $endpoint->version ?? '-',
+            'version' => $endpoint->version,
             'handler' => $endpoint->route->handlerName(),
             'summary' => $endpoint->route->summary,
             'tool' => $endpoint->route->isTool,

@@ -23,6 +23,8 @@ final readonly class Failures
 
     public function answer(Throwable $error, ServerRequestInterface $request): ResponseInterface
     {
+        $error = Outage::of($error);
+
         if (ProblemDetails::status($error) >= 500) {
             $this->log($error, $request);
         }

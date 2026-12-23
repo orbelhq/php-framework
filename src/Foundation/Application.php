@@ -168,20 +168,26 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Runs the seeds, and tells how many rows each one added. It stops at the first row refused.
+     * Runs the seeds, and tells how many rows each one added. When a row is refused, none is stored.
      *
      * @return array<string, int>
      */
     public function seed(): array
     {
-        $seeder = new Seeder();
+        $files = array_map(
+            fn(string $name): string => sprintf('%s/database/seeds/%s.php', $this->folder, $name),
+            $this->seeds,
+        );
 
-        foreach ($this->seeds as $name) {
-            $file = sprintf('%s/database/seeds/%s.php', $this->folder, $name);
-            $this->plant(PhpFile::closure($file, self::SEED), $seeder);
-        }
+        return $this->container->make(Database::class)->transaction(function () use ($files): array {
+            $seeder = new Seeder();
 
-        return $seeder->counts;
+            foreach ($files as $file) {
+                $this->plant(PhpFile::closure($file, self::SEED), $seeder);
+            }
+
+            return $seeder->counts;
+        });
     }
 
     #[Override]

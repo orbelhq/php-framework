@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use InvalidArgumentException;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Migrations;
 use Orbel\Console\Output;
 use Orbel\Console\ProjectFiles;
+use Orbel\Console\UsageException;
 use Override;
 
 /**
@@ -39,7 +39,7 @@ final readonly class MakeMigrationCommand implements Command
         $name = $arguments->first() ?? '';
 
         if (preg_match('/^[a-z][a-z0-9_]*\z/', $name) !== 1) {
-            throw new InvalidArgumentException('Give a name in snake_case: orbel make migration create_orders');
+            throw new UsageException('Give a name in snake_case: orbel make migration create_orders');
         }
 
         $file = Migrations::next($this->basePath, $name);

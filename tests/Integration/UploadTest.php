@@ -82,6 +82,20 @@ final class UploadTest extends TestCase
             ->assertJsonPath('detail', 'Send the body as application/json, or multipart/form-data with files.');
     }
 
+    public function testAFormLargerThanItsRouteSaysIsRefused(): void
+    {
+        $route = Route::post('/avatars', [AvatarController::class, 'create'])->maxBody(1000);
+        $client = new TestClient(Api::with(['UPLOAD_PATH' => $this->folder])->version(1, [$route]));
+        $form = new ServerRequest('POST', '/v1/avatars', ['Content-Type' => 'multipart/form-data; boundary=x'])
+            ->withParsedBody(['title' => 'Zoë', 'rank' => '3'])
+            ->withUploadedFiles(self::photo());
+
+        $client->send($form->withHeader('Content-Length', '1000'))->assertOk();
+        $client->send($form->withHeader('Content-Length', '1001'))
+            ->assertStatus(413)
+            ->assertJsonPath('detail', 'The request body is larger than 1000 bytes.');
+    }
+
     public function testOpenApiDescribesAFormWithABinaryField(): void
     {
         $this->client->get('/openapi.json')->assertJsonPath(

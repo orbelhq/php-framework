@@ -42,7 +42,7 @@ final readonly class AboutCommand implements Command
             'php' => PHP_VERSION,
             'environment' => $app->env->get('APP_ENV', 'production'),
             'debug' => $app->isDebug,
-            'database' => $app->container->make(Database::class)->driver(),
+            'database' => self::databaseOf($app),
             'routes' => count($app->router->endpoints),
         ];
 
@@ -56,5 +56,15 @@ final readonly class AboutCommand implements Command
         $output->table(array_map(null, array_keys($texts), array_values($texts)));
 
         return 0;
+    }
+
+    /**
+     * The name of the database as a `DATABASE_URL` starts with it, where PDO says `pgsql`.
+     */
+    private static function databaseOf(Application $app): string
+    {
+        $driver = $app->container->make(Database::class)->driver();
+
+        return $driver === 'pgsql' ? 'postgres' : $driver;
     }
 }

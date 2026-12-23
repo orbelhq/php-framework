@@ -68,9 +68,10 @@ final readonly class Rows
      */
     public function withIds(array $ids): array
     {
-        return $this->database->select(
-            sprintf('SELECT * FROM %s WHERE id IN (%s)', $this->name(), implode(', ', $ids)),
-        );
+        // PHP checks no element of an array: a text among the ids would be SQL.
+        $list = implode(', ', array_map(static fn(int $id): int => $id, $ids));
+
+        return $this->database->select(sprintf('SELECT * FROM %s WHERE id IN (%s)', $this->name(), $list));
     }
 
     /**
