@@ -10,6 +10,7 @@ use Orbel\Console\Property;
 use Orbel\Console\PropertySchema;
 use Orbel\Console\ResourceFiles;
 use Orbel\Console\ResourceNames;
+use Orbel\Database\Dialect;
 use Orbel\Filesystem\Folders;
 
 /**
@@ -48,7 +49,7 @@ final class GeneratedProject
     {
         mkdir($path . '/bootstrap', recursive: true);
         file_put_contents($path . '/bootstrap/routes.php', self::ROUTES);
-        $files = new ResourceFiles($path, 'sqlite');
+        $files = new ResourceFiles($path, Dialect::Sqlite);
 
         foreach (self::NAMES as $name) {
             $files->write(NewResource::of(ResourceNames::of($name), self::properties(), 1));

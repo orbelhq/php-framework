@@ -64,8 +64,8 @@ final readonly class MakeMigrationCommand implements Command
      */
     private function keys(): string
     {
-        $driver = Application::open($this->basePath)->container->make(Database::class)->driver();
+        $dialect = Application::open($this->basePath)->container->make(Database::class)->dialect();
 
-        return new TableSql($driver)->idempotencyKeys();
+        return new TableSql($dialect)->idempotencyKeys();
     }
 }

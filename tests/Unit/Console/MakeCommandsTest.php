@@ -9,6 +9,7 @@ use Orbel\Console\Commands\MakeMigrationCommand;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\TableSql;
 use Orbel\Database\Database;
+use Orbel\Database\Dialect;
 use Orbel\Idempotency\Keys;
 use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectTestCase;
@@ -47,11 +48,11 @@ final class MakeCommandsTest extends ProjectTestCase
         ), 'found'));
     }
 
-    #[TestWith(['mysql', 'MEDIUMTEXT'])]
-    #[TestWith(['pgsql', 'TEXT'])]
-    public function testAKeptAnswerFitsItsColumn(string $driver, string $type): void
+    #[TestWith([Dialect::Mysql, 'MEDIUMTEXT'])]
+    #[TestWith([Dialect::Postgres, 'TEXT'])]
+    public function testAKeptAnswerFitsItsColumn(Dialect $dialect, string $type): void
     {
-        self::assertStringContainsString(" response {$type} NOT NULL", new TableSql($driver)->idempotencyKeys());
+        self::assertStringContainsString(" response {$type} NOT NULL", new TableSql($dialect)->idempotencyKeys());
     }
 
     #[TestWith([''])]
