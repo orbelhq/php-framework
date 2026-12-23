@@ -10,6 +10,7 @@ use Orbel\Cache\Counter;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Database\Database;
+use Orbel\Database\DatabaseUrl;
 use Orbel\Filesystem\Uploads;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
@@ -33,7 +34,7 @@ final class Services
         $container->instance(LoggerInterface::class, new Logger($env->get('LOG_LEVEL', 'info')));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
-        $url = $env->get('DATABASE_URL', 'sqlite:storage/database.sqlite');
+        $url = $env->get('DATABASE_URL', DatabaseUrl::DEFAULT);
         $container->instance(Database::class, Database::open($url, $folder));
         $container->instance(Uploads::class, new Uploads($env->path('UPLOAD_PATH', 'storage/uploads')));
         self::addCache($container, new Cache($env->path('CACHE_PATH', 'storage/cache')));

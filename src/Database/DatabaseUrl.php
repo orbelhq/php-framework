@@ -22,6 +22,12 @@ use SensitiveParameter;
  */
 final readonly class DatabaseUrl
 {
+    /** The database of a project that names none. */
+    public const string DEFAULT = 'sqlite:storage/database.sqlite';
+
+    /** What ends the name of a database that the tests erase. */
+    public const string TEST = '_test';
+
     private const string MEMORY = ':memory:';
 
     /** @var array<string, int|string> the parts of the URL of a server */
@@ -44,6 +50,17 @@ final readonly class DatabaseUrl
         if ($this->file === '') {
             throw self::invalid();
         }
+    }
+
+    /**
+     * The address of the database of the tests: in memory for SQLite, and `app_test` beside `app` on a server, with the
+     * same user and the same options.
+     */
+    public static function forTests(#[SensitiveParameter] string $url): string
+    {
+        return str_starts_with($url, 'sqlite:')
+            ? 'sqlite:' . self::MEMORY
+            : (string) preg_replace('/^[^?#]+/', '$0' . self::TEST, $url);
     }
 
     public function connect(): PDO

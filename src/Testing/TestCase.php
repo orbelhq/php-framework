@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use Composer\InstalledVersions;
+use Orbel\Config\Env;
+use Orbel\Database\Database;
+use Orbel\Database\DatabaseUrl;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Override;
@@ -12,8 +15,9 @@ use PHPUnit\Framework\TestCase as BaseTestCase;
 
 /**
  * Base class of the tests of a project: each test gets an API of its own, whose tables the migrations just created, and
- * calls it as a client does: `$this->get('/v1/users')->assertOk()`. Its database is in memory, its cache and its
- * uploads in a temporary folder: no test sees what another one or the running API keeps.
+ * calls it as a client does: `$this->get('/v1/users')->assertOk()`. No test sees what another one or the running API
+ * keeps: its cache and its uploads are in a temporary folder, and its database is the one of the tests. With SQLite, it
+ * is in memory. On a server, it is `app_test` beside the `app` of `DATABASE_URL`, which the project creates once.
  */
 abstract class TestCase extends BaseTestCase
 {
@@ -100,7 +104,6 @@ abstract class TestCase extends BaseTestCase
             'APP_ENV' => 'testing',
             'APP_DEBUG' => 'true',
             'LOG_LEVEL' => 'error',
-            'DATABASE_URL' => 'sqlite::memory:',
         ];
     }
 
@@ -115,8 +118,15 @@ abstract class TestCase extends BaseTestCase
     private function open(string $files): Application
     {
         $this->files = $files;
-        $own = ['CACHE_PATH' => $files . '/cache', 'UPLOAD_PATH' => $files . '/uploads'];
-        $app = Application::open($this->folder(), [...$this->settings(), ...$own]);
+        $settings = $this->settings();
+        $url = Env::load($this->folder() . '/.env', $settings)->get('DATABASE_URL', DatabaseUrl::DEFAULT);
+        $app = Application::open($this->folder(), [
+            ...$settings,
+            'CACHE_PATH' => $files . '/cache',
+            'UPLOAD_PATH' => $files . '/uploads',
+            'DATABASE_URL' => DatabaseUrl::forTests($url),
+        ]);
+        TestDatabase::renew($app->container->make(Database::class));
         $app->migrator()->migrate();
 
         return $app;

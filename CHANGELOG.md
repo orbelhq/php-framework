@@ -38,8 +38,8 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - **Breaking:** the commands are words, `orbel make resource`.
 - The limits of the code are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
   included: they were 3, 8, 20, 1 and 2 or 4.
-- `Orbel\Testing\TestCase` gives each test a database in memory, with its migrations applied. `settings()` changes the
-  settings of a test.
+- `Orbel\Testing\TestCase` gives each test tables that the migrations just created: in memory with SQLite, and in
+  `app_test` beside the `app` of `DATABASE_URL` on PostgreSQL and MySQL. `settings()` changes the settings of a test.
 - `Cache::remember()` has the type of what its closure gives, no longer `mixed`.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
