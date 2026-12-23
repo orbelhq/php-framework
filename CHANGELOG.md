@@ -6,26 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- A malformed `Host`, such as `a:b`, answers `400` on every server (RFC 9110): FrankenPHP and PHP-FPM served it.
-
-## [3.0.0-rc.2] - 2026-12-23
-
-### Changed
-
-- `MAX_REQUESTS` no longer applies to `WorkerRunner::serve()`: a worker that left by itself lost the request that the
-  server was handing over. With RoadRunner, set `http.pool.max_jobs` instead.
-
-### Fixed
-
-- `WorkerRunner::serve()` answers `400` to a malformed request, such as one with `Host: a:b`, instead of ending the
-  worker, and logs a fatal error.
-
-## [3.0.0-rc.1] - 2026-12-23
+## [3.0.0] - 2026-12-23
 
 The next major version, 3.0: an application is written another way, simpler, and the same one in every language of
 Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and command.
+Its candidates, `3.0.0-rc.1` and `3.0.0-rc.2`, have their notes on their releases.
 
 ### Added
 
@@ -72,7 +57,8 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
   tells the clients apart when they do not use the sessions of Orbel.
 - `orbel cache prune` deletes the expired entries of the cache and the expired idempotency keys, from cron under PHP-FPM.
   A FrankenPHP worker does it by itself.
-- `WorkerRunner::serve()` runs the worker of a server that hands over PSR-7 requests, such as RoadRunner.
+- `WorkerRunner::serve()` runs the worker of a server that hands over PSR-7 requests, such as RoadRunner, whose
+  `http.pool.max_jobs` restarts it: `MAX_REQUESTS` is for FrankenPHP.
 - `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
   and another domain through the service.
 
@@ -138,6 +124,7 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 
 ### Fixed
 
+- A malformed `Host`, such as `a:b`, answers `400` (RFC 9110): it was served.
 - `Table::findMany()` refuses an id that is not an integer: a text of a client, given without a check, was SQL.
 - Several processes that open a new SQLite file together no longer fail with `database is locked`.
 - A route with a limit of its own, inside the one of the API, tells it in `RateLimit-*`: the limit of the API replaced
@@ -1113,9 +1100,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.0.0-rc.2...HEAD
-[3.0.0-rc.2]: https://github.com/orbelhq/php-framework/compare/v3.0.0-rc.1...v3.0.0-rc.2
-[3.0.0-rc.1]: https://github.com/orbelhq/php-framework/compare/v2.2.0...v3.0.0-rc.1
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/orbelhq/php-framework/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/orbelhq/php-framework/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/orbelhq/php-framework/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/orbelhq/php-framework/compare/v2.0.0...v2.0.1

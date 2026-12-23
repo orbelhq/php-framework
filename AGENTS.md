@@ -134,4 +134,4 @@ fixture, a stub) holds no code that runs.
 ## Git
 
 - Conventional Commits. A pull request holds exactly one commit (`Single commit` check): squash before review.
-- Fixes and features go to the default branch `2.x`; breaking changes of the public API to `main` (`RELEASES.md`).
+- Fixes and features go to the default branch `3.x`; breaking changes of the public API to `main` (`RELEASES.md`).

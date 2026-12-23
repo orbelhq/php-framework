@@ -29,16 +29,16 @@ The branch of the current major version is the default branch.
 
 | Branch | Role | Receives |
 | --- | --- | --- |
-| `2.x` (default) | The current version: every 2.x release is tagged from it | Features, fixes, deprecations |
-| `1.x` | The previous version | Bug and security fixes for its support period |
-| `3.x`, `4.x`... | Created at each major release, then becomes the default branch | Same, for that major |
-| `main` | The next major version (`3.x-dev`) | Breaking changes planned for the next major |
+| `3.x` (default) | The current version: every 3.x release is tagged from it | Features, fixes, deprecations |
+| `2.x`, `1.x` | The previous versions | Bug and security fixes for their support period |
+| `4.x`, `5.x`... | Created at each major release, then becomes the default branch | Same, for that major |
+| `main` | The next major version (`4.x-dev`) | Breaking changes planned for the next major |
 | `0.x` | The 0.x versions, no longer supported | Nothing |
 
-The previous major branch keeps receiving bug and security fixes for its support period, and every
+The previous major branches keep receiving bug and security fixes for their support period, and every
 fix is carried to the newer branches and `main` without a merge commit, so the history stays linear:
 
-- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/2.x:main`.
+- While `main` has no commit of its own, a maintainer fast-forwards it: `git push origin origin/3.x:main`.
 - Once it has, each fix is brought over with `git cherry-pick` in a one-commit pull request.
 
 The core, the skeleton and Capsule (`orbel/capsule`) move together: they share the same branches and the same
@@ -51,6 +51,7 @@ major and minor numbers. Each repository tags its own patch releases.
 | 0.x | No longer supported | No longer supported |
 | 1.x (released 2026-12-20) | Until 2028-06-20 | Until 2028-12-20 |
 | 2.x (released 2026-12-21) | Until 2028-06-21 | Until 2028-12-21 |
+| 3.x (released 2026-12-23) | Until 2028-06-23 | Until 2028-12-23 |
 | Each next major | 18 months | 2 years |
 
 The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 from 1.2), 64-bit
@@ -90,6 +91,6 @@ repository admin can bypass those of the tags.
 2. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date.
 3. Publish a GitHub release with a new tag `vX.Y.Z` on the default branch. The "Release notes"
    workflow copies the version's section of `CHANGELOG.md` into the release.
-4. For a new major, create its branch (`2.x`) from `main`, make it the default branch, and bump the
+4. For a new major, create its branch (`3.x`) from `main`, make it the default branch, and bump the
    `dev-main` branch alias in `composer.json` to the next major.
 5. Release the skeleton with the same version once its constraint points to the new core.
