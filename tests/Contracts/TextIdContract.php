@@ -93,6 +93,15 @@ abstract class TextIdContract extends SqlTestCase
         );
     }
 
+    public function testANumberIsTheIdOfNoTicket(): void
+    {
+        $this->createTickets();
+
+        self::assertSame([], $this->tickets->findMany([197]));
+        $this->expectExceptionObject(new NotFoundException('Nothing in tickets has the id 197.'));
+        $this->tickets->find(197);
+    }
+
     protected function createTickets(): void
     {
         $this->tickets->create(['id' => self::SECOND, 'code' => 'B']);

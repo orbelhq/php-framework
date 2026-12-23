@@ -6,11 +6,14 @@ namespace Orbel\Foundation;
 
 use Orbel\Http\HttpException;
 use Orbel\Http\JsonResponse;
+use Orbel\Idempotency\Idempotency;
 use Orbel\Routing\Endpoint;
+use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
 
@@ -58,6 +61,16 @@ final readonly class RouteHandler implements RequestHandlerInterface
     }
 
     /**
+     * Those of the route, then the keys of its clients: a request is signed in before it gets an answer kept for it.
+     *
+     * @return list<class-string<MiddlewareInterface>|MiddlewareInterface>
+     */
+    private static function middlewares(Route $route): array
+    {
+        return [...$route->middlewares, ...($route->isIdempotent ? [Idempotency::class] : [])];
+    }
+
+    /**
      * Every response of a route of a deprecated version says so, an error too.
      *
      * @param list<string> $parts the parts of the path
@@ -65,7 +78,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
     private function run(Endpoint $endpoint, ServerRequestInterface $request, array $parts): ResponseInterface
     {
         $handler = new EndpointHandler($endpoint, $parts, $this->validators);
-        $pipeline = Pipeline::of($this->app->container, $endpoint->route->middlewares, $handler);
+        $pipeline = Pipeline::of($this->app->container, self::middlewares($endpoint->route), $handler);
 
         try {
             $response = $pipeline->handle($request);

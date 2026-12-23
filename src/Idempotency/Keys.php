@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Idempotency;
+
+use Closure;
+use Orbel\Database\Database;
+use Orbel\Http\HttpException;
+use PDOException;
+use Psr\Http\Message\ResponseInterface;
+use Throwable;
+
+/**
+ * The keys that the clients sent, in the database of the API, each with the answer that it got. Their table is one of
+ * your migrations, for SQLite and PostgreSQL; on MySQL, whose `TEXT` ends at 64 KB, the response is a `MEDIUMTEXT`:
+ *
+ *     CREATE TABLE idempotency_keys (
+ *         id VARCHAR(64) PRIMARY KEY,
+ *         fingerprint VARCHAR(64) NOT NULL,
+ *         owner VARCHAR(32) NOT NULL,
+ *         response TEXT NOT NULL,
+ *         expires_at BIGINT NOT NULL
+ *     );
+ *     CREATE INDEX idempotency_keys_expires_at ON idempotency_keys (expires_at);
+ *
+ * A request first claims its key, for `LEASE` seconds: others then see that it runs. Its transaction holds the row to
+ * its end, so a request that lasts longer keeps its key, and one that a crash cut short gives it back.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
+final readonly class Keys
+{
+    /** How long the key of a request that a crash cut short stays taken, in seconds. */
+    private const int LEASE = 60;
+
+    /**
+     * @param int $lifetime how long an answer is kept, in seconds
+     */
+    public function __construct(private Database $database, private int $lifetime) {}
+
+    /**
+     * Takes the key for the attempt, or gives the answer that it already got.
+     *
+     * @return KeptResponse|null null when the attempt has the key: it runs, in {@see keep()}
+     *
+     * @throws HttpException 409 while another attempt has the key, 422 when the key had another request
+     */
+    public function claim(Attempt $attempt): ?KeptResponse
+    {
+        $row = $this->row($attempt);
+
+        if ($row === null && $this->take($attempt)) {
+            return null;
+        }
+
+        return self::answered($row ?? $this->row($attempt) ?? throw self::running(), $attempt);
+    }
+
+    /**
+     * @param array{fingerprint: string, response: string} $row
+     *
+     * @throws HttpException 409 while another attempt has the key, 422 when the key had another request
+     */
+    private static function answered(array $row, Attempt $attempt): KeptResponse
+    {
+        return match (true) {
+            $row['fingerprint'] !== $attempt->fingerprint
+                => throw new HttpException(422, 'This Idempotency-Key came with another request: send a new one.'),
+            $row['response'] === '' => throw self::running(),
+            default => KeptResponse::stored($row['response']),
+        };
+    }
+
+    /**
+     * Runs the work of an attempt that has its key, and keeps its answer in the same transaction: both are stored, or
+     * none is.
+     *
+     * @param Closure(): ResponseInterface $work
+     *
+     * @throws Throwable that of the work, once its writes are rolled back and its key given back
+     */
+    public function keep(Attempt $attempt, Closure $work): ResponseInterface
+    {
+        try {
+            return $this->database->transaction(function () use ($attempt, $work): ResponseInterface {
+                $this->hold($attempt);
+
+                return $this->store($attempt, $work())->response();
+            });
+        } catch (FailedAnswerException $failure) {
+            $this->release($attempt);
+
+            return $failure->response;
+        } catch (Throwable $error) {
+            $this->release($attempt);
+
+            throw $error;
+        }
+    }
+
+    /**
+     * Deletes the keys whose answer is no longer kept.
+     */
+    public function deleteExpired(): void
+    {
+        $this->database->run('DELETE FROM idempotency_keys WHERE expires_at <= ?', [time()]);
+    }
+
+    /**
+     * @return array{fingerprint: string, response: string}|null
+     */
+    private function row(Attempt $attempt): ?array
+    {
+        /** @var list<array{fingerprint: string, response: string}> $rows */
+        $rows = $this->database->select(
+            'SELECT fingerprint, response FROM idempotency_keys WHERE id = ? AND expires_at > ?',
+            [$attempt->id, time()],
+        );
+
+        return $rows[0] ?? null;
+    }
+
+    /**
+     * @return bool false when another attempt took the key in the meantime
+     */
+    private function take(Attempt $attempt): bool
+    {
+        $this->database->run(
+            'DELETE FROM idempotency_keys WHERE id = ? AND expires_at <= ?',
+            [$attempt->id, time()],
+        );
+        $unlessTaken = $this->database->driver() === 'mysql'
+            ? 'ON DUPLICATE KEY UPDATE id = idempotency_keys.id'
+            : 'ON CONFLICT (id) DO NOTHING';
+
+        return $this->database->run(
+            "INSERT INTO idempotency_keys (id, fingerprint, owner, response, expires_at)
+                VALUES (?, ?, ?, '', ?) {$unlessTaken}",
+            [$attempt->id, $attempt->fingerprint, $attempt->owner, time() + self::LEASE],
+        ) === 1;
+    }
+
+    /**
+     * Locks the row until the end of the transaction. The time changes, as MySQL counts only the rows that do.
+     *
+     * @throws HttpException 409 when the lease ended before the transaction began, and another attempt has the key
+     */
+    private function hold(Attempt $attempt): void
+    {
+        $held = $this->database->run(
+            'UPDATE idempotency_keys SET expires_at = expires_at + 1 WHERE id = ? AND owner = ?',
+            [$attempt->id, $attempt->owner],
+        );
+
+        if ($held !== 1) {
+            throw self::running();
+        }
+    }
+
+    /**
+     * Without its owner, the row is no longer that of a request that runs: {@see release()} leaves it.
+     *
+     * @throws FailedAnswerException when the answer is an error of the server
+     */
+    private function store(Attempt $attempt, ResponseInterface $response): KeptResponse
+    {
+        if ($response->getStatusCode() >= 500) {
+            throw new FailedAnswerException($response);
+        }
+
+        $kept = KeptResponse::of($response);
+        $this->database->run(
+            "UPDATE idempotency_keys SET owner = '', response = ?, expires_at = ? WHERE id = ?",
+            [$kept->text, time() + $this->lifetime, $attempt->id],
+        );
+
+        return $kept;
+    }
+
+    /**
+     * Gives the key back at once. Without its database, the end of the lease does.
+     */
+    private function release(Attempt $attempt): void
+    {
+        try {
+            $this->database->run(
+                'DELETE FROM idempotency_keys WHERE id = ? AND owner = ?',
+                [$attempt->id, $attempt->owner],
+            );
+        } catch (PDOException) {
+            return;
+        }
+    }
+
+    private static function running(): HttpException
+    {
+        return new HttpException(409, 'The first request with this Idempotency-Key still runs. Try again in a moment.')
+            ->headers(['Retry-After' => '1']);
+    }
+}

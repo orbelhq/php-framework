@@ -45,9 +45,16 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - The lines of the log carry the `trace_id` of a valid `traceparent` (W3C Trace Context), beside their `request_id`.
 - A rich domain may be written in the layers `Domain`, `Application`, `Infrastructure` and `Http`, which `orbel.role`
   holds as it holds the files of a flat one, in any folder. `orbel.pure` lists the namespaces that use nothing but
-  themselves and the values of PHP, and `orbel.readonly` refuses a service or a controller that could keep a request.
+  themselves and what computes in PHP, and `orbel.readonly` refuses a service or a controller that could keep a request.
 - A table stores the `id` that a domain gives it, a UUID or a ULID, when the model says `public string $id`. `find()`,
   `findMany()`, `update()`, `change()` and `delete()` take it.
+- **Experimental:** `Route::idempotent()` runs a `POST` or a `PATCH` once per `Idempotency-Key`, whose answer is kept in
+  the transaction of its writes for `IDEMPOTENCY_LIFETIME` seconds, a day by default. A missing key answers `400`, a
+  request that still runs `409`, a key that came with another request `422`; a `5xx` is never kept. `Orbel\Http\Actor`
+  tells the clients apart when they do not use the sessions of Orbel.
+- `orbel cache prune` deletes the expired entries of the cache and the expired idempotency keys, from cron under PHP-FPM.
+  A FrankenPHP worker does it by itself.
+- `WorkerRunner::serve()` runs the worker of a server that hands over PSR-7 requests, such as RoadRunner.
 - `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
   and another domain through the service.
 

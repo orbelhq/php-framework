@@ -12,8 +12,8 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 
 /**
- * Keeps a domain pure: the code of a namespace that `orbel.pure` lists uses its own namespace and the values of PHP,
- * nothing of Orbel, of a library, of a database or of the network.
+ * Keeps a domain pure: the code of a namespace that `orbel.pure` lists uses its own classes and the values of PHP, no
+ * class of Orbel, of a library, of a database or of the network. {@see PureCallRule} does the same for the functions.
  *
  * @implements Rule<Namespace_>
  */
@@ -40,7 +40,7 @@ final readonly class PureRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $namespace = (string) $node->name;
-        $own = array_find($this->pure, static fn(string $pure): bool => self::isIn($namespace, $pure));
+        $own = self::holding($namespace, $this->pure);
 
         return $own === null ? [] : ClassNames::errors(
             $node->stmts,
@@ -51,7 +51,17 @@ final readonly class PureRule implements Rule
         );
     }
 
-    private static function isIn(string $name, string $namespace): bool
+    /**
+     * The pure namespace that holds another one, if any.
+     *
+     * @param list<string> $pure
+     */
+    public static function holding(string $namespace, array $pure): ?string
+    {
+        return array_find($pure, static fn(string $one): bool => self::isIn($namespace, $one));
+    }
+
+    public static function isIn(string $name, string $namespace): bool
     {
         return str_starts_with($name . '\\', $namespace . '\\');
     }

@@ -13,6 +13,7 @@ use Orbel\Database\Database;
 use Orbel\Database\DatabaseUrl;
 use Orbel\Filesystem\Uploads;
 use Orbel\Http\TrustedProxies;
+use Orbel\Idempotency\Keys;
 use Orbel\Log\Logger;
 use Orbel\Session\CachedSessions;
 use Orbel\Session\RequireSession;
@@ -36,9 +37,8 @@ final class Services
         $container->instance(LoggerInterface::class, new Logger($env->get('LOG_LEVEL', 'info')));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
-        $url = $env->get('DATABASE_URL', DatabaseUrl::DEFAULT);
-        $container->instance(Database::class, Database::open($url, $folder));
         $container->instance(Uploads::class, new Uploads($env->path('UPLOAD_PATH', 'storage/uploads')));
+        self::addDatabase($container, $env, $folder);
         self::addCache($container, new Cache($env->path('CACHE_PATH', 'storage/cache')));
         self::addSessions($container, $env);
 
@@ -50,6 +50,27 @@ final class Services
         $container->instance(Cache::class, $cache);
         $container->instance(CacheInterface::class, $cache);
         $container->instance(Counter::class, $cache);
+    }
+
+    /**
+     * The database, with the keys of the idempotent routes that it holds.
+     *
+     * @throws InvalidArgumentException when a key would not last: no answer would be given again
+     */
+    private static function addDatabase(Container $container, Env $env, string $folder): void
+    {
+        $database = Database::open($env->get('DATABASE_URL', DatabaseUrl::DEFAULT), $folder);
+        $lifetime = $env->int('IDEMPOTENCY_LIFETIME', 24 * 60 * 60);
+
+        if ($lifetime < 1) {
+            throw new InvalidArgumentException(sprintf('IDEMPOTENCY_LIFETIME must be 1 or more, not %d.', $lifetime));
+        }
+
+        $container->instance(Database::class, $database);
+        $container->factory(Keys::class, static fn(Container $built): Keys => new Keys(
+            $built->make(Database::class),
+            $lifetime,
+        ));
     }
 
     /**

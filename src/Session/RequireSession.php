@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Session;
 
+use Orbel\Http\Actor;
 use Orbel\Http\HttpException;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -32,7 +33,9 @@ final readonly class RequireSession implements MiddlewareInterface
         $session = $this->find($request) ?? throw $this->unauthorized($request);
         self::checkCsrf($request, $session);
 
-        return $handler->handle($request->withAttribute(Session::class, $session));
+        return $handler->handle($request
+            ->withAttribute(Session::class, $session)
+            ->withAttribute(Actor::class, new Actor($session->account)));
     }
 
     private function unauthorized(ServerRequestInterface $request): HttpException

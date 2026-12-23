@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use GlobIterator;
+use Orbel\Cache\Cache;
 use Orbel\Console\Commands\AboutCommand;
 use Orbel\Console\Commands\CacheClearCommand;
+use Orbel\Console\Commands\CachePruneCommand;
 use Orbel\Console\Commands\DbSeedCommand;
 use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\Commands\MigrateStatusCommand;
 use Orbel\Console\Commands\OpenApiCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Foundation\Version;
+use Orbel\Session\CachedSessions;
+use Orbel\Session\Sessions;
 use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectTestCase;
+use Orbel\Tests\Fixtures\UndeletableEntry;
 
 /**
  * The commands that read or change a project as it runs.
@@ -92,6 +98,34 @@ final class ProjectCommandsTest extends ProjectTestCase
 
         self::assertSame("Cache cleared.\n", CommandRun::passed($clear, []));
         self::assertSame(['cleared' => true], self::json($clear));
+    }
+
+    public function testTheCacheIsPrunedAndItsSessionsStay(): void
+    {
+        $cache = new Cache($this->project . '/storage/cache');
+        $session = new Sessions(new CachedSessions($cache))->start('7', []);
+        $cache->set('old', 1, 1);
+        $count = fn(): int => iterator_count(
+            new GlobIterator($this->project . '/storage/cache/*.cache'),
+        );
+        self::assertSame(2, $count());
+        time_sleep_until(time() + 2);
+        $prune = new CachePruneCommand($this->project);
+
+        self::assertSame("Expired entries deleted.\n", CommandRun::passed($prune, []));
+        self::assertSame(['pruned' => true], self::json($prune));
+        self::assertSame(1, $count());
+        self::assertNotNull(new Sessions(new CachedSessions($cache))->find($session->token));
+    }
+
+    public function testAnEntryThatStaysFailsThePrune(): void
+    {
+        $prune = new CachePruneCommand($this->project);
+
+        UndeletableEntry::in($this->project . '/storage/cache', static function () use ($prune): void {
+            $run = CommandRun::of($prune, []);
+            self::assertSame([1, "Some entries of the cache could not be read or deleted.\n"], [$run[0], $run[1]]);
+        });
     }
 
     public function testTheDocumentIsPrintedOrWritten(): void

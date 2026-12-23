@@ -33,6 +33,11 @@ services:
             pure: %orbel.pure%
         tags: [phpstan.rules.rule]
     -
+        class: Orbel\PHPStan\PureCallRule
+        arguments:
+            pure: %orbel.pure%
+        tags: [phpstan.rules.rule]
+    -
         class: Orbel\PHPStan\ReadonlyRule
         tags: [phpstan.rules.rule]
     -

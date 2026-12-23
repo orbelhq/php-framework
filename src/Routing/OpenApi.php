@@ -220,12 +220,14 @@ final readonly class OpenApi
     private static function problems(Endpoint $endpoint): array
     {
         $action = $endpoint->action;
+        $isIdempotent = $endpoint->route->isIdempotent;
         $possible = array_filter([
-            400 => $action->isPaginated || ($action->params !== null && !$action->readsQuery()),
+            400 => $isIdempotent || $action->isPaginated || ($action->params !== null && !$action->readsQuery()),
             401 => self::needsSession($endpoint->route),
             404 => self::pathSchemas($endpoint) !== [],
+            409 => $isIdempotent,
             412 => $action->takesPrecondition,
-            422 => $action->params !== null,
+            422 => $isIdempotent || $action->params !== null,
             428 => $endpoint->route->needsPrecondition,
             'default' => true,
         ]);
