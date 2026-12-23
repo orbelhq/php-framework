@@ -37,7 +37,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
     {
         $message = 'The module Shop\Orders may not use Shop\Billing: go through a module it depends on.';
 
-        $this->analyse([dirname(self::fixture()) . '/Uses.php'], [[$message, 13], [$message, 14], [$message, 15]]);
+        $this->analyse([dirname(self::fixture()) . '/Uses.phps'], [[$message, 13], [$message, 14], [$message, 15]]);
     }
 
     public function testAModuleMayUseEachModuleItLists(): void
@@ -51,7 +51,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
     {
         $join = 'list Shop\Stray in parameters.orbel.modules with the modules it uses.';
 
-        $this->analyse([dirname(self::fixture()) . '/Stray.php'], [
+        $this->analyse([dirname(self::fixture()) . '/Stray.phps'], [
             ['The module Shop\Stray may not use Shop\Catalog: ' . $join, 13],
             ['The module Shop\Stray may not use Shop\Lost: ' . $join, 13],
         ]);
@@ -59,7 +59,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
 
     public function testCodeRightUnderTheRootNamespaceIsInNoModule(): void
     {
-        $this->analyse([dirname(self::fixture()) . '/Root.php'], [
+        $this->analyse([dirname(self::fixture()) . '/Root.phps'], [
             ['The code of Shop is in no module: move it into one, such as Shop\Orders.', 11],
         ]);
     }
@@ -68,9 +68,9 @@ final class ModuleDependencyRuleTest extends RuleTestCase
     {
         $this->modules = [];
         $files = array_map(static fn(string $file): string => dirname(self::fixture()) . '/' . $file, [
-            'global.php',
-            'Root.php',
-            'Stray.php',
+            'global.phps',
+            'Root.phps',
+            'Stray.phps',
         ]);
 
         $this->analyse($files, []);
@@ -78,7 +78,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
 
     public function testCodeOutsideTheRootNamespaceMayUseAnyModule(): void
     {
-        $this->analyse([dirname(self::fixture()) . '/Outside.php', dirname(self::fixture()) . '/global.php'], []);
+        $this->analyse([dirname(self::fixture()) . '/Outside.phps', dirname(self::fixture()) . '/global.phps'], []);
     }
 
     public function testAnEmptyMapStillKeepsTheModulesOfAppApart(): void
@@ -86,7 +86,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         $this->modules = [];
         $join = 'list App\Orders in parameters.orbel.modules with the modules it uses.';
 
-        $this->analyse([dirname(self::fixture()) . '/Project.php'], [
+        $this->analyse([dirname(self::fixture()) . '/Project.phps'], [
             ['The module App\Orders may not use App\Users: ' . $join, 13],
         ]);
     }
@@ -95,7 +95,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
     {
         $this->modules = ['Shop\Orders\Sales' => ['Shop\Catalog'], 'Shop\Catalog' => [], 'Shop\Billing' => []];
 
-        $this->analyse([dirname(self::fixture()) . '/Sale.php'], [
+        $this->analyse([dirname(self::fixture()) . '/Sale.phps'], [
             ['The module Shop\Orders\Sales may not use Shop\Billing: go through a module it depends on.', 12],
         ]);
     }
@@ -108,6 +108,6 @@ final class ModuleDependencyRuleTest extends RuleTestCase
 
     private static function fixture(): string
     {
-        return dirname(__DIR__, 3) . '/fixtures/PHPStan/Modules/Orders.php';
+        return dirname(__DIR__, 2) . '/Fixtures/PHPStan/Modules/Orders.phps';
     }
 }

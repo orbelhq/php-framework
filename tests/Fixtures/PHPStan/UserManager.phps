@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Fixtures\PHPStan;
+namespace Shop;
 
 final class UserManager
 {

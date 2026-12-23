@@ -26,7 +26,7 @@ final class RoleRuleTest extends RuleTestCase
     {
         $refusal = ': routes/api.php lists the routes of each domain, and uses nothing else of it.';
 
-        $this->refuses('routes/api.php', [
+        $this->refuses('routes/api.phps', [
             ['App\Orders\OrderController' . $refusal, 10],
             ['Orbel\Database\Database' . $refusal, 10],
         ]);
@@ -34,7 +34,7 @@ final class RoleRuleTest extends RuleTestCase
 
     public function testASeedCallsTheServiceOfADomain(): void
     {
-        $this->refuses('database/seeds/orders.php', [
+        $this->refuses('database/seeds/orders.phps', [
             ['App\Orders\OrderResponse belongs to App\Orders: another domain, or a seed, calls its service.', 10],
         ]);
     }
@@ -43,7 +43,7 @@ final class RoleRuleTest extends RuleTestCase
     {
         $elsewhere = ' belongs to App\Users: another domain, or a seed, calls its service.';
 
-        $this->refuses('src/Orders/OrderController.php', [
+        $this->refuses('src/Orders/OrderController.phps', [
             ['App\Users\UserController' . $elsewhere, 18],
             ['Orbel\Data\Tables' . self::STORAGE, 16],
             ['App\Orders\OrderRoutes' . self::BESIDE, 20],
@@ -52,7 +52,7 @@ final class RoleRuleTest extends RuleTestCase
 
     public function testAServiceKnowsNoHttpBeyondAFile(): void
     {
-        $this->refuses('src/Orders/OrderService.php', [
+        $this->refuses('src/Orders/OrderService.phps', [
             ['Orbel\Http\HttpException' . self::HTTP, 19],
             ['Psr\Http\Message\ServerRequestInterface' . self::HTTP, 17],
             ['App\Orders\OrderResponse' . self::BESIDE, 22],
@@ -61,7 +61,7 @@ final class RoleRuleTest extends RuleTestCase
 
     public function testAModelKnowsNothingElse(): void
     {
-        $this->refuses('src/Orders/Order.php', [
+        $this->refuses('src/Orders/Order.phps', [
             ['PDO' . self::STORAGE, 17],
             ['App\Orders\OrderService' . self::BESIDE, 17],
         ]);
@@ -69,14 +69,14 @@ final class RoleRuleTest extends RuleTestCase
 
     public function testAClassWithoutARoleKeepsTheAnswersOut(): void
     {
-        $this->refuses('src/Orders/OrderStatus.php', [
+        $this->refuses('src/Orders/OrderStatus.phps', [
             ['App\Orders\OrderResponse' . self::BESIDE, 14],
         ]);
     }
 
     public function testTheCodeOutOfADomainIsLeftAlone(): void
     {
-        $this->analyse([dirname(__DIR__, 3) . '/fixtures/PHPStan/Small.php'], []);
+        $this->analyse([dirname(__DIR__, 2) . '/Fixtures/PHPStan/Small.phps'], []);
     }
 
     /**
@@ -101,6 +101,6 @@ final class RoleRuleTest extends RuleTestCase
 
     private static function project(): string
     {
-        return dirname(__DIR__, 3) . '/fixtures/PHPStan/Roles';
+        return dirname(__DIR__, 2) . '/Fixtures/PHPStan/Roles';
     }
 }
