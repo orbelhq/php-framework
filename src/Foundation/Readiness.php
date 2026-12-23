@@ -38,7 +38,7 @@ final readonly class Readiness
             $this->database->select('SELECT 1');
             $this->keys?->check();
         } catch (PDOException $error) {
-            throw new HttpException(503, 'The database does not answer.')->causedBy($error);
+            throw new HttpException(503, 'The database does not answer.', $error);
         }
 
         foreach ($this->checks as $check) {
@@ -54,7 +54,7 @@ final readonly class Readiness
         try {
             $check();
         } catch (Throwable $error) {
-            throw new HttpException(503, 'What the API needs does not answer.')->causedBy($error);
+            throw new HttpException(503, 'What the API needs does not answer.', $error);
         }
     }
 }

@@ -174,6 +174,7 @@ abstract class TableContract extends SqlTestCase
         $refused = new RefusedException('It is pinned.');
 
         self::assertRefused($refused, fn(): Note => $this->notes->update(1, ['title' => 'x'], $check));
+        self::assertRefused($refused, fn(): Note => $this->notes->change(1, self::doubled(...), $check));
         self::assertRefused($refused, fn(): null => $this->notes->delete(1, $check));
         self::assertSame('c', $this->notes->find(1)->title);
         $this->notes->delete(2, $check);
@@ -183,9 +184,8 @@ abstract class TableContract extends SqlTestCase
     public function testARuleOfTheModelGivesTheFieldsToChange(): void
     {
         $this->createNotes();
-        $double = static fn(Note $note): array => ['title' => $note->title . $note->title];
 
-        self::assertSame('cc', $this->notes->change(1, $double)->title);
+        self::assertSame('cc', $this->notes->change(1, self::doubled(...))->title);
     }
 
     public function testAValueThatAnotherRowHasIsTaken(): void
@@ -259,5 +259,13 @@ abstract class TableContract extends SqlTestCase
     private static function titles(array $notes): array
     {
         return array_map(static fn(Note $note): string => $note->title, $notes);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function doubled(Note $note): array
+    {
+        return ['title' => $note->title . $note->title];
     }
 }

@@ -110,11 +110,10 @@ final readonly class Action
         }
 
         [$class, $method] = $this->route->handler;
+        $handler = [$this->container->get($class), $method];
+        assert(is_callable($handler), 'The method is public: it was checked at the start.');
 
-        $controller = $this->container->get($class);
-        assert(is_object($controller));
-
-        return new ReflectionMethod($class, $method)->invokeArgs($controller, $values);
+        return $handler(...$values);
     }
 
     /**

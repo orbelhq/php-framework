@@ -23,7 +23,7 @@ use Throwable;
  * characters are escaped, so that a value never writes a line of its own. An exception of the context, such as
  * `['exception' => $error]`, gives its class, message, place, causes and calls, without the arguments of the calls.
  * A line written during a request ends with its `request_id`, the `X-Request-Id` of the response, and the `trace_id` of
- * its `traceparent`.
+ * its `traceparent`: {@see RequestLogger} gives them to any logger.
  * Messages below `LOG_LEVEL` (`debug` by default) are left out. A line that cannot be written goes to the log of
  * PHP (`error_log`) instead: logging never stops a request.
  */
@@ -59,7 +59,9 @@ final class Logger extends AbstractLogger
     }
 
     /**
-     * Gives the lines that follow the ids of the request being handled, or none. `Application` calls it.
+     * Gives the lines that follow the ids of a request, or none.
+     *
+     * @deprecated since 3.3, removed in 4.0: Orbel gives its ids to the lines of any PSR-3 logger
      *
      * @param array<string, string> $ids
      */

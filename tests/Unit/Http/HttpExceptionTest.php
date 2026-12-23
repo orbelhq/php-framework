@@ -52,6 +52,7 @@ final class HttpExceptionTest extends TestCase
     {
         $cause = new LogicException('constraint');
 
+        self::assertSame($cause, new HttpException(409, 'Conflict.', $cause)->getPrevious());
         self::assertSame($cause, new HttpException(409, 'Conflict.')->causedBy($cause)->getPrevious());
     }
 }

@@ -53,7 +53,7 @@ final readonly class Responder
     private function inert(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         try {
-            new InertBody($response);
+            InertBody::check($response);
         } catch (UnsafeBodyException $error) {
             return self::finish($request, $this->failures->answer($error, $request));
         }

@@ -16,6 +16,7 @@ use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
 use Orbel\Idempotency\Keys;
 use Orbel\Log\Logger;
+use Orbel\Log\RequestLogger;
 use Orbel\Session\CachedSessions;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
@@ -35,7 +36,7 @@ final class Services
         $container = new Container();
         $container->instance(Container::class, $container);
         $container->instance(Env::class, $env);
-        $container->instance(LoggerInterface::class, new Logger($env->get('LOG_LEVEL', 'info')));
+        $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
         $container->instance(Uploads::class, new Uploads($env->path('UPLOAD_PATH', 'storage/uploads')));

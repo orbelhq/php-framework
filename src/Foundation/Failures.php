@@ -8,7 +8,6 @@ use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
-use Orbel\Http\RequestLog;
 use Orbel\Log\ThrowableContext;
 use Orbel\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
@@ -47,9 +46,8 @@ final readonly class Failures
         $isMute = $error instanceof HttpException && $error->status === 405 && !$error->hasHeader('Allow');
 
         return match (true) {
-            $error instanceof ValidationException => new HttpException(422, $error->getMessage())
-                ->extensions(['errors' => $error->errors])
-                ->causedBy($error),
+            $error instanceof ValidationException => new HttpException(422, $error->getMessage(), $error)
+                ->extensions(['errors' => $error->errors]),
             $isMute => new LogicException(self::MUTE, 0, $error),
             default => $error,
         };
@@ -66,6 +64,6 @@ final readonly class Failures
             'exception' => $error,
             'method' => $request->getMethod(),
             'path' => $request->getUri()->getPath(),
-        ] + RequestLog::context($request));
+        ]);
     }
 }

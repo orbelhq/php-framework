@@ -27,9 +27,11 @@ class HttpException extends RuntimeException
     public private(set) array $headers = [];
 
     /**
+     * @param Throwable|null $previous the error that caused this one, which the log shows
+     *
      * @throws InvalidArgumentException when the status is no error, outside 400 to 599: return a response instead
      */
-    public function __construct(public readonly int $status, string $detail = '')
+    public function __construct(public readonly int $status, string $detail = '', ?Throwable $previous = null)
     {
         if ($status < 400 || $status > 599) {
             throw new InvalidArgumentException(
@@ -37,7 +39,7 @@ class HttpException extends RuntimeException
             );
         }
 
-        parent::__construct($detail, $status);
+        parent::__construct($detail, $status, $previous);
     }
 
     /**
@@ -73,6 +75,8 @@ class HttpException extends RuntimeException
 
     /**
      * Keeps the error that caused this one, read back by `getPrevious()`.
+     *
+     * @deprecated since 3.3, removed in 4.0: give it to the constructor, `new HttpException(503, 'Closed.', $error)`
      */
     public function causedBy(Throwable $cause): static
     {

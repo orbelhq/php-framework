@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `HttpException` takes the error that caused it, `new HttpException(503, 'Closed.', $error)`.
+- `Table::change()` takes a `$check`, as `update()` and `delete()` do: a `Precondition` and a rule of the model go in one
+  call.
+
 ### Changed
 
 - What SQLite, PostgreSQL and MySQL each write in their own way is in one place, `Orbel\Database\Dialect`, which is
@@ -14,6 +20,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - What answers the requests is built once, with the first one, from the services that `bootstrap/` set: a logger or a
   database set in the container after a request no longer replaces that of Orbel. Set them in `bootstrap/`, or before
   the first request of a test.
+- Each line written during a request has its `request_id` and its `trace_id` with any PSR-3 logger, not that of Orbel
+  alone. A middleware takes the logger by the type of its constructor, `$app->use(Audit::class)`: a `Logger` that the
+  project builds and hands over itself has no ids.
+
+### Deprecated
+
+- `HttpException::causedBy()`: give the error to the constructor.
+- `Logger::request()`: Orbel gives the ids of the request to any logger.
 
 ## [3.2.0] - 2026-12-23
 

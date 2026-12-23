@@ -7,12 +7,15 @@ namespace Orbel\Tests\Unit\Foundation;
 use LogicException;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
+use Orbel\Foundation\Wiring;
 use Orbel\Routing\Route;
 use Orbel\Session\SessionStore;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
+use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\Refuse;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * When the objects that answer the requests are built, and what they still see.
@@ -56,6 +59,18 @@ final class WiringTest extends TestCase
 
         $app->use(new Refuse(403));
         $client->get('/open')->assertStatus(403);
+    }
+
+    public function testTheLoggerOfTheProjectCarriesTheIdsWhereverTheContainerGivesIt(): void
+    {
+        $app = self::app();
+        $written = new CollectingLogger();
+        $app->container->instance(LoggerInterface::class, $written);
+        $logger = new Wiring($app)->logger();
+        $save = static fn() => $app->container->make(LoggerInterface::class)->info('Saved');
+        $logger->during(['request_id' => 'r1'], $save);
+
+        self::assertSame([['request_id' => 'r1']], $written->contexts);
     }
 
     private static function app(): Application
