@@ -19,12 +19,11 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class EntryPoints
 {
-    private ApiDocs $docs;
-
-    public function __construct(private Application $app)
-    {
-        $this->docs = new ApiDocs($app);
-    }
+    /**
+     * @param Hosts|null $hosts those of the API, or null when it answers any host
+     * @param ApiDocs|null $docs null out of debug
+     */
+    public function __construct(private Readiness $readiness, private ?Hosts $hosts, private ?ApiDocs $docs) {}
 
     /**
      * @return ResponseInterface|null null for a request of the routes
@@ -56,7 +55,7 @@ final readonly class EntryPoints
     private function documented(ServerRequestInterface $request): ?ResponseInterface
     {
         $this->checkOwnHost($request);
-        $page = $this->docs->answer(self::path($request));
+        $page = $this->docs?->answer(self::path($request));
 
         return $page === null ? null : self::read($request, static fn(): ResponseInterface => $page);
     }
@@ -90,7 +89,7 @@ final readonly class EntryPoints
      */
     private function ready(): ResponseInterface
     {
-        $this->app->readiness->check();
+        $this->readiness->check();
 
         return self::isWell();
     }
@@ -103,10 +102,7 @@ final readonly class EntryPoints
      */
     private function checkOwnHost(ServerRequestInterface $request): void
     {
-        $hosts = $this->app->container->make(Hosts::class);
-        $isChecked = $this->app->isDebug || $hosts->listed !== [];
-
-        if ($isChecked && !$hosts->own($request->getHeaderLine('Host'))) {
+        if ($this->hosts?->own($request->getHeaderLine('Host')) === false) {
             throw new HttpException(421, 'This API does not answer this host.');
         }
     }

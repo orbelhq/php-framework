@@ -8,7 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Foundation\Application;
-use Orbel\Foundation\Pruner;
+use Orbel\Foundation\Wiring;
 use Override;
 
 /**
@@ -36,7 +36,7 @@ final readonly class CachePruneCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $pruned = new Pruner(Application::open($this->basePath))->prune();
+        $pruned = new Wiring(Application::open($this->basePath))->pruner()->prune();
         $text = $pruned ? 'Expired entries deleted.' : 'Some entries of the cache could not be read or deleted.';
         $output->result($arguments, ['pruned' => $pruned], $text);
 
