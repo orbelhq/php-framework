@@ -36,6 +36,7 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - **Breaking:** a handler that its route cannot call, or that answers a stored model, stops the start.
 - **Breaking:** a taken value answers `422` with its field, no longer `409`.
 - **Breaking:** the commands are words, `orbel make resource`.
+- `Orbel\Console\Command` is part of the public API: a project or a package implements it to add a command.
 - The limits of the code are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
   included: they were 3, 8, 20, 1 and 2 or 4.
 - `Orbel\Testing\TestCase` gives each test a database in memory, with its migrations applied. `settings()` changes the
