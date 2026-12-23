@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0-rc.2] - 2026-12-23
+
 ### Changed
 
 - `MAX_REQUESTS` no longer applies to `WorkerRunner::serve()`: a worker that left by itself lost the request that the
@@ -1107,7 +1109,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.0.0-rc.2...HEAD
+[3.0.0-rc.2]: https://github.com/orbelhq/php-framework/compare/v3.0.0-rc.1...v3.0.0-rc.2
 [3.0.0-rc.1]: https://github.com/orbelhq/php-framework/compare/v2.2.0...v3.0.0-rc.1
 [2.2.0]: https://github.com/orbelhq/php-framework/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/orbelhq/php-framework/compare/v2.0.1...v2.1.0
