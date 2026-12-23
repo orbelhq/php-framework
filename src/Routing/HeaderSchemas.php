@@ -83,12 +83,17 @@ final class HeaderSchemas
     }
 
     /**
-     * Whether the success names a version: that of a `GET`, of a change or of a creation.
+     * Whether the success names a version: that of a `GET`, of a change or of a creation. An action on a version, such
+     * as `POST /orders/{id}/pay`, gives the next one.
      */
     private static function hasTag(Endpoint $endpoint): bool
     {
+        $route = $endpoint->route;
+
         return match (ResponseSchema::status($endpoint->action)) {
-            200 => in_array($endpoint->route->method, ['GET', 'PUT', 'PATCH'], true),
+            200 => $route->method === 'POST'
+                ? $route->needsPrecondition
+                : in_array($route->method, ['GET', 'PUT', 'PATCH'], true),
             202 => false,
             default => $endpoint->action->response() !== null,
         };

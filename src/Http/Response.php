@@ -74,7 +74,8 @@ abstract class Response implements JsonSerializable
     }
 
     /**
-     * Names the version of the model, the `ETag` of a `GET`, of a change and of a creation: version 3 is `"3"`.
+     * Names the version of the model, the `ETag` of a `GET`, of a change, of a creation and of an action such as
+     * `POST /orders/{id}/pay`: version 3 is `"3"`.
      *
      * @throws InvalidArgumentException when the version holds a space, a quote or a control character
      */
