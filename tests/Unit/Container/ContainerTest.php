@@ -44,6 +44,29 @@ final class ContainerTest extends TestCase
         self::assertSame($service, $container->get(BookService::class));
     }
 
+    public function testAServiceIsAnObjectAClassOrAFunctionOfOtherServices(): void
+    {
+        $container = new Container();
+        $container->set(Database::class, $database = new Database(new PDO('sqlite::memory:')));
+        $container->set(LoggerInterface::class, NullLogger::class);
+        $container->set(Tables::class, static fn(Database $given): Tables => new Tables($given));
+
+        self::assertSame($database, $container->get(Database::class));
+        self::assertSame($container->get(NullLogger::class), $container->get(LoggerInterface::class));
+        self::assertSame($container->get(Tables::class), $container->make(Tables::class));
+    }
+
+    public function testAClassThatBuildsItselfIsCircular(): void
+    {
+        $container = new Container();
+        $container->set(NullLogger::class, NullLogger::class);
+
+        $this->expectExceptionObject(
+            new ContainerException(sprintf('Circular dependency while resolving "%s".', NullLogger::class)),
+        );
+        $container->get(NullLogger::class);
+    }
+
     public function testARegisteredIdOrAClassIsThere(): void
     {
         $container = new Container();
@@ -100,8 +123,8 @@ final class ContainerTest extends TestCase
     public function testCircularDependenciesAreReported(): void
     {
         $container = new Container();
-        $container->factory('a', static fn(Container $c): mixed => $c->get('b'));
-        $container->factory('b', static fn(Container $c): mixed => $c->get('a'));
+        $container->factory('a', static fn(): mixed => $container->get('b'));
+        $container->factory('b', static fn(): mixed => $container->get('a'));
 
         $this->expectExceptionMessage('Circular dependency while resolving "a".');
         $container->get('a');

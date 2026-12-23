@@ -15,10 +15,20 @@ use PHPUnit\Framework\TestCase;
 
 final class ApplicationTest extends TestCase
 {
+    public function testACounterSetAfterTheLimitThatUsesItIsRefused(): void
+    {
+        $app = Api::with()->throttle(60, 60);
+
+        $this->expectExceptionObject(new LogicException(
+            Counter::class . ' is in use: set it before, in bootstrap/ or first in a test.',
+        ));
+        $app->services([Counter::class => new ArrayCounter()]);
+    }
+
     public function testAThrottleLimitsEveryRoute(): void
     {
         $app = Api::with();
-        $app->container->instance(Counter::class, new ArrayCounter());
+        $app->services([Counter::class => new ArrayCounter()]);
         $app->throttle(1, 60)->routes([Route::put('/a', static fn(): null => null)]);
         $client = new TestClient($app);
 

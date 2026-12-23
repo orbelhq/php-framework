@@ -36,7 +36,7 @@ final class McpSessionTest extends TestCase
             Route::get('/me', $me)->requireSession()->mcp(),
             Route::group('/admin')->use(AddHeader::class)->requireSession()->routes([Route::get('', $me)->mcp()]),
         ]);
-        $this->app->container->instance(Sessions::class, $sessions);
+        $this->app->services([Sessions::class => $sessions]);
     }
 
     public function testAToolThatNeedsASessionIsOnlyListedWithOne(): void

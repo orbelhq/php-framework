@@ -12,7 +12,7 @@ final class SaleModule
 {
     public static function register(Application $app): Application
     {
-        $app->container->bind(Domain\Sales::class, SqlSales::class);
+        $app->services([Domain\Sales::class => SqlSales::class]);
 
         return $app->version(1, SaleRoutes::all());
     }

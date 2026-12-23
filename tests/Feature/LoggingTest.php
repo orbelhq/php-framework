@@ -85,7 +85,7 @@ final class LoggingTest extends TestCase
     {
         $app = self::app(new Logger('info', $this->file));
         new TestClient($app)->get('/closed', ['X-Request-Id' => 'r1']);
-        $app->container->make(LoggerInterface::class)->info('Pruned');
+        $app->service(LoggerInterface::class)->info('Pruned');
 
         self::assertSame('INFO Pruned', $this->lines()[1] ?? null);
     }
@@ -173,7 +173,7 @@ final class LoggingTest extends TestCase
     public function testTheLineOfARequestHasTheLevelOfItsSetting(array $settings, string $level): void
     {
         $app = Api::with($settings);
-        $app->container->instance(LoggerInterface::class, new Logger('debug', $this->file));
+        $app->services([LoggerInterface::class => new Logger('debug', $this->file)]);
         new TestClient($app)->get('/health?token=s3cret', ['X-Request-Id' => 'r1']);
 
         self::assertMatchesRegularExpression(
@@ -203,7 +203,7 @@ final class LoggingTest extends TestCase
             Route::get('/closed', self::closed(...)),
             Route::post('/orders/{id:int}/cancel', static fn(int $id): never => throw new AlreadyCancelled($id)),
         ]);
-        $app->container->instance(LoggerInterface::class, $logger);
+        $app->services([LoggerInterface::class => $logger]);
 
         return $app;
     }

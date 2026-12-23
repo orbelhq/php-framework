@@ -47,7 +47,7 @@ final class ApplicationTest extends ShopTestCase
     public function testAnApiWhoseDatabaseIsAwayIsNotReady(): void
     {
         $app = Api::with();
-        $app->container->instance(Database::class, new Database(static fn(): PDO => throw new PDOException('Down')));
+        $app->services([Database::class => new Database(static fn(): PDO => throw new PDOException('Down'))]);
         $client = new TestClient($app);
 
         $client->get('/ready')->assertStatus(503)->assertJsonPath('detail', 'The database does not answer.');

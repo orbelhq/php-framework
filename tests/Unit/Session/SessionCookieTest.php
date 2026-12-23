@@ -129,8 +129,8 @@ final class SessionCookieTest extends TestCase
             Route::get('/me', self::me(...))->requireSession(),
             Route::delete('/sessions', self::logout(...))->requireSession(),
         ]);
-        $app->container->instance(Sessions::class, $this->sessions);
-        $app->container->instance(RequireSession::class, new RequireSession($this->sessions, $cookies));
+        $app->services([Sessions::class => $this->sessions]);
+        $app->services([RequireSession::class => new RequireSession($this->sessions, $cookies)]);
 
         return new TestClient($app);
     }

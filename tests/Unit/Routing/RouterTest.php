@@ -7,11 +7,11 @@ namespace Orbel\Tests\Unit\Routing;
 use InvalidArgumentException;
 use LogicException;
 use Nyholm\Psr7\ServerRequest;
+use Orbel\Container\Container;
 use Orbel\Http\Deprecation;
 use Orbel\Http\HttpException;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
-use Orbel\Tests\Fixtures\Api;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -122,7 +122,7 @@ final class RouterTest extends TestCase
      */
     private static function router(array $paths): Router
     {
-        $router = new Router(Api::with()->container);
+        $router = new Router(new Container());
         $router->add(array_map(static fn(string $path): Route => Route::get($path, static fn(): array => []), $paths));
 
         return $router;

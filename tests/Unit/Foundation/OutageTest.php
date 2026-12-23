@@ -60,7 +60,7 @@ final class OutageTest extends TestCase
         $error = new PDOException('The server says why.');
         $error->errorInfo = [$state, $code, 'The server says why.'];
         $app = Api::of([Route::get('/books', static fn(): never => throw $error)]);
-        $app->container->instance(LoggerInterface::class, $logger ?? new CollectingLogger());
+        $app->services([LoggerInterface::class => $logger ?? new CollectingLogger()]);
 
         return new TestClient($app)->get('/books');
     }

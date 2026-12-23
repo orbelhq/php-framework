@@ -11,6 +11,7 @@ use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseUrl;
+use Orbel\Database\Migrator;
 use Orbel\Filesystem\Uploads;
 use Orbel\Http\TrustedProxies;
 use Orbel\Idempotency\Keys;
@@ -34,7 +35,6 @@ final class Services
     public static function of(Env $env, string $folder): Container
     {
         $container = new Container();
-        // Deprecated, as is the `Application` that joins it: 4.0 injects neither, a class names what it uses.
         $container->instance(Container::class, $container);
         $container->instance(Env::class, $env);
         $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
@@ -54,8 +54,8 @@ final class Services
      */
     private static function addRequestLog(Container $container, string $level): void
     {
-        $container->factory(RequestLog::class, static fn(Container $built): RequestLog => new RequestLog(
-            $built->make(LoggerInterface::class),
+        $container->factory(RequestLog::class, static fn(LoggerInterface $logger): RequestLog => new RequestLog(
+            $logger,
             $level,
         ));
     }
@@ -68,7 +68,7 @@ final class Services
     }
 
     /**
-     * The database, with the keys of the idempotent routes that it holds.
+     * The database, with its migrations and the keys of the idempotent routes that it holds.
      *
      * @throws InvalidArgumentException when a key would not last: no answer would be given again
      */
@@ -82,8 +82,12 @@ final class Services
         }
 
         $container->instance(Database::class, $database);
-        $container->factory(Keys::class, static fn(Container $built): Keys => new Keys(
-            $built->make(Database::class),
+        $container->factory(Migrator::class, static fn(Database $database): Migrator => new Migrator(
+            $database,
+            $folder . '/database/migrations',
+        ));
+        $container->factory(Keys::class, static fn(Database $database): Keys => new Keys(
+            $database,
             $lifetime,
         ));
     }
@@ -100,15 +104,13 @@ final class Services
             throw new InvalidArgumentException(sprintf('SESSION_LIFETIME must be 1 or more, not %d.', $lifetime));
         }
 
-        $container->factory(SessionStore::class, static fn(Container $built): SessionStore => new CachedSessions(
-            $built->make(Cache::class),
-        ));
-        $container->factory(Sessions::class, static fn(Container $built): Sessions => new Sessions(
-            $built->make(SessionStore::class),
+        $container->factory(SessionStore::class, static fn(Cache $cache): SessionStore => new CachedSessions($cache));
+        $container->factory(Sessions::class, static fn(SessionStore $store): Sessions => new Sessions(
+            $store,
             $lifetime,
         ));
-        $container->factory(RequireSession::class, static fn(Container $built): RequireSession => new RequireSession(
-            $built->make(Sessions::class),
+        $container->factory(RequireSession::class, static fn(Sessions $sessions): RequireSession => new RequireSession(
+            $sessions,
             $acceptsCookie,
         ));
     }

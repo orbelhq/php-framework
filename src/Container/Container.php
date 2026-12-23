@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Container;
 
 use Closure;
+use LogicException;
 use Override;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
@@ -18,7 +19,7 @@ use ReflectionType;
  */
 final class Container implements ContainerInterface
 {
-    /** @var array<string, Closure(self): mixed> */
+    /** @var array<string, Closure> */
     private array $factories = [];
 
     /** @var array<string, mixed> */
@@ -27,11 +28,32 @@ final class Container implements ContainerInterface
     /** @var array<string, true> */
     private array $resolving = [];
 
+    /** @var array<string, true> the ids that `get()` gave */
+    private array $used = [];
+
     /** @var array<string, true> the ids given to `factory()` or `instance()` */
     private array $registered = [];
 
     /**
-     * @param Closure(self): mixed $factory
+     * Sets a service: an object, the class that is built for this id, or a function that builds it.
+     *
+     * @throws LogicException when the service is in use: what has it would keep it
+     */
+    public function set(string $id, object|string $service): void
+    {
+        if (isset($this->used[$id])) {
+            throw new LogicException(sprintf('%s is in use: set it before, in bootstrap/ or first in a test.', $id));
+        }
+
+        match (true) {
+            is_string($service) => $this->factory($id, fn(): mixed => $this->get($service)),
+            $service instanceof Closure => $this->factory($id, $service),
+            default => $this->instance($id, $service),
+        };
+    }
+
+    /**
+     * @param Closure $factory builds the service at its first use, with those that its parameters name by their type
      */
     public function factory(string $id, Closure $factory): void
     {
@@ -59,6 +81,8 @@ final class Container implements ContainerInterface
             $this->instances[$id] = $this->resolve($id);
         }
 
+        $this->used[$id] = true;
+
         return $this->instances[$id];
     }
 
@@ -71,7 +95,7 @@ final class Container implements ContainerInterface
         $this->resolving[$id] = true;
 
         try {
-            return isset($this->factories[$id]) ? ($this->factories[$id])($this) : $this->autowire($id);
+            return isset($this->factories[$id]) ? $this->call($this->factories[$id]) : $this->autowire($id);
         } finally {
             unset($this->resolving[$id]);
         }

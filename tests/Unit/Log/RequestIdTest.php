@@ -67,7 +67,7 @@ final class RequestIdTest extends TestCase
         mkdir($this->directory);
         $file = $this->directory . '/log';
         $app = self::app(['APP_DEBUG' => 'true']);
-        $app->container->instance(LoggerInterface::class, new Logger('debug', $file));
+        $app->services([LoggerInterface::class => new Logger('debug', $file)]);
         new TestClient($app)->get('/v1/ping?token=secret', ['X-Request-Id' => 'r1']);
         $line = (string) file_get_contents($file);
 

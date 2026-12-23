@@ -25,7 +25,7 @@ final class WorkerDatabaseTest extends TestCase
         $database->select('SELECT 1');
         $server->last->isLost = true;
         $app = Api::with();
-        $app->container->instance(Database::class, $database);
+        $app->services([Database::class => $database]);
         $this->expectOutputRegex('/No route matches/');
 
         new WorkerRunner($app)->run();
@@ -38,7 +38,7 @@ final class WorkerDatabaseTest extends TestCase
     {
         $app = Api::with();
         $closed = static fn(): never => throw new LogicException('No route reads a table.');
-        $app->container->instance(Database::class, new Database($closed));
+        $app->services([Database::class => new Database($closed)]);
         $this->expectOutputRegex('/No route matches/');
 
         new WorkerRunner($app)->run();
