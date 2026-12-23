@@ -32,6 +32,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `HttpException::causedBy()`: give the error to the constructor.
 - `Logger::request()`: Orbel gives the ids of the request to any logger.
 
+Both keep working until 4.0, and a call says what replaces it with an `E_USER_DEPRECATED`.
+
 ## [3.2.0] - 2026-12-23
 
 A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.md) says what a client may see.
