@@ -26,7 +26,7 @@ final readonly class AiInstallCommand implements Command
     #[Override]
     public function name(): string
     {
-        return 'ai:install';
+        return 'ai install';
     }
 
     #[Override]

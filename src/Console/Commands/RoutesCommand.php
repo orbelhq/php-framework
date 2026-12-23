@@ -7,16 +7,19 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
-use Orbel\Foundation\AppLoader;
-use Orbel\Routing\Route;
+use Orbel\Foundation\Application;
+use Orbel\Routing\Endpoint;
+use Orbel\Routing\OpenApi;
 use Override;
 
 /**
+ * `orbel routes`: lists the routes by version. With `--json`, each one has the JSON Schema of its input.
+ *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class RoutesCommand implements Command
 {
-    public function __construct(private AppLoader $loader) {}
+    public function __construct(private string $basePath) {}
 
     #[Override]
     public function name(): string
@@ -27,58 +30,43 @@ final readonly class RoutesCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'List the routes by version, with their rules and handler';
+        return 'List the routes by version, with their handler';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $routes = array_map(self::describe(...), $this->loader->load()->router->routes);
+        $router = Application::open($this->basePath)->router;
+        $routes = array_map(self::describe(...), $router->endpoints);
 
         if ($arguments->json()) {
-            $output->json(['routes' => $routes]);
+            $inputs = array_map(OpenApi::inputSchema(...), $router->endpoints);
+            $withInput = static fn(array $route, array $input): array => $route + ['input' => $input];
+            $output->json(['routes' => array_map($withInput, $routes, $inputs)]);
 
             return 0;
         }
 
-        $output->table([['METHOD', 'PATH', 'VERSION', 'HANDLER', 'SUMMARY'], ...array_map(self::row(...), $routes)]);
+        $columns = ['method', 'path', 'version', 'handler', 'summary'];
+        $texts = static fn(string $name): array => array_map(strval(...), array_column($routes, $name));
+        $cells = array_map($texts, $columns);
+        $output->table([array_map(strtoupper(...), $columns), ...array_map(null, ...$cells)]);
 
         return 0;
     }
 
     /**
-     * @param array{method: string, path: string, version: ?int, handler: string, summary: string} $route
-     *
-     * @return list<string>
+     * @return array{method: string, path: string, version: int|string, handler: string, summary: string, tool: bool}
      */
-    private static function row(array $route): array
-    {
-        $version = (string) ($route['version'] ?? '-');
-
-        return [$route['method'], $route['path'], $version, $route['handler'], $route['summary']];
-    }
-
-    /**
-     * @return array{
-     *     method: string,
-     *     path: string,
-     *     version: ?int,
-     *     handler: string,
-     *     summary: string,
-     *     rules: array<string, string>,
-     *     mcp: bool,
-     * }
-     */
-    private static function describe(Route $route): array
+    private static function describe(Endpoint $endpoint): array
     {
         return [
-            'method' => $route->method,
-            'path' => $route->path,
-            'version' => $route->version,
-            'handler' => $route->handlerName,
-            'summary' => $route->summary,
-            'rules' => $route->rules,
-            'mcp' => $route->mcp,
+            'method' => $endpoint->route->method,
+            'path' => $endpoint->route->path,
+            'version' => $endpoint->version ?? '-',
+            'handler' => $endpoint->route->handlerName(),
+            'summary' => $endpoint->route->summary,
+            'tool' => $endpoint->route->isTool,
         ];
     }
 }

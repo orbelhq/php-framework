@@ -1,3 +1,0 @@
-    /** The fields of update(), each optional. */
-    public const array UPDATE = {{update}};
-

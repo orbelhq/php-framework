@@ -61,7 +61,7 @@ final class FailingStream
         return ['mode' => 0o100000 | self::$mode, 'size' => 0];
     }
 
-    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    public function stream_open(string $path, mixed ...$how): bool
     {
         self::$deleted = self::$deletesOnOpen;
 

@@ -1,3 +1,0 @@
-        $router->patch($path . '/{id}', [$controller, 'update'])
-            ->summary('Change {{one}}')
-            ->rules({{name}}Controller::UPDATE);

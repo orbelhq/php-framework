@@ -7,14 +7,13 @@ namespace Orbel\Tests\Integration;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Entry;
 use Orbel\Cache\Expiring;
-use Orbel\Config\Env;
-use Orbel\Container\Container;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
 use Orbel\Http\ResponseEmitter;
 use Orbel\Log\Logger;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\FrankenPhp;
 use Orbel\Tests\Fixtures\RecordingSapi;
 use Orbel\Tests\Fixtures\UndeletableEntry;
@@ -62,7 +61,7 @@ final class WorkerRunnerTest extends TestCase
         require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
-        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '3']))->run();
+        new WorkerRunner($this->app(['MAX_REQUESTS' => '3']))->run();
 
         self::assertSame(3, FrankenPhp::$requests);
     }
@@ -73,7 +72,7 @@ final class WorkerRunnerTest extends TestCase
         require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 2));
 
-        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '2']))->run();
+        new WorkerRunner($this->app(['MAX_REQUESTS' => '2']))->run();
 
         self::assertSame(2, FrankenPhp::$requests);
     }
@@ -134,7 +133,7 @@ final class WorkerRunnerTest extends TestCase
         $this->worker(responses: 1);
         $expired = $this->expired();
 
-        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '1']))->run();
+        new WorkerRunner($this->app(['MAX_REQUESTS' => '1']))->run();
 
         self::assertFileDoesNotExist($expired);
     }
@@ -146,7 +145,7 @@ final class WorkerRunnerTest extends TestCase
         $this->countPrunes();
         $expired = $this->expired();
 
-        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '1']))->run();
+        new WorkerRunner($this->app(['MAX_REQUESTS' => '1']))->run();
 
         self::assertFileExists($expired);
     }
@@ -158,7 +157,7 @@ final class WorkerRunnerTest extends TestCase
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
         $window = intdiv(time(), 900);
-        new WorkerRunner($this->app(env: ['MAX_REQUESTS' => '3']))->run();
+        new WorkerRunner($this->app(['MAX_REQUESTS' => '3']))->run();
 
         $cache = new Cache($this->directory . '/cache');
         $count = $cache->get('orbel.cache.pruned.' . $window) ?? $cache->get('orbel.cache.pruned.' . ($window + 1));
@@ -201,7 +200,7 @@ final class WorkerRunnerTest extends TestCase
     #[RunInSeparateProcess]
     public function testInDebugEachRequestIsLogged(): void
     {
-        [$app, $log] = $this->loggedApp(debug: true);
+        [$app, $log] = $this->loggedApp(['APP_DEBUG' => 'true']);
         $this->expectOutputString(self::HEALTH);
 
         new WorkerRunner($app)->run();
@@ -259,29 +258,25 @@ final class WorkerRunnerTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $env
+     * @param array<string, string> $settings
      *
      * @return array{Application, string} the application, and the file of its log
      */
-    private function loggedApp(array $env = [], bool $debug = false): array
+    private function loggedApp(array $settings = []): array
     {
         $log = $this->directory . '/log';
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);
-        $app = $this->app($debug, $env);
+        $app = $this->app($settings);
         $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
 
         return [$app, $log];
     }
 
     /**
-     * @param array<string, string> $env
+     * @param array<string, string> $settings
      */
-    private function app(bool $debug = false, array $env = []): Application
+    private function app(array $settings = []): Application
     {
-        $container = new Container();
-        $container->instance(Env::class, new Env($env));
-        $container->instance(Cache::class, new Cache($this->directory . '/cache'));
-
-        return new Application($container, $debug);
+        return Api::with($settings + ['CACHE_PATH' => $this->directory . '/cache']);
     }
 }

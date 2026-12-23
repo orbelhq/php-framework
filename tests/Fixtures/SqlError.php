@@ -16,5 +16,6 @@ final class SqlError extends PDOException
     {
         parent::__construct(sprintf('SQLSTATE[%s]: Refused by the server', $sqlState));
         $this->code = $sqlState;
+        $this->errorInfo = [$sqlState, null, 'Refused by the server'];
     }
 }

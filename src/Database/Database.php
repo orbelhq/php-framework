@@ -5,27 +5,22 @@ declare(strict_types=1);
 namespace Orbel\Database;
 
 use Closure;
-use Orbel\Config\Env;
-use Orbel\Domain\Page;
-use Orbel\Domain\Pages;
-use Orbel\Domain\Paginated;
 use PDO;
 use PDOStatement;
+use SensitiveParameter;
 use Throwable;
 
 /**
- * A small SQL layer on PDO. Queries are written in SQL and always prepared; helpers cover the
- * common cases. Rows come back as arrays, or as objects when a class is given.
+ * SQL on PDO, for the queries that {@see \Orbel\Data\Table} does not have. A statement is always prepared, and its
+ * values bound:
  *
  * ```php
- * $db->select('SELECT * FROM products WHERE price < ?', [5000], Product::class);
- * $db->insert('products', ['name' => 'Lamp', 'price' => 40]);
+ * $database->select('SELECT * FROM products WHERE price < ?', [5000]);
+ * $database->run('UPDATE products SET price = price * 2 WHERE brand = ?', ['Orbel']);
  * ```
  */
 final readonly class Database
 {
-    public const string IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*\z/';
-
     private Connection $connection;
 
     /**
@@ -38,24 +33,13 @@ final readonly class Database
     }
 
     /**
-     * The database of `DB_CONNECTION` (sqlite, mysql, pgsql or postgres), `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
-     * `DB_USERNAME`, `DB_PASSWORD`, and TLS with `DB_SSL_MODE` and `DB_SSL_CA` (see {@see Dsn}). With SQLite, the file
-     * is `database.sqlite` of the folder of `STORAGE_PATH` when `DB_DATABASE` names none. The first statement connects,
-     * once it has created the folder of a SQLite file.
+     * The database of a `DATABASE_URL` ({@see DatabaseUrl}). The first statement connects.
+     *
+     * @param string $folder the folder that the file of SQLite starts from, when its path is relative
      */
-    public static function fromEnv(Env $env): self
+    public static function open(#[SensitiveParameter] string $url, string $folder): self
     {
-        $source = Dsn::fromEnv($env);
-        $user = $env->get('DB_USERNAME');
-        $user = $user === '' ? null : $user;
-        $password = $env->get('DB_PASSWORD');
-        $password = $password === '' ? null : $password;
-
-        return new self(static function () use ($env, $source, $user, $password): PDO {
-            Dsn::createFolder($env);
-
-            return PDO::connect($source->dsn, $user, $password, $source->options);
-        });
+        return new self(new DatabaseUrl($url, $folder)->connect(...));
     }
 
     /**
@@ -69,230 +53,145 @@ final readonly class Database
     }
 
     /**
-     * Table and column names cannot be bound as parameters, so only plain identifiers are accepted.
+     * The driver of the connection: `sqlite`, `pgsql` or `mysql`.
      */
-    public static function identifier(string $identifier): string
-    {
-        if (preg_match(self::IDENTIFIER, $identifier) !== 1) {
-            throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $identifier));
-        }
-
-        return $identifier;
-    }
-
-    /**
-     * The rows of a query; `Model::make()` or a repository turns them into models.
-     *
-     * @param list<mixed>|array<string, mixed> $params
-     *
-     * @return list<array<array-key, mixed>>
-     */
-    public function select(string $sql, array $params = []): array
-    {
-        $statement = $this->run($sql, $params);
-        $rows = [];
-
-        while (is_array($row = $statement->fetch(PDO::FETCH_ASSOC))) {
-            $rows[] = $row;
-        }
-
-        return $rows;
-    }
-
-    /**
-     * @param array<string, mixed> $where column => value
-     *
-     * @return array<array-key, mixed>|null
-     */
-    public function first(string $table, array $where): ?array
-    {
-        [$condition, $params] = Sql::where($where);
-
-        $sql = sprintf('SELECT * FROM %s%s LIMIT 1', self::identifier($table), $condition);
-
-        return $this->select($sql, $params)[0] ?? null;
-    }
-
-    /**
-     * @return array<array-key, mixed>|null
-     */
-    public function find(string $table, int $id): ?array
-    {
-        return $this->first($table, ['id' => $id]);
-    }
-
-    /**
-     * @param array<string, mixed> $where column => value
-     *
-     * @return list<array<array-key, mixed>>
-     */
-    public function all(string $table, array $where = [], string $orderBy = 'id'): array
-    {
-        [$condition, $params] = Sql::where($where);
-
-        $sql = sprintf(
-            'SELECT * FROM %s%s ORDER BY %s',
-            self::identifier($table),
-            $condition,
-            self::identifier($orderBy),
-        );
-
-        return $this->select($sql, $params);
-    }
-
-    /**
-     * Inserts a row and returns its id, 0 for a table without an `id` column (such as `migrations`).
-     *
-     * @param array<string, mixed> $values column => value
-     */
-    public function insert(string $table, array $values): int
+    public function driver(): string
     {
         $driver = $this->connection->pdo()->getAttribute(PDO::ATTR_DRIVER_NAME);
-        $sql = sprintf('INSERT INTO %s %s', self::identifier($table), Sql::inserted(array_keys($values), $driver));
 
-        return $driver === 'pgsql' ? $this->insertReturning($sql, $values) : $this->insertWithLastId($sql, $values);
+        return is_string($driver) ? $driver : '';
     }
 
     /**
-     * The id of a row, 0 when it has none that is a number.
+     * A table or a column as the SQL of the driver quotes it, so that `order` or `group` is a name like another. It
+     * cannot be bound as a value, so it must be a plain name.
      *
-     * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
-     *
-     * @param array<array-key, mixed> $row
+     * @throws DatabaseException when it is not one
      */
-    public static function idOf(array $row): int
+    public function identifier(string $name): string
     {
-        $id = $row['id'] ?? null;
+        $quote = $this->driver() === 'pgsql' ? '"' : '`';
 
-        return is_numeric($id) ? (int) $id : 0;
+        return preg_match('/^[A-Za-z_][A-Za-z0-9_]*\z/', $name) === 1
+            ? $quote . $name . $quote
+            : throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $name));
     }
 
     /**
-     * @param array<string, mixed> $values
+     * The rows of a query.
+     *
+     * @param list<mixed>|array<string, mixed> $values
+     *
+     * @return list<array<string, mixed>>
      */
-    private function insertWithLastId(string $sql, array $values): int
+    public function select(string $sql, array $values = []): array
     {
-        $this->run($sql, array_values($values));
-
-        return (int) $this->connection->pdo()->lastInsertId();
+        /** @var list<array<string, mixed>> */
+        return $this->execute($sql, $values)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
-     * PostgreSQL: lastval() fails, and aborts the transaction, on a table without a sequence (`migrations`).
+     * Runs a statement that changes rows, and tells how many it changed.
      *
-     * @param array<string, mixed> $values
+     * @param list<mixed>|array<string, mixed> $values
      */
-    private function insertReturning(string $sql, array $values): int
+    public function run(string $sql, array $values = []): int
     {
-        $row = $this->run($sql . ' RETURNING *', array_values($values))->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($row) ? self::idOf($row) : 0;
+        return $this->execute($sql, $values)->rowCount();
     }
 
     /**
-     * Changes the given columns of a row and returns the number of rows changed.
-     *
-     * @param array<string, mixed> $values column => value
+     * Runs the statements of a script, such as a migration, which take no value.
      */
-    public function update(string $table, int $id, array $values): int
-    {
-        $set = implode(', ', Sql::equals(array_keys($values)));
-        $sql = sprintf('UPDATE %s SET %s WHERE id = ?', self::identifier($table), $set);
-
-        return $this->run($sql, [...array_values($values), $id])->rowCount();
-    }
-
-    public function delete(string $table, int $id): bool
-    {
-        return $this->run(sprintf('DELETE FROM %s WHERE id = ?', self::identifier($table)), [$id])->rowCount() > 0;
-    }
-
-    /**
-     * Runs a query for one page and counts all its rows.
-     *
-     * @param list<mixed>|array<string, mixed> $params
-     *
-     * @return Paginated<array<array-key, mixed>>
-     */
-    public function paginate(string $sql, array $params, Page $page): Paginated
-    {
-        $total = (int) $this->run(sprintf('SELECT COUNT(*) FROM (%s) AS counted', $sql), $params)->fetchColumn();
-        $pageSql = sprintf('%s LIMIT %d OFFSET %d', $sql, $page->size, $page->offset());
-
-        return new Paginated($this->select($pageSql, $params), new Pages($page, $total));
-    }
-
-    /**
-     * Runs the callback in a transaction: committed when it returns, rolled back when it throws. Inside a
-     * transaction already open, the callback joins it: the outer one commits or rolls back, so an error of the
-     * callback must reach it. Caught inside, it leaves the earlier writes of the callback in place (and, on
-     * PostgreSQL, the transaction aborted).
-     *
-     * @template R
-     *
-     * @param Closure(self): R $callback
-     *
-     * @return R
-     */
-    public function transaction(Closure $callback): mixed
-    {
-        return $this->connection->pdo()->inTransaction() ? $callback($this) : $this->inNewTransaction($callback);
-    }
-
-    /**
-     * @template R
-     *
-     * @param Closure(self): R $callback
-     *
-     * @return R
-     */
-    private function inNewTransaction(Closure $callback): mixed
-    {
-        $this->connection->pdo()->beginTransaction();
-
-        try {
-            $result = $callback($this);
-            $this->end(commit: true);
-
-            return $result;
-        } catch (Throwable $error) {
-            $this->end(commit: false);
-
-            throw $error;
-        }
-    }
-
-    /**
-     * Commits or rolls back the open transaction. MySQL commits by itself on CREATE, ALTER and DROP: there is then
-     * no transaction left to end.
-     */
-    private function end(bool $commit): void
-    {
-        $pdo = $this->connection->pdo();
-
-        if ($pdo->inTransaction()) {
-            $commit ? $pdo->commit() : $pdo->rollBack();
-        }
-    }
-
-    /**
-     * Runs a statement that returns no rows, such as a migration.
-     */
-    public function execute(string $sql): void
+    public function runScript(string $sql): void
     {
         $this->connection->pdo()->exec($sql);
     }
 
     /**
-     * @param list<mixed>|array<string, mixed> $params
+     * The id that the last `INSERT` of this connection gave to its row.
      */
-    private function run(string $sql, array $params): PDOStatement
+    public function lastId(): int
+    {
+        return (int) $this->connection->pdo()->lastInsertId();
+    }
+
+    /**
+     * Runs the work in a transaction: committed when it returns, rolled back when it throws. Inside a transaction
+     * already open, the work joins it, and an error must reach the outer one: caught between them, it would leave the
+     * first writes of the work in place.
+     *
+     * @template R
+     *
+     * @param Closure(self): R $work
+     *
+     * @return R
+     */
+    public function transaction(Closure $work): mixed
+    {
+        if ($this->inTransaction()) {
+            return $work($this);
+        }
+
+        $this->begin();
+
+        try {
+            $result = $work($this);
+            $this->end('COMMIT');
+
+            return $result;
+        } catch (Throwable $error) {
+            $this->end('ROLLBACK');
+
+            throw $error;
+        }
+    }
+
+    public function inTransaction(): bool
+    {
+        return $this->connection->pdo()->inTransaction();
+    }
+
+    /**
+     * SQLite takes its write lock at once: two transactions that read, then write, wait for each other instead of
+     * failing.
+     */
+    private function begin(): void
+    {
+        $this->driver() === 'sqlite'
+            ? $this->runScript('BEGIN IMMEDIATE')
+            : $this->connection->pdo()->beginTransaction();
+    }
+
+    /**
+     * MySQL commits by itself on `CREATE`, `ALTER` and `DROP`: there is then no transaction left to end.
+     */
+    private function end(string $statement): void
+    {
+        $pdo = $this->connection->pdo();
+
+        if (!$pdo->inTransaction()) {
+            return;
+        }
+
+        match (true) {
+            $this->driver() === 'sqlite' => $pdo->exec($statement),
+            $statement === 'COMMIT' => $pdo->commit(),
+            default => $pdo->rollBack(),
+        };
+    }
+
+    /**
+     * PDO sends `false` as an empty text, which PostgreSQL refuses in a boolean column: 1 and 0 fit them all.
+     *
+     * @param list<mixed>|array<string, mixed> $values
+     */
+    private function execute(string $sql, array $values): PDOStatement
     {
         $statement = $this->connection->pdo()->prepare($sql);
-        // PDO sends false as an empty string, which PostgreSQL refuses in a boolean column: send 1 and 0.
         $statement->execute(array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
-            $params,
+            $values,
         ));
 
         return $statement;

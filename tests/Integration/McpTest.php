@@ -4,239 +4,187 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use Orbel\Container\Container;
-use Orbel\Foundation\Application;
-use Orbel\Routing\Router;
-use Orbel\Testing\TestClient;
-use Orbel\Testing\TestResponse;
-use Orbel\Tests\Fixtures\AlreadyCancelled;
-use Orbel\Tests\Fixtures\JsonPath;
-use Orbel\Tests\Fixtures\UserController;
-use Override;
+use Orbel\Http\HttpException;
+use Orbel\Routing\Route;
+use Orbel\Tests\Fixtures\Api;
+use Orbel\Tests\Fixtures\ShopTestCase;
+use Orbel\Tests\Fixtures\ToolClient;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
 
-final class McpTest extends TestCase
+/**
+ * What an AI agent sees of the routes that are tools, and what its calls do.
+ */
+final class McpTest extends ShopTestCase
 {
-    private TestClient $client;
-
-    #[Override]
-    protected function setUp(): void
+    public function testOnlyTheRoutesThatAreToolsAreListed(): void
     {
-        $app = new Application(new Container(), debug: false);
-        $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
-        $this->client = new TestClient($app);
-    }
+        $tools = $this->agent()->tools();
 
-    private static function v1(Router $router): void
-    {
-        $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user')->mcp();
-        $router->post('/users', [UserController::class, 'store'])
-            ->summary('Create a user')
-            ->rules(['name' => 'required|string|max:80'])
-            ->mcp();
-        $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
-        $router->get('/users', [UserController::class, 'index'])->summary('List the users')->mcp();
-        $router->post('/orders/{id}/cancel', static fn(int $id): never => throw new AlreadyCancelled($id))->mcp();
-    }
-
-    public function testOnlyTheExposedRoutesAreListed(): void
-    {
-        $result = $this->rpc('tools/list')->json()['result'] ?? null;
-
-        self::assertIsArray($result);
-        self::assertSame(['tools'], array_keys($result));
-        self::assertSame(
-            ['get_v1_users_id', 'post_v1_users', 'get_v1_users', 'post_v1_orders_id_cancel'],
-            array_column($this->tools(), 'name'),
-        );
-    }
-
-    public function testAToolTakesThePathParametersOfItsRoute(): void
-    {
+        self::assertSame(['get_v2_books', 'post_v2_books', 'get_v2_books_id', 'post_v2_books_id_publish'], [
+            ...array_filter(array_keys($tools), static fn(string $name): bool => str_contains($name, 'v2')),
+        ]);
         self::assertSame([
-            'name' => 'get_v1_users_id',
-            'title' => 'Show a user',
-            'description' => 'Show a user',
+            'name' => 'get_v2_books_id',
+            'title' => 'Show a book',
+            'description' => 'Show a book',
             'inputSchema' => [
                 'type' => 'object',
-                'properties' => ['id' => ['type' => 'integer']],
+                'properties' => ['id' => ['type' => 'integer', 'minimum' => 0]],
                 'required' => ['id'],
             ],
             'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false],
-        ], $this->tools()[0]);
+        ], $tools['get_v2_books_id'] ?? null);
     }
 
-    public function testAToolTakesTheRulesOfItsRoute(): void
+    public function testAToolTakesTheFieldsAndThePageOfItsRoute(): void
     {
-        self::assertSame([
-            'name' => 'post_v1_users',
-            'title' => 'Create a user',
-            'description' => 'Create a user',
-            'inputSchema' => [
-                'type' => 'object',
-                'properties' => ['name' => ['type' => 'string', 'maxLength' => 80]],
-                'required' => ['name'],
-            ],
-            'annotations' => ['readOnlyHint' => false, 'destructiveHint' => true],
-        ], $this->tools()[1]);
+        $tools = $this->agent()->tools();
+        $required = self::at($tools, 'post_v2_books', 'inputSchema', 'required');
+        $fields = self::at($tools, 'get_v2_books', 'inputSchema', 'properties');
+
+        self::assertSame(['isbn', 'title', 'price'], $required);
+        self::assertSame(['status', 'sort', 'page', 'per_page'], array_keys((array) $fields));
+        self::assertSame(
+            ['readOnlyHint' => false, 'destructiveHint' => true],
+            self::at($tools, 'post_v2_books', 'annotations'),
+        );
     }
 
-    public function testAToolOfAListTakesThePageParameters(): void
+    public function testAToolSaysTheFormOfAKey(): void
     {
-        self::assertSame([
-            'name' => 'get_v1_users',
-            'title' => 'List the users',
-            'description' => 'List the users',
-            'inputSchema' => [
-                'type' => 'object',
-                'properties' => [
-                    'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
-                    'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
-                ],
-            ],
-            'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false],
-        ], $this->tools()[2]);
+        $route = Route::get('/books/{key:uuid}', static fn(string $key): array => [$key]);
+        $tools = new ToolClient(Api::of([$route->mcp()]))->tools();
+
+        self::assertSame(
+            ['type' => 'object', 'properties' => ['key' => ['type' => 'string', 'format' => 'uuid']]]
+                + ['required' => ['key']],
+            $tools['get_books_key']['inputSchema'] ?? null,
+        );
+    }
+
+    public function testTheDescriptionFollowsTheSummaryAfterABlankLine(): void
+    {
+        $route = Route::get('/books', static fn(): array => [])->summary('Find books')->description('By title.');
+        $tools = new ToolClient(Api::of([$route->mcp()]))->tools();
+
+        self::assertSame("Find books\n\nBy title.", $tools['get_books']['description'] ?? null);
     }
 
     public function testACallRunsTheRouteAndReturnsItsResponse(): void
     {
-        $result = $this->rpc('tools/call', ['name' => 'get_v1_users_id', 'arguments' => ['id' => 1]])->json()['result'];
+        $agent = $this->agent();
+        $created = $agent->call('post_v2_books', self::BOOK);
+        $shown = $agent->call('get_v2_books_id', ['id' => 1]);
 
+        self::assertSame(['data' => self::STORED], $created['structuredContent'] ?? null);
         self::assertSame([
-            'content' => [['type' => 'text', 'text' => '{"data":{"id":1,"name":"Ada"}}']],
+            'content' => [['type' => 'text', 'text' => json_encode(['data' => self::STORED], JSON_THROW_ON_ERROR)]],
             'isError' => false,
-            'structuredContent' => ['data' => ['id' => 1, 'name' => 'Ada']],
-        ], $result);
+            'structuredContent' => ['data' => self::STORED],
+        ], $shown);
     }
 
-    public function testAnAnswerIsJson(): void
+    public function testARefusalOfTheRouteIsAToolError(): void
     {
-        self::assertSame('application/json', $this->rpc('tools/list')->header('Content-Type'));
+        $agent = $this->agent();
+        $agent->call('post_v2_books', self::BOOK);
+        $agent->call('post_v2_books_id_publish', ['id' => 1]);
+        $invalid = $agent->call('post_v2_books', ['title' => ''] + self::BOOK);
+        $refused = $agent->call('post_v2_books_id_publish', ['id' => 1]);
+
+        self::assertSame([true, 422], [$invalid['isError'], $invalid['structuredContent']['status'] ?? null]);
+        self::assertSame([true, 409], [$refused['isError'], $refused['structuredContent']['status'] ?? null]);
+        self::assertSame('The book is already published.', $refused['structuredContent']['detail'] ?? null);
     }
 
-    public function testValidationErrorsAreToolErrors(): void
+    public function testARouteThatIsNoToolIsUnknown(): void
     {
-        $result = $this->rpc(
-            'tools/call',
-            ['name' => 'post_v1_users', 'arguments' => ['name' => '']],
-        )->json()['result'];
-
-        self::assertIsArray($result);
-        self::assertTrue($result['isError']);
-        self::assertIsArray($result['structuredContent']);
-        self::assertSame(422, $result['structuredContent']['status']);
-    }
-
-    public function testARefusalOfABusinessRuleIsAToolErrorWithItsReason(): void
-    {
-        $result = $this->rpc('tools/call', ['name' => 'post_v1_orders_id_cancel', 'arguments' => ['id' => 7]])->json();
-        $problem = JsonPath::at($result, 'result.structuredContent');
-
-        self::assertTrue(JsonPath::at($result, 'result.isError'));
-        self::assertIsArray($problem);
-        self::assertSame([409, 'Order 7 is already cancelled.'], [$problem['status'], $problem['detail']]);
-    }
-
-    public function testAnArgumentThatNoRouteAcceptsIsAToolError(): void
-    {
-        $call = ['name' => 'get_v1_users_id', 'arguments' => ['id' => 'abc']];
-        $result = $this->rpc('tools/call', $call)->json()['result'];
-        $error = 'The arguments of get_v1_users_id do not match its path /v1/users/{id:int}.';
-
-        self::assertSame(['content' => [['type' => 'text', 'text' => $error]], 'isError' => true], $result);
-    }
-
-    public function testRoutesWithoutMcpAreNotTools(): void
-    {
-        $response = $this->rpc('tools/call', ['name' => 'delete_v1_users_id', 'arguments' => ['id' => 1]]);
-
-        self::assertSame(['code' => -32602, 'message' => 'Unknown tool'], $response->json()['error']);
+        $this->agent()->send('tools/call', ['name' => 'delete_v2_books_id', 'arguments' => ['id' => 1]])
+            ->assertJsonPath('error', ['code' => -32602, 'message' => 'Unknown tool']);
     }
 
     /**
      * @param array<string, mixed> $arguments
      */
     #[TestWith([[]])]
-    #[TestWith([['name' => '']])]
-    #[TestWith([['name' => null]])]
-    #[TestWith([['name' => ['lamp']]])]
-    public function testAToolCallNeedsTheArgumentsOfItsPath(array $arguments): void
+    #[TestWith([['id' => 'abc']])]
+    #[TestWith([['id' => '']])]
+    #[TestWith([['id' => null]])]
+    #[TestWith([['id' => false]])]
+    #[TestWith([['id' => [1]]])]
+    public function testACallNeedsTheParametersOfItsPath(array $arguments): void
     {
-        $required = 'The argument "name" is required: a string or a number, not empty.';
+        $wrong = [['type' => 'text', 'text' => 'The argument "id" is missing or wrong.']];
 
         self::assertSame(
-            ['content' => [['type' => 'text', 'text' => $required]], 'isError' => true],
-            self::callByName($arguments),
+            ['content' => $wrong, 'isError' => true],
+            $this->agent()->call('get_v2_books_id', $arguments),
         );
     }
 
-    public function testAToolCallReachesTheRouteOfItsToolOnly(): void
+    public function testTheArgumentsReachTheRouteAsARequestWritesThem(): void
     {
-        $other = 'The arguments of get_v1_items_name do not match its path /v1/items/{name}.';
+        $echo = self::echo(...);
+        $agent = new ToolClient(Api::of([
+            Route::get('/books', $echo)->mcp(),
+            Route::patch('/books/{slug}', $echo)->mcp(),
+            Route::post('/books/{slug}/read', $echo)->mcp(),
+        ]));
 
         self::assertSame(
-            ['content' => [['type' => 'text', 'text' => $other]], 'isError' => true],
-            self::callByName(['name' => 'new']),
+            ['path' => '/books', 'query' => ['title' => 'Dune', 'page' => '2', 'new' => 'true'], 'body' => ''],
+            self::received($agent->call('get_books', ['title' => 'Dune', 'page' => 2, 'new' => true])),
         );
-    }
-
-    public function testTheArgumentsOfAToolCallReachTheControllerWhole(): void
-    {
         self::assertSame(
-            ['data' => ['item' => 'a lamp/b']],
-            JsonPath::at(self::callByName(['name' => 'a lamp/b']), 'structuredContent'),
+            ['path' => '/books/a%20lamp', 'query' => [], 'body' => '{"title":"Dune"}'],
+            self::received($agent->call('patch_books_slug', ['slug' => 'a lamp', 'title' => 'Dune'])),
+        );
+        self::assertSame(
+            ['path' => '/books/7/read', 'query' => [], 'body' => ''],
+            self::received($agent->call('post_books_slug_read', ['slug' => 7])),
         );
     }
 
     /**
-     * The result of a call of the tool of `/v1/items/{name}`, beside routes that are no tools.
-     *
-     * @param array<string, mixed> $arguments
+     * What a route received, once it answered the call.
      */
-    private static function callByName(array $arguments): mixed
+    private static function echo(ServerRequestInterface $request): mixed
     {
-        $app = new Application(new Container());
-        $app->routes(self::nameRoutes(...));
-        $params = ['name' => 'get_v1_items_name', 'arguments' => $arguments];
-        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => $params];
-
-        return JsonPath::at(new TestClient($app)->post('/mcp', $call)->json(), 'result');
-    }
-
-    private static function nameRoutes(Router $router): void
-    {
-        $router->get('/v1/items/{name}', static fn(string $name): array => ['item' => $name])->mcp();
-        $router->get('/v1/items', static fn(): array => ['route' => 'list, not a tool']);
-        $router->get('/v1/items/new', static fn(): array => ['route' => 'form, not a tool']);
+        return [
+            'path' => $request->getUri()->getPath(),
+            'query' => $request->getQueryParams(),
+            'body' => (string) $request->getBody(),
+        ];
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @param array{structuredContent?: array<mixed>, ...<string, mixed>} $result
      */
-    private function tools(): array
+    private static function received(array $result): mixed
     {
-        $result = $this->rpc('tools/list')->json()['result'] ?? null;
-        self::assertIsArray($result);
-        $tools = $result['tools'] ?? null;
-        self::assertIsList($tools);
-
-        /** @var list<array<string, mixed>> $tools */
-        return $tools;
+        return $result['structuredContent']['data'] ?? null;
     }
 
-    /**
-     * @param array<string, mixed> $params
-     */
-    private function rpc(string $method, array $params = []): TestResponse
+    public function testAnErrorOfTheClientIsAToolError(): void
     {
-        $response = $this->client->post(
-            '/mcp',
-            ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params],
+        $cover = Route::get('/cover', static fn(): never => throw new HttpException(400, 'No cover.'));
+        $result = new ToolClient(Api::of([$cover->mcp()]))->call('get_cover');
+
+        self::assertSame([true, 'No cover.'], [$result['isError'], $result['structuredContent']['detail'] ?? null]);
+    }
+
+    private static function at(mixed $value, string ...$keys): mixed
+    {
+        return array_reduce(
+            $keys,
+            static fn(mixed $held, string $key): mixed => is_array($held) ? $held[$key] ?? null : null,
+            $value,
         );
+    }
 
-        self::assertSame(200, $response->status());
-
-        return $response;
+    private function agent(): ToolClient
+    {
+        return new ToolClient($this->app());
     }
 }

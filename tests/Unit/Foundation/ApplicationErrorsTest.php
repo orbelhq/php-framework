@@ -6,9 +6,9 @@ namespace Orbel\Tests\Unit\Foundation;
 
 use Closure;
 use Nyholm\Psr7\ServerRequest;
-use Orbel\Config\Env;
-use Orbel\Container\Container;
 use Orbel\Foundation\Application;
+use Orbel\Routing\Route;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -68,11 +68,8 @@ final class ApplicationErrorsTest extends TestCase
 
     private static function app(LoggerInterface $logger, Closure $route): Application
     {
-        $container = new Container();
-        $container->instance(Env::class, new Env([]));
-        $container->instance(LoggerInterface::class, $logger);
-        $app = new Application($container);
-        $app->router->get('/route', $route);
+        $app = Api::of([Route::get('/route', $route)]);
+        $app->container->instance(LoggerInterface::class, $logger);
 
         return $app;
     }

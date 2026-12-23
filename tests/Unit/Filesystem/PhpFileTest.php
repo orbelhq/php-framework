@@ -45,4 +45,12 @@ final class PhpFileTest extends TestCase
 
         PhpFile::closure($file, 'return static function (Router $router): void {};');
     }
+
+    public function testAMissingFileIsNamed(): void
+    {
+        $file = $this->folder . '/none.php';
+        $this->expectExceptionObject(new RuntimeException("There is no {$file}: run the command in a project."));
+
+        PhpFile::closure($file, 'unused');
+    }
 }

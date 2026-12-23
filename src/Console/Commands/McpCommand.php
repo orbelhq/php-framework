@@ -9,7 +9,7 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\OpenFile;
-use Orbel\Foundation\Application;
+use Orbel\Foundation\Version;
 use Orbel\Http\Json;
 use Orbel\Mcp\Server;
 use Orbel\Mcp\Tools;
@@ -28,7 +28,7 @@ final readonly class McpCommand implements Command, Tools
     private mixed $input;
 
     /**
-     * @param array<string, Command> $tools the commands, by tool name
+     * @param list<Command> $tools the commands that it serves, by their name
      * @param resource|null $input
      */
     public function __construct(private array $tools, mixed $input = null)
@@ -51,7 +51,7 @@ final readonly class McpCommand implements Command, Tools
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $server = new Server(Application::VERSION, $this);
+        $server = new Server(Version::ofCore(), $this);
 
         while (($line = fgets($this->input)) !== false) {
             self::answer($server, $line, $output);
@@ -65,9 +65,9 @@ final readonly class McpCommand implements Command, Tools
     {
         $tools = [];
 
-        foreach ($this->tools as $name => $command) {
+        foreach ($this->tools as $command) {
             $tools[] = [
-                'name' => $name,
+                'name' => $command->name(),
                 'description' => $command->description(),
                 'inputSchema' => ['type' => 'object', 'properties' => (object) []],
             ];
@@ -79,7 +79,7 @@ final readonly class McpCommand implements Command, Tools
     #[Override]
     public function call(string $name, array $arguments): ?array
     {
-        $command = $this->tools[$name] ?? null;
+        $command = array_find($this->tools, static fn(Command $tool): bool => $tool->name() === $name);
 
         return $command === null ? null : self::runTool($command);
     }

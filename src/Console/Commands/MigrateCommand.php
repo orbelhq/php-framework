@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use Orbel\Config\Env;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
-use Orbel\Database\Database;
-use Orbel\Database\Migrator;
+use Orbel\Foundation\Application;
 use Override;
 
 /**
+ * `orbel migrate`: applies the new SQL files of `database/migrations`.
+ *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class MigrateCommand implements Command
@@ -34,16 +34,9 @@ final readonly class MigrateCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $database = Database::fromEnv(Env::load($this->basePath . '/.env'));
-        $applied = new Migrator($database, $this->basePath . '/database/migrations')->migrate();
-
-        if ($arguments->json()) {
-            $output->json(['applied' => $applied]);
-
-            return 0;
-        }
-
-        $output->line($applied === [] ? 'Nothing to migrate.' : 'Applied: ' . implode(', ', $applied));
+        $applied = Application::open($this->basePath)->migrator()->migrate();
+        $text = $applied === [] ? 'Nothing to migrate.' : 'Applied: ' . implode(', ', $applied);
+        $output->result($arguments, ['applied' => $applied], $text);
 
         return 0;
     }

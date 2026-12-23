@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use Orbel\Validation\OneOf;
+use Orbel\Validation\Params;
+
+/**
+ * How a list of {{many}} is sorted: `?sort=-id`.
+ */
+final class ListParams extends Params
+{
+    #[OneOf('id', '-id')]
+    public string $sort = 'id';
+}

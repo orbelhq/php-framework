@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Http;
 
-use Orbel\Container\Container;
+use Nyholm\Psr7\ServerRequest;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
-use Orbel\Http\Json;
 use Orbel\Http\RequestId;
-use Orbel\Http\RequestLog;
 use Orbel\Log\Logger;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\Api;
 use Override;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 
 final class RequestIdTest extends TestCase
 {
@@ -67,8 +66,8 @@ final class RequestIdTest extends TestCase
     {
         mkdir($this->directory);
         $file = $this->directory . '/log';
-        $app = self::app();
-        $app->log(new RequestLog(new Logger('debug', $file)));
+        $app = self::app(['APP_DEBUG' => 'true']);
+        $app->container->instance(LoggerInterface::class, new Logger('debug', $file));
         new TestClient($app)->get('/v1/ping?token=secret', ['X-Request-Id' => 'r1']);
         $line = (string) file_get_contents($file);
 
@@ -78,26 +77,18 @@ final class RequestIdTest extends TestCase
         );
     }
 
-    private static function app(): Application
+    /**
+     * @param array<string, string> $settings
+     */
+    private static function app(array $settings = []): Application
     {
-        $app = new Application(new Container());
-        $app->routes(self::versions(...));
+        $ping = static fn(RequestId $id): array => ['id' => $id->value];
 
-        return $app;
+        return Api::with($settings)->version(1, [Route::get('/ping', $ping)]);
     }
 
-    private static function versions(Router $router): void
+    private static function request(string $id): ServerRequest
     {
-        $router->version(1, self::routes(...));
-    }
-
-    private static function routes(Router $router): void
-    {
-        $router->get('/ping', static fn(RequestId $id): ResponseInterface => Json::ok(['id' => $id->value]));
-    }
-
-    private static function request(string $id): \Nyholm\Psr7\ServerRequest
-    {
-        return new \Nyholm\Psr7\ServerRequest('GET', '/', ['X-Request-Id' => $id]);
+        return new ServerRequest('GET', '/', ['X-Request-Id' => $id]);
     }
 }

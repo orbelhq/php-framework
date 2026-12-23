@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Orbel\Tests\Integration;
 
 use LogicException;
-use Orbel\Container\Container;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Orbel\Http\HttpException;
 use Orbel\Http\UnsafeBodyException;
 use Orbel\Log\Logger;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\AlreadyCancelled;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\ForeignScripts;
 use Override;
@@ -134,8 +134,7 @@ final class LoggingTest extends TestCase
     public function testAPageThatCouldRunScriptsOfAnotherSiteIsAnErrorReportedToTheLogger(): void
     {
         $logger = new CollectingLogger();
-        $app = self::app($logger);
-        $app->middleware(new ForeignScripts());
+        $app = self::app($logger)->use(new ForeignScripts());
         $response = new TestClient($app)->get('/missing');
 
         self::assertSame(500, $response->status());
@@ -151,25 +150,26 @@ final class LoggingTest extends TestCase
 
     private static function app(LoggerInterface $logger): Application
     {
-        $container = new Container();
-        $container->instance(LoggerInterface::class, $logger);
-        $app = new Application($container);
-        $app->routes(self::routes(...));
+        $save = static fn(LoggerInterface $log): null => $log->info('Note {id} saved', ['id' => 3]);
+        $app = Api::of([
+            Route::post('/notes', $save)->mcp(),
+            Route::get('/echoed', self::echoed(...)),
+            Route::get('/closed', self::closed(...)),
+            Route::post('/orders/{id:int}/cancel', static fn(int $id): never => throw new AlreadyCancelled($id)),
+        ]);
+        $app->container->instance(LoggerInterface::class, $logger);
 
         return $app;
     }
 
-    private static function routes(Router $router): void
+    private static function echoed(ServerRequestInterface $request): never
     {
-        $router->post('/notes', static function (LoggerInterface $log): void {
-            $log->info('Note {id} saved', ['id' => 3]);
-        })->mcp();
-        $router->get('/echoed', static fn(ServerRequestInterface $request): never => throw new RuntimeException(
-            'No ' . $request->getHeaderLine('X-Name'),
-        ));
-        $router->get('/closed', static fn(): never => throw new HttpException(503, 'Closed.')
-            ->causedBy(new LogicException("No\nstock")));
-        $router->post('/orders/{id}/cancel', static fn(int $id): never => throw new AlreadyCancelled($id));
+        throw new RuntimeException('No ' . $request->getHeaderLine('X-Name'));
+    }
+
+    private static function closed(): never
+    {
+        throw new HttpException(503, 'Closed.')->causedBy(new LogicException("No\nstock"));
     }
 
     /**

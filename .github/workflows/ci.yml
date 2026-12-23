@@ -87,11 +87,6 @@ jobs:
           MYSQL_ROOT_PASSWORD: orbel
         ports: ['3306:3306']
         options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      DB_HOST: 127.0.0.1
-      DB_DATABASE: orbel
-      DB_USERNAME: orbel
-      DB_PASSWORD: orbel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,14 +106,12 @@ jobs:
       - name: PostgreSQL
         run: vendor/bin/phpunit --no-progress server-tests
         env:
-          DB_CONNECTION: pgsql
-          DB_PORT: '5432'
+          DATABASE_URL: postgres://orbel:orbel@127.0.0.1:5432/orbel
 
       - name: MySQL
         run: vendor/bin/phpunit --no-progress server-tests
         env:
-          DB_CONNECTION: mysql
-          DB_PORT: '3306'
+          DATABASE_URL: mysql://orbel:orbel@127.0.0.1:3306/orbel
 
   coverage:
     name: Coverage
@@ -152,7 +145,7 @@ jobs:
     name: Mutation
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

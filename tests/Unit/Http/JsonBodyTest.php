@@ -8,7 +8,7 @@ use JsonException;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
 use Orbel\Domain\Page;
-use Orbel\Domain\Pages;
+use Orbel\Domain\PageRequest;
 use Orbel\Http\ETag;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
@@ -72,8 +72,8 @@ final class JsonBodyTest extends TestCase
 
     public function testTheLastPageCountsAStartedPage(): void
     {
-        self::assertSame(1, new Pages(new Page(), 0)->meta()['last_page']);
-        self::assertSame(2, new Pages(new Page(), 21)->meta()['last_page']);
+        self::assertSame(1, new Page([], 0, new PageRequest())->meta()['last_page']);
+        self::assertSame(2, new Page([], 21, new PageRequest())->meta()['last_page']);
     }
 
     public function testAnyTagMatchesAStarWithSpaces(): void

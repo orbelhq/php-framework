@@ -9,4 +9,4 @@ require $autoload;
 // $_SERVER['argv'] rather than $argv: the variable is not defined when register_argc_argv is off.
 $arguments = array_values(array_filter((array) ($_SERVER['argv'] ?? []), is_string(...)));
 
-exit(Orbel\Console\Kernel::default((string) getcwd())->run($arguments));
+exit(Orbel\Console\Kernel::of((string) getcwd())->run($arguments));

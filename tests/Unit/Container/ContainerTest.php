@@ -7,10 +7,15 @@ namespace Orbel\Tests\Unit\Container;
 use Orbel\Container\Container;
 use Orbel\Container\ContainerException;
 use Orbel\Container\NotFoundException;
-use Orbel\Data\Repository;
+use Orbel\Data\Tables;
+use Orbel\Database\Database;
+use Orbel\Http\Response;
 use Orbel\Tests\Fixtures\OptionalLog;
-use Orbel\Tests\Fixtures\UserController;
-use Orbel\Tests\Fixtures\UserRepository;
+use Orbel\Tests\Fixtures\RacedSqlite;
+use Orbel\Tests\Fixtures\Refuse;
+use Orbel\Tests\Fixtures\Shop\Books\BookController;
+use Orbel\Tests\Fixtures\Shop\Books\BookService;
+use PDO;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
@@ -22,32 +27,30 @@ final class ContainerTest extends TestCase
     public function testItAutowiresAndSharesServices(): void
     {
         $container = new Container();
+        $container->instance(Database::class, new Database(new PDO('sqlite::memory:')));
 
-        $controller = $container->make(UserController::class);
+        $controller = $container->make(BookController::class);
 
-        self::assertSame($controller, $container->get(UserController::class));
-        self::assertSame($container->get(UserRepository::class), $container->get(UserRepository::class));
+        self::assertSame($controller, $container->get(BookController::class));
+        self::assertSame($container->get(BookService::class), $container->get(BookService::class));
     }
 
     public function testFactoriesWin(): void
     {
         $container = new Container();
-        $repository = new UserRepository();
-        $container->set(UserRepository::class, static fn(): UserRepository => $repository);
+        $service = new BookService(new Tables(new Database(new PDO('sqlite::memory:'))));
+        $container->factory(BookService::class, static fn(): BookService => $service);
 
-        self::assertSame($repository, $container->get(UserRepository::class));
+        self::assertSame($service, $container->get(BookService::class));
     }
 
-    public function testOnlyARegisteredIdIsBound(): void
+    public function testARegisteredIdOrAClassIsThere(): void
     {
         $container = new Container();
-        $container->set('factory', static fn(): int => 1);
-        $container->instance('nothing', null);
-        $container->get(UserRepository::class);
+        $container->factory('one', static fn(): int => 1);
 
-        self::assertSame([true, true], [$container->bound('factory'), $container->bound('nothing')]);
-        self::assertFalse($container->bound(UserRepository::class));
-        self::assertTrue($container->has(UserRepository::class));
+        self::assertSame([true, true], [$container->has('one'), $container->has(OptionalLog::class)]);
+        self::assertFalse($container->has('missing.service'));
     }
 
     public function testUnknownServicesThrowNotFound(): void
@@ -77,28 +80,28 @@ final class ContainerTest extends TestCase
     public function testAnAbstractClassNeedsAFactory(): void
     {
         $this->expectExceptionObject(
-            new ContainerException('"' . Repository::class . '" cannot be instantiated; register a factory for it.'),
+            new ContainerException('"' . Response::class . '" cannot be instantiated; register a factory for it.'),
         );
 
-        new Container()->get(Repository::class);
+        new Container()->get(Response::class);
     }
 
     public function testMakeRefusesAServiceOfAnotherClass(): void
     {
         $container = new Container();
-        $container->set(UserRepository::class, static fn(): string => 'not a repository');
+        $container->factory(BookService::class, static fn(): string => 'not a service');
 
         $this->expectExceptionObject(
-            new ContainerException('Service "' . UserRepository::class . '" is not an instance of that class.'),
+            new ContainerException('Service "' . BookService::class . '" is not an instance of that class.'),
         );
-        $container->make(UserRepository::class);
+        $container->make(BookService::class);
     }
 
     public function testCircularDependenciesAreReported(): void
     {
         $container = new Container();
-        $container->set('a', static fn(Container $c): mixed => $c->get('b'));
-        $container->set('b', static fn(Container $c): mixed => $c->get('a'));
+        $container->factory('a', static fn(Container $c): mixed => $c->get('b'));
+        $container->factory('b', static fn(Container $c): mixed => $c->get('a'));
 
         $this->expectExceptionMessage('Circular dependency while resolving "a".');
         $container->get('a');
@@ -107,7 +110,7 @@ final class ContainerTest extends TestCase
     public function testAServiceThatFailedCanBeAskedForAgain(): void
     {
         $container = new Container();
-        $container->set('a', static fn(): never => throw new RuntimeException('Not yet'));
+        $container->factory('a', static fn(): never => throw new RuntimeException('Not yet'));
 
         self::assertSame(['Not yet', 'Not yet'], [self::failure($container), self::failure($container)]);
     }
@@ -121,5 +124,18 @@ final class ContainerTest extends TestCase
         }
 
         return 'no error';
+    }
+
+    public function testAParameterThatNoOneCanGiveIsNamed(): void
+    {
+        $container = new Container();
+        $container->factory(Refuse::class, static fn(): Refuse => new Refuse(401));
+        self::assertInstanceOf(Refuse::class, $container->make(Refuse::class));
+
+        $this->expectExceptionObject(new ContainerException(
+            'Cannot resolve parameter $row of Orbel\Tests\Fixtures\RacedSqlite; register a factory for it.',
+        ));
+
+        $container->make(RacedSqlite::class);
     }
 }

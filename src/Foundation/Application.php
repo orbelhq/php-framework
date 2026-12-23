@@ -5,296 +5,215 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
-use Nyholm\Psr7\Stream;
-use Orbel\Config\Config;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
-use Orbel\Filesystem\Files;
+use Orbel\Data\Seeder;
+use Orbel\Database\Database;
+use Orbel\Database\Migrator;
 use Orbel\Filesystem\PhpFile;
-use Orbel\Http\InertBody;
-use Orbel\Http\Json;
-use Orbel\Http\ProblemDetails;
-use Orbel\Http\RequestId;
-use Orbel\Http\RequestLog;
-use Orbel\Http\UnsafeBodyException;
-use Orbel\Log\Logger;
+use Orbel\Routing\Deprecation;
+use Orbel\Routing\Group;
+use Orbel\Routing\Route;
 use Orbel\Routing\Router;
-use Orbel\Routing\RoutesFiles;
-use Orbel\Routing\VersionPolicy;
+use Orbel\Throttle\Throttle;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
+use ReflectionFunction;
+use ReflectionParameter;
 
 /**
- * The HTTP application. Built once per worker, then handles every request without global state.
+ * An API: its settings, its services and its routes. `routes/api.php` receives it, and declares what it serves:
+ *
+ * ```php
+ * return static fn(Application $app): Application => $app
+ *     ->throttle(requests: 60, seconds: 60)
+ *     ->version(1, UserRoutes::all(), OrderRoutes::all())
+ *     ->seeds('users', 'orders');
+ * ```
+ *
+ * Built once by each worker, it answers every request without a global state.
+ *
+ * @phpstan-import-type Middleware from Route
  */
 final class Application implements RequestHandlerInterface
 {
-    public const string VERSION = '3.0.0-dev';
+    private const string ROUTES = 'routes/api.php';
+
+    private const string EXAMPLE = 'return static fn(Application $app): Application => $app->version(1, ...);';
+
+    private const string SEED = 'return static function (Seeder $seeder, UserService $users): void { ... };';
 
     /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
     private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
-    private const string EXAMPLE = 'return static function (Router $router): void { $router->get(...); };';
-
-    /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
-    private array $middleware = [];
-
-    private ?RequestLog $log = null;
-
-    public readonly Router $router;
-
-    public readonly VersionPolicy $versions;
+    /** The services of the API, given to a constructor or to a controller by their type. */
+    public readonly Container $container;
 
     /**
-     * @param bool $debug true in development with `APP_DEBUG`: errors show their detail, `/docs` is served and
-     *                    requests are logged
+     * Whether the API is in development: errors show their detail, `/docs` is served and requests are logged.
+     *
+     * @internal
      */
-    public function __construct(public readonly Container $container, public readonly bool $debug = false)
+    public readonly bool $isDebug;
+
+    /** @internal */
+    public readonly Router $router;
+
+    private readonly Dispatcher $dispatcher;
+
+    /** @var list<string> the seeds, by the name of their file */
+    private array $seeds = [];
+
+    /**
+     * An API without routes yet, for a test; a project is opened with {@see open()}.
+     *
+     * @param string $folder the folder of the project, where a relative path starts
+     */
+    public function __construct(public readonly Env $env, private readonly string $folder = '')
     {
-        $this->router = new Router();
-        $this->versions = new VersionPolicy();
-        $container->instance(self::class, $this);
-        $container->instance(Container::class, $container);
-        $container->instance(Router::class, $this->router);
-        $container->instance(VersionPolicy::class, $this->versions);
+        $this->isDebug = $env->bool('APP_DEBUG')
+            && in_array($env->get('APP_ENV', 'production'), self::DEBUG_ENVIRONMENTS, true);
+        $this->container = Services::of($env, $folder);
+        $this->container->instance(self::class, $this);
+        $this->router = new Router($this->container);
+        $this->dispatcher = new Dispatcher($this);
     }
 
     /**
-     * Builds an application from a project folder: `.env`, `config/*.php` and the routes files of `routes/`.
+     * The API of a project: the settings of its `.env`, and what its `routes/api.php` declares.
+     *
+     * @param array<string, string> $settings those that replace the ones of the environment, for a test
      */
-    public static function create(string $basePath): self
+    public static function open(string $folder, array $settings = []): self
     {
-        $env = Env::load($basePath . '/.env');
-        $config = Config::load($basePath . '/config', $env);
-        $container = self::container($env, $config);
-        $app = new self($container, self::debug($config));
-        $app->versions->deprecateFromConfig($config->get('versions.deprecated'));
-        $app->loadRoutes($basePath . '/routes');
+        $app = new self(Env::load($folder . '/.env', $settings), $folder);
+        PhpFile::closure($folder . '/' . self::ROUTES, self::EXAMPLE)($app);
 
         return $app;
     }
 
-    private static function container(Env $env, Config $config): Container
-    {
-        $container = new Container();
-        $container->instance(Env::class, $env);
-        $container->instance(Config::class, $config);
-        Services::register($container, $env);
-
-        return $container;
-    }
-
     /**
-     * `APP_DEBUG` counts in the environments of a developer only.
-     */
-    private static function debug(Config $config): bool
-    {
-        return $config->bool('app.debug') && in_array($config->string('app.env'), self::DEBUG_ENVIRONMENTS, true);
-    }
-
-    /**
-     * Loads `routes/api.php`, which lists the domains of each version, such as
-     * `return static function (Router $router): void { $router->version(1, Users::routes(...)); };`.
+     * Runs the middlewares around every route, the first one outermost. The call of a tool passes them as a request to
+     * `/mcp`: guard some of the routes with a {@see Route::group()}, never by their path here.
      *
-     * A project may also have a file per version: `routes/v{n}.php` and each file of `routes/v{n}/`, such as
-     * `routes/v1/users.php`, are loaded under the `/v{n}` prefix. Each one returns such a function too.
+     * @param Middleware ...$middlewares
      */
-    public function loadRoutes(string $directory): void
+    public function use(string|MiddlewareInterface ...$middlewares): self
     {
-        foreach (RoutesFiles::in($directory) as $version => $files) {
-            $this->loadVersion($version, $files);
-        }
+        $this->dispatcher->use(...$middlewares);
 
-        foreach (Files::matching($directory . '/' . RoutesFiles::API) as $file) {
-            PhpFile::closure($file, self::EXAMPLE)($this->router);
-        }
+        return $this;
     }
 
     /**
-     * @param list<string> $files
+     * Limits each client, by its address, to this number of requests in this number of seconds: `429` beyond.
      */
-    private function loadVersion(int $version, array $files): void
+    public function throttle(int $requests, int $seconds): self
     {
-        foreach ($files as $file) {
-            $this->router->version($version, PhpFile::closure($file, self::EXAMPLE));
+        return $this->use($this->container->make(Throttle::class)->allowing($requests, $seconds));
+    }
+
+    /**
+     * Serves the routes of each domain under the prefix of a version, `/v1`.
+     *
+     * @param list<Route|Group> ...$domains
+     */
+    public function version(int $version, array ...$domains): self
+    {
+        $this->router->declare($version);
+
+        foreach ($domains as $routes) {
+            $this->router->add($routes, $version);
         }
+
+        return $this;
     }
 
     /**
-     * @param class-string<MiddlewareInterface>|MiddlewareInterface ...$middleware
+     * Serves routes out of every version, such as the webhook of a provider.
+     *
+     * @param list<Route|Group> $routes
      */
-    public function middleware(string|MiddlewareInterface ...$middleware): void
+    public function routes(array $routes): self
     {
-        $this->middleware = [...$this->middleware, ...array_values($middleware)];
+        $this->router->add($routes);
+
+        return $this;
     }
 
     /**
-     * Writes one line per request to the log.
+     * Announces the end of a version on each of its responses: `$app->deprecate(1, '2026-12-23', '2027-07-01')`.
+     *
+     * @param string $since the day that it is deprecated
+     * @param string|null $sunset the day that it stops answering
      */
-    public function log(RequestLog $log): void
+    public function deprecate(int $version, string $since, ?string $sunset = null): self
     {
-        $this->log = $log;
+        $this->router->deprecate($version, new Deprecation($since, $sunset));
+
+        return $this;
+    }
+
+    /**
+     * The files of `database/seeds` that `orbel db seed` runs, in order: `$app->seeds('users')` for `users.php`.
+     */
+    public function seeds(string ...$names): self
+    {
+        $this->seeds = [...$this->seeds, ...array_values($names)];
+
+        return $this;
+    }
+
+    /**
+     * Runs the seeds, and tells how many rows each one added. It stops at the first row refused.
+     *
+     * @return array<string, int>
+     */
+    public function seed(): array
+    {
+        $seeder = new Seeder();
+
+        foreach ($this->seeds as $name) {
+            $file = sprintf('%s/database/seeds/%s.php', $this->folder, $name);
+            $this->plant(PhpFile::closure($file, self::SEED), $seeder);
+        }
+
+        return $seeder->counts;
     }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = RequestId::from($request);
-        $logger = $this->logger();
-        $logger->request($id->value);
-
-        try {
-            return $this->answer($request->withAttribute(RequestId::class, $id), $id);
-        } finally {
-            $logger->request(null);
-        }
+        return $this->dispatcher->handle($request);
     }
 
     /**
-     * The logger that gives each line the id of its request; a logger of another class reads it in the context.
-     */
-    private function logger(): Logger
-    {
-        $logger = $this->dispatcher()->logger();
-
-        return $logger instanceof Logger ? $logger : $this->container->make(Logger::class);
-    }
-
-    private function answer(ServerRequestInterface $request, RequestId $id): ResponseInterface
-    {
-        $start = hrtime(true);
-        $response = $this->finish($request, $this->dispatch($request), $id);
-        $response = $this->inert($response, $request, $id);
-
-        if ($request->getMethod() === 'HEAD') {
-            $response = $response->withBody(Stream::create(''));
-        }
-
-        $this->log?->write($request, $response, $id, (hrtime(true) - $start) / 1e6);
-
-        return $response;
-    }
-
-    private function dispatch(ServerRequestInterface $request): ResponseInterface
-    {
-        $errors = new PhpErrors($this->dispatcher()->logger(...));
-
-        return $this->builtIn($request) ?? $errors->during(fn(): ResponseInterface => $this->routed($request));
-    }
-
-    /**
-     * The answer of Orbel itself: `/health` to any host, for a probe that calls the API by its address, the `421` of
-     * a request to a host that is not one of the API, or `/docs` in debug.
-     */
-    private function builtIn(ServerRequestInterface $request): ?ResponseInterface
-    {
-        return self::health($request) ?? $this->misdirected($request) ?? $this->docs($request);
-    }
-
-    private function misdirected(ServerRequestInterface $request): ?ResponseInterface
-    {
-        $hosts = $this->container->make(Hosts::class);
-
-        return $this->checksHost($hosts) && !$hosts->own($request->getHeaderLine('Host'))
-            ? ProblemDetails::response(421, 'This API does not answer this host.')
-            : null;
-    }
-
-    /**
-     * The host is always checked in debug, where another site could read `/docs` and the errors; out of debug, when
-     * `APP_HOSTS` is set.
-     */
-    private function checksHost(Hosts $hosts): bool
-    {
-        return $this->debug || $hosts->listed !== [];
-    }
-
-    private static function health(ServerRequestInterface $request): ?ResponseInterface
-    {
-        return $request->getUri()->getPath() === '/health' && in_array($request->getMethod(), ['GET', 'HEAD'], true)
-            ? Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store')
-            : null;
-    }
-
-    private function docs(ServerRequestInterface $request): ?ResponseInterface
-    {
-        return $this->debug ? new ApiDocs($this)->handle($request) : null;
-    }
-
-    /**
-     * The answer of the routes, through the global middleware and the MCP endpoint: a PHP warning or notice there is
-     * an error of the request, as `dispatch()` runs it with {@see PhpErrors}.
-     */
-    private function routed(ServerRequestInterface $request): ResponseInterface
-    {
-        $dispatcher = $this->dispatcher();
-
-        try {
-            $middleware = array_map($dispatcher->resolve(...), $this->middleware);
-            $handler = new McpEndpoint($dispatcher, $middleware);
-
-            return new Pipeline($middleware, $handler)->handle($this->versions->resolve($request));
-        } catch (Throwable $error) {
-            $dispatcher->report($error, $request);
-
-            return ProblemDetails::fromThrowable($error, $this->debug);
-        }
-    }
-
-    /**
-     * The response, or a `500` when a browser could run its body, such as an HTML page of a middleware that loads
-     * scripts of another site: the emitter would refuse to send it.
-     */
-    private function inert(
-        ResponseInterface $response,
-        ServerRequestInterface $request,
-        RequestId $id,
-    ): ResponseInterface {
-        try {
-            new InertBody($response);
-        } catch (UnsafeBodyException $error) {
-            $this->dispatcher()->report($error, $request);
-
-            return $this->finish($request, ProblemDetails::fromThrowable($error, $this->debug), $id);
-        }
-
-        return $response;
-    }
-
-    /**
-     * The response with its request id, `Deprecation` and `Sunset` for a deprecated version, `Vary: Accept-Version`
-     * on a path without a version, and the HTTP semantics.
-     */
-    private function finish(
-        ServerRequestInterface $request,
-        ResponseInterface $response,
-        RequestId $id,
-    ): ResponseInterface {
-        $response = $this->versions->announce($request, $response->withHeader(RequestId::HEADER, $id->value));
-
-        if (!$this->versions->isVersioned($request->getUri()->getPath())) {
-            $response = $response->withAddedHeader('Vary', 'Accept-Version');
-        }
-
-        return HttpSemantics::finish($request, $response);
-    }
-
-    private function dispatcher(): RouteDispatcher
-    {
-        return new RouteDispatcher($this);
-    }
-
-    /**
-     * Runs a callback with the router, to declare routes outside `routes/` (tests, packages).
+     * The database of the API, with the folder of its migrations.
      *
-     * @param Closure(Router): void $routes
+     * @internal
      */
-    public function routes(Closure $routes): void
+    public function migrator(): Migrator
     {
-        $routes($this->router);
+        $folder = $this->folder . '/database/migrations';
+
+        return new Migrator($this->container->make(Database::class), $folder);
+    }
+
+    /**
+     * Runs a seed with the services that it names by their type.
+     */
+    private function plant(Closure $seed, Seeder $seeder): void
+    {
+        $services = array_map(
+            fn(ReflectionParameter $parameter): mixed => (string) $parameter->getType() === Seeder::class
+                ? $seeder
+                : $this->container->get((string) $parameter->getType()),
+            new ReflectionFunction($seed)->getParameters(),
+        );
+
+        $seed(...$services);
     }
 }

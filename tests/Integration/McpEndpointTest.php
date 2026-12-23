@@ -4,74 +4,37 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use Closure;
-use Orbel\Container\Container;
 use Orbel\Foundation\Application;
-use Orbel\Foundation\Hosts;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\ArrayCounter;
-use Orbel\Tests\Fixtures\JsonPath;
 use Orbel\Tests\Fixtures\RecordPaths;
+use Orbel\Tests\Fixtures\ToolClient;
 use Orbel\Throttle\Throttle;
-use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
-/**
- * The HTTP side of the MCP endpoint: what it accepts, from whom, and through which middleware.
- */
 final class McpEndpointTest extends TestCase
 {
     private const array PING = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
 
-    private const array CALL_ADMIN = [
-        'jsonrpc' => '2.0',
-        'id' => 1,
-        'method' => 'tools/call',
-        'params' => ['name' => 'get_admin'],
-    ];
-
-    private TestClient $client;
-
-    #[Override]
-    protected function setUp(): void
-    {
-        $this->client = new TestClient(self::app(self::ping(...)));
-    }
-
     public function testNotificationsAreAccepted(): void
     {
-        $response = $this->client->post('/mcp', ['jsonrpc' => '2.0', 'method' => 'notifications/initialized']);
-
-        self::assertSame(202, $response->status());
+        self::client()->post('/mcp', ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])->assertStatus(202);
     }
 
     public function testTheEndpointOnlyReadsJson(): void
     {
         // A web page of another site can send text/plain without a CORS preflight.
-        self::assertSame(415, $this->client->post('/mcp', self::PING, ['Content-Type' => 'text/plain'])->status());
+        self::client()->post('/mcp', self::PING, ['Content-Type' => 'text/plain'])->assertStatus(415);
     }
 
     public function testTheEndpointOnlyAcceptsPost(): void
     {
-        $response = $this->client->get('/mcp');
-
-        self::assertSame(405, $response->status());
-        self::assertSame('POST', $response->header('Allow'));
-    }
-
-    public function testTheEndpointRunsGlobalMiddleware(): void
-    {
-        $app = self::app(self::ping(...));
-        $app->middleware(AddHeader::class);
-
-        $response = new TestClient($app)->post('/mcp', self::PING);
-
-        self::assertSame(['jsonrpc' => '2.0', 'id' => 1, 'result' => []], $response->json());
-        self::assertSame('yes', $response->header('X-Orbel-Test'));
+        self::client()->get('/mcp')->assertStatus(405)->assertHeader('Allow', 'POST');
     }
 
     #[TestWith(['null', 403])]
@@ -80,108 +43,82 @@ final class McpEndpointTest extends TestCase
     #[TestWith(['http://LOCALHOST:8000', 200])]
     public function testTheEndpointOnlyTakesMessagesFromItsOwnOrigin(string $origin, int $status): void
     {
-        self::assertSame($status, $this->fromOrigin($origin)->status());
+        self::from($origin)->assertStatus($status);
     }
 
     public function testAMessageFromAnotherSiteIsRefused(): void
     {
-        $foreign = $this->fromOrigin('https://evil.example');
-
-        self::assertSame(403, $foreign->status());
-        self::assertSame('MCP messages from another origin are refused.', $foreign->json()['detail'] ?? null);
+        self::from('https://evil.example')
+            ->assertStatus(403)
+            ->assertJsonPath('detail', 'MCP messages from another origin are refused.');
     }
 
     public function testTheOriginIsAHostOfTheApi(): void
     {
         $headers = ['Host' => 'api.example.com', 'Origin' => 'https://api.example.com'];
-        $app = self::app(self::ping(...));
 
-        self::assertSame(403, new TestClient($app)->post('/mcp', self::PING, $headers)->status());
-
-        $app->container->instance(Hosts::class, new Hosts(['api.example.com']));
-
-        self::assertSame(200, new TestClient($app)->post('/mcp', self::PING, $headers)->status());
+        self::client()->post('/mcp', self::PING, $headers)->assertStatus(403);
+        self::client(['APP_HOSTS' => 'api.example.com'])->post('/mcp', self::PING, $headers)->assertOk();
     }
 
-    public function testAMessageWithoutOriginIsAccepted(): void
+    public function testACallPassesTheMiddlewaresOfTheApiOnceAndThoseOfItsRoute(): void
     {
-        self::assertSame(200, $this->client->post('/mcp', self::PING)->status());
-        self::assertSame(403, $this->client->post('/mcp', self::PING, ['Origin' => 'null'])->status());
+        [$api, $route] = [new RecordPaths(), new RecordPaths()];
+        $app = self::app()->use($api, AddHeader::class)->routes([
+            Route::group('/admin')->use($route)->routes([Route::get('', static fn(): array => [])->mcp()]),
+        ]);
+        $agent = new ToolClient($app);
+
+        $agent->send('ping')->assertJson(['jsonrpc' => '2.0', 'id' => 1, 'result' => []]);
+        $agent->send('ping')->assertHeader('X-Orbel-Test', 'yes');
+        self::assertFalse($agent->call('get_admin')['isError']);
+        self::assertSame([['/mcp', '/mcp', '/mcp'], ['/admin']], [$api->paths, $route->paths]);
     }
 
-    public function testAToolCallGoesThroughTheGlobalMiddlewareAgain(): void
+    public function testACallCountsOnceInTheThrottleOfTheApi(): void
     {
-        $paths = new RecordPaths();
-        $app = self::app(self::admin(...));
-        $app->middleware($paths);
-        $params = ['name' => 'get_admin', 'arguments' => []];
-        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => $params];
+        $agent = new ToolClient(self::app()->use(new Throttle(new ArrayCounter())->allowing(1, 3600)));
 
-        new TestClient($app)->post('/mcp', $call);
-
-        // A middleware that guards a path also guards the tool of the route on that path.
-        self::assertSame(['/mcp', '/admin'], $paths->paths);
+        $agent->send('tools/call', ['name' => 'get_ping'])
+            ->assertHeader('RateLimit-Remaining', '0')
+            ->assertJsonPath('result.isError', false);
+        $agent->send('tools/call', ['name' => 'get_ping'])->assertStatus(429);
     }
 
-    public function testAToolCallCountsOnceInTheThrottle(): void
+    public function testACallCountsInTheThrottleOfItsRoute(): void
     {
-        $app = self::app(self::admin(...));
-        $app->middleware(new Throttle(new ArrayCounter())->allowing(1, 3600));
-        $client = new TestClient($app);
-        $first = $client->post('/mcp', self::CALL_ADMIN);
+        $limited = Route::get('/limited', static fn(): array => [])
+            ->use(new Throttle(new ArrayCounter())->allowing(1, 3600))
+            ->mcp();
+        $agent = new ToolClient(Api::of([$limited]));
 
-        self::assertSame('0', $first->header('RateLimit-Remaining'));
-        self::assertFalse(JsonPath::at($first->json(), 'result.isError'));
-        self::assertSame(429, $client->post('/mcp', self::CALL_ADMIN)->status());
+        self::assertFalse($agent->call('get_limited')['isError']);
+        self::assertTrue($agent->call('get_limited')['isError']);
     }
 
-    public function testAToolCallStillCountsInTheThrottleOfItsRoute(): void
+    public function testWithoutAToolThereIsNoEndpoint(): void
     {
-        $app = self::app(self::limitedAdmin(...));
-        $app->middleware(new Throttle(new ArrayCounter()));
-        $client = new TestClient($app);
-        $client->post('/mcp', self::CALL_ADMIN);
-
-        self::assertTrue(JsonPath::at($client->post('/mcp', self::CALL_ADMIN)->json(), 'result.isError'));
-    }
-
-    public function testWithoutExposedRoutesThereIsNoEndpoint(): void
-    {
-        $app = new Application(new Container());
-
-        self::assertSame(404, new TestClient($app)->post('/mcp', self::PING)->status());
+        new TestClient(Api::with())->post('/mcp', self::PING)->assertNotFound();
     }
 
     /**
-     * @param Closure(Router): void $routes
+     * @param array<string, string> $settings
      */
-    private static function app(Closure $routes): Application
+    private static function app(array $settings = []): Application
     {
-        $app = new Application(new Container());
-        $app->routes($routes);
-
-        return $app;
+        return Api::of([Route::get('/ping', static fn(): array => [])->mcp()], $settings);
     }
 
-    private static function ping(Router $router): void
+    /**
+     * @param array<string, string> $settings
+     */
+    private static function client(array $settings = []): TestClient
     {
-        $router->get('/ping', static fn(): array => [])->mcp();
+        return new TestClient(self::app($settings));
     }
 
-    private static function admin(Router $router): void
+    private static function from(string $origin): TestResponse
     {
-        $router->get('/admin', static fn(): array => ['secret' => true])->mcp();
-    }
-
-    private static function limitedAdmin(Router $router): void
-    {
-        $router->get('/admin', static fn(): array => ['secret' => true])
-            ->middleware(new Throttle(new ArrayCounter())->allowing(1, 3600))
-            ->mcp();
-    }
-
-    private function fromOrigin(string $origin): TestResponse
-    {
-        return $this->client->post('/mcp', self::PING, ['Host' => 'localhost:8000', 'Origin' => $origin]);
+        return self::client()->post('/mcp', self::PING, ['Host' => 'localhost:8000', 'Origin' => $origin]);
     }
 }

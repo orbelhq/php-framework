@@ -1,3 +1,0 @@
-    /** The filters and the sort of index(). */
-    public const array INDEX = {{index}};
-

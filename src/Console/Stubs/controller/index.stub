@@ -1,8 +1,0 @@
-
-    /**
-     * @return Paginated<{{name}}Resource>
-     */
-    public function index(Page $page, Input $input): Paginated
-    {
-        return {{name}}Resource::collection($this->service->list($page, $input->all()));
-    }

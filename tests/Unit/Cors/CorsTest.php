@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Cors;
 
-use Orbel\Container\Container;
+use Nyholm\Psr7\ServerRequest;
 use Orbel\Cors\Cors;
-use Orbel\Foundation\Application;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\Api;
 use PHPUnit\Framework\TestCase;
 
 final class CorsTest extends TestCase
 {
     public function testPreflightRequestsAreAnsweredWithoutReachingTheRoute(): void
     {
-        $response = $this->client(new Cors(['https://app.example.com']))->request('OPTIONS', '/v1/users', headers: [
+        $response = $this->client(new Cors(['https://app.example.com']))->send(self::options([
             'Origin' => 'https://app.example.com',
             'Access-Control-Request-Method' => 'POST',
             'Access-Control-Request-Headers' => 'Authorization, Content-Type',
-        ]);
+        ]));
 
         self::assertSame(204, $response->status());
         self::assertSame('https://app.example.com', $response->header('Access-Control-Allow-Origin'));
@@ -30,13 +30,12 @@ final class CorsTest extends TestCase
         self::assertSame('', $response->header('Access-Control-Allow-Credentials'));
     }
 
-    public function testAPreflightIsCachedForTheMaxAgeOfACopy(): void
+    public function testAPreflightIsCachedForItsMaxAge(): void
     {
-        $cors = new Cors(['https://app.example.com']);
         $preflight = ['Origin' => 'https://app.example.com', 'Access-Control-Request-Method' => 'GET'];
 
-        $longer = $this->client($cors->withMaxAge(3600))->request('OPTIONS', '/v1/users', headers: $preflight);
-        $default = $this->client($cors)->request('OPTIONS', '/v1/users', headers: $preflight);
+        $longer = $this->client(new Cors(maxAge: 3600))->send(new ServerRequest('OPTIONS', '/v1/users', $preflight));
+        $default = $this->client(new Cors())->send(new ServerRequest('OPTIONS', '/v1/users', $preflight));
 
         self::assertSame('3600', $longer->header('Access-Control-Max-Age'));
         self::assertSame('600', $default->header('Access-Control-Max-Age'));
@@ -46,9 +45,9 @@ final class CorsTest extends TestCase
     {
         $client = $this->client(new Cors(['https://app.example.com'], credentials: true));
         $origin = ['Origin' => 'https://app.example.com'];
-        $preflight = $client->request('OPTIONS', '/v1/users', headers: $origin + [
+        $preflight = $client->send(new ServerRequest('OPTIONS', '/v1/users', $origin + [
             'Access-Control-Request-Method' => 'PATCH',
-        ]);
+        ]));
 
         self::assertSame('true', $client->get('/v1/users', $origin)->header('Access-Control-Allow-Credentials'));
         self::assertSame('true', $preflight->header('Access-Control-Allow-Credentials'));
@@ -72,9 +71,9 @@ final class CorsTest extends TestCase
 
     public function testAnOptionsRequestThatAsksForNoMethodIsNoPreflight(): void
     {
-        $response = $this->client(new Cors(['https://app.example.com']))->request('OPTIONS', '/v1/users', headers: [
+        $response = $this->client(new Cors(['https://app.example.com']))->send(self::options([
             'Origin' => 'https://app.example.com',
-        ]);
+        ]));
 
         self::assertSame('', $response->header('Access-Control-Max-Age'));
     }
@@ -123,22 +122,18 @@ final class CorsTest extends TestCase
         self::assertSame('Origin', $client->get('/v1/users')->header('Vary'));
     }
 
+    /**
+     * @param array<string, string> $headers
+     */
+    private static function options(array $headers): ServerRequest
+    {
+        return new ServerRequest('OPTIONS', '/v1/users', $headers);
+    }
+
     private function client(Cors $cors): TestClient
     {
-        $app = new Application(new Container());
-        $app->routes(self::versions(...));
-        $app->middleware($cors);
+        $app = Api::with()->use($cors)->version(1, [Route::get('/users', static fn(): array => [])]);
 
         return new TestClient($app);
-    }
-
-    private static function versions(Router $router): void
-    {
-        $router->version(1, self::routes(...));
-    }
-
-    private static function routes(Router $router): void
-    {
-        $router->get('/users', static fn(): array => []);
     }
 }

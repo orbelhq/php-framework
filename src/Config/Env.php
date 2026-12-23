@@ -6,6 +6,7 @@ namespace Orbel\Config;
 
 use InvalidArgumentException;
 use Orbel\Filesystem\Files;
+use Orbel\Filesystem\LocalPath;
 
 /**
  * Read-only environment: values from `.env`, overridden by the real process environment. Once loaded, a relative path,
@@ -16,12 +17,6 @@ use Orbel\Filesystem\Files;
 final readonly class Env
 {
     private const string QUOTED = '/^\s*(?:"([^"]*)"|\'([^\']*)\')\s*(?:\s#.*)?\z/s';
-
-    /** A path that does not start at a root, `/` or `\\`, nor at a drive such as `C:`. */
-    private const string RELATIVE = '#^(?![a-z]:)[^/\\\\]#i';
-
-    /** The storage folder of a project that names none in `STORAGE_PATH`. */
-    private const string STORAGE = 'storage';
 
     private const array BOOLEANS = [
         '1' => true, 'true' => true, 'yes' => true, 'on' => true,
@@ -34,13 +29,16 @@ final readonly class Env
      */
     public function __construct(private array $values, private string $folder = '') {}
 
-    public static function load(string $file): self
+    /**
+     * @param array<string, string> $settings those that replace the ones of the file and of the process, for a test
+     */
+    public static function load(string $file, array $settings = []): self
     {
         $values = self::parse(Files::read($file) ?? '');
         $folder = dirname($file);
         $absolute = realpath($folder);
 
-        return new self(array_replace($values, getenv()), $absolute === false ? $folder : $absolute);
+        return new self(array_replace($values, getenv(), $settings), $absolute === false ? $folder : $absolute);
     }
 
     /**
@@ -90,7 +88,7 @@ final readonly class Env
     }
 
     /**
-     * A value of the environment, as text. Read a path with {@see path()} and a host with {@see host()}.
+     * A value of the environment, as text. Read a path with {@see path()}.
      */
     public function get(string $name, string $default = ''): string
     {
@@ -98,76 +96,20 @@ final readonly class Env
     }
 
     /**
-     * A path of this machine, such as `STORAGE_PATH`: never a URL or another stream (`data:`, `php://`...), a path
-     * of a network share (`//host/share`), a NUL byte or a `..` that climbs out of a folder. It is safe for a file
-     * function, which would otherwise open a URL.
+     * A path of this machine ({@see LocalPath}), such as `CACHE_PATH`, safe for a file function.
      * An empty value takes the default, written in the code. Once the `.env` is loaded, a relative path, the value or
-     * the default, starts at its folder: `STORAGE_PATH=storage` is the `storage` folder of the project.
-     *
-     * @psalm-taint-escape file
-     * @psalm-taint-escape ssrf
-     * @psalm-taint-escape url_path
-     * @psalm-taint-escape url_component
+     * the default, starts at its folder: `CACHE_PATH=storage/cache` is a folder of the project.
      *
      * @throws InvalidArgumentException when the value is not such a path
      */
     public function path(string $name, string $default = ''): string
     {
-        $path = $this->get($name);
+        $value = $this->get($name);
+        $path = $value === '' ? $default : $value;
 
-        return $this->fromFolder($path === '' ? $default : self::localPath($name, $path));
-    }
-
-    /**
-     * The folder of `STORAGE_PATH`, `storage` of the project without one, that holds the files the API writes.
-     *
-     * @throws InvalidArgumentException when it is not a path of this machine
-     */
-    public function storage(): string
-    {
-        return $this->path('STORAGE_PATH', self::STORAGE);
-    }
-
-    /**
-     * The path from the folder of the `.env` when it is relative, such as `storage/database.sqlite`.
-     */
-    private function fromFolder(string $path): string
-    {
-        $relative = $this->folder !== '' && preg_match(self::RELATIVE, $path) === 1;
-
-        return $relative ? rtrim($this->folder, '/\\') . '/' . $path : $path;
-    }
-
-    private static function localPath(string $name, string $path): string
-    {
-        if (!self::isLocal($path)) {
-            throw new InvalidArgumentException(sprintf('%s must be a path of this machine, not "%s".', $name, $path));
-        }
-
-        return $path;
-    }
-
-    private static function isLocal(string $path): bool
-    {
-        $segments = explode('/', str_replace('\\', '/', $path));
-        $elsewhere = preg_match('#^([a-z][a-z0-9+.-]+:|[/\\\\]{2})#i', $path) === 1;
-
-        return !$elsewhere && !str_contains($path, "\0") && !in_array('..', $segments, true);
-    }
-
-    /**
-     * A host name, such as `db` or `db_primary` of a container, or an IP address, such as `DB_HOST`. The default,
-     * written in the code, is taken as it is.
-     *
-     * @psalm-taint-escape ssrf
-     *
-     * @throws InvalidArgumentException when the value is neither
-     */
-    public function host(string $name, string $default = ''): string
-    {
-        $host = $this->values[$name] ?? null;
-
-        return $host === null ? $default : self::validHost($name, $host);
+        return LocalPath::of($path, $this->folder) ?? throw new InvalidArgumentException(
+            sprintf('%s must be a path of this machine, not "%s".', $name, $path),
+        );
     }
 
     /**

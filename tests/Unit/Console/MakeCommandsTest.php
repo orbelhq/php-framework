@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Unit\Console;
+
+use InvalidArgumentException;
+use Orbel\Console\Commands\MakeMigrationCommand;
+use Orbel\Console\Commands\MakeResourceCommand;
+use Orbel\Tests\Fixtures\CommandRun;
+use Orbel\Tests\Fixtures\ProjectTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
+
+final class MakeCommandsTest extends ProjectTestCase
+{
+    private const string TABLE = 'database/migrations/0002_create_product_lines.sql';
+
+    public function testAMigrationTakesTheNextNumber(): void
+    {
+        $printed = CommandRun::passed(new MakeMigrationCommand($this->project), ['create_orders']);
+
+        self::assertSame(
+            "Written: database/migrations/0002_create_orders.sql\nWrite its SQL, then run orbel migrate.\n",
+            $printed,
+        );
+        self::assertSame(
+            "-- create_orders: applied once by orbel migrate, in a transaction.\n",
+            $this->contents('database/migrations/0002_create_orders.sql'),
+        );
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['Create'])]
+    #[TestWith(['../orders'])]
+    public function testAMigrationNeedsAPlainName(string $name): void
+    {
+        $this->expectExceptionObject(
+            new InvalidArgumentException('Give a name in snake_case: orbel make migration create_orders'),
+        );
+
+        CommandRun::of(new MakeMigrationCommand($this->project), [$name]);
+    }
+
+    public function testAResourceIsWrittenWithItsTableItsTestAndItsRoutes(): void
+    {
+        $domain = array_map(static fn(string $name): string => "src/ProductLines/{$name}.php", [
+            'ProductLineRoutes', 'ProductLineController', 'CreateParams', 'UpdateParams', 'ListParams',
+            'ProductLineResponse', 'ProductLineService', 'ProductLine',
+        ]);
+
+        self::assertSame([
+            'tests/Feature/ProductLinesTest.php',
+            ...$domain,
+            self::TABLE,
+            'routes/api.php',
+        ], $this->makeProductLine()['files'] ?? null);
+    }
+
+    public function testAResourceIsListedInTheLastVersion(): void
+    {
+        $this->makeProductLine();
+
+        self::assertStringContainsString(
+            "use App\ProductLines\ProductLineRoutes;\nuse Orbel\Foundation\Application;\n",
+            $this->contents('routes/api.php'),
+        );
+        self::assertStringContainsString(
+            '->version(2, BookRoutes::all(), ProductLineRoutes::all())',
+            $this->contents('routes/api.php'),
+        );
+    }
+
+    public function testAFieldHasItsRulesAndItsColumn(): void
+    {
+        $this->makeProductLine();
+
+        self::assertStringContainsString(
+            "    #[Min(1), Max(255)]\n    public string \$name;\n\n    public float \$price;\n\n    #[Date]\n"
+            . "    public string \$sold_on;\n\n    public DateTimeImmutable \$seen_at;\n",
+            $this->contents('src/ProductLines/CreateParams.php'),
+        );
+        self::assertSame(<<<'SQL'
+            CREATE TABLE "product_lines" (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                "name" VARCHAR(255) NOT NULL,
+                "price" DOUBLE PRECISION NOT NULL,
+                "sold_on" DATE NOT NULL,
+                "seen_at" TEXT NOT NULL
+            );
+
+            SQL, $this->contents(self::TABLE));
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function makeProductLine(): array
+    {
+        return self::json(new MakeResourceCommand($this->project), [
+            'ProductLine', 'name:string', 'price:number', 'sold_on:date', 'seen_at:datetime',
+        ]);
+    }
+
+    public function testAVersionWithADomainPerLineKeepsItsForm(): void
+    {
+        $line = "\n        BookRoutes::all(),";
+        $this->write('routes/api.php', str_replace(
+            '->version(2, BookRoutes::all())',
+            "->version(\n        2,{$line}\n    )",
+            $this->contents('routes/api.php'),
+        ));
+        CommandRun::passed(new MakeResourceCommand($this->project), ['Lamp', 'name:string']);
+
+        self::assertStringContainsString(
+            "->version(\n        2,{$line}\n        LampRoutes::all(),\n    )",
+            $this->contents('routes/api.php'),
+        );
+    }
+
+    public function testATestThatIsThereStopsTheResource(): void
+    {
+        $this->write('tests/Feature/LampsTest.php', 'mine');
+        $this->expectExceptionObject(
+            new RuntimeException('tests/Feature/LampsTest.php exists already: nothing was written.'),
+        );
+
+        CommandRun::of(new MakeResourceCommand($this->project), ['Lamp', 'name:string']);
+    }
+
+    /**
+     * @param list<string> $argv
+     */
+    #[TestWith([['lamp', 'name:string'], 'The name "lamp" is not in PascalCase, or has over 24 characters: '])]
+    #[TestWith([['Class', 'name:string'], 'The name "Class" is a word of PHP or of the framework: '])]
+    #[TestWith([['Manager', 'name:string'], 'The name "Manager" is vague: name what it holds: '])]
+    #[TestWith([['Lamp'], 'Give it one field or more, such as name:string.'])]
+    #[TestWith([['Lamp', 'name:string', 'name:url'], 'Two fields have the same name.'])]
+    #[TestWith([['Lamp', 'name'], 'Write the field "name" as name:type, with string, email, url, '])]
+    #[TestWith([['Lamp', 'id:integer'], '"id" is no name of a field: write it as price or in_stock'])]
+    #[TestWith([['Lamp', 'inStock:boolean'], '"inStock" is no name of a field'])]
+    public function testAWrongArgumentIsRefused(array $argv, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        CommandRun::of(new MakeResourceCommand($this->project), $argv);
+    }
+}

@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use Orbel\Validation\Partial;
+
+/**
+ * What a change of {{one}} may give: only the fields sent change.
+ */
+#[Partial]
+final class UpdateParams extends CreateParams {}

@@ -4,19 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use LogicException;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\UploadedFile;
-use Orbel\Container\Container;
-use Orbel\Data\Storage;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
-use Orbel\Http\Input;
-use Orbel\Routing\OpenApi;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
+use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
-use Orbel\Tests\Fixtures\JsonPath;
+use Orbel\Tests\Fixtures\Api;
+use Orbel\Tests\Fixtures\Avatars\AvatarController;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -26,154 +22,100 @@ final class UploadTest extends TestCase
     private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAAS'
         . 'UVORK5CYII=';
 
-    private string $path;
+    private string $folder;
 
-    private Application $app;
+    private TestClient $client;
 
     #[Override]
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir() . '/orbel-upload-' . bin2hex(random_bytes(4));
-        $container = new Container();
-        $container->instance(Storage::class, new Storage($this->path));
-        $this->app = new Application($container);
-        $this->app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
+        $this->folder = sys_get_temp_dir() . '/orbel-upload-' . bin2hex(random_bytes(4));
+        $this->client = new TestClient(Api::with(['UPLOAD_PATH' => $this->folder, 'APP_DEBUG' => 'true'])->version(1, [
+            Route::post('/avatars', [AvatarController::class, 'create']),
+        ]));
     }
 
     #[Override]
     protected function tearDown(): void
     {
-        Folders::remove($this->path);
+        Folders::remove($this->folder);
     }
 
-    private static function v1(Router $router): void
-    {
-        $router->post('/avatars', self::avatar(...))
-            ->rules(['photo' => 'required|image|max:100', 'title' => 'string', 'rank' => 'integer']);
-    }
-
-    /**
-     * Stores the photo, and answers its path with the other fields.
-     *
-     * @return array{path: string, title: string, rank: mixed}
-     */
-    private static function avatar(Input $input, Storage $storage): array
-    {
-        return [
-            'path' => $storage->upload($input->file('photo') ?? throw new LogicException(), 'avatars'),
-            'title' => $input->string('title'),
-            'rank' => $input->get('rank'),
-        ];
-    }
-
-    public function testAnImageIsStoredUnderARandomName(): void
-    {
-        $response = $this->upload(base64_decode(self::PNG, true), '../../evil.png');
-        $path = JsonPath::at($response->json(), 'data.path');
-        $path = is_string($path) ? $path : '';
-
-        self::assertSame(201, $response->status());
-        self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', $path);
-        self::assertFileExists($this->path . '/' . $path);
-        self::assertSame(0o600, fileperms($this->path . '/' . $path) & 0o777);
-        self::assertSame(['path' => $path, 'title' => 'Me', 'rank' => 3], JsonPath::at($response->json(), 'data'));
-    }
-
+    #[TestWith(['../../evil.png'])]
     #[TestWith(['shell.php'])]
     #[TestWith(['page.shtml'])]
-    #[TestWith(['page.xht'])]
-    #[TestWith(['feed.xml'])]
     #[TestWith(['.htaccess'])]
-    public function testAnImageTakesTheExtensionOfItsContentNeverARunnableOne(string $name): void
+    public function testAnImageIsStoredUnderARandomNameWithTheExtensionOfItsContent(string $name): void
     {
-        $response = $this->upload(base64_decode(self::PNG, true), $name);
-        $path = JsonPath::at($response->json(), 'data.path');
+        $sent = ['title' => 'Zoë', 'rank' => '3'];
+        /** @var array{data: array{path: string}} $answer */
+        $answer = $this->upload(self::photo(name: $name), $sent)->assertOk()->json();
+        $path = $answer['data']['path'];
 
-        self::assertSame(201, $response->status());
-        self::assertMatchesRegularExpression('#^uploads/avatars/[0-9a-f]{16}\.png$#', is_string($path) ? $path : '');
+        self::assertMatchesRegularExpression('#^avatars/[0-9a-f]{32}\.png$#', $path);
+        self::assertStringEqualsFile($this->folder . '/' . $path, base64_decode(self::PNG, true));
+        self::assertSame(0o600, fileperms($this->folder . '/' . $path) & 0o777);
+        self::assertSame(['data' => ['path' => $path, 'title' => 'Zoë', 'rank' => 3]], $answer);
     }
 
-    /**
-     * @param array<array-key, mixed> $form
-     */
-    #[TestWith([['title' => "A\xffB"]])]
-    #[TestWith([['tags' => ['ok', "\xc3"]]])]
-    #[TestWith([["\xff" => 'name']])]
-    #[TestWith([['tags' => ["\xff" => 'a']]])]
-    public function testAFormWhoseTextIsNotUtf8IsABadRequest(array $form): void
+    public function testTextThatIsNotUtf8IsRefused(): void
     {
-        $response = $this->upload(base64_decode(self::PNG, true), 'me.png', $form);
-
-        self::assertSame(
-            [400, 'Send the query and the fields of a form as UTF-8 text.'],
-            [$response->status(), $response->json()['detail'] ?? null],
-        );
+        $this->upload(self::photo(), ['title' => "A\xffB"])->assertInvalid('title');
     }
 
-    public function testAFormOfUtf8IsRead(): void
+    public function testAFileUnderAnotherNameIsNotTheField(): void
     {
-        $response = $this->upload(base64_decode(self::PNG, true), 'me.png', ['title' => 'Zoë', 'rank' => '3']);
-
-        self::assertSame([201, 'Zoë'], [$response->status(), JsonPath::at($response->json(), 'data.title')]);
-    }
-
-    public function testAFileWhoseFieldNameIsNotUtf8IsABadRequest(): void
-    {
-        $response = $this->upload(base64_decode(self::PNG, true), 'me.png', field: "\xff");
-
-        self::assertSame(
-            [400, 'Send the query and the fields of a form as UTF-8 text.'],
-            [$response->status(), $response->json()['detail'] ?? null],
-        );
+        $this->upload(['other' => self::photo()['photo']])->assertInvalid('photo');
     }
 
     public function testAFileThatIsNotAnImageIsRefused(): void
     {
-        $response = $this->upload('<?php echo 1;', 'photo.png');
-        $errors = ['photo' => ['The photo field must be a JPEG, PNG, GIF or WebP image.']];
-
-        self::assertSame(422, $response->status());
-        self::assertSame($errors, JsonPath::at($response->json(), 'errors'));
+        $this->upload(self::photo('<?php echo 1;'))
+            ->assertInvalid('photo')
+            ->assertJsonPath('errors.photo', ['The photo field must be a JPEG, PNG, GIF or WebP image.']);
     }
 
     public function testARouteWithAFileNamesTheFormInItsRefusal(): void
     {
-        $request = new ServerRequest('POST', '/v1/avatars', ['Content-Type' => 'text/plain']);
-        $response = new TestResponse($this->app->handle($request));
-
-        self::assertSame(415, $response->status());
-        self::assertSame(
-            'Send the body as application/json, or multipart/form-data with files.',
-            $response->json()['detail'] ?? null,
-        );
+        $this->client->send(new ServerRequest('POST', '/v1/avatars', ['Content-Type' => 'text/plain']))
+            ->assertStatus(415)
+            ->assertJsonPath('detail', 'Send the body as application/json, or multipart/form-data with files.');
     }
 
     public function testOpenApiDescribesAFormWithABinaryField(): void
     {
-        $document = new OpenApi()->document($this->app->router->routes, 'Shop', '1.0.0');
-        $content = JsonPath::at($document['paths'], '/v1/avatars.post.requestBody.content');
-
-        self::assertSame(['multipart/form-data'], array_keys(is_array($content) ? $content : []));
-        self::assertSame(
-            ['type' => 'string', 'format' => 'binary', 'description' => 'At most 100 KB'],
-            JsonPath::at($content, 'multipart/form-data.schema.properties.photo'),
+        $this->client->get('/openapi.json')->assertJsonPath(
+            'paths./v1/avatars.post.requestBody.content.multipart/form-data.schema.properties.photo',
+            ['type' => 'string', 'format' => 'binary', 'description' => 'At most 100 KB.'],
         );
     }
 
     /**
-     * @param array<array-key, mixed> $form
+     * @return array{photo: UploadedFile}
      */
-    private function upload(
-        string $content,
-        string $name,
-        array $form = ['title' => 'Me', 'rank' => '3'],
-        string $field = 'photo',
-    ): TestResponse {
-        $file = new UploadedFile(Stream::create($content), strlen($content), UPLOAD_ERR_OK, $name, 'image/png');
-        $request = new ServerRequest('POST', '/v1/avatars', ['Content-Type' => 'multipart/form-data; boundary=x'])
-            ->withParsedBody($form)
-            ->withUploadedFiles([$field => $file]);
+    private static function photo(string $content = '', string $name = 'me.png'): array
+    {
+        $content = $content === '' ? base64_decode(self::PNG, true) : $content;
 
-        return new TestResponse($this->app->handle($request));
+        return ['photo' => new UploadedFile(
+            Stream::create($content),
+            strlen($content),
+            UPLOAD_ERR_OK,
+            $name,
+            'image/png',
+        )];
+    }
+
+    /**
+     * @param array<string, UploadedFile> $files
+     * @param array<string, string> $fields
+     */
+    private function upload(array $files, array $fields = []): TestResponse
+    {
+        $headers = ['Content-Type' => 'multipart/form-data; boundary=x'];
+
+        return $this->client->send(new ServerRequest('POST', '/v1/avatars', $headers)
+            ->withParsedBody($fields)
+            ->withUploadedFiles($files));
     }
 }

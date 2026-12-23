@@ -26,13 +26,13 @@ final class Container implements ContainerInterface
     /** @var array<string, true> */
     private array $resolving = [];
 
-    /** @var array<string, true> the ids given to `set()` or `instance()` */
+    /** @var array<string, true> the ids given to `factory()` or `instance()` */
     private array $registered = [];
 
     /**
      * @param Closure(self): mixed $factory
      */
-    public function set(string $id, Closure $factory): void
+    public function factory(string $id, Closure $factory): void
     {
         $this->factories[$id] = $factory;
         $this->registered[$id] = true;
@@ -43,23 +43,6 @@ final class Container implements ContainerInterface
     {
         $this->instances[$id] = $service;
         $this->registered[$id] = true;
-    }
-
-    /**
-     * Whether the id was given to `set()` or `instance()`: `has()` is also true for any class that exists, and a
-     * class that was autowired stays unbound.
-     */
-    public function bound(string $id): bool
-    {
-        return isset($this->registered[$id]);
-    }
-
-    /**
-     * Whether the service exists already: `get()` answers it without calling a factory.
-     */
-    public function built(string $id): bool
-    {
-        return isset($this->instances[$id]);
     }
 
     #[Override]
@@ -161,7 +144,8 @@ final class Container implements ContainerInterface
 
     private function canBuild(string $class): bool
     {
-        return $this->bound($class) || (class_exists($class) && new ReflectionClass($class)->isInstantiable());
+        return isset($this->registered[$class])
+            || (class_exists($class) && new ReflectionClass($class)->isInstantiable());
     }
 
     private static function classOf(?ReflectionType $type): string

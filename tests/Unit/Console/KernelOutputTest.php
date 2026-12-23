@@ -6,10 +6,12 @@ namespace Orbel\Tests\Unit\Console;
 
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
+use Orbel\Console\PackageCommands;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
+use Orbel\Foundation\Version;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
+use Orbel\Tests\Fixtures\EchoTwiceCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -36,7 +38,7 @@ final class KernelOutputTest extends TestCase
 
         self::assertSame(0, $kernel->run(['orbel']));
         self::assertSame(
-            'Orbel ' . Application::VERSION . PHP_EOL
+            'Orbel ' . Version::ofCore() . PHP_EOL
             . '  hello  Say hello' . PHP_EOL
             . '  echo   Print the arguments' . PHP_EOL,
             $this->printed(),
@@ -50,7 +52,7 @@ final class KernelOutputTest extends TestCase
         self::assertSame(0, $kernel->run(['orbel', '--json']));
         self::assertSame(
             [
-                'version' => Application::VERSION,
+                'version' => Version::ofCore(),
                 'commands' => [['name' => 'hello', 'description' => 'Say hello']],
                 'error' => null,
             ],
@@ -74,11 +76,11 @@ final class KernelOutputTest extends TestCase
         self::assertSame('project: one two' . PHP_EOL, $this->printed());
     }
 
-    public function testEveryCommandClassOfTheProjectIsAddedAndOtherEntriesAreIgnored(): void
+    public function testEveryCommandClassOfTheProjectIsAdded(): void
     {
         $project = $this->directory;
-        $this->writeComposer([42, 'stdClass', HelloCommand::class, EchoCommand::class]);
-        $kernel = Kernel::default($project, $this->capture());
+        $this->writeComposer([HelloCommand::class, EchoCommand::class]);
+        $kernel = new Kernel(PackageCommands::of($project), $this->capture());
 
         self::assertSame(0, $kernel->run(['orbel', 'hello']));
         self::assertSame(0, $kernel->run(['orbel', 'echo', 'hi']));
@@ -86,6 +88,22 @@ final class KernelOutputTest extends TestCase
             'Hello from ' . $project . PHP_EOL . basename($project) . ': hi' . PHP_EOL,
             $this->printed(),
         );
+    }
+
+    public function testAnEntryThatIsNoCommandStopsTheConsole(): void
+    {
+        $this->writeComposer([HelloCommand::class, 'stdClass']);
+        $this->expectExceptionMessage('extra.orbel.commands: "stdClass" is not a command.');
+
+        Kernel::of($this->directory);
+    }
+
+    public function testACommandOfTwoWordsWinsOverTheOneOfItsFirstWord(): void
+    {
+        $kernel = new Kernel([new EchoCommand('/project'), new EchoTwiceCommand()], $this->capture());
+
+        self::assertSame([0, 0], [$kernel->run(['orbel', 'echo', 'twice', 'a']), $kernel->run(['orbel', 'echo', 'b'])]);
+        self::assertSame('aa' . PHP_EOL . 'project: b' . PHP_EOL, $this->printed());
     }
 
     /**

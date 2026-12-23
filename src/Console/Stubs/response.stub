@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+{{date}}use Orbel\Http\Response;
+{{list}}
+/**
+ * The JSON of {{one}}, the public contract of the API.
+ * A stored field that is not here is never sent.
+ *
+ * @extends Response<{{model}}>
+ */
+final class {{model}}Response extends Response
+{
+    public int $id;
+
+{{shown}}}

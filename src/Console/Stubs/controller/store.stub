@@ -1,5 +1,0 @@
-
-    public function store(Input $input): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->service->create($input->all()));
-    }

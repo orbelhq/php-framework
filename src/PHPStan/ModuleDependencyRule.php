@@ -12,9 +12,7 @@ use PHPStan\Rules\Rule;
 
 /**
  * Keeps the modules apart: the code of a module names a class of another module only when the map of allowed
- * dependencies lets it; `orbel check` refuses a map with a cycle. It never names a class in a layer of that module,
- * `Interface`, `Application` or `Infrastructure` (`App\Users\Infrastructure\UserRepository`): it goes through the
- * façade at the root of the module, which gives the models of `Domain`.
+ * dependencies lets it; `orbel check` refuses a map with a cycle.
  * The first segment of the first key of the map gives the root, `App` when the map is empty, so modules sit right
  * under a root of one segment. A namespace right under it that the map does not list, such as `App\Http`, is a module
  * that uses no other module, and that each module of the map may use. Code right in the root namespace is in no module.
@@ -59,7 +57,7 @@ final readonly class ModuleDependencyRule implements Rule
     {
         $to = $this->moduleOf(self::namespaceOf($class));
 
-        return $this->mayUse($from, $to) ? self::behindFacade($from, $to, $class) : $this->notListed($from, $to);
+        return $this->mayUse($from, $to) ? '' : $this->notListed($from, $to);
     }
 
     /**
@@ -119,17 +117,6 @@ final readonly class ModuleDependencyRule implements Rule
     private function allowed(string $from): array
     {
         return ['', $from, ...$this->modules[$from] ?? []];
-    }
-
-    /**
-     * Why a class of another module is refused: it is in its `Interface`, `Application` or `Infrastructure` layer.
-     */
-    private static function behindFacade(string $from, string $to, string $class): string
-    {
-        $layer = preg_match('/^(?:Interface|Application|Infrastructure)\\\\/', substr($class, strlen($to) + 1)) === 1;
-        $message = sprintf('%s is in a layer of the module %s: go through the façade at its root.', $class, $to);
-
-        return $layer && $to !== $from ? $message : '';
     }
 
     /**

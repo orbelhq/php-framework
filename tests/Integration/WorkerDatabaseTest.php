@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Integration;
 
 use LogicException;
-use Orbel\Container\Container;
 use Orbel\Database\Database;
-use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\LosableServer;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -22,24 +21,26 @@ final class WorkerDatabaseTest extends TestCase
     public function testTheDatabaseIsCheckedBeforeARequest(): void
     {
         $server = new LosableServer(':memory:');
-        $container = new Container();
-        $container->instance(Database::class, $server->database());
-        $container->make(Database::class)->select('SELECT 1');
+        $database = $server->database();
+        $database->select('SELECT 1');
         $server->last->isLost = true;
+        $app = Api::with();
+        $app->container->instance(Database::class, $database);
         $this->expectOutputRegex('/No route matches/');
 
-        new WorkerRunner(new Application($container))->run();
+        new WorkerRunner($app)->run();
 
-        self::assertCount(1, $container->make(Database::class)->select('SELECT 1'));
+        self::assertCount(1, $database->select('SELECT 1'));
     }
 
     #[RunInSeparateProcess]
-    public function testADatabaseThatNoRequestUsedIsNotBuilt(): void
+    public function testADatabaseThatNoRequestUsedIsNotOpened(): void
     {
-        $container = new Container();
-        $container->set(Database::class, static fn(): never => throw new LogicException('No route reads a table.'));
+        $app = Api::with();
+        $closed = static fn(): never => throw new LogicException('No route reads a table.');
+        $app->container->instance(Database::class, new Database($closed));
         $this->expectOutputRegex('/No route matches/');
 
-        new WorkerRunner(new Application($container))->run();
+        new WorkerRunner($app)->run();
     }
 }

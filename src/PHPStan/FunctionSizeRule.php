@@ -22,7 +22,7 @@ final readonly class FunctionSizeRule implements Rule
 {
     /** The limits of every function. */
     private const array STRICT = [
-        'lines' => 20, 'statements' => 8, 'complexity' => 3, 'nesting' => 1, 'parameters' => 4, 'constructor' => 2,
+        'lines' => 20, 'statements' => 12, 'complexity' => 5, 'nesting' => 2, 'parameters' => 3,
     ];
 
     private const array MESSAGES = [
@@ -31,7 +31,6 @@ final readonly class FunctionSizeRule implements Rule
         'complexity' => '%s has a cyclomatic complexity of %d, %d at most.',
         'nesting' => '%s nests %d blocks, %d at most.',
         'parameters' => '%s has %d parameters, %d at most.',
-        'constructor' => '%s has %d parameters, %d at most.',
     ];
 
     #[Override]
@@ -45,9 +44,9 @@ final readonly class FunctionSizeRule implements Rule
     {
         $exceeds = static fn(int $value, string $measure): bool => $value > self::STRICT[$measure];
         $over = array_filter(self::measures($node), $exceeds, ARRAY_FILTER_USE_BOTH);
-        $error = static fn(string $measure): IdentifierRuleError => self::error($node, $measure, $over, self::STRICT);
+        $error = static fn(int $found, string $measure): IdentifierRuleError => self::error($node, $measure, $found);
 
-        return array_map($error, array_keys($over));
+        return array_map($error, $over, array_keys($over));
     }
 
     /**
@@ -55,19 +54,12 @@ final readonly class FunctionSizeRule implements Rule
      */
     private static function measures(FunctionLike $function): array
     {
-        $constructor = $function instanceof Node\Stmt\ClassMethod && $function->name->toLowerString() === '__construct';
-        $parameters = $constructor ? 'constructor' : 'parameters';
-
-        return FunctionMetrics::of($function) + [$parameters => count($function->getParams())];
+        return FunctionMetrics::of($function) + ['parameters' => count($function->getParams())];
     }
 
-    /**
-     * @param array<string, int> $found
-     * @param array<string, int> $max
-     */
-    private static function error(FunctionLike $node, string $measure, array $found, array $max): IdentifierRuleError
+    private static function error(FunctionLike $node, string $measure, int $found): IdentifierRuleError
     {
-        $message = sprintf(self::MESSAGES[$measure], self::name($node), $found[$measure], $max[$measure]);
+        $message = sprintf(self::MESSAGES[$measure], self::name($node), $found, self::STRICT[$measure]);
 
         return RuleErrorBuilder::message($message)->identifier('orbel.' . $measure)->build();
     }

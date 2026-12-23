@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use Orbel\Config\Env;
-use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
 use Orbel\Http\ResponseEmitter;
+use Orbel\Routing\Route;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\RecordingSapi;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -51,11 +51,9 @@ final class WorkerErrorsTest extends TestCase
 
     private static function app(LoggerInterface $logger): Application
     {
-        $container = new Container();
-        $container->instance(Env::class, new Env([]));
-        $container->instance(LoggerInterface::class, $logger);
-        $app = new Application($container);
-        $app->router->get('/warn', static fn(): array => ['warned' => trigger_error('Undefined key', E_USER_WARNING)]);
+        $warn = static fn(): array => ['warned' => trigger_error('Undefined key', E_USER_WARNING)];
+        $app = Api::of([Route::get('/warn', $warn)]);
+        $app->container->instance(LoggerInterface::class, $logger);
 
         return $app;
     }

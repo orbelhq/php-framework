@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
-use Nyholm\Psr7\Response;
+use Nyholm\Psr7\Response as HttpResponse;
 use Orbel\Domain\NotFoundException;
 use Orbel\Domain\RefusedException;
+use Orbel\Domain\TakenException;
 use Orbel\Log\ThrowableContext;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
@@ -19,7 +20,11 @@ final class ProblemDetails
     public const string CONTENT_TYPE = 'application/problem+json';
 
     /** The status of the errors that a business rule throws: they name none. */
-    private const array DOMAIN_STATUSES = [RefusedException::class => 409, NotFoundException::class => 404];
+    private const array DOMAIN_STATUSES = [
+        RefusedException::class => 409,
+        NotFoundException::class => 404,
+        TakenException::class => 422,
+    ];
 
     /**
      * The reason phrases of RFC 9110 §15; 428, 429, 431 and 511 of RFC 6585; 423, 424 and 507 of RFC 4918; 418 of
@@ -73,11 +78,24 @@ final class ProblemDetails
         $status = self::status($error);
 
         return match (true) {
-            $error instanceof HttpException
-                => self::response($status, $error->getMessage(), $error->extensions, $error->headers),
+            $error instanceof HttpException => self::refusal($error),
+            $error instanceof TakenException => self::response($status, 'The request is invalid.', [
+                'errors' => [$error->field => [$error->getMessage()]],
+            ]),
             $status === 500 => self::unexpected($error, $debug),
             default => self::response($status, $error->getMessage()),
         };
+    }
+
+    private static function refusal(HttpException $error): ResponseInterface
+    {
+        $response = self::response($error->status, $error->getMessage(), $error->extensions);
+
+        foreach ($error->headers as $name => $value) {
+            $response = $response->withHeader($name, $value);
+        }
+
+        return $response;
     }
 
     /**
@@ -105,15 +123,10 @@ final class ProblemDetails
     }
 
     /**
-     * @param array<string, mixed> $extensions
-     * @param array<string, string> $headers
+     * @param array<string, mixed> $extensions other members of the document, such as `errors`
      */
-    public static function response(
-        int $status,
-        string $detail = '',
-        array $extensions = [],
-        array $headers = [],
-    ): ResponseInterface {
+    public static function response(int $status, string $detail = '', array $extensions = []): ResponseInterface
+    {
         $problem = ['type' => 'about:blank', 'title' => self::title($status), 'status' => $status];
 
         if ($detail !== '') {
@@ -121,9 +134,8 @@ final class ProblemDetails
         }
 
         $body = Json::encodeAnyText($problem + $extensions);
-        $headers = ['Content-Type' => self::CONTENT_TYPE] + $headers;
 
-        return new Response($status, $headers, $body);
+        return new HttpResponse($status, ['Content-Type' => self::CONTENT_TYPE], $body);
     }
 
     /**

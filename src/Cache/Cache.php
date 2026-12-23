@@ -13,10 +13,9 @@ use Psr\SimpleCache\CacheInterface;
 
 /**
  * PSR-16 cache stored in files, one per key, under `storage/cache`. Shared by every worker. Expired entries are
- * deleted when read, and by `prune()` (`orbel cache:prune`). The folder is created `0700` and each file `0600`:
+ * deleted when read, and by `prune()`, which a worker runs. The folder is created `0700` and each file `0600`:
  * sessions live here. A write, a count and the delete of a dead entry take the lock of their key ({@see Locks}):
- * up to 256 `NN.lock` files stay in the folder, also after `clear()`, like the `locks/` folder of the conditional
- * writes.
+ * up to 256 `NN.lock` files stay in the folder, also after `clear()`.
  * A file is named by the SHA-256 of its key and holds an {@see Entry} with the key, which a read checks.
  *
  * Values are stored with `serialize()`: PSR-16 caches any serializable value, objects included, so `unserialize()`
@@ -74,9 +73,13 @@ final readonly class Cache implements CacheInterface, Counter
 
     /**
      * Returns the cached value, or computes it with `$compute`, stores it and returns it.
-     * A value read back from the cache is `mixed`, as the file holds any value: check its type before using it.
+     * The value read back has the type that `$compute` gives: use another key when that type changes.
      *
-     * @param Closure(): mixed $compute
+     * @template T
+     *
+     * @param Closure(): T $compute
+     *
+     * @return T
      *
      * @throws CacheException when the entry exists and cannot be read or deleted, or its lock cannot be taken
      */
@@ -85,7 +88,10 @@ final readonly class Cache implements CacheInterface, Counter
         $entry = $this->entry($key);
 
         if ($entry !== null) {
-            return $entry->stored->value;
+            /** @var T $stored the same key keeps the same type */
+            $stored = $entry->stored->value;
+
+            return $stored;
         }
 
         $value = $compute();
@@ -108,7 +114,7 @@ final readonly class Cache implements CacheInterface, Counter
 
     /**
      * Deletes the expired and damaged entries: a key that is never read again would otherwise stay on disk.
-     * `orbel cache:prune` runs it, out of the requests: it reads every file of the cache.
+     * A worker runs it, out of the requests: it reads every file of the cache.
      *
      * @return bool false when an entry could not be read or deleted: it is left for the next prune
      *

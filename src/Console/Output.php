@@ -54,13 +54,13 @@ final class Output
     }
 
     /**
-     * Prints the files a command wrote and what to do next: `Created: routes/v2.php`, then the next step.
+     * Prints the files that a command wrote, `Written: routes/api.php`, then what to do next.
      *
      * @param list<string> $files
      */
-    public function files(Arguments $arguments, string $verb, array $files, string $next): void
+    public function files(Arguments $arguments, array $files, string $next): void
     {
-        $text = sprintf('%s: %s%s%s', $verb, implode(', ', $files), PHP_EOL, $next);
+        $text = 'Written: ' . implode(PHP_EOL . 'Written: ', $files) . PHP_EOL . $next;
         $this->result($arguments, ['files' => $files, 'next' => $next], $text);
     }
 

@@ -7,48 +7,46 @@ namespace Orbel\Validation;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
- * The size that `min` and `max` compare, and its unit in a message.
+ * The size that {@see Min} and {@see Max} compare, with its unit in a message.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final class Size
+final readonly class Size
 {
-    /** The rules that compare a size. */
-    public const array RULES = ['min', 'max'];
-
-    /** A `max` or `min` of a file counts kilobytes. */
     private const int BYTES_PER_KILOBYTE = 1024;
 
-    /** The unit of a size, by the type of its value; a number has none. */
-    private const array UNITS = ['string' => 'characters', 'array' => 'items'];
+    /** The end of the keyword of JSON Schema that bounds a type. */
+    private const array KEYWORDS = [
+        'string' => 'Length', 'array' => 'Items', 'integer' => 'imum', 'number' => 'imum',
+    ];
 
-    /**
-     * The length of a text, the value of a number, the count of an array or the kilobytes of a file; null for any
-     * other value.
-     */
-    public static function of(mixed $value): int|float|null
+    private function __construct(public int|float $amount, public string $unit) {}
+
+    public static function of(mixed $value): self
     {
         return match (true) {
-            is_string($value) => mb_strlen($value),
-            is_array($value) => count($value),
-            default => self::magnitude($value),
+            is_string($value) => new self(mb_strlen($value), 'characters'),
+            is_array($value) => new self(count($value), 'items'),
+            $value instanceof UploadedFileInterface
+                => new self((int) ceil((int) $value->getSize() / self::BYTES_PER_KILOBYTE), 'KB'),
+            default => new self(is_numeric($value) ? $value + 0 : 0, ''),
         };
     }
 
-    public static function unit(mixed $value): string
+    /**
+     * The bound of a type in JSON Schema, such as `['maxLength' => 80]`, or the words that say it for a `file`, which
+     * has no keyword.
+     *
+     * @param 'min'|'max' $bound
+     *
+     * @return array<string, int|float|string>
+     */
+    public static function keyword(string $bound, string $type, int|float $limit): array
     {
-        return $value instanceof UploadedFileInterface ? 'KB' : self::UNITS[get_debug_type($value)] ?? '';
-    }
+        if ($type === 'file') {
+            return ['description' => sprintf('At %s %s KB.', $bound === 'max' ? 'most' : 'least', $limit)];
+        }
 
-    private static function magnitude(mixed $value): int|float|null
-    {
-        return is_int($value) || is_float($value) ? $value : self::kilobytes($value);
-    }
-
-    private static function kilobytes(mixed $value): ?int
-    {
-        return $value instanceof UploadedFileInterface
-            ? (int) ceil(($value->getSize() ?? 0) / self::BYTES_PER_KILOBYTE)
-            : null;
+        return isset(self::KEYWORDS[$type]) ? [$bound . self::KEYWORDS[$type] => $limit] : [];
     }
 }

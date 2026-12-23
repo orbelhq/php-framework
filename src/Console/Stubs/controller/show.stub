@@ -1,5 +1,0 @@
-
-    public function show(int $id): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->service->find($id));
-    }

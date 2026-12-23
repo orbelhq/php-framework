@@ -13,7 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Lets browsers call the API from other origins (CORS). Answers preflight requests itself and adds
- * the CORS headers to every other response, errors included. Register it first: `$app->middleware(Cors::class)`.
+ * the CORS headers to every other response, errors included. Register it first: `$app->use(Cors::class)`.
  */
 final class Cors implements MiddlewareInterface
 {
@@ -24,22 +24,13 @@ final class Cors implements MiddlewareInterface
      * @param list<string> $origins allowed origins such as `https://app.example.com`, or `*` for any
      * @param bool $credentials lets the listed origins send the session cookie (`SESSION_COOKIE=true`): the browser
      *                          sends it only with `Access-Control-Allow-Credentials`, never to `*`
+     * @param int $maxAge how long a browser may keep the answer to a preflight, in seconds
      */
-    public function __construct(private readonly array $origins = ['*'], private readonly bool $credentials = false) {}
-
-    /** How long a browser may cache the answer to a preflight, in seconds. */
-    private int $maxAge = 600;
-
-    /**
-     * A copy that lets browsers cache the answer to a preflight for this many seconds (600 by default).
-     */
-    public function withMaxAge(int $seconds): self
-    {
-        $copy = clone $this;
-        $copy->maxAge = $seconds;
-
-        return $copy;
-    }
+    public function __construct(
+        private readonly array $origins = ['*'],
+        private readonly bool $credentials = false,
+        private readonly int $maxAge = 600,
+    ) {}
 
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface

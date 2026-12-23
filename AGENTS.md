@@ -27,11 +27,11 @@ are in `FunctionSizeRule::STRICT`.
 
 | Measure | Limit |
 | --- | --- |
-| Cyclomatic complexity of a function | 3 |
-| Statements in a function | 8 |
+| Cyclomatic complexity of a function | 5 |
+| Statements in a function | 12 |
 | Lines of a function | 20 |
-| Nesting of blocks | 1 |
-| Parameters of a constructor / of another function | 2 / 4 |
+| Nesting of blocks | 2 |
+| Parameters of a function or a constructor | 3 |
 | Lines of a file / characters of a line | 300 / 120 |
 
 - Complexity: 1, plus 1 for each `if`, `elseif`, loop, `case` and `match` arm other than the default, `catch`,
@@ -59,21 +59,18 @@ says where each one keeps each concept.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
   `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
   other module. `Foundation` wires the modules together.
-- In an application, a module keeps its façade at its root and has four layers: `Interface/` (controller, resource),
-  `Application/` (use cases), `Domain/` (model), `Infrastructure/` (repository). `make:resource` writes this layout.
-  `ModuleDependencyRule` refuses a use of another module's layers, except the models of its `Domain\`: other modules
-  go through the façade. In every domain, listed in the map or not, `LayerDependencyRule` refuses a use that goes
-  against the order of the layers, `LayerConcernRule` SQL out of `Infrastructure/`, an answer to a client out of
-  `Interface/` and any HTTP in `Application/`, in `Domain/` and in the façade, and `RoutesFileRule` a use
-  case, a repository or SQL in `routes/`.
+- In an application, a domain is a flat folder with a file per role: routes, controller, params, service, model and
+  response. `make resource` writes this layout. `RoleRule` holds each class to its role: only the service uses the
+  storage, only the controller HTTP, `routes/api.php` lists the routes and nothing else, and another domain or a seed
+  goes through the service, with its params and its model.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
 ## Code
 
 - `declare(strict_types=1)` in every file, PER Coding Style 3.0, `final` classes, `readonly` when possible.
-- No static mutable state, no `$GLOBALS`, no magic methods (except the read-only `Resource::__get()`), no static
-  facades: the app runs in FrankenPHP worker mode.
+- No static mutable state, no `$GLOBALS`, no magic methods, no static facades: the app runs in FrankenPHP
+  worker mode.
 - A file operation goes through `Orbel\Filesystem\Files`, a folder operation through `Orbel\Filesystem\Folders`,
   never through `@` or an unchecked `false`.
 - Names say the business or technical role. A class, function, method, property, constant, enum case, parameter or

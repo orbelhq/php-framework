@@ -5,15 +5,24 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
-use InvalidArgumentException;
 use Orbel\Http\Json;
-use Orbel\Validation\DeclaredRules;
-use Orbel\Validation\ListRules;
+use Orbel\Http\Response;
+use Orbel\Session\RequireSession;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**
- * One endpoint and its whole contract: method, path, handler, rules and description. A route file declares it with
- * the fluent methods (`->summary('List users')->rules([...])`); Orbel reads the properties.
+ * A route: a method, a path and a handler, then a short chain for what the types of the handler do not say:
+ *
+ * ```php
+ * Route::get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
+ * ```
+ *
+ * The handler names what it reads by its type: the parameters of the path by their name, `Params`, a `PageRequest`, a
+ * `Precondition`, the request, what a middleware put in it under its class, such as the `Session`, or a service of the
+ * container. A route is a value: each word of the chain gives another one.
+ *
+ * @phpstan-type Handler array{class-string, string}|Closure
+ * @phpstan-type Middleware MiddlewareInterface|class-string<MiddlewareInterface>
  */
 final class Route
 {
@@ -21,148 +30,182 @@ final class Route
 
     public private(set) string $description = '';
 
-    /** @var array<string, string> field => "required|string|max:80" */
-    public private(set) array $rules = [];
+    /** @var class-string<Response<covariant object>>|null what the page or the creation that it answers holds */
+    public private(set) ?string $returns = null;
 
-    /** The largest JSON body of the route, in bytes. */
+    /** @var list<Middleware> those of its groups first, the first one outermost */
+    public private(set) array $middlewares = [];
+
+    /** Whether an AI agent may call the route, as a tool of `POST /mcp`. */
+    public private(set) bool $isTool = false;
+
+    /** The largest JSON body, in bytes. */
     public private(set) int $maxBody = Json::MAX_BODY;
 
-    /** @var list<class-string<MiddlewareInterface>|MiddlewareInterface> */
-    public private(set) array $middleware = [];
+    /**
+     * @param Handler $handler
+     */
+    private function __construct(
+        public readonly string $method,
+        public private(set) string $path,
+        public readonly array|Closure $handler,
+    ) {}
 
-    /** Whether the route is a tool of the MCP endpoint `/mcp`. */
-    public private(set) bool $mcp = false;
-
-    /** @var array<string, mixed>|null the JSON schema of the response body, given by {@see responseSchema()} */
-    public private(set) ?array $responseSchema = null;
-
-    public string $method {
-        get => $this->endpoint->method;
-    }
-
-    public PathPattern $pattern {
-        get => $this->endpoint->pattern;
-    }
-
-    public string $path {
-        get => $this->endpoint->pattern->path;
-    }
-
-    /** The API version of the route, such as `1` for the routes of `$router->version(1, ...)`; null for none. */
-    public ?int $version {
-        get => $this->endpoint->pattern->version;
-    }
-
-    /** The MCP tool name: the method and the path, such as `get_v1_products_id` for `GET /v1/products/{id}`. */
-    public string $toolName {
-        get {
-            $path = (string) preg_replace('/:[a-z]+\}/', '}', $this->path);
-            $name = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($path)), '_');
-
-            return strtolower($this->method) . '_' . $name;
-        }
-    }
-
-    /** `Closure`, or the controller method such as `App\Users\UserController@show`. */
-    public string $handlerName {
-        get => $this->handler instanceof Closure ? 'Closure' : $this->handler[0] . '@' . $this->handler[1];
+    /**
+     * @param Handler $handler
+     */
+    public static function get(string $path, array|Closure $handler): self
+    {
+        return new self('GET', $path, $handler);
     }
 
     /**
-     * Whether the OpenAPI document gives the fields of the rules as a body. That of a `DELETE` is read when it is sent,
-     * but a server on the way may refuse it (RFC 9110 §9.3.5): the document gives its fields as a query.
-     *
-     * @internal Orbel reads it for you: it is not part of the public API and may change in a minor release.
+     * @param Handler $handler
      */
-    public bool $takesBody {
-        get => in_array($this->method, ['POST', 'PUT', 'PATCH'], true);
+    public static function post(string $path, array|Closure $handler): self
+    {
+        return new self('POST', $path, $handler);
     }
 
     /**
-     * @param array{class-string, string}|Closure $handler
+     * @param Handler $handler
      */
-    public function __construct(public readonly Endpoint $endpoint, public readonly array|Closure $handler) {}
+    public static function put(string $path, array|Closure $handler): self
+    {
+        return new self('PUT', $path, $handler);
+    }
 
+    /**
+     * @param Handler $handler
+     */
+    public static function patch(string $path, array|Closure $handler): self
+    {
+        return new self('PATCH', $path, $handler);
+    }
+
+    /**
+     * @param Handler $handler
+     */
+    public static function delete(string $path, array|Closure $handler): self
+    {
+        return new self('DELETE', $path, $handler);
+    }
+
+    /**
+     * Routes under one prefix, with guards written once: `Route::group('/admin')->requireSession()->routes([...])`.
+     */
+    public static function group(string $prefix): Group
+    {
+        return new Group($prefix);
+    }
+
+    /**
+     * The name of the operation in the OpenAPI document.
+     */
     public function summary(string $summary): self
     {
-        $this->summary = $summary;
+        $route = clone $this;
+        $route->summary = $summary;
 
-        return $this;
+        return $route;
     }
 
     public function description(string $description): self
     {
-        $this->description = $description;
+        $route = clone $this;
+        $route->description = $description;
 
-        return $this;
+        return $route;
     }
 
     /**
-     * @param array<string, string> $rules field => "required|string|max:80"
+     * The response that a `Page` or a `Created` holds, which its type cannot say: `->returns(UserResponse::class)`.
      *
-     * @throws InvalidArgumentException when a rule is unknown, or its arguments are not those it takes
+     * @param class-string<Response<covariant object>> $response
      */
-    public function rules(array $rules): self
+    public function returns(string $response): self
     {
-        $this->rules = $this->takesBody ? DeclaredRules::of($rules) : self::queryRules(DeclaredRules::of($rules));
+        $route = clone $this;
+        $route->returns = $response;
 
-        return $this;
+        return $route;
     }
 
     /**
-     * @param array<string, string> $rules
+     * Runs the middlewares around the route, inside those it already has.
      *
-     * @return array<string, string>
-     *
-     * @throws InvalidArgumentException when one is a field of a list: a query is text, which gives it no type
+     * @param Middleware ...$middlewares
      */
-    private static function queryRules(array $rules): array
+    public function use(string|MiddlewareInterface ...$middlewares): self
     {
-        return ListRules::of($rules) === [] ? $rules : throw new InvalidArgumentException(
-            'The fields of a list, such as "lines.*.quantity", come in the JSON body of a POST, PUT or PATCH.',
-        );
+        $route = clone $this;
+        $route->middlewares = [...$this->middlewares, ...array_values($middlewares)];
+
+        return $route;
     }
 
     /**
-     * Takes a JSON body of up to this number of bytes, 128 KiB by default: `->maxBody(1_048_576)` for 1 MiB. The
-     * files of a form have the limits of PHP, `upload_max_filesize` and `post_max_size`.
+     * Answers `401` without a valid session, which the handler gets by its type, `Session`.
      */
-    public function maxBody(int $bytes): self
+    public function requireSession(): self
     {
-        $this->maxBody = $bytes;
-
-        return $this;
+        return $this->use(RequireSession::class);
     }
 
     /**
-     * @param class-string<MiddlewareInterface>|MiddlewareInterface ...$middleware
-     */
-    public function middleware(string|MiddlewareInterface ...$middleware): self
-    {
-        $this->middleware = [...$this->middleware, ...array_values($middleware)];
-
-        return $this;
-    }
-
-    /**
-     * Exposes the route as a tool of the MCP endpoint `/mcp`, through the same middleware and validation.
+     * Lets an AI agent call the route, as a tool of `POST /mcp`: expose only what an agent should be able to do.
      */
     public function mcp(): self
     {
-        $this->mcp = true;
+        $route = clone $this;
+        $route->isTool = true;
 
-        return $this;
+        return $route;
     }
 
     /**
-     * The JSON schema of the response body, for a closure whose return type does not tell it.
-     *
-     * @param array<string, mixed> $schema
+     * Takes a JSON body of up to this number of bytes, 128 KiB by default. The files of a form have the limits of PHP,
+     * `upload_max_filesize` and `post_max_size`.
      */
-    public function responseSchema(array $schema): self
+    public function maxBody(int $bytes): self
     {
-        $this->responseSchema = $schema;
+        $route = clone $this;
+        $route->maxBody = $bytes;
 
-        return $this;
+        return $route;
+    }
+
+    /**
+     * The route in a group or a version.
+     *
+     * @internal
+     *
+     * @param list<Middleware> $middlewares
+     */
+    public function within(string $prefix, array $middlewares = []): self
+    {
+        $route = clone $this;
+        $route->path = rtrim($prefix . $this->path, '/');
+        $route->middlewares = [...$middlewares, ...$this->middlewares];
+
+        return $route;
+    }
+
+    /**
+     * The name of the operation in the OpenAPI document and for an AI agent: `get_v1_users_id`.
+     */
+    public function operation(): string
+    {
+        $path = (string) preg_replace('/:[a-z]+\}/', '}', $this->path);
+
+        return trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($this->method . $path)), '_');
+    }
+
+    /**
+     * `App\Users\UserController::show`, or `Closure`.
+     */
+    public function handlerName(): string
+    {
+        return $this->handler instanceof Closure ? 'Closure' : implode('::', $this->handler);
     }
 }
