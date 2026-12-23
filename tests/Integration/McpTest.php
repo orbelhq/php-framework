@@ -74,7 +74,7 @@ final class McpTest extends ShopTestCase
             'content' => [['type' => 'text', 'text' => json_encode(['data' => self::STORED], JSON_THROW_ON_ERROR)]],
             'isError' => false,
             'structuredContent' => ['data' => self::STORED],
-        ], $shown);
+        ], array_diff_key($shown, ['resultType' => true, '_meta' => true]));
     }
 
     public function testARefusalOfTheRouteIsAToolError(): void
@@ -111,7 +111,10 @@ final class McpTest extends ShopTestCase
 
         self::assertSame(
             ['content' => $wrong, 'isError' => true],
-            $this->agent()->call('get_v2_books_id', $arguments),
+            array_diff_key(
+                $this->agent()->call('get_v2_books_id', $arguments),
+                ['resultType' => true, '_meta' => true],
+            ),
         );
     }
 

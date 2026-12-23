@@ -69,7 +69,7 @@ final class McpEndpointTest extends TestCase
         ]);
         $agent = new ToolClient($app);
 
-        $agent->send('ping')->assertJson(['jsonrpc' => '2.0', 'id' => 1, 'result' => []]);
+        $agent->send('ping')->assertJsonPath('result.resultType', 'complete');
         $agent->send('ping')->assertHeader('X-Orbel-Test', 'yes');
         self::assertFalse($agent->call('get_admin')['isError']);
         self::assertSame([['/mcp', '/mcp', '/mcp'], ['/admin']], [$api->paths, $route->paths]);
@@ -115,6 +115,14 @@ final class McpEndpointTest extends TestCase
     private static function client(array $settings = []): TestClient
     {
         return new TestClient(self::app($settings));
+    }
+
+    public function testTheServerHasTheNameOfTheApi(): void
+    {
+        $app = self::app(['APP_NAME' => 'Shop', 'APP_VERSION' => '2.1.0']);
+        $answer = new ToolClient($app)->send('initialize', ['protocolVersion' => '2025-06-18']);
+
+        $answer->assertJsonPath('result.serverInfo', ['name' => 'Shop', 'version' => '2.1.0']);
     }
 
     private static function from(string $origin): TestResponse

@@ -4,95 +4,150 @@ declare(strict_types=1);
 
 namespace Orbel\Session;
 
-use Orbel\Cache\Counter;
 use Orbel\Http\HttpException;
-use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 
 /**
- * Starts, finds and ends sessions. Only a hash of each token is stored, in the cache.
+ * Starts, finds and ends the sessions of the clients. Only a hash of each token is stored, in the {@see SessionStore}:
+ * a copy of what it holds opens no session.
  */
-final class Sessions
+final readonly class Sessions
 {
     /**
      * The `__Host-` prefix binds the cookie to this host, over HTTPS and on every path: no subdomain can set it.
      */
     public const string COOKIE = '__Host-orbel_session';
 
-    private ?Counter $counter = null;
+    private const int DAY = 24 * 60 * 60;
+
+    /** The longest life of a session, that of a cookie in a browser. */
+    private const int LONGEST = 400 * self::DAY;
 
     /**
-     * @param int $lifetime seconds a session lasts after it starts
+     * A mark outlives every session that it ended, with a day for the clocks of the servers and the requests in flight.
+     * It does not follow `SESSION_LIFETIME`, which a deployment may lower.
      */
-    public function __construct(private readonly CacheInterface $cache, private readonly int $lifetime = 7200) {}
+    private const int MARK_LIFETIME = self::LONGEST + self::DAY;
+
+    private int $lifetime;
 
     /**
-     * The same sessions, whose tokens are rotated once each, counted by the counter: of two requests that rotate a
-     * token at the same time, one gets a session.
+     * @param int $lifetime seconds a session lasts after it starts, 400 days at most
      */
-    public function counting(Counter $counter): self
+    public function __construct(private SessionStore $store, int $lifetime = 7200)
     {
-        $sessions = clone $this;
-        $sessions->counter = $counter;
-
-        return $sessions;
+        $this->lifetime = min($lifetime, self::LONGEST);
     }
 
     /**
-     * Starts a session, for example after a login. Return its token to the client once.
+     * Starts a session of an account, for example after a login. Return its token to the client once.
      *
+     * @param string $account what names the user for ever, such as an id: {@see endAll()} ends its sessions
      * @param array<mixed> $values
      *
-     * @throws HttpException 500 when the cache cannot store it
+     * @throws RuntimeException when the store cannot keep it
      */
-    public function start(array $values): Session
+    public function start(string $account, array $values): Session
     {
-        $session = new Session(bin2hex(random_bytes(32)), $values);
-        $stored = $this->cache->set(self::key($session->token), $values, $this->lifetime);
-
-        return $stored ? $session : throw new HttpException(500, 'The session could not be stored.');
-    }
-
-    public function find(string $token): ?Session
-    {
-        $stored = $token === '' ? null : $this->cache->get(self::key($token));
-
-        if (!is_array($stored)) {
-            return null;
-        }
-
-        return new Session($token, $stored);
+        return $this->open(['account' => $account, 'mark' => $this->mark($account), 'values' => $values]);
     }
 
     /**
-     * Gives the session a new token and ends the old one, for example after a login or a change of password: a token
-     * that leaked before stops working. Return the new token, or the new cookie, to the client. The new session is
-     * stored before the old one ends: a failed write keeps the old session. When the old one cannot end, its token
-     * keeps working until it is rotated again, and the new session, which nobody received, lasts until its lifetime.
+     * @param array{account: string, mark: ?string, values: array<mixed>} $stored
      *
-     * @throws HttpException 401 when another request has rotated the token, 500 when the cache cannot store the new
-     *                       session or end the old one
-     * @throws RuntimeException when the counter cannot store its count
+     * @throws RuntimeException when the store cannot keep it
+     */
+    private function open(array $stored): Session
+    {
+        $token = bin2hex(random_bytes(32));
+        $this->store->set(self::key('session', $token), $stored, $this->lifetime);
+
+        return new Session($token, $stored['account'], $stored['values']);
+    }
+
+    /**
+     * The session of a token, null when it is wrong or expired, or {@see endAll()} ended it.
+     *
+     * @throws RuntimeException when the store cannot be read
+     */
+    public function find(string $token): ?Session
+    {
+        $stored = $this->read($token);
+
+        return $stored === null ? null : new Session($token, $stored['account'], $stored['values']);
+    }
+
+    /**
+     * @return array{account: string, mark: ?string, values: array<mixed>}|null
+     */
+    private function read(string $token): ?array
+    {
+        $stored = $token === '' ? null : $this->store->get(self::key('session', $token));
+
+        return self::isSession($stored) && $this->isCurrent($stored) ? $stored : null;
+    }
+
+    /**
+     * Whether the value is that of a session: an older version of the API may have stored another one.
+     *
+     * @param array<mixed>|null $stored
+     *
+     * @phpstan-assert-if-true array{account: string, mark: ?string, values: array<mixed>} $stored
+     */
+    private static function isSession(?array $stored): bool
+    {
+        $types = array_map(get_debug_type(...), $stored ?? []);
+
+        return in_array($types, [
+            ['account' => 'string', 'mark' => 'null', 'values' => 'array'],
+            ['account' => 'string', 'mark' => 'string', 'values' => 'array'],
+        ], true);
+    }
+
+    /**
+     * The mark of an account outlives the sessions that it ended: an account without one has ended none that could
+     * still open.
+     *
+     * @param array{account: string, mark: ?string, values: array<mixed>} $stored
+     */
+    private function isCurrent(array $stored): bool
+    {
+        $current = $this->mark($stored['account']);
+
+        return $current === null || $current === $stored['mark'];
+    }
+
+    /**
+     * The mark that the last {@see endAll()} gave to the account.
+     */
+    private function mark(string $account): ?string
+    {
+        $mark = $this->store->get(self::key('account', $account))['mark'] ?? null;
+
+        return is_string($mark) ? $mark : null;
+    }
+
+    /**
+     * Gives the session a new token and ends the old one, for example when a user gets more rights: a token that leaked
+     * before stops working. Return the new token, or the new cookie, to the client. The account keeps its other
+     * sessions. On an error of the store, the old session goes on alone.
+     *
+     * @throws HttpException 401 when the session has ended, or another request has rotated its token
+     * @throws RuntimeException when the store cannot keep the new session or end the old one
      */
     public function rotate(Session $session): Session
     {
-        $rotated = $this->start($session->values);
-        $first = $this->isFirstRotation($session);
+        $rotated = $this->open($this->read($session->token) ?? throw self::invalidToken());
 
-        if (!$first) {
+        try {
+            $this->store->delete(self::key('session', $session->token)) || throw self::invalidToken();
+        } catch (RuntimeException $error) {
             $this->end($rotated);
+
+            throw $error;
         }
 
-        $this->end($session);
-
-        return $first ? $rotated : throw self::invalidToken();
-    }
-
-    private function isFirstRotation(Session $session): bool
-    {
-        $key = self::key($session->token) . '.rotated';
-
-        return $this->counter === null || $this->counter->increment($key, $this->lifetime) === 1;
+        return $rotated;
     }
 
     /**
@@ -111,12 +166,22 @@ final class Sessions
     /**
      * Ends a session, for example on logout: its token stops working.
      *
-     * @throws HttpException 500 when the cache cannot delete it: the token would keep working
+     * @throws RuntimeException when the store cannot delete it: the token would keep working
      */
     public function end(Session $session): void
     {
-        $this->cache->delete(self::key($session->token))
-            || throw new HttpException(500, 'The session could not be ended.');
+        $this->store->delete(self::key('session', $session->token));
+    }
+
+    /**
+     * Ends every session of an account, for example when its password changes: then start a new one for the client that
+     * changed it.
+     *
+     * @throws RuntimeException when the store cannot be written: the sessions go on
+     */
+    public function endAll(string $account): void
+    {
+        $this->store->set(self::key('account', $account), ['mark' => bin2hex(random_bytes(16))], self::MARK_LIFETIME);
     }
 
     /**
@@ -133,8 +198,8 @@ final class Sessions
         );
     }
 
-    private static function key(string $token): string
+    private static function key(string $kind, string $text): string
     {
-        return 'session.' . hash('sha256', $token);
+        return $kind . '.' . hash('sha256', $text);
     }
 }

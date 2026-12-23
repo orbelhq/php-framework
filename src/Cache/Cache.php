@@ -113,6 +113,16 @@ final readonly class Cache implements CacheInterface, Counter
     }
 
     /**
+     * Deletes the entry of the key, and tells whether it was there: of the calls made at once, one alone gets true.
+     *
+     * @throws FilesystemException when it cannot be read or deleted, or its lock cannot be taken
+     */
+    public function take(string $key): bool
+    {
+        return $this->files->take($key);
+    }
+
+    /**
      * Deletes the expired and damaged entries: a key that is never read again would otherwise stay on disk.
      * A worker runs it, out of the requests: it reads every file of the cache.
      *

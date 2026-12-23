@@ -8,8 +8,7 @@ use RuntimeException;
 
 /**
  * Counts hits under a key for a window of seconds, exactly under concurrent requests. `Throttle` counts the requests of
- * a client with it, and `Sessions` the rotations of a token. The cache of Orbel is one; a counter on Redis would use
- * `INCR` and `EXPIRE`.
+ * a client with it. The cache of Orbel is one; a counter on Redis would use `INCR` and `EXPIRE`.
  */
 interface Counter
 {

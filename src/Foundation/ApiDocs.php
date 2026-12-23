@@ -24,12 +24,9 @@ final readonly class ApiDocs
      */
     public function document(): array
     {
-        $info = [
-            'title' => $this->app->env->get('APP_NAME', 'Orbel API'),
-            'version' => $this->app->env->get('APP_VERSION', '1.0.0'),
-        ];
+        ['name' => $title, 'version' => $version] = $this->app->identity();
 
-        return new OpenApi($this->app->router)->document($info);
+        return new OpenApi($this->app->router)->document(['title' => $title, 'version' => $version]);
     }
 
     /**

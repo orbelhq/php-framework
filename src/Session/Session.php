@@ -14,9 +14,10 @@ use Orbel\Http\HttpException;
 final readonly class Session
 {
     /**
+     * @param string $account what names the user for ever: `$sessions->endAll($session->account)` ends all of theirs
      * @param array<mixed> $values
      */
-    public function __construct(public string $token, public array $values) {}
+    public function __construct(public string $token, public string $account, public array $values) {}
 
     /**
      * The CSRF token of the session. With the session cookie, every request that changes something

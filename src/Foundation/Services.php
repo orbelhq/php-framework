@@ -14,8 +14,10 @@ use Orbel\Database\DatabaseUrl;
 use Orbel\Filesystem\Uploads;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\Logger;
+use Orbel\Session\CachedSessions;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
+use Orbel\Session\SessionStore;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
 
@@ -62,10 +64,13 @@ final class Services
             throw new InvalidArgumentException(sprintf('SESSION_LIFETIME must be 1 or more, not %d.', $lifetime));
         }
 
+        $container->factory(SessionStore::class, static fn(Container $built): SessionStore => new CachedSessions(
+            $built->make(Cache::class),
+        ));
         $container->factory(Sessions::class, static fn(Container $built): Sessions => new Sessions(
-            $built->make(CacheInterface::class),
+            $built->make(SessionStore::class),
             $lifetime,
-        )->counting($built->make(Counter::class)));
+        ));
         $container->factory(RequireSession::class, static fn(Container $built): RequireSession => new RequireSession(
             $built->make(Sessions::class),
             $acceptsCookie,

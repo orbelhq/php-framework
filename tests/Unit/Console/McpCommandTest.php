@@ -28,7 +28,11 @@ final class McpCommandTest extends TestCase
                 'inputSchema' => ['type' => 'object', 'properties' => []],
             ],
         ],
+        'ttlMs' => 300_000,
+        'cacheScope' => 'private',
     ];
+
+    private const array VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
     public function testInitializeAnswersWithTheRequestedVersionAndTheTools(): void
     {
@@ -42,13 +46,13 @@ final class McpCommandTest extends TestCase
         self::assertSame(
             [
                 'protocolVersion' => '2025-06-18',
-                'capabilities' => ['tools' => []],
                 'serverInfo' => ['name' => 'orbel', 'version' => Version::ofCore()],
+                'capabilities' => ['tools' => []],
                 'instructions' => self::INSTRUCTIONS,
-            ],
+            ] + self::signature(),
             $responses[0]['result'],
         );
-        self::assertSame(self::TOOLS, $responses[1]['result']);
+        self::assertSame(self::TOOLS + self::signature(), $responses[1]['result']);
     }
 
     public function testAnUnknownProtocolVersionGetsTheLatestOne(): void
@@ -67,10 +71,10 @@ final class McpCommandTest extends TestCase
         self::assertSame(
             [
                 'protocolVersion' => '2025-11-25',
-                'capabilities' => ['tools' => []],
                 'serverInfo' => ['name' => 'orbel', 'version' => Version::ofCore()],
+                'capabilities' => ['tools' => []],
                 'instructions' => self::INSTRUCTIONS,
-            ],
+            ] + self::signature(),
             $responses[0]['result'],
         );
     }
@@ -85,7 +89,10 @@ final class McpCommandTest extends TestCase
             [
                 'jsonrpc' => '2.0',
                 'id' => 7,
-                'result' => ['content' => [['type' => 'text', 'text' => 'Hello from /project']], 'isError' => false],
+                'result' => [
+                    'content' => [['type' => 'text', 'text' => 'Hello from /project']],
+                    'isError' => false,
+                ] + self::signature(),
             ],
             $responses[0],
         );
@@ -114,7 +121,7 @@ final class McpCommandTest extends TestCase
         $error = Json::encode(['error' => $project . '/routes/api.php must return a function: return '
             . 'static fn(Application $app): Application => $app->version(1, ...);']);
         self::assertSame(
-            ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true],
+            ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true] + self::signature(),
             $responses[0]['result'],
         );
     }
@@ -140,6 +147,53 @@ final class McpCommandTest extends TestCase
             ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid request']],
             $responses[1],
         );
+    }
+
+    public function testAClientOf20260728DiscoversTheServerWithoutAHandshake(): void
+    {
+        $responses = $this->exchange([self::discover('2026-07-28')]);
+
+        self::assertSame([
+            'supportedVersions' => self::VERSIONS,
+            'capabilities' => ['tools' => []],
+            'instructions' => self::INSTRUCTIONS,
+            'ttlMs' => 300_000,
+            'cacheScope' => 'private',
+        ] + self::signature(), $responses[0]['result']);
+    }
+
+    public function testAVersionThatTheServerDoesNotSpeakIsRefusedWithThoseThatItDoes(): void
+    {
+        $responses = $this->exchange([self::discover('1999-01-01')]);
+
+        self::assertSame([
+            'code' => -32022,
+            'message' => 'Unsupported protocol version',
+            'data' => ['supported' => self::VERSIONS, 'requested' => '1999-01-01'],
+        ], $responses[0]['error']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function discover(string $version): array
+    {
+        return ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'server/discover', 'params' => ['_meta' => [
+            'io.modelcontextprotocol/protocolVersion' => $version,
+            'io.modelcontextprotocol/clientCapabilities' => [],
+        ]]];
+    }
+
+    /**
+     * What every result carries.
+     *
+     * @return array<string, mixed>
+     */
+    private static function signature(): array
+    {
+        $identity = ['name' => 'orbel', 'version' => Version::ofCore()];
+
+        return ['resultType' => 'complete', '_meta' => ['io.modelcontextprotocol/serverInfo' => $identity]];
     }
 
     /**

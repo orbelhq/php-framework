@@ -92,7 +92,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Domain` | What a business rule says without naming HTTP: its refusals, and a page of a list | `RefusedException`, `Page` |
 | `Data` | Models and their tables, fake rows for the seeds | `Table`, `Hydrator`, `Rows` |
 | `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations | `Database`, `DatabaseUrl`, `Migrator` |
-| `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `RequireSession` |
+| `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle`, `Cors` | Middlewares: a limit per client, calls from other origins | `Throttle`, `Cors` |
 | `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters | `Cache`, `Counter` |
 | `Filesystem` | File operations that raise an exception naming the path, the files that clients sent | `Files`, `Uploads` |
@@ -167,6 +167,9 @@ the route with the headers of the message, so its guards and its checks run as f
 `$app->use()` have run around the message, whose path is `/mcp`: guard some of the routes with a group, never by their
 path. `/mcp` takes `application/json` only (`415`), and answers `403` to an `Origin` other than its own host, or whose host
 is neither this computer nor in `APP_HOSTS`. Cover a change in `tests/Integration/McpTest.php`.
+
+The server speaks the version 2026-07-28 of the protocol, whose requests each carry their version, and those before it,
+which start with `initialize`: `ProtocolVersion` holds what differs. It names itself after `APP_NAME` and `APP_VERSION`.
 
 ### An error answered to the client
 

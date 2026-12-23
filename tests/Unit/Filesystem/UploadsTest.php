@@ -40,10 +40,40 @@ final class UploadsTest extends TestCase
         $path = new Uploads($this->folder)->store(self::file($name), 'user_files');
 
         self::assertMatchesRegularExpression(
-            '#^user_files/[0-9a-f]{32}' . preg_quote($extension, '#') . '$#',
+            '#^uploads/user_files/[0-9a-f]{32}' . preg_quote($extension, '#') . '$#',
             $path,
         );
-        self::assertStringEqualsFile($this->folder . '/' . $path, 'text');
+        self::assertStringEqualsFile($this->folder . '/' . substr($path, strlen('uploads/')), 'text');
+    }
+
+    public function testAStoredFileIsFoundByItsPathAndDeletedOnce(): void
+    {
+        $uploads = new Uploads($this->folder);
+        $path = $uploads->store(self::file('notes'), 'notes');
+
+        self::assertStringEqualsFile((string) $uploads->locate($path), 'text');
+        self::assertSame([true, false], [$uploads->delete($path), $uploads->delete($path)]);
+        self::assertFileDoesNotExist((string) $uploads->locate($path));
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['notes/%s.txt'])]
+    #[TestWith(['uploads/%s.txt'])]
+    #[TestWith(['uploads/../%s.txt'])]
+    #[TestWith(['uploads/notes/../%s.txt'])]
+    #[TestWith(['uploads/notes/..'])]
+    #[TestWith(['uploads/notes/.env'])]
+    #[TestWith(['/uploads/notes/%s.txt'])]
+    #[TestWith(["uploads/notes/%s.txt\n"])]
+    #[TestWith(["uploads/notes/%s.txt\0"])]
+    #[TestWith(['uploads/notes/%s.tar.gz'])]
+    #[TestWith(['uploads/notes/%s/a.txt'])]
+    public function testAnyOtherPathIsThatOfNoFile(string $pattern): void
+    {
+        $uploads = new Uploads($this->folder);
+        $path = sprintf($pattern, str_repeat('a', 32));
+
+        self::assertSame([null, false], [$uploads->locate($path), $uploads->delete($path)]);
     }
 
     #[TestWith(['../files'])]
