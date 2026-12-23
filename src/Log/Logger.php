@@ -170,6 +170,18 @@ final class Logger extends AbstractLogger
         return self::ESCAPES[$match[0]] ?? '\x' . implode('\x', str_split(bin2hex($match[0]), 2));
     }
 
+    /**
+     * The name of a level that a setting gives, in lower case.
+     *
+     * @throws InvalidArgumentException when there is no such level
+     *
+     * @internal
+     */
+    public static function level(string $name): string
+    {
+        return array_keys(self::LEVELS)[self::rank($name)];
+    }
+
     private static function rank(string $level): int
     {
         $levels = implode(', ', array_keys(self::LEVELS));

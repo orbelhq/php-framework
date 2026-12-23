@@ -38,8 +38,8 @@ final class HttpSemanticsTest extends TestCase
         self::assertSame('nosniff', $response->header('X-Content-Type-Options'));
         self::assertSame("default-src 'none'; frame-ancestors 'none'", $response->header('Content-Security-Policy'));
         self::assertSame('no-referrer', $response->header('Referrer-Policy'));
-        self::assertSame('', $response->header('Vary'));
-        $this->client->get('/note', ['Accept-Version' => '1'])->assertHeader('Vary', 'Accept-Version');
+        self::assertSame('Accept-Encoding', $response->header('Vary'));
+        $this->client->get('/note', ['Accept-Version' => '1'])->assertHeader('Vary', 'Accept-Version, Accept-Encoding');
     }
 
     public function testAMatchingIfNoneMatchAnswers304WithoutABody(): void

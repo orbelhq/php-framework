@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
-use Orbel\Database\Database;
+use Closure;
 use Orbel\Http\HttpException;
 use Orbel\Http\JsonResponse;
-use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * What Orbel answers itself, before the middlewares: `/health`, the process answers; `/ready`, its database does too;
- * `/docs` and `/openapi.json` in debug; `400` to a malformed `Host`, and `421` to a host that is not one of the API.
+ * What Orbel answers itself, before the middlewares: `/health`, the process answers; `/ready`, so does all that it
+ * needs; `/docs` and `/openapi.json` in debug; `400` to a malformed `Host`, and `421` to a host that is not one of the
+ * API.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -29,26 +29,38 @@ final readonly class EntryPoints
     /**
      * @return ResponseInterface|null null for a request of the routes
      *
-     * @throws HttpException 400 for a malformed `Host`, 421 for another
-     *     host, 503 when the database is not ready
+     * @throws HttpException 400 for a malformed `Host`, 421 for another host, 405 for a method that these paths do not
+     *     take, 503 when the API is not ready
      */
     public function answer(ServerRequestInterface $request): ?ResponseInterface
     {
         self::checkHost($request);
-        $path = in_array($request->getMethod(), ['GET', 'HEAD'], true) ? $request->getUri()->getPath() : '';
 
-        return match ($path) {
-            '/health' => self::isWell(),
-            '/ready' => $this->ready(),
-            default => $this->documented($request, $path),
+        return match ($request->getUri()->getPath()) {
+            '/health' => self::read($request, self::isWell(...)),
+            '/ready' => self::read($request, $this->ready(...)),
+            default => $this->documented($request),
         };
     }
 
-    private function documented(ServerRequestInterface $request, string $path): ?ResponseInterface
+    private function documented(ServerRequestInterface $request): ?ResponseInterface
     {
         $this->checkOwnHost($request);
+        $page = $this->docs->answer($request->getUri()->getPath());
 
-        return $this->docs->answer($path);
+        return $page === null ? null : self::read($request, static fn(): ResponseInterface => $page);
+    }
+
+    /**
+     * @param Closure(): ResponseInterface $answer
+     */
+    private static function read(ServerRequestInterface $request, Closure $answer): ResponseInterface
+    {
+        $method = $request->getMethod();
+
+        return in_array($method, ['GET', 'HEAD'], true)
+            ? $answer()
+            : RouteHandler::unanswered($method, ['Allow' => 'GET, HEAD, OPTIONS']);
     }
 
     private static function checkHost(ServerRequestInterface $request): void
@@ -64,17 +76,11 @@ final readonly class EntryPoints
     }
 
     /**
-     * A load balancer sends requests to an instance only while its database answers, with the table of the
-     * idempotency keys when a route needs it: PHP-FPM has no other start that would miss it.
+     * A load balancer sends requests to an instance only while it is ready.
      */
     private function ready(): ResponseInterface
     {
-        try {
-            $this->app->container->make(Database::class)->select('SELECT 1');
-            $this->app->checkKeys();
-        } catch (PDOException $error) {
-            throw new HttpException(503, 'The database does not answer.')->causedBy($error);
-        }
+        $this->app->readiness->check();
 
         return self::isWell();
     }

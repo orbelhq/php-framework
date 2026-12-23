@@ -8,6 +8,7 @@ use Closure;
 use Override;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
+use ReflectionFunction;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
@@ -92,6 +93,19 @@ final class Container implements ContainerInterface
         }
 
         return $service;
+    }
+
+    /**
+     * Runs a function with the services that its parameters name by their type.
+     *
+     * @param array<class-string, object> $given those of this call alone, by their class
+     */
+    public function call(Closure $function, array $given = []): mixed
+    {
+        $argument = fn(ReflectionParameter $parameter): mixed
+            => $given[self::classOf($parameter->getType())] ?? $this->resolveParameter($parameter);
+
+        return $function(...array_map($argument, new ReflectionFunction($function)->getParameters()));
     }
 
     private function autowire(string $id): object

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
+use Nyholm\Psr7\Response;
 use Orbel\Http\HttpException;
-use Orbel\Http\JsonResponse;
 use Orbel\Idempotency\Idempotency;
 use Orbel\Routing\Endpoint;
 use Orbel\Routing\Route;
@@ -54,10 +54,21 @@ final readonly class RouteHandler implements RequestHandlerInterface
             return $this->run($endpoint, $request, $match->parts);
         }
 
+        return self::unanswered($method, $match->headers());
+    }
+
+    /**
+     * What a path answers to a method of none of its routes: `OPTIONS` asks for the others, in the headers.
+     *
+     * @param array<string, string> $headers
+     *
+     * @throws HttpException 405 to any other method
+     */
+    public static function unanswered(string $method, array $headers): ResponseInterface
+    {
         return $method === 'OPTIONS'
-            ? JsonResponse::noContent()->withHeader('Allow', $match->allowed())
-            : throw new HttpException(405, sprintf('The path does not answer %s.', $method))
-                ->headers(['Allow' => $match->allowed()]);
+            ? new Response(204, $headers)
+            : throw new HttpException(405, sprintf('The path does not answer %s.', $method))->headers($headers);
     }
 
     /**

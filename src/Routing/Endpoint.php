@@ -18,6 +18,16 @@ final readonly class Endpoint
     public function __construct(public Route $route, public ?int $version, public Action $action) {}
 
     /**
+     * The media types of the body that the route reads.
+     */
+    public function mediaTypes(): string
+    {
+        return $this->action->params?->takesFiles() === true
+            ? 'application/json, multipart/form-data'
+            : 'application/json';
+    }
+
+    /**
      * The parameters of the path in the parts of the path of a request: `['id' => 7]`.
      *
      * @param list<string> $parts

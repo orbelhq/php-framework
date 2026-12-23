@@ -64,6 +64,15 @@ final class UploadTest extends TestCase
         $this->upload(self::photo(), ['title' => "A\xffB"])->assertInvalid('title');
     }
 
+    public function testAPatchThatTakesFilesSaysSo(): void
+    {
+        $client = new TestClient(Api::of([Route::patch('/avatars', [AvatarController::class, 'create'])]));
+        $types = 'application/json, multipart/form-data';
+
+        $client->send(new ServerRequest('OPTIONS', '/avatars'))->assertHeader('Accept-Patch', $types);
+        $client->patch('/avatars', [], ['Content-Type' => 'text/plain'])->assertHeader('Accept-Patch', $types);
+    }
+
     public function testAFileUnderAnotherNameIsNotTheField(): void
     {
         $this->upload(['other' => self::photo()['photo']])->assertInvalid('photo');

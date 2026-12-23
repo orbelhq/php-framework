@@ -19,11 +19,21 @@ What Go 2.0 brought, so that the four languages answer the same way. [UPGRADE.md
   project. Without it, a worker does not start and `GET /ready` answers `500`: each request did, one by one.
 - A problem document has its `instance`, `urn:orbel:request:<id>`, the `request_id` of the log.
 - An answer that an `Idempotency-Key` already got says `Idempotent-Replayed: true`.
+- `$app->checks(static fn(PaymentGateway $payments) => $payments->ping())`: what the API needs besides its database.
+  `GET /ready` answers `503` while one throws.
+- `ACCESS_LOG_LEVEL`, `debug` unless it is set: the level of the line that each request writes in the log.
+- `new Created($response, location: '/v1/payments/9')`: a new resource that is not under the path of its request.
+- `Accept-Patch` on `OPTIONS` and on a `405`, for a path with a `PATCH`.
 
 ### Changed
 
 - A write whose handler takes no `Precondition` answers `412` to an `If-None-Match` too: a `PUT` with `If-None-Match: *`
   wrote over the resource that it asked to leave alone.
+- The line of each request follows `LOG_LEVEL` and `ACCESS_LOG_LEVEL`, no longer `APP_DEBUG`: it was at the level `info`,
+  in debug alone.
+- A body whose `Content-Type` names another charset than UTF-8 answers `415`: it was read wrong, or refused as invalid
+  JSON.
+- An error that `$app->problems()` receives twice is refused: the last one replaced the other in silence.
 - `orbel check` refuses a PHP file out of `bootstrap/`, `bootstrap/middleware/`, `database/`, `examples/`, `public/`,
   `src/` and `tests/`, such as `config/api.php`, a middleware of `bootstrap/middleware/` that uses the storage or a
   domain, and a use case, in `Application`, that calls a function of the system, such as `getenv()`.
@@ -33,6 +43,11 @@ What Go 2.0 brought, so that the four languages answer the same way. [UPGRADE.md
 - A handler that takes a `Precondition` and never compares the `If-Match` sent answers a logged `500`: it answered a
   success, as if the version had been checked. What it wrote stays, unless the route is `idempotent()`.
 - The `409` of a request that still runs says in `Retry-After` what is left of its lease, no longer `1`.
+- `POST /health` and `POST /ready` answer `405` with `Allow`, and `OPTIONS` answers `204`, instead of `404`. So do
+  `/docs` and `/openapi.json` in debug.
+- A short text says `Vary: Accept-Encoding` as a long one does: a cache could give the short version to every client.
+- A request that names a whole URL, `GET http://api.example.com/v1/users`, reaches its route: its host counts, not the
+  header (RFC 9112 §3.2.2).
 - `?status=` and `?page=` are parameters left out, no longer wrong values.
 - A version of an aggregate that ends with `-gzip`, the end of a compressed tag, is refused.
 

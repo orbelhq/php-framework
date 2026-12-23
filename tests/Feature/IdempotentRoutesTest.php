@@ -144,7 +144,7 @@ final class IdempotentRoutesTest extends TestCase
 
         $this->expectException(PDOException::class);
 
-        $this->app->checkKeys();
+        $this->app->readiness->checkKeys();
     }
 
     private static function actor(ServerRequestInterface $request): string
