@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Log;
 
+use Deprecated;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Override;
@@ -23,7 +24,7 @@ use Throwable;
  * characters are escaped, so that a value never writes a line of its own. An exception of the context, such as
  * `['exception' => $error]`, gives its class, message, place, causes and calls, without the arguments of the calls.
  * A line written during a request ends with its `request_id`, the `X-Request-Id` of the response, and the `trace_id` of
- * its `traceparent`.
+ * its `traceparent`: {@see RequestLogger} gives them to any logger.
  * Messages below `LOG_LEVEL` (`debug` by default) are left out. A line that cannot be written goes to the log of
  * PHP (`error_log`) instead: logging never stops a request.
  */
@@ -59,10 +60,11 @@ final class Logger extends AbstractLogger
     }
 
     /**
-     * Gives the lines that follow the ids of the request being handled, or none. `Application` calls it.
+     * Gives the lines that follow the ids of a request, or none.
      *
      * @param array<string, string> $ids
      */
+    #[Deprecated('removed in 4.0: Orbel gives its ids to the lines of any PSR-3 logger', '3.3')]
     public function request(array $ids): void
     {
         $this->request = $ids;
@@ -168,6 +170,18 @@ final class Logger extends AbstractLogger
     private static function escaped(array $match): string
     {
         return self::ESCAPES[$match[0]] ?? '\x' . implode('\x', str_split(bin2hex($match[0]), 2));
+    }
+
+    /**
+     * The name of a level that a setting gives, in lower case.
+     *
+     * @throws InvalidArgumentException when there is no such level
+     *
+     * @internal
+     */
+    public static function level(string $name): string
+    {
+        return array_keys(self::LEVELS)[self::rank($name)];
     }
 
     private static function rank(string $level): int

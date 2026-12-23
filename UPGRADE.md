@@ -8,6 +8,47 @@ Patch releases never need one.
 - `Orbel\Http\RequestId` is `Orbel\Log\RequestId`, and `Orbel\Http\RequestLog` is `Orbel\Log\RequestLog`: change the
   `use` of a controller that asks for the id of its request.
 
+## From 3.2 to 3.3
+
+No signature breaks. A project may have to change:
+
+- `->causedBy($error)` becomes the third argument, `new HttpException(503, 'Closed.', $error)`. The old call works until
+  4.0 and reports a deprecation, which fails `orbel check` when a test reaches it.
+- A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger. It works until 4.0
+  and reports a deprecation too.
+- A middleware that receives a `Logger` built by the project takes `LoggerInterface` in its constructor instead,
+  `$app->use(Audit::class)`: its lines have the ids of the request.
+- A logger or a database is set in `bootstrap/`, or before the first request of a test: after it, Orbel keeps the one
+  that it has.
+- A `Table` works on SQLite, PostgreSQL and MySQL only. Another database takes the SQL of the project.
+
+## From 3.1 to 3.2
+
+Nothing changes in the API of the framework. A client may have to change:
+
+- A client that sends `?tags[]=a&tags[]=b` sends `?tags=a&tags=b`. A form with a file keeps `tags[]`, which PHP reads
+  itself.
+- `Params::of(['home' => []])` in your code names the fields of an object, or gives `(object) []`: `[]` is a list.
+- A page beyond 1000000000 answers `400`.
+- An email address such as `ada@[127.0.0.1]`, and a number written `+1.5` or `.5` in a query, answer `422`.
+
+## From 3.0 to 3.1
+
+Nothing changes in the API of the framework. `orbel check` and some answers are stricter:
+
+- A PHP file out of the folders of the project, such as `config/api.php` or `worker.php`, moves to `src/`, `bootstrap/`
+  or `public/`.
+- A middleware of `bootstrap/middleware/` that reads the storage or calls a service moves to the folder of its domain.
+- A use case of a layer `Application` that calls `getenv()`, `file_get_contents()` or `curl_init()` asks a port, which a
+  class of `Infrastructure` implements.
+- A handler that takes a `Precondition` compares it: `on()`, `version()`, `expectedInt()` or `expectedString()`.
+- A write that reads `If-None-Match` from the request takes a `Precondition` instead.
+- The line of each request in the log needs `LOG_LEVEL=debug`, as in the skeleton: `APP_DEBUG` no longer turns it on. On
+  a server, `ACCESS_LOG_LEVEL=info` writes it.
+- A client that sends its JSON in another charset than UTF-8 converts it first.
+- An error listed twice in `$app->problems()` stops the start: keep one.
+- A test that compares a whole problem document finds its `instance` too.
+
 ## From 2.x to 3.0
 
 Orbel 3 changes how an application is written. The classes of 2.x have no alias: start from the skeleton of 3.0, then

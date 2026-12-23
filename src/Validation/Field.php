@@ -85,6 +85,11 @@ final readonly class Field
         return $this->type instanceof FileType;
     }
 
+    public function isList(): bool
+    {
+        return $this->type instanceof ListType;
+    }
+
     /**
      * Whether the text of a query can write the field: it has no object nor file.
      */

@@ -32,58 +32,62 @@ final class HttpSemantics
     /** Representation headers a `304` drops with its body (RFC 9110 §15.4.5); it keeps `ETag` and `Cache-Control`. */
     private const array NOT_MODIFIED_DROPS = ['Content-Type', 'Content-Length', 'Content-Language'];
 
+    /**
+     * A `304` when the client has the response already, or else the response, gzipped when that shortens it.
+     */
     public static function finish(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $response = self::defaults($request, $response);
+        $response = self::tagged($request, self::defaults($request, $response));
+        $isGzipped = self::isGzipped($request, $response);
 
-        return self::compressible($response)
-            ? self::negotiated($request, $response->withAddedHeader('Vary', 'Accept-Encoding'))
-            : self::tagged($request, $response, false);
-    }
-
-    /**
-     * A compressible response, gzipped when `Accept-Encoding` takes it.
-     */
-    private static function negotiated(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
-    {
-        return self::tagged($request, $response, self::acceptsGzip($request->getHeaderLine('Accept-Encoding')));
-    }
-
-    /**
-     * The `ETag` of a `200` to `GET` or `HEAD`, which answers `304` when `If-None-Match` names it.
-     */
-    private static function tagged(
-        ServerRequestInterface $request,
-        ResponseInterface $response,
-        bool $gzip,
-    ): ResponseInterface {
-        return in_array($request->getMethod(), ['GET', 'HEAD'], true) && $response->getStatusCode() === 200
-            ? self::revalidated($request, $response, $gzip)
-            : self::compressed($response, $gzip);
-    }
-
-    private static function revalidated(
-        ServerRequestInterface $request,
-        ResponseInterface $response,
-        bool $gzip,
-    ): ResponseInterface {
-        $tag = ETag::of($response);
-
-        return ETag::noneMatch($request->getHeaderLine('If-None-Match'), $tag)
-            ? self::notModified($response->withHeader('ETag', $gzip ? ETag::gzip($tag) : $tag))
-            : self::compressed($response->withHeader('ETag', $tag), $gzip);
-    }
-
-    private static function compressed(ResponseInterface $response, bool $gzip): ResponseInterface
-    {
-        return $gzip ? self::gzip($response) : $response;
+        return match (true) {
+            self::isKnown($request, $response) => self::notModified($isGzipped ? self::gzipTag($response) : $response),
+            $isGzipped => self::gzip($response),
+            default => $response,
+        };
     }
 
     private static function defaults(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        return self::secured($response->hasHeader('Cache-Control')
+        $response = $response->hasHeader('Cache-Control')
             ? $response
-            : $response->withHeader('Cache-Control', self::cacheControl($request, $response)));
+            : $response->withHeader('Cache-Control', self::cacheControl($request, $response));
+
+        return self::secured(self::isCompressible($response)
+            ? $response->withAddedHeader('Vary', 'Accept-Encoding')
+            : $response);
+    }
+
+    /**
+     * Only the `200` to a `GET` or a `HEAD` has a tag of its own, that the client can send back.
+     */
+    private static function tagged(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return self::isRead($request, $response) ? $response->withHeader('ETag', ETag::of($response)) : $response;
+    }
+
+    private static function isRead(ServerRequestInterface $request, ResponseInterface $response): bool
+    {
+        return in_array($request->getMethod(), ['GET', 'HEAD'], true) && $response->getStatusCode() === 200;
+    }
+
+    /**
+     * Whether `If-None-Match` names the response.
+     */
+    private static function isKnown(ServerRequestInterface $request, ResponseInterface $response): bool
+    {
+        return self::isRead($request, $response)
+            && ETag::noneMatch($request->getHeaderLine('If-None-Match'), $response->getHeaderLine('ETag'));
+    }
+
+    /**
+     * Whether `Accept-Encoding` takes gzip, and the text is long enough for it to save something.
+     */
+    private static function isGzipped(ServerRequestInterface $request, ResponseInterface $response): bool
+    {
+        return self::isCompressible($response)
+            && $response->getBody()->getSize() >= self::MIN_GZIP_BYTES
+            && self::acceptsGzip($request->getHeaderLine('Accept-Encoding'));
     }
 
     /**
@@ -118,15 +122,42 @@ final class HttpSemantics
 
     private static function revalidation(ServerRequestInterface $request): string
     {
-        return $request->hasHeader('Authorization') || isset($request->getCookieParams()[Sessions::COOKIE])
-            ? 'private, no-cache'
-            : 'no-cache';
+        return self::scope($request) . 'no-cache';
     }
 
-    private static function compressible(ResponseInterface $response): bool
+    /**
+     * The `200` of a route that says how long its client keeps it, unless its handler said it, or gave a secret.
+     */
+    public static function kept(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        int $seconds,
+    ): ResponseInterface {
+        $isKept = $response->getStatusCode() === 200
+            && !$response->hasHeader('Cache-Control')
+            && !$response->hasHeader('Set-Cookie');
+
+        return $isKept
+            ? $response->withHeader('Cache-Control', sprintf('%smax-age=%d', self::scope($request), $seconds))
+            : $response;
+    }
+
+    /**
+     * No shared cache keeps the answer to a request that says who sends it.
+     */
+    private static function scope(ServerRequestInterface $request): string
+    {
+        return $request->hasHeader('Authorization') || isset($request->getCookieParams()[Sessions::COOKIE])
+            ? 'private, '
+            : '';
+    }
+
+    /**
+     * Whether the representation is a text that gzip shortens. Its `Vary` never depends on its length, which changes.
+     */
+    private static function isCompressible(ResponseInterface $response): bool
     {
         return !$response->hasHeader('Content-Encoding')
-            && $response->getBody()->getSize() >= self::MIN_GZIP_BYTES
             && preg_match(self::COMPRESSIBLE, $response->getHeaderLine('Content-Type')) === 1;
     }
 
@@ -178,11 +209,19 @@ final class HttpSemantics
         $body = gzencode((string) $response->getBody());
         assert($body !== false, 'zlib compresses any string at the default level, unless it runs out of memory.');
 
-        $tag = $response->getHeaderLine('ETag');
-
-        return ($tag === '' ? $response : $response->withHeader('ETag', ETag::gzip($tag)))
+        return self::gzipTag($response)
             ->withBody(Stream::create($body))
             ->withHeader('Content-Encoding', 'gzip')
             ->withoutHeader('Content-Length');
+    }
+
+    /**
+     * The response with the tag of its gzipped body, when it has one.
+     */
+    private static function gzipTag(ResponseInterface $response): ResponseInterface
+    {
+        $tag = $response->getHeaderLine('ETag');
+
+        return $tag === '' ? $response : $response->withHeader('ETag', ETag::gzip($tag));
     }
 }

@@ -161,7 +161,7 @@ final class LoggerTest extends TestCase
         self::assertSame(404, $client->get('/missing')->status());
         $log = (string) file_get_contents($this->file);
         self::assertStringContainsString(' ERROR Request failed: RuntimeException: Disk is full {"exception":{', $log);
-        self::assertSame(1, substr_count($log, "\n"));
+        self::assertSame(1, substr_count($log, ' ERROR '));
     }
 
     /**

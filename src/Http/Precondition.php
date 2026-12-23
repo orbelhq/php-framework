@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Closure;
+use LogicException;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -20,11 +21,14 @@ use Psr\Http\Message\ServerRequestInterface;
  * ```
  *
  * A model that has a version of its own, such as an aggregate, gives it instead, once it is read:
- * `$condition->version($order->version)`. Its response then names the same one, {@see Response::etag()}.
+ * `$condition->version($order->version)`. Its response then names the same one, {@see Response::etag()}. An
+ * `If-Match` that no handler compared is an error of the code: a logged `500`.
  */
-final readonly class Precondition
+final class Precondition
 {
-    public function __construct(private ServerRequestInterface $request) {}
+    private bool $isCompared = false;
+
+    public function __construct(private readonly ServerRequestInterface $request) {}
 
     /**
      * What refuses with `412` a model that `If-Match` does not name, as a `GET` shows it, or that `If-None-Match`
@@ -60,6 +64,63 @@ final readonly class Precondition
         $this->check(ETag::version($version));
     }
 
+    /**
+     * The number that `If-Match` names, for a use case that compares it itself and refuses with an error of its own
+     * domain; null without `If-Match`, and for `*`, which any version matches.
+     *
+     * @throws HttpException 412 for a tag that no number has, 400 for several ones
+     */
+    public function expectedInt(): ?int
+    {
+        $version = $this->expectedString();
+
+        if ($version === null) {
+            return null;
+        }
+
+        return (string) (int) $version === $version ? (int) $version : throw self::outdated();
+    }
+
+    /**
+     * The version that `If-Match` names, when it is a text: {@see expectedInt()}.
+     *
+     * @throws HttpException 412 for a weak tag, 400 for several ones
+     */
+    public function expectedString(): ?string
+    {
+        $this->isCompared = true;
+        $header = $this->request->getHeaderLine('If-Match');
+
+        if (!$this->request->hasHeader('If-Match') || trim($header) === '*') {
+            return null;
+        }
+
+        $versions = ETag::versions($header);
+
+        return count($versions) > 1
+            ? throw new HttpException(400, 'Send one ETag in If-Match: this route compares one version.')
+            : $versions[0] ?? throw self::outdated();
+    }
+
+    /**
+     * @internal
+     *
+     * @throws LogicException when `If-Match` was sent and nothing compared it: its client would believe that nobody
+     *     changed the resource
+     */
+    public function requireCompared(): void
+    {
+        if ($this->request->hasHeader('If-Match') && !$this->isCompared) {
+            throw new LogicException('The handler takes a Precondition, and never compared the If-Match sent.');
+        }
+    }
+
+    private static function outdated(): HttpException
+    {
+        return new HttpException(412, 'If-Match does not name the current version of the resource: read it again, '
+            . 'then retry.');
+    }
+
     private function isGiven(): bool
     {
         return $this->request->hasHeader('If-Match') || $this->request->hasHeader('If-None-Match');
@@ -70,12 +131,12 @@ final readonly class Precondition
      */
     private function check(string $tag): void
     {
+        $this->isCompared = true;
         $expected = $this->request->getHeaderLine('If-Match');
         $unexpected = $this->request->getHeaderLine('If-None-Match');
 
         if ($this->request->hasHeader('If-Match') && !ETag::match($expected, $tag)) {
-            throw new HttpException(412, 'If-Match does not name the current version of the resource: read it again, '
-                . 'then retry.');
+            throw self::outdated();
         }
 
         if ($unexpected !== '' && ETag::noneMatch($unexpected, $tag)) {

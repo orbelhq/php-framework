@@ -36,6 +36,11 @@ final class JsonTest extends TestCase
         Json::parseInput($deep);
     }
 
+    public function testAnObjectOfAClientIsNoList(): void
+    {
+        self::assertEquals([(object) ['0' => 'a'], (object) [], []], Json::parseInput('[{"0": "a"}, {}, []]'));
+    }
+
     public function testTextIsWrittenAsItIsAndAFloatKeepsItsFraction(): void
     {
         self::assertSame('{"path":"/é","price":9.0}', Json::encode(['path' => '/é', 'price' => 9.0]));

@@ -6,6 +6,7 @@ namespace Orbel\Routing;
 
 use InvalidArgumentException;
 use Orbel\Data\Page;
+use Orbel\Http\Accepted;
 use Orbel\Http\Created;
 use Orbel\Http\Response;
 use Orbel\Validation\Field;
@@ -52,6 +53,7 @@ final class ResponseSchema
     {
         return match ($action->answer) {
             Created::class => 201,
+            Accepted::class => 202,
             'void', 'null' => 204,
             default => 200,
         };

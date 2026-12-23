@@ -8,6 +8,7 @@ use Closure;
 use Override;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
+use ReflectionFunction;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
@@ -94,6 +95,19 @@ final class Container implements ContainerInterface
         return $service;
     }
 
+    /**
+     * Runs a function with the services that its parameters name by their type.
+     *
+     * @param array<class-string, object> $given those of this call alone, by their class
+     */
+    public function call(Closure $function, array $given = []): mixed
+    {
+        $argument = fn(ReflectionParameter $parameter): mixed
+            => $given[self::classOf($parameter->getType())] ?? $this->resolveParameter($parameter);
+
+        return $function(...array_map($argument, new ReflectionFunction($function)->getParameters()));
+    }
+
     private function autowire(string $id): object
     {
         $class = self::instantiable($id);
@@ -131,10 +145,8 @@ final class Container implements ContainerInterface
      * The id of the service that a parameter takes, or an empty string when its type is no class, or when it has a
      * default value and the container can build no such service: with an interface `Mailer` that nothing registers,
      * `?Mailer $mailer = null` is null.
-     *
-     * @internal
      */
-    public function serviceOf(ReflectionParameter $parameter): string
+    private function serviceOf(ReflectionParameter $parameter): string
     {
         $class = self::classOf($parameter->getType());
         $isLeftOut = $parameter->isDefaultValueAvailable() && !$this->canBuild($class);

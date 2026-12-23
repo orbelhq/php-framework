@@ -11,6 +11,111 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
   `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
 
+## [3.3.0] - 2026-12-23
+
+### Added
+
+- `HttpException` takes the error that caused it, `new HttpException(503, 'Closed.', $error)`.
+- `Table::change()` takes a `$check`, as `update()` and `delete()` do: a `Precondition` and a rule of the model go in one
+  call.
+
+### Changed
+
+- What SQLite, PostgreSQL and MySQL each write in their own way is in one place, `Orbel\Database\Dialect`, which is
+  internal. A connection to any other database runs the SQL of the project, but no table: Orbel says which three it
+  speaks to.
+- What answers the requests is built once, with the first one, from the services that `bootstrap/` set: a logger or a
+  database set in the container after a request no longer replaces that of Orbel. Set them in `bootstrap/`, or before
+  the first request of a test.
+- Each line written during a request has its `request_id` and its `trace_id` with any PSR-3 logger, not that of Orbel
+  alone. A middleware takes the logger by the type of its constructor, `$app->use(Audit::class)`: a `Logger` that the
+  project builds and hands over itself has no ids.
+- `orbel make resource` and `orbel make api` write two `final` classes of params, `CreateProductParams` and
+  `UpdateProductParams`: what a change accepts no longer follows from what a creation asks for. A class that extends
+  another one still works.
+
+### Deprecated
+
+- `HttpException::causedBy()`: give the error to the constructor.
+- `Logger::request()`: Orbel gives the ids of the request to any logger.
+
+Both keep working until 4.0, and a call says what replaces it with an `E_USER_DEPRECATED`.
+
+## [3.2.0] - 2026-12-23
+
+A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.md) says what a client may see.
+
+### Changed
+
+- A list of a query string repeats its name, `?tags=a&tags=b`, and `[]` in a name means nothing. Any other field takes its
+  last value, and an empty value is none.
+- A number of a query is written as in JSON: `1.5` and `-1e3`, neither `.5`, `+1.5` nor `01.5`.
+- `page` goes from 1 to `PageRequest::MAX_NUMBER`, 1000000000, and `01` is no page.
+- An email address has a domain with a dot and no address of a network: `ada@[127.0.0.1]` is refused.
+- The `Location` of what is created has the version that `Accept-Version` named: `/v1/users/7`.
+- The limits of `orbel check` no longer count what only declares: the parameters of a value, an empty constructor of a
+  `readonly` class with public properties alone, and the lines of a function that only returns a list of routes. A model
+  of five fields is one class, and a list of routes is never cut in two.
+- `orbel check` refuses a variadic parameter that the function reads by position, such as `$place[0]`: it hid
+  parameters from the limit (`orbel.variadic`). Name each one.
+
+### Fixed
+
+- In JSON, `{"0": "a"}` is no list and `[]` no object. An empty object inside the arguments of a tool stays one.
+- `/health/`, `/ready/`, `/docs/`, `/openapi.json/` and `/mcp/` answer as without the slash.
+- A message of `/mcp` whose `id` is neither a text nor an integer is refused with `-32600`, and `true` or `1.0` is no
+  parameter of a path.
+- A tool that takes a list in its query gives each element to the route.
+
+## [3.1.0] - 2026-12-23
+
+What Go 2.0 and Node.js 0.1 brought, so that the four languages answer the same way. [UPGRADE.md](UPGRADE.md) says what may change.
+
+### Added
+
+- `Route::cache(3600)` lets a client use the answer of a `GET` without asking again; the answer to a signed-in request
+  stays private.
+- `Orbel\Http\Accepted` answers `202` for a work that ends later, with its `Location` and its `Retry-After`.
+- `Precondition::expectedInt()` and `expectedString()` give the version of `If-Match` to a use case that compares it
+  itself, and refuses with an error of its own domain.
+- `orbel make migration idempotency` writes the table that the `idempotent()` routes need, for the database of the
+  project. Without it, a worker does not start and `GET /ready` answers `500`: each request did, one by one.
+- A problem document has its `instance`, `urn:orbel:request:<id>`, the `request_id` of the log.
+- An answer that an `Idempotency-Key` already got says `Idempotent-Replayed: true`.
+- `$app->checks(static fn(PaymentGateway $payments) => $payments->ping())`: what the API needs besides its database.
+  `GET /ready` answers `503` while one throws.
+- `ACCESS_LOG_LEVEL`, `debug` unless it is set: the level of the line that each request writes in the log.
+- `new Created($response, location: '/v1/payments/9')`: a new resource that is not under the path of its request.
+- `Accept-Patch` on `OPTIONS` and on a `405`, for a path with a `PATCH`.
+- A `200` to a `POST` has the `ETag` of the version that its response names, `->etag($order->version)`: a client that
+  pays an order changes it again without reading it.
+
+### Changed
+
+- A write whose handler takes no `Precondition` answers `412` to an `If-None-Match` too: a `PUT` with `If-None-Match: *`
+  wrote over the resource that it asked to leave alone.
+- The line of each request follows `LOG_LEVEL` and `ACCESS_LOG_LEVEL`, no longer `APP_DEBUG`: it was at the level `info`,
+  in debug alone.
+- A body whose `Content-Type` names another charset than UTF-8 answers `415`: it was read wrong, or refused as invalid
+  JSON.
+- An error that `$app->problems()` receives twice is refused: the last one replaced the other in silence.
+- `orbel check` refuses a PHP file out of `bootstrap/`, `bootstrap/middleware/`, `database/`, `examples/`, `public/`,
+  `src/` and `tests/`, such as `config/api.php`, a middleware of `bootstrap/middleware/` that uses the storage or a
+  domain, and a use case, in `Application`, that calls a function of the system, such as `getenv()`.
+
+### Fixed
+
+- A handler that takes a `Precondition` and never compares the `If-Match` sent answers a logged `500`: it answered a
+  success, as if the version had been checked. What it wrote stays, unless the route is `idempotent()`.
+- The `409` of a request that still runs says in `Retry-After` what is left of its lease, no longer `1`.
+- `POST /health` and `POST /ready` answer `405` with `Allow`, and `OPTIONS` answers `204`, instead of `404`. So do
+  `/docs` and `/openapi.json` in debug.
+- A short text says `Vary: Accept-Encoding` as a long one does: a cache could give the short version to every client.
+- A request that names a whole URL, `GET http://api.example.com/v1/users`, reaches its route: its host counts, not the
+  header (RFC 9112 §3.2.2).
+- `?status=` and `?page=` are parameters left out, no longer wrong values.
+- A version of an aggregate that ends with `-gzip`, the end of a compressed tag, is refused.
+
 ## [3.0.0] - 2026-12-23
 
 The next major version, 3.0: an application is written another way, simpler, and the same one in every language of
@@ -1105,7 +1210,10 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/orbelhq/php-framework/compare/v3.2.0...v3.3.0
+[3.2.0]: https://github.com/orbelhq/php-framework/compare/v3.1.0...v3.2.0
+[3.1.0]: https://github.com/orbelhq/php-framework/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/orbelhq/php-framework/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/orbelhq/php-framework/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/orbelhq/php-framework/compare/v2.0.1...v2.1.0

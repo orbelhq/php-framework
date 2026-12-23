@@ -33,6 +33,17 @@ final class RoleRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAMiddlewareOfTheApiIsTechnical(): void
+    {
+        $refusal = ': a middleware of bootstrap/ is technical, it uses no storage, and nothing of a domain but its '
+            . 'routes or its module. One of a domain goes in its folder.';
+
+        $this->refuses('bootstrap/Middleware/Audit.phps', [
+            ['App\Orders\OrderService' . $refusal, 14],
+            ['Orbel\Database\Database' . $refusal, 14],
+        ]);
+    }
+
     public function testASeedCallsTheServiceOfADomain(): void
     {
         $this->refuses('database/seeds/orders.phps', [

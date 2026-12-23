@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Closure;
+use Orbel\Database\Dialect;
 use RuntimeException;
 
 /**
@@ -32,9 +33,9 @@ final readonly class ResourceFiles
     private ApiRoutes $routes;
 
     /**
-     * @param string $driver the PDO driver of the database of the project
+     * @param Dialect $dialect that of the database of the project
      */
-    public function __construct(private string $basePath, private string $driver)
+    public function __construct(private string $basePath, private Dialect $dialect)
     {
         $this->routes = new ApiRoutes($basePath);
     }
@@ -52,7 +53,7 @@ final readonly class ResourceFiles
         $migration = Migrations::next($this->basePath, 'create_' . $names->table);
         $files = [
             ...self::domain($resource),
-            $migration => new TableSql($this->driver)->create($names->table, $resource->properties),
+            $migration => new TableSql($this->dialect)->create($names->table, $resource->properties),
         ];
 
         return [...ProjectFiles::create($this->basePath, $files), $this->routes->write($listed)];
@@ -99,9 +100,6 @@ final readonly class ResourceFiles
         $stored = self::each($resource, static fn(Property $property): string => $property->stored());
         $shown = self::each($resource, static fn(Property $property): string => $property->shown());
         $date = str_contains($stored, 'DateTimeImmutable') ? "use DateTimeImmutable;\n" : '';
-        preg_match_all(self::RULES, $params, $rules);
-        $imports = array_unique([...$rules[1], 'Params']);
-        sort($imports);
 
         return [
             '{{params}}' => $params,
@@ -109,11 +107,24 @@ final readonly class ResourceFiles
             '{{shown}}' => $shown,
             '{{date}}' => $date,
             '{{list}}' => str_contains($shown, '#[ListOf') ? "use Orbel\Validation\ListOf;\n" : '',
-            '{{rules}}' => 'use Orbel\Validation\\' . implode(";\nuse Orbel\Validation\\", $imports) . ";\n",
+            '{{rules}}' => self::imports($params, 'Params'),
+            '{{partialRules}}' => self::imports($params, 'Params', 'Partial'),
             '{{url}}' => $resource->path(),
             ...self::nameValues($resource->names),
             ...self::sampleValues($resource),
         ];
+    }
+
+    /**
+     * The imports of a class of params: the rules that its properties use, with the classes given.
+     */
+    private static function imports(string $params, string ...$classes): string
+    {
+        preg_match_all(self::RULES, $params, $rules);
+        $names = array_unique([...$rules[1], ...$classes]);
+        sort($names);
+
+        return 'use Orbel\Validation\\' . implode(";\nuse Orbel\Validation\\", $names) . ";\n";
     }
 
     /**

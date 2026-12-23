@@ -21,18 +21,6 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final readonly class PureCallRule implements Rule
 {
-    /** The families of functions that reach something else. */
-    private const string FAMILIES = '/^(curl|posix|pcntl|mysqli|pg|sqlite|odbc|ldap|imap|ftp|socket|stream|proc|apcu'
-        . '|opcache|session|shm|sem|msg|dns|file|ini|output|ob)_/i';
-
-    /** The other ones. */
-    private const string REACHING = '/^(f(open|close|read|write|puts|gets|getc|getcsv|putcsv|passthru|scanf|sockopen)'
-        . '|pfsockopen|file|hash\w*_file|hash_update_stream|gz(open|file)|read(file|gzfile|dir|link)|unlink|mkdir|rmdir'
-        . '|rename|copy|link|symlink|tmpfile|tempnam|touch|ch(mod|own|grp|dir|root)|scandir|opendir|dir|glob'
-        . '|parse_ini_file|is_(file|dir|link|readable|writable)|exec|shell_exec|system|passthru|popen|mail|checkdnsrr'
-        . '|getmxrr|gethost\w+|getenv|putenv|header\w*|setcookie|setrawcookie|http_response_code|error_log|syslog'
-        . '|openlog|u?sleep)\z/i';
-
     /**
      * @param list<string> $pure
      */
@@ -66,6 +54,6 @@ final readonly class PureCallRule implements Rule
     {
         return str_contains($name, '\\')
             ? !PureRule::isIn($name, $own)
-            : preg_match(self::FAMILIES, $name) === 1 || preg_match(self::REACHING, $name) === 1;
+            : SystemFunctions::has($name);
     }
 }

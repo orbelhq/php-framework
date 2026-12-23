@@ -42,10 +42,13 @@ final class PageTest extends TestCase
     #[TestWith([['per_page' => '101']])]
     #[TestWith([['per_page' => '0']])]
     #[TestWith([['page' => '9223372036854775807']])]
+    #[TestWith([['page' => '1000000001']])]
+    #[TestWith([['page' => '01']])]
+    #[TestWith([['page' => '+1']])]
     public function testAPageOutOfTheLimitsIsRefused(array $query): void
     {
         $this->expectExceptionObject(
-            new InvalidArgumentException('Use page >= 1 and per_page between 1 and 100.'),
+            new InvalidArgumentException('Use page between 1 and 1000000000 and per_page between 1 and 100.'),
         );
 
         PageRequest::of($query);

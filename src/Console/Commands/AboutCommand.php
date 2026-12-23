@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Database\Database;
+use Orbel\Database\Dialect;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\Version;
 use Override;
@@ -63,8 +64,8 @@ final readonly class AboutCommand implements Command
      */
     private static function databaseOf(Application $app): string
     {
-        $driver = $app->container->make(Database::class)->driver();
+        $dialect = $app->container->make(Database::class)->dialect();
 
-        return $driver === 'pgsql' ? 'postgres' : $driver;
+        return $dialect === Dialect::Postgres ? 'postgres' : $dialect->value;
     }
 }

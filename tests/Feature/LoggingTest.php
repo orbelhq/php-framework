@@ -17,6 +17,7 @@ use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\ForeignScripts;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -82,9 +83,9 @@ final class LoggingTest extends TestCase
 
     public function testALineAfterAFailedRequestHasNoId(): void
     {
-        $logger = new Logger('debug', $this->file);
-        new TestClient(self::app($logger))->get('/closed', ['X-Request-Id' => 'r1']);
-        $logger->info('Pruned');
+        $app = self::app(new Logger('info', $this->file));
+        new TestClient($app)->get('/closed', ['X-Request-Id' => 'r1']);
+        $app->container->make(LoggerInterface::class)->info('Pruned');
 
         self::assertSame('INFO Pruned', $this->lines()[1] ?? null);
     }
@@ -124,6 +125,15 @@ final class LoggingTest extends TestCase
         self::assertStringEndsWith('"method":"GET","path":"/echoed","request_id":"r1"}', $line);
     }
 
+    public function testALineOfAControllerCarriesTheIdOfItsRequestInAnotherLogger(): void
+    {
+        $logger = new CollectingLogger();
+        new TestClient(self::app($logger))->post('/notes', [], ['X-Request-Id' => 'r1']);
+
+        self::assertSame(['info Note {id} saved'], $logger->lines);
+        self::assertSame([['id' => 3, 'request_id' => 'r1']], $logger->contexts);
+    }
+
     public function testAnotherLoggerReceivesTheExceptionAndItsRequest(): void
     {
         $logger = new CollectingLogger();
@@ -155,9 +165,33 @@ final class LoggingTest extends TestCase
         self::assertInstanceOf(UnsafeBodyException::class, $logger->contexts[0]['exception'] ?? null);
     }
 
+    /**
+     * @param array<string, string> $settings
+     */
+    #[TestWith([[], 'DEBUG'])]
+    #[TestWith([['ACCESS_LOG_LEVEL' => 'Notice'], 'NOTICE'])]
+    public function testTheLineOfARequestHasTheLevelOfItsSetting(array $settings, string $level): void
+    {
+        $app = Api::with($settings);
+        $app->container->instance(LoggerInterface::class, new Logger('debug', $this->file));
+        new TestClient($app)->get('/health?token=s3cret', ['X-Request-Id' => 'r1']);
+
+        self::assertMatchesRegularExpression(
+            sprintf('#^%s GET /health 200 \d+\.\d ms {"request_id":"r1"}$#', $level),
+            $this->lines()[0] ?? '',
+        );
+    }
+
+    public function testAWrongLevelOfTheLineStopsTheStart(): void
+    {
+        $this->expectExceptionMessage('Unknown log level "loud": use debug, info,');
+
+        Api::with(['ACCESS_LOG_LEVEL' => 'loud']);
+    }
+
     private function client(): TestClient
     {
-        return new TestClient(self::app(new Logger('debug', $this->file)));
+        return new TestClient(self::app(new Logger('info', $this->file)));
     }
 
     private static function app(LoggerInterface $logger): Application
@@ -181,7 +215,7 @@ final class LoggingTest extends TestCase
 
     private static function closed(): never
     {
-        throw new HttpException(503, 'Closed.')->causedBy(new LogicException("No\nstock"));
+        throw new HttpException(503, 'Closed.', new LogicException("No\nstock"));
     }
 
     /**

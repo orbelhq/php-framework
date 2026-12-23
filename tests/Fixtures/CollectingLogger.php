@@ -6,8 +6,12 @@ namespace Orbel\Tests\Fixtures;
 
 use Override;
 use Psr\Log\AbstractLogger;
+use Psr\Log\LogLevel;
 use Stringable;
 
+/**
+ * What a logger receives above the level of the line that each request writes.
+ */
 final class CollectingLogger extends AbstractLogger
 {
     /** @var list<string> */
@@ -19,6 +23,10 @@ final class CollectingLogger extends AbstractLogger
     #[Override]
     public function log(mixed $level, string|Stringable $message, array $context = []): void
     {
+        if ($level === LogLevel::DEBUG) {
+            return;
+        }
+
         $this->lines[] = (is_string($level) ? $level : '?') . ' ' . $message;
         $this->contexts[] = $context;
     }

@@ -7,7 +7,8 @@ namespace Orbel\Codec;
 use JsonException;
 
 /**
- * JSON written and read one way everywhere: a mistake is an exception, and an object is an array.
+ * JSON written and read one way everywhere: a mistake is an exception, and an object is an array but in the JSON
+ * of a client.
  */
 final class Json
 {
@@ -47,14 +48,14 @@ final class Json
     }
 
     /**
-     * Decodes the JSON that a client sent, with objects as arrays.
+     * Decodes the JSON that a client sent, with objects as objects: `{"0": "a"}` is no list, and `{}` is not `[]`.
      *
      * @throws JsonException when the text is not JSON, or nests more than `MAX_DEPTH` arrays and objects
      */
     public static function parseInput(string $json): mixed
     {
         // json_decode() refuses the level that it is given: 33 takes 32 levels.
-        return json_decode($json, true, self::MAX_DEPTH + 1, JSON_THROW_ON_ERROR);
+        return json_decode($json, false, self::MAX_DEPTH + 1, JSON_THROW_ON_ERROR);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Http;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Http\HttpException;
+use Orbel\Tests\Fixtures\DeprecatedCalls;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -52,6 +53,20 @@ final class HttpExceptionTest extends TestCase
     {
         $cause = new LogicException('constraint');
 
-        self::assertSame($cause, new HttpException(409, 'Conflict.')->causedBy($cause)->getPrevious());
+        self::assertSame($cause, new HttpException(409, 'Conflict.', $cause)->getPrevious());
+    }
+
+    public function testTheCauseGivenAfterTheConstructorStillWorksAndSaysWhatReplacesIt(): void
+    {
+        $cause = new LogicException('constraint');
+        $error = new HttpException(409, 'Conflict.');
+
+        $messages = DeprecatedCalls::of(static fn(): HttpException => $error->causedBy($cause));
+
+        self::assertSame($cause, $error->getPrevious());
+        self::assertSame([
+            'Method Orbel\Http\HttpException::causedBy() is deprecated since 3.3, removed in 4.0: give it to the '
+            . "constructor, new HttpException(503, 'Closed.', \$error)",
+        ], $messages);
     }
 }

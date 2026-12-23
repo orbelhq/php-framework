@@ -104,6 +104,8 @@ final class McpTest extends ShopTestCase
     #[TestWith([['id' => '']])]
     #[TestWith([['id' => null]])]
     #[TestWith([['id' => false]])]
+    #[TestWith([['id' => true]])]
+    #[TestWith([['id' => 1.0]])]
     #[TestWith([['id' => [1]]])]
     public function testACallNeedsTheParametersOfItsPath(array $arguments): void
     {

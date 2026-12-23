@@ -10,14 +10,15 @@ public/index.php (project)
   └─ WorkerRunner               one loop per FrankenPHP worker
       ├─ GlobalRequest          the PSR-7 request of the PHP globals; `400` when it cannot be read
       └─ Application::handle
-          └─ Dispatcher         the id of the request, its line in the log in debug
-              ├─ EntryPoints    `400` to a malformed `Host`, `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
-              ├─ Pipeline       the middlewares of `$app->use()`, such as `Cors`, and the `throttle()`
-              │   └─ McpEndpoint       `POST /mcp`, when a route is a tool; any other request goes on
-              │       └─ RouteHandler  finds the route, `404` or `405`; answers every error below
-              │           └─ Pipeline  the middlewares of the route and of its groups
-              │               └─ EndpointHandler  reads the params and calls the handler
-              └─ HttpSemantics  `Cache-Control`, security headers, `ETag` and `304`, gzip
+          └─ Dispatcher         the id of the request, its line in the log
+              └─ Responder      answers every error with `Failures`
+                  ├─ EntryPoints    `400` to a malformed `Host`, `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
+                  ├─ Pipeline       the middlewares of `$app->use()`, such as `Cors`, and the `throttle()`
+                  │   └─ McpEndpoint       `POST /mcp`, when a route is a tool; any other request goes on
+                  │       └─ RouteHandler  finds the route, `404` or `405`; answers every error below
+                  │           └─ Pipeline  the middlewares of the route and of its groups
+                  │               └─ EndpointHandler  reads the params and calls the handler
+                  └─ HttpSemantics  `Cache-Control`, security headers, `ETag` and `304`, gzip
 ```
 
 `Application::open($folder)` builds the API once per worker. It reads `.env`, builds the services, then calls the
@@ -25,9 +26,15 @@ functions that `bootstrap/app.php` and `bootstrap/routes.php` return: what every
 route is prepared there: `Action` reads the types of its handler, and stops the start on a type that no request can
 give, a path declared twice or a contract that says less than the handler answers. No reflection is left for a request.
 
-Nothing is kept between two requests except these services, read-only once the worker serves traffic. The `Logger`
-holds the id of the current request until it ends, and the `Database` opens its connection again when the server
-closed it.
+`Wiring` builds the objects above with the first request, when `bootstrap/` has set the services and declared the routes.
+Each constructor names what its class uses, and none asks the container during a request; only `RouteHandler` has it, for
+the middlewares that a route names by their class. A service that can fail to be built, such as the database, is built by
+its first use: `/health` answers without it. A service set after the first request reaches the domains that are not built
+yet, never these objects.
+
+Nothing is kept between two requests except these services, read-only once the worker serves traffic. The
+`RequestLogger` around the logger, that of Orbel or of the project, holds the id of the current request until it ends,
+and the `Database` opens its connection again when the server closed it.
 
 ### Finding the route
 
@@ -55,9 +62,9 @@ A stored model is never an answer: the start refuses a handler that returns one,
 
 | Rule | Behaviour |
 | --- | --- |
-| Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401` |
-| Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url, or the version that `Response::etag()` names; a matching `If-None-Match` answers `304` without a body. A `201`, a `PUT` or a `PATCH` that answers what a `GET` of the resource answers has the same `ETag` (`Validators`) |
-| Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
+| Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401`. `Route::cache(3600)` gives `max-age=3600` to a `200` instead, `private` for the same requests |
+| Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url, or the version that `Response::etag()` names; a matching `If-None-Match` answers `304` without a body. A `201`, a `PUT` or a `PATCH` that answers what a `GET` of the resource answers has the same `ETag`. A `200` to a `POST` has one only when its response names its version (`Validators`) |
+| Compression (RFC 9110 §12.5.3) | A JSON or text body says `Vary: Accept-Encoding`; one of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, and its `ETag` ends with `-gzip` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
 | Inert bodies | HTML or XML leaves only under a `Content-Security-Policy` whose scripts are its own; otherwise `500` (`InertBody`) |
 
@@ -65,8 +72,10 @@ A write based on an older version (RFC 9110 §13.1) is refused where the row is 
 `Precondition`, and gives `$condition->on(UserResponse::of(...))` to `Table::update()` or `delete()`. The table runs it
 on the row that its transaction has locked, so of two writes with the same `If-Match`, the second gets `412`. A model
 with a version of its own gives it, `$condition->version($order->version)`, and its response names it too, `->etag()`.
-A write whose handler takes no `Precondition` answers `412` to an `If-Match`, before it runs: the client would believe
-that it was checked. A route with `->requirePrecondition()` answers `428` to a request without one (RFC 6585).
+A use case that compares the version itself takes it from `$condition->expectedInt()` or `expectedString()`.
+A write whose handler takes no `Precondition` answers `412` to an `If-Match` or an `If-None-Match`, before it runs: the
+client would believe that it was checked. A handler that takes one and never compares the `If-Match` sent is a fault of
+the code, a logged `500`. A route with `->requirePrecondition()` answers `428` to a request without one (RFC 6585).
 
 ### Storing
 
@@ -86,7 +95,8 @@ bound.
 gets an answer kept for it. The row of `idempotency_keys` is named by a hash of the `Actor` (or else of the
 `Authorization` header), the method, the path and the key.
 
-1. `Keys::claim()` stores the row, committed at once, for a lease of 60 seconds: the same request answers `409`.
+1. `Keys::claim()` stores the row, committed at once, for a lease of 60 seconds: the same request answers `409`, with
+   what is left of the lease in `Retry-After`. An answer that was kept is given again with `Idempotent-Replayed: true`.
 2. `Keys::keep()` opens the transaction of the handler, and holds the row in it. The answer is written there, beside
    what the handler writes: a crash leaves both or none.
 3. An exception or a `5xx` rolls all of it back and gives the key up. After a crash, the end of the lease does.
@@ -94,22 +104,25 @@ gets an answer kept for it. The row of `idempotency_keys` is named by a hash of 
 A handler that outlasts its lease still holds its row: another request waits for it on the lock, then reads its answer,
 or gets a `503` when the wait is too long, 5 seconds on SQLite.
 
+`orbel make migration idempotency` writes the table. Without it, a worker does not start, and `GET /ready` answers `500`:
+PHP-FPM starts the API again for each request, and checks the table there only.
+
 ## Modules
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
-`phpstan.neon.dist` lists the modules that each one may use; `ModuleDependencyRule` refuses any other use, and
-`ProjectSettings` a cycle in that map. `Foundation` wires the others together.
+`phpstan.neon.dist` lists the modules that each one uses; `ModuleDependencyRule` refuses any other use, `LayoutTest`
+a line that no code needs any more, and `ProjectSettings` a cycle in that map. `Foundation` wires the others together.
 
 | Module | Role | Start reading at |
 | --- | --- | --- |
-| `Foundation` | Builds the API and runs the request flow above | `Application`, `Dispatcher` |
+| `Foundation` | Builds the API and runs the request flow above | `Application`, `Wiring`, `Dispatcher` |
 | `Routing` | Routes and groups as values, the tree of the paths, what a handler takes and answers, versions, the OpenAPI document | `Route`, `Action`, `RouteTree`, `OpenApi` |
 | `Validation` | The input of a route as a class: a type per property, a rule per attribute, every wrong field in one `422` | `Params`, `Rule`, `ParamsReader` |
 | `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the end of a version, trusted proxies. It knows no database | `Response`, `Created`, `ProblemDetails` |
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations | `Database`, `DatabaseUrl`, `Migrator` |
+| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
@@ -117,7 +130,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters | `Cache`, `Counter` |
 | `Filesystem` | File operations that raise an exception naming the path, the files that clients sent | `Files`, `Uploads` |
 | `Config` | `.env` and the process environment | `Env` |
-| `Log` | A PSR-3 logger, one line per message on the standard error; the id of a request and of its trace, which each line carries | `Logger`, `RequestId` |
+| `Log` | A PSR-3 logger, one line per message on the standard error; the id of a request and of its trace, in the lines of any logger | `Logger`, `RequestLogger`, `RequestId` |
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |

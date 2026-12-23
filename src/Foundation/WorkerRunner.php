@@ -8,11 +8,11 @@ use Closure;
 use FrankenPHP\RequestBodyException;
 use InvalidArgumentException;
 use Orbel\Cache\Cache;
-use Orbel\Config\Env;
 use Orbel\Database\Database;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\ResponseEmitter;
+use Orbel\Idempotency\Keys;
 use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
  * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A FrankenPHP worker restarts
  * after `MAX_REQUESTS` requests (0, the default, for never), read from the `Env`: `.env` or the process environment,
  * where the `env` of the FrankenPHP worker directive puts it.
- * In debug, each request is logged. `run()` and `serve()` turn `display_errors` off: a warning or a notice of a route
+ * `run()` and `serve()` turn `display_errors` off: a warning or a notice of a route
  * answers `500` ({@see Application}), and a fatal error is logged (see {@see PhpErrors}). `run()` then answers it `500`
  * when nothing of a response has left.
  *
@@ -39,12 +39,37 @@ final readonly class WorkerRunner
 
     private const string PRUNE_KEY = 'orbel.cache.pruned';
 
-    public function __construct(private Application $app, private ResponseEmitter $emitter = new ResponseEmitter()) {}
+    private LoggerInterface $logger;
+
+    private PhpErrors $errors;
+
+    private Database $database;
+
+    private Cache $cache;
+
+    /** The keys that the worker checks at its start, when a route is `idempotent()`. */
+    private ?Keys $keys;
+
+    private Pruner $pruner;
+
+    private GlobalRequest $globals;
+
+    public function __construct(private Application $app, private ResponseEmitter $emitter = new ResponseEmitter())
+    {
+        $wiring = new Wiring($app);
+        $this->logger = $wiring->logger();
+        $this->errors = new PhpErrors(fn(): LoggerInterface => $this->logger);
+        $this->database = $wiring->lazy(Database::class);
+        $this->cache = $app->container->make(Cache::class);
+        $this->keys = $wiring->keys();
+        $this->pruner = $wiring->pruner();
+        $this->globals = $app->container->make(GlobalRequest::class);
+    }
 
     public function run(): void
     {
         PhpErrors::hidden();
-        new PhpErrors($this->logger(...))->onFatal(fn() => $this->emitter->emitFirst(self::failed(500)));
+        $this->errors->onFatal(fn() => $this->emitter->emitFirst(self::failed(500)));
 
         if (!function_exists('frankenphp_handle_request')) {
             $this->handleOne();
@@ -52,8 +77,9 @@ final readonly class WorkerRunner
             return;
         }
 
+        $this->checkKeys();
         $handleRequest = frankenphp_handle_request(...);
-        $max = $this->app->container->make(Env::class)->int('MAX_REQUESTS');
+        $max = $this->app->env->int('MAX_REQUESTS');
         $this->loop(fn(): bool => $this->serveOne($handleRequest), $max);
     }
 
@@ -79,8 +105,22 @@ final readonly class WorkerRunner
     public function serve(Closure $next, Closure $send): void
     {
         PhpErrors::hidden();
-        new PhpErrors($this->logger(...))->onFatal(static fn() => null);
+        $this->errors->onFatal(static fn() => null);
+        $this->checkKeys();
         $this->loop(fn(): bool => $this->serveNext($next, $send));
+    }
+
+    /**
+     * A worker does not start without the table that its routes need. A database that is down is another matter: the
+     * worker starts, and `GET /ready` tells.
+     */
+    private function checkKeys(): void
+    {
+        $this->logged('The idempotency keys could not be checked', function (): bool {
+            $this->keys?->check();
+
+            return true;
+        });
     }
 
     /**
@@ -140,7 +180,7 @@ final readonly class WorkerRunner
         try {
             return $handleRequest($this->handleOne(...));
         } catch (RequestBodyException $error) {
-            $this->logger()->notice('A request was dropped: {message}', ['message' => $error->getMessage()]);
+            $this->logger->notice('A request was dropped: {message}', ['message' => $error->getMessage()]);
 
             return true;
         }
@@ -157,7 +197,7 @@ final readonly class WorkerRunner
      */
     private function recheckDatabase(): void
     {
-        $this->app->container->make(Database::class)->recheck();
+        $this->database->recheck();
     }
 
     /**
@@ -166,7 +206,7 @@ final readonly class WorkerRunner
     private function response(): ResponseInterface
     {
         try {
-            $request = $this->app->container->make(GlobalRequest::class)->read();
+            $request = $this->globals->read();
         } catch (InvalidArgumentException) {
             return self::malformed();
         }
@@ -185,9 +225,7 @@ final readonly class WorkerRunner
             return $pruneAt;
         }
 
-        $cache = $this->app->container->make(Cache::class);
-
-        if ($this->firstInWindow($cache)) {
+        if ($this->firstInWindow()) {
             $this->prune();
         }
 
@@ -197,18 +235,18 @@ final readonly class WorkerRunner
     /**
      * A count that fails, on a full disk for one, answers true: the prune is what frees the disk.
      */
-    private function firstInWindow(Cache $cache): bool
+    private function firstInWindow(): bool
     {
         $key = sprintf('%s.%d', self::PRUNE_KEY, intdiv(time(), self::PRUNE_SECONDS));
-        $first = static fn(): bool => $cache->increment($key, self::PRUNE_SECONDS) === 1;
+        $first = fn(): bool => $this->cache->increment($key, self::PRUNE_SECONDS) === 1;
 
         return $this->logged('The cache prune could not be counted', $first) ?? true;
     }
 
     private function prune(): void
     {
-        if ($this->logged('The cache could not be pruned', new Pruner($this->app)->prune(...)) === false) {
-            $this->logger()->warning('Some expired cache entries are left for the next prune.');
+        if ($this->logged('The cache could not be pruned', $this->pruner->prune(...)) === false) {
+            $this->logger->warning('Some expired cache entries are left for the next prune.');
         }
     }
 
@@ -223,7 +261,7 @@ final readonly class WorkerRunner
             return $work();
         } catch (FilesystemException|PDOException $error) {
             $context = ['message' => $error->getMessage(), 'exception' => $error];
-            $this->logger()->error($failure . ': {message}', $context);
+            $this->logger->error($failure . ': {message}', $context);
 
             return null;
         }
@@ -242,10 +280,5 @@ final readonly class WorkerRunner
         $response = ProblemDetails::response($status, $detail)->withHeader('Cache-Control', 'no-store');
 
         return HttpSemantics::secured($response);
-    }
-
-    private function logger(): LoggerInterface
-    {
-        return $this->app->container->make(LoggerInterface::class);
     }
 }

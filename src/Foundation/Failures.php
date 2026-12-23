@@ -7,7 +7,7 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
-use Orbel\Log\RequestLog;
+use Orbel\Log\RequestId;
 use Orbel\Log\ThrowableContext;
 use Orbel\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
@@ -24,17 +24,17 @@ final readonly class Failures
 {
     private const string MUTE = "A 405 names the methods of its path: ->headers(['Allow' => 'GET']).";
 
-    public function __construct(private Application $app) {}
+    public function __construct(private LoggerInterface $logger, private Problems $problems, private bool $isDebug) {}
 
     public function answer(Throwable $error, ServerRequestInterface $request): ResponseInterface
     {
-        $error = self::meant(Outage::of($this->app->problems->of($error)));
+        $error = self::meant(Outage::of($this->problems->of($error)));
 
         if (ProblemDetails::status($error) >= 500) {
             $this->log($error, $request);
         }
 
-        return ProblemDetails::fromThrowable($error, $this->app->isDebug);
+        return ProblemDetails::fromThrowable($error, $this->isDebug, RequestId::instance($request));
     }
 
     /**
@@ -46,9 +46,8 @@ final readonly class Failures
         $isMute = $error instanceof HttpException && $error->status === 405 && !$error->hasHeader('Allow');
 
         return match (true) {
-            $error instanceof ValidationException => new HttpException(422, $error->getMessage())
-                ->extensions(['errors' => $error->errors])
-                ->causedBy($error),
+            $error instanceof ValidationException => new HttpException(422, $error->getMessage(), $error)
+                ->extensions(['errors' => $error->errors]),
             $isMute => new LogicException(self::MUTE, 0, $error),
             default => $error,
         };
@@ -60,11 +59,11 @@ final readonly class Failures
      */
     private function log(Throwable $error, ServerRequestInterface $request): void
     {
-        $this->app->container->make(LoggerInterface::class)->error('Request failed: {error}', [
+        $this->logger->error('Request failed: {error}', [
             'error' => ThrowableContext::summary($error),
             'exception' => $error,
             'method' => $request->getMethod(),
             'path' => $request->getUri()->getPath(),
-        ] + RequestLog::context($request));
+        ]);
     }
 }

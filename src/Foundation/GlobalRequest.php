@@ -30,9 +30,23 @@ final readonly class GlobalRequest
             unset($_SERVER['HTTP_X_FORWARDED_PROTO']); // the creator would take the scheme of any client from it
         }
 
+        self::splitTarget();
         $factory = new Psr17Factory();
 
         return self::withOneHost(new ServerRequestCreator($factory, $factory, $factory, $factory)->fromGlobals());
+    }
+
+    /**
+     * A client may name the whole URL, as it does for a proxy: its host then counts, not the header (RFC 9112 §3.2.2).
+     */
+    private static function splitTarget(): void
+    {
+        $target = $_SERVER['REQUEST_URI'] ?? '';
+
+        if (is_string($target) && preg_match('#^https?://([^/?]*)(.*)$#i', $target, $parts) === 1) {
+            $_SERVER['HTTP_HOST'] = $parts[1];
+            $_SERVER['REQUEST_URI'] = '/' . ltrim($parts[2], '/');
+        }
     }
 
     /**

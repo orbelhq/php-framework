@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Feature;
 
+use ArrayObject;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Data\Page;
 use Orbel\Data\PageRequest;
@@ -21,6 +22,7 @@ use Orbel\Tests\Fixtures\ShopTestCase;
 use PDO;
 use PDOException;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /**
@@ -30,14 +32,15 @@ final class ApplicationTest extends ShopTestCase
 {
     public function testHealthAndReadyAnswerWithoutARoute(): void
     {
-        foreach (['/health', '/ready'] as $path) {
+        foreach (['/health', '/ready', '/health/'] as $path) {
             $this->get($path)
                 ->assertOk()
                 ->assertJson(['data' => ['status' => 'ok']])
                 ->assertHeader('Cache-Control', 'no-store')
                 ->assertHeader('X-Content-Type-Options', 'nosniff');
             $this->client()->send(new ServerRequest('HEAD', $path))->assertOk();
-            $this->post($path)->assertNotFound();
+            $this->post($path)->assertStatus(405)->assertHeader('Allow', 'GET, HEAD, OPTIONS');
+            $this->client()->send(new ServerRequest('OPTIONS', $path))->assertNoContent();
         }
     }
 
@@ -49,6 +52,27 @@ final class ApplicationTest extends ShopTestCase
 
         $client->get('/ready')->assertStatus(503)->assertJsonPath('detail', 'The database does not answer.');
         $client->get('/health')->assertOk();
+    }
+
+    public function testAnApiIsReadyOnceWhatItsProjectChecksAnswers(): void
+    {
+        /** @var ArrayObject<int, string> $faults */
+        $faults = new ArrayObject(['The queue of ada is down.']);
+        $check = static function (LoggerInterface $logger) use ($faults): void {
+            foreach ($faults as $fault) {
+                $logger->info($fault);
+
+                throw new RuntimeException($fault);
+            }
+        };
+        $client = new TestClient(Api::with()->checks($check));
+
+        $down = $client->get('/ready')->assertStatus(503);
+        self::assertSame('What the API needs does not answer.', $down->json()['detail'] ?? null);
+        $client->get('/health')->assertOk();
+
+        $faults->exchangeArray([]);
+        $client->get('/ready')->assertOk();
     }
 
     public function testHeadAnswersAsGetWithoutABody(): void
@@ -68,9 +92,11 @@ final class ApplicationTest extends ShopTestCase
         $this->put(self::DUNE)
             ->assertStatus(405)
             ->assertHeader('Allow', $methods)
+            ->assertHeader('Accept-Patch', 'application/json')
             ->assertJsonPath('detail', 'The path does not answer PUT.');
         $this->client()->send(new ServerRequest('OPTIONS', self::DUNE))
             ->assertNoContent()
+            ->assertHeader('Accept-Patch', 'application/json')
             ->assertHeader('Allow', $methods);
         $this->client()->send(new ServerRequest('OPTIONS', '/v2/none'))->assertNotFound();
         $this->put('/v2/none')->assertNotFound()->assertJsonPath('detail', 'No route matches "/v2/none".');
@@ -96,9 +122,10 @@ final class ApplicationTest extends ShopTestCase
     public function testAnErrorOfTheCodeIsHiddenOutOfDebug(): void
     {
         $routes = [Route::get('/boom', static fn(): never => throw new RuntimeException('secret'))];
-        $hidden = ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500];
+        $hidden = ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500]
+            + ['instance' => 'urn:orbel:request:7'];
 
-        new TestClient(Api::of($routes))->get('/boom')->assertStatus(500)->assertJson($hidden);
+        new TestClient(Api::of($routes))->get('/boom', ['X-Request-Id' => '7'])->assertStatus(500)->assertJson($hidden);
         new TestClient(Api::of($routes, ['APP_DEBUG' => 'true']))->get('/boom')->assertJsonPath('detail', 'secret');
     }
 
@@ -123,6 +150,14 @@ final class ApplicationTest extends ShopTestCase
         new TestClient($app)->get('/books')
             ->assertStatus(500)
             ->assertJsonPath('detail', sprintf('Each row of the page must be a %s.', BookResponse::class));
+    }
+
+    public function testACreationSaysWhereItIs(): void
+    {
+        $create = static fn(): Created => new Created(Greeting::saying('Hello'), 3, '/v1/greetings/9');
+        $app = Api::of([Route::post('/visits', $create)->returns(Greeting::class)]);
+
+        new TestClient($app)->post('/visits')->assertCreated()->assertHeader('Location', '/v1/greetings/9');
     }
 
     public function testACreationWithoutAnIdHasNoLocation(): void

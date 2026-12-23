@@ -58,14 +58,7 @@ final readonly class Migrator
      */
     private function locked(Closure $work): mixed
     {
-        $key = crc32(self::LOCK);
-        $locks = [
-            'mysql' => [sprintf("SELECT GET_LOCK('%s', %d) AS held", self::LOCK, self::WAIT),
-                sprintf("SELECT RELEASE_LOCK('%s')", self::LOCK)],
-            'pgsql' => [sprintf('SELECT 1 AS held FROM pg_advisory_lock(%d)', $key),
-                sprintf('SELECT pg_advisory_unlock(%d)', $key)],
-        ];
-        [$take, $release] = $locks[$this->database->driver()] ?? ['SELECT 1 AS held', 'SELECT 1'];
+        [$take, $release] = self::lock($this->database->dialect());
 
         if (!in_array($this->database->select($take)[0]['held'] ?? 0, [1, '1'], true)) {
             throw new DatabaseException('Another process has been applying the migrations for too long.');
@@ -76,6 +69,22 @@ final readonly class Migrator
         } finally {
             $this->database->select($release);
         }
+    }
+
+    /**
+     * @return array{string, string} how to take the lock of the migrations, and how to give it back
+     */
+    private static function lock(Dialect $dialect): array
+    {
+        $key = crc32(self::LOCK);
+
+        return match ($dialect) {
+            Dialect::Sqlite => ['SELECT 1 AS held', 'SELECT 1'],
+            Dialect::Postgres => [sprintf('SELECT 1 AS held FROM pg_advisory_lock(%d)', $key),
+                sprintf('SELECT pg_advisory_unlock(%d)', $key)],
+            Dialect::Mysql => [sprintf("SELECT GET_LOCK('%s', %d) AS held", self::LOCK, self::WAIT),
+                sprintf("SELECT RELEASE_LOCK('%s')", self::LOCK)],
+        };
     }
 
     /**

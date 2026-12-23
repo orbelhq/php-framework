@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Tests\Fixtures\MysqlOnSqlite;
+use Orbel\Tests\Fixtures\ServerOnSqlite;
 use Override;
 use PDO;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -94,6 +95,24 @@ final class DatabaseTest extends TestCase
 
         self::assertSame('stop', self::failure(static fn(): mixed => $database->transaction($fail)));
         self::assertSame([['name' => 'php']], $database->select('SELECT name FROM tags'));
+    }
+
+    public function testAConnectionToAnotherDatabaseRunsTheSqlOfTheProject(): void
+    {
+        $database = new Database(new ServerOnSqlite('oci', 'app'));
+        $select = static fn(Database $database): array => $database->select('SELECT 1 AS one');
+
+        self::assertSame('oci', $database->driver());
+        self::assertSame([['one' => 1]], $database->transaction($select));
+    }
+
+    public function testOrbelWritesNoSqlForAnotherDatabase(): void
+    {
+        $this->expectExceptionObject(
+            new DatabaseException('Orbel speaks to SQLite, PostgreSQL and MySQL, not to "oci".'),
+        );
+
+        new Database(new ServerOnSqlite('oci', 'app'))->identifier('tags');
     }
 
     #[TestWith(['tags; DROP TABLE tags'])]

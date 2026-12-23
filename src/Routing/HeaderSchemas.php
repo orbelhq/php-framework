@@ -14,11 +14,22 @@ final class HeaderSchemas
 {
     private const array TEXT = ['type' => 'string'];
 
+    /** Where a client goes next, by the status of the success. */
+    private const array PLACES = [
+        201 => ['Location' => 'The path of what was created.'],
+        202 => [
+            'Location' => 'The path that tells how the work goes.',
+            'Retry-After' => 'The seconds to wait before asking.',
+        ],
+    ];
+
     private const string IF_MATCH = 'The ETag of the version that the client read: 412 when it is no '
         . 'longer the current one.';
 
     private const string IDEMPOTENCY_KEY = 'A new UUID for each operation, and the same one to try it again: '
         . 'the answer is then the first one.';
+
+    private const string REPLAYED = 'true when the answer is the one that the key already got.';
 
     /**
      * The headers that the request sends.
@@ -58,10 +69,10 @@ final class HeaderSchemas
      */
     public static function answered(Endpoint $endpoint): array
     {
-        $isCreated = ResponseSchema::status($endpoint->action) === 201;
         $described = [
             ...(self::hasTag($endpoint) ? ['ETag' => 'The version, for If-Match and If-None-Match.'] : []),
-            ...($isCreated ? ['Location' => 'The path of what was created.'] : []),
+            ...self::PLACES[ResponseSchema::status($endpoint->action)] ?? [],
+            ...($endpoint->route->isIdempotent ? ['Idempotent-Replayed' => self::REPLAYED] : []),
             ...$endpoint->route->headers,
         ];
 
@@ -72,12 +83,18 @@ final class HeaderSchemas
     }
 
     /**
-     * Whether the success names a version: that of a `GET`, of a change or of a creation.
+     * Whether the success names a version: that of a `GET`, of a change or of a creation. An action on a version, such
+     * as `POST /orders/{id}/pay`, gives the next one.
      */
     private static function hasTag(Endpoint $endpoint): bool
     {
+        $route = $endpoint->route;
+
         return match (ResponseSchema::status($endpoint->action)) {
-            200 => in_array($endpoint->route->method, ['GET', 'PUT', 'PATCH'], true),
+            200 => $route->method === 'POST'
+                ? $route->needsPrecondition
+                : in_array($route->method, ['GET', 'PUT', 'PATCH'], true),
+            202 => false,
             default => $endpoint->action->response() !== null,
         };
     }

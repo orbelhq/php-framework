@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\JsonBody;
+use Orbel\Http\QueryString;
 use Orbel\Routing\Endpoint;
 use Orbel\Validation\Params;
 use Orbel\Validation\ParamsReader;
@@ -40,10 +41,27 @@ final readonly class InputReader
             && str_starts_with(strtolower($request->getHeaderLine('Content-Type')), 'multipart/form-data');
 
         return match (true) {
-            $this->endpoint->action->readsQuery() => $this->params->read($request->getQueryParams(), true),
+            $this->endpoint->action->readsQuery() => $this->params->read($this->query($request), true),
             $isForm => $this->params->read($this->form($request), true),
             default => $this->params->read($this->json($request), false),
         };
+    }
+
+    /**
+     * The fields that the query names: all the values of a list, and the last one of any other field.
+     *
+     * @return array<string, string|list<string>>
+     */
+    private function query(ServerRequestInterface $request): array
+    {
+        $query = new QueryString($request->getUri()->getQuery());
+        $values = [];
+
+        foreach ($this->params->fields as $field) {
+            $values[$field->name] = $field->isList() ? $query->all($field->name) : $query->last($field->name);
+        }
+
+        return array_filter($values, static fn(string|array|null $value): bool => $value !== null);
     }
 
     /**
@@ -52,11 +70,12 @@ final readonly class InputReader
      *
      * @return array<array-key, mixed>
      *
-     * @throws HttpException 413 when the form is larger than the route says, 415 when it is compressed
+     * @throws HttpException 413 when the form is larger than the route says, 415 when it is compressed or
+     *     in another charset
      */
     private function form(ServerRequestInterface $request): array
     {
-        JsonBody::refuseCoding($request);
+        JsonBody::refuseEncoding($request);
         $limit = $this->endpoint->route->maxBody ?? PHP_INT_MAX;
 
         if ((int) $request->getHeaderLine('Content-Length') > $limit) {
@@ -97,14 +116,12 @@ final readonly class InputReader
      */
     private function unsupported(): HttpException
     {
-        [$types, $detail] = $this->params->takesFiles()
-            ? [
-                'application/json, multipart/form-data',
-                'Send the body as application/json, or multipart/form-data with files.',
-            ]
-            : ['application/json', 'Send the body as application/json.'];
+        $detail = $this->params->takesFiles()
+            ? 'Send the body as application/json, or multipart/form-data with files.'
+            : 'Send the body as application/json.';
 
-        return new HttpException(415, $detail)
-            ->headers($this->endpoint->route->method === 'PATCH' ? ['Accept-Patch' => $types] : []);
+        return new HttpException(415, $detail)->headers(
+            $this->endpoint->route->method === 'PATCH' ? ['Accept-Patch' => $this->endpoint->mediaTypes()] : [],
+        );
     }
 }
