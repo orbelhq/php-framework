@@ -14,13 +14,16 @@ use Psr\Http\Message\ResponseInterface;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final readonly class Deprecation
+final class Deprecation
 {
     private const string HTTP_DATE = 'D, d M Y H:i:s \G\M\T';
 
-    private DateTimeImmutable $since;
+    private readonly DateTimeImmutable $since;
 
-    private ?DateTimeImmutable $sunset;
+    private readonly ?DateTimeImmutable $sunset;
+
+    /** The page that says what to do, empty without one. */
+    private string $link = '';
 
     /**
      * @param string $since the day that it is deprecated, `YYYY-MM-DD`, at midnight UTC
@@ -38,13 +41,33 @@ final readonly class Deprecation
         }
     }
 
+    /**
+     * The same end, with the page that explains it (RFC 9745 §3, RFC 8594 §6).
+     *
+     * @throws InvalidArgumentException when it is not a URL
+     */
+    public function explainedBy(string $url): self
+    {
+        $deprecation = clone $this;
+        $deprecation->link = preg_match('#^https?://[^\s<>"]+\z#', $url) === 1
+            ? $url
+            : throw new InvalidArgumentException(sprintf('"%s" is not a link: write it https://...', $url));
+
+        return $deprecation;
+    }
+
     public function announce(ResponseInterface $response): ResponseInterface
     {
         $response = $response->withHeader('Deprecation', '@' . $this->since->getTimestamp());
-
-        return $this->sunset === null
+        $response = $this->sunset === null
             ? $response
             : $response->withHeader('Sunset', $this->sunset->format(self::HTTP_DATE));
+
+        return $this->link === '' ? $response : $response->withAddedHeader('Link', sprintf(
+            '<%s>; rel="%s"',
+            $this->link,
+            $this->sunset === null ? 'deprecation' : 'deprecation sunset',
+        ));
     }
 
     private static function day(string $text): DateTimeImmutable

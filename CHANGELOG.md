@@ -34,6 +34,15 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - `/mcp` and `orbel mcp` speak the version 2026-07-28 of the Model Context Protocol, and still those before it. On
   `/mcp`, an error of the protocol has the HTTP status of the specification, no longer always `200`.
 - `DATABASE_URL`, one setting for SQLite, PostgreSQL and MySQL. `GET /ready` answers `503` while the database does not.
+- A write answers the `ETag` that a `GET` of the resource gives, on a `201`, a `PUT` and a `PATCH`. `Response::etag()` and
+  `Created::etag()` name the version of a model instead, and `Precondition::version()` checks `If-Match` against it, by
+  the strong comparison.
+- `Route::requirePrecondition()` answers `428` to a request without `If-Match`. `Route::header()` describes a header of the
+  success in the OpenAPI document, which now has `If-Match`, `412`, `428`, `ETag` and `Location` by itself.
+- `$app->problems([OrderClosed::class => 409])` answers the errors of a domain that imports nothing of Orbel, and
+  `Orbel\Http\Problem` gives them a `type` and a `title` (RFC 9457).
+- `$app->deprecationLink(1, 'https://...')` links the page that explains the end of a version (RFC 9745, RFC 8594).
+- The lines of the log carry the `trace_id` of a valid `traceparent` (W3C Trace Context), beside their `request_id`.
 - `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
   and another domain through the service.
 
@@ -47,6 +56,14 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - **Breaking:** a handler that its route cannot call, or that answers a stored model, stops the start.
 - **Breaking:** a taken value answers `422` with its field, no longer `409`.
 - **Breaking:** the commands are words, `orbel make resource`.
+- **Breaking:** a write whose handler takes no `Precondition` answers `412` to an `If-Match`, which it ignored.
+- **Breaking:** `Throttle` sends `RateLimit` and `RateLimit-Policy` as the current draft of the IETF writes them, no
+  longer `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Two limits are listed side by side.
+- **Breaking:** a body in `application/merge-patch+json` or `application/json-patch+json`, which was read as plain JSON,
+  answers `415` with `Accept-Patch`, and a body with a `Content-Encoding` answers `415` with `Accept-Encoding`.
+- The `type` and the `title` of `HttpException::extensions()` are those of the answer. A `401` without a challenge
+  says `WWW-Authenticate: Bearer`, and a `405` without `Allow` is a `500`: the code forgot it (RFC 9110).
+- A list of `If-Match` or `If-None-Match` reads a tag that holds a comma, `"a,b"`, and an empty `If-Match` is refused.
 - `Orbel\Console\Command` is part of the public API: a project or a package implements it to add a command, and throws
   `UsageException` for a line that it cannot run.
 - **Breaking:** a command that is not written well exits `2`, no longer `1`. An unknown command gives its error alone,

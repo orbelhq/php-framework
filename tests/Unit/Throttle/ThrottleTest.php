@@ -80,7 +80,7 @@ final class ThrottleTest extends TestCase
     {
         $client = $this->client(new Throttle($this->cache)->allowing(1, 1));
 
-        self::assertSame('1', $client->get('/ping')->header('RateLimit-Limit'));
+        self::assertSame('"1-per-1s";q=1;w=1', $client->get('/ping')->header('RateLimit-Policy'));
     }
 
     public function testARequestWithinTheLimitTellsWhatIsLeft(): void
@@ -88,8 +88,8 @@ final class ThrottleTest extends TestCase
         $first = $this->client(new Throttle($this->cache)->allowing(2, 3600))->get('/ping');
 
         self::assertSame(200, $first->status());
-        self::assertSame('2', $first->header('RateLimit-Limit'));
-        self::assertSame('1', $first->header('RateLimit-Remaining'));
+        self::assertSame('"2-per-3600s";q=2;w=3600', $first->header('RateLimit-Policy'));
+        self::assertMatchesRegularExpression('/^"2-per-3600s";a=1;w=[1-9]\d*\z/', $first->header('RateLimit'));
     }
 
     public function testRequestsBeyondTheLimitGet429(): void
@@ -100,36 +100,38 @@ final class ThrottleTest extends TestCase
         $third = $client->get('/ping');
 
         self::assertSame(429, $third->status());
-        self::assertSame('0', $third->header('RateLimit-Remaining'));
-        self::assertSame($third->header('RateLimit-Reset'), $third->header('Retry-After'));
+        self::assertSame(
+            sprintf('"2-per-3600s";a=0;w=%s', $third->header('Retry-After')),
+            $third->header('RateLimit'),
+        );
         self::assertGreaterThan(0, (int) $third->header('Retry-After'));
     }
 
-    #[TestWith([2, 9])]
-    #[TestWith([9, 2])]
-    public function testOfTwoLimitsTheClientReadsTheOneThatItReachesFirst(int $route, int $api): void
+    public function testTheLimitsOfARouteAndOfTheApiAreListedTogether(): void
     {
         $throttle = new Throttle($this->cache);
-        $client = $this->client($throttle->allowing($api, 3600), $throttle->allowing($route, 3600));
+        $client = $this->client($throttle->allowing(9, 3600), $throttle->allowing(1, 3600));
         $first = $client->get('/ping');
-        $client->get('/ping');
-        $third = $client->get('/ping');
+        $second = $client->get('/ping');
 
-        self::assertSame(['2', '1'], [$first->header('RateLimit-Limit'), $first->header('RateLimit-Remaining')]);
-        self::assertSame(429, $third->status());
-        self::assertSame(['2', '0'], [$third->header('RateLimit-Limit'), $third->header('RateLimit-Remaining')]);
-        self::assertSame($third->header('RateLimit-Reset'), $third->header('Retry-After'));
+        self::assertSame(
+            '"1-per-3600s";q=1;w=3600, "9-per-3600s";q=9;w=3600',
+            $first->header('RateLimit-Policy'),
+        );
+        self::assertStringStartsWith('"1-per-3600s";a=0;w=', $first->header('RateLimit'));
+        self::assertStringContainsString(', "9-per-3600s";a=8;w=', $first->header('RateLimit'));
+        self::assertSame(429, $second->status());
+        self::assertStringContainsString(', "9-per-3600s";a=7;w=', $second->header('RateLimit'));
     }
 
-    public function testOfTwoLimitsWithAsMuchLeftTheClientReadsTheOneOfTheRoute(): void
+    public function testTwoLimitsOfTheSamePolicyAreListedOnce(): void
     {
-        $limited = static fn(): ResponseInterface => new Response(200, [
-            'RateLimit-Limit' => '9',
-            'RateLimit-Remaining' => '1',
-        ]);
-        $app = Api::of([Route::get('/ping', $limited)])->use(new Throttle($this->cache)->allowing(2, 3600));
+        $throttle = new Throttle($this->cache)->allowing(9, 3600);
 
-        self::assertSame('9', new TestClient($app)->get('/ping')->header('RateLimit-Limit'));
+        self::assertSame(
+            '"9-per-3600s";q=9;w=3600',
+            $this->client($throttle, $throttle)->get('/ping')->header('RateLimit-Policy'),
+        );
     }
 
     public function testTheAddressesOfOneIpv6NetworkShareACounter(): void

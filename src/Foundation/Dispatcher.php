@@ -8,6 +8,7 @@ use Nyholm\Psr7\Stream;
 use Orbel\Http\InertBody;
 use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
+use Orbel\Http\TraceId;
 use Orbel\Http\UnsafeBodyException;
 use Orbel\Log\Logger;
 use Orbel\Routing\Router;
@@ -51,15 +52,17 @@ final class Dispatcher
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = RequestId::from($request);
+        $request = $request
+            ->withAttribute(RequestId::class, RequestId::from($request))
+            ->withAttribute(TraceId::class, TraceId::from($request));
         $logger = $this->app->container->make(LoggerInterface::class);
         $lines = $logger instanceof Logger ? $logger : null;
-        $lines?->request($id->value);
+        $lines?->request(RequestLog::context($request));
 
         try {
-            return $this->answer($request->withAttribute(RequestId::class, $id));
+            return $this->answer($request);
         } finally {
-            $lines?->request(null);
+            $lines?->request([]);
         }
     }
 

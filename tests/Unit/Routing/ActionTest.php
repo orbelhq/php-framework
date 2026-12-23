@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Routing;
 use InvalidArgumentException;
 use Orbel\Domain\Page;
 use Orbel\Http\Created;
+use Orbel\Http\Precondition;
 use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
@@ -73,7 +74,33 @@ final class ActionTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{Route, string}>
+     */
+    public static function wrongConditions(): array
+    {
+        $unchecked = 'Only a write whose handler takes a Precondition requires If-Match.';
+
+        return [
+            'a condition that nothing checks' => [
+                Route::put('/a', static fn(): array => [])->requirePrecondition(),
+                $unchecked,
+            ],
+            'a condition of a read' => [
+                Route::get('/a', static fn(Precondition $condition): array => [$condition])->requirePrecondition(),
+                $unchecked,
+            ],
+            'a condition of a tool' => [
+                Route::put('/a', static fn(Precondition $condition): array => [$condition])
+                    ->requirePrecondition()
+                    ->mcp(),
+                'An AI agent sends no If-Match: a tool cannot require it.',
+            ],
+        ];
+    }
+
     #[DataProvider('wrongParameters')]
+    #[DataProvider('wrongConditions')]
     #[DataProvider('wrongHandlers')]
     public function testARouteThatCannotWorkStopsTheStart(Route $route, string $reason): void
     {

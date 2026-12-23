@@ -76,6 +76,16 @@ applies a rule of the model to the row that it holds.
 
 `Page` and `Paginated` become `Orbel\Domain\PageRequest` and `Page`.
 
+### Requests and responses
+
+- A client that sends `If-Match` to a write that does not check it now gets `412`: take a `Precondition` in the handler,
+  and give it to the table or to `version()`, or have the client leave the header out.
+- A client that reads what is left of its limit finds it in `RateLimit: "60-per-60s";a=59;w=42`, where `a` was
+  `RateLimit-Remaining` and `w` `RateLimit-Reset`; `RateLimit-Policy` has the limit, `q`. `Retry-After` did not change.
+- A client that sent a `PATCH` as `application/merge-patch+json` sends `application/json`: a field set to `null` is
+  written, as before, where a merge patch would remove it.
+- `new HttpException(405)` needs `->headers(['Allow' => 'GET'])`.
+
 ### Sessions
 
 `$session->int('user_id')` and `$session->string('role')` read a value with its type, and answer `401` when the session

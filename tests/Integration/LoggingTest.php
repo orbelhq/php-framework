@@ -68,6 +68,18 @@ final class LoggingTest extends TestCase
         self::assertSame(['INFO Note 3 saved {"request_id":"r1"}'], $this->lines());
     }
 
+    public function testALineCarriesTheTraceThatTheRequestBelongsTo(): void
+    {
+        $trace = '4bf92f3577b34da6a3ce929d0e0e4736';
+        $sent = ['X-Request-Id' => 'r1', 'traceparent' => '00-' . $trace . '-00f067aa0ba902b7-01'];
+        $this->client()->post('/notes', [], $sent);
+        $this->client()->get('/closed', $sent);
+        $ids = sprintf('"request_id":"r1","trace_id":"%s"}', $trace);
+
+        self::assertSame('INFO Note 3 saved {' . $ids, $this->lines()[0] ?? null);
+        self::assertStringEndsWith('"path":"/closed",' . $ids, $this->lines()[1] ?? '');
+    }
+
     public function testALineAfterAFailedRequestHasNoId(): void
     {
         $logger = new Logger('debug', $this->file);

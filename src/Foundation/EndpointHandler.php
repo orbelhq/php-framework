@@ -7,7 +7,9 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Domain\Page;
 use Orbel\Http\Created;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
+use Orbel\Http\Response;
 use Orbel\Routing\Call;
 use Orbel\Routing\Endpoint;
 use Orbel\Validation\Params;
@@ -27,19 +29,49 @@ final readonly class EndpointHandler implements RequestHandlerInterface
     /**
      * @param list<string> $parts the parts of the path of the request
      */
-    public function __construct(private Endpoint $endpoint, private array $parts) {}
+    public function __construct(private Endpoint $endpoint, private array $parts, private Validators $validators) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $this->checkCondition($request);
         $params = fn(): Params => new InputReader($this->endpoint)->read($request);
         $answer = $this->endpoint->action->run(new Call($request, $this->endpoint->parameters($this->parts), $params));
 
+        $response = self::response($request, $this->shown($answer));
+
+        return match (true) {
+            $answer instanceof Response => $this->validators->given($request, $response, $answer),
+            $answer instanceof Created => $this->validators->given($request, $response, $answer->response),
+            default => $response,
+        };
+    }
+
+    /**
+     * Refuses the `If-Match` of a write whose handler does not check it: the client would believe that it was.
+     *
+     * @throws HttpException 412, or 428 when the route requires a condition that the request does not send
+     */
+    private function checkCondition(ServerRequestInterface $request): void
+    {
+        $isGiven = $request->hasHeader('If-Match');
+
+        if ($isGiven && $this->endpoint->action->ignoresCondition) {
+            throw new HttpException(412, 'This route does not check If-Match: send the request without it.');
+        }
+
+        if (!$isGiven && $this->endpoint->route->needsPrecondition) {
+            throw new HttpException(428, 'Send If-Match with the ETag that a GET of the resource gives.');
+        }
+    }
+
+    private static function response(ServerRequestInterface $request, mixed $answer): ResponseInterface
+    {
         return match (true) {
             $answer === null => Json::noContent(),
             $answer instanceof ResponseInterface => $answer,
             $answer instanceof Created => self::created($request, $answer),
-            default => Json::ok($this->shown($answer)),
+            default => Json::ok($answer),
         };
     }
 

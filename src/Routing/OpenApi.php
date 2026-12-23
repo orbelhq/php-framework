@@ -137,7 +137,7 @@ final readonly class OpenApi
             'operationId' => $route->operation(),
             'summary' => $route->summary,
             'deprecated' => $isDeprecated,
-            'parameters' => self::parameters($endpoint),
+            'parameters' => [...self::parameters($endpoint), ...HeaderSchemas::sent($endpoint)],
             'requestBody' => self::body($endpoint),
             'security' => self::needsSession($route) ? [['Session' => []]] : [],
         ], static fn(mixed $value): bool => !in_array($value, ['', false, []], true))
@@ -206,7 +206,10 @@ final readonly class OpenApi
         $schema = ResponseSchema::of($endpoint->action);
         $content = $schema === null ? [] : ['content' => ['application/json' => ['schema' => $schema]]];
 
-        return [ResponseSchema::status($endpoint->action) => ['description' => 'Success'] + $content];
+        $headers = HeaderSchemas::answered($endpoint);
+
+        return [ResponseSchema::status($endpoint->action) => ['description' => 'Success']
+            + ($headers === [] ? [] : ['headers' => $headers]) + $content];
     }
 
     /**
@@ -221,7 +224,9 @@ final readonly class OpenApi
             400 => $action->isPaginated || ($action->params !== null && !$action->readsQuery()),
             401 => self::needsSession($endpoint->route),
             404 => self::pathSchemas($endpoint) !== [],
+            412 => $action->takesPrecondition,
             422 => $action->params !== null,
+            428 => $endpoint->route->needsPrecondition,
             'default' => true,
         ]);
 

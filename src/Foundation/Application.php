@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Closure;
+use LogicException;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Data\Seeder;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\PhpFile;
+use Orbel\Http\Problem;
 use Orbel\Routing\Deprecation;
 use Orbel\Routing\Group;
 use Orbel\Routing\Route;
@@ -62,6 +64,9 @@ final class Application implements RequestHandlerInterface
     /** @internal */
     public readonly Router $router;
 
+    /** @internal */
+    public readonly Problems $problems;
+
     private readonly Dispatcher $dispatcher;
 
     /** @var list<string> the seeds, by the name of their file */
@@ -79,6 +84,7 @@ final class Application implements RequestHandlerInterface
         $this->container = Services::of($env, $folder);
         $this->container->instance(self::class, $this);
         $this->router = new Router($this->container);
+        $this->problems = new Problems();
         $this->dispatcher = new Dispatcher($this);
     }
 
@@ -168,6 +174,39 @@ final class Application implements RequestHandlerInterface
     public function deprecate(int $version, string $since, ?string $sunset = null): self
     {
         $this->router->deprecate($version, new Deprecation($since, $sunset));
+
+        return $this;
+    }
+
+    /**
+     * Links to the page that explains the end of a deprecated version, on each of its responses.
+     */
+    public function deprecationLink(int $version, string $url): self
+    {
+        $deprecation = $this->router->deprecation($version)
+            ?? throw new LogicException(sprintf('Deprecate the version %d before its link.', $version));
+        $this->router->deprecate($version, $deprecation->explainedBy($url));
+
+        return $this;
+    }
+
+    /**
+     * Says how the errors of the domains are answered, so that a domain names neither HTTP nor Orbel:
+     *
+     * ```php
+     * $app->problems([
+     *     OrderNotFound::class => 404,
+     *     OrderClosed::class => new Problem(409, 'https://example.com/problems/order-closed', 'The order is closed'),
+     * ]);
+     * ```
+     *
+     * The client reads the message of the error. A class also answers for those that extend it, unless they are listed.
+     *
+     * @param array<class-string, int|Problem> $problems a status from 400 to 499, or a {@see Problem}
+     */
+    public function problems(array $problems): self
+    {
+        $this->problems->add($problems);
 
         return $this;
     }

@@ -22,7 +22,8 @@ use Throwable;
  * `{name}` in the message is replaced by the context value of that name; the other values follow as JSON. Control
  * characters are escaped, so that a value never writes a line of its own. An exception of the context, such as
  * `['exception' => $error]`, gives its class, message, place, causes and calls, without the arguments of the calls.
- * A line written during a request ends with its `request_id`, the `X-Request-Id` of the response.
+ * A line written during a request ends with its `request_id`, the `X-Request-Id` of the response, and the `trace_id` of
+ * its `traceparent`.
  * Messages below `LOG_LEVEL` (`debug` by default) are left out. A line that cannot be written goes to the log of
  * PHP (`error_log`) instead: logging never stops a request.
  */
@@ -49,7 +50,7 @@ final class Logger extends AbstractLogger
 
     private readonly int $minimum;
 
-    /** @var array<string, string> the `request_id` of the current request */
+    /** @var array<string, string> the `request_id` of the current request, and its `trace_id` */
     private array $request = [];
 
     public function __construct(string $level = 'debug', private readonly string $file = 'php://stderr')
@@ -58,11 +59,13 @@ final class Logger extends AbstractLogger
     }
 
     /**
-     * Gives the lines that follow the id of the request being handled, or none with null. `Application` calls it.
+     * Gives the lines that follow the ids of the request being handled, or none. `Application` calls it.
+     *
+     * @param array<string, string> $ids
      */
-    public function request(?string $id): void
+    public function request(array $ids): void
     {
-        $this->request = $id === null ? [] : ['request_id' => $id];
+        $this->request = $ids;
     }
 
     /**

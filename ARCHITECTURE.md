@@ -56,14 +56,17 @@ A stored model is never an answer: the start refuses a handler that returns one,
 | Rule | Behaviour |
 | --- | --- |
 | Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401` |
-| Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url; a matching `If-None-Match` answers `304` without a body |
+| Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url, or the version that `Response::etag()` names; a matching `If-None-Match` answers `304` without a body. A `201`, a `PUT` or a `PATCH` that answers what a `GET` of the resource answers has the same `ETag` (`Validators`) |
 | Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
 | Inert bodies | HTML or XML leaves only under a `Content-Security-Policy` whose scripts are its own; otherwise `500` (`InertBody`) |
 
 A write based on an older version (RFC 9110 §13.1) is refused where the row is held: a handler asks for a
 `Precondition`, and gives `$condition->on(UserResponse::of(...))` to `Table::update()` or `delete()`. The table runs it
-on the row that its transaction has locked, so of two writes with the same `If-Match`, the second gets `412`.
+on the row that its transaction has locked, so of two writes with the same `If-Match`, the second gets `412`. A model
+with a version of its own gives it, `$condition->version($order->version)`, and its response names it too, `->etag()`.
+A write whose handler takes no `Precondition` answers `412` to an `If-Match`, before it runs: the client would believe
+that it was checked. A route with `->requirePrecondition()` answers `428` to a request without one (RFC 6585).
 
 ### Storing
 
@@ -88,7 +91,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Foundation` | Builds the API and runs the request flow above | `Application`, `Dispatcher` |
 | `Routing` | Routes and groups as values, the tree of the paths, what a handler takes and answers, versions and their end, the OpenAPI document | `Route`, `Action`, `RouteTree`, `OpenApi` |
 | `Validation` | The input of a route as a class: a type per property, a rule per attribute, every wrong field in one `422` | `Params`, `Rule`, `ParamsReader` |
-| `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the id of a request, trusted proxies | `Response`, `Created`, `ProblemDetails` |
+| `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the id of a request and of its trace, trusted proxies | `Response`, `Created`, `ProblemDetails` |
 | `Domain` | What a business rule says without naming HTTP: its refusals, and a page of a list | `RefusedException`, `Page` |
 | `Data` | Models and their tables, fake rows for the seeds | `Table`, `Hydrator`, `Rows` |
 | `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations | `Database`, `DatabaseUrl`, `Migrator` |
@@ -177,6 +180,10 @@ A business rule throws `RefusedException` (`409`), `NotFoundException` (`404`) o
 (`422`), of `Orbel\Domain`. None names a status, so the same rule serves a route, a tool and a command. An error of the
 request itself is an `HttpException`. `Failures` turns them into `application/problem+json`. Any other exception is
 logged and answered `500`, with its message only in debug, and an outage of the database `503` (`Outage`).
+
+A domain that imports nothing of Orbel throws its own exceptions: `$app->problems([OrderClosed::class => 409])` gives
+them a status, or a `Problem` with its `type` and its `title`. An `HttpException` gives its own through `extensions()`.
+A `401` always has a `WWW-Authenticate`, `Bearer` by default, and a `405` without `Allow` is a fault of the code.
 
 ### Middleware
 

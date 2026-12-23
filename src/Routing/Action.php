@@ -41,6 +41,12 @@ final readonly class Action
 
     public bool $isPaginated;
 
+    /** Whether the handler checks `If-Match`. */
+    public bool $takesPrecondition;
+
+    /** Whether it is a write whose handler does not check `If-Match`. */
+    public bool $ignoresCondition;
+
     /** The type that the handler says it returns, such as `App\Users\UserResponse`, or an empty text. */
     public string $answer;
 
@@ -58,10 +64,13 @@ final readonly class Action
         $parameters = $handler->getParameters();
         $this->segments = self::segments($route->path);
         $this->params = self::reader($parameters);
-        $this->isPaginated = array_any($parameters, self::isPage(...));
+        $this->isPaginated = array_any($parameters, self::takes(PageRequest::class));
+        $this->takesPrecondition = array_any($parameters, self::takes(Precondition::class));
+        $this->ignoresCondition = $route->method !== 'GET' && !$this->takesPrecondition;
         $this->answer = self::typeName($handler->getReturnType());
         $this->arguments = array_map($this->argument(...), $parameters);
         $this->checkParams();
+        $this->checkPrecondition();
         $this->checkAnswer();
     }
 
@@ -131,9 +140,12 @@ final readonly class Action
         return $class === null ? null : new ParamsReader($class);
     }
 
-    private static function isPage(ReflectionParameter $parameter): bool
+    /**
+     * @return Closure(ReflectionParameter): bool
+     */
+    private static function takes(string $type): Closure
     {
-        return self::typeName($parameter->getType()) === PageRequest::class;
+        return static fn(ReflectionParameter $parameter): bool => self::typeName($parameter->getType()) === $type;
     }
 
     private static function typeName(mixed $type): string
@@ -215,6 +227,25 @@ final readonly class Action
             throw new InvalidArgumentException(
                 'A query is text: an object or a file goes in the body of a POST, a PUT or a PATCH.',
             );
+        }
+    }
+
+    /**
+     * @throws InvalidArgumentException when the route requires an `If-Match` that nothing checks or that a tool of an
+     *     AI agent never sends
+     */
+    private function checkPrecondition(): void
+    {
+        if (!$this->route->needsPrecondition) {
+            return;
+        }
+
+        if ($this->route->method === 'GET' || !$this->takesPrecondition) {
+            throw new InvalidArgumentException('Only a write whose handler takes a Precondition requires If-Match.');
+        }
+
+        if ($this->route->isTool) {
+            throw new InvalidArgumentException('An AI agent sends no If-Match: a tool cannot require it.');
         }
     }
 

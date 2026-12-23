@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use LogicException;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Domain\PageRequest;
 use Orbel\Routing\Route;
@@ -54,6 +55,25 @@ final class DeprecationTest extends TestCase
 
         self::assertSame('', $response->header('Deprecation'));
         self::assertSame('', $response->header('Sunset'));
+    }
+
+    public function testTheLinkOfADeprecatedVersionIsOnItsResponses(): void
+    {
+        $app = Api::with()
+            ->version(1, [Route::get('/books', static fn(): array => [])])
+            ->deprecate(1, '2027-01-01')
+            ->deprecationLink(1, 'https://example.com/v1');
+
+        new TestClient($app)->get('/v1/books')
+            ->assertHeader('Link', '<https://example.com/v1>; rel="deprecation"')
+            ->assertHeader('Deprecation', self::DEPRECATION);
+    }
+
+    public function testAVersionIsDeprecatedBeforeItsLink(): void
+    {
+        $this->expectExceptionObject(new LogicException('Deprecate the version 1 before its link.'));
+
+        Api::with()->version(1, [])->deprecationLink(1, 'https://example.com/v1');
     }
 
     private static function assertAnnounced(TestResponse $response): void

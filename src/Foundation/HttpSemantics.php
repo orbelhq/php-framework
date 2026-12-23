@@ -68,11 +68,10 @@ final class HttpSemantics
         bool $gzip,
     ): ResponseInterface {
         $tag = ETag::of($response);
-        $response = $response->withHeader('ETag', $gzip ? ETag::gzip($tag) : $tag);
 
         return ETag::noneMatch($request->getHeaderLine('If-None-Match'), $tag)
-            ? self::notModified($response)
-            : self::compressed($response, $gzip);
+            ? self::notModified($response->withHeader('ETag', $gzip ? ETag::gzip($tag) : $tag))
+            : self::compressed($response->withHeader('ETag', $tag), $gzip);
     }
 
     private static function compressed(ResponseInterface $response, bool $gzip): ResponseInterface
@@ -179,7 +178,10 @@ final class HttpSemantics
         $body = gzencode((string) $response->getBody());
         assert($body !== false, 'zlib compresses any string at the default level, unless it runs out of memory.');
 
-        return $response->withBody(Stream::create($body))
+        $tag = $response->getHeaderLine('ETag');
+
+        return ($tag === '' ? $response : $response->withHeader('ETag', ETag::gzip($tag)))
+            ->withBody(Stream::create($body))
             ->withHeader('Content-Encoding', 'gzip')
             ->withoutHeader('Content-Length');
     }

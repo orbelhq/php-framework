@@ -69,19 +69,19 @@ final class LoggerContextTest extends TestCase
     {
         $logger = new Logger('debug', $this->file);
 
-        $logger->request('r1');
+        $logger->request(['request_id' => 'r1', 'trace_id' => 't1']);
         $logger->info('Saved', ['id' => 3]);
-        $logger->request(null);
+        $logger->request([]);
         $logger->info('Pruned');
 
-        self::assertSame([' INFO Saved {"id":3,"request_id":"r1"}', ' INFO Pruned'], $this->messages());
+        self::assertSame([' INFO Saved {"id":3,"request_id":"r1","trace_id":"t1"}', ' INFO Pruned'], $this->messages());
     }
 
     public function testNeitherAPlaceholderNorTheContextTakesTheIdOfTheRequest(): void
     {
         $logger = new Logger('debug', $this->file);
 
-        $logger->request('r1');
+        $logger->request(['request_id' => 'r1']);
         $logger->info('Gone {request_id} {"request_id":"forged"}', ['request_id' => 'forged']);
 
         self::assertStringEndsWith('{"request_id":"r1"}', $this->messages()[0] ?? '');

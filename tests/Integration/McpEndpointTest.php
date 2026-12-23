@@ -80,7 +80,7 @@ final class McpEndpointTest extends TestCase
         $agent = new ToolClient(self::app()->use(new Throttle(new ArrayCounter())->allowing(1, 3600)));
 
         $agent->send('tools/call', ['name' => 'get_ping'])
-            ->assertHeader('RateLimit-Remaining', '0')
+            ->assertHeader('RateLimit-Policy', '"1-per-3600s";q=1;w=3600')
             ->assertJsonPath('result.isError', false);
         $agent->send('tools/call', ['name' => 'get_ping'])->assertStatus(429);
     }

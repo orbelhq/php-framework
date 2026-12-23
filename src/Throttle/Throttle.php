@@ -17,8 +17,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Limits each client (by IP address) to 60 requests a minute, or what {@see allowing()} sets, counted by the
  * counter. Behind a load balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address.
- * Beyond the limit, answers `429` with `Retry-After`. Every response carries the `RateLimit-*` headers. When the
- * counter fails, the request answers `500` and the error is logged.
+ * Beyond the limit, answers `429` with `Retry-After`. Every response carries its limit in `RateLimit-Policy`
+ * and what is left of it in `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12). When the counter fails, the request
+ * answers `500` and the error is logged.
  */
 final class Throttle implements MiddlewareInterface
 {
@@ -69,19 +70,19 @@ final class Throttle implements MiddlewareInterface
     }
 
     /**
-     * The response with its limit. Of a limit inside another one, such as the one of a sign-in inside the one of the
-     * API, the client reads the one that it reaches first.
+     * The response with its limit, `"60-per-60s";q=60;w=60`, and what is left until the end of its window,
+     * `"60-per-60s";a=59;w=42`. A limit inside another one, such as the one of a sign-in inside the one of the API,
+     * is listed beside it.
      */
     private function tells(ResponseInterface $response, int $remaining, int $reset): ResponseInterface
     {
-        $inner = $response->getHeaderLine('RateLimit-Remaining');
+        $policy = sprintf('"%d-per-%ds"', $this->requests, $this->seconds);
 
-        return $inner !== '' && (int) $inner <= $remaining
+        return str_contains($response->getHeaderLine('RateLimit-Policy'), $policy)
             ? $response
             : $response
-                ->withHeader('RateLimit-Limit', (string) $this->requests)
-                ->withHeader('RateLimit-Remaining', (string) $remaining)
-                ->withHeader('RateLimit-Reset', (string) $reset);
+                ->withAddedHeader('RateLimit-Policy', sprintf('%s;q=%d;w=%d', $policy, $this->requests, $this->seconds))
+                ->withAddedHeader('RateLimit', sprintf('%s;a=%d;w=%d', $policy, $remaining, $reset));
     }
 
     private static function tooMany(int $reset): ResponseInterface

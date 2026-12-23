@@ -22,4 +22,14 @@ final readonly class Created
         $own = get_object_vars($response)['id'] ?? null;
         $this->id = $id ?? (is_int($own) || is_string($own) ? $own : null);
     }
+
+    /**
+     * Names the version of what was created, as {@see Response::etag()} does.
+     */
+    public function etag(int|string $version): self
+    {
+        $this->response->etag($version);
+
+        return $this;
+    }
 }

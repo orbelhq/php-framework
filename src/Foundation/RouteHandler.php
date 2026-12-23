@@ -22,7 +22,12 @@ use Throwable;
  */
 final readonly class RouteHandler implements RequestHandlerInterface
 {
-    public function __construct(private Application $app, private Failures $failures) {}
+    private Validators $validators;
+
+    public function __construct(private Application $app, private Failures $failures)
+    {
+        $this->validators = new Validators($app->router);
+    }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -59,7 +64,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
      */
     private function run(Endpoint $endpoint, ServerRequestInterface $request, array $parts): ResponseInterface
     {
-        $handler = new EndpointHandler($endpoint, $parts);
+        $handler = new EndpointHandler($endpoint, $parts, $this->validators);
         $pipeline = Pipeline::of($this->app->container, $endpoint->route->middlewares, $handler);
 
         try {

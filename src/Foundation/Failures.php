@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
+use LogicException;
+use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
-use Orbel\Http\RequestId;
+use Orbel\Http\RequestLog;
 use Orbel\Log\ThrowableContext;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -23,7 +25,7 @@ final readonly class Failures
 
     public function answer(Throwable $error, ServerRequestInterface $request): ResponseInterface
     {
-        $error = Outage::of($error);
+        $error = self::meant(Outage::of($this->app->problems->of($error)));
 
         if (ProblemDetails::status($error) >= 500) {
             $this->log($error, $request);
@@ -33,17 +35,29 @@ final readonly class Failures
     }
 
     /**
+     * The error, or the fault of the code that refuses a method without saying which ones the path has: `405` requires
+     * `Allow` (RFC 9110 §15.5.6).
+     */
+    private static function meant(Throwable $error): Throwable
+    {
+        $isMute = $error instanceof HttpException && $error->status === 405 && !$error->hasHeader('Allow');
+
+        return $isMute
+            ? new LogicException("A 405 names the methods of its path: ->headers(['Allow' => 'GET']).", 0, $error)
+            : $error;
+    }
+
+    /**
      * Its message is a value of the line, never the text whose placeholders are replaced: it can hold what a client
      * sent.
      */
     private function log(Throwable $error, ServerRequestInterface $request): void
     {
-        $id = $request->getAttribute(RequestId::class);
         $this->app->container->make(LoggerInterface::class)->error('Request failed: {error}', [
             'error' => ThrowableContext::summary($error),
             'exception' => $error,
             'method' => $request->getMethod(),
             'path' => $request->getUri()->getPath(),
-        ] + ($id instanceof RequestId ? ['request_id' => $id->value] : []));
+        ] + RequestLog::context($request));
     }
 }
