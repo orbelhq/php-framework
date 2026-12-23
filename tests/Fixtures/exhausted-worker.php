@@ -19,7 +19,7 @@ $fill = static fn(): array => ['rows' => array_fill(0, 1 << 24, 'row')];
 
 $runner = new WorkerRunner(Api::of([Route::get('/fill', $fill)], ['LOG_LEVEL' => 'info']));
 
-if ($argv[1] === 'serve') {
+if (in_array('serve', (array) ($_SERVER['argv'] ?? []), true)) {
     $runner->serve(
         static fn(): ServerRequest => new ServerRequest('GET', 'http://localhost/fill'),
         static function (): void {
