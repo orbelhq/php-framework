@@ -6,6 +6,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Deprecated
+
+Deprecations in 3.x (planned for 4.0). Nothing breaks in 3.x; [UPGRADE.md](UPGRADE.md) says what to write instead.
+
+- `HttpException::causedBy()`, which reports it since 3.3, also says so to an editor.
+- `Application::$container`, and a constructor or an action that receives the `Container` or the `Application`: they
+  become internal.
+- `Orbel\Http\RequestId` and `Orbel\Http\RequestLog` move to `Orbel\Log`, and the internal `TraceId` with them.
+
 ## [3.3.0] - 2026-12-23
 
 ### Added

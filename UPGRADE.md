@@ -3,6 +3,17 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## Deprecations in 3.x (planned for 4.0)
+
+All of this works in every 3.x. What can already change makes the move to 4.0 shorter:
+
+- `->causedBy($error)` is removed: give the error to the constructor, `new HttpException(503, 'Closed.', $error)`.
+- `Application::$container` becomes internal, and neither the `Container` nor the `Application` is injected any more. A
+  class that receives one of them names the services that it uses in its constructor instead. `bootstrap/` still sets a
+  service with `$app->container->instance()` or `factory()` in 3.x: this guide will name what replaces them in 4.0.
+- `Orbel\Http\RequestId`, `TraceId` and `RequestLog` move to `Orbel\Log`. Keep the `use` of `Orbel\Http` in 3.x: the
+  new names do not exist before 4.0.
+
 ## From 3.2 to 3.3
 
 No signature breaks. A project may have to change:

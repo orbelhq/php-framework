@@ -76,6 +76,8 @@ class HttpException extends RuntimeException
 
     /**
      * Keeps the error that caused this one, read back by `getPrevious()`.
+     *
+     * @deprecated 3.x Will be removed in 4.0; pass $previous to the constructor instead.
      */
     #[Deprecated("removed in 4.0: give it to the constructor, new HttpException(503, 'Closed.', \$error)", '3.3')]
     public function causedBy(Throwable $cause): static
