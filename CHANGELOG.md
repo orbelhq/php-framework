@@ -21,6 +21,9 @@ A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.
   of five fields is one class, and a list of routes is never cut in two.
 - `orbel check` refuses a variadic parameter that the function reads by position, such as `$place[0]`: it hid
   parameters from the limit (`orbel.variadic`). Name each one.
+- What SQLite, PostgreSQL and MySQL each write in their own way is in one place, `Orbel\Database\Dialect`, which is
+  internal. A connection to any other database runs the SQL of the project, but no table: Orbel says which three it
+  speaks to.
 
 ### Fixed
 

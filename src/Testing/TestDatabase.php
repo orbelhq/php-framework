@@ -7,6 +7,7 @@ namespace Orbel\Testing;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\DatabaseUrl;
+use Orbel\Database\Dialect;
 
 /**
  * The database of the tests of a project on PostgreSQL or MySQL, made new before each test. A test runs outside any
@@ -36,14 +37,14 @@ final class TestDatabase
      */
     public static function renew(Database $database): void
     {
-        $driver = $database->driver();
+        $dialect = $database->dialect();
 
-        if ($driver === 'sqlite') {
+        if ($dialect === Dialect::Sqlite) {
             return;
         }
 
         /** @var array{name: string, place: string} $open */
-        $open = $database->select(self::OPEN[$driver])[0];
+        $open = $database->select(self::OPEN[$dialect->value])[0];
 
         if (!str_ends_with($open['name'], DatabaseUrl::TEST)) {
             throw new DatabaseException(sprintf(
@@ -52,6 +53,6 @@ final class TestDatabase
             ));
         }
 
-        $database->runScript(sprintf(self::RENEW[$driver], $database->identifier($open['place'])));
+        $database->runScript(sprintf(self::RENEW[$dialect->value], $database->identifier($open['place'])));
     }
 }

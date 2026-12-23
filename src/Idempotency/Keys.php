@@ -145,9 +145,7 @@ final readonly class Keys
             'DELETE FROM idempotency_keys WHERE id = ? AND expires_at <= ?',
             [$attempt->id, time()],
         );
-        $unlessTaken = $this->database->driver() === 'mysql'
-            ? 'ON DUPLICATE KEY UPDATE id = idempotency_keys.id'
-            : 'ON CONFLICT (id) DO NOTHING';
+        $unlessTaken = $this->database->dialect()->upsert();
 
         return $this->database->run(
             "INSERT INTO idempotency_keys (id, fingerprint, owner, response, expires_at)

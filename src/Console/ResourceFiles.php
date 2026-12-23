@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Closure;
+use Orbel\Database\Dialect;
 use RuntimeException;
 
 /**
@@ -32,9 +33,9 @@ final readonly class ResourceFiles
     private ApiRoutes $routes;
 
     /**
-     * @param string $driver the PDO driver of the database of the project
+     * @param Dialect $dialect that of the database of the project
      */
-    public function __construct(private string $basePath, private string $driver)
+    public function __construct(private string $basePath, private Dialect $dialect)
     {
         $this->routes = new ApiRoutes($basePath);
     }
@@ -52,7 +53,7 @@ final readonly class ResourceFiles
         $migration = Migrations::next($this->basePath, 'create_' . $names->table);
         $files = [
             ...self::domain($resource),
-            $migration => new TableSql($this->driver)->create($names->table, $resource->properties),
+            $migration => new TableSql($this->dialect)->create($names->table, $resource->properties),
         ];
 
         return [...ProjectFiles::create($this->basePath, $files), $this->routes->write($listed)];

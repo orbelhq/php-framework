@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Database\Database;
+use Orbel\Database\Dialect;
 
 /**
  * The SQL of one table. A name is always checked as a plain identifier, and a value always bound.
@@ -25,7 +26,7 @@ final readonly class Rows
     public function first(array $where, ?Hold $hold = null): ?array
     {
         [$condition, $values] = $this->where($where);
-        $lock = $hold?->sql($this->database->driver()) ?? '';
+        $lock = $hold?->sql($this->database->dialect()) ?? '';
         $sql = sprintf('SELECT * FROM %s%s ORDER BY id LIMIT 1%s', $this->name(), $condition, $lock);
 
         return $this->database->select($sql, $values)[0] ?? null;
@@ -92,7 +93,7 @@ final readonly class Rows
      */
     public function insert(array $values): int|string
     {
-        $isPostgres = $this->database->driver() === 'pgsql';
+        $isPostgres = $this->database->dialect() === Dialect::Postgres;
         $sql = sprintf('INSERT INTO %s %s', $this->name(), $this->inserted(array_keys($values)));
 
         if ($isPostgres) {
@@ -138,7 +139,7 @@ final readonly class Rows
         $names = implode(', ', array_map($this->database->identifier(...), $columns));
         $marks = implode(', ', array_fill(0, count($columns), '?'));
 
-        return $columns === [] && $this->database->driver() !== 'mysql'
+        return $columns === [] && $this->database->dialect() !== Dialect::Mysql
             ? 'DEFAULT VALUES'
             : sprintf('(%s) VALUES (%s)', $names, $marks);
     }

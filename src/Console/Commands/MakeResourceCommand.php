@@ -45,8 +45,8 @@ final readonly class MakeResourceCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $resource = $this->asked($arguments);
-        $driver = Application::open($this->basePath)->container->make(Database::class)->driver();
-        $files = new ResourceFiles($this->basePath, $driver);
+        $dialect = Application::open($this->basePath)->container->make(Database::class)->dialect();
+        $files = new ResourceFiles($this->basePath, $dialect);
         $present = $files->present($resource->names);
 
         if ($present !== null) {

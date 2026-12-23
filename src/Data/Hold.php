@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Orbel\Database\Dialect;
+
 /**
  * Why a transaction holds a row: until its end, no other one changes nor deletes it.
  *
@@ -22,11 +24,11 @@ enum Hold
     /**
      * The end of the `SELECT` that holds the row. SQLite needs none: its transaction holds the whole database.
      */
-    public function sql(string $driver): string
+    public function sql(Dialect $dialect): string
     {
         return match (true) {
-            $driver === 'sqlite' => '',
-            $driver === 'pgsql' && $this === self::Change => ' FOR NO KEY UPDATE',
+            $dialect === Dialect::Sqlite => '',
+            $dialect === Dialect::Postgres && $this === self::Change => ' FOR NO KEY UPDATE',
             default => ' FOR UPDATE',
         };
     }

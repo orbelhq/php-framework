@@ -115,7 +115,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations | `Database`, `DatabaseUrl`, `Migrator` |
+| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |

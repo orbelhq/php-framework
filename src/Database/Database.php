@@ -63,6 +63,24 @@ final readonly class Database
     }
 
     /**
+     * What the driver of the connection writes in its own way.
+     *
+     * @throws DatabaseException when a connection given to the constructor has another driver
+     *
+     * @internal
+     */
+    public function dialect(): Dialect
+    {
+        $driver = $this->driver();
+
+        return Dialect::tryFrom($driver)
+            ?? throw new DatabaseException(sprintf(
+                'Orbel speaks to SQLite, PostgreSQL and MySQL, not to "%s".',
+                $driver,
+            ));
+    }
+
+    /**
      * A table or a column as the SQL of the driver quotes it, so that `order` or `group` is a name like another. It
      * cannot be bound as a value, so it must be a plain name.
      *
@@ -70,10 +88,8 @@ final readonly class Database
      */
     public function identifier(string $name): string
     {
-        $quote = $this->driver() === 'pgsql' ? '"' : '`';
-
         return preg_match('/^[A-Za-z_][A-Za-z0-9_]*\z/', $name) === 1
-            ? $quote . $name . $quote
+            ? $this->dialect()->quote($name)
             : throw new DatabaseException(sprintf('"%s" is not a valid table or column name.', $name));
     }
 
@@ -158,7 +174,7 @@ final readonly class Database
      */
     private function begin(): void
     {
-        $this->driver() === 'sqlite'
+        $this->driver() === Dialect::Sqlite->value
             ? $this->runScript('BEGIN IMMEDIATE')
             : $this->connection->pdo()->beginTransaction();
     }
@@ -175,7 +191,7 @@ final readonly class Database
         }
 
         match (true) {
-            $this->driver() === 'sqlite' => $pdo->exec($statement),
+            $this->driver() === Dialect::Sqlite->value => $pdo->exec($statement),
             $statement === 'COMMIT' => $pdo->commit(),
             default => $pdo->rollBack(),
         };

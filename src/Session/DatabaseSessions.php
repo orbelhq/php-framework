@@ -37,12 +37,10 @@ final readonly class DatabaseSessions implements SessionStore
     public function set(string $key, array $value, int $seconds): void
     {
         $row = [Json::encode($value), time() + $seconds];
-        $replace = $this->database->driver() === 'mysql'
-            ? 'ON DUPLICATE KEY UPDATE'
-            : 'ON CONFLICT (id) DO UPDATE SET';
+        $replace = $this->database->dialect()->upsert('content', 'expires_at');
 
         $this->database->run(
-            "INSERT INTO sessions (id, content, expires_at) VALUES (?, ?, ?) {$replace} content = ?, expires_at = ?",
+            "INSERT INTO sessions (id, content, expires_at) VALUES (?, ?, ?) {$replace}",
             [self::id($key), ...$row, ...$row],
         );
     }

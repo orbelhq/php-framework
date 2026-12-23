@@ -39,7 +39,7 @@ abstract class IdempotencyContract extends SqlTestCase
     {
         parent::setUp();
         $this->database->runScript("CREATE TABLE notes (id {$this->id()}, title VARCHAR(20))");
-        $this->database->runScript(new TableSql($this->database->driver())->idempotencyKeys());
+        $this->database->runScript(new TableSql($this->database->dialect())->idempotencyKeys());
     }
 
     public function testAMissingTableIsNamed(): void
