@@ -62,11 +62,31 @@ final class WorkerLoopTest extends TestCase
     }
 
     #[RunInSeparateProcess]
-    public function testItStopsAfterMaxRequests(): void
+    public function testTheServerAloneEndsTheWorkerWhateverMaxRequestsSays(): void
     {
         $this->serve($this->app(['MAX_REQUESTS' => '2']), 3);
 
-        self::assertSame([201, 201], $this->sent);
+        self::assertSame([201, 201, 201], $this->sent);
+    }
+
+    #[RunInSeparateProcess]
+    public function testAMalformedRequestAnswers400AndTheWorkerServesTheNext(): void
+    {
+        $urls = ['http://localhost:99999/notes', 'http://localhost/nope'];
+        $next = static function () use (&$urls): ?ServerRequestInterface {
+            $url = array_shift($urls);
+
+            return $url === null ? null : new ServerRequest('GET', $url);
+        };
+        $bodies = [];
+        $send = static function (ResponseInterface $response) use (&$bodies): void {
+            $bodies[$response->getStatusCode()] = (string) $response->getBody();
+        };
+
+        new WorkerRunner($this->app())->serve($next, $send);
+
+        self::assertSame([400, 404], array_keys($bodies));
+        self::assertStringContainsString('"detail":"The request is malformed."', $bodies[400]);
     }
 
     #[RunInSeparateProcess]
