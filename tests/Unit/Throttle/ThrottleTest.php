@@ -105,6 +105,33 @@ final class ThrottleTest extends TestCase
         self::assertGreaterThan(0, (int) $third->header('Retry-After'));
     }
 
+    #[TestWith([2, 9])]
+    #[TestWith([9, 2])]
+    public function testOfTwoLimitsTheClientReadsTheOneThatItReachesFirst(int $route, int $api): void
+    {
+        $throttle = new Throttle($this->cache);
+        $client = $this->client($throttle->allowing($api, 3600), $throttle->allowing($route, 3600));
+        $first = $client->get('/ping');
+        $client->get('/ping');
+        $third = $client->get('/ping');
+
+        self::assertSame(['2', '1'], [$first->header('RateLimit-Limit'), $first->header('RateLimit-Remaining')]);
+        self::assertSame(429, $third->status());
+        self::assertSame(['2', '0'], [$third->header('RateLimit-Limit'), $third->header('RateLimit-Remaining')]);
+        self::assertSame($third->header('RateLimit-Reset'), $third->header('Retry-After'));
+    }
+
+    public function testOfTwoLimitsWithAsMuchLeftTheClientReadsTheOneOfTheRoute(): void
+    {
+        $limited = static fn(): ResponseInterface => new Response(200, [
+            'RateLimit-Limit' => '9',
+            'RateLimit-Remaining' => '1',
+        ]);
+        $app = Api::of([Route::get('/ping', $limited)])->use(new Throttle($this->cache)->allowing(2, 3600));
+
+        self::assertSame('9', new TestClient($app)->get('/ping')->header('RateLimit-Limit'));
+    }
+
     public function testTheAddressesOfOneIpv6NetworkShareACounter(): void
     {
         $throttle = new Throttle($this->cache)->allowing(1, 3600);
@@ -229,9 +256,10 @@ final class ThrottleTest extends TestCase
         return $status;
     }
 
-    private function client(Throttle $throttle): TestClient
+    private function client(Throttle $throttle, Throttle ...$ofTheRoute): TestClient
     {
-        $app = Api::of([Route::get('/ping', static fn(): array => ['pong' => true])])->use($throttle);
+        $route = Route::get('/ping', static fn(): array => ['pong' => true])->use(...$ofTheRoute);
+        $app = Api::of([$route])->use($throttle);
 
         return new TestClient($app);
     }

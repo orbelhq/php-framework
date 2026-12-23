@@ -65,10 +65,23 @@ final class Throttle implements MiddlewareInterface
             ? self::tooMany($reset)
             : $handler->handle($request);
 
-        return $response
-            ->withHeader('RateLimit-Limit', (string) $this->requests)
-            ->withHeader('RateLimit-Remaining', (string) max(0, $this->requests - $count))
-            ->withHeader('RateLimit-Reset', (string) $reset);
+        return $this->tells($response, max(0, $this->requests - $count), $reset);
+    }
+
+    /**
+     * The response with its limit. Of a limit inside another one, such as the one of a sign-in inside the one of the
+     * API, the client reads the one that it reaches first.
+     */
+    private function tells(ResponseInterface $response, int $remaining, int $reset): ResponseInterface
+    {
+        $inner = $response->getHeaderLine('RateLimit-Remaining');
+
+        return $inner !== '' && (int) $inner <= $remaining
+            ? $response
+            : $response
+                ->withHeader('RateLimit-Limit', (string) $this->requests)
+                ->withHeader('RateLimit-Remaining', (string) $remaining)
+                ->withHeader('RateLimit-Reset', (string) $reset);
     }
 
     private static function tooMany(int $reset): ResponseInterface
