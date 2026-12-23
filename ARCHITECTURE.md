@@ -103,8 +103,8 @@ PHP-FPM starts the API again for each request, and checks the table there only.
 ## Modules
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
-`phpstan.neon.dist` lists the modules that each one may use; `ModuleDependencyRule` refuses any other use, and
-`ProjectSettings` a cycle in that map. `Foundation` wires the others together.
+`phpstan.neon.dist` lists the modules that each one uses; `ModuleDependencyRule` refuses any other use, `LayoutTest`
+a line that no code needs any more, and `ProjectSettings` a cycle in that map. `Foundation` wires the others together.
 
 | Module | Role | Start reading at |
 | --- | --- | --- |

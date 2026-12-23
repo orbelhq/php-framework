@@ -56,9 +56,9 @@ says where each one keeps each concept.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
   update it when a module or an extension point changes.
-- Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
-  other module. `Foundation` wires the modules together. `Codec` uses none, and `Http` never the database.
+- Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one uses;
+  `orbel check` refuses a cycle in that map, the rules any other use, and `LayoutTest` a line that no code needs any
+  more. A folder the map does not list uses no other module. `Foundation` wires the modules together. `Codec` uses none, and `Http` never the database.
 - In an application, a domain is a flat folder with a file per role: routes, controller, params, service, model and
   response. `make resource` writes this layout. `RoleRule` holds each class to its role: only the service uses the
   storage, only the controller HTTP, `bootstrap/routes.php` lists the routes and nothing else, and another domain or a
