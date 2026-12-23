@@ -41,6 +41,16 @@ final class BlocksTest extends TestCase
         self::assertSame('abc', Blocks::head(Stream::create('abc'), 10));
     }
 
+    public function testTheHashIsThatOfTheWholeStreamWhichIsReadAgain(): void
+    {
+        $text = str_repeat('a', Blocks::SIZE) . 'end';
+        $stream = Stream::create($text);
+        $stream->read(5);
+
+        self::assertSame(hash('sha256', $text), Blocks::hash($stream));
+        self::assertSame($text, $stream->getContents());
+    }
+
     public function testAShortReadIsFollowedByTheNextOne(): void
     {
         $stream = $this->createMock(StreamInterface::class);

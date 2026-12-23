@@ -58,7 +58,7 @@ final readonly class Table
      */
     public function find(int|string $id): object
     {
-        return $this->first(['id' => $id]) ?? throw $this->missing($id);
+        return $this->hydrator->hydrate($this->row($id));
     }
 
     /**
@@ -86,7 +86,8 @@ final readonly class Table
      */
     public function findMany(array $ids): array
     {
-        $rows = $ids === [] ? [] : $this->rows->withIds($ids);
+        $known = array_filter($ids, fn(int|string $id): bool => is_string($id) === $this->hydrator->hasTextId);
+        $rows = $known === [] ? [] : $this->rows->withIds(array_values($known));
 
         /** @var array<K, T> */
         return array_column(array_map($this->withId(...), $rows), 1, 0);
@@ -186,7 +187,19 @@ final readonly class Table
      */
     private function hold(int|string $id, Hold $hold): object
     {
-        return $this->hydrator->hydrate($this->rows->first(['id' => $id], $hold) ?? throw $this->missing($id));
+        return $this->hydrator->hydrate($this->row($id, $hold));
+    }
+
+    /**
+     * No row has an id of the other type: MySQL would compare `1abc` with 1, and PostgreSQL refuse to.
+     *
+     * @return array<string, mixed>
+     */
+    private function row(int|string $id, ?Hold $hold = null): array
+    {
+        $row = is_string($id) === $this->hydrator->hasTextId ? $this->rows->first(['id' => $id], $hold) : null;
+
+        return $row ?? throw new NotFoundException(sprintf('Nothing in %s has the id %s.', $this->rows->table, $id));
     }
 
     /**
@@ -249,10 +262,5 @@ final readonly class Table
     private function withId(array $row): array
     {
         return [$row['id'] ?? null, $this->hydrator->hydrate($row)];
-    }
-
-    private function missing(int|string $id): NotFoundException
-    {
-        return new NotFoundException(sprintf('Nothing in %s has the id %s.', $this->rows->table, $id));
     }
 }

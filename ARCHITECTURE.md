@@ -80,6 +80,20 @@ SQLite is the default, `DATABASE_URL` names PostgreSQL or MySQL, and the same te
 (`tests/Contracts`). A name is checked as a plain identifier and quoted by `Database::identifier()`; a value is always
 bound.
 
+### A request that is sent twice
+
+`Route::post(...)->idempotent()` runs `Idempotency` inside the middlewares of the route: a client is signed in before it
+gets an answer kept for it. The row of `idempotency_keys` is named by a hash of the `Actor` (or else of the
+`Authorization` header), the method, the path and the key.
+
+1. `Keys::claim()` stores the row, committed at once, for a lease of 60 seconds: the same request answers `409`.
+2. `Keys::keep()` opens the transaction of the handler, and holds the row in it. The answer is written there, beside
+   what the handler writes: a crash leaves both or none.
+3. An exception or a `5xx` rolls all of it back and gives the key up. After a crash, the end of the lease does.
+
+A handler that outlasts its lease still holds its row: another request waits for it on the lock, then reads its answer,
+or gets a `503` when the wait is too long, 5 seconds on SQLite.
+
 ## Modules
 
 Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Http`...). `orbel.modules` in
@@ -96,6 +110,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
 | `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations | `Database`, `DatabaseUrl`, `Migrator` |
+| `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
 | `Cors` | A middleware that takes the calls of other origins | `Cors` |
@@ -152,8 +167,8 @@ A domain with rules of its own weight may be written in layers instead, and `Rol
 | `Orders\OrderModule` | `register()`: binds each port to its adapter, gives the errors a status, declares the routes | All of them |
 
 `orbel.pure` in `phpstan.neon.dist` lists the namespaces that use nothing but themselves and the values of PHP, such as
-`App\Orders\Domain`: `PureRule` refuses Orbel, a PSR, PDO or a file there, and `ProjectSettings` a namespace that holds
-no code.
+`App\Orders\Domain`: `PureRule` refuses the classes of Orbel, of a PSR or of PDO there, `PureCallRule` the functions that
+reach a file, a server or a setting, and `ProjectSettings` a namespace that holds no code.
 
 ## Extending the core
 

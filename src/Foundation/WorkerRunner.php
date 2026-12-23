@@ -13,7 +13,9 @@ use Orbel\Database\Database;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\ResponseEmitter;
+use PDOException;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -26,7 +28,10 @@ use Psr\Log\LoggerInterface;
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
  * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
- * Under another SAPI, nothing prunes: `orbel cache clear` empties the cache.
+ * So do the idempotency keys. Under PHP-FPM, nothing prunes: run `orbel cache prune` from cron.
+ *
+ * A worker serves one request at a time. Swoole with coroutines is not supported: the requests that it runs together
+ * would share a connection to the database, and so a transaction.
  */
 final readonly class WorkerRunner
 {
@@ -47,20 +52,53 @@ final readonly class WorkerRunner
             return;
         }
 
-        $this->serve(frankenphp_handle_request(...));
+        $handleRequest = frankenphp_handle_request(...);
+        $this->loop(fn(): bool => $this->serveOne($handleRequest));
     }
 
     /**
-     * Serves requests until FrankenPHP stops the worker or the worker has served its maximum.
+     * Serves the requests of a server that hands them over as PSR-7, one at a time, such as RoadRunner:
      *
-     * @param Closure(callable): bool $handleRequest `frankenphp_handle_request()`
+     * ```php
+     * $psr7 = new PSR7Worker(Worker::create(), $factory, $factory, $factory);
+     * new WorkerRunner($app)->serve($psr7->waitRequest(...), $psr7->respond(...));
+     * ```
+     *
+     * It does what FrankenPHP gets from {@see run()}: the connection to the database is checked before each request,
+     * and the cache pruned after a response.
+     *
+     * @param Closure(): ?ServerRequestInterface $next waits for a request; null ends the worker
+     * @param Closure(ResponseInterface): mixed $send
      */
-    private function serve(Closure $handleRequest): void
+    public function serve(Closure $next, Closure $send): void
+    {
+        PhpErrors::hidden();
+        $this->loop(function () use ($next, $send): bool {
+            $request = $next();
+
+            if ($request === null) {
+                return false;
+            }
+
+            $this->recheckDatabase();
+            $send($this->app->handle($request));
+
+            return true;
+        });
+    }
+
+    /**
+     * Serves requests until the server stops the worker or the worker has served its maximum.
+     *
+     * @param Closure(): bool $serveOne false when the server stops the worker
+     */
+    private function loop(Closure $serveOne): void
     {
         $max = $this->app->container->make(Env::class)->int('MAX_REQUESTS');
         $pruneAt = time();
 
-        for ($served = 0; self::below($served, $max) && $this->serveOne($handleRequest); ++$served) {
+        for ($served = 0; self::below($served, $max) && $serveOne(); ++$served) {
+            gc_collect_cycles();
             $pruneAt = $this->pruneFrom($pruneAt);
         }
     }
@@ -74,7 +112,7 @@ final readonly class WorkerRunner
      * Serves one request; false when FrankenPHP stops the worker. FrankenPHP itself answers `400` to a request whose
      * body is cut short: it is logged, and the worker goes on.
      *
-     * @param Closure(callable): bool $handleRequest
+     * @param Closure(callable): bool $handleRequest `frankenphp_handle_request()`
      */
     private function serveOne(Closure $handleRequest): bool
     {
@@ -84,8 +122,6 @@ final readonly class WorkerRunner
             $this->logger()->notice('A request was dropped: {message}', ['message' => $error->getMessage()]);
 
             return true;
-        } finally {
-            gc_collect_cycles();
         }
     }
 
@@ -119,8 +155,8 @@ final readonly class WorkerRunner
 
     /**
      * Prunes the cache when this worker has not checked for `PRUNE_SECONDS` and no other worker pruned in the
-     * current window: the first worker to count the key of the window prunes. A cache or file failure is logged,
-     * never thrown: the worker keeps serving. Answers when to check again.
+     * current window: the first worker to count the key of the window prunes. A failure of a file or of the database is
+     * logged, never thrown: the worker keeps serving. Answers when to check again.
      */
     private function pruneFrom(int $pruneAt): int
     {
@@ -131,7 +167,7 @@ final readonly class WorkerRunner
         $cache = $this->app->container->make(Cache::class);
 
         if ($this->firstInWindow($cache)) {
-            $this->prune($cache);
+            $this->prune();
         }
 
         return time() + self::PRUNE_SECONDS;
@@ -148,9 +184,9 @@ final readonly class WorkerRunner
         return $this->logged('The cache prune could not be counted', $first) ?? true;
     }
 
-    private function prune(Cache $cache): void
+    private function prune(): void
     {
-        if ($this->logged('The cache could not be pruned', $cache->prune(...)) === false) {
+        if ($this->logged('The cache could not be pruned', new Pruner($this->app)->prune(...)) === false) {
             $this->logger()->warning('Some expired cache entries are left for the next prune.');
         }
     }
@@ -164,7 +200,7 @@ final readonly class WorkerRunner
     {
         try {
             return $work();
-        } catch (FilesystemException $error) {
+        } catch (FilesystemException|PDOException $error) {
             $context = ['message' => $error->getMessage(), 'exception' => $error];
             $this->logger()->error($failure . ': {message}', $context);
 

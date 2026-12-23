@@ -29,6 +29,9 @@ use ReflectionParameter;
  * The handler of a route, read once at the start of the API: what each of its parameters takes from a request, and what
  * it answers. A type that no request can give stops the start.
  *
+ * A FrankenPHP worker pays for this reading once. PHP-FPM starts the API again for each request, and reads every route
+ * each time: its cost follows the number of routes.
+ *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class Action
@@ -70,7 +73,7 @@ final readonly class Action
         $this->answer = self::typeName($handler->getReturnType());
         $this->arguments = array_map($this->argument(...), $parameters);
         $this->checkParams();
-        $this->checkPrecondition();
+        RequiredHeaders::check($route, $this->takesPrecondition);
         $this->checkAnswer();
     }
 
@@ -227,25 +230,6 @@ final readonly class Action
             throw new InvalidArgumentException(
                 'A query is text: an object or a file goes in the body of a POST, a PUT or a PATCH.',
             );
-        }
-    }
-
-    /**
-     * @throws InvalidArgumentException when the route requires an `If-Match` that nothing checks or that a tool of an
-     *     AI agent never sends
-     */
-    private function checkPrecondition(): void
-    {
-        if (!$this->route->needsPrecondition) {
-            return;
-        }
-
-        if ($this->route->method === 'GET' || !$this->takesPrecondition) {
-            throw new InvalidArgumentException('Only a write whose handler takes a Precondition requires If-Match.');
-        }
-
-        if ($this->route->isTool) {
-            throw new InvalidArgumentException('An AI agent sends no If-Match: a tool cannot require it.');
         }
     }
 

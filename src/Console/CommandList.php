@@ -27,6 +27,7 @@ final class CommandList
             new Commands\MigrateStatusCommand($basePath),
             new Commands\DbSeedCommand($basePath),
             new Commands\CacheClearCommand($basePath),
+            new Commands\CachePruneCommand($basePath),
             new Commands\AiInstallCommand($basePath),
             new Commands\McpCommand($tools),
         ];

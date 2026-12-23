@@ -118,6 +118,7 @@ What Orbel does for you:
 | Responses and errors | A `{"data": ...}` envelope, pages, and RFC 9457 problem details for every error |
 | Database | SQLite to start, PostgreSQL or MySQL with `DATABASE_URL`; tables of typed models, migrations and seeds |
 | Concurrent writes | A business rule applied to the row that it holds, and `If-Match` for a client that read an older version |
+| Requests sent twice | `->idempotent()`, experimental: one write per `Idempotency-Key`, whose answer is kept in the same transaction |
 | Sessions, rate limiting, CORS | Bearer tokens stored as hashes, a limit per client, PSR-15 middlewares |
 | Cache and log | A PSR-16 cache shared by every worker, a log line that carries the id of its request |
 | OpenAPI | The OpenAPI 3.1 document built from the routes, and a `/docs` page in development |
@@ -137,6 +138,13 @@ domain of the [skeleton](https://github.com/orbelhq/php/tree/main) shows it.
 PHP 8.4 or later, 64-bit, with the fileinfo, mbstring, pdo and zlib extensions, and the PDO driver of
 your database (`pdo_sqlite` by default). Orbel is built on PSR-7, PSR-11, PSR-15, PSR-16 and
 PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
+
+| Server | What to know |
+| --- | --- |
+| FrankenPHP, worker mode | The default. The API starts once per worker, which prunes the cache by itself |
+| PHP-FPM | The API starts for each request, so it reads every route each time. Run `orbel cache prune` from cron, every 15 minutes |
+| RoadRunner | `new WorkerRunner($app)->serve($psr7->waitRequest(...), $psr7->respond(...))` |
+| Swoole | Not supported with coroutines: the requests that it runs together would share a connection to the database |
 
 ## Versions and Support
 

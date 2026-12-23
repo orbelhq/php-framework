@@ -39,6 +39,9 @@ final class Route
     /** Whether a request without `If-Match` is refused. */
     public private(set) bool $needsPrecondition = false;
 
+    /** Whether a request that its client sends again gets the first answer. */
+    public private(set) bool $isIdempotent = false;
+
     /** @var array<string, string> what each header of the response says, by name, for the OpenAPI document */
     public private(set) array $headers = [];
 
@@ -155,6 +158,25 @@ final class Route
     {
         $route = clone $this;
         $route->needsPrecondition = true;
+
+        return $route;
+    }
+
+    /**
+     * Runs a `POST` or a `PATCH` once, however many times its client sends it with the same `Idempotency-Key`: the
+     * others get the answer of the first. `400` without a key, `409` while the first one runs, `422` when the key came
+     * with another request. The handler runs in a transaction, which also keeps its answer, for `IDEMPOTENCY_LIFETIME`
+     * seconds: do not answer a secret, and call no slow service. {@see \Orbel\Idempotency\Keys} gives the migration.
+     *
+     * A key belongs to the account of `requireSession()`, or to the `Authorization` that the client sends. A middleware
+     * that signs clients in by another header or by a cookie must name them with an {@see \Orbel\Http\Actor}.
+     *
+     * @experimental it follows a draft of the IETF, and may change in a minor release
+     */
+    public function idempotent(): self
+    {
+        $route = clone $this;
+        $route->isIdempotent = true;
 
         return $route;
     }

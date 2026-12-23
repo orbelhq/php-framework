@@ -15,12 +15,14 @@ use PhpParser\NodeFinder;
  * class marked `#[Model]` is a `Model`; one of any other name has a file of its own, such as an enum, a query or the
  * client of another API, and no role.
  *
+ * The namespace of a project is one word, such as `App`, and the next one is the domain.
+ *
  * A rich domain is a folder of layers: the role of a class of `Domain`, `Application` or `Infrastructure` is its layer,
  * whatever its name. In `Http`, or in any other folder, the name still says it: `App\Orders\Http\OrderController`.
  */
 final readonly class Role
 {
-    private const string NAME = '/^(?!Orbel|Nyholm|Tests|Bootstrap)(\w+\\\\\w+)\\\\'
+    private const string NAME = '/^(?!(?:Orbel|Nyholm|Tests|Bootstrap)\\\\)(\w+\\\\\w+)\\\\'
         . '(?|(Domain|Application|Infrastructure)\\\\.+|(?:\w+\\\\)*\w*?'
         . '(Routes|Controller|Params|Response|Service|Module)|(Http)\\\\.+|(?:\w+\\\\)*\w+())\z/';
 

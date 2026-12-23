@@ -99,7 +99,25 @@ final class ActionTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{Route, string}>
+     */
+    public static function wrongKeys(): array
+    {
+        $useless = 'Only a POST or a PATCH is idempotent(): HTTP says so of the others.';
+
+        return [
+            'a key of a read' => [Route::get('/a', static fn(): array => [])->idempotent(), $useless],
+            'a key of a replacement' => [Route::put('/a', static fn(): array => [])->idempotent(), $useless],
+            'a key of a tool' => [
+                Route::post('/a', static fn(): array => [])->idempotent()->mcp(),
+                'An AI agent sends no Idempotency-Key: a tool cannot be idempotent().',
+            ],
+        ];
+    }
+
     #[DataProvider('wrongParameters')]
+    #[DataProvider('wrongKeys')]
     #[DataProvider('wrongConditions')]
     #[DataProvider('wrongHandlers')]
     public function testARouteThatCannotWorkStopsTheStart(Route $route, string $reason): void

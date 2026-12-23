@@ -14,6 +14,12 @@ final class HeaderSchemas
 {
     private const array TEXT = ['type' => 'string'];
 
+    private const string IF_MATCH = 'The ETag of the version that the client read: 412 when it is no '
+        . 'longer the current one.';
+
+    private const string IDEMPOTENCY_KEY = 'A new UUID for each operation, and the same one to try it again: '
+        . 'the answer is then the first one.';
+
     /**
      * The headers that the request sends.
      *
@@ -21,13 +27,28 @@ final class HeaderSchemas
      */
     public static function sent(Endpoint $endpoint): array
     {
-        return $endpoint->action->takesPrecondition ? [[
-            'name' => 'If-Match',
+        $route = $endpoint->route;
+
+        return [
+            ...($endpoint->action->takesPrecondition
+                ? [self::header('If-Match', self::IF_MATCH, $route->needsPrecondition)]
+                : []),
+            ...($route->isIdempotent ? [self::header('Idempotency-Key', self::IDEMPOTENCY_KEY, true)] : []),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function header(string $name, string $description, bool $isRequired): array
+    {
+        return [
+            'name' => $name,
             'in' => 'header',
-            'required' => $endpoint->route->needsPrecondition,
-            'description' => 'The ETag of the version that the client read: 412 when it is no longer the current one.',
+            'required' => $isRequired,
+            'description' => $description,
             'schema' => self::TEXT,
-        ]] : [];
+        ];
     }
 
     /**
