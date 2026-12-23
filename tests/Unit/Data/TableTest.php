@@ -51,4 +51,18 @@ final class TableTest extends TableContract
             'pinned' => false,
         ])->id);
     }
+
+    /**
+     * SQLite has no lock of a row, so it refuses the statement that asks for one: it was asked.
+     */
+    public function testARuleLocksItsRowOnAServer(): void
+    {
+        $server = new PostgresOnSqlite();
+        $server->exec('CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT UNIQUE, pinned BOOLEAN)');
+
+        $this->expectException(PDOException::class);
+        $this->expectExceptionMessage('near "FOR": syntax error');
+
+        new Tables(new Database($server))->of(Note::class)->change(1, static fn(): array => []);
+    }
 }

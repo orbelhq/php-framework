@@ -17,17 +17,16 @@ final readonly class Rows
     public function __construct(public Database $database, public string $table) {}
 
     /**
-     * The first row with these values, by id. With `$isHeld`, no other transaction changes it before the end of this
-     * one; SQLite holds the whole database already.
+     * The first row with these values, by id, held until the end of the transaction when `$hold` says why.
      *
      * @param array<string, mixed> $where
      *
      * @return array<string, mixed>|null
      */
-    public function first(array $where, bool $isHeld = false): ?array
+    public function first(array $where, ?Hold $hold = null): ?array
     {
         [$condition, $values] = $this->where($where);
-        $lock = $isHeld && $this->database->driver() !== 'sqlite' ? ' FOR UPDATE' : '';
+        $lock = $hold?->sql($this->database->driver()) ?? '';
         $sql = sprintf('SELECT * FROM %s%s ORDER BY id LIMIT 1%s', $this->name(), $condition, $lock);
 
         return $this->database->select($sql, $values)[0] ?? null;

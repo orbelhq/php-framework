@@ -67,11 +67,11 @@ on the row that its transaction has locked, so of two writes with the same `If-M
 
 ### Storing
 
-`Tables::of(User::class)` gives the table of a model, `users`. A write is one transaction: it holds the row, applies the
-check or the rule of `change()`, then writes. `SELECT ... FOR UPDATE` holds the row on PostgreSQL and MySQL; SQLite
-takes the lock of the file when the transaction begins. A field marked `#[Unique]` is read before the write to name it
-in a `422`. The constraint of the table catches a race: the write runs once more, and finds the row of the other
-request.
+`Tables::of(User::class)` gives the table of a model, `users`. A write is one transaction: it holds the row, applies
+the check or the rule of `change()`, then writes. `SELECT ... FOR UPDATE` holds the row on PostgreSQL and MySQL (`FOR
+NO KEY UPDATE` for a change on PostgreSQL); SQLite takes the lock of the file when the transaction begins. A field
+marked `#[Unique]` is read before the write to name it in a `422`. The constraint of the table catches a race: the
+write runs once more, and finds the row of the other request.
 
 SQLite is the default, `DATABASE_URL` names PostgreSQL or MySQL, and the same tests run on the three
 (`tests/Contracts`). A name is checked as a plain identifier and quoted by `Database::identifier()`; a value is always
