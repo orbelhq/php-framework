@@ -250,9 +250,12 @@ jobs:
       - name: Install the skeleton with this core
         working-directory: project
         env:
-          CORE: '{"type": "path", "url": "../framework", "options": {"versions": {"orbel/framework": "3.0.x-dev"}}}'
+          CORE: '{"type": "path", "url": "../framework", "options": {"versions": {"orbel/framework": "3.x-dev"}}}'
         run: |
           composer config repositories.framework "$CORE"
+          # The skeleton takes stable packages only: the core checked out here is the one exception.
+          constraint=$(jq --raw-output '.require["orbel/framework"]' composer.json)
+          composer require --no-update --no-interaction "orbel/framework:$constraint@dev"
           composer install --no-interaction --no-progress
 
       - name: orbel check
