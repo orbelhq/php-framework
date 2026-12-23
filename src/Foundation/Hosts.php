@@ -14,12 +14,24 @@ use Orbel\Http\TrustedProxies;
  */
 final readonly class Hosts
 {
+    /** An IPv6 address between brackets, or a name or an IPv4 address, then a port (RFC 9110, 7.2). */
+    private const string HEADER = '/\A(?:\[(.+)\]|(?:[\w.~!$&\'()*+,;=-]|%[0-9a-f]{2})*)(?::\d*)?\z/i';
+
     private const string IPV6_LOOPBACK = "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\1";
 
     /**
      * @param list<string> $listed host names and IP addresses, without a port
      */
     public function __construct(public array $listed = []) {}
+
+    /**
+     * Whether a `Host` header is written well: a host, then a port or none. An empty one is: a client may send it.
+     */
+    public static function isWellFormed(string $header): bool
+    {
+        return preg_match(self::HEADER, $header, $parts) === 1
+            && (!isset($parts[1]) || filter_var($parts[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false);
+    }
 
     /**
      * Whether a `Host` header, such as `api.example.com:8000`, names a host of the API.

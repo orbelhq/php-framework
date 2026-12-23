@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * What Orbel answers itself, before the middlewares: `/health`, the process answers; `/ready`, its database does too;
- * `/docs` and `/openapi.json` in debug; and `421` to a host that is not one of the API.
+ * `/docs` and `/openapi.json` in debug; `400` to a malformed `Host`, and `421` to a host that is not one of the API.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -30,10 +30,11 @@ final readonly class EntryPoints
     /**
      * @return ResponseInterface|null null for a request of the routes
      *
-     * @throws HttpException 503 when the database does not answer `/ready`
+     * @throws HttpException 400 for a malformed `Host`, 503 when the database does not answer `/ready`
      */
     public function answer(ServerRequestInterface $request): ?ResponseInterface
     {
+        self::checkHost($request);
         $path = in_array($request->getMethod(), ['GET', 'HEAD'], true) ? $request->getUri()->getPath() : '';
 
         return match ($path) {
@@ -41,6 +42,13 @@ final readonly class EntryPoints
             '/ready' => $this->ready(),
             default => $this->misdirected($request) ?? $this->docs->answer($path),
         };
+    }
+
+    private static function checkHost(ServerRequestInterface $request): void
+    {
+        if (!Hosts::isWellFormed($request->getHeaderLine('Host'))) {
+            throw new HttpException(400, 'The Host header is malformed.');
+        }
     }
 
     private static function isWell(): ResponseInterface
