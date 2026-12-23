@@ -38,7 +38,11 @@ are in `FunctionSizeRule::STRICT`.
   ternary, `&&`, `||`, `and`, `or`, `??` and `??=`. Statements: every statement of the body, closures included,
   except the `else`, `elseif`, `case`, `catch` and `finally` clauses. Nesting: `if`, loops, `switch`, `try` and a
   closure each open a level. A closure counts in its function and is also checked alone.
-- No function is exempt: there is no list of functions that keep higher ceilings.
+- Not counted, as they say what there is and not what to follow: the parameters of a value, which are the public
+  promoted properties of a `readonly` class whose constructor is empty; the lines of a function that only returns a list
+  of routes and groups, without a closure; the parameters of the closure given to `set_error_handler()`, which PHP sets.
+- A variadic parameter is never read by position, `$place[0]`: it would hide parameters (`VariadicRule`).
+- No other function is exempt: there is no list of functions that keep higher ceilings.
 
 ## Parity
 

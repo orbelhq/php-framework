@@ -16,6 +16,11 @@ A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.
 - `page` goes from 1 to `PageRequest::MAX_NUMBER`, 1000000000, and `01` is no page.
 - An email address has a domain with a dot and no address of a network: `ada@[127.0.0.1]` is refused.
 - The `Location` of what is created has the version that `Accept-Version` named: `/v1/users/7`.
+- The limits of `orbel check` no longer count what only declares: the parameters of a value, an empty constructor of a
+  `readonly` class with public properties alone, and the lines of a function that only returns a list of routes. A model
+  of five fields is one class, and a list of routes is never cut in two.
+- `orbel check` refuses a variadic parameter that the function reads by position, such as `$place[0]`: it hid
+  parameters from the limit (`orbel.variadic`). Name each one.
 
 ### Fixed
 

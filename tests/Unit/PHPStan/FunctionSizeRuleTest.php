@@ -31,6 +31,22 @@ final class FunctionSizeRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testOnlyAValueAListOfRoutesAndTheHandlerOfPhpAreNotCounted(): void
+    {
+        $this->analyse([self::fixtures() . '/Declared.phps'], [
+            ['__construct() has 4 parameters, 3 at most.', 17],
+            ['__invoke() has 4 parameters, 3 at most.', 19],
+            ['__construct() has 4 parameters, 3 at most.', 24],
+            ['__construct() has 4 parameters, 3 at most.', 32],
+            ['A closure has 4 parameters, 3 at most.', 41],
+            ['A closure has 4 parameters, 3 at most.', 43],
+            ['written() has 23 lines, 20 at most.', 82],
+            ['counted() has 24 lines, 20 at most.', 112],
+            ['mixed() has 23 lines, 20 at most.', 143],
+            ['A closure has 5 parameters, 3 at most.', 175],
+        ]);
+    }
+
     public function testAClosureOutsideAFunctionIsChecked(): void
     {
         $this->analyse([self::fixtures() . '/Closure.phps'], [
