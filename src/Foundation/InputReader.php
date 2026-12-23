@@ -40,10 +40,20 @@ final readonly class InputReader
             && str_starts_with(strtolower($request->getHeaderLine('Content-Type')), 'multipart/form-data');
 
         return match (true) {
-            $this->endpoint->action->readsQuery() => $this->params->read($request->getQueryParams(), true),
+            $this->endpoint->action->readsQuery() => $this->params->read(self::query($request), true),
             $isForm => $this->params->read($this->form($request), true),
             default => $this->params->read($this->json($request), false),
         };
+    }
+
+    /**
+     * The values of the query. `?name=` is not a value, unlike in a body: the empty field of a filter filters nothing.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function query(ServerRequestInterface $request): array
+    {
+        return array_filter($request->getQueryParams(), static fn(mixed $value): bool => $value !== '');
     }
 
     /**

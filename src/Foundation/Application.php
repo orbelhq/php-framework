@@ -14,6 +14,8 @@ use Orbel\Database\Migrator;
 use Orbel\Filesystem\PhpFile;
 use Orbel\Http\Deprecation;
 use Orbel\Http\Problem;
+use Orbel\Idempotency\Keys;
+use Orbel\Routing\Endpoint;
 use Orbel\Routing\Group;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
@@ -247,6 +249,20 @@ final class Application implements RequestHandlerInterface
 
             return $seeder->counts;
         });
+    }
+
+    /**
+     * Stops the start of an API that cannot keep the answers of its `idempotent()` routes.
+     *
+     * @internal
+     *
+     * @throws LogicException when their table is not there
+     */
+    public function checkKeys(): void
+    {
+        if (array_any($this->router->endpoints, static fn(Endpoint $one): bool => $one->route->isIdempotent)) {
+            $this->container->make(Keys::class)->check();
+        }
     }
 
     #[Override]

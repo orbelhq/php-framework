@@ -18,6 +18,10 @@ final readonly class ProjectCode
     /** Folders at the root of the project that hold no code of its own. */
     private const array OUTSIDE = ['.git', 'node_modules', 'storage', 'vendor'];
 
+    /** The folders of the reference schema, with the middlewares of `bootstrap/`, and the settings of a tool. */
+    private const string PLACES = '#^(bootstrap/(?i:middleware/.+|[^/]+)|(database|examples|public|src|tests)/.+'
+        . '|\.[^/]+)$#D';
+
     public function __construct(public string $basePath) {}
 
     /**
@@ -52,6 +56,27 @@ final readonly class ProjectCode
     public function folderLinks(): array
     {
         return Folders::links($this->basePath, self::OUTSIDE);
+    }
+
+    /**
+     * The PHP files where a reader does not look for code, such as `config/api.php` or one at the root of the project.
+     * The commands of `composer.json` and the settings of a tool, whose name starts with a dot, may be there. A
+     * package, which has no `bootstrap/`, chooses its folders.
+     *
+     * @return list<string>
+     *
+     * @throws FilesystemException when a folder cannot be listed or `composer.json` cannot be read
+     */
+    public function strays(): array
+    {
+        if (!is_dir($this->basePath . '/bootstrap')) {
+            return [];
+        }
+
+        $commands = ComposerManifest::of($this->basePath)->bin();
+
+        return array_values(array_filter($this->files(), static fn(string $file): bool
+            => preg_match(self::PLACES, $file) !== 1 && !in_array($file, $commands, true)));
     }
 
     private static function isPhp(string $file): bool

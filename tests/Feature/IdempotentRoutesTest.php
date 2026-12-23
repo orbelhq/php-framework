@@ -17,6 +17,7 @@ use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\Greeting;
 use Orbel\Tests\Fixtures\IdempotentNotes;
 use Override;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -25,6 +26,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class IdempotentRoutesTest extends TestCase
 {
+    private const string MISSING = 'An idempotent() route needs the table idempotency_keys: run orbel make migration '
+        . 'idempotency, then orbel migrate.';
+
     private Database $database;
 
     private Application $app;
@@ -82,6 +86,10 @@ final class IdempotentRoutesTest extends TestCase
         $document->assertJsonPath('paths./notes.post.parameters.0.name', 'Idempotency-Key');
         $document->assertJsonPath('paths./notes.post.parameters.0.required', true);
 
+        $document->assertJsonPath('paths./notes.post.responses.201.headers.Idempotent-Replayed.description', (
+            'true when the answer is the one that the key already got.'
+        ));
+
         foreach ([400, 409, 422] as $status) {
             $problem = sprintf('paths./notes.post.responses.%d.$ref', $status);
             $document->assertJsonPath($problem, '#/components/responses/Problem');
@@ -112,6 +120,31 @@ final class IdempotentRoutesTest extends TestCase
         $app = Api::with(['CACHE_PATH' => sys_get_temp_dir() . '/orbel-idempotent-none']);
 
         self::assertTrue(new Pruner($app)->prune());
+    }
+
+    /**
+     * PHP-FPM has no start of its own: the instance is not ready, so a load balancer sends it nothing.
+     */
+    public function testAnApiWithoutTheTableOfItsKeysIsNotReady(): void
+    {
+        $client = new TestClient($this->app);
+        $client->get('/ready')->assertOk();
+        $this->database->runScript('DROP TABLE idempotency_keys');
+
+        $client->get('/ready')->assertStatus(500)->assertJsonPath('detail', self::MISSING);
+        new TestClient(Api::with())->get('/ready')->assertOk();
+    }
+
+    /**
+     * A database that is down is not a table that is missing: the worker starts, and answers once it is back.
+     */
+    public function testOnlyAMissingTableIsAMistakeOfTheProject(): void
+    {
+        $this->database->runScript('ALTER TABLE idempotency_keys RENAME COLUMN expires_at TO ends_at');
+
+        $this->expectException(PDOException::class);
+
+        $this->app->checkKeys();
     }
 
     private static function actor(ServerRequestInterface $request): string

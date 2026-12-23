@@ -96,9 +96,10 @@ final class ApplicationTest extends ShopTestCase
     public function testAnErrorOfTheCodeIsHiddenOutOfDebug(): void
     {
         $routes = [Route::get('/boom', static fn(): never => throw new RuntimeException('secret'))];
-        $hidden = ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500];
+        $hidden = ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500]
+            + ['instance' => 'urn:orbel:request:7'];
 
-        new TestClient(Api::of($routes))->get('/boom')->assertStatus(500)->assertJson($hidden);
+        new TestClient(Api::of($routes))->get('/boom', ['X-Request-Id' => '7'])->assertStatus(500)->assertJson($hidden);
         new TestClient(Api::of($routes, ['APP_DEBUG' => 'true']))->get('/boom')->assertJsonPath('detail', 'secret');
     }
 

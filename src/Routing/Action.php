@@ -6,9 +6,11 @@ namespace Orbel\Routing;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use Orbel\Data\Model;
 use Orbel\Data\Page;
 use Orbel\Data\PageRequest;
+use Orbel\Http\Accepted;
 use Orbel\Http\Created;
 use Orbel\Http\Precondition;
 use Orbel\Http\Response;
@@ -36,6 +38,9 @@ use ReflectionParameter;
  */
 final readonly class Action
 {
+    /** The answers that hold a response, which their type cannot say. */
+    private const array HOLDERS = [Page::class, Created::class, Accepted::class];
+
     /** @var list<Segment> the parts of the path */
     public array $segments;
 
@@ -79,11 +84,27 @@ final readonly class Action
 
     /**
      * Runs the handler with the values of a request.
+     *
+     * @throws LogicException when it takes a condition that it does not compare
      */
     public function run(Call $call): mixed
     {
         $values = array_map(static fn(Argument $argument): mixed => ($argument->read)($call), $this->arguments);
+        $answer = $this->call($values);
+        $condition = array_find($values, static fn(mixed $value): bool => $value instanceof Precondition);
 
+        if ($condition instanceof Precondition) {
+            $condition->requireCompared();
+        }
+
+        return $answer;
+    }
+
+    /**
+     * @param list<mixed> $values
+     */
+    private function call(array $values): mixed
+    {
         if ($this->route->handler instanceof Closure) {
             return ($this->route->handler)(...$values);
         }
@@ -97,7 +118,8 @@ final readonly class Action
     }
 
     /**
-     * The response that the answer holds: the one it is, or the one that the route says of a page or a creation.
+     * The response that the answer holds: the one it is, or the one that the route says of a page, a creation or a work
+     * accepted.
      *
      * @return class-string<Response<covariant object>>|null
      */
@@ -239,7 +261,7 @@ final readonly class Action
      */
     private function checkAnswer(): void
     {
-        if (in_array($this->answer, [Page::class, Created::class], true) && $this->route->returns === null) {
+        if (in_array($this->answer, self::HOLDERS, true) && $this->route->returns === null) {
             throw new InvalidArgumentException('Say what it answers: ->returns(UserResponse::class).');
         }
 

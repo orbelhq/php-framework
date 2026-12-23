@@ -38,6 +38,9 @@ services:
             pure: %orbel.pure%
         tags: [phpstan.rules.rule]
     -
+        class: Orbel\PHPStan\UseCaseRule
+        tags: [phpstan.rules.rule]
+    -
         class: Orbel\PHPStan\ReadonlyRule
         tags: [phpstan.rules.rule]
     -

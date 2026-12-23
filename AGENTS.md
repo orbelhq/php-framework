@@ -97,6 +97,8 @@ says where each one keeps each concept.
 both on every file of the code of the project, whatever its own settings say; `orbel.modules` and `orbel.pure` are the only
 settings of PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), and no justification makes one acceptable:
 
+- a PHP file of a project out of `bootstrap/`, `bootstrap/middleware/`, `database/`, `examples/`, `public/`, `src/` and
+  `tests/`, but for the commands of `composer.json` and the settings of a tool, whose name starts with a dot;
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;
 - `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, `addToAssertionCount`, or the PHPUnit

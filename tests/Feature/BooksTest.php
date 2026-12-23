@@ -36,6 +36,7 @@ final class BooksTest extends ShopTestCase
             ->assertJsonPath('meta', ['page' => 1, 'per_page' => 2, 'total' => 3, 'last_page' => 2]);
         $this->get('/v2/books?status=draft')->assertJsonPath('meta.total', 2);
         $this->get('/v2/books?status=lost')->assertInvalid('status');
+        $this->get('/v2/books?status=&sort=&page=&per_page=')->assertOk()->assertJsonPath('meta.total', 3);
     }
 
     public function testSeedsAreStoredTogetherOrNotAtAll(): void

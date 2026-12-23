@@ -62,6 +62,23 @@ final class ProjectCodeTest extends TestCase
         self::assertSame(['src/Legacy'], new ProjectCode($this->project)->folderLinks());
     }
 
+    public function testTheCodeOutOfTheFoldersOfAProjectIsAStray(): void
+    {
+        $this->write('composer.json', '{"bin": ["orbel", "bin/tool.php"]}');
+        array_map($this->write(...), ['config/api.php', 'src/User.php', 'orbel', 'bin/tool.php']);
+        self::assertSame([], new ProjectCode($this->project)->strays());
+
+        array_map($this->write(...), [
+            ...['.php-cs-fixer.dist.php', 'worker.php', 'bootstrap/app.php', 'bootstrap/Middleware/Audit.php'],
+            ...['bootstrap/routes/users.php', 'database/seeds/users.php', 'examples/flat/src/User.php'],
+            ...['public/index.php', 'tests/UserTest.php'],
+        ]);
+        self::assertEqualsCanonicalizing(
+            ['config/api.php', 'worker.php', 'bootstrap/routes/users.php'],
+            new ProjectCode($this->project)->strays(),
+        );
+    }
+
     private function write(string $file, string $contents = "<?php\n"): void
     {
         Folders::create(dirname($this->project . '/' . $file), Folders::PRIVATE_FOLDER);

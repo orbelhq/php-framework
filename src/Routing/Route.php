@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
+use InvalidArgumentException;
 use Orbel\Http\Response;
 use Orbel\Session\RequireSession;
 use Psr\Http\Server\MiddlewareInterface;
@@ -44,6 +45,9 @@ final class Route
 
     /** @var array<string, string> what each header of the response says, by name, for the OpenAPI document */
     public private(set) array $headers = [];
+
+    /** The seconds that a client uses the answer without asking again. */
+    public private(set) ?int $maxAge = null;
 
     /** The largest body, in bytes, when it is not that of its type. */
     public private(set) ?int $maxBody = null;
@@ -117,7 +121,8 @@ final class Route
     }
 
     /**
-     * The response that a `Page` or a `Created` holds, which its type cannot say: `->returns(UserResponse::class)`.
+     * The response that a `Page`, a `Created` or an `Accepted` holds, which its type cannot say:
+     * `->returns(UserResponse::class)`.
      *
      * @param class-string<Response<covariant object>> $response
      */
@@ -166,7 +171,7 @@ final class Route
      * Runs a `POST` or a `PATCH` once, however many times its client sends it with the same `Idempotency-Key`: the
      * others get the answer of the first. `400` without a key, `409` while the first one runs, `422` when the key came
      * with another request. The handler runs in a transaction, which also keeps its answer, for `IDEMPOTENCY_LIFETIME`
-     * seconds: do not answer a secret, and call no slow service. {@see \Orbel\Idempotency\Keys} gives the migration.
+     * seconds: do not answer a secret, and call no slow service. `orbel make migration idempotency` writes its table.
      *
      * A key belongs to the account of `requireSession()`, or to the `Authorization` that the client sends. A middleware
      * that signs clients in by another header or by a cookie must name them with an {@see \Orbel\Http\Actor}.
@@ -177,6 +182,25 @@ final class Route
     {
         $route = clone $this;
         $route->isIdempotent = true;
+
+        return $route;
+    }
+
+    /**
+     * Lets a client, and the caches between, use the answer of a `GET` for these seconds without asking again:
+     * `->cache(3600)`. The answer to a request with `Authorization` or the session cookie stays private. Without it, a
+     * client asks each time, and gets a `304` when nothing changed.
+     *
+     * @throws InvalidArgumentException when it is no `GET`, or the time is below one second
+     */
+    public function cache(int $seconds): self
+    {
+        if ($this->method !== 'GET' || $seconds < 1) {
+            throw new InvalidArgumentException('cache() keeps the answer of a GET, for 1 second or more.');
+        }
+
+        $route = clone $this;
+        $route->maxAge = $seconds;
 
         return $route;
     }

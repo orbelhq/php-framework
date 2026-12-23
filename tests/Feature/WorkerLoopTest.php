@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Feature;
 
 use Closure;
+use LogicException;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Cache\Cache;
 use Orbel\Database\Database;
@@ -113,6 +114,18 @@ final class WorkerLoopTest extends TestCase
         $this->serve($app, 1, static fn() => $database->runScript('DROP TABLE idempotency_keys'));
         $log = Files::contents($this->folder . '/log');
         self::assertStringContainsString('ERROR The cache could not be pruned: SQLSTATE', $log);
+    }
+
+    #[RunInSeparateProcess]
+    public function testItDoesNotStartWithoutTheTableOfItsKeys(): void
+    {
+        $app = $this->app();
+        $app->container->make(Database::class)->runScript('DROP TABLE idempotency_keys');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('run orbel make migration idempotency, then orbel migrate.');
+
+        $this->serve($app, 1);
     }
 
     /**
