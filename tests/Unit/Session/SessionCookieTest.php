@@ -142,11 +142,11 @@ final class SessionCookieTest extends TestCase
     }
 
     /**
-     * @return array{user_id: mixed}
+     * @return array{user_id: int}
      */
     private static function me(Session $session): array
     {
-        return ['user_id' => $session->get('user_id')];
+        return ['user_id' => $session->int('user_id')];
     }
 
     private static function logout(Session $session, Sessions $sessions): ResponseInterface

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Session;
 
+use Orbel\Http\HttpException;
+
 /**
  * A session: its opaque token, sent by the client as `Authorization: Bearer <token>` (or in the session
  * cookie, see {@see Sessions::cookie()}), and its values.
@@ -25,8 +27,27 @@ final readonly class Session
         return hash_hmac('sha256', 'csrf', $this->token);
     }
 
-    public function get(string $key, mixed $default = null): mixed
+    /**
+     * An integer that the session was started with: `$service->find($session->int('account_id'))`.
+     *
+     * @throws HttpException 401 when the session holds none under this name: the client signs in again
+     */
+    public function int(string $name): int
     {
-        return array_key_exists($key, $this->values) ? $this->values[$key] : $default;
+        $value = $this->values[$name] ?? null;
+
+        return is_int($value) ? $value : throw Sessions::invalidToken();
+    }
+
+    /**
+     * A text that the session was started with, such as the UUID of an account.
+     *
+     * @throws HttpException 401 when the session holds none under this name: the client signs in again
+     */
+    public function string(string $name): string
+    {
+        $value = $this->values[$name] ?? null;
+
+        return is_string($value) ? $value : throw Sessions::invalidToken();
     }
 }
