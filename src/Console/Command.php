@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 /**
- * One command of `orbel`. With `--json`, it prints a single JSON document.
- *
- * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ * One command of `orbel`. With `--json`, it prints a single JSON document. A project or a package adds its own by
+ * listing the class in its `composer.json`, under `extra.orbel.commands`.
  */
 interface Command
 {
