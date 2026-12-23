@@ -43,7 +43,7 @@ final class PhpErrorsTest extends TestCase
     public function testADeprecationIsLoggedAndTheWorkGoesOn(): void
     {
         $log = new CollectingLogger();
-
+        $line = __LINE__ + 2;
         $result = self::errors($log)->during(static function (): string {
             trigger_error('Passing null is deprecated', E_USER_DEPRECATED);
 
@@ -52,7 +52,8 @@ final class PhpErrorsTest extends TestCase
 
         self::assertSame('done', $result);
         self::assertSame(['notice Deprecated: {message} in {file}:{line}'], $log->lines);
-        self::assertSame('Passing null is deprecated', $log->contexts[0]['message'] ?? null);
+        $context = ['message' => 'Passing null is deprecated', 'file' => __FILE__, 'line' => $line];
+        self::assertSame([$context], $log->contexts);
     }
 
     public function testAnErrorThatErrorReportingLeavesOutStaysSilent(): void

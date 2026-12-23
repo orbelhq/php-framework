@@ -51,8 +51,9 @@ final readonly class PhpErrors
      */
     public function during(Closure $work): mixed
     {
-        $handler = $this->handle(...);
-        set_error_handler($handler);
+        set_error_handler($handler = fn(int $level, string $message, string $file, int $line): bool
+            => (error_reporting() & $level) !== 0
+                && $this->handle(new ErrorException($message, 0, $level, $file, $line)));
 
         try {
             return $work();
@@ -108,25 +109,21 @@ final readonly class PhpErrors
     }
 
     /**
-     * @param string|int ...$place the file and the line, as PHP gives them
+     * An error that `error_reporting()` takes.
+     *
+     * @return true PHP leaves the error there
      *
      * @throws ErrorException for a warning or a notice
      */
-    private function handle(int $level, string $message, string|int ...$place): bool
+    private function handle(ErrorException $error): true
     {
-        [$file, $line] = [(string) $place[0], (int) $place[1]];
-
-        if ((error_reporting() & $level) === 0) {
-            return false;
-        }
-
-        if (in_array($level, self::DEPRECATIONS, true)) {
-            $context = ['message' => $message, 'file' => $file, 'line' => $line];
+        if (in_array($error->getSeverity(), self::DEPRECATIONS, true)) {
+            $context = ['message' => $error->getMessage(), 'file' => $error->getFile(), 'line' => $error->getLine()];
             ($this->log)()?->notice('Deprecated: {message} in {file}:{line}', $context);
 
             return true;
         }
 
-        throw new ErrorException($message, 0, $level, $file, $line);
+        throw $error;
     }
 }

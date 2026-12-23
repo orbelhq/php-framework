@@ -30,7 +30,7 @@ parameters:
             Orbel\Idempotency: [Orbel\Codec, Orbel\Database, Orbel\Filesystem, Orbel\Http]
             Orbel\Log: [Orbel\Filesystem]
             Orbel\Mcp: [Orbel\Codec]
-            Orbel\PHPStan: [Orbel\Data, Orbel\Filesystem, Orbel\Http, Orbel\Validation]
+            Orbel\PHPStan: [Orbel\Data, Orbel\Filesystem, Orbel\Http, Orbel\Routing, Orbel\Validation]
             Orbel\Routing: [Orbel\Data, Orbel\Http, Orbel\Session, Orbel\Validation]
             Orbel\ServerTests: [Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Tests]
             Orbel\Session: [Orbel\Cache, Orbel\Codec, Orbel\Database, Orbel\Http]
