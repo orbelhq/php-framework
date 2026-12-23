@@ -139,6 +139,23 @@ final class ConditionalWritesTest extends ShopTestCase
         $client->delete('/drafts/7')->assertOk()->assertHeader('ETag', '');
     }
 
+    public function testAnActionGivesTheVersionThatItsResponseNames(): void
+    {
+        $client = self::drafts(
+            Route::get('/drafts', static fn(): Draft => Draft::number(1)),
+            Route::post('/drafts', static fn(): Draft => Draft::number(1)),
+            Route::post('/drafts/{id:int}/send', static function (int $id, Precondition $condition): Draft {
+                $condition->version(3);
+
+                return Draft::number($id)->etag(4);
+            }),
+        );
+
+        $client->post('/drafts/7/send', headers: ['If-Match' => '"3"'])->assertOk()->assertHeader('ETag', '"4"');
+        $client->post('/drafts/7/send', headers: ['If-None-Match' => '"4"'])->assertOk();
+        $client->post('/drafts')->assertOk()->assertHeader('ETag', '');
+    }
+
     public function testTheTagOfACompressedWriteIsThatOfTheCompressedRead(): void
     {
         $text = str_repeat('Hello ', 400);
@@ -195,10 +212,16 @@ final class ConditionalWritesTest extends ShopTestCase
             'description' => 'What the change cost, in cents.',
             'schema' => ['type' => 'string'],
         ]);
+    }
+
+    public function testTheDocumentSaysWhichAnswersHaveATag(): void
+    {
         self::assertSame(['ETag', 'X-Cost'], $this->headers('/drafts/{id}', 'put', 200));
         self::assertSame(['ETag'], $this->headers('/drafts/{id}', 'get', 200));
         self::assertSame(['ETag', 'Location'], $this->headers('/drafts', 'post', 201));
         self::assertSame([], $this->headers('/drafts/{id}/send', 'post', 200));
+        self::assertSame(['ETag'], $this->headers('/drafts/{id}/close', 'post', 200));
+        self::assertSame([], $this->headers('/drafts/{id}/close', 'delete', 200));
         self::assertSame([], $this->headers('/drafts/{id}', 'delete', 204));
     }
 
@@ -238,6 +261,8 @@ final class ConditionalWritesTest extends ShopTestCase
                 ->header('X-Cost', 'What the change cost, in cents.'),
             Route::post('/drafts', static fn(): Created => new Created(Draft::number(7)))->returns(Draft::class),
             Route::post('/drafts/{id:int}/send', static fn(int $id): Draft => Draft::number($id)),
+            Route::post('/drafts/{id:int}/close', $change)->requirePrecondition(),
+            Route::delete('/drafts/{id:int}/close', $change)->requirePrecondition(),
             Route::delete('/drafts/{id:int}', static function (int $id): void {}),
         );
     }

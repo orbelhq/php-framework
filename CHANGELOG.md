@@ -26,6 +26,8 @@ What Go 2.0 and Node.js 0.1 brought, so that the four languages answer the same 
 - `ACCESS_LOG_LEVEL`, `debug` unless it is set: the level of the line that each request writes in the log.
 - `new Created($response, location: '/v1/payments/9')`: a new resource that is not under the path of its request.
 - `Accept-Patch` on `OPTIONS` and on a `405`, for a path with a `PATCH`.
+- A `200` to a `POST` has the `ETag` of the version that its response names, `->etag($order->version)`: a client that
+  pays an order changes it again without reading it.
 
 ### Changed
 
