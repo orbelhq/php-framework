@@ -69,7 +69,7 @@ final class ApplicationErrorsTest extends TestCase
     private static function app(LoggerInterface $logger, Closure $route): Application
     {
         $app = Api::of([Route::get('/route', $route)]);
-        $app->container->instance(LoggerInterface::class, $logger);
+        $app->services([LoggerInterface::class => $logger]);
 
         return $app;
     }

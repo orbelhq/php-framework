@@ -58,7 +58,20 @@ final readonly class Wiring
 
     public function documentation(): ApiDocs
     {
-        return new ApiDocs($this->app->router, $this->app->identity());
+        return new ApiDocs($this->app->router, $this->identity());
+    }
+
+    /**
+     * How the OpenAPI document and the server of the tools name the API.
+     *
+     * @return array{name: string, version: string}
+     */
+    private function identity(): array
+    {
+        return [
+            'name' => $this->app->env->get('APP_NAME', 'Orbel API'),
+            'version' => $this->app->env->get('APP_VERSION', '1.0.0'),
+        ];
     }
 
     public function pruner(): Pruner
@@ -112,7 +125,7 @@ final readonly class Wiring
         $routes = new RouteHandler($this->app->router, $failures, $this->container);
         $isTool = static fn(Endpoint $endpoint): bool => $endpoint->route->isTool;
         $tools = array_values(array_filter($this->app->router->endpoints, $isTool));
-        $server = new ToolServer($this->app->identity(), $tools, $this->lazy(RequireSession::class));
+        $server = new ToolServer($this->identity(), $tools, $this->lazy(RequireSession::class));
 
         return Pipeline::of(
             $this->container,

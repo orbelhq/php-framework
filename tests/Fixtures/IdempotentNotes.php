@@ -34,7 +34,7 @@ final class IdempotentNotes
     public static function on(Database $database, ?Closure $before = null, array $settings = []): Application
     {
         $app = Api::with(['APP_DEBUG' => 'true'] + $settings);
-        $app->container->instance(Database::class, $database);
+        $app->services([Database::class => $database]);
 
         return $app->routes(self::routes(static function () use ($database, $before): Created {
             if ($before !== null) {

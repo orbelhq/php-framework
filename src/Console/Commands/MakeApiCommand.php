@@ -41,7 +41,7 @@ final readonly class MakeApiCommand implements Command
     {
         $file = $arguments->first() ?? 'openapi.json';
         $document = ApiDocument::read(str_starts_with($file, '/') ? $file : $this->basePath . '/' . $file);
-        $dialect = Application::open($this->basePath)->container->make(Database::class)->dialect();
+        $dialect = Application::open($this->basePath)->service(Database::class)->dialect();
         $files = new ResourceFiles($this->basePath, $dialect);
         $done = ['files' => [], 'skipped' => [], 'refused' => []];
 

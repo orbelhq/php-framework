@@ -29,8 +29,8 @@ give, a path declared twice or a contract that says less than the handler answer
 `Wiring` builds the objects above with the first request, when `bootstrap/` has set the services and declared the routes.
 Each constructor names what its class uses, and none asks the container during a request; only `RouteHandler` has it, for
 the middlewares that a route names by their class. A service that can fail to be built, such as the database, is built by
-its first use: `/health` answers without it. A service set after the first request reaches the domains that are not built
-yet, never these objects.
+its first use: `/health` answers without it. `services()` refuses to replace a service that something already uses, and
+would keep.
 
 Nothing is kept between two requests except these services, read-only once the worker serves traffic. The
 `RequestLogger` around the logger, that of Orbel or of the project, holds the id of the current request until it ends,

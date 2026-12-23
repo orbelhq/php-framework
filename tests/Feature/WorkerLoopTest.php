@@ -104,13 +104,13 @@ final class WorkerLoopTest extends TestCase
     public function testItPrunesTheKeysAndLogsADatabaseThatDoesNot(): void
     {
         $app = $this->app();
-        $database = $app->container->make(Database::class);
+        $database = $app->service(Database::class);
         $this->serve($app, 1, static function () use ($database): void {
             $database->run('UPDATE idempotency_keys SET expires_at = 0');
         });
         self::assertSame([], $database->select('SELECT id FROM idempotency_keys'));
 
-        $app->container->make(Cache::class)->clear();
+        $app->service(Cache::class)->clear();
         $this->serve($app, 1, static fn() => $database->runScript('DROP TABLE idempotency_keys'));
         $log = Files::contents($this->folder . '/log');
         self::assertStringContainsString('ERROR The cache could not be pruned: SQLSTATE', $log);
@@ -120,7 +120,7 @@ final class WorkerLoopTest extends TestCase
     public function testItDoesNotStartWithoutTheTableOfItsKeys(): void
     {
         $app = $this->app();
-        $app->container->make(Database::class)->runScript('DROP TABLE idempotency_keys');
+        $app->service(Database::class)->runScript('DROP TABLE idempotency_keys');
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('run orbel make migration idempotency, then orbel migrate.');
@@ -155,7 +155,7 @@ final class WorkerLoopTest extends TestCase
     {
         $settings += ['CACHE_PATH' => $this->folder . '/cache'];
         $app = IdempotentNotes::on($this->server->database(), settings: $settings);
-        $app->container->instance(LoggerInterface::class, new Logger('error', $this->folder . '/log'));
+        $app->services([LoggerInterface::class => new Logger('error', $this->folder . '/log')]);
 
         return $app;
     }

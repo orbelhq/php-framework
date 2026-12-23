@@ -64,7 +64,7 @@ final readonly class AboutCommand implements Command
      */
     private static function databaseOf(Application $app): string
     {
-        $dialect = $app->container->make(Database::class)->dialect();
+        $dialect = $app->service(Database::class)->dialect();
 
         return $dialect === Dialect::Postgres ? 'postgres' : $dialect->value;
     }

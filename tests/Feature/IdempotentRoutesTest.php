@@ -48,7 +48,7 @@ final class IdempotentRoutesTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        $this->app->container->make(Cache::class)->clear();
+        $this->app->service(Cache::class)->clear();
     }
 
     public function testARouteWithoutTheKeySaysSo(): void
@@ -68,7 +68,7 @@ final class IdempotentRoutesTest extends TestCase
                 self::actor($request) . bin2hex(random_bytes(4)),
             ))->idempotent()->requireSession(),
         ]);
-        $sessions = $this->app->container->make(Sessions::class);
+        $sessions = $this->app->service(Sessions::class);
         $client = new TestClient($this->app);
         $as = static fn(string $token): array => ['Idempotency-Key' => 'k', 'Authorization' => 'Bearer ' . $token];
         $first = $client->post('/me', headers: $as($sessions->start('7', [])->token))->assertOk()->json();

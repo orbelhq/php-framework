@@ -195,9 +195,9 @@ final class CacheTest extends TestCase
 
     public function testTheApplicationProvidesOneCache(): void
     {
-        $container = Api::with()->container;
+        $app = Api::with();
 
-        self::assertSame($container->get(Cache::class), $container->get(CacheInterface::class));
+        self::assertSame($app->service(Cache::class), $app->service(CacheInterface::class));
     }
 
     /**

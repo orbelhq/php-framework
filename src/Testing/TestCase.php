@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Orbel\Config\Env;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseUrl;
+use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Application;
 use Override;
@@ -89,7 +90,7 @@ abstract class TestCase extends BaseTestCase
      */
     protected function service(string $class): object
     {
-        return $this->app()->container->make($class);
+        return $this->app()->service($class);
     }
 
     /**
@@ -126,8 +127,8 @@ abstract class TestCase extends BaseTestCase
             'UPLOAD_PATH' => $files . '/uploads',
             'DATABASE_URL' => DatabaseUrl::forTests($url),
         ]);
-        TestDatabase::renew($app->container->make(Database::class));
-        $app->migrator()->migrate();
+        TestDatabase::renew($app->service(Database::class));
+        $app->service(Migrator::class)->migrate();
 
         return $app;
     }

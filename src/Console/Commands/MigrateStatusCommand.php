@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Database\Migrator;
 use Orbel\Foundation\Application;
 use Override;
 
@@ -34,7 +35,7 @@ final readonly class MigrateStatusCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $status = Application::open($this->basePath)->migrator()->status();
+        $status = Application::open($this->basePath)->service(Migrator::class)->status();
         $names = array_keys($status);
 
         if ($arguments->json()) {

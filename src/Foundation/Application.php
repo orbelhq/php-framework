@@ -8,9 +8,6 @@ use Closure;
 use LogicException;
 use Orbel\Config\Env;
 use Orbel\Container\Container;
-use Orbel\Data\Seeder;
-use Orbel\Database\Database;
-use Orbel\Database\Migrator;
 use Orbel\Filesystem\PhpFile;
 use Orbel\Http\Deprecation;
 use Orbel\Http\Problem;
@@ -46,17 +43,10 @@ final class Application implements RequestHandlerInterface
         'bootstrap/routes.php' => 'return static fn(Application $app): Application => $app->version(1, ...);',
     ];
 
-    private const string SEED = 'return static function (Seeder $seeder, UserService $users): void { ... };';
-
     /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
     private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
-    /**
-     * The services of the API, given to a constructor or to a controller by their type.
-     *
-     * @deprecated 3.x Will be internal in 4.0, and neither `Container` nor `Application` will be injected: name
-     *     the services that a class uses in its constructor. `bootstrap/` alone may still set a service here in 3.x.
-     */
+    /** The services of the API, given to a constructor or to a controller by their type. */
     public readonly Container $container;
 
     /**
@@ -89,20 +79,20 @@ final class Application implements RequestHandlerInterface
     /** What answers the requests, built with the first one: `bootstrap/` has then declared everything. */
     private ?Dispatcher $dispatcher = null;
 
-    /** @var list<string> the seeds, by the name of their file */
-    private array $seeds = [];
+    private readonly Seeds $seeds;
 
     /**
      * An API without routes yet, for a test; a project is opened with {@see open()}.
      *
      * @param string $folder the folder of the project, where a relative path starts
      */
-    public function __construct(public readonly Env $env, private readonly string $folder = '')
+    public function __construct(public readonly Env $env, string $folder = '')
     {
         $this->isDebug = $env->bool('APP_DEBUG')
             && in_array($env->get('APP_ENV', 'production'), self::DEBUG_ENVIRONMENTS, true);
         $this->container = Services::of($env, $folder);
         $this->container->instance(self::class, $this);
+        $this->seeds = new Seeds($this->container, $folder);
         $this->router = new Router($this->container);
         $this->problems = new Problems();
     }
@@ -124,18 +114,44 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * How the OpenAPI document and the server of the tools name the API.
+     * Sets services of the project, or replaces those of Orbel, before anything uses them:
      *
-     * @return array{name: string, version: string}
+     * ```php
+     * $app->services([
+     *     OrderRepository::class => SqlOrderRepository::class,
+     *     LoggerInterface::class => new JsonLogger(),
+     *     SessionStore::class => static fn(Database $database): SessionStore => new DatabaseSessions($database),
+     * ]);
+     * ```
      *
-     * @internal
+     * A function runs once, at the first use, with the services that its parameters name by their type.
+     *
+     * @param array<class-string, class-string|object> $services by the type that asks for them
+     *
+     * @throws LogicException when a service is in use: what has it would keep it
      */
-    public function identity(): array
+    public function services(array $services): self
     {
-        return [
-            'name' => $this->env->get('APP_NAME', 'Orbel API'),
-            'version' => $this->env->get('APP_VERSION', '1.0.0'),
-        ];
+        foreach ($services as $class => $service) {
+            $this->container->set($class, $service);
+        }
+
+        return $this;
+    }
+
+    /**
+     * A service of the API, by its type, for a command or a test: `$app->service(UserService::class)`. A class names
+     * those that it uses in its constructor instead.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    public function service(string $class): object
+    {
+        return $this->container->make($class);
     }
 
     /**
@@ -241,7 +257,7 @@ final class Application implements RequestHandlerInterface
      */
     public function seeds(string ...$names): self
     {
-        $this->seeds = [...$this->seeds, ...array_values($names)];
+        $this->seeds->add(...$names);
 
         return $this;
     }
@@ -253,20 +269,7 @@ final class Application implements RequestHandlerInterface
      */
     public function seed(): array
     {
-        $files = array_map(
-            fn(string $name): string => sprintf('%s/database/seeds/%s.php', $this->folder, $name),
-            $this->seeds,
-        );
-
-        return $this->container->make(Database::class)->transaction(function () use ($files): array {
-            $seeder = new Seeder();
-
-            foreach ($files as $file) {
-                $this->container->call(PhpFile::closure($file, self::SEED), [Seeder::class => $seeder]);
-            }
-
-            return $seeder->counts;
-        });
+        return $this->seeds->run();
     }
 
     /**
@@ -286,15 +289,5 @@ final class Application implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         return ($this->dispatcher ??= new Wiring($this)->dispatcher())->handle($request);
-    }
-
-    /**
-     * The database of the API, with the folder of its migrations.
-     *
-     * @internal
-     */
-    public function migrator(): Migrator
-    {
-        return new Migrator($this->container->make(Database::class), $this->folder . '/database/migrations');
     }
 }

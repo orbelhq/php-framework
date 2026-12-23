@@ -170,7 +170,7 @@ final class LoggerTest extends TestCase
     private function clientOfAFailingRoute(): TestClient
     {
         $app = Api::of([Route::get('/boom', static fn(): never => throw new RuntimeException('Disk is full'))]);
-        $app->container->instance(LoggerInterface::class, new Logger('debug', $this->file));
+        $app->services([LoggerInterface::class => new Logger('debug', $this->file)]);
 
         return new TestClient($app);
     }

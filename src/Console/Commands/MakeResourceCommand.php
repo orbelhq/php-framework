@@ -45,7 +45,7 @@ final readonly class MakeResourceCommand implements Command
     public function run(Arguments $arguments, Output $output): int
     {
         $resource = $this->asked($arguments);
-        $dialect = Application::open($this->basePath)->container->make(Database::class)->dialect();
+        $dialect = Application::open($this->basePath)->service(Database::class)->dialect();
         $files = new ResourceFiles($this->basePath, $dialect);
         $present = $files->present($resource->names);
 

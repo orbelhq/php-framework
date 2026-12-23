@@ -7,6 +7,7 @@ namespace Orbel\Console\Commands;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Database\Migrator;
 use Orbel\Foundation\Application;
 use Override;
 
@@ -34,7 +35,7 @@ final readonly class MigrateCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $applied = Application::open($this->basePath)->migrator()->migrate();
+        $applied = Application::open($this->basePath)->service(Migrator::class)->migrate();
         $text = $applied === [] ? 'Nothing to migrate.' : 'Applied: ' . implode(', ', $applied);
         $output->result($arguments, ['applied' => $applied], $text);
 

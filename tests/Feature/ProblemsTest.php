@@ -158,7 +158,7 @@ final class ProblemsTest extends TestCase
         LoggerInterface $logger = new NullLogger(),
     ): TestResponse {
         $app = Api::of([Route::get('/error', self::throwing($error))])->problems($problems);
-        $app->container->instance(LoggerInterface::class, $logger);
+        $app->services([LoggerInterface::class => $logger]);
 
         return new TestClient($app)->get('/error', ['X-Request-Id' => '7']);
     }

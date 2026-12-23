@@ -32,7 +32,7 @@ final class SessionTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4));
         $this->cache = new Cache($this->directory);
         $app = Api::of(self::routes());
-        $app->container->instance(Cache::class, $this->cache);
+        $app->services([Cache::class => $this->cache]);
         $this->client = new TestClient($app);
     }
 

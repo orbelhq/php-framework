@@ -75,7 +75,7 @@ final class WorkerErrorsTest extends TestCase
     {
         $warn = static fn(): array => ['warned' => trigger_error('Undefined key', E_USER_WARNING)];
         $app = Api::of([Route::get('/warn', $warn)]);
-        $app->container->instance(LoggerInterface::class, $logger);
+        $app->services([LoggerInterface::class => $logger]);
 
         return $app;
     }

@@ -60,10 +60,10 @@ final readonly class WorkerRunner
         $this->logger = $wiring->logger();
         $this->errors = new PhpErrors(fn(): LoggerInterface => $this->logger);
         $this->database = $wiring->lazy(Database::class);
-        $this->cache = $app->container->make(Cache::class);
+        $this->cache = $app->service(Cache::class);
         $this->keys = $wiring->keys();
         $this->pruner = $wiring->pruner();
-        $this->globals = $app->container->make(GlobalRequest::class);
+        $this->globals = $app->service(GlobalRequest::class);
     }
 
     public function run(): void

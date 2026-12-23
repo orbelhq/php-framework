@@ -25,8 +25,8 @@ final class WiringTest extends TestCase
     public function testAServiceThatCannotBeBuiltFailsOnlyWhatNeedsIt(): void
     {
         $app = self::app();
-        $app->container->factory(Database::class, static fn(): never => throw new LogicException('No driver.'));
-        $app->container->factory(SessionStore::class, static fn(): never => throw new LogicException('No server.'));
+        $app->services([Database::class => static fn(): never => throw new LogicException('No driver.')]);
+        $app->services([SessionStore::class => static fn(): never => throw new LogicException('No server.')]);
         $client = new TestClient($app);
 
         $client->get('/health')->assertOk();
@@ -38,7 +38,7 @@ final class WiringTest extends TestCase
     public function testAMiddlewareThatCannotBeBuiltLeavesTheProbes(): void
     {
         $app = self::app()->use(Refuse::class);
-        $app->container->factory(Refuse::class, static fn(): never => throw new LogicException('No key.'));
+        $app->services([Refuse::class => static fn(): never => throw new LogicException('No key.')]);
         $client = new TestClient($app);
 
         $client->get('/health')->assertOk();
@@ -61,13 +61,24 @@ final class WiringTest extends TestCase
         $client->get('/open')->assertStatus(403);
     }
 
+    public function testAServiceIsNotReplacedAfterARequest(): void
+    {
+        $app = self::app()->services([LoggerInterface::class => new CollectingLogger()]);
+        new TestClient($app)->get('/open')->assertNoContent();
+
+        $this->expectExceptionObject(new LogicException(
+            LoggerInterface::class . ' is in use: set it before, in bootstrap/ or first in a test.',
+        ));
+        $app->use(new Refuse(403))->services([LoggerInterface::class => new CollectingLogger()]);
+    }
+
     public function testTheLoggerOfTheProjectCarriesTheIdsWhereverTheContainerGivesIt(): void
     {
         $app = self::app();
         $written = new CollectingLogger();
-        $app->container->instance(LoggerInterface::class, $written);
+        $app->services([LoggerInterface::class => $written]);
         $logger = new Wiring($app)->logger();
-        $save = static fn() => $app->container->make(LoggerInterface::class)->info('Saved');
+        $save = static fn() => $app->service(LoggerInterface::class)->info('Saved');
         $logger->during(['request_id' => 'r1'], $save);
 
         self::assertSame([['request_id' => 'r1']], $written->contexts);

@@ -267,7 +267,7 @@ final class WorkerRunnerTest extends TestCase
         $log = $this->directory . '/log';
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);
         $app = $this->app($settings);
-        $app->container->instance(LoggerInterface::class, new Logger('debug', $log));
+        $app->services([LoggerInterface::class => new Logger('debug', $log)]);
 
         return [$app, $log];
     }
