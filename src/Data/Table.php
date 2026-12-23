@@ -149,7 +149,7 @@ final readonly class Table
     public function change(int $id, Closure $rule): object
     {
         return $this->write(function () use ($id, $rule): object {
-            $row = array_diff_key(Values::of($rule($this->hold($id))), ['id' => true]);
+            $row = array_diff_key(Values::of($rule($this->hold($id, Hold::Change))), ['id' => true]);
             $this->refuseTaken($row, $id);
             $this->rows->update($id, $row);
 
@@ -167,7 +167,7 @@ final readonly class Table
     public function delete(int $id, ?Closure $check = null): void
     {
         $this->write(function () use ($id, $check): null {
-            $stored = $this->hold($id);
+            $stored = $this->hold($id, Hold::Delete);
 
             if ($check !== null) {
                 $check($stored);
@@ -184,9 +184,9 @@ final readonly class Table
      *
      * @return T
      */
-    private function hold(int $id): object
+    private function hold(int $id, Hold $hold): object
     {
-        return $this->hydrator->hydrate($this->rows->first(['id' => $id], true) ?? throw $this->missing($id));
+        return $this->hydrator->hydrate($this->rows->first(['id' => $id], $hold) ?? throw $this->missing($id));
     }
 
     /**
