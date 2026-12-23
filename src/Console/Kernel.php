@@ -37,7 +37,7 @@ final readonly class Kernel
     /**
      * @param list<string> $argv the full command line, the name of the script first
      *
-     * @return int the exit code
+     * @return int the exit code: 1 when the command fails, 2 when it is not written well
      */
     public function run(array $argv): int
     {
@@ -51,7 +51,12 @@ final readonly class Kernel
             }
         }
 
-        return $this->list(Arguments::parse($words));
+        $arguments = Arguments::parse($words);
+        $unknown = implode(' ', $arguments->positional);
+
+        return in_array($unknown, ['', 'list'], true)
+            ? $this->list($arguments)
+            : $this->fail($arguments, new UsageException(sprintf('Unknown command "%s": run orbel list.', $unknown)));
     }
 
     private function runCommand(Command $command, Arguments $arguments): int
@@ -72,46 +77,38 @@ final readonly class Kernel
         // No log keeps the place of a warning of PHP.
         $place = sprintf(' in %s:%d', $error->getFile(), $error->getLine());
         $message = $error->getMessage() . ($error instanceof ErrorException ? $place : '');
+        $code = $error instanceof UsageException ? 2 : 1;
 
         try {
             $this->output->result($arguments, ['error' => $message], 'Error: ' . $message);
         } catch (FilesystemException) {
-            return 1;
+            return $code;
         }
 
-        return 1;
+        return $code;
     }
 
     /**
-     * Lists the commands: `orbel`, `orbel list`, or after unknown words, which fail.
+     * Lists the commands: `orbel`, or `orbel list`.
      */
     private function list(Arguments $arguments): int
     {
-        $unknown = implode(' ', $arguments->positional);
-        $error = in_array($unknown, ['', 'list'], true) ? null : sprintf('Unknown command "%s".', $unknown);
+        $commands = array_values($this->commands);
 
         if ($arguments->json()) {
             $describe = static fn(Command $command): array => [
                 'name' => $command->name(),
                 'description' => $command->description(),
             ];
-            $commands = array_map($describe, array_values($this->commands));
-            $this->output->json(['version' => Version::ofCore(), 'commands' => $commands, 'error' => $error]);
-        } else {
-            $this->printList($error);
-        }
+            $this->output->json(['version' => Version::ofCore(), 'commands' => array_map($describe, $commands)]);
 
-        return $error === null ? 0 : 1;
-    }
-
-    private function printList(?string $error): void
-    {
-        if ($error !== null) {
-            $this->output->line($error);
+            return 0;
         }
 
         $row = static fn(Command $command): array => ['  ' . $command->name(), $command->description()];
         $this->output->line('Orbel ' . Version::ofCore());
-        $this->output->table(array_map($row, array_values($this->commands)));
+        $this->output->table(array_map($row, $commands));
+
+        return 0;
     }
 }

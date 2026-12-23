@@ -27,7 +27,7 @@ final readonly class RouteTools implements Tools
         return array_map(static fn(Endpoint $endpoint): array => [
             'name' => $endpoint->route->operation(),
             'title' => $endpoint->route->summary,
-            'description' => trim($endpoint->route->summary . "\n\n" . $endpoint->route->description),
+            'description' => $endpoint->route->summary,
             'inputSchema' => OpenApi::inputSchema($endpoint),
             'annotations' => [
                 'readOnlyHint' => $endpoint->route->method === 'GET',

@@ -38,7 +38,16 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - **Breaking:** a handler that its route cannot call, or that answers a stored model, stops the start.
 - **Breaking:** a taken value answers `422` with its field, no longer `409`.
 - **Breaking:** the commands are words, `orbel make resource`.
-- `Orbel\Console\Command` is part of the public API: a project or a package implements it to add a command.
+- `Orbel\Console\Command` is part of the public API: a project or a package implements it to add a command, and throws
+  `UsageException` for a line that it cannot run.
+- **Breaking:** a command that is not written well exits `2`, no longer `1`. An unknown command gives its error alone,
+  without the list.
+- **Breaking:** `orbel routes --json` gives `null` as the version of a route without one, and the list of the commands
+  has no `error`. `orbel about` says `postgres`, as `DATABASE_URL`, no longer `pgsql`.
+- A database that is busy or down answers `503`, with `Retry-After` when nothing was changed, no longer `500`.
+- `maxBody()` limits a form too. In debug, a `500` tells its message only: the class and the trace are in the log.
+- The seeds run in one transaction: when a row is refused, none is stored.
+- Two refusals say `must be a boolean` and `must be an array`, as in the other languages.
 - The limits of the code are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
   included: they were 3, 8, 20, 1 and 2 or 4.
 - `Orbel\Testing\TestCase` gives each test tables that the migrations just created: in memory with SQLite, and in
@@ -63,9 +72,11 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 - **Breaking:** the storage in JSON files, `Repository`, `$router->resource()`, `Resource`, `Input`, the rules in strings,
   the files of `config/` and `bootstrap/app.php`, the routes files per version, `Lock`, `make:controller` and the other
   commands that wrote one class, and `cache:prune`.
+- **Breaking:** `Route::description()`: the summary is the text of the operation and of the tool.
 
 ### Fixed
 
+- `Table::findMany()` refuses an id that is not an integer: a text of a client, given without a check, was SQL.
 - A route with a limit of its own, inside the one of the API, tells it in `RateLimit-*`: the limit of the API replaced
   its headers, so a `429` said that requests were left.
 - `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`

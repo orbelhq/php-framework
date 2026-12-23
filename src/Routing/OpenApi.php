@@ -136,7 +136,6 @@ final readonly class OpenApi
         return array_filter([
             'operationId' => $route->operation(),
             'summary' => $route->summary,
-            'description' => $route->description,
             'deprecated' => $isDeprecated,
             'parameters' => self::parameters($endpoint),
             'requestBody' => self::body($endpoint),

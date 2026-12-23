@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
-use Orbel\Http\Json;
 use Orbel\Http\Response;
 use Orbel\Session\RequireSession;
 use Psr\Http\Server\MiddlewareInterface;
@@ -28,8 +27,6 @@ final class Route
 {
     public private(set) string $summary = '';
 
-    public private(set) string $description = '';
-
     /** @var class-string<Response<covariant object>>|null what the page or the creation that it answers holds */
     public private(set) ?string $returns = null;
 
@@ -39,8 +36,8 @@ final class Route
     /** Whether an AI agent may call the route, as a tool of `POST /mcp`. */
     public private(set) bool $isTool = false;
 
-    /** The largest JSON body, in bytes. */
-    public private(set) int $maxBody = Json::MAX_BODY;
+    /** The largest body, in bytes, when it is not that of its type. */
+    public private(set) ?int $maxBody = null;
 
     /**
      * @param Handler $handler
@@ -110,14 +107,6 @@ final class Route
         return $route;
     }
 
-    public function description(string $description): self
-    {
-        $route = clone $this;
-        $route->description = $description;
-
-        return $route;
-    }
-
     /**
      * The response that a `Page` or a `Created` holds, which its type cannot say: `->returns(UserResponse::class)`.
      *
@@ -164,8 +153,8 @@ final class Route
     }
 
     /**
-     * Takes a JSON body of up to this number of bytes, 128 KiB by default. The files of a form have the limits of PHP,
-     * `upload_max_filesize` and `post_max_size`.
+     * Takes a body of up to this number of bytes. By default a JSON body has 128 KiB, and a form the limits of PHP,
+     * `upload_max_filesize` and `post_max_size`, which PHP applies first, whatever the route says.
      */
     public function maxBody(int $bytes): self
     {

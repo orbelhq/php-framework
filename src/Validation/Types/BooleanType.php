@@ -21,7 +21,7 @@ final readonly class BooleanType implements ValueType
     {
         $boolean = $place->isText && is_string($value) ? self::WRITTEN[$value] ?? null : $value;
 
-        return is_bool($boolean) ? $boolean : $place->refuse('must be true or false');
+        return is_bool($boolean) ? $boolean : $place->refuse('must be a boolean');
     }
 
     #[Override]

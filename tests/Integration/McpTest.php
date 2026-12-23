@@ -63,14 +63,6 @@ final class McpTest extends ShopTestCase
         );
     }
 
-    public function testTheDescriptionFollowsTheSummaryAfterABlankLine(): void
-    {
-        $route = Route::get('/books', static fn(): array => [])->summary('Find books')->description('By title.');
-        $tools = new ToolClient(Api::of([$route->mcp()]))->tools();
-
-        self::assertSame("Find books\n\nBy title.", $tools['get_books']['description'] ?? null);
-    }
-
     public function testACallRunsTheRouteAndReturnsItsResponse(): void
     {
         $agent = $this->agent();

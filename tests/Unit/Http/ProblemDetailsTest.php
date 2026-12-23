@@ -54,12 +54,12 @@ final class ProblemDetailsTest extends TestCase
         return $body['title'] ?? null;
     }
 
-    public function testAnUnexpectedErrorTellsItsClassAndMessageInDebug(): void
+    public function testAnUnexpectedErrorTellsItsMessageInDebug(): void
     {
         $shown = self::problemOf(new RuntimeException('Disk is full'), true);
 
-        self::assertSame(RuntimeException::class, $shown['exception'] ?? null);
         self::assertSame('Disk is full', $shown['detail'] ?? null);
+        self::assertSame(['type', 'title', 'status', 'detail'], array_keys($shown));
     }
 
     public function testTheMessageOfASystemThatIsNotUtf8IsStillTold(): void
@@ -67,11 +67,6 @@ final class ProblemDetailsTest extends TestCase
         $shown = self::problemOf(new RuntimeException("Acc\xE8s refus\xE9"), true);
 
         self::assertSame("Acc\u{FFFD}s refus\u{FFFD}", $shown['detail'] ?? null);
-    }
-
-    public function testAnUnexpectedErrorTellsItsTraceInDebug(): void
-    {
-        self::assertIsList(self::problemOf(new RuntimeException('Disk is full'), true)['trace'] ?? null);
     }
 
     public function testAnUnexpectedErrorTellsNothingOutOfDebug(): void

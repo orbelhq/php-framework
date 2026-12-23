@@ -15,7 +15,9 @@ use Orbel\Domain\PageRequest;
 use Orbel\Domain\RefusedException;
 use Orbel\Domain\TakenException;
 use Override;
+use ReflectionMethod;
 use Throwable;
+use TypeError;
 
 /**
  * What a table does, on each engine.
@@ -138,6 +140,14 @@ abstract class TableContract extends SqlTestCase
 
         self::assertSame([1 => 'c', 3 => 'a'], self::titles($this->notes->findMany([3, 1, 99])));
         self::assertSame([], $this->notes->findMany([]));
+    }
+
+    public function testATextIsNoId(): void
+    {
+        $this->expectException(TypeError::class);
+
+        // The types refuse it, but PHP reads no type of an element.
+        new ReflectionMethod(Table::class, 'findMany')->invoke($this->notes, ['1) OR (1 = 1']);
     }
 
     public function testAnUnknownIdIsNotFound(): void

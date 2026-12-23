@@ -87,6 +87,7 @@ does not hold it. They replace `$session->get()`; `$session->values` still holds
 - The commands are words: `orbel make resource`, `orbel migrate status`, `orbel cache clear`, `orbel version new`. They
   were `make:resource`, `migrate:status`, `cache:clear` and `version:new`. `make:controller` and the others that wrote
   one class, and `cache:prune`, are gone: a worker prunes the cache itself.
+- A script that runs a command reads the exit code `2` for a line that is not written well, and `1` for a failure.
 - `TestCase::environment()` is `settings()`. Each test starts with tables that the migrations just created, in
   memory with SQLite. On PostgreSQL or MySQL, create once the database of the tests, `app_test` for the `app` of
   `DATABASE_URL`: `CREATE DATABASE app_test OWNER app` on PostgreSQL, `CREATE DATABASE app_test` then

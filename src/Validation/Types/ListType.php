@@ -23,7 +23,7 @@ final readonly class ListType implements ValueType
     public function read(mixed $value, Place $place): ?array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            return $place->refuse('must be a list');
+            return $place->refuse('must be an array');
         }
 
         $read = fn(mixed $element, int $index): mixed => $this->element->read($element, $place->at((string) $index));

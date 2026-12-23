@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
+use Orbel\Domain\TakenException;
 use Orbel\Tests\Fixtures\Shop\Books\BookService;
 use Orbel\Tests\Fixtures\ShopTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -35,6 +36,18 @@ final class BooksTest extends ShopTestCase
             ->assertJsonPath('meta', ['page' => 1, 'per_page' => 2, 'total' => 3, 'last_page' => 2]);
         $this->get('/v2/books?status=draft')->assertJsonPath('meta.total', 2);
         $this->get('/v2/books?status=lost')->assertInvalid('status');
+    }
+
+    public function testSeedsAreStoredTogetherOrNotAtAll(): void
+    {
+        $this->post(self::BOOKS, ['isbn' => 'seed-3'] + self::BOOK)->assertCreated();
+
+        try {
+            $this->app()->seed();
+            self::fail('The third book has a taken ISBN.');
+        } catch (TakenException) {
+            $this->get('/v2/books')->assertJsonPath('meta.total', 1);
+        }
     }
 
     public function testANumberWrittenAsATextIsRefusedInJsonOnly(): void

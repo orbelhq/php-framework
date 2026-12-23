@@ -23,9 +23,12 @@ final readonly class InputReader
 {
     private ParamsReader $params;
 
+    private int $largestJson;
+
     public function __construct(private Endpoint $endpoint)
     {
         $this->params = $endpoint->action->params ?? throw new LogicException('The handler names no params.');
+        $this->largestJson = $endpoint->route->maxBody ?? Json::MAX_BODY;
     }
 
     /**
@@ -38,7 +41,7 @@ final readonly class InputReader
 
         return match (true) {
             $this->endpoint->action->readsQuery() => $this->params->read($request->getQueryParams(), true),
-            $isForm => $this->params->read(self::form($request), true),
+            $isForm => $this->params->read($this->form($request), true),
             default => $this->params->read($this->json($request), false),
         };
     }
@@ -48,9 +51,17 @@ final readonly class InputReader
      * route that takes a file reads one.
      *
      * @return array<array-key, mixed>
+     *
+     * @throws HttpException 413 when the form is larger than the route says
      */
-    private static function form(ServerRequestInterface $request): array
+    private function form(ServerRequestInterface $request): array
     {
+        $limit = $this->endpoint->route->maxBody ?? PHP_INT_MAX;
+
+        if ((int) $request->getHeaderLine('Content-Length') > $limit) {
+            throw new HttpException(413, sprintf('The request body is larger than %d bytes.', $limit));
+        }
+
         $isSent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface
             || $file->getError() !== UPLOAD_ERR_NO_FILE;
         $fields = $request->getParsedBody();
@@ -71,7 +82,7 @@ final readonly class InputReader
         $isDeclared = $request->getHeaderLine('Content-Type') !== '';
         $body = $isDeclared && !Json::sentBy($request)
             ? throw $this->unsupported()
-            : Json::body($request, $this->endpoint->route->maxBody);
+            : Json::body($request, $this->largestJson);
 
         return match (true) {
             trim($body) === '' => [],

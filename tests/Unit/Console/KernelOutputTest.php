@@ -54,7 +54,6 @@ final class KernelOutputTest extends TestCase
             [
                 'version' => Version::ofCore(),
                 'commands' => [['name' => 'hello', 'description' => 'Say hello']],
-                'error' => null,
             ],
             Json::decode($this->printed()),
         );

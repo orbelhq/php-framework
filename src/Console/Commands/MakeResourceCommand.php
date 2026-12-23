@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
+use InvalidArgumentException;
 use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
@@ -12,6 +13,7 @@ use Orbel\Console\Output;
 use Orbel\Console\Property;
 use Orbel\Console\ResourceFiles;
 use Orbel\Console\ResourceNames;
+use Orbel\Console\UsageException;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
 use Override;
@@ -42,20 +44,34 @@ final readonly class MakeResourceCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $names = ResourceNames::of($arguments->first() ?? '');
-        $properties = array_map(Property::parse(...), array_slice($arguments->positional, 1));
-        $version = max(1, new ApiRoutes($this->basePath)->lastVersion());
+        $resource = $this->asked($arguments);
         $driver = Application::open($this->basePath)->container->make(Database::class)->driver();
         $files = new ResourceFiles($this->basePath, $driver);
-        $present = $files->present($names);
+        $present = $files->present($resource->names);
 
         if ($present !== null) {
             throw new RuntimeException(sprintf('%s exists already: nothing was written.', $present));
         }
 
-        $written = $files->write(NewResource::of($names, $properties, $version));
+        $written = $files->write($resource);
         $output->files($arguments, $written, 'Create its table with orbel migrate, then run orbel check.');
 
         return 0;
+    }
+
+    /**
+     * @throws UsageException when the line names no resource that can be written
+     */
+    private function asked(Arguments $arguments): NewResource
+    {
+        try {
+            $names = ResourceNames::of($arguments->first() ?? '');
+            $properties = array_map(Property::parse(...), array_slice($arguments->positional, 1));
+            $version = max(1, new ApiRoutes($this->basePath)->lastVersion());
+
+            return NewResource::of($names, $properties, $version);
+        } catch (InvalidArgumentException $error) {
+            throw new UsageException($error->getMessage(), previous: $error);
+        }
     }
 }
