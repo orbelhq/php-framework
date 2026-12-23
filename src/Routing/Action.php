@@ -58,7 +58,7 @@ final readonly class Action
     /** The type that the handler says it returns, such as `App\Users\UserResponse`, or an empty text. */
     public string $answer;
 
-    /** @var list<Argument> */
+    /** @var list<Closure(Call): mixed> how each parameter of the handler gets its value */
     private array $arguments;
 
     /**
@@ -89,7 +89,7 @@ final readonly class Action
      */
     public function run(Call $call): mixed
     {
-        $values = array_map(static fn(Argument $argument): mixed => ($argument->read)($call), $this->arguments);
+        $values = array_map(static fn(Closure $read): mixed => $read($call), $this->arguments);
         $answer = $this->call($values);
         $condition = array_find($values, static fn(mixed $value): bool => $value instanceof Precondition);
 
@@ -178,9 +178,11 @@ final readonly class Action
     }
 
     /**
+     * @return Closure(Call): mixed
+     *
      * @throws InvalidArgumentException when no request can give the parameter its value
      */
-    private function argument(ReflectionParameter $parameter): Argument
+    private function argument(ReflectionParameter $parameter): Closure
     {
         $name = $parameter->getName();
         $type = self::typeName($parameter->getType());
@@ -189,9 +191,7 @@ final readonly class Action
             static fn(Segment $segment): bool => $segment->isParameter() && $segment->text === $name,
         );
 
-        $read = $segment === null ? $this->typed($parameter, $type) : self::fromPath($segment, $type);
-
-        return new Argument($name, $read);
+        return $segment === null ? $this->typed($parameter, $type) : self::fromPath($segment, $type);
     }
 
     /**

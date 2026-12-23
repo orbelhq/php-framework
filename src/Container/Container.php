@@ -145,10 +145,8 @@ final class Container implements ContainerInterface
      * The id of the service that a parameter takes, or an empty string when its type is no class, or when it has a
      * default value and the container can build no such service: with an interface `Mailer` that nothing registers,
      * `?Mailer $mailer = null` is null.
-     *
-     * @internal
      */
-    public function serviceOf(ReflectionParameter $parameter): string
+    private function serviceOf(ReflectionParameter $parameter): string
     {
         $class = self::classOf($parameter->getType());
         $isLeftOut = $parameter->isDefaultValueAvailable() && !$this->canBuild($class);
