@@ -49,6 +49,14 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
   a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.
   `addToAssertionCount()` and the attributes `IgnoreDeprecations`, `IgnorePhpunitDeprecations` and
   `WithoutErrorHandler` are bypasses, and every refused name is found in any letter case. PHPUnit 11.5.19 is required.
+- `orbel check` runs PHP-CS-Fixer and PHPStan with the settings of the core, on every PHP file of the project:
+  `php-cs-fixer.php` for the style, the level `max` with the strict and the Orbel rules for the analysis. It no longer
+  reads `.php-cs-fixer(.dist).php`, nor `phpstan.neon(.dist)` but for its map `orbel.modules`, so a rule turned off, a
+  path left out, an ignored error, a baseline or a lower level of the project no longer apply. A project loads
+  `vendor/orbel/framework/php-cs-fixer.php` from its `.php-cs-fixer.dist.php`, for its editor. The analysis does not
+  run, and fails, while `phpstan/extension-installer` lists an extension: its services and bootstrap files could hide
+  an error. The analysis keeps no result between two runs. A file name that is not UTF-8 or holds a `\` is a bypass.
+  PHP-CS-Fixer 3.90 is required: it is the first to have the rule set `@PHP8x4Migration:risky`.
 
 ### Removed
 

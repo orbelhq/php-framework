@@ -35,6 +35,16 @@ final readonly class ProjectCode
     }
 
     /**
+     * @return list<string> the files of its code, by absolute path
+     *
+     * @throws FilesystemException when a folder cannot be listed or `composer.json` cannot be read
+     */
+    public function paths(): array
+    {
+        return array_map(fn(string $file): string => $this->basePath . '/' . $file, $this->files());
+    }
+
+    /**
      * @return list<string> the links to a folder in its code, by path from its folder
      *
      * @throws FilesystemException when a folder cannot be listed

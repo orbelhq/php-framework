@@ -1,3 +1,5 @@
+# For the editor and vendor/bin/phpstan, with the settings that PhpstanConfig writes for orbel check, which reads
+# only orbel.modules here.
 includes:
     - vendor/phpstan/phpstan-strict-rules/rules.neon
     - extension.neon
@@ -9,8 +11,6 @@ parameters:
         - server-tests
         - src
         - tests
-    scanFiles:
-        - stubs/frankenphp.php
     checkMissingOverrideMethodAttribute: true
     orbel:
         # The modules that each module may use.

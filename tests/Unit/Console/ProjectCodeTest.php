@@ -44,6 +44,14 @@ final class ProjectCodeTest extends TestCase
         self::assertSame(['tool'], new ProjectCode($this->project)->files());
     }
 
+    public function testThePathsAreTheFilesFromTheRootOfTheSystem(): void
+    {
+        $this->write('composer.json', '{"bin": "tool"}');
+        $this->write('tool');
+
+        self::assertSame([$this->project . '/tool'], new ProjectCode($this->project)->paths());
+    }
+
     public function testTheLinksToAFolderAreListed(): void
     {
         $this->write('storage/legacy/Leak.php');

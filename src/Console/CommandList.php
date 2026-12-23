@@ -54,14 +54,21 @@ final class CommandList
      */
     private static function tools(string $basePath): array
     {
-        $runner = new SystemRunner($basePath);
-        $bypasses = new Bypasses(new ProjectCode($basePath), new PhpstanSettings($basePath, $runner));
-
         return [
-            new Commands\CheckCommand($runner, $bypasses),
+            self::check($basePath),
             new Commands\RoutesCommand($basePath),
             new Commands\OpenApiCommand($basePath),
         ];
+    }
+
+    private static function check(string $basePath): Commands\CheckCommand
+    {
+        $runner = new SystemRunner($basePath);
+        $code = new ProjectCode($basePath);
+        $modules = new ModuleMap($runner);
+        $bypasses = new Bypasses($code, new ProjectSettings($modules));
+
+        return new Commands\CheckCommand($bypasses, new CheckTools($runner, new PhpstanConfig($code, $modules)));
     }
 
     /**

@@ -6,26 +6,20 @@ namespace Orbel\Console\Commands;
 
 use Orbel\Console\Arguments;
 use Orbel\Console\Bypasses;
+use Orbel\Console\CheckTools;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
-use Orbel\Console\ProcessRunner;
-use Orbel\Console\TestRun;
 use Override;
 
 /**
- * The single verification: no check turned off, code style, static analysis and tests. A task is done when it
- * passes; the git hooks and the CI run it too.
+ * The single verification: no check turned off, then code style, static analysis and tests with the settings of the
+ * core ({@see CheckTools}). A task is done when it passes; the git hooks and the CI run it too.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class CheckCommand implements Command
 {
-    private const array STEPS = [
-        'style' => [PHP_BINARY, 'vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none'],
-        'analyse' => [PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G'],
-    ];
-
-    public function __construct(private ProcessRunner $runner, private Bypasses $bypasses) {}
+    public function __construct(private Bypasses $bypasses, private CheckTools $tools) {}
 
     #[Override]
     public function name(): string
@@ -42,8 +36,7 @@ final readonly class CheckCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $tools = array_map($this->step(...), array_keys(self::STEPS), self::STEPS);
-        $steps = [$this->bypassStep(), ...$tools, self::stepOf('tests', new TestRun($this->runner)->run())];
+        $steps = [$this->bypassStep(), ...$this->tools->run()];
         $passed = array_all($steps, static fn(array $step): bool => $step['passed']);
 
         if ($arguments->json()) {
@@ -69,26 +62,6 @@ final readonly class CheckCommand implements Command
             'exit_code' => $passed ? 0 : 1,
             'output' => implode("\n", $bypasses),
         ];
-    }
-
-    /**
-     * @param list<string> $command
-     *
-     * @return array{name: string, passed: bool, exit_code: int, output: string}
-     */
-    private function step(string $name, array $command): array
-    {
-        return self::stepOf($name, $this->runner->capture($command));
-    }
-
-    /**
-     * @param array{exit_code: int, output: string} $result
-     *
-     * @return array{name: string, passed: bool, exit_code: int, output: string}
-     */
-    private static function stepOf(string $name, array $result): array
-    {
-        return ['name' => $name, 'passed' => $result['exit_code'] === 0] + $result;
     }
 
     /**
