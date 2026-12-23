@@ -23,6 +23,9 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - Each line written during a request has its `request_id` and its `trace_id` with any PSR-3 logger, not that of Orbel
   alone. A middleware takes the logger by the type of its constructor, `$app->use(Audit::class)`: a `Logger` that the
   project builds and hands over itself has no ids.
+- `orbel make resource` and `orbel make api` write two `final` classes of params, `CreateProductParams` and
+  `UpdateProductParams`: what a change accepts no longer follows from what a creation asks for. A class that extends
+  another one still works.
 
 ### Deprecated
 
