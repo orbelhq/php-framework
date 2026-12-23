@@ -26,7 +26,7 @@ parameters:
             Orbel\Domain: []
             Orbel\Filesystem: []
             Orbel\Foundation: [Orbel\Cache, Orbel\Codec, Orbel\Config, Orbel\Container, Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Filesystem, Orbel\Http, Orbel\Idempotency, Orbel\Log, Orbel\Mcp, Orbel\Routing, Orbel\Session, Orbel\Throttle, Orbel\Validation]
-            Orbel\Http: [Orbel\Codec, Orbel\Domain, Orbel\Filesystem, Orbel\Log]
+            Orbel\Http: [Orbel\Codec, Orbel\Domain, Orbel\Filesystem]
             Orbel\Idempotency: [Orbel\Codec, Orbel\Database, Orbel\Filesystem, Orbel\Http]
             Orbel\Log: [Orbel\Filesystem]
             Orbel\Mcp: [Orbel\Codec, Orbel\Http]

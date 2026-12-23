@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
+  `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
+
 ## [3.0.0] - 2026-12-23
 
 The next major version, 3.0: an application is written another way, simpler, and the same one in every language of

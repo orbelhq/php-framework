@@ -7,7 +7,7 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
-use Orbel\Http\RequestLog;
+use Orbel\Log\RequestLog;
 use Orbel\Log\ThrowableContext;
 use Orbel\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
