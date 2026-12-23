@@ -36,7 +36,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $tools = $request->getUri()->getPath() === self::PATH
+        $tools = EntryPoints::path($request) === self::PATH
             ? array_filter($this->app->router->endpoints, static fn(Endpoint $one): bool => $one->route->isTool)
             : [];
 

@@ -32,7 +32,7 @@ final class ApplicationTest extends ShopTestCase
 {
     public function testHealthAndReadyAnswerWithoutARoute(): void
     {
-        foreach (['/health', '/ready'] as $path) {
+        foreach (['/health', '/ready', '/health/'] as $path) {
             $this->get($path)
                 ->assertOk()
                 ->assertJson(['data' => ['status' => 'ok']])

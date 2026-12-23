@@ -26,6 +26,7 @@ final class ParamsTest extends TestCase
     #[TestWith(['price', 1.5])]
     #[TestWith(['isNew', false])]
     #[TestWith(['ids', [1, 2]])]
+    #[TestWith(['email', "o'neil.b+c@mail.xn--bcher-kva.eu"])]
     #[TestWith(['email', null])]
     public function testAValueThatFitsIsGiven(string $field, mixed $value): void
     {
@@ -37,6 +38,9 @@ final class ParamsTest extends TestCase
     #[TestWith(['text', 12, 'must be a string'])]
     #[TestWith(['text', null, 'must not be null'])]
     #[TestWith(['email', 'ada', 'must be a valid email address'])]
+    #[TestWith(['email', 'ada@localhost', 'must be a valid email address'])]
+    #[TestWith(['email', 'ada@[127.0.0.1]', 'must be a valid email address'])]
+    #[TestWith(['email', "ada@example.com\n", 'must be a valid email address'])]
     #[TestWith(['url', 'ftp://example.com', 'must be a valid http or https URL'])]
     #[TestWith(['url', 'javascript:alert(1)//https://', 'must be a valid http or https URL'])]
     #[TestWith(['uuid', "0b0e7c1e-52b1-4a50-9d0e-0c5d5c9f0a01\n", 'must be a UUID'])]
@@ -65,8 +69,8 @@ final class ParamsTest extends TestCase
             'ids.1' => ['The ids.1 field must be an integer.'],
             'addresses.0.city' => ['The addresses.0.city field must be at least 2 characters.'],
             'addresses.1.city' => ['The addresses.1.city field is required.'],
-            'home.city' => ['The home.city field is required.'],
-        ], self::errors(['ids' => [1, 'b'], 'addresses' => [['city' => 'A'], []], 'home' => []]));
+            'home' => ['The home field must be an object.'],
+        ], self::errors(['ids' => [1, 'b'], 'addresses' => [['city' => 'A'], (object) []], 'home' => []]));
     }
 
     public function testAValueTakesTheTypeOfItsProperty(): void
@@ -89,6 +93,7 @@ final class ParamsTest extends TestCase
 
     #[TestWith(['count', '7', 7])]
     #[TestWith(['price', '1.5', 1.5])]
+    #[TestWith(['price', '-1e3', -1000.0])]
     #[TestWith(['isNew', 'true', true])]
     #[TestWith(['isNew', 'false', false])]
     public function testTheTextOfAQueryIsReadAsTheTypeOfItsField(string $field, string $text, mixed $value): void
@@ -100,7 +105,12 @@ final class ParamsTest extends TestCase
 
     #[TestWith(['count', '7.5'])]
     #[TestWith(['count', '007x'])]
+    #[TestWith(['count', '+7'])]
     #[TestWith(['price', 'much'])]
+    #[TestWith(['price', '.5'])]
+    #[TestWith(['price', '+1.5'])]
+    #[TestWith(['price', '01.5'])]
+    #[TestWith(['price', ' 1.5'])]
     #[TestWith(['isNew', 'yes'])]
     public function testAnotherTextOfAQueryIsRefused(string $field, string $text): void
     {

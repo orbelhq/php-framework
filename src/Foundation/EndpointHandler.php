@@ -13,6 +13,7 @@ use Orbel\Http\JsonResponse;
 use Orbel\Http\Response;
 use Orbel\Routing\Call;
 use Orbel\Routing\Endpoint;
+use Orbel\Routing\Router;
 use Orbel\Validation\Params;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -39,7 +40,7 @@ final readonly class EndpointHandler implements RequestHandlerInterface
         $params = fn(): Params => new InputReader($this->endpoint)->read($request);
         $answer = $this->endpoint->action->run(new Call($request, $this->endpoint->parameters($this->parts), $params));
 
-        $response = self::response($request, $this->shown($answer));
+        $response = $this->response($request, $this->shown($answer));
 
         return match (true) {
             $answer instanceof Response => $this->validators->given($request, $response, $answer),
@@ -67,20 +68,20 @@ final readonly class EndpointHandler implements RequestHandlerInterface
         }
     }
 
-    private static function response(ServerRequestInterface $request, mixed $answer): ResponseInterface
+    private function response(ServerRequestInterface $request, mixed $answer): ResponseInterface
     {
         return match (true) {
             $answer === null => JsonResponse::noContent(),
             $answer instanceof ResponseInterface => $answer,
             $answer instanceof Page => JsonResponse::ok($answer->rows, $answer->meta()),
-            default => self::written($request, $answer),
+            default => $this->written($request, $answer),
         };
     }
 
-    private static function written(ServerRequestInterface $request, mixed $answer): ResponseInterface
+    private function written(ServerRequestInterface $request, mixed $answer): ResponseInterface
     {
         return match (true) {
-            $answer instanceof Created => self::created($request, $answer),
+            $answer instanceof Created => $this->created($request, $answer),
             $answer instanceof Accepted => self::accepted($answer),
             default => JsonResponse::ok($answer),
         };
@@ -115,16 +116,23 @@ final readonly class EndpointHandler implements RequestHandlerInterface
         return $response;
     }
 
-    private static function created(ServerRequestInterface $request, Created $created): ResponseInterface
+    private function created(ServerRequestInterface $request, Created $created): ResponseInterface
     {
         $response = JsonResponse::ok($created->response)->withStatus(201);
-        $location = $created->location ?? self::under($request->getUri()->getPath(), $created->id);
+        $location = $created->location ?? $this->under($request->getUri()->getPath(), $created->id);
 
         return $location === null ? $response : $response->withHeader('Location', $location);
     }
 
-    private static function under(string $path, int|string|null $id): ?string
+    /**
+     * The path of what was created, with the version that a client named in `Accept-Version`: the path leads there
+     * without the header.
+     */
+    private function under(string $path, int|string|null $id): ?string
     {
-        return $id === null ? null : sprintf('%s/%s', rtrim($path, '/'), rawurlencode((string) $id));
+        $isShort = $this->endpoint->version !== null && !Router::isVersioned($path);
+        $version = $isShort ? '/v' . $this->endpoint->version : '';
+
+        return $id === null ? null : sprintf('%s%s/%s', $version, rtrim($path, '/'), rawurlencode((string) $id));
     }
 }

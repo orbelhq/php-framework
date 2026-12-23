@@ -6,9 +6,11 @@ namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Stream;
 use Orbel\Codec\Json;
+use Orbel\Http\QueryString;
 use Orbel\Mcp\Server;
 use Orbel\Routing\Endpoint;
 use Orbel\Routing\Segment;
+use Orbel\Validation\Field;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -51,7 +53,7 @@ final readonly class ToolCalls
 
     private static function text(mixed $value): string
     {
-        return is_scalar($value) ? (string) $value : '';
+        return is_string($value) || is_int($value) ? (string) $value : '';
     }
 
     /**
@@ -67,11 +69,12 @@ final readonly class ToolCalls
         );
         $fields = array_diff_key($arguments, array_flip(array_column($endpoint->action->segments, 'text')));
         $isQuery = $endpoint->action->readsQuery();
-        $uri = $this->message->getUri()->withPath('/' . implode('/', $parts))->withQuery('');
+        $query = $isQuery ? QueryString::write(self::texts($endpoint, $fields)) : '';
+        $uri = $this->message->getUri()->withPath('/' . implode('/', $parts))->withQuery($query);
+        parse_str($query, $values);
 
-        return $this->bare()->withMethod($endpoint->route->method)->withUri($uri, true)
-            ->withQueryParams($isQuery ? array_map(self::written(...), $fields) : [])
-            ->withBody(Stream::create($isQuery || $fields === [] ? '' : Json::encode($fields)));
+        return $this->bare()->withMethod($endpoint->route->method)->withUri($uri, true)->withQueryParams($values)
+            ->withBody(Stream::create($isQuery || $fields === [] ? '' : Json::encode((object) $fields)));
     }
 
     private function bare(): ServerRequestInterface
@@ -85,11 +88,33 @@ final readonly class ToolCalls
     }
 
     /**
+     * The arguments as a query writes them: each element of a list, and nothing for null.
+     *
+     * @param array<array-key, mixed> $arguments
+     *
+     * @return array<array-key, list<string>>
+     */
+    private static function texts(Endpoint $endpoint, array $arguments): array
+    {
+        $fields = $endpoint->action->params->fields ?? [];
+        $names = array_column(array_filter($fields, static fn(Field $field): bool => $field->isList()), 'name');
+        $texts = [];
+
+        foreach ($arguments as $name => $value) {
+            $values = is_array($value) && in_array($name, $names, true) ? $value : [$value];
+            $sent = array_filter($values, static fn(mixed $one): bool => $one !== null);
+            $texts[$name] = array_map(self::written(...), array_values($sent));
+        }
+
+        return $texts;
+    }
+
+    /**
      * A value as a query writes it: `true` for true, `7` for 7.
      */
-    private static function written(mixed $value): mixed
+    private static function written(mixed $value): string
     {
-        return is_bool($value) || is_int($value) || is_float($value) ? Json::encode($value) : $value;
+        return is_string($value) ? $value : Json::encode($value);
     }
 
     /**

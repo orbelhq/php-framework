@@ -108,6 +108,21 @@ final class McpVersionTest extends TestCase
     public function testWhatIsNoMessageAnswers400(): void
     {
         self::assertAnswer([400, -32600], self::send(['jsonrpc' => '2.0', 'id' => 1]));
+        self::assertAnswer([400, -32600], self::send(['jsonrpc' => '1.0', 'id' => 1, 'method' => 'ping']));
+    }
+
+    #[TestWith([null])]
+    #[TestWith([1.5])]
+    #[TestWith([true])]
+    #[TestWith([['a' => 1]])]
+    public function testAnIdIsATextOrAnInteger(mixed $id): void
+    {
+        self::assertAnswer([400, -32600], self::send(['id' => $id] + self::message('tools/list')));
+    }
+
+    public function testTheAnswerHasTheIdOfTheMessage(): void
+    {
+        self::send(['id' => 'seven'] + self::message('ping'))->assertJsonPath('id', 'seven');
     }
 
     /**
