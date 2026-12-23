@@ -6,6 +6,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A malformed `Host`, such as `a:b`, answers `400` on every server (RFC 9110): FrankenPHP and PHP-FPM served it.
+
 ## [3.0.0-rc.2] - 2026-12-23
 
 ### Changed

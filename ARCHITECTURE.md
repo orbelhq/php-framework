@@ -11,7 +11,7 @@ public/index.php (project)
       ├─ GlobalRequest          the PSR-7 request of the PHP globals; `400` when it cannot be read
       └─ Application::handle
           └─ Dispatcher         the id of the request, its line in the log in debug
-              ├─ EntryPoints    `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
+              ├─ EntryPoints    `400` to a malformed `Host`, `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
               ├─ Pipeline       the middlewares of `$app->use()`, such as `Cors`, and the `throttle()`
               │   └─ McpEndpoint       `POST /mcp`, when a route is a tool; any other request goes on
               │       └─ RouteHandler  finds the route, `404` or `405`; answers every error below

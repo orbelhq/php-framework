@@ -44,6 +44,47 @@ final class HostsTest extends TestCase
         self::assertTrue(new Hosts(['Api.Example.com', '192.0.2.1', '2001:DB8::1'])->own($header));
     }
 
+    #[TestWith([''])]
+    #[TestWith(['API_1.example.com:8000'])]
+    #[TestWith(['192.0.2.1:'])]
+    #[TestWith(['[2001:DB8::1]:443'])]
+    #[TestWith(['xn--caf-dma.example'])]
+    public function testAHostWithOrWithoutAPortIsWellFormed(string $header): void
+    {
+        self::assertTrue(Hosts::isWellFormed($header));
+    }
+
+    #[TestWith(['a:b'])]
+    #[TestWith(['localhost:80:80'])]
+    #[TestWith(['[::1'])]
+    #[TestWith(['[::1]x'])]
+    #[TestWith(['[:]'])]
+    #[TestWith(['[192.0.2.1]'])]
+    #[TestWith(['a%zz'])]
+    #[TestWith(['2001:db8::1'])]
+    #[TestWith(['user@api.example.com'])]
+    #[TestWith(['api.example.com, evil.example'])]
+    #[TestWith(["api.example.com\n"])]
+    public function testAnythingElseIsMalformed(string $header): void
+    {
+        self::assertFalse(Hosts::isWellFormed($header));
+    }
+
+    /**
+     * @param array<string, string> $settings
+     */
+    #[TestWith(['/v1/users', []])]
+    #[TestWith(['/health', []])]
+    #[TestWith(['/v1/users', ['APP_HOSTS' => 'api.example.com']])]
+    public function testAMalformedHostAnswers400(string $path, array $settings): void
+    {
+        $refused = self::get($path, 'a:b', $settings);
+
+        self::assertSame(400, $refused->status());
+        self::assertSame('The Host header is malformed.', $refused->json()['detail'] ?? null);
+        self::assertNotSame('', $refused->header('X-Request-Id'));
+    }
+
     public function testInDebugTheApiAnswersItsHostsOnly(): void
     {
         $refused = self::get('/v1/users', 'evil.example', ['APP_DEBUG' => 'true']);
