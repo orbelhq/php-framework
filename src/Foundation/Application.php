@@ -51,7 +51,12 @@ final class Application implements RequestHandlerInterface
     /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
     private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
-    /** The services of the API, given to a constructor or to a controller by their type. */
+    /**
+     * The services of the API, given to a constructor or to a controller by their type.
+     *
+     * @deprecated 3.x Will be internal in 4.0, and neither `Container` nor `Application` will be injected: name
+     *     the services that a class uses in its constructor. `bootstrap/` alone may still set a service here in 3.x.
+     */
     public readonly Container $container;
 
     /**
@@ -266,11 +271,7 @@ final class Application implements RequestHandlerInterface
 
     /**
      * What the API needs besides its database, with the services that each function names by their type:
-     *
-     * ```php
-     * $app->checks(static fn(PaymentGateway $payments) => $payments->ping());
-     * ```
-     *
+     * `$app->checks(static fn(PaymentGateway $payments) => $payments->ping());`
      * While one throws, `GET /ready` answers `503`, and a load balancer sends no request to the instance.
      */
     public function checks(Closure ...$checks): self

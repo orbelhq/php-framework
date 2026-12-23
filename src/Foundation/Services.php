@@ -34,6 +34,7 @@ final class Services
     public static function of(Env $env, string $folder): Container
     {
         $container = new Container();
+        // Deprecated, as is the `Application` that joins it: 4.0 injects neither, a class names what it uses.
         $container->instance(Container::class, $container);
         $container->instance(Env::class, $env);
         $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
