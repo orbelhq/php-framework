@@ -82,7 +82,10 @@ applies a rule of the model to the row that it holds.
 - The commands are words: `orbel make resource`, `orbel migrate status`, `orbel cache clear`, `orbel version new`. They
   were `make:resource`, `migrate:status`, `cache:clear` and `version:new`. `make:controller` and the others that wrote
   one class, and `cache:prune`, are gone: a worker prunes the cache itself.
-- `TestCase::environment()` is `settings()`. Each test has a database in memory, with its migrations applied.
+- `TestCase::environment()` is `settings()`. Each test starts with tables that the migrations just created, in
+  memory with SQLite. On PostgreSQL or MySQL, create once the database of the tests, `app_test` for the `app` of
+  `DATABASE_URL`: `CREATE DATABASE app_test OWNER app` on PostgreSQL, `CREATE DATABASE app_test` then
+  `GRANT ALL ON app_test.* TO app` on MySQL. The tests erase it.
 - The limits of `orbel check` are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
   included.
 

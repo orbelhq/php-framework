@@ -102,7 +102,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Stubs/` holds the templates of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |
 | `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule` |
-| `Testing` | The base class of the tests of a project: an API of its own for each test, called without a server | `TestCase` |
+| `Testing` | The base class of the tests of a project: an API of its own for each test, called without a server, on a database that only the tests use | `TestCase`, `TestDatabase` |
 
 Other folders:
 

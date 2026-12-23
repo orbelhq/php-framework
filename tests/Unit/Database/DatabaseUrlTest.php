@@ -40,6 +40,16 @@ final class DatabaseUrlTest extends TestCase
         self::assertSame([['timeout' => 5000]], $database->select('PRAGMA busy_timeout'));
     }
 
+    #[TestWith(['sqlite:storage/api.sqlite', 'sqlite::memory:'])]
+    #[TestWith(['postgres://ada:secret@db:5432/shop', 'postgres://ada:secret@db:5432/shop_test'])]
+    #[TestWith(['postgres://db/caf%C3%A9?sslmode=require', 'postgres://db/caf%C3%A9_test?sslmode=require'])]
+    #[TestWith(['mysql://db/shop_test', 'mysql://db/shop_test_test'])]
+    #[TestWith(['', ''])]
+    public function testTheTestsHaveADatabaseOfTheirOwnBesideTheOneOfTheApi(string $url, string $expected): void
+    {
+        self::assertSame($expected, DatabaseUrl::forTests($url));
+    }
+
     #[TestWith([''])]
     #[TestWith(['sqlite:'])]
     #[TestWith(['oracle://ada:secret@db/shop'])]

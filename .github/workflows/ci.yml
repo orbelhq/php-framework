@@ -102,6 +102,12 @@ jobs:
       - name: Install dependencies
         uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
 
+      # The database of the tests of a project, beside the one of the server tests.
+      - name: Create the test databases
+        run: |
+          psql postgres://orbel:orbel@127.0.0.1:5432/orbel -c 'CREATE DATABASE orbel_test'
+          mysql -h 127.0.0.1 -u root -porbel -e 'CREATE DATABASE orbel_test; GRANT ALL ON orbel_test.* TO orbel'
+
       # SQLite runs in every other job; these tests reach a real server.
       - name: PostgreSQL
         run: vendor/bin/phpunit --no-progress server-tests

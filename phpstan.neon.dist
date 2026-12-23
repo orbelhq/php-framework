@@ -32,7 +32,7 @@ parameters:
             Orbel\Routing: [Orbel\Data, Orbel\Domain, Orbel\Http, Orbel\Session, Orbel\Validation]
             Orbel\ServerTests: [Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Tests]
             Orbel\Session: [Orbel\Cache, Orbel\Http]
-            Orbel\Testing: [Orbel\Filesystem, Orbel\Foundation, Orbel\Http]
+            Orbel\Testing: [Orbel\Config, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Http]
             Orbel\Tests: [Orbel\Cache, Orbel\Config, Orbel\Console, Orbel\Container, Orbel\Cors, Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Log, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Session, Orbel\Testing, Orbel\Throttle, Orbel\Validation]
             Orbel\Throttle: [Orbel\Cache, Orbel\Http]
             Orbel\Validation: [Orbel\Filesystem, Orbel\Http]
