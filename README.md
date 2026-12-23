@@ -143,7 +143,7 @@ PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
 | --- | --- |
 | FrankenPHP, worker mode | The default. The API starts once per worker, which prunes the cache by itself |
 | PHP-FPM | The API starts for each request, so it reads every route each time. Run `orbel cache prune` from cron, every 15 minutes |
-| RoadRunner | `new WorkerRunner($app)->serve($psr7->waitRequest(...), $psr7->respond(...))` |
+| RoadRunner | `new WorkerRunner($app)->serve($psr7->waitRequest(...), $psr7->respond(...))`. To restart a worker after some requests, set `http.pool.max_jobs` of RoadRunner, not `MAX_REQUESTS` |
 | Swoole | Not supported with coroutines: the requests that it runs together would share a connection to the database |
 
 ## Versions and Support

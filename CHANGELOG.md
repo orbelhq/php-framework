@@ -6,6 +6,16 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `MAX_REQUESTS` no longer applies to `WorkerRunner::serve()`: a worker that left by itself lost the request that the
+  server was handing over. With RoadRunner, set `http.pool.max_jobs` instead.
+
+### Fixed
+
+- `WorkerRunner::serve()` answers `400` to a malformed request, such as one with `Host: a:b`, instead of ending the
+  worker, and logs a fatal error.
+
 ## [3.0.0-rc.1] - 2026-12-23
 
 The next major version, 3.0: an application is written another way, simpler, and the same one in every language of

@@ -19,12 +19,12 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A worker restarts
+ * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A FrankenPHP worker restarts
  * after `MAX_REQUESTS` requests (0, the default, for never), read from the `Env`: `.env` or the process environment,
  * where the `env` of the FrankenPHP worker directive puts it.
- * In debug, each request is logged. `run()` turns `display_errors` off: a warning or a notice of a route answers
- * `500` ({@see Application}), and a fatal error is logged, then answered `500` when nothing of a response has left
- * (see {@see PhpErrors}).
+ * In debug, each request is logged. `run()` and `serve()` turn `display_errors` off: a warning or a notice of a route
+ * answers `500` ({@see Application}), and a fatal error is logged (see {@see PhpErrors}). `run()` then answers it `500`
+ * when nothing of a response has left.
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
  * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
@@ -53,7 +53,8 @@ final readonly class WorkerRunner
         }
 
         $handleRequest = frankenphp_handle_request(...);
-        $this->loop(fn(): bool => $this->serveOne($handleRequest));
+        $max = $this->app->container->make(Env::class)->int('MAX_REQUESTS');
+        $this->loop(fn(): bool => $this->serveOne($handleRequest), $max);
     }
 
     /**
@@ -65,39 +66,59 @@ final readonly class WorkerRunner
      * ```
      *
      * It does what FrankenPHP gets from {@see run()}: the connection to the database is checked before each request,
-     * and the cache pruned after a response.
+     * the cache pruned after a response, a malformed request answered `400` and a fatal error logged.
      *
-     * @param Closure(): ?ServerRequestInterface $next waits for a request; null ends the worker
+     * The server alone ends the worker, and `MAX_REQUESTS` does not apply: a worker that left by itself would lose
+     * the request that the server is handing over. RoadRunner restarts a worker after `http.pool.max_jobs` requests,
+     * and answers `500` itself after a fatal error.
+     *
+     * @param Closure(): ?ServerRequestInterface $next waits for a request; null ends the worker, and an
+     *                                                 `InvalidArgumentException` of PSR-7 is a malformed request
      * @param Closure(ResponseInterface): mixed $send
      */
     public function serve(Closure $next, Closure $send): void
     {
         PhpErrors::hidden();
-        $this->loop(function () use ($next, $send): bool {
-            $request = $next();
-
-            if ($request === null) {
-                return false;
-            }
-
-            $this->recheckDatabase();
-            $send($this->app->handle($request));
-
-            return true;
-        });
+        new PhpErrors($this->logger(...))->onFatal(static fn() => null);
+        $this->loop(fn(): bool => $this->serveNext($next, $send));
     }
 
     /**
-     * Serves requests until the server stops the worker or the worker has served its maximum.
+     * Serves the next request that the server hands over; false when the server stops the worker.
      *
-     * @param Closure(): bool $serveOne false when the server stops the worker
+     * @param Closure(): ?ServerRequestInterface $next
+     * @param Closure(ResponseInterface): mixed $send
      */
-    private function loop(Closure $serveOne): void
+    private function serveNext(Closure $next, Closure $send): bool
     {
-        $max = $this->app->container->make(Env::class)->int('MAX_REQUESTS');
+        try {
+            $request = $next();
+        } catch (InvalidArgumentException) {
+            $send(self::malformed());
+
+            return true;
+        }
+
+        if ($request === null) {
+            return false;
+        }
+
+        $this->recheckDatabase();
+        $send($this->app->handle($request));
+
+        return true;
+    }
+
+    /**
+     * Serves requests until the server stops the worker or the worker has served its maximum, 0 for none.
+     *
+     * @param Closure(): bool $serve serves one request; false when the server stops the worker
+     */
+    private function loop(Closure $serve, int $max = 0): void
+    {
         $pruneAt = time();
 
-        for ($served = 0; self::below($served, $max) && $serveOne(); ++$served) {
+        for ($served = 0; self::below($served, $max) && $serve(); ++$served) {
             gc_collect_cycles();
             $pruneAt = $this->pruneFrom($pruneAt);
         }
@@ -147,7 +168,7 @@ final readonly class WorkerRunner
         try {
             $request = $this->app->container->make(GlobalRequest::class)->read();
         } catch (InvalidArgumentException) {
-            return self::failed(400, 'The request is malformed.');
+            return self::malformed();
         }
 
         return $this->app->handle($request);
@@ -206,6 +227,11 @@ final readonly class WorkerRunner
 
             return null;
         }
+    }
+
+    private static function malformed(): ResponseInterface
+    {
+        return self::failed(400, 'The request is malformed.');
     }
 
     /**

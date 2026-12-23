@@ -21,6 +21,8 @@ use Psr\Log\LoggerInterface;
  */
 final class WorkerErrorsTest extends TestCase
 {
+    private const string STOPPED = 'CRITICAL PHP stopped: Allowed memory size of 16777216 bytes exhausted';
+
     #[RunInSeparateProcess]
     public function testAWarningOfARouteAnswers500WithTheIdOfTheRequest(): void
     {
@@ -38,15 +40,33 @@ final class WorkerErrorsTest extends TestCase
 
     public function testAFatalErrorIsLoggedAndAnswered500(): void
     {
-        $command = [PHP_BINARY, '-d', 'memory_limit=16M', dirname(__DIR__) . '/Fixtures/exhausted-worker.php'];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        self::assertIsResource($process);
-        [$output, $log] = [stream_get_contents($pipes[1]), stream_get_contents($pipes[2])];
-        proc_close($process);
+        [$output, $log] = self::exhausted('run');
 
         self::assertSame('{"type":"about:blank","title":"Internal Server Error","status":500}', $output);
-        $stopped = 'CRITICAL PHP stopped: Allowed memory size of 16777216 bytes exhausted';
-        self::assertStringContainsString($stopped, (string) $log);
+        self::assertStringContainsString(self::STOPPED, $log);
+    }
+
+    public function testAFatalErrorIsLoggedAndLeftForTheServerToAnswer(): void
+    {
+        [$output, $log] = self::exhausted('serve');
+
+        self::assertSame('', $output);
+        self::assertStringContainsString(self::STOPPED, $log);
+    }
+
+    /**
+     * @return array{string, string} what a worker that fills its memory wrote on its output, and its log
+     */
+    private static function exhausted(string $method): array
+    {
+        $worker = dirname(__DIR__) . '/Fixtures/exhausted-worker.php';
+        $command = [PHP_BINARY, '-d', 'memory_limit=16M', $worker, $method];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $written = [(string) stream_get_contents($pipes[1]), (string) stream_get_contents($pipes[2])];
+        proc_close($process);
+
+        return $written;
     }
 
     private static function app(LoggerInterface $logger): Application
