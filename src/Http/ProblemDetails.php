@@ -73,22 +73,28 @@ final class ProblemDetails
         511 => 'Network Authentication Required',
     ];
 
-    public static function fromThrowable(Throwable $error, bool $debug): ResponseInterface
+    /**
+     * @param array{instance?: string} $instance what names the request, {@see RequestId::instance()}
+     */
+    public static function fromThrowable(Throwable $error, bool $debug, array $instance = []): ResponseInterface
     {
         $status = self::status($error);
 
         return match (true) {
-            $error instanceof HttpException => self::refusal($error),
+            $error instanceof HttpException => self::refusal($error, $instance),
             $error instanceof TakenException => self::response($status, 'The request is invalid.', [
                 'errors' => [$error->field => [$error->getMessage()]],
-            ]),
-            default => self::response($status, $status < 500 || $debug ? $error->getMessage() : ''),
+            ] + $instance),
+            default => self::response($status, $status < 500 || $debug ? $error->getMessage() : '', $instance),
         };
     }
 
-    private static function refusal(HttpException $error): ResponseInterface
+    /**
+     * @param array{instance?: string} $instance that of the error, if it has one, stays
+     */
+    private static function refusal(HttpException $error, array $instance): ResponseInterface
     {
-        $response = self::response($error->status, $error->getMessage(), $error->extensions);
+        $response = self::response($error->status, $error->getMessage(), $error->extensions + $instance);
 
         foreach ($error->headers as $name => $value) {
             $response = $response->withHeader($name, $value);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\PHPStan;
 
+use Closure;
 use Override;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
@@ -13,7 +14,8 @@ use PHPStan\Rules\Rule;
 /**
  * Keeps each class of a domain to its role: the controller knows HTTP and calls the service, the service knows the
  * storage, the params and the model know neither. Another domain and the seeds call the service of a domain, with its
- * params, and read its model; `bootstrap/routes.php` lists its routes, or its module, and nothing else.
+ * params, and read its model; `bootstrap/routes.php` and the middlewares of `bootstrap/middleware/` use its routes, or
+ * its module, and nothing else.
  *
  * The layers of a rich domain are roles too: `Http` uses `Application`, which uses `Domain`, and only `Infrastructure`
  * knows the storage. Its module, which binds the ports to their adapters, uses them all.
@@ -59,6 +61,12 @@ final readonly class RoleRule implements Rule
     private const string LIST_ONLY = '%s: bootstrap/routes.php lists the routes or the module of each domain, and uses '
         . 'nothing else of it.';
 
+    /** The folder of the namespace `Bootstrap\Middleware`, in any case. */
+    private const string MIDDLEWARE = '#^bootstrap/middleware/#i';
+
+    private const string TECHNICAL = '%s: a middleware of bootstrap/ is technical, it uses no storage, and nothing of '
+        . 'a domain but its routes or its module. One of a domain goes in its folder.';
+
     private const string INSIDE = '%s is not for this role: routes use the controller, which uses the service, which '
         . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
 
@@ -82,7 +90,8 @@ final readonly class RoleRule implements Rule
         $own = Role::declaredIn($nodes);
         $isSeed = str_starts_with($file, 'database/');
         $refusal = match (true) {
-            str_starts_with($file, 'bootstrap/routes.') => self::inRoutes(...),
+            str_starts_with($file, 'bootstrap/routes.') => self::inBootstrap(self::LIST_ONLY),
+            preg_match(self::MIDDLEWARE, $file) === 1 => self::inBootstrap(self::TECHNICAL),
             $own !== null, $isSeed => static fn(string $class): string => self::refusal($own, $class),
             default => static fn(): string => '',
         };
@@ -91,16 +100,18 @@ final readonly class RoleRule implements Rule
     }
 
     /**
-     * Why `bootstrap/routes.php` may not use a class, empty when it may.
+     * Why `bootstrap/routes.php` or a technical middleware may not use a class, empty when it may.
+     *
+     * @return Closure(string): string
      */
-    private static function inRoutes(string $class): string
+    private static function inBootstrap(string $reason): Closure
     {
-        $isRefused = !in_array(Role::of($class)->name ?? 'Routes', ['Routes', 'Module', ''], true)
-            || preg_match(self::STORAGE, $class) === 1;
+        return static function (string $class) use ($reason): string {
+            $isRefused = !in_array(Role::of($class)->name ?? 'Routes', ['Routes', 'Module', ''], true)
+                || preg_match(self::STORAGE, $class) === 1;
 
-        return $isRefused
-            ? sprintf(self::LIST_ONLY, $class)
-            : '';
+            return $isRefused ? sprintf($reason, $class) : '';
+        };
     }
 
     /**

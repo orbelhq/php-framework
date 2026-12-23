@@ -44,6 +44,15 @@ final class BypassesTest extends TestCase
         self::assertSame([], $this->bypasses());
     }
 
+    public function testCodeOutOfTheFoldersOfTheProjectIsABypass(): void
+    {
+        $this->write('bootstrap/app.php', "<?php\n");
+        $this->write('config/api.php', "<?php\n");
+
+        self::assertSame(['config/api.php is out of the folders of a project: src/ holds the domains, bootstrap/ what '
+            . 'they share, with its middleware/, then database/, public/ and tests/'], $this->bypasses());
+    }
+
     public function testACommentThatSilencesAToolIsABypass(): void
     {
         $this->write('src/Silenced.php', implode("\n", [

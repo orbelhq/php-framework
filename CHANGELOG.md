@@ -6,6 +6,36 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+What Go 2.0 brought, so that the four languages answer the same way. [UPGRADE.md](UPGRADE.md) says what may change.
+
+### Added
+
+- `Route::cache(3600)` lets a client use the answer of a `GET` without asking again; the answer to a signed-in request
+  stays private.
+- `Orbel\Http\Accepted` answers `202` for a work that ends later, with its `Location` and its `Retry-After`.
+- `Precondition::expectedInt()` and `expectedString()` give the version of `If-Match` to a use case that compares it
+  itself, and refuses with an error of its own domain.
+- `orbel make migration idempotency` writes the table that the `idempotent()` routes need, for the database of the
+  project. Without it, a worker does not start and `GET /ready` answers `500`: each request did, one by one.
+- A problem document has its `instance`, `urn:orbel:request:<id>`, the `request_id` of the log.
+- An answer that an `Idempotency-Key` already got says `Idempotent-Replayed: true`.
+
+### Changed
+
+- A write whose handler takes no `Precondition` answers `412` to an `If-None-Match` too: a `PUT` with `If-None-Match: *`
+  wrote over the resource that it asked to leave alone.
+- `orbel check` refuses a PHP file out of `bootstrap/`, `bootstrap/middleware/`, `database/`, `examples/`, `public/`,
+  `src/` and `tests/`, such as `config/api.php`, a middleware of `bootstrap/middleware/` that uses the storage or a
+  domain, and a use case, in `Application`, that calls a function of the system, such as `getenv()`.
+
+### Fixed
+
+- A handler that takes a `Precondition` and never compares the `If-Match` sent answers a logged `500`: it answered a
+  success, as if the version had been checked. What it wrote stays, unless the route is `idempotent()`.
+- The `409` of a request that still runs says in `Retry-After` what is left of its lease, no longer `1`.
+- `?status=` and `?page=` are parameters left out, no longer wrong values.
+- A version of an aggregate that ends with `-gzip`, the end of a compressed tag, is refused.
+
 ## [3.0.0] - 2026-12-23
 
 The next major version, 3.0: an application is written another way, simpler, and the same one in every language of

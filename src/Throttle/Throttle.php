@@ -7,6 +7,7 @@ namespace Orbel\Throttle;
 use InvalidArgumentException;
 use Orbel\Cache\Counter;
 use Orbel\Http\ProblemDetails;
+use Orbel\Http\RequestId;
 use Orbel\Http\TrustedProxies;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -63,7 +64,7 @@ final class Throttle implements MiddlewareInterface
         $reset = ($window + 1) * $this->seconds - $now;
 
         $response = $count > $this->requests
-            ? self::tooMany($reset)
+            ? self::tooMany($request, $reset)
             : $handler->handle($request);
 
         return $this->tells($response, max(0, $this->requests - $count), $reset);
@@ -85,11 +86,12 @@ final class Throttle implements MiddlewareInterface
                 ->withAddedHeader('RateLimit', sprintf('%s;a=%d;w=%d', $policy, $remaining, $reset));
     }
 
-    private static function tooMany(int $reset): ResponseInterface
+    private static function tooMany(ServerRequestInterface $request, int $reset): ResponseInterface
     {
         $detail = sprintf('Retry in %d seconds.', $reset);
 
-        return ProblemDetails::response(429, $detail)->withHeader('Retry-After', (string) $reset);
+        return ProblemDetails::response(429, $detail, RequestId::instance($request))
+            ->withHeader('Retry-After', (string) $reset);
     }
 
     /**

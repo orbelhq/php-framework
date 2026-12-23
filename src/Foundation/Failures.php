@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
+use Orbel\Http\RequestId;
 use Orbel\Http\RequestLog;
 use Orbel\Log\ThrowableContext;
 use Orbel\Validation\ValidationException;
@@ -34,7 +35,7 @@ final readonly class Failures
             $this->log($error, $request);
         }
 
-        return ProblemDetails::fromThrowable($error, $this->app->isDebug);
+        return ProblemDetails::fromThrowable($error, $this->app->isDebug, RequestId::instance($request));
     }
 
     /**

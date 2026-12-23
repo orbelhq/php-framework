@@ -44,6 +44,26 @@ final readonly class TableSql
         return "CREATE TABLE {$this->quoted($table)} (\n    {$lines}\n);\n";
     }
 
+    /**
+     * The table of the keys that the clients of the `idempotent()` routes send. The `TEXT` of MySQL ends at 64 KB.
+     */
+    public function idempotencyKeys(): string
+    {
+        $text = $this->driver === 'mysql' ? 'MEDIUMTEXT' : 'TEXT';
+
+        return <<<SQL
+            CREATE TABLE idempotency_keys (
+                id VARCHAR(64) PRIMARY KEY,
+                fingerprint VARCHAR(64) NOT NULL,
+                owner VARCHAR(32) NOT NULL,
+                response {$text} NOT NULL,
+                expires_at BIGINT NOT NULL
+            );
+            CREATE INDEX idempotency_keys_expires_at ON idempotency_keys (expires_at);
+
+            SQL;
+    }
+
     private function column(Property $property): string
     {
         return sprintf(

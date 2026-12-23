@@ -70,6 +70,14 @@ final readonly class RouteHandler implements RequestHandlerInterface
         return [...$route->middlewares, ...($route->isIdempotent ? [Idempotency::class] : [])];
     }
 
+    private static function kept(
+        Route $route,
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+    ): ResponseInterface {
+        return $route->maxAge === null ? $response : HttpSemantics::kept($request, $response, $route->maxAge);
+    }
+
     /**
      * Every response of a route of a deprecated version says so, an error too.
      *
@@ -81,7 +89,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         $pipeline = Pipeline::of($this->app->container, self::middlewares($endpoint->route), $handler);
 
         try {
-            $response = $pipeline->handle($request);
+            $response = self::kept($endpoint->route, $request, $pipeline->handle($request));
         } catch (Throwable $error) {
             $response = $this->failures->answer($error, $request);
         }

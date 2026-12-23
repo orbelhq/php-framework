@@ -52,6 +52,7 @@ final readonly class WorkerRunner
             return;
         }
 
+        $this->checkKeys();
         $handleRequest = frankenphp_handle_request(...);
         $max = $this->app->container->make(Env::class)->int('MAX_REQUESTS');
         $this->loop(fn(): bool => $this->serveOne($handleRequest), $max);
@@ -80,7 +81,21 @@ final readonly class WorkerRunner
     {
         PhpErrors::hidden();
         new PhpErrors($this->logger(...))->onFatal(static fn() => null);
+        $this->checkKeys();
         $this->loop(fn(): bool => $this->serveNext($next, $send));
+    }
+
+    /**
+     * A worker does not start without the table that its routes need. A database that is down is another matter: the
+     * worker starts, and `GET /ready` tells.
+     */
+    private function checkKeys(): void
+    {
+        $this->logged('The idempotency keys could not be checked', function (): bool {
+            $this->app->checkKeys();
+
+            return true;
+        });
     }
 
     /**

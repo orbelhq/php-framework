@@ -55,7 +55,7 @@ A stored model is never an answer: the start refuses a handler that returns one,
 
 | Rule | Behaviour |
 | --- | --- |
-| Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401` |
+| Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401`. `Route::cache(3600)` gives `max-age=3600` to a `200` instead, `private` for the same requests |
 | Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url, or the version that `Response::etag()` names; a matching `If-None-Match` answers `304` without a body. A `201`, a `PUT` or a `PATCH` that answers what a `GET` of the resource answers has the same `ETag` (`Validators`) |
 | Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
@@ -65,8 +65,10 @@ A write based on an older version (RFC 9110 §13.1) is refused where the row is 
 `Precondition`, and gives `$condition->on(UserResponse::of(...))` to `Table::update()` or `delete()`. The table runs it
 on the row that its transaction has locked, so of two writes with the same `If-Match`, the second gets `412`. A model
 with a version of its own gives it, `$condition->version($order->version)`, and its response names it too, `->etag()`.
-A write whose handler takes no `Precondition` answers `412` to an `If-Match`, before it runs: the client would believe
-that it was checked. A route with `->requirePrecondition()` answers `428` to a request without one (RFC 6585).
+A use case that compares the version itself takes it from `$condition->expectedInt()` or `expectedString()`.
+A write whose handler takes no `Precondition` answers `412` to an `If-Match` or an `If-None-Match`, before it runs: the
+client would believe that it was checked. A handler that takes one and never compares the `If-Match` sent is a fault of
+the code, a logged `500`. A route with `->requirePrecondition()` answers `428` to a request without one (RFC 6585).
 
 ### Storing
 
@@ -86,13 +88,17 @@ bound.
 gets an answer kept for it. The row of `idempotency_keys` is named by a hash of the `Actor` (or else of the
 `Authorization` header), the method, the path and the key.
 
-1. `Keys::claim()` stores the row, committed at once, for a lease of 60 seconds: the same request answers `409`.
+1. `Keys::claim()` stores the row, committed at once, for a lease of 60 seconds: the same request answers `409`, with
+   what is left of the lease in `Retry-After`. An answer that was kept is given again with `Idempotent-Replayed: true`.
 2. `Keys::keep()` opens the transaction of the handler, and holds the row in it. The answer is written there, beside
    what the handler writes: a crash leaves both or none.
 3. An exception or a `5xx` rolls all of it back and gives the key up. After a crash, the end of the lease does.
 
 A handler that outlasts its lease still holds its row: another request waits for it on the lock, then reads its answer,
 or gets a `503` when the wait is too long, 5 seconds on SQLite.
+
+`orbel make migration idempotency` writes the table. Without it, a worker does not start, and `GET /ready` answers `500`:
+PHP-FPM starts the API again for each request, and checks the table there only.
 
 ## Modules
 

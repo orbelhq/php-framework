@@ -37,7 +37,9 @@ final readonly class PageRequest
      */
     public static function of(array $query): self
     {
-        return new self(self::integer($query['page'] ?? 1), self::integer($query['per_page'] ?? self::DEFAULT_SIZE));
+        $given = array_filter($query, static fn(mixed $value): bool => $value !== '');
+
+        return new self(self::integer($given['page'] ?? 1), self::integer($given['per_page'] ?? self::DEFAULT_SIZE));
     }
 
     public function offset(): int

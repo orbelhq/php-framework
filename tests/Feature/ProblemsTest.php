@@ -32,24 +32,29 @@ final class ProblemsTest extends TestCase
 {
     private const string TYPE = 'https://example.com/problems/closed';
 
+    /** The id of the request, that the log has too. */
+    private const array INSTANCE = ['instance' => 'urn:orbel:request:7'];
+
     public function testAnErrorOfADomainThatImportsNothingHasAStatus(): void
     {
         self::answer(new StaleDraft('Read it again.'), [StaleDraft::class => 412])
             ->assertStatus(412)
-            ->assertJson(self::problem('about:blank', 'Precondition Failed', 412) + ['detail' => 'Read it again.']);
+            ->assertJson(self::problem('about:blank', 'Precondition Failed', 412)
+                + ['detail' => 'Read it again.'] + self::INSTANCE);
     }
 
     public function testAProblemNamesItsTypeAndItsTitle(): void
     {
         self::answer(new AlreadyCancelled(7), [AlreadyCancelled::class => new Problem(410, self::TYPE, 'Closed')])
             ->assertStatus(410)
-            ->assertJson(self::problem(self::TYPE, 'Closed', 410) + ['detail' => 'Order 7 is already cancelled.']);
+            ->assertJson(self::problem(self::TYPE, 'Closed', 410)
+                + ['detail' => 'Order 7 is already cancelled.'] + self::INSTANCE);
     }
 
     public function testAProblemWithoutATitleKeepsTheOneOfItsStatus(): void
     {
         self::answer(new StaleDraft('Late.'), [StaleDraft::class => new Problem(409, self::TYPE)])
-            ->assertJson(self::problem(self::TYPE, 'Conflict', 409) + ['detail' => 'Late.']);
+            ->assertJson(self::problem(self::TYPE, 'Conflict', 409) + ['detail' => 'Late.'] + self::INSTANCE);
     }
 
     public function testTheNearestClassOfTheErrorDecides(): void
@@ -65,7 +70,7 @@ final class ProblemsTest extends TestCase
     {
         self::answer(new DomainException('Secret.'), [StaleDraft::class => 412])
             ->assertStatus(500)
-            ->assertJson(['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500]);
+            ->assertJson(self::problem('about:blank', 'Internal Server Error', 500) + self::INSTANCE);
     }
 
     #[TestWith([399])]
@@ -95,9 +100,12 @@ final class ProblemsTest extends TestCase
         $members = ['type' => self::TYPE, 'title' => 'Closed', 'status' => 200, 'detail' => 'Forged.', 'since' => 3];
 
         self::answer(new HttpException(409, 'Come back.')->extensions($members))
-            ->assertJson(self::problem(self::TYPE, 'Closed', 409) + ['detail' => 'Come back.'] + ['since' => 3]);
+            ->assertJson(self::problem(self::TYPE, 'Closed', 409)
+                + ['detail' => 'Come back.', 'since' => 3] + self::INSTANCE);
         self::answer(new HttpException(409, 'Come back.')->extensions(['type' => null, 'title' => 7]))
-            ->assertJson(self::problem('about:blank', 'Conflict', 409) + ['detail' => 'Come back.']);
+            ->assertJson(self::problem('about:blank', 'Conflict', 409) + ['detail' => 'Come back.'] + self::INSTANCE);
+        self::answer(new HttpException(409)->extensions(['instance' => '/orders/7']))
+            ->assertJsonPath('instance', '/orders/7');
     }
 
     public function testA401AlwaysHasAChallenge(): void
@@ -141,7 +149,7 @@ final class ProblemsTest extends TestCase
         $app = Api::of([Route::get('/error', self::throwing($error))])->problems($problems);
         $app->container->instance(LoggerInterface::class, $logger);
 
-        return new TestClient($app)->get('/error');
+        return new TestClient($app)->get('/error', ['X-Request-Id' => '7']);
     }
 
     private static function throwing(Throwable $error): Closure

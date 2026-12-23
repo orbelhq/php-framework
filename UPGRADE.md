@@ -3,6 +3,19 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 3.0 to 3.1
+
+Nothing changes in the API of the framework. `orbel check` and three answers are stricter:
+
+- A PHP file out of the folders of the project, such as `config/api.php` or `worker.php`, moves to `src/`, `bootstrap/`
+  or `public/`.
+- A middleware of `bootstrap/middleware/` that reads the storage or calls a service moves to the folder of its domain.
+- A use case of a layer `Application` that calls `getenv()`, `file_get_contents()` or `curl_init()` asks a port, which a
+  class of `Infrastructure` implements.
+- A handler that takes a `Precondition` compares it: `on()`, `version()`, `expectedInt()` or `expectedString()`.
+- A write that reads `If-None-Match` from the request takes a `Precondition` instead.
+- A test that compares a whole problem document finds its `instance` too.
+
 ## From 2.x to 3.0
 
 Orbel 3 changes how an application is written. The classes of 2.x have no alias: start from the skeleton of 3.0, then

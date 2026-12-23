@@ -118,9 +118,34 @@ final class HttpSemantics
 
     private static function revalidation(ServerRequestInterface $request): string
     {
+        return self::scope($request) . 'no-cache';
+    }
+
+    /**
+     * The `200` of a route that says how long its client keeps it, unless its handler said it, or gave a secret.
+     */
+    public static function kept(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        int $seconds,
+    ): ResponseInterface {
+        $isKept = $response->getStatusCode() === 200
+            && !$response->hasHeader('Cache-Control')
+            && !$response->hasHeader('Set-Cookie');
+
+        return $isKept
+            ? $response->withHeader('Cache-Control', sprintf('%smax-age=%d', self::scope($request), $seconds))
+            : $response;
+    }
+
+    /**
+     * No shared cache keeps the answer to a request that says who sends it.
+     */
+    private static function scope(ServerRequestInterface $request): string
+    {
         return $request->hasHeader('Authorization') || isset($request->getCookieParams()[Sessions::COOKIE])
-            ? 'private, no-cache'
-            : 'no-cache';
+            ? 'private, '
+            : '';
     }
 
     private static function compressible(ResponseInterface $response): bool

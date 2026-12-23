@@ -24,4 +24,18 @@ final readonly class RequestId
 
         return new self(preg_match(self::SAFE, $given) === 1 ? $given : bin2hex(random_bytes(8)));
     }
+
+    /**
+     * What names the request in its problem document (RFC 9457 §3.1.5): `urn:orbel:request:<id>`, the id of the log.
+     *
+     * @return array{instance?: string} empty for a request that no `Application` handles
+     *
+     * @internal
+     */
+    public static function instance(ServerRequestInterface $request): array
+    {
+        $id = $request->getAttribute(self::class);
+
+        return $id instanceof self ? ['instance' => 'urn:orbel:request:' . $id->value] : [];
+    }
 }
