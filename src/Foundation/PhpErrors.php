@@ -7,6 +7,11 @@ namespace Orbel\Foundation;
 use Closure;
 use ErrorException;
 use Orbel\Log\Logger;
+use Override;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -20,7 +25,7 @@ use Psr\Log\LoggerInterface;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final readonly class PhpErrors
+final readonly class PhpErrors implements MiddlewareInterface
 {
     private const array DEPRECATIONS = [E_DEPRECATED, E_USER_DEPRECATED];
 
@@ -39,6 +44,12 @@ final readonly class PhpErrors
         return new self(static fn(): LoggerInterface => new Logger());
     }
 
+    #[Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        return $this->during(static fn(): ResponseInterface => $handler->handle($request));
+    }
+
     /**
      * Runs the work with this handler of the errors, then puts the previous one back, also when the work left one
      * of its own; an `exit()` of the work, which runs no `finally`, leaves it in place.
@@ -51,8 +62,9 @@ final readonly class PhpErrors
      */
     public function during(Closure $work): mixed
     {
-        $handler = $this->handle(...);
-        set_error_handler($handler);
+        set_error_handler($handler = fn(int $level, string $message, string $file, int $line): bool
+            => (error_reporting() & $level) !== 0
+                && $this->handle(new ErrorException($message, 0, $level, $file, $line)));
 
         try {
             return $work();
@@ -108,25 +120,21 @@ final readonly class PhpErrors
     }
 
     /**
-     * @param string|int ...$place the file and the line, as PHP gives them
+     * An error that `error_reporting()` takes.
+     *
+     * @return true PHP leaves the error there
      *
      * @throws ErrorException for a warning or a notice
      */
-    private function handle(int $level, string $message, string|int ...$place): bool
+    private function handle(ErrorException $error): true
     {
-        [$file, $line] = [(string) $place[0], (int) $place[1]];
-
-        if ((error_reporting() & $level) === 0) {
-            return false;
-        }
-
-        if (in_array($level, self::DEPRECATIONS, true)) {
-            $context = ['message' => $message, 'file' => $file, 'line' => $line];
+        if (in_array($error->getSeverity(), self::DEPRECATIONS, true)) {
+            $context = ['message' => $error->getMessage(), 'file' => $error->getFile(), 'line' => $error->getLine()];
             ($this->log)()?->notice('Deprecated: {message} in {file}:{line}', $context);
 
             return true;
         }
 
-        throw new ErrorException($message, 0, $level, $file, $line);
+        throw $error;
     }
 }

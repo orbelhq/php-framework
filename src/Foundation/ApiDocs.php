@@ -8,6 +8,7 @@ use Nyholm\Psr7\Response;
 use Orbel\Codec\Json;
 use Orbel\Filesystem\Files;
 use Orbel\Routing\OpenApi;
+use Orbel\Routing\Router;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -17,24 +18,27 @@ use Psr\Http\Message\ResponseInterface;
  */
 final readonly class ApiDocs
 {
-    public function __construct(private Application $app) {}
+    /**
+     * @param array{name: string, version: string} $identity how the document names the API
+     */
+    public function __construct(private Router $router, private array $identity) {}
 
     /**
      * @return array<string, mixed>
      */
     public function document(): array
     {
-        ['name' => $title, 'version' => $version] = $this->app->identity();
+        ['name' => $title, 'version' => $version] = $this->identity;
 
-        return new OpenApi($this->app->router)->document(['title' => $title, 'version' => $version]);
+        return new OpenApi($this->router)->document(['title' => $title, 'version' => $version]);
     }
 
     /**
-     * Answers `/docs` and `/openapi.json`, or gives null for any other path, and out of debug.
+     * Answers `/docs` and `/openapi.json`, or gives null for any other path.
      */
     public function answer(string $path): ?ResponseInterface
     {
-        $response = match ($this->app->isDebug ? $path : '') {
+        $response = match ($path) {
             '/openapi.json' => new Response(
                 200,
                 ['Content-Type' => 'application/json'],

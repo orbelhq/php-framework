@@ -8,6 +8,7 @@ use JsonException;
 use Orbel\Codec\Json;
 use Orbel\Filesystem\Blocks;
 use Psr\Http\Message\ServerRequestInterface;
+use stdClass;
 
 /**
  * The JSON that a client sends: its media type, its size and its shape are checked before it is read.
@@ -20,6 +21,12 @@ final class JsonBody
     public const int MAX_BODY = 131_072;
 
     private const string MEDIA_TYPE = '#^application/(?!(json|merge)-patch\+)([\w.-]+\+)?json\s*(;|\z)#i';
+
+    /** A quoted parameter: its text alone, or nothing when it could pass for another parameter. */
+    private const string QUOTED = '/"(?:([^";]*)|[^"]*)"/';
+
+    /** US-ASCII is UTF-8 too. */
+    private const string OTHER_CHARSET = '/;\s*charset\s*=\s*(?!(?:utf-?8|us-ascii)\s*(?:;|\z))/i';
 
     /**
      * Whether the request says its body is `application/json` or a `+json` type. The two patch formats are not read:
@@ -34,11 +41,11 @@ final class JsonBody
     /**
      * The body of a request, up to a limit in bytes: a larger one is never read whole.
      *
-     * @throws HttpException 413 when the body is larger, 415 when it is compressed
+     * @throws HttpException 413 when the body is larger, 415 when it is compressed or in another charset
      */
     public static function body(ServerRequestInterface $request, int $limit = self::MAX_BODY): string
     {
-        self::refuseCoding($request);
+        self::refuseEncoding($request);
         $body = Blocks::head($request->getBody(), $limit + 1);
 
         if (strlen($body) > $limit) {
@@ -49,11 +56,27 @@ final class JsonBody
     }
 
     /**
+     * Refuses a body that is compressed, or that names another charset than UTF-8: it would be read wrong, or refused
+     * with a reason that hides the real one.
+     *
+     * @throws HttpException 415
+     */
+    public static function refuseEncoding(ServerRequestInterface $request): void
+    {
+        self::refuseCoding($request);
+        $type = (string) preg_replace(self::QUOTED, '$1', $request->getHeaderLine('Content-Type'));
+
+        if (preg_match(self::OTHER_CHARSET, $type) === 1) {
+            throw new HttpException(415, 'Send the body in UTF-8.');
+        }
+    }
+
+    /**
      * Refuses a body with a `Content-Encoding`, and says which one is read: none (RFC 9110 §12.5.3, §15.5.16).
      *
      * @throws HttpException 415
      */
-    public static function refuseCoding(ServerRequestInterface $request): void
+    private static function refuseCoding(ServerRequestInterface $request): void
     {
         if (!in_array(strtolower($request->getHeaderLine('Content-Encoding')), ['', 'identity'], true)) {
             throw new HttpException(415, 'Send the body without a Content-Encoding.')
@@ -72,8 +95,8 @@ final class JsonBody
     {
         $value = self::parseBody($body);
 
-        return is_array($value) && str_starts_with(ltrim($body, " \t\n\r"), '{')
-            ? $value
+        return $value instanceof stdClass
+            ? (array) $value
             : throw new HttpException(400, 'The request body must be a JSON object.');
     }
 

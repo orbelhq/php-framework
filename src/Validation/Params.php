@@ -14,7 +14,7 @@ use Traversable;
  * attributes. A controller names it by its type, and gets it already checked:
  *
  * ```php
- * class CreateUserParams extends Params
+ * final class CreateUserParams extends Params
  * {
  *     #[Email, Max(254)]
  *     public string $email;
@@ -26,7 +26,11 @@ use Traversable;
  * }
  *
  * #[Partial]
- * final class UpdateUserParams extends CreateUserParams {}
+ * final class UpdateUserParams extends Params
+ * {
+ *     #[Min(1), Max(80)]
+ *     public string $name;
+ * }
  * ```
  *
  * A property without a default value is required, and one whose type allows null takes `null`. A `GET` and a `DELETE`

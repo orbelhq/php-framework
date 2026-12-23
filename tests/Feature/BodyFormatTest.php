@@ -57,6 +57,28 @@ final class BodyFormatTest extends ShopTestCase
             ->assertHeader('Accept-Patch', '');
     }
 
+    #[TestWith(['application/json; charset=iso-8859-1'])]
+    #[TestWith(['application/json;Charset = "UTF-16"'])]
+    #[TestWith(['application/json; charset=utf-8859'])]
+    public function testABodyInAnotherCharsetIsRefused(string $type): void
+    {
+        $this->createDune();
+
+        $this->change(['Content-Type' => $type])
+            ->assertStatus(415)
+            ->assertJsonPath('detail', 'Send the body in UTF-8.');
+    }
+
+    #[TestWith(['application/json; charset="UTF-8"; version=1'])]
+    #[TestWith(['application/json; charset=us-ascii'])]
+    #[TestWith(['application/json; profile="a; charset=latin1"'])]
+    public function testUtf8IsReadUnderEachOfItsNames(string $type): void
+    {
+        $this->createDune();
+
+        $this->change(['Content-Type' => $type])->assertOk();
+    }
+
     #[TestWith([''])]
     #[TestWith(['Identity'])]
     public function testABodyWithoutACodingIsRead(string $coding): void

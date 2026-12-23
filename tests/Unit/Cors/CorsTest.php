@@ -118,8 +118,9 @@ final class CorsTest extends TestCase
     {
         $client = $this->client(new Cors(['https://app.example.com']));
 
-        self::assertSame('Origin', $client->get('/v1/users', ['Origin' => 'https://evil.test'])->header('Vary'));
-        self::assertSame('Origin', $client->get('/v1/users')->header('Vary'));
+        $evil = $client->get('/v1/users', ['Origin' => 'https://evil.test']);
+        self::assertSame('Origin, Accept-Encoding', $evil->header('Vary'));
+        self::assertSame('Origin, Accept-Encoding', $client->get('/v1/users')->header('Vary'));
     }
 
     /**

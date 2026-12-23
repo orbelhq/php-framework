@@ -4,6 +4,5 @@
 /.phpunit.cache/
 /phpstan.neon
 /phpunit.xml
-/coverage/
 /build/
 /.github/jscpd/node_modules/

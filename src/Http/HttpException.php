@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use Deprecated;
 use Exception;
 use InvalidArgumentException;
 use ReflectionProperty;
@@ -11,8 +12,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * An error that maps to an HTTP status and is rendered as RFC 9457 problem details. Headers, extra members and the
- * cause are set before the `throw`:
+ * An error that maps to an HTTP status and is rendered as RFC 9457 problem details. Headers and extra
+ * members are set before the `throw`:
  * `throw new HttpException(401, 'Sign in.')->headers(['WWW-Authenticate' => 'Basic realm="api"']);`
  *
  * A `401` without a challenge asks for a bearer token, and a `405` names the methods of the path in `Allow`
@@ -27,9 +28,11 @@ class HttpException extends RuntimeException
     public private(set) array $headers = [];
 
     /**
+     * @param Throwable|null $previous the error that caused this one, which the log shows
+     *
      * @throws InvalidArgumentException when the status is no error, outside 400 to 599: return a response instead
      */
-    public function __construct(public readonly int $status, string $detail = '')
+    public function __construct(public readonly int $status, string $detail = '', ?Throwable $previous = null)
     {
         if ($status < 400 || $status > 599) {
             throw new InvalidArgumentException(
@@ -37,7 +40,7 @@ class HttpException extends RuntimeException
             );
         }
 
-        parent::__construct($detail, $status);
+        parent::__construct($detail, $status, $previous);
     }
 
     /**
@@ -73,7 +76,10 @@ class HttpException extends RuntimeException
 
     /**
      * Keeps the error that caused this one, read back by `getPrevious()`.
+     *
+     * @deprecated 3.x Will be removed in 4.0; pass $previous to the constructor instead.
      */
+    #[Deprecated("removed in 4.0: give it to the constructor, new HttpException(503, 'Closed.', \$error)", '3.3')]
     public function causedBy(Throwable $cause): static
     {
         new ReflectionProperty(Exception::class, 'previous')->setValue($this, $cause);

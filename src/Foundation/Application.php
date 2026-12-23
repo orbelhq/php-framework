@@ -23,8 +23,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use ReflectionFunction;
-use ReflectionParameter;
 
 /**
  * An API: its settings, its services and its routes. `bootstrap/app.php` receives it first, and sets what every domain
@@ -53,7 +51,12 @@ final class Application implements RequestHandlerInterface
     /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
     private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
-    /** The services of the API, given to a constructor or to a controller by their type. */
+    /**
+     * The services of the API, given to a constructor or to a controller by their type.
+     *
+     * @deprecated 3.x Will be internal in 4.0, and neither `Container` nor `Application` will be injected: name
+     *     the services that a class uses in its constructor. `bootstrap/` alone may still set a service here in 3.x.
+     */
     public readonly Container $container;
 
     /**
@@ -69,7 +72,22 @@ final class Application implements RequestHandlerInterface
     /** @internal */
     public readonly Problems $problems;
 
-    private readonly Dispatcher $dispatcher;
+    /**
+     * @var list<class-string<MiddlewareInterface>|MiddlewareInterface> those around every route
+     *
+     * @internal
+     */
+    public private(set) array $middlewares = [];
+
+    /**
+     * @var list<Closure> what the API needs besides its database
+     *
+     * @internal
+     */
+    public private(set) array $checks = [];
+
+    /** What answers the requests, built with the first one: `bootstrap/` has then declared everything. */
+    private ?Dispatcher $dispatcher = null;
 
     /** @var list<string> the seeds, by the name of their file */
     private array $seeds = [];
@@ -87,7 +105,6 @@ final class Application implements RequestHandlerInterface
         $this->container->instance(self::class, $this);
         $this->router = new Router($this->container);
         $this->problems = new Problems();
-        $this->dispatcher = new Dispatcher($this);
     }
 
     /**
@@ -129,7 +146,8 @@ final class Application implements RequestHandlerInterface
      */
     public function use(string|MiddlewareInterface ...$middlewares): self
     {
-        $this->dispatcher->use(...$middlewares);
+        $this->middlewares = [...$this->middlewares, ...array_values($middlewares)];
+        $this->dispatcher = null;
 
         return $this;
     }
@@ -150,6 +168,7 @@ final class Application implements RequestHandlerInterface
     public function version(int $version, array ...$domains): self
     {
         $this->router->declare($version);
+        $this->dispatcher = null;
 
         foreach ($domains as $routes) {
             $this->router->add($routes, $version);
@@ -166,6 +185,7 @@ final class Application implements RequestHandlerInterface
     public function routes(array $routes): self
     {
         $this->router->add($routes);
+        $this->dispatcher = null;
 
         return $this;
     }
@@ -242,17 +262,30 @@ final class Application implements RequestHandlerInterface
             $seeder = new Seeder();
 
             foreach ($files as $file) {
-                $this->plant(PhpFile::closure($file, self::SEED), $seeder);
+                $this->container->call(PhpFile::closure($file, self::SEED), [Seeder::class => $seeder]);
             }
 
             return $seeder->counts;
         });
     }
 
+    /**
+     * What the API needs besides its database, with the services that each function names by their type:
+     * `$app->checks(static fn(PaymentGateway $payments) => $payments->ping());`
+     * While one throws, `GET /ready` answers `503`, and a load balancer sends no request to the instance.
+     */
+    public function checks(Closure ...$checks): self
+    {
+        $this->checks = [...$this->checks, ...array_values($checks)];
+        $this->dispatcher = null;
+
+        return $this;
+    }
+
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->dispatcher->handle($request);
+        return ($this->dispatcher ??= new Wiring($this)->dispatcher())->handle($request);
     }
 
     /**
@@ -262,23 +295,6 @@ final class Application implements RequestHandlerInterface
      */
     public function migrator(): Migrator
     {
-        $folder = $this->folder . '/database/migrations';
-
-        return new Migrator($this->container->make(Database::class), $folder);
-    }
-
-    /**
-     * Runs a seed with the services that it names by their type.
-     */
-    private function plant(Closure $seed, Seeder $seeder): void
-    {
-        $services = array_map(
-            fn(ReflectionParameter $parameter): mixed => (string) $parameter->getType() === Seeder::class
-                ? $seeder
-                : $this->container->get((string) $parameter->getType()),
-            new ReflectionFunction($seed)->getParameters(),
-        );
-
-        $seed(...$services);
+        return new Migrator($this->container->make(Database::class), $this->folder . '/database/migrations');
     }
 }

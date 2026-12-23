@@ -35,11 +35,8 @@ final readonly class InertBody
      */
     public function __construct(ResponseInterface $response)
     {
+        self::check($response);
         $this->body = $response->getBody();
-
-        if ($this->body->getSize() !== 0) {
-            self::check($response);
-        }
     }
 
     /**
@@ -69,8 +66,12 @@ final readonly class InertBody
     /**
      * @throws UnsafeBodyException when a browser could run the body
      */
-    private static function check(ResponseInterface $response): void
+    public static function check(ResponseInterface $response): void
     {
+        if ($response->getBody()->getSize() === 0) {
+            return;
+        }
+
         if (strtolower($response->getHeaderLine('X-Content-Type-Options')) !== 'nosniff') {
             throw new UnsafeBodyException('A response with a body must be sent with X-Content-Type-Options: nosniff.');
         }

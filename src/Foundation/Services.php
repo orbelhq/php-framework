@@ -15,6 +15,8 @@ use Orbel\Filesystem\Uploads;
 use Orbel\Http\TrustedProxies;
 use Orbel\Idempotency\Keys;
 use Orbel\Log\Logger;
+use Orbel\Log\RequestLog;
+use Orbel\Log\RequestLogger;
 use Orbel\Session\CachedSessions;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Sessions;
@@ -32,17 +34,30 @@ final class Services
     public static function of(Env $env, string $folder): Container
     {
         $container = new Container();
+        // Deprecated, as is the `Application` that joins it: 4.0 injects neither, a class names what it uses.
         $container->instance(Container::class, $container);
         $container->instance(Env::class, $env);
-        $container->instance(LoggerInterface::class, new Logger($env->get('LOG_LEVEL', 'info')));
+        $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
         $container->instance(Uploads::class, new Uploads($env->path('UPLOAD_PATH', 'storage/uploads')));
+        self::addRequestLog($container, Logger::level($env->get('ACCESS_LOG_LEVEL', 'debug')));
         self::addDatabase($container, $env, $folder);
         self::addCache($container, new Cache($env->path('CACHE_PATH', 'storage/cache')));
         self::addSessions($container, $env);
 
         return $container;
+    }
+
+    /**
+     * The line that each request writes, at the level `debug` unless it is set: the log of a server leaves it out.
+     */
+    private static function addRequestLog(Container $container, string $level): void
+    {
+        $container->factory(RequestLog::class, static fn(Container $built): RequestLog => new RequestLog(
+            $built->make(LoggerInterface::class),
+            $level,
+        ));
     }
 
     private static function addCache(Container $container, Cache $cache): void

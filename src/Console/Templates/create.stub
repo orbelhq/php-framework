@@ -8,6 +8,6 @@ namespace App\{{plural}};
 /**
  * What a request that creates {{one}} must give.
  */
-class Create{{model}}Params extends Params
+final class Create{{model}}Params extends Params
 {
 {{params}}}

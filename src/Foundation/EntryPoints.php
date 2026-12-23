@@ -4,44 +4,72 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
-use Orbel\Database\Database;
+use Closure;
 use Orbel\Http\HttpException;
 use Orbel\Http\JsonResponse;
-use Orbel\Http\ProblemDetails;
-use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * What Orbel answers itself, before the middlewares: `/health`, the process answers; `/ready`, its database does too;
- * `/docs` and `/openapi.json` in debug; `400` to a malformed `Host`, and `421` to a host that is not one of the API.
+ * What Orbel answers itself, before the middlewares: `/health`, the process answers; `/ready`, so does all that it
+ * needs; `/docs` and `/openapi.json` in debug; `400` to a malformed `Host`, and `421` to a host that is not one of the
+ * API.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class EntryPoints
 {
-    private ApiDocs $docs;
-
-    public function __construct(private Application $app)
-    {
-        $this->docs = new ApiDocs($app);
-    }
+    /**
+     * @param Hosts|null $hosts those of the API, or null when it answers any host
+     * @param ApiDocs|null $docs null out of debug
+     */
+    public function __construct(private Readiness $readiness, private ?Hosts $hosts, private ?ApiDocs $docs) {}
 
     /**
      * @return ResponseInterface|null null for a request of the routes
      *
-     * @throws HttpException 400 for a malformed `Host`, 503 when the database does not answer `/ready`
+     * @throws HttpException 400 for a malformed `Host`, 421 for another host, 405 for a method that these paths do not
+     *     take, 503 when the API is not ready
      */
     public function answer(ServerRequestInterface $request): ?ResponseInterface
     {
         self::checkHost($request);
-        $path = in_array($request->getMethod(), ['GET', 'HEAD'], true) ? $request->getUri()->getPath() : '';
 
-        return match ($path) {
-            '/health' => self::isWell(),
-            '/ready' => $this->ready(),
-            default => $this->misdirected($request) ?? $this->docs->answer($path),
+        return match (self::path($request)) {
+            '/health' => self::read($request, self::isWell(...)),
+            '/ready' => self::read($request, $this->ready(...)),
+            default => $this->documented($request),
         };
+    }
+
+    /**
+     * The path of the request, whose last slash counts for nothing here: `/health/` is `/health`.
+     */
+    public static function path(ServerRequestInterface $request): string
+    {
+        $path = $request->getUri()->getPath();
+
+        return str_ends_with($path, '/') ? substr($path, 0, -1) : $path;
+    }
+
+    private function documented(ServerRequestInterface $request): ?ResponseInterface
+    {
+        $this->checkOwnHost($request);
+        $page = $this->docs?->answer(self::path($request));
+
+        return $page === null ? null : self::read($request, static fn(): ResponseInterface => $page);
+    }
+
+    /**
+     * @param Closure(): ResponseInterface $answer
+     */
+    private static function read(ServerRequestInterface $request, Closure $answer): ResponseInterface
+    {
+        $method = $request->getMethod();
+
+        return in_array($method, ['GET', 'HEAD'], true)
+            ? $answer()
+            : RouteHandler::unanswered($method, ['Allow' => 'GET, HEAD, OPTIONS']);
     }
 
     private static function checkHost(ServerRequestInterface $request): void
@@ -57,15 +85,11 @@ final readonly class EntryPoints
     }
 
     /**
-     * A load balancer sends requests to an instance only while its database answers.
+     * A load balancer sends requests to an instance only while it is ready.
      */
     private function ready(): ResponseInterface
     {
-        try {
-            $this->app->container->make(Database::class)->select('SELECT 1');
-        } catch (PDOException $error) {
-            throw new HttpException(503, 'The database does not answer.')->causedBy($error);
-        }
+        $this->readiness->check();
 
         return self::isWell();
     }
@@ -73,14 +97,13 @@ final readonly class EntryPoints
     /**
      * The host is always checked in debug, where another site could read `/docs` and the errors; out of debug, when
      * `APP_HOSTS` is set.
+     *
+     * @throws HttpException 421
      */
-    private function misdirected(ServerRequestInterface $request): ?ResponseInterface
+    private function checkOwnHost(ServerRequestInterface $request): void
     {
-        $hosts = $this->app->container->make(Hosts::class);
-        $isChecked = $this->app->isDebug || $hosts->listed !== [];
-
-        return $isChecked && !$hosts->own($request->getHeaderLine('Host'))
-            ? ProblemDetails::response(421, 'This API does not answer this host.')
-            : null;
+        if ($this->hosts?->own($request->getHeaderLine('Host')) === false) {
+            throw new HttpException(421, 'This API does not answer this host.');
+        }
     }
 }

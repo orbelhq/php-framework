@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\{{plural}};
 
-use Orbel\Validation\Partial;
-
+{{date}}{{partialRules}}
 /**
  * What a change of {{one}} may give: only the fields sent change.
  */
 #[Partial]
-final class Update{{model}}Params extends Create{{model}}Params {}
+final class Update{{model}}Params extends Params
+{
+{{params}}}

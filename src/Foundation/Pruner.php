@@ -7,7 +7,6 @@ namespace Orbel\Foundation;
 use Orbel\Cache\Cache;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Idempotency\Keys;
-use Orbel\Routing\Endpoint;
 use PDOException;
 
 /**
@@ -18,7 +17,10 @@ use PDOException;
  */
 final readonly class Pruner
 {
-    public function __construct(private Application $app) {}
+    /**
+     * @param Keys|null $keys null when no route is `idempotent()`
+     */
+    public function __construct(private Cache $cache, private ?Keys $keys) {}
 
     /**
      * @return bool false when an entry of the cache could not be read or deleted: it is left for the next prune
@@ -28,12 +30,8 @@ final readonly class Pruner
      */
     public function prune(): bool
     {
-        $pruned = $this->app->container->make(Cache::class)->prune();
-        $isIdempotent = static fn(Endpoint $endpoint): bool => $endpoint->route->isIdempotent;
-
-        if (array_any($this->app->router->endpoints, $isIdempotent)) {
-            $this->app->container->make(Keys::class)->deleteExpired();
-        }
+        $pruned = $this->cache->prune();
+        $this->keys?->deleteExpired();
 
         return $pruned;
     }

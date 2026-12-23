@@ -66,9 +66,10 @@ final class ETagTest extends TestCase
     #[TestWith(['a b'])]
     #[TestWith(['a"b'])]
     #[TestWith(["a\n"])]
+    #[TestWith(['3-gzip'])]
     public function testAVersionThatNoHeaderCanHoldIsRefused(string $version): void
     {
-        $message = 'A version has no space, quote nor control character.';
+        $message = 'A version has no space, quote nor control character, nor -gzip at its end.';
         $this->expectExceptionObject(new InvalidArgumentException($message));
 
         ETag::version($version);

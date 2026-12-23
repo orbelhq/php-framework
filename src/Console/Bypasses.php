@@ -47,6 +47,9 @@ final readonly class Bypasses
 
     private const string FOLDER_LINK = 'a link to a folder, which hides its files from the check';
 
+    private const string STRAY = 'is out of the folders of a project: src/ holds the domains, bootstrap/ what they '
+        . 'share, with its middleware/, then database/, public/ and tests/';
+
     public function __construct(private ProjectCode $code, private ProjectSettings $settings) {}
 
     /**
@@ -63,7 +66,9 @@ final readonly class Bypasses
         $links = array_map(self::folderLink(...), $this->code->folderLinks());
         $names = array_map(self::nameOf(...), array_filter($files, self::isUnreadable(...)));
 
-        return [...$code, ...$settings, ...$links, ...$names, ...$this->settings->bypasses()];
+        $strays = array_map(static fn(string $file): string => $file . ' ' . self::STRAY, $this->code->strays());
+
+        return [...$code, ...$settings, ...$links, ...$names, ...$strays, ...$this->settings->bypasses()];
     }
 
     /**

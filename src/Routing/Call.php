@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Orbel\Data\PageRequest;
 use Orbel\Http\HttpException;
+use Orbel\Http\QueryString;
 use Orbel\Validation\Params;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -35,8 +36,10 @@ final readonly class Call
      */
     public function page(): PageRequest
     {
+        $query = new QueryString($this->request->getUri()->getQuery());
+
         try {
-            return PageRequest::of($this->request->getQueryParams());
+            return PageRequest::of(['page' => $query->last('page'), 'per_page' => $query->last('per_page')]);
         } catch (InvalidArgumentException $error) {
             throw new HttpException(400, $error->getMessage());
         }

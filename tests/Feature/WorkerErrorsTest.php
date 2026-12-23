@@ -27,15 +27,17 @@ final class WorkerErrorsTest extends TestCase
     public function testAWarningOfARouteAnswers500WithTheIdOfTheRequest(): void
     {
         $_SERVER = [...$_SERVER, 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/warn', 'SERVER_PROTOCOL' => 'HTTP/1.1'];
+        $_SERVER['HTTP_X_REQUEST_ID'] = '7';
         error_reporting(E_ALL);
         $sapi = new RecordingSapi();
-        $this->expectOutputString('{"type":"about:blank","title":"Internal Server Error","status":500}');
+        $this->expectOutputString('{"type":"about:blank","title":"Internal Server Error","status":500,'
+            . '"instance":"urn:orbel:request:7"}');
 
         new WorkerRunner(self::app(new CollectingLogger()), new ResponseEmitter($sapi))->run();
 
         self::assertSame(500, $sapi->status);
         self::assertSame('0', ini_get('display_errors'));
-        self::assertNotSame([], preg_grep('/^X-Request-Id: /', $sapi->headers));
+        self::assertContains('X-Request-Id: 7', $sapi->headers);
     }
 
     public function testAFatalErrorIsLoggedAndAnswered500(): void

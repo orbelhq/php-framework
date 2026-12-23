@@ -6,9 +6,11 @@ namespace Orbel\Routing;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use Orbel\Data\Model;
 use Orbel\Data\Page;
 use Orbel\Data\PageRequest;
+use Orbel\Http\Accepted;
 use Orbel\Http\Created;
 use Orbel\Http\Precondition;
 use Orbel\Http\Response;
@@ -36,6 +38,9 @@ use ReflectionParameter;
  */
 final readonly class Action
 {
+    /** The answers that hold a response, which their type cannot say. */
+    private const array HOLDERS = [Page::class, Created::class, Accepted::class];
+
     /** @var list<Segment> the parts of the path */
     public array $segments;
 
@@ -53,7 +58,7 @@ final readonly class Action
     /** The type that the handler says it returns, such as `App\Users\UserResponse`, or an empty text. */
     public string $answer;
 
-    /** @var list<Argument> */
+    /** @var list<Closure(Call): mixed> how each parameter of the handler gets its value */
     private array $arguments;
 
     /**
@@ -79,25 +84,41 @@ final readonly class Action
 
     /**
      * Runs the handler with the values of a request.
+     *
+     * @throws LogicException when it takes a condition that it does not compare
      */
     public function run(Call $call): mixed
     {
-        $values = array_map(static fn(Argument $argument): mixed => ($argument->read)($call), $this->arguments);
+        $values = array_map(static fn(Closure $read): mixed => $read($call), $this->arguments);
+        $answer = $this->call($values);
+        $condition = array_find($values, static fn(mixed $value): bool => $value instanceof Precondition);
 
+        if ($condition instanceof Precondition) {
+            $condition->requireCompared();
+        }
+
+        return $answer;
+    }
+
+    /**
+     * @param list<mixed> $values
+     */
+    private function call(array $values): mixed
+    {
         if ($this->route->handler instanceof Closure) {
             return ($this->route->handler)(...$values);
         }
 
         [$class, $method] = $this->route->handler;
+        $handler = [$this->container->get($class), $method];
+        assert(is_callable($handler), 'The method is public: it was checked at the start.');
 
-        $controller = $this->container->get($class);
-        assert(is_object($controller));
-
-        return new ReflectionMethod($class, $method)->invokeArgs($controller, $values);
+        return $handler(...$values);
     }
 
     /**
-     * The response that the answer holds: the one it is, or the one that the route says of a page or a creation.
+     * The response that the answer holds: the one it is, or the one that the route says of a page, a creation or a work
+     * accepted.
      *
      * @return class-string<Response<covariant object>>|null
      */
@@ -157,9 +178,11 @@ final readonly class Action
     }
 
     /**
+     * @return Closure(Call): mixed
+     *
      * @throws InvalidArgumentException when no request can give the parameter its value
      */
-    private function argument(ReflectionParameter $parameter): Argument
+    private function argument(ReflectionParameter $parameter): Closure
     {
         $name = $parameter->getName();
         $type = self::typeName($parameter->getType());
@@ -168,9 +191,7 @@ final readonly class Action
             static fn(Segment $segment): bool => $segment->isParameter() && $segment->text === $name,
         );
 
-        $read = $segment === null ? $this->typed($parameter, $type) : self::fromPath($segment, $type);
-
-        return new Argument($name, $read);
+        return $segment === null ? $this->typed($parameter, $type) : self::fromPath($segment, $type);
     }
 
     /**
@@ -239,7 +260,7 @@ final readonly class Action
      */
     private function checkAnswer(): void
     {
-        if (in_array($this->answer, [Page::class, Created::class], true) && $this->route->returns === null) {
+        if (in_array($this->answer, self::HOLDERS, true) && $this->route->returns === null) {
             throw new InvalidArgumentException('Say what it answers: ->returns(UserResponse::class).');
         }
 

@@ -7,6 +7,10 @@ namespace Orbel\Tests\Unit\Console;
 use InvalidArgumentException;
 use Orbel\Console\Commands\MakeMigrationCommand;
 use Orbel\Console\Commands\MakeResourceCommand;
+use Orbel\Console\TableSql;
+use Orbel\Database\Database;
+use Orbel\Database\Dialect;
+use Orbel\Idempotency\Keys;
 use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -28,6 +32,27 @@ final class MakeCommandsTest extends ProjectTestCase
             "-- create_orders: applied once by orbel migrate, in a transaction.\n",
             $this->contents('database/migrations/0002_create_orders.sql'),
         );
+    }
+
+    public function testTheTableOfTheIdempotencyKeysIsWrittenWhole(): void
+    {
+        $file = 'database/migrations/0002_create_idempotency_keys.sql';
+        $printed = CommandRun::passed(new MakeMigrationCommand($this->project), ['idempotency']);
+        self::assertSame("Written: {$file}\nRun orbel migrate.\n", $printed);
+
+        $database = Database::open('sqlite::memory:', '');
+        $database->runScript($this->contents($file));
+        new Keys($database, 60)->check();
+        self::assertSame([1], array_column($database->select(
+            "SELECT COUNT(*) AS found FROM sqlite_master WHERE name = 'idempotency_keys_expires_at'",
+        ), 'found'));
+    }
+
+    #[TestWith([Dialect::Mysql, 'MEDIUMTEXT'])]
+    #[TestWith([Dialect::Postgres, 'TEXT'])]
+    public function testAKeptAnswerFitsItsColumn(Dialect $dialect, string $type): void
+    {
+        self::assertStringContainsString(" response {$type} NOT NULL", new TableSql($dialect)->idempotencyKeys());
     }
 
     #[TestWith([''])]
@@ -70,6 +95,32 @@ final class MakeCommandsTest extends ProjectTestCase
             '->version(2, BookRoutes::all(), ProductLineRoutes::all())',
             $this->contents('bootstrap/routes.php'),
         );
+    }
+
+    public function testTheParamsOfAChangeAreAClassOfTheirOwn(): void
+    {
+        $this->makeProductLine();
+        $change = $this->contents('src/ProductLines/UpdateProductLineParams.php');
+        $rules = ['Date', 'Max', 'Min', 'Params'];
+
+        self::assertStringContainsString("#[Partial]\nfinal class UpdateProductLineParams extends Params\n", $change);
+        self::assertStringContainsString("use DateTimeImmutable;\nuse Orbel\\Validation\\Date;\n", $change);
+        self::assertStringContainsString("#[Min(1), Max(255)]\n    public string \$name;\n", $change);
+        self::assertSame([...$rules, 'Partial'], self::validationImports($change));
+        self::assertSame(
+            $rules,
+            self::validationImports($this->contents('src/ProductLines/CreateProductLineParams.php')),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function validationImports(string $code): array
+    {
+        preg_match_all('/^use Orbel\\\\Validation\\\\(\w+);$/m', $code, $imports);
+
+        return $imports[1];
     }
 
     public function testAFieldHasItsRulesAndItsColumn(): void

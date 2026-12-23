@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Idempotency;
 
 use Closure;
+use LogicException;
 use Orbel\Database\Database;
 use Orbel\Http\HttpException;
 use PDOException;
@@ -13,19 +14,12 @@ use Throwable;
 
 /**
  * The keys that the clients sent, in the database of the API, each with the answer that it got. Their table is one of
- * your migrations, for SQLite and PostgreSQL; on MySQL, whose `TEXT` ends at 64 KB, the response is a `MEDIUMTEXT`:
- *
- *     CREATE TABLE idempotency_keys (
- *         id VARCHAR(64) PRIMARY KEY,
- *         fingerprint VARCHAR(64) NOT NULL,
- *         owner VARCHAR(32) NOT NULL,
- *         response TEXT NOT NULL,
- *         expires_at BIGINT NOT NULL
- *     );
- *     CREATE INDEX idempotency_keys_expires_at ON idempotency_keys (expires_at);
+ * your migrations, which `orbel make migration idempotency` writes.
  *
  * A request first claims its key, for `LEASE` seconds: others then see that it runs. Its transaction holds the row to
  * its end, so a request that lasts longer keeps its key, and one that a crash cut short gives it back.
+ *
+ * @phpstan-type Row array{fingerprint: string, response: string, expires_at: int|numeric-string}
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -33,6 +27,12 @@ final readonly class Keys
 {
     /** How long the key of a request that a crash cut short stays taken, in seconds. */
     private const int LEASE = 60;
+
+    /** The states of a missing table: PostgreSQL, then MySQL. SQLite has a message alone. */
+    private const array NO_TABLE = ['42P01', '42S02'];
+
+    private const string MISSING = 'An idempotent() route needs the table idempotency_keys: run orbel make migration '
+        . 'idempotency, then orbel migrate.';
 
     /**
      * @param int $lifetime how long an answer is kept, in seconds
@@ -54,11 +54,11 @@ final readonly class Keys
             return null;
         }
 
-        return self::answered($row ?? $this->row($attempt) ?? throw self::running(), $attempt);
+        return self::answered($row ?? $this->row($attempt) ?? throw self::running(null), $attempt);
     }
 
     /**
-     * @param array{fingerprint: string, response: string} $row
+     * @param Row $row
      *
      * @throws HttpException 409 while another attempt has the key, 422 when the key had another request
      */
@@ -67,7 +67,7 @@ final readonly class Keys
         return match (true) {
             $row['fingerprint'] !== $attempt->fingerprint
                 => throw new HttpException(422, 'This Idempotency-Key came with another request: send a new one.'),
-            $row['response'] === '' => throw self::running(),
+            $row['response'] === '' => throw self::running($row),
             default => KeptResponse::stored($row['response']),
         };
     }
@@ -100,6 +100,21 @@ final readonly class Keys
     }
 
     /**
+     * @throws LogicException when the migration of the table is not there: each request would answer `500`
+     */
+    public function check(): void
+    {
+        try {
+            $this->database->select('SELECT expires_at FROM idempotency_keys WHERE id = ?', ['']);
+        } catch (PDOException $error) {
+            $isMissing = in_array($error->getCode(), self::NO_TABLE, true)
+                || str_contains($error->getMessage(), 'no such table');
+
+            throw $isMissing ? new LogicException(self::MISSING, 0, $error) : $error;
+        }
+    }
+
+    /**
      * Deletes the keys whose answer is no longer kept.
      */
     public function deleteExpired(): void
@@ -108,13 +123,13 @@ final readonly class Keys
     }
 
     /**
-     * @return array{fingerprint: string, response: string}|null
+     * @return Row|null
      */
     private function row(Attempt $attempt): ?array
     {
-        /** @var list<array{fingerprint: string, response: string}> $rows */
+        /** @var list<Row> $rows */
         $rows = $this->database->select(
-            'SELECT fingerprint, response FROM idempotency_keys WHERE id = ? AND expires_at > ?',
+            'SELECT fingerprint, response, expires_at FROM idempotency_keys WHERE id = ? AND expires_at > ?',
             [$attempt->id, time()],
         );
 
@@ -130,9 +145,7 @@ final readonly class Keys
             'DELETE FROM idempotency_keys WHERE id = ? AND expires_at <= ?',
             [$attempt->id, time()],
         );
-        $unlessTaken = $this->database->driver() === 'mysql'
-            ? 'ON DUPLICATE KEY UPDATE id = idempotency_keys.id'
-            : 'ON CONFLICT (id) DO NOTHING';
+        $unlessTaken = $this->database->dialect()->upsert();
 
         return $this->database->run(
             "INSERT INTO idempotency_keys (id, fingerprint, owner, response, expires_at)
@@ -154,7 +167,7 @@ final readonly class Keys
         );
 
         if ($held !== 1) {
-            throw self::running();
+            throw self::running($this->row($attempt));
         }
     }
 
@@ -193,9 +206,14 @@ final readonly class Keys
         }
     }
 
-    private static function running(): HttpException
+    /**
+     * @param Row|null $row that of the request that runs, whose lease tells when to try again
+     */
+    private static function running(?array $row): HttpException
     {
+        $left = (int) ($row['expires_at'] ?? 0) - time();
+
         return new HttpException(409, 'The first request with this Idempotency-Key still runs. Try again in a moment.')
-            ->headers(['Retry-After' => '1']);
+            ->headers(['Retry-After' => (string) max(1, $left)]);
     }
 }

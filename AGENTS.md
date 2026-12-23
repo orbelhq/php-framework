@@ -38,7 +38,11 @@ are in `FunctionSizeRule::STRICT`.
   ternary, `&&`, `||`, `and`, `or`, `??` and `??=`. Statements: every statement of the body, closures included,
   except the `else`, `elseif`, `case`, `catch` and `finally` clauses. Nesting: `if`, loops, `switch`, `try` and a
   closure each open a level. A closure counts in its function and is also checked alone.
-- No function is exempt: there is no list of functions that keep higher ceilings.
+- Not counted, as they say what there is and not what to follow: the parameters of a value, which are the public
+  promoted properties of a `readonly` class whose constructor is empty; the lines of a function that only returns a list
+  of routes and groups, without a closure; the parameters of the closure given to `set_error_handler()`, which PHP sets.
+- A variadic parameter is never read by position, `$place[0]`: it would hide parameters (`VariadicRule`).
+- No other function is exempt: there is no list of functions that keep higher ceilings.
 
 ## Parity
 
@@ -56,9 +60,9 @@ says where each one keeps each concept.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes the request flow and each module; read it before a change and
   update it when a module or an extension point changes.
-- Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
-  `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
-  other module. `Foundation` wires the modules together. `Codec` uses none, and `Http` never the database.
+- Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one uses;
+  `orbel check` refuses a cycle in that map, the rules any other use, and `LayoutTest` a line that no code needs any
+  more. A folder the map does not list uses no other module. `Foundation` wires the modules together. `Codec` uses none, and `Http` never the database.
 - In an application, a domain is a flat folder with a file per role: routes, controller, params, service, model and
   response. `make resource` writes this layout. `RoleRule` holds each class to its role: only the service uses the
   storage, only the controller HTTP, `bootstrap/routes.php` lists the routes and nothing else, and another domain or a
@@ -97,6 +101,8 @@ says where each one keeps each concept.
 both on every file of the code of the project, whatever its own settings say; `orbel.modules` and `orbel.pure` are the only
 settings of PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), and no justification makes one acceptable:
 
+- a PHP file of a project out of `bootstrap/`, `bootstrap/middleware/`, `database/`, `examples/`, `public/`, `src/` and
+  `tests/`, but for the commands of `composer.json` and the settings of a tool, whose name starts with a dot;
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;
 - `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, `addToAssertionCount`, or the PHPUnit

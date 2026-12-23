@@ -54,13 +54,30 @@ final class ETag
     /**
      * The strong tag of a version: `3` is `"3"`.
      *
-     * @throws InvalidArgumentException when the version holds a space, a quote or a control character
+     * @throws InvalidArgumentException when the version holds a space, a quote or a control character, or ends as the
+     *     tag of a gzip body does
      */
     public static function version(int|string $version): string
     {
-        return preg_match('/^' . self::CHARACTERS . '\z/', (string) $version) === 1
+        $isTag = preg_match('/^' . self::CHARACTERS . '\z/', (string) $version) === 1;
+
+        return $isTag && !str_ends_with((string) $version, self::GZIP)
             ? sprintf('"%s"', $version)
-            : throw new InvalidArgumentException('A version has no space, quote nor control character.');
+            : throw new InvalidArgumentException(
+                'A version has no space, quote nor control character, nor -gzip at its end.',
+            );
+    }
+
+    /**
+     * The versions that a header names by a strong tag.
+     *
+     * @return list<string>
+     */
+    public static function versions(string $header): array
+    {
+        $tags = array_filter(array_map(self::strong(...), self::listed($header)), is_string(...));
+
+        return array_values(array_map(static fn(string $tag): string => substr($tag, 1, -1), $tags));
     }
 
     /**

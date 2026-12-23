@@ -62,6 +62,17 @@ final class GlobalRequestTest extends TestCase
         self::assertSame($uri, (string) self::request('10.0.0.1')->getUri());
     }
 
+    #[TestWith(['http://shop.test:8000/v1/users?page=2', '/v1/users', 'shop.test:8000'])]
+    #[TestWith(['HTTPS://shop.test', '/', 'shop.test'])]
+    #[TestWith(['//shop.test/v1', '/shop.test/v1', 'api.test:8000'])]
+    public function testAWholeUrlNamesThePathAndTheHost(string $target, string $path, string $host): void
+    {
+        $_SERVER['REQUEST_URI'] = $target;
+        $request = self::request();
+
+        self::assertSame([$path, $host], [$request->getUri()->getPath(), $request->getHeaderLine('Host')]);
+    }
+
     public function testATrustedProxyGivesTheScheme(): void
     {
         $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';

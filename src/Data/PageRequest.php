@@ -12,19 +12,27 @@ use InvalidArgumentException;
  */
 final readonly class PageRequest
 {
+    /** The last page that a client may ask for: a database would skip every row before a further one. */
+    public const int MAX_NUMBER = 1_000_000_000;
+
     public const int DEFAULT_SIZE = 20;
 
     public const int MAX_SIZE = 100;
 
     /**
-     * @throws InvalidArgumentException when the number is not from 1, or the size not between 1 and `MAX_SIZE`
+     * @throws InvalidArgumentException when the number is not between 1 and `MAX_NUMBER`, or the size not between 1
+     *                                  and `MAX_SIZE`
      */
     public function __construct(public int $number = 1, public int $size = self::DEFAULT_SIZE)
     {
-        $isAllowed = $size >= 1 && $size <= self::MAX_SIZE && $number >= 1 && $number <= intdiv(PHP_INT_MAX, $size);
+        $isAllowed = $size >= 1 && $size <= self::MAX_SIZE && $number >= 1 && $number <= self::MAX_NUMBER;
 
         if (!$isAllowed) {
-            throw new InvalidArgumentException(sprintf('Use page >= 1 and per_page between 1 and %d.', self::MAX_SIZE));
+            throw new InvalidArgumentException(sprintf(
+                'Use page between 1 and %d and per_page between 1 and %d.',
+                self::MAX_NUMBER,
+                self::MAX_SIZE,
+            ));
         }
     }
 
@@ -45,12 +53,11 @@ final readonly class PageRequest
         return ($this->number - 1) * $this->size;
     }
 
+    /**
+     * The integer, or 0, which is no page, for a value that is none: `01` and `+1` are not `1`.
+     */
     private static function integer(mixed $value): int
     {
-        if (is_int($value)) {
-            return $value;
-        }
-
-        return is_string($value) && ctype_digit($value) ? (int) $value : 0;
+        return is_int($value) || is_string($value) && (string) (int) $value === $value ? (int) $value : 0;
     }
 }

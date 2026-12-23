@@ -18,6 +18,9 @@ services:
         class: Orbel\PHPStan\FunctionSizeRule
         tags: [phpstan.rules.rule]
     -
+        class: Orbel\PHPStan\VariadicRule
+        tags: [phpstan.rules.rule]
+    -
         class: Orbel\PHPStan\FileSizeRule
         tags: [phpstan.rules.rule]
     -
@@ -36,6 +39,9 @@ services:
         class: Orbel\PHPStan\PureCallRule
         arguments:
             pure: %orbel.pure%
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\UseCaseRule
         tags: [phpstan.rules.rule]
     -
         class: Orbel\PHPStan\ReadonlyRule

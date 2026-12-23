@@ -17,7 +17,7 @@ final readonly class IntegerType implements ValueType
     #[Override]
     public function read(mixed $value, Place $place): ?int
     {
-        $isWritten = $place->isText && is_string($value) && (string) (int) $value === $value;
+        $isWritten = $place->isText && is_string($value) && in_array($value, [(string) (int) $value, '-0'], true);
 
         return is_int($value) || $isWritten ? (int) $value : $place->refuse('must be an integer');
     }
