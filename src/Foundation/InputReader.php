@@ -120,7 +120,7 @@ final readonly class InputReader
             ? 'Send the body as application/json, or multipart/form-data with files.'
             : 'Send the body as application/json.';
 
-        return new HttpException(415, $detail)->headers(
+        return new HttpException(415, $detail)->withHeaders(
             $this->endpoint->route->method === 'PATCH' ? ['Accept-Patch' => $this->endpoint->mediaTypes()] : [],
         );
     }

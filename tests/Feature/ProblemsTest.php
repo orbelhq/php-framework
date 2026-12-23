@@ -107,26 +107,26 @@ final class ProblemsTest extends TestCase
     {
         $members = ['type' => self::TYPE, 'title' => 'Closed', 'status' => 200, 'detail' => 'Forged.', 'since' => 3];
 
-        self::answer(new HttpException(409, 'Come back.')->extensions($members))
+        self::answer(new HttpException(409, 'Come back.')->withExtensions($members))
             ->assertJson(self::problem(self::TYPE, 'Closed', 409)
                 + ['detail' => 'Come back.', 'since' => 3] + self::INSTANCE);
-        self::answer(new HttpException(409, 'Come back.')->extensions(['type' => null, 'title' => 7]))
+        self::answer(new HttpException(409, 'Come back.')->withExtensions(['type' => null, 'title' => 7]))
             ->assertJson(self::problem('about:blank', 'Conflict', 409) + ['detail' => 'Come back.'] + self::INSTANCE);
-        self::answer(new HttpException(409)->extensions(['instance' => '/orders/7']))
+        self::answer(new HttpException(409)->withExtensions(['instance' => '/orders/7']))
             ->assertJsonPath('instance', '/orders/7');
     }
 
     public function testA401AlwaysHasAChallenge(): void
     {
         self::answer(new HttpException(401))->assertHeader('WWW-Authenticate', 'Bearer');
-        self::answer(new HttpException(401)->headers(['www-authenticate' => 'Basic realm="api"']))
+        self::answer(new HttpException(401)->withHeaders(['www-authenticate' => 'Basic realm="api"']))
             ->assertHeader('WWW-Authenticate', 'Basic realm="api"');
         self::answer(new HttpException(403))->assertHeader('WWW-Authenticate', '');
     }
 
     public function testA405NamesTheMethodsOfThePath(): void
     {
-        self::answer(new HttpException(405)->headers(['allow' => 'POST']))
+        self::answer(new HttpException(405)->withHeaders(['allow' => 'POST']))
             ->assertStatus(405)
             ->assertHeader('Allow', 'POST');
 
@@ -134,7 +134,10 @@ final class ProblemsTest extends TestCase
         self::answer(new HttpException(405), [], $logger)->assertStatus(500);
         $fault = $logger->contexts[0]['exception'] ?? null;
         self::assertInstanceOf(LogicException::class, $fault);
-        self::assertSame("A 405 names the methods of its path: ->headers(['Allow' => 'GET']).", $fault->getMessage());
+        self::assertSame(
+            "A 405 names the methods of its path: ->withHeaders(['Allow' => 'GET']).",
+            $fault->getMessage(),
+        );
         self::assertSame(405, $fault->getPrevious()?->getCode());
     }
 

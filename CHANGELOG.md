@@ -10,6 +10,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
   `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
+- **Breaking:** an `HttpException` never changes. `withHeaders()` and `withExtensions()` give a copy that has more, where
+  `headers()` and `extensions()` replaced what the error had. The class is `final`.
+
+### Removed
+
+- **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
 
 ## [3.3.0] - 2026-12-23
 

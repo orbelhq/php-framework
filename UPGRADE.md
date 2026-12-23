@@ -7,6 +7,12 @@ Patch releases never need one.
 
 - `Orbel\Http\RequestId` is `Orbel\Log\RequestId`, and `Orbel\Http\RequestLog` is `Orbel\Log\RequestLog`: change the
   `use` of a controller that asks for the id of its request.
+- `->headers([...])` and `->extensions([...])` of an `HttpException` become `->withHeaders([...])` and
+  `->withExtensions([...])`. They give a copy, so throw or keep what they return. Called twice, they add up: the second
+  call no longer drops what the first one gave.
+- `->causedBy($error)` is gone: give the error to the constructor, `new HttpException(503, 'Closed.', $error)`.
+- A class that extends `HttpException` becomes an error of its domain, which `$app->problems()` gives its status.
+- A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger.
 
 ## From 3.2 to 3.3
 

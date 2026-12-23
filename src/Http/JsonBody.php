@@ -80,7 +80,7 @@ final class JsonBody
     {
         if (!in_array(strtolower($request->getHeaderLine('Content-Encoding')), ['', 'identity'], true)) {
             throw new HttpException(415, 'Send the body without a Content-Encoding.')
-                ->headers(['Accept-Encoding' => 'identity']);
+                ->withHeaders(['Accept-Encoding' => 'identity']);
         }
     }
 

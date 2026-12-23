@@ -160,7 +160,7 @@ final readonly class Sessions
         $detail = 'The token is invalid or expired.';
         $challenge = sprintf('Bearer error="invalid_token", error_description="%s"', $detail);
 
-        return new HttpException(401, $detail)->headers(['WWW-Authenticate' => $challenge]);
+        return new HttpException(401, $detail)->withHeaders(['WWW-Authenticate' => $challenge]);
     }
 
     /**

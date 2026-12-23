@@ -227,8 +227,9 @@ request itself is an `HttpException`. `Failures` turns them into `application/pr
 logged and answered `500`, with its message only in debug, and an outage of the database `503` (`Outage`).
 
 A domain that imports nothing of Orbel throws its own exceptions: `$app->problems([OrderClosed::class => 409])` gives
-them a status, or a `Problem` with its `type` and its `title`. An `HttpException` gives its own through `extensions()`.
-A `401` always has a `WWW-Authenticate`, `Bearer` by default, and a `405` without `Allow` is a fault of the code.
+them a status, or a `Problem` with its `type` and its `title`. An `HttpException` gives its own to
+`withExtensions()`. A `401` always has a `WWW-Authenticate`, `Bearer` by default, and a `405` without `Allow` is a fault
+of the code.
 
 ### Middleware
 

@@ -76,7 +76,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
     {
         return $method === 'OPTIONS'
             ? new Response(204, $headers)
-            : throw new HttpException(405, sprintf('The path does not answer %s.', $method))->headers($headers);
+            : throw new HttpException(405, sprintf('The path does not answer %s.', $method))->withHeaders($headers);
     }
 
     /**

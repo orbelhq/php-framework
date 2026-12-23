@@ -84,7 +84,7 @@ final readonly class RequireSession implements MiddlewareInterface
      */
     private static function missingToken(): HttpException
     {
-        return new HttpException(401, 'A bearer token is required.')->headers(['WWW-Authenticate' => 'Bearer']);
+        return new HttpException(401, 'A bearer token is required.')->withHeaders(['WWW-Authenticate' => 'Bearer']);
     }
 
     private static function bearer(ServerRequestInterface $request): ?string

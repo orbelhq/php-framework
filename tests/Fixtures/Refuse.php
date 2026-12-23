@@ -21,6 +21,6 @@ final readonly class Refuse implements MiddlewareInterface
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        throw new HttpException($this->status, $this->detail)->headers(['WWW-Authenticate' => 'Bearer']);
+        throw new HttpException($this->status, $this->detail)->withHeaders(['WWW-Authenticate' => 'Bearer']);
     }
 }

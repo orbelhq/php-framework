@@ -55,6 +55,6 @@ final class Problems
         $problem = $this->problems[$class];
 
         return new HttpException($problem->status, $error->getMessage(), $error)
-            ->extensions($problem->members());
+            ->withExtensions($problem->members());
     }
 }
