@@ -97,6 +97,32 @@ final class MakeCommandsTest extends ProjectTestCase
         );
     }
 
+    public function testTheParamsOfAChangeAreAClassOfTheirOwn(): void
+    {
+        $this->makeProductLine();
+        $change = $this->contents('src/ProductLines/UpdateProductLineParams.php');
+        $rules = ['Date', 'Max', 'Min', 'Params'];
+
+        self::assertStringContainsString("#[Partial]\nfinal class UpdateProductLineParams extends Params\n", $change);
+        self::assertStringContainsString("use DateTimeImmutable;\nuse Orbel\\Validation\\Date;\n", $change);
+        self::assertStringContainsString("#[Min(1), Max(255)]\n    public string \$name;\n", $change);
+        self::assertSame([...$rules, 'Partial'], self::validationImports($change));
+        self::assertSame(
+            $rules,
+            self::validationImports($this->contents('src/ProductLines/CreateProductLineParams.php')),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function validationImports(string $code): array
+    {
+        preg_match_all('/^use Orbel\\\\Validation\\\\(\w+);$/m', $code, $imports);
+
+        return $imports[1];
+    }
+
     public function testAFieldHasItsRulesAndItsColumn(): void
     {
         $this->makeProductLine();
