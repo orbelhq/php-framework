@@ -13,7 +13,7 @@ use Orbel\Tests\Fixtures\IdempotentNotes;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-[, $url, $start] = $argv;
+[, $url, $start] = array_filter((array) ($_SERVER['argv'] ?? []), is_string(...));
 $app = IdempotentNotes::on(Database::open($url, ''), static fn() => usleep(20_000));
 $client = new TestClient($app);
 time_sleep_until(max(microtime(true) + 0.001, (float) $start));
