@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Response;
+use Orbel\Container\Container;
 use Orbel\Http\HttpException;
 use Orbel\Idempotency\Idempotency;
 use Orbel\Routing\Endpoint;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
+use Orbel\Routing\Router;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -27,16 +29,22 @@ final readonly class RouteHandler implements RequestHandlerInterface
 {
     private Validators $validators;
 
-    public function __construct(private Application $app, private Failures $failures)
-    {
-        $this->validators = new Validators($app->router);
+    /**
+     * @param Container $container builds the middlewares that a route names by their class
+     */
+    public function __construct(
+        private Router $router,
+        private Failures $failures,
+        private Container $container,
+    ) {
+        $this->validators = new Validators($router);
     }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         try {
-            return $this->route($request, $this->app->router->match($request));
+            return $this->route($request, $this->router->match($request));
         } catch (Throwable $error) {
             return $this->failures->answer($error, $request);
         }
@@ -97,7 +105,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
     private function run(Endpoint $endpoint, ServerRequestInterface $request, array $parts): ResponseInterface
     {
         $handler = new EndpointHandler($endpoint, $parts, $this->validators);
-        $pipeline = Pipeline::of($this->app->container, self::middlewares($endpoint->route), $handler);
+        $pipeline = Pipeline::of($this->container, self::middlewares($endpoint->route), $handler);
 
         try {
             $response = self::kept($endpoint->route, $request, $pipeline->handle($request));
@@ -105,6 +113,6 @@ final readonly class RouteHandler implements RequestHandlerInterface
             $response = $this->failures->answer($error, $request);
         }
 
-        return $this->app->router->deprecation($endpoint->version)?->announce($response) ?? $response;
+        return $this->router->deprecation($endpoint->version)?->announce($response) ?? $response;
     }
 }

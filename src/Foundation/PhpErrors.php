@@ -7,6 +7,11 @@ namespace Orbel\Foundation;
 use Closure;
 use ErrorException;
 use Orbel\Log\Logger;
+use Override;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -20,7 +25,7 @@ use Psr\Log\LoggerInterface;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final readonly class PhpErrors
+final readonly class PhpErrors implements MiddlewareInterface
 {
     private const array DEPRECATIONS = [E_DEPRECATED, E_USER_DEPRECATED];
 
@@ -37,6 +42,12 @@ final readonly class PhpErrors
     public static function ofCommands(): self
     {
         return new self(static fn(): LoggerInterface => new Logger());
+    }
+
+    #[Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        return $this->during(static fn(): ResponseInterface => $handler->handle($request));
     }
 
     /**

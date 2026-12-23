@@ -6,6 +6,15 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- What SQLite, PostgreSQL and MySQL each write in their own way is in one place, `Orbel\Database\Dialect`, which is
+  internal. A connection to any other database runs the SQL of the project, but no table: Orbel says which three it
+  speaks to.
+- What answers the requests is built once, with the first one, from the services that `bootstrap/` set: a logger or a
+  database set in the container after a request no longer replaces that of Orbel. Set them in `bootstrap/`, or before
+  the first request of a test.
+
 ## [3.2.0] - 2026-12-23
 
 A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.md) says what a client may see.
@@ -23,9 +32,6 @@ A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.
   of five fields is one class, and a list of routes is never cut in two.
 - `orbel check` refuses a variadic parameter that the function reads by position, such as `$place[0]`: it hid
   parameters from the limit (`orbel.variadic`). Name each one.
-- What SQLite, PostgreSQL and MySQL each write in their own way is in one place, `Orbel\Database\Dialect`, which is
-  internal. A connection to any other database runs the SQL of the project, but no table: Orbel says which three it
-  speaks to.
 
 ### Fixed
 

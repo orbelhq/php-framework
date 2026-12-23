@@ -9,7 +9,6 @@ use LogicException;
 use Orbel\Database\Database;
 use Orbel\Http\HttpException;
 use Orbel\Idempotency\Keys;
-use Orbel\Routing\Endpoint;
 use PDOException;
 use Throwable;
 
@@ -19,51 +18,41 @@ use Throwable;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final class Readiness
+final readonly class Readiness
 {
-    /** @var list<Closure> */
-    private array $checks = [];
-
-    public function __construct(private readonly Application $app) {}
-
-    public function add(Closure ...$checks): void
-    {
-        $this->checks = [...$this->checks, ...array_values($checks)];
-    }
-
     /**
-     * Stops the start of an API that cannot keep the answers of its `idempotent()` routes.
-     *
-     * @throws LogicException when their table is not there
+     * @param Keys|null $keys null when no route is `idempotent()`
+     * @param list<Closure(): mixed> $checks those of the project, each of which throws while it fails
      */
-    public function checkKeys(): void
-    {
-        if (array_any($this->app->router->endpoints, static fn(Endpoint $one): bool => $one->route->isIdempotent)) {
-            $this->app->container->make(Keys::class)->check();
-        }
-    }
+    public function __construct(private Database $database, private ?Keys $keys, private array $checks) {}
 
     /**
      * PHP-FPM has no other start that would miss the table of the keys.
      *
      * @throws HttpException 503 when the API cannot answer
+     * @throws LogicException when the table of the keys is not there
      */
     public function check(): void
     {
         try {
-            $this->app->container->make(Database::class)->select('SELECT 1');
-            $this->checkKeys();
+            $this->database->select('SELECT 1');
+            $this->keys?->check();
         } catch (PDOException $error) {
             throw new HttpException(503, 'The database does not answer.')->causedBy($error);
         }
 
-        array_walk($this->checks, $this->run(...));
+        foreach ($this->checks as $check) {
+            self::run($check);
+        }
     }
 
-    private function run(Closure $check): void
+    /**
+     * @param Closure(): mixed $check
+     */
+    private static function run(Closure $check): void
     {
         try {
-            $this->app->container->call($check);
+            $check();
         } catch (Throwable $error) {
             throw new HttpException(503, 'What the API needs does not answer.')->causedBy($error);
         }

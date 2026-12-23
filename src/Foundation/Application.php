@@ -67,10 +67,22 @@ final class Application implements RequestHandlerInterface
     /** @internal */
     public readonly Problems $problems;
 
-    /** @internal */
-    public readonly Readiness $readiness;
+    /**
+     * @var list<class-string<MiddlewareInterface>|MiddlewareInterface> those around every route
+     *
+     * @internal
+     */
+    public private(set) array $middlewares = [];
 
-    private readonly Dispatcher $dispatcher;
+    /**
+     * @var list<Closure> what the API needs besides its database
+     *
+     * @internal
+     */
+    public private(set) array $checks = [];
+
+    /** What answers the requests, built with the first one: `bootstrap/` has then declared everything. */
+    private ?Dispatcher $dispatcher = null;
 
     /** @var list<string> the seeds, by the name of their file */
     private array $seeds = [];
@@ -88,8 +100,6 @@ final class Application implements RequestHandlerInterface
         $this->container->instance(self::class, $this);
         $this->router = new Router($this->container);
         $this->problems = new Problems();
-        $this->readiness = new Readiness($this);
-        $this->dispatcher = new Dispatcher($this);
     }
 
     /**
@@ -131,7 +141,8 @@ final class Application implements RequestHandlerInterface
      */
     public function use(string|MiddlewareInterface ...$middlewares): self
     {
-        $this->dispatcher->use(...$middlewares);
+        $this->middlewares = [...$this->middlewares, ...array_values($middlewares)];
+        $this->dispatcher = null;
 
         return $this;
     }
@@ -152,6 +163,7 @@ final class Application implements RequestHandlerInterface
     public function version(int $version, array ...$domains): self
     {
         $this->router->declare($version);
+        $this->dispatcher = null;
 
         foreach ($domains as $routes) {
             $this->router->add($routes, $version);
@@ -168,6 +180,7 @@ final class Application implements RequestHandlerInterface
     public function routes(array $routes): self
     {
         $this->router->add($routes);
+        $this->dispatcher = null;
 
         return $this;
     }
@@ -262,7 +275,8 @@ final class Application implements RequestHandlerInterface
      */
     public function checks(Closure ...$checks): self
     {
-        $this->readiness->add(...$checks);
+        $this->checks = [...$this->checks, ...array_values($checks)];
+        $this->dispatcher = null;
 
         return $this;
     }
@@ -270,7 +284,7 @@ final class Application implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->dispatcher->handle($request);
+        return ($this->dispatcher ??= new Wiring($this)->dispatcher())->handle($request);
     }
 
     /**
@@ -280,8 +294,6 @@ final class Application implements RequestHandlerInterface
      */
     public function migrator(): Migrator
     {
-        $folder = $this->folder . '/database/migrations';
-
-        return new Migrator($this->container->make(Database::class), $folder);
+        return new Migrator($this->container->make(Database::class), $this->folder . '/database/migrations');
     }
 }

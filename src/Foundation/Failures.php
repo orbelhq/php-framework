@@ -25,17 +25,17 @@ final readonly class Failures
 {
     private const string MUTE = "A 405 names the methods of its path: ->headers(['Allow' => 'GET']).";
 
-    public function __construct(private Application $app) {}
+    public function __construct(private LoggerInterface $logger, private Problems $problems, private bool $isDebug) {}
 
     public function answer(Throwable $error, ServerRequestInterface $request): ResponseInterface
     {
-        $error = self::meant(Outage::of($this->app->problems->of($error)));
+        $error = self::meant(Outage::of($this->problems->of($error)));
 
         if (ProblemDetails::status($error) >= 500) {
             $this->log($error, $request);
         }
 
-        return ProblemDetails::fromThrowable($error, $this->app->isDebug, RequestId::instance($request));
+        return ProblemDetails::fromThrowable($error, $this->isDebug, RequestId::instance($request));
     }
 
     /**
@@ -61,7 +61,7 @@ final readonly class Failures
      */
     private function log(Throwable $error, ServerRequestInterface $request): void
     {
-        $this->app->container->make(LoggerInterface::class)->error('Request failed: {error}', [
+        $this->logger->error('Request failed: {error}', [
             'error' => ThrowableContext::summary($error),
             'exception' => $error,
             'method' => $request->getMethod(),

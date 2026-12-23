@@ -11,19 +11,26 @@ public/index.php (project)
       ├─ GlobalRequest          the PSR-7 request of the PHP globals; `400` when it cannot be read
       └─ Application::handle
           └─ Dispatcher         the id of the request, its line in the log
-              ├─ EntryPoints    `400` to a malformed `Host`, `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
-              ├─ Pipeline       the middlewares of `$app->use()`, such as `Cors`, and the `throttle()`
-              │   └─ McpEndpoint       `POST /mcp`, when a route is a tool; any other request goes on
-              │       └─ RouteHandler  finds the route, `404` or `405`; answers every error below
-              │           └─ Pipeline  the middlewares of the route and of its groups
-              │               └─ EndpointHandler  reads the params and calls the handler
-              └─ HttpSemantics  `Cache-Control`, security headers, `ETag` and `304`, gzip
+              └─ Responder      answers every error with `Failures`
+                  ├─ EntryPoints    `400` to a malformed `Host`, `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
+                  ├─ Pipeline       the middlewares of `$app->use()`, such as `Cors`, and the `throttle()`
+                  │   └─ McpEndpoint       `POST /mcp`, when a route is a tool; any other request goes on
+                  │       └─ RouteHandler  finds the route, `404` or `405`; answers every error below
+                  │           └─ Pipeline  the middlewares of the route and of its groups
+                  │               └─ EndpointHandler  reads the params and calls the handler
+                  └─ HttpSemantics  `Cache-Control`, security headers, `ETag` and `304`, gzip
 ```
 
 `Application::open($folder)` builds the API once per worker. It reads `.env`, builds the services, then calls the
 functions that `bootstrap/app.php` and `bootstrap/routes.php` return: what every domain shares, then the domains. Every
 route is prepared there: `Action` reads the types of its handler, and stops the start on a type that no request can
 give, a path declared twice or a contract that says less than the handler answers. No reflection is left for a request.
+
+`Wiring` builds the objects above with the first request, when `bootstrap/` has set the services and declared the routes.
+Each constructor names what its class uses, and none asks the container during a request; only `RouteHandler` has it, for
+the middlewares that a route names by their class. A service that can fail to be built, such as the database, is built by
+its first use: `/health` answers without it. A service set after the first request reaches the domains that are not built
+yet, never these objects.
 
 Nothing is kept between two requests except these services, read-only once the worker serves traffic. The `Logger`
 holds the id of the current request until it ends, and the `Database` opens its connection again when the server
@@ -108,7 +115,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 
 | Module | Role | Start reading at |
 | --- | --- | --- |
-| `Foundation` | Builds the API and runs the request flow above | `Application`, `Dispatcher` |
+| `Foundation` | Builds the API and runs the request flow above | `Application`, `Wiring`, `Dispatcher` |
 | `Routing` | Routes and groups as values, the tree of the paths, what a handler takes and answers, versions, the OpenAPI document | `Route`, `Action`, `RouteTree`, `OpenApi` |
 | `Validation` | The input of a route as a class: a type per property, a rule per attribute, every wrong field in one `422` | `Params`, `Rule`, `ParamsReader` |
 | `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the end of a version, the id of a request and of its trace, trusted proxies. It knows no database | `Response`, `Created`, `ProblemDetails` |
