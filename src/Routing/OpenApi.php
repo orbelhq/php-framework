@@ -20,7 +20,7 @@ final readonly class OpenApi
     private const array PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
     private const array PAGE = [
-        'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+        'page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => PageRequest::MAX_NUMBER, 'default' => 1],
         'per_page' => [
             'type' => 'integer',
             'minimum' => 1,

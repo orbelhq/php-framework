@@ -119,14 +119,17 @@ final class BooksTest extends ShopTestCase
     {
         $this->post('/v2/books/', self::BOOK)->assertHeader('Location', self::DUNE);
         $this->post('/books', ['isbn' => 'other'] + self::BOOK, ['Accept-Version' => '2'])
-            ->assertHeader('Location', '/books/2');
+            ->assertHeader('Location', '/v2/books/2');
     }
 
     #[TestWith(['/v2/books?per_page=101', 400])]
     #[TestWith(['/v2/books?page=0', 400])]
     #[TestWith(['/v2/books?page=9223372036854775807', 400])]
     #[TestWith(['/v2/books?page=99999999999999999999', 400])]
-    #[TestWith(['/v2/books?page=92233720368547758&per_page=100', 200])]
+    #[TestWith(['/v2/books?page=1000000000&per_page=100', 200])]
+    #[TestWith(['/v2/books?page=0&page=2', 200])]
+    #[TestWith(['/v2/books?page=1000000001', 400])]
+    #[TestWith(['/v2/books?page=%201', 400])]
     #[TestWith(['/v2/books?title=caf%C3%A9', 200])]
     #[TestWith(['/v2/books?status=%FF', 422])]
     public function testTheQueryIsRefusedBeforeTheTableIsRead(string $uri, int $status): void

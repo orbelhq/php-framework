@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\JsonBody;
+use Orbel\Http\QueryString;
 use Orbel\Routing\Endpoint;
 use Orbel\Validation\Params;
 use Orbel\Validation\ParamsReader;
@@ -40,20 +41,27 @@ final readonly class InputReader
             && str_starts_with(strtolower($request->getHeaderLine('Content-Type')), 'multipart/form-data');
 
         return match (true) {
-            $this->endpoint->action->readsQuery() => $this->params->read(self::query($request), true),
+            $this->endpoint->action->readsQuery() => $this->params->read($this->query($request), true),
             $isForm => $this->params->read($this->form($request), true),
             default => $this->params->read($this->json($request), false),
         };
     }
 
     /**
-     * The values of the query. `?name=` is not a value, unlike in a body: the empty field of a filter filters nothing.
+     * The fields that the query names: all the values of a list, and the last one of any other field.
      *
-     * @return array<array-key, mixed>
+     * @return array<string, string|list<string>>
      */
-    private static function query(ServerRequestInterface $request): array
+    private function query(ServerRequestInterface $request): array
     {
-        return array_filter($request->getQueryParams(), static fn(mixed $value): bool => $value !== '');
+        $query = new QueryString($request->getUri()->getQuery());
+        $values = [];
+
+        foreach ($this->params->fields as $field) {
+            $values[$field->name] = $field->isList() ? $query->all($field->name) : $query->last($field->name);
+        }
+
+        return array_filter($values, static fn(string|array|null $value): bool => $value !== null);
     }
 
     /**

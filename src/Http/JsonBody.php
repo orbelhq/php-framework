@@ -8,6 +8,7 @@ use JsonException;
 use Orbel\Codec\Json;
 use Orbel\Filesystem\Blocks;
 use Psr\Http\Message\ServerRequestInterface;
+use stdClass;
 
 /**
  * The JSON that a client sends: its media type, its size and its shape are checked before it is read.
@@ -94,8 +95,8 @@ final class JsonBody
     {
         $value = self::parseBody($body);
 
-        return is_array($value) && str_starts_with(ltrim($body, " \t\n\r"), '{')
-            ? $value
+        return $value instanceof stdClass
+            ? (array) $value
             : throw new HttpException(400, 'The request body must be a JSON object.');
     }
 

@@ -36,17 +36,27 @@ final readonly class EntryPoints
     {
         self::checkHost($request);
 
-        return match ($request->getUri()->getPath()) {
+        return match (self::path($request)) {
             '/health' => self::read($request, self::isWell(...)),
             '/ready' => self::read($request, $this->ready(...)),
             default => $this->documented($request),
         };
     }
 
+    /**
+     * The path of the request, whose last slash counts for nothing here: `/health/` is `/health`.
+     */
+    public static function path(ServerRequestInterface $request): string
+    {
+        $path = $request->getUri()->getPath();
+
+        return str_ends_with($path, '/') ? substr($path, 0, -1) : $path;
+    }
+
     private function documented(ServerRequestInterface $request): ?ResponseInterface
     {
         $this->checkOwnHost($request);
-        $page = $this->docs->answer($request->getUri()->getPath());
+        $page = $this->docs->answer(self::path($request));
 
         return $page === null ? null : self::read($request, static fn(): ResponseInterface => $page);
     }

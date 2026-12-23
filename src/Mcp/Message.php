@@ -6,6 +6,7 @@ namespace Orbel\Mcp;
 
 use JsonException;
 use Orbel\Codec\Json;
+use stdClass;
 
 /**
  * A JSON-RPC 2.0 request of a client: `{"jsonrpc": "2.0", "id": 1, "method": "..."}`.
@@ -17,7 +18,7 @@ final readonly class Message
     /**
      * @param array<mixed> $params
      */
-    private function __construct(public mixed $id, public string $method, public array $params) {}
+    private function __construct(public int|string $id, public string $method, public array $params) {}
 
     /**
      * Reads a message as sent.
@@ -34,27 +35,37 @@ final readonly class Message
             throw new Refusal('Parse error', Refusal::PARSE_ERROR);
         }
 
-        return is_array($message) && ($message['jsonrpc'] ?? null) === '2.0'
-            ? self::of($message)
-            : throw new Refusal('Invalid request', Refusal::INVALID_REQUEST);
+        return $message instanceof stdClass && ($message->jsonrpc ?? null) === '2.0'
+            ? self::of((array) $message)
+            : throw self::invalid();
     }
 
     /**
      * @param array<mixed> $message
      *
-     * @throws Refusal when it names no method
+     * @throws Refusal when it names no method, or its id is neither a text nor an integer
      */
     private static function of(array $message): ?self
     {
         $method = $message['method'] ?? null;
 
         if (!is_string($method)) {
-            throw new Refusal('Invalid request', Refusal::INVALID_REQUEST);
+            throw self::invalid();
         }
 
         return array_key_exists('id', $message)
-            ? new self($message['id'], $method, self::object($message, 'params'))
+            ? new self(self::id($message['id']), $method, self::object($message, 'params'))
             : null;
+    }
+
+    private static function id(mixed $id): int|string
+    {
+        return is_int($id) || is_string($id) ? $id : throw self::invalid();
+    }
+
+    private static function invalid(): Refusal
+    {
+        return new Refusal('Invalid request', Refusal::INVALID_REQUEST);
     }
 
     /**
@@ -68,7 +79,7 @@ final readonly class Message
     {
         $value = $values[$name] ?? null;
 
-        return is_array($value) ? $value : [];
+        return $value instanceof stdClass ? (array) $value : [];
     }
 
     /**

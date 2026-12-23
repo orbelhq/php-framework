@@ -19,12 +19,12 @@ final readonly class Answer
     /**
      * @param array<string, mixed> $result
      */
-    public static function result(mixed $id, array $result): self
+    public static function result(int|string $id, array $result): self
     {
         return new self(200, ['jsonrpc' => '2.0', 'id' => $id, 'result' => $result]);
     }
 
-    public static function refusal(mixed $id, Refusal $refusal): self
+    public static function refusal(int|string|null $id, Refusal $refusal): self
     {
         return new self($refusal->status, ['jsonrpc' => '2.0', 'id' => $id, 'error' => $refusal->error()]);
     }

@@ -3,6 +3,16 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 3.1 to 3.2
+
+Nothing changes in the API of the framework. A client may have to change:
+
+- A client that sends `?tags[]=a&tags[]=b` sends `?tags=a&tags=b`. A form with a file keeps `tags[]`, which PHP reads
+  itself.
+- `Params::of(['home' => []])` in your code names the fields of an object, or gives `(object) []`: `[]` is a list.
+- A page beyond 1000000000 answers `400`.
+- An email address such as `ada@[127.0.0.1]`, and a number written `+1.5` or `.5` in a query, answer `422`.
+
 ## From 3.0 to 3.1
 
 Nothing changes in the API of the framework. `orbel check` and some answers are stricter:

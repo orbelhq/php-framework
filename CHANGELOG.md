@@ -6,6 +6,25 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+A request gets the same answer as in Go, Rust and Node.js. [UPGRADE.md](UPGRADE.md) says what a client may see.
+
+### Changed
+
+- A list of a query string repeats its name, `?tags=a&tags=b`, and `[]` in a name means nothing. Any other field takes its
+  last value, and an empty value is none.
+- A number of a query is written as in JSON: `1.5` and `-1e3`, neither `.5`, `+1.5` nor `01.5`.
+- `page` goes from 1 to `PageRequest::MAX_NUMBER`, 1000000000, and `01` is no page.
+- An email address has a domain with a dot and no address of a network: `ada@[127.0.0.1]` is refused.
+- The `Location` of what is created has the version that `Accept-Version` named: `/v1/users/7`.
+
+### Fixed
+
+- In JSON, `{"0": "a"}` is no list and `[]` no object. An empty object inside the arguments of a tool stays one.
+- `/health/`, `/ready/`, `/docs/`, `/openapi.json/` and `/mcp/` answer as without the slash.
+- A message of `/mcp` whose `id` is neither a text nor an integer is refused with `-32600`, and `true` or `1.0` is no
+  parameter of a path.
+- A tool that takes a list in its query gives each element to the route.
+
 ## [3.1.0] - 2026-12-23
 
 What Go 2.0 and Node.js 0.1 brought, so that the four languages answer the same way. [UPGRADE.md](UPGRADE.md) says what may change.
