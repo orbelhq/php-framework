@@ -1,3 +1,4 @@
 #!/bin/sh
-# Installed by `composer install`. CI runs the same `composer check`: skipping this hook only moves the failure to CI.
-exec composer check
+# Installed by `composer install`. The CI runs the same two commands: skipping this hook only moves the failure to
+# the CI.
+php bin/orbel check && exec composer audit

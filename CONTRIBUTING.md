@@ -15,7 +15,8 @@ git switch -c fix/route-slug upstream/2.x   # one branch per change, from the de
 
 # 2. Work, then check
 composer install
-composer check
+php bin/orbel check
+composer audit
 
 # 3. One commit, then open the pull request against 2.x
 git commit -s -m "fix(routing): accept dashes in slug parameters"
@@ -43,7 +44,8 @@ See [RELEASES.md](RELEASES.md).
 
 ```bash
 composer install      # also enables the git hooks
-composer check        # orbel check (bypasses, style, static analysis, tests), then composer audit: must pass
+php bin/orbel check   # bypasses, style, static analysis, tests: must pass
+composer audit        # the security advisories of the dependencies: must pass
 ```
 
 The rules and limits are in [AGENTS.md](AGENTS.md), the single source for people and AI agents alike. A few notes

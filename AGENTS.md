@@ -11,14 +11,14 @@ never lives here: it lives in a project created from the skeleton `orbel/php`, w
 
 ```bash
 composer install       # also enables the hooks of .githooks
-composer check         # orbel check, then composer audit: everything, before declaring a task done
 php bin/orbel check    # bypasses, style, PHPStan max with the Orbel rules, PHPUnit; --json for machines
+composer audit         # the security advisories of the dependencies
 ```
 
-A task is finished only when `composer check` passes. The pre-commit hook runs `orbel check`; the pre-push hook and
-the `PHP` jobs of the CI run `composer check`. The CI also blocks on: 100 % line coverage, 85 % of the mutants of the
-changed lines killed (Infection), no duplicated block (jscpd), Psalm taint analysis, lowest dependencies, PostgreSQL and MySQL,
-and one commit per pull request. Run the tests as a user other than root.
+A task is finished only when `php bin/orbel check` and `composer audit` pass. The pre-commit hook runs `orbel check`;
+the pre-push hook and the `PHP` jobs of the CI run both. The CI also blocks on: 100 % line coverage, 85 % of the mutants
+of the changed lines killed (Infection), no duplicated block (jscpd), Psalm taint analysis, lowest dependencies,
+PostgreSQL and MySQL, and one commit per pull request. Run the tests as a user other than root.
 
 ## Limits
 
@@ -126,7 +126,7 @@ stubs) holds no code that runs.
    splitting code into meaningless pieces.
 2. Check the parity: a change of a module, a concept or a behaviour matches the other cores and their table, or a
    named idiom explains the difference.
-3. Run `composer check` and read its whole output.
+3. Run `php bin/orbel check` and `composer audit`, and read their whole output.
 4. Fix each failure at its root, without turning a rule off or changing a test to make it pass.
 5. Report what you ran and its result, what failed, and what you could not verify and why.
 

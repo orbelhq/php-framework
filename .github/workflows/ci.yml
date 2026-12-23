@@ -38,9 +38,12 @@ jobs:
         with:
           dependency-versions: highest
 
-      # The same single command as the pre-push hook and AGENTS.md: bypasses, style, PHPStan, tests and audit.
-      - name: composer check
-        run: composer check
+      # The same two commands as the pre-push hook and AGENTS.md: bypasses, style, PHPStan and tests, then the audit.
+      - name: orbel check
+        run: php bin/orbel check
+
+      - name: composer audit
+        run: composer audit
 
   lowest:
     name: Lowest dependencies
