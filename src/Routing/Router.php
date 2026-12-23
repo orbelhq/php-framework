@@ -79,6 +79,15 @@ final class Router
      */
     public function match(ServerRequestInterface $request): RouteMatch
     {
+        return $this->find($request)
+            ?? throw new HttpException(404, sprintf('No route matches "%s".', $request->getUri()->getPath()));
+    }
+
+    /**
+     * The routes of the path of the request, or null when no route has it.
+     */
+    public function find(ServerRequestInterface $request): ?RouteMatch
+    {
         $path = $request->getUri()->getPath();
         $version = ltrim($request->getHeaderLine('Accept-Version'), 'v');
         $match = $this->tree->match($path);
@@ -87,7 +96,7 @@ final class Router
             $match = $this->tree->match(sprintf('/v%s%s', $version, $path));
         }
 
-        return $match ?? throw new HttpException(404, sprintf('No route matches "%s".', $path));
+        return $match;
     }
 
     /**

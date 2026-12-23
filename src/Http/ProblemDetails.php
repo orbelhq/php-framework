@@ -93,7 +93,9 @@ final class ProblemDetails
             $response = $response->withHeader($name, $value);
         }
 
-        return $response;
+        return $error->status === 401 && !$error->hasHeader('WWW-Authenticate')
+            ? $response->withHeader('WWW-Authenticate', 'Bearer')
+            : $response;
     }
 
     /**
@@ -109,7 +111,8 @@ final class ProblemDetails
     }
 
     /**
-     * @param array<string, mixed> $extensions other members of the document, such as `errors`
+     * @param array<string, mixed> $extensions other members of the document, such as `errors`; `type` and `title`
+     *     replace those of the status, and nothing replaces its `status` nor its `detail`
      */
     public static function response(int $status, string $detail = '', array $extensions = []): ResponseInterface
     {
@@ -119,7 +122,8 @@ final class ProblemDetails
             $problem['detail'] = $detail;
         }
 
-        $body = Json::encodeAnyText($problem + $extensions);
+        $named = array_filter(array_intersect_key($extensions, ['type' => true, 'title' => true]), is_string(...));
+        $body = Json::encodeAnyText(array_replace($problem, $named) + $extensions);
 
         return new HttpResponse($status, ['Content-Type' => self::CONTENT_TYPE], $body);
     }

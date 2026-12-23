@@ -18,13 +18,26 @@ final readonly class RequestLog
 
     public function write(ServerRequestInterface $request, ResponseInterface $response, float $milliseconds): void
     {
-        $id = $request->getAttribute(RequestId::class);
         $this->logger->info(sprintf(
             '%s %s %d %.1f ms',
             $request->getMethod(),
             $request->getUri()->getPath(),
             $response->getStatusCode(),
             $milliseconds,
-        ), $id instanceof RequestId ? ['request_id' => $id->value] : []);
+        ), self::context($request));
+    }
+
+    /**
+     * What every line of a request carries: its `request_id`, and its `trace_id` when it belongs to a trace.
+     *
+     * @return array<string, string>
+     */
+    public static function context(ServerRequestInterface $request): array
+    {
+        $id = $request->getAttribute(RequestId::class);
+        $trace = $request->getAttribute(TraceId::class);
+
+        return ($id instanceof RequestId ? ['request_id' => $id->value] : [])
+            + ($trace instanceof TraceId ? ['trace_id' => $trace->value] : []);
     }
 }

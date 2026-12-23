@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Closure;
+use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -16,6 +17,9 @@ use Psr\Http\Message\ResponseInterface;
 final class ETag
 {
     private const string GZIP = '-gzip';
+
+    /** The characters between the quotes of a tag: any visible one but the quote, a comma included. */
+    private const string CHARACTERS = '[\x21\x23-\x7E\x80-\xFF]*';
 
     /** The bytes of the SHA-256 of the body that a tag keeps: 128 bits, a collision is out of reach. */
     private const int DIGEST_BYTES = 16;
@@ -35,6 +39,28 @@ final class ETag
         $digest = substr(hash('sha256', (string) $response->getBody(), true), 0, self::DIGEST_BYTES);
 
         return '"' . rtrim(strtr(base64_encode($digest), '+/', '-_'), '=') . '"';
+    }
+
+    /**
+     * The tag of what a `GET` shows of a model: the version that the response names, or the tag of its JSON.
+     *
+     * @param Response<covariant object> $response
+     */
+    public static function shown(Response $response): string
+    {
+        return $response->tag() ?? self::of(Json::ok($response));
+    }
+
+    /**
+     * The strong tag of a version: `3` is `"3"`.
+     *
+     * @throws InvalidArgumentException when the version holds a space, a quote or a control character
+     */
+    public static function version(int|string $version): string
+    {
+        return preg_match('/^' . self::CHARACTERS . '\z/', (string) $version) === 1
+            ? sprintf('"%s"', $version)
+            : throw new InvalidArgumentException('A version has no space, quote nor control character.');
     }
 
     /**
@@ -73,9 +99,21 @@ final class ETag
         $current = $identity($tag);
 
         return $current !== null && array_any(
-            explode(',', $header),
-            static fn(string $candidate): bool => $identity(trim($candidate)) === $current,
+            self::listed($header),
+            static fn(string $candidate): bool => $identity($candidate) === $current,
         );
+    }
+
+    /**
+     * The tags of a list (RFC 9110 §5.6.1), read up to the first that is not one.
+     *
+     * @return list<string>
+     */
+    private static function listed(string $header): array
+    {
+        preg_match_all('/\G[\s,]*((?:W\/)?"' . self::CHARACTERS . '")(?=\s*(?:,|\z))/', $header, $found);
+
+        return $found[1];
     }
 
     /**

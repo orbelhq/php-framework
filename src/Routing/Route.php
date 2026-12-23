@@ -36,6 +36,12 @@ final class Route
     /** Whether an AI agent may call the route, as a tool of `POST /mcp`. */
     public private(set) bool $isTool = false;
 
+    /** Whether a request without `If-Match` is refused. */
+    public private(set) bool $needsPrecondition = false;
+
+    /** @var array<string, string> what each header of the response says, by name, for the OpenAPI document */
+    public private(set) array $headers = [];
+
     /** The largest body, in bytes, when it is not that of its type. */
     public private(set) ?int $maxBody = null;
 
@@ -139,6 +145,29 @@ final class Route
     public function requireSession(): self
     {
         return $this->use(RequireSession::class);
+    }
+
+    /**
+     * Answers `428` to a request without `If-Match` (RFC 6585 §3), so that no client writes over a version that it has
+     * not read. The handler takes a `Precondition`, which checks it.
+     */
+    public function requirePrecondition(): self
+    {
+        $route = clone $this;
+        $route->needsPrecondition = true;
+
+        return $route;
+    }
+
+    /**
+     * Describes a header of the response in the OpenAPI document. Those of Orbel, such as `ETag`, are there already.
+     */
+    public function header(string $name, string $description): self
+    {
+        $route = clone $this;
+        $route->headers[$name] = $description;
+
+        return $route;
     }
 
     /**

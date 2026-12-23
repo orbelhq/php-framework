@@ -7,6 +7,7 @@ namespace Orbel\Http;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use InvalidArgumentException;
 use JsonSerializable;
 use LogicException;
 use Override;
@@ -39,10 +40,15 @@ use ReflectionProperty;
  * }
  * ```
  *
+ * A model with a version gives it as the `ETag`, which a client sends back in `If-Match`. Set it in `of()` too, so that
+ * each route shows the same one: `return parent::of($model)->etag($model->version);`.
+ *
  * @template T of object
  */
 abstract class Response implements JsonSerializable
 {
+    private ?string $tag = null;
+
     final public function __construct() {}
 
     /**
@@ -65,6 +71,28 @@ abstract class Response implements JsonSerializable
         }
 
         return $response;
+    }
+
+    /**
+     * Names the version of the model, the `ETag` of a `GET`, of a change and of a creation: version 3 is `"3"`.
+     *
+     * @throws InvalidArgumentException when the version holds a space, a quote or a control character
+     */
+    final public function etag(int|string $version): static
+    {
+        $this->tag = ETag::version($version);
+
+        return $this;
+    }
+
+    /**
+     * The tag of the version, or null when the response names none.
+     *
+     * @internal
+     */
+    final public function tag(): ?string
+    {
+        return $this->tag;
     }
 
     /**

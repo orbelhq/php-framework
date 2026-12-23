@@ -13,7 +13,10 @@ use Throwable;
 /**
  * An error that maps to an HTTP status and is rendered as RFC 9457 problem details. Headers, extra members and the
  * cause are set before the `throw`:
- * `throw new HttpException(401, 'Sign in.')->headers(['WWW-Authenticate' => 'Bearer']);`
+ * `throw new HttpException(401, 'Sign in.')->headers(['WWW-Authenticate' => 'Basic realm="api"']);`
+ *
+ * A `401` without a challenge asks for a bearer token, and a `405` names the methods of the path in `Allow`
+ * (RFC 9110 §15.5.2, §15.5.6).
  */
 class HttpException extends RuntimeException
 {
@@ -48,6 +51,17 @@ class HttpException extends RuntimeException
     }
 
     /**
+     * Whether a header was set, in any letter case.
+     */
+    public function hasHeader(string $name): bool
+    {
+        return array_key_exists(strtolower($name), array_change_key_case($this->headers));
+    }
+
+    /**
+     * Other members of the problem document. `type`, the URI that names the problem, and `title`, what it is in a few
+     * words, replace those of the status: `['type' => 'https://example.com/problems/out-of-stock']`.
+     *
      * @param array<string, mixed> $extensions
      */
     public function extensions(array $extensions): static

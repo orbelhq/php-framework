@@ -17,8 +17,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final class Cors implements MiddlewareInterface
 {
-    private const string EXPOSED = 'ETag, Location, Deprecation, Sunset, Retry-After, '
-        . 'RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-Request-Id';
+    private const string EXPOSED = 'ETag, Location, Link, Deprecation, Sunset, Retry-After, '
+        . 'RateLimit, RateLimit-Policy, X-Request-Id';
 
     /**
      * @param list<string> $origins allowed origins such as `https://app.example.com`, or `*` for any

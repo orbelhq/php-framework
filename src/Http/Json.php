@@ -22,7 +22,8 @@ final class Json
     /** The most arrays and objects that the JSON of a client may nest: deeper ones serve attacks only. */
     public const int MAX_DEPTH = 32;
 
-    private const string MEDIA_TYPE = '#^application/([\w.-]+\+)?json\s*(;|\z)#i';
+    private const string MEDIA_TYPE
+        = '#^application/(?!(json|merge)-patch\+)([\w.-]+\+)?json\s*(;|\z)#i';
 
     private const int FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_PRESERVE_ZERO_FRACTION;
@@ -61,8 +62,9 @@ final class Json
     }
 
     /**
-     * Whether the request says its body is `application/json` or a `+json` type. A looser match would accept
-     * `text/plain; json`, which a web page of another site can send without a CORS preflight.
+     * Whether the request says its body is `application/json` or a `+json` type. The two patch formats are not read:
+     * their fields are not those of the resource (RFC 6902), or their `null` removes one (RFC 7396). A looser match
+     * would accept `text/plain; json`, which a web page of another site can send without a CORS preflight.
      */
     public static function sentBy(ServerRequestInterface $request): bool
     {
@@ -72,10 +74,11 @@ final class Json
     /**
      * The body of a request, up to a limit in bytes: a larger one is never read whole.
      *
-     * @throws HttpException 413 when the body is larger
+     * @throws HttpException 413 when the body is larger, 415 when it is compressed
      */
     public static function body(ServerRequestInterface $request, int $limit = self::MAX_BODY): string
     {
+        self::refuseCoding($request);
         $body = Blocks::head($request->getBody(), $limit + 1);
 
         if (strlen($body) > $limit) {
@@ -83,6 +86,19 @@ final class Json
         }
 
         return $body;
+    }
+
+    /**
+     * Refuses a body with a `Content-Encoding`, and says which one is read: none (RFC 9110 §12.5.3, §15.5.16).
+     *
+     * @throws HttpException 415
+     */
+    public static function refuseCoding(ServerRequestInterface $request): void
+    {
+        if (!in_array(strtolower($request->getHeaderLine('Content-Encoding')), ['', 'identity'], true)) {
+            throw new HttpException(415, 'Send the body without a Content-Encoding.')
+                ->headers(['Accept-Encoding' => 'identity']);
+        }
     }
 
     /**

@@ -18,12 +18,11 @@ final class ThrottleWindowTest extends TestCase
     {
         [$before, $response, $after] = $this->timed(new Throttle(new ArrayCounter()));
 
-        self::assertSame('60', $response->header('RateLimit-Limit'));
-        self::assertSame('59', $response->header('RateLimit-Remaining'));
-        self::assertContains(
-            (int) $response->header('RateLimit-Reset'),
-            array_unique([60 - $before % 60, 60 - $after % 60]),
-        );
+        self::assertSame('"60-per-60s";q=60;w=60', $response->header('RateLimit-Policy'));
+        self::assertContains($response->header('RateLimit'), [
+            sprintf('"60-per-60s";a=59;w=%d', 60 - $before % 60),
+            sprintf('"60-per-60s";a=59;w=%d', 60 - $after % 60),
+        ]);
     }
 
     public function testTheResetIsTheTimeLeftInTheWindow(): void

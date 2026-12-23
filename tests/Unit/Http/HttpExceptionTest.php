@@ -44,6 +44,8 @@ final class HttpExceptionTest extends TestCase
 
         self::assertSame(['Retry-After' => '60'], $error->headers);
         self::assertSame(['limit' => 60], $error->extensions);
+        self::assertTrue($error->hasHeader('retry-AFTER'));
+        self::assertFalse($error->hasHeader('Allow'));
     }
 
     public function testTheCauseIsReadBackAsThePreviousError(): void

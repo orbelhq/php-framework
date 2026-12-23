@@ -83,6 +83,15 @@ final class UploadTest extends TestCase
             ->assertJsonPath('detail', 'Send the body as application/json, or multipart/form-data with files.');
     }
 
+    public function testACompressedFormIsRefusedWithTheCodingThatIsRead(): void
+    {
+        $headers = ['Content-Type' => 'multipart/form-data; boundary=x', 'Content-Encoding' => 'gzip'];
+
+        $this->client->send(new ServerRequest('POST', '/v1/avatars', $headers))
+            ->assertStatus(415)
+            ->assertHeader('Accept-Encoding', 'identity');
+    }
+
     public function testAFormLargerThanItsRouteSaysIsRefused(): void
     {
         $route = Route::post('/avatars', [AvatarController::class, 'create'])->maxBody(1000);
