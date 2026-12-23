@@ -26,9 +26,22 @@ final readonly class RouteMatch
     }
 
     /**
-     * What the path answers, for `Allow`: its methods, `HEAD` beside `GET`, and `OPTIONS`.
+     * What a method without an endpoint is told: the methods of the path in `Allow`, and the body that its `PATCH`
+     * takes in `Accept-Patch` (RFC 5789 §3.1).
+     *
+     * @return array<string, string>
      */
-    public function allowed(): string
+    public function headers(): array
+    {
+        $patch = $this->endpoints['PATCH'] ?? null;
+
+        return ['Allow' => $this->allowed()] + ($patch === null ? [] : ['Accept-Patch' => $patch->mediaTypes()]);
+    }
+
+    /**
+     * Its methods, `HEAD` beside `GET`, and `OPTIONS`.
+     */
+    private function allowed(): string
     {
         $methods = [...array_keys($this->endpoints), ...isset($this->endpoints['GET']) ? ['HEAD'] : [], 'OPTIONS'];
         sort($methods);

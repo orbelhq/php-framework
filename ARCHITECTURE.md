@@ -10,7 +10,7 @@ public/index.php (project)
   └─ WorkerRunner               one loop per FrankenPHP worker
       ├─ GlobalRequest          the PSR-7 request of the PHP globals; `400` when it cannot be read
       └─ Application::handle
-          └─ Dispatcher         the id of the request, its line in the log in debug
+          └─ Dispatcher         the id of the request, its line in the log
               ├─ EntryPoints    `400` to a malformed `Host`, `/health`, `/ready`, `421` to another host, `/docs` and `/openapi.json` in debug
               ├─ Pipeline       the middlewares of `$app->use()`, such as `Cors`, and the `throttle()`
               │   └─ McpEndpoint       `POST /mcp`, when a route is a tool; any other request goes on
@@ -57,7 +57,7 @@ A stored model is never an answer: the start refuses a handler that returns one,
 | --- | --- |
 | Caching (RFC 9111) | `Cache-Control: no-cache`; `private, no-cache` for a request with `Authorization` or the session cookie; `no-store` for a `401`. `Route::cache(3600)` gives `max-age=3600` to a `200` instead, `private` for the same requests |
 | Validators (RFC 9110 §8.8, §13) | A `200` to `GET` or `HEAD` has a strong `ETag`, the first 128 bits of the SHA-256 of its body in base64url, or the version that `Response::etag()` names; a matching `If-None-Match` answers `304` without a body. A `201`, a `PUT` or a `PATCH` that answers what a `GET` of the resource answers has the same `ETag` (`Validators`) |
-| Compression (RFC 9110 §12.5.3) | A JSON or text body of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, with `Vary: Accept-Encoding`; its `ETag` ends with `-gzip` |
+| Compression (RFC 9110 §12.5.3) | A JSON or text body says `Vary: Accept-Encoding`; one of 1 KB or more is gzipped when `Accept-Encoding` takes gzip, and its `ETag` ends with `-gzip` |
 | Security (OWASP) | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` |
 | Inert bodies | HTML or XML leaves only under a `Content-Security-Policy` whose scripts are its own; otherwise `500` (`InertBody`) |
 

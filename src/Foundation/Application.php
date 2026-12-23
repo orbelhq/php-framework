@@ -14,8 +14,6 @@ use Orbel\Database\Migrator;
 use Orbel\Filesystem\PhpFile;
 use Orbel\Http\Deprecation;
 use Orbel\Http\Problem;
-use Orbel\Idempotency\Keys;
-use Orbel\Routing\Endpoint;
 use Orbel\Routing\Group;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
@@ -25,8 +23,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use ReflectionFunction;
-use ReflectionParameter;
 
 /**
  * An API: its settings, its services and its routes. `bootstrap/app.php` receives it first, and sets what every domain
@@ -71,6 +67,9 @@ final class Application implements RequestHandlerInterface
     /** @internal */
     public readonly Problems $problems;
 
+    /** @internal */
+    public readonly Readiness $readiness;
+
     private readonly Dispatcher $dispatcher;
 
     /** @var list<string> the seeds, by the name of their file */
@@ -89,6 +88,7 @@ final class Application implements RequestHandlerInterface
         $this->container->instance(self::class, $this);
         $this->router = new Router($this->container);
         $this->problems = new Problems();
+        $this->readiness = new Readiness($this);
         $this->dispatcher = new Dispatcher($this);
     }
 
@@ -244,7 +244,7 @@ final class Application implements RequestHandlerInterface
             $seeder = new Seeder();
 
             foreach ($files as $file) {
-                $this->plant(PhpFile::closure($file, self::SEED), $seeder);
+                $this->container->call(PhpFile::closure($file, self::SEED), [Seeder::class => $seeder]);
             }
 
             return $seeder->counts;
@@ -252,17 +252,19 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Stops the start of an API that cannot keep the answers of its `idempotent()` routes.
+     * What the API needs besides its database, with the services that each function names by their type:
      *
-     * @internal
+     * ```php
+     * $app->checks(static fn(PaymentGateway $payments) => $payments->ping());
+     * ```
      *
-     * @throws LogicException when their table is not there
+     * While one throws, `GET /ready` answers `503`, and a load balancer sends no request to the instance.
      */
-    public function checkKeys(): void
+    public function checks(Closure ...$checks): self
     {
-        if (array_any($this->router->endpoints, static fn(Endpoint $one): bool => $one->route->isIdempotent)) {
-            $this->container->make(Keys::class)->check();
-        }
+        $this->readiness->add(...$checks);
+
+        return $this;
     }
 
     #[Override]
@@ -281,20 +283,5 @@ final class Application implements RequestHandlerInterface
         $folder = $this->folder . '/database/migrations';
 
         return new Migrator($this->container->make(Database::class), $folder);
-    }
-
-    /**
-     * Runs a seed with the services that it names by their type.
-     */
-    private function plant(Closure $seed, Seeder $seeder): void
-    {
-        $services = array_map(
-            fn(ReflectionParameter $parameter): mixed => (string) $parameter->getType() === Seeder::class
-                ? $seeder
-                : $this->container->get((string) $parameter->getType()),
-            new ReflectionFunction($seed)->getParameters(),
-        );
-
-        $seed(...$services);
     }
 }

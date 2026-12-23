@@ -36,17 +36,20 @@ final class HttpSemantics
     {
         $response = self::defaults($request, $response);
 
-        return self::compressible($response)
+        return self::isCompressible($response)
             ? self::negotiated($request, $response->withAddedHeader('Vary', 'Accept-Encoding'))
             : self::tagged($request, $response, false);
     }
 
     /**
-     * A compressible response, gzipped when `Accept-Encoding` takes it.
+     * A text, gzipped when `Accept-Encoding` takes it, unless it is so short that gzip would save nothing.
      */
     private static function negotiated(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        return self::tagged($request, $response, self::acceptsGzip($request->getHeaderLine('Accept-Encoding')));
+        $gzip = $response->getBody()->getSize() >= self::MIN_GZIP_BYTES
+            && self::acceptsGzip($request->getHeaderLine('Accept-Encoding'));
+
+        return self::tagged($request, $response, $gzip);
     }
 
     /**
@@ -148,10 +151,12 @@ final class HttpSemantics
             : '';
     }
 
-    private static function compressible(ResponseInterface $response): bool
+    /**
+     * Whether the representation is a text that gzip shortens. Its `Vary` never depends on its length, which changes.
+     */
+    private static function isCompressible(ResponseInterface $response): bool
     {
         return !$response->hasHeader('Content-Encoding')
-            && $response->getBody()->getSize() >= self::MIN_GZIP_BYTES
             && preg_match(self::COMPRESSIBLE, $response->getHeaderLine('Content-Type')) === 1;
     }
 

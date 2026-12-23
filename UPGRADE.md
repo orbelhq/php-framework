@@ -5,7 +5,7 @@ Patch releases never need one.
 
 ## From 3.0 to 3.1
 
-Nothing changes in the API of the framework. `orbel check` and three answers are stricter:
+Nothing changes in the API of the framework. `orbel check` and some answers are stricter:
 
 - A PHP file out of the folders of the project, such as `config/api.php` or `worker.php`, moves to `src/`, `bootstrap/`
   or `public/`.
@@ -14,6 +14,10 @@ Nothing changes in the API of the framework. `orbel check` and three answers are
   class of `Infrastructure` implements.
 - A handler that takes a `Precondition` compares it: `on()`, `version()`, `expectedInt()` or `expectedString()`.
 - A write that reads `If-None-Match` from the request takes a `Precondition` instead.
+- The line of each request in the log needs `LOG_LEVEL=debug`, as in the skeleton: `APP_DEBUG` no longer turns it on. On
+  a server, `ACCESS_LOG_LEVEL=info` writes it.
+- A client that sends its JSON in another charset than UTF-8 converts it first.
+- An error listed twice in `$app->problems()` stops the start: keep one.
 - A test that compares a whole problem document finds its `instance` too.
 
 ## From 2.x to 3.0

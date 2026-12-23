@@ -118,8 +118,13 @@ final readonly class EndpointHandler implements RequestHandlerInterface
     private static function created(ServerRequestInterface $request, Created $created): ResponseInterface
     {
         $response = JsonResponse::ok($created->response)->withStatus(201);
-        $location = sprintf('%s/%s', rtrim($request->getUri()->getPath(), '/'), rawurlencode((string) $created->id));
+        $location = $created->location ?? self::under($request->getUri()->getPath(), $created->id);
 
-        return $created->id === null ? $response : $response->withHeader('Location', $location);
+        return $location === null ? $response : $response->withHeader('Location', $location);
+    }
+
+    private static function under(string $path, int|string|null $id): ?string
+    {
+        return $id === null ? null : sprintf('%s/%s', rtrim($path, '/'), rawurlencode((string) $id));
     }
 }

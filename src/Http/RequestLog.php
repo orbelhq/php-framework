@@ -9,16 +9,17 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * One line per request in the log, for development: `GET /v1/users 200 3.1 ms {"request_id":"9f2c1ab3e4d5f607"}`.
+ * One line per request in the log, at the level of `ACCESS_LOG_LEVEL`:
+ * `GET /v1/users 200 3.1 ms {"request_id":"9f2c1ab3e4d5f607"}`.
  * The query string is left out, as it can hold secrets.
  */
 final readonly class RequestLog
 {
-    public function __construct(private LoggerInterface $logger) {}
+    public function __construct(private LoggerInterface $logger, private string $level) {}
 
     public function write(ServerRequestInterface $request, ResponseInterface $response, float $milliseconds): void
     {
-        $this->logger->info(sprintf(
+        $this->logger->log($this->level, sprintf(
             '%s %s %d %.1f ms',
             $request->getMethod(),
             $request->getUri()->getPath(),

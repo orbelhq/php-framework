@@ -17,6 +17,7 @@ use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\ForeignScripts;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -82,7 +83,7 @@ final class LoggingTest extends TestCase
 
     public function testALineAfterAFailedRequestHasNoId(): void
     {
-        $logger = new Logger('debug', $this->file);
+        $logger = new Logger('info', $this->file);
         new TestClient(self::app($logger))->get('/closed', ['X-Request-Id' => 'r1']);
         $logger->info('Pruned');
 
@@ -155,9 +156,33 @@ final class LoggingTest extends TestCase
         self::assertInstanceOf(UnsafeBodyException::class, $logger->contexts[0]['exception'] ?? null);
     }
 
+    /**
+     * @param array<string, string> $settings
+     */
+    #[TestWith([[], 'DEBUG'])]
+    #[TestWith([['ACCESS_LOG_LEVEL' => 'Notice'], 'NOTICE'])]
+    public function testTheLineOfARequestHasTheLevelOfItsSetting(array $settings, string $level): void
+    {
+        $app = Api::with($settings);
+        $app->container->instance(LoggerInterface::class, new Logger('debug', $this->file));
+        new TestClient($app)->get('/health?token=s3cret', ['X-Request-Id' => 'r1']);
+
+        self::assertMatchesRegularExpression(
+            sprintf('#^%s GET /health 200 \d+\.\d ms {"request_id":"r1"}$#', $level),
+            $this->lines()[0] ?? '',
+        );
+    }
+
+    public function testAWrongLevelOfTheLineStopsTheStart(): void
+    {
+        $this->expectExceptionMessage('Unknown log level "loud": use debug, info,');
+
+        Api::with(['ACCESS_LOG_LEVEL' => 'loud']);
+    }
+
     private function client(): TestClient
     {
-        return new TestClient(self::app(new Logger('debug', $this->file)));
+        return new TestClient(self::app(new Logger('info', $this->file)));
     }
 
     private static function app(LoggerInterface $logger): Application

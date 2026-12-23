@@ -35,10 +35,14 @@ final class Dispatcher
 
     private readonly Failures $failures;
 
+    /** The level of the line that each request writes: `debug`, which the log of a server leaves out. */
+    private readonly string $accessLevel;
+
     public function __construct(private readonly Application $app)
     {
         $this->entryPoints = new EntryPoints($app);
         $this->failures = new Failures($app);
+        $this->accessLevel = Logger::level($app->env->get('ACCESS_LOG_LEVEL', 'debug'));
     }
 
     /**
@@ -75,10 +79,8 @@ final class Dispatcher
             $response = $response->withBody(Stream::create(''));
         }
 
-        if ($this->app->isDebug) {
-            $log = new RequestLog($this->app->container->make(LoggerInterface::class));
-            $log->write($request, $response, (hrtime(true) - $start) / 1e6);
-        }
+        $log = new RequestLog($this->app->container->make(LoggerInterface::class), $this->accessLevel);
+        $log->write($request, $response, (hrtime(true) - $start) / 1e6);
 
         return $response;
     }

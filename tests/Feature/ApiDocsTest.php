@@ -50,6 +50,7 @@ final class ApiDocsTest extends TestCase
 
     public function testOnlyGetAndHeadReachThem(): void
     {
-        self::assertSame(404, self::client('true')->post('/docs')->status());
+        self::client('true')->post('/docs')->assertStatus(405)->assertHeader('Allow', 'GET, HEAD, OPTIONS');
+        self::client('false')->post('/docs')->assertNotFound();
     }
 }

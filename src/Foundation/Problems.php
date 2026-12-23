@@ -22,13 +22,17 @@ final class Problems
     /**
      * @param array<string, int|Problem> $problems
      *
-     * @throws InvalidArgumentException when a class is not an error, or a status not a refusal
+     * @throws InvalidArgumentException when a class is not an error or has a problem already, or a status is no refusal
      */
     public function add(array $problems): void
     {
         foreach ($problems as $class => $problem) {
             if (!is_a($class, Throwable::class, true)) {
                 throw new InvalidArgumentException(sprintf('%s is not a class of errors.', $class));
+            }
+
+            if (isset($this->problems[$class])) {
+                throw new InvalidArgumentException(sprintf('%s has two problems: give it one.', $class));
             }
 
             $this->problems[$class] = is_int($problem) ? new Problem($problem) : $problem;

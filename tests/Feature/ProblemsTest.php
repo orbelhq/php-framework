@@ -95,6 +95,14 @@ final class ProblemsTest extends TestCase
         Api::with()->problems([stdClass::class => 409]);
     }
 
+    public function testAnErrorHasOneProblem(): void
+    {
+        $message = 'RuntimeException has two problems: give it one.';
+        $this->expectExceptionObject(new InvalidArgumentException($message));
+
+        Api::with()->problems([RuntimeException::class => 409])->problems([RuntimeException::class => 404]);
+    }
+
     public function testTheTypeAndTheTitleOfAnHttpExceptionAreItsOwn(): void
     {
         $members = ['type' => self::TYPE, 'title' => 'Closed', 'status' => 200, 'detail' => 'Forged.', 'since' => 3];

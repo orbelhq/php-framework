@@ -62,11 +62,12 @@ final readonly class InputReader
      *
      * @return array<array-key, mixed>
      *
-     * @throws HttpException 413 when the form is larger than the route says, 415 when it is compressed
+     * @throws HttpException 413 when the form is larger than the route says, 415 when it is compressed or
+     *     in another charset
      */
     private function form(ServerRequestInterface $request): array
     {
-        JsonBody::refuseCoding($request);
+        JsonBody::refuseEncoding($request);
         $limit = $this->endpoint->route->maxBody ?? PHP_INT_MAX;
 
         if ((int) $request->getHeaderLine('Content-Length') > $limit) {
@@ -107,14 +108,12 @@ final readonly class InputReader
      */
     private function unsupported(): HttpException
     {
-        [$types, $detail] = $this->params->takesFiles()
-            ? [
-                'application/json, multipart/form-data',
-                'Send the body as application/json, or multipart/form-data with files.',
-            ]
-            : ['application/json', 'Send the body as application/json.'];
+        $detail = $this->params->takesFiles()
+            ? 'Send the body as application/json, or multipart/form-data with files.'
+            : 'Send the body as application/json.';
 
-        return new HttpException(415, $detail)
-            ->headers($this->endpoint->route->method === 'PATCH' ? ['Accept-Patch' => $types] : []);
+        return new HttpException(415, $detail)->headers(
+            $this->endpoint->route->method === 'PATCH' ? ['Accept-Patch' => $this->endpoint->mediaTypes()] : [],
+        );
     }
 }

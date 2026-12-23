@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
  * Serves requests in FrankenPHP worker mode, or a single request under any other SAPI. A FrankenPHP worker restarts
  * after `MAX_REQUESTS` requests (0, the default, for never), read from the `Env`: `.env` or the process environment,
  * where the `env` of the FrankenPHP worker directive puts it.
- * In debug, each request is logged. `run()` and `serve()` turn `display_errors` off: a warning or a notice of a route
+ * `run()` and `serve()` turn `display_errors` off: a warning or a notice of a route
  * answers `500` ({@see Application}), and a fatal error is logged (see {@see PhpErrors}). `run()` then answers it `500`
  * when nothing of a response has left.
  *
@@ -92,7 +92,7 @@ final readonly class WorkerRunner
     private function checkKeys(): void
     {
         $this->logged('The idempotency keys could not be checked', function (): bool {
-            $this->app->checkKeys();
+            $this->app->readiness->checkKeys();
 
             return true;
         });
