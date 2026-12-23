@@ -15,6 +15,7 @@ use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CountingCache;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -46,7 +47,7 @@ final class SessionTest extends TestCase
             Route::post('/sessions', static fn(Sessions $sessions): ResponseInterface => Json::ok(
                 ['token' => $sessions->start(['user_id' => 7])->token],
             )),
-            Route::get('/me', static fn(Session $session): array => ['user_id' => $session->get('user_id')])
+            Route::get('/me', static fn(Session $session): array => ['user_id' => $session->int('user_id')])
                 ->requireSession(),
             Route::delete('/sessions', static fn(Session $own, Sessions $sessions): null => $sessions->end($own))
                 ->requireSession(),
@@ -70,6 +71,32 @@ final class SessionTest extends TestCase
         self::assertSame(['data' => ['user_id' => 7]], $this->client->get('/me', $headers)->json());
         self::assertSame(204, $this->client->delete('/sessions', $headers)->status());
         self::assertSame(401, $this->client->get('/me', $headers)->status());
+    }
+
+    public function testAValueIsReadWithItsType(): void
+    {
+        $session = new Session('token', ['user_id' => 7, 'role' => 'admin']);
+
+        self::assertSame(7, $session->int('user_id'));
+        self::assertSame('admin', $session->string('role'));
+    }
+
+    #[TestWith(['role'])]
+    #[TestWith(['nothing'])]
+    public function testASessionWithoutTheIntegerThatARouteNeedsIsRefused(string $name): void
+    {
+        $this->expectExceptionObject(Sessions::invalidToken());
+
+        new Session('token', ['user_id' => 7, 'role' => 'admin'])->int($name);
+    }
+
+    #[TestWith(['user_id'])]
+    #[TestWith(['nothing'])]
+    public function testASessionWithoutTheTextThatARouteNeedsIsRefused(string $name): void
+    {
+        $this->expectExceptionObject(Sessions::invalidToken());
+
+        new Session('token', ['user_id' => 7, 'role' => 'admin'])->string($name);
     }
 
     public function testTheSchemeIsCaseInsensitiveAndStartsTheHeader(): void

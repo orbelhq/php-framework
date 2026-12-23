@@ -22,6 +22,8 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
   holds, so of two requests at once, the second gets what the first stored. `#[Unique]` names the field of a taken value.
 - `Orbel\Domain\RefusedException`, `NotFoundException` and `TakenException`: a business rule refuses without naming
   HTTP. The client reads the message in a `409`, a `404` or a `422` problem document, from a route and from an MCP tool.
+- `Session::int()` and `Session::string()` read a value of the session with its type, and answer `401` when it is not
+  there. **Breaking:** they replace `Session::get()`.
 - `DATABASE_URL`, one setting for SQLite, PostgreSQL and MySQL. `GET /ready` answers `503` while the database does not.
 - `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
   and another domain through the service.
