@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Unit\Http;
+namespace Orbel\Tests\Unit\Log;
 
 use Nyholm\Psr7\ServerRequest;
-use Orbel\Http\TraceId;
+use Orbel\Log\TraceId;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

@@ -105,7 +105,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Foundation` | Builds the API and runs the request flow above | `Application`, `Dispatcher` |
 | `Routing` | Routes and groups as values, the tree of the paths, what a handler takes and answers, versions, the OpenAPI document | `Route`, `Action`, `RouteTree`, `OpenApi` |
 | `Validation` | The input of a route as a class: a type per property, a rule per attribute, every wrong field in one `422` | `Params`, `Rule`, `ParamsReader` |
-| `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the end of a version, the id of a request and of its trace, trusted proxies. It knows no database | `Response`, `Created`, `ProblemDetails` |
+| `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the end of a version, trusted proxies. It knows no database | `Response`, `Created`, `ProblemDetails` |
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
@@ -117,7 +117,7 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters | `Cache`, `Counter` |
 | `Filesystem` | File operations that raise an exception naming the path, the files that clients sent | `Files`, `Uploads` |
 | `Config` | `.env` and the process environment | `Env` |
-| `Log` | A PSR-3 logger, one line per message on the standard error | `Logger` |
+| `Log` | A PSR-3 logger, one line per message on the standard error; the id of a request and of its trace, which each line carries | `Logger`, `RequestId` |
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |

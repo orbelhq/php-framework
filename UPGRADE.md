@@ -3,6 +3,11 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 3.x to 4.0
+
+- `Orbel\Http\RequestId` is `Orbel\Log\RequestId`, and `Orbel\Http\RequestLog` is `Orbel\Log\RequestLog`: change the
+  `use` of a controller that asks for the id of its request.
+
 ## From 2.x to 3.0
 
 Orbel 3 changes how an application is written. The classes of 2.x have no alias: start from the skeleton of 3.0, then
