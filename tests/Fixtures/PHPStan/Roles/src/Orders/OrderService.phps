@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Orders;
 
 use Orbel\Data\Tables;
-use Orbel\Domain\Page;
+use Orbel\Data\Page;
 use Orbel\Http\HttpException;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;

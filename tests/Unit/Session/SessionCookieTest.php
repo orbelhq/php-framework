@@ -6,7 +6,7 @@ namespace Orbel\Tests\Unit\Session;
 
 use Orbel\Cache\Cache;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Json;
+use Orbel\Http\JsonResponse;
 use Orbel\Routing\Route;
 use Orbel\Session\CachedSessions;
 use Orbel\Session\RequireSession;
@@ -139,7 +139,7 @@ final class SessionCookieTest extends TestCase
     {
         $session = $sessions->start('7', ['user_id' => 7]);
 
-        return Json::ok(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
+        return JsonResponse::ok(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
     }
 
     /**
@@ -154,6 +154,6 @@ final class SessionCookieTest extends TestCase
     {
         $sessions->end($session);
 
-        return Json::noContent()->withHeader('Set-Cookie', $sessions->cookie(null));
+        return JsonResponse::noContent()->withHeader('Set-Cookie', $sessions->cookie(null));
     }
 }

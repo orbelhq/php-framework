@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use LogicException;
-use Orbel\Domain\Page;
+use Orbel\Data\Page;
 use Orbel\Http\Created;
 use Orbel\Http\HttpException;
-use Orbel\Http\Json;
+use Orbel\Http\JsonResponse;
 use Orbel\Http\Response;
 use Orbel\Routing\Call;
 use Orbel\Routing\Endpoint;
@@ -68,10 +68,11 @@ final readonly class EndpointHandler implements RequestHandlerInterface
     private static function response(ServerRequestInterface $request, mixed $answer): ResponseInterface
     {
         return match (true) {
-            $answer === null => Json::noContent(),
+            $answer === null => JsonResponse::noContent(),
             $answer instanceof ResponseInterface => $answer,
             $answer instanceof Created => self::created($request, $answer),
-            default => Json::ok($answer),
+            $answer instanceof Page => JsonResponse::ok($answer->rows, $answer->meta()),
+            default => JsonResponse::ok($answer),
         };
     }
 
@@ -94,7 +95,7 @@ final readonly class EndpointHandler implements RequestHandlerInterface
 
     private static function created(ServerRequestInterface $request, Created $created): ResponseInterface
     {
-        $response = Json::ok($created->response)->withStatus(201);
+        $response = JsonResponse::ok($created->response)->withStatus(201);
         $location = sprintf('%s/%s', rtrim($request->getUri()->getPath(), '/'), rawurlencode((string) $created->id));
 
         return $created->id === null ? $response : $response->withHeader('Location', $location);

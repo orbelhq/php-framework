@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
+use Orbel\Codec\Json;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\OpenFile;
 use Orbel\Foundation\Version;
-use Orbel\Http\Json;
 use Orbel\Mcp\Server;
 use Orbel\Mcp\Tools;
 use Override;

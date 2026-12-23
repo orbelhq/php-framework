@@ -9,6 +9,7 @@ use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestLog;
 use Orbel\Log\ThrowableContext;
+use Orbel\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -21,6 +22,8 @@ use Throwable;
  */
 final readonly class Failures
 {
+    private const string MUTE = "A 405 names the methods of its path: ->headers(['Allow' => 'GET']).";
+
     public function __construct(private Application $app) {}
 
     public function answer(Throwable $error, ServerRequestInterface $request): ResponseInterface
@@ -35,16 +38,20 @@ final readonly class Failures
     }
 
     /**
-     * The error, or the fault of the code that refuses a method without saying which ones the path has: `405` requires
-     * `Allow` (RFC 9110 §15.5.6).
+     * The error as HTTP answers it: a wrong input is a `422` with its fields, and a `405` without the `Allow` that it
+     * requires (RFC 9110 §15.5.6) is a fault of the code.
      */
     private static function meant(Throwable $error): Throwable
     {
         $isMute = $error instanceof HttpException && $error->status === 405 && !$error->hasHeader('Allow');
 
-        return $isMute
-            ? new LogicException("A 405 names the methods of its path: ->headers(['Allow' => 'GET']).", 0, $error)
-            : $error;
+        return match (true) {
+            $error instanceof ValidationException => new HttpException(422, $error->getMessage())
+                ->extensions(['errors' => $error->errors])
+                ->causedBy($error),
+            $isMute => new LogicException(self::MUTE, 0, $error),
+            default => $error,
+        };
     }
 
     /**

@@ -11,7 +11,7 @@ use Orbel\Foundation\Application;
 use Override;
 
 /**
- * `orbel db seed`: runs the seeds of the API, `->seeds(...)` in `routes/api.php`, on tables that exist.
+ * `orbel db seed`: runs the seeds of the API, `->seeds(...)` in `bootstrap/routes.php`, on tables that exist.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -28,7 +28,7 @@ final readonly class DbSeedCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Add the rows of the seeds that routes/api.php names';
+        return 'Add the rows of the seeds that bootstrap/routes.php names';
     }
 
     #[Override]
@@ -37,7 +37,7 @@ final readonly class DbSeedCommand implements Command
         $counts = Application::open($this->basePath)->seed();
         $count = static fn(string $name, int $rows): string => sprintf('%s: %d', $name, $rows);
         $text = $counts === []
-            ? "Nothing to seed: name a file of database/seeds in routes/api.php, ->seeds('users')."
+            ? "Nothing to seed: name a file of database/seeds in bootstrap/routes.php, ->seeds('users')."
             : 'Rows added: ' . implode(', ', array_map($count, array_keys($counts), $counts));
         $output->result($arguments, ['seeded' => (object) $counts], $text);
 

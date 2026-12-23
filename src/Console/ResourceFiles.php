@@ -9,19 +9,19 @@ use RuntimeException;
 
 /**
  * Writes the domain of a resource, as the example `src/Users` is written: a flat folder with a file per role, the test
- * of its routes, the migration of its table, and its line in `routes/api.php`.
+ * of its routes, the migration of its table, and its line in `bootstrap/routes.php`.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ResourceFiles
 {
-    /** Each file of a domain in its folder, by its stub: `%s` stands for the model. */
+    /** Each file of a domain in its folder, by its template: `%s` stands for the model, `%2$s` for its plural. */
     private const array ROLES = [
         'routes' => '%sRoutes',
         'controller' => '%sController',
-        'create' => 'CreateParams',
-        'update' => 'UpdateParams',
-        'list' => 'ListParams',
+        'create' => 'Create%sParams',
+        'update' => 'Update%sParams',
+        'list' => 'List%2$sParams',
         'response' => '%sResponse',
         'service' => '%sService',
         'model' => '%s',
@@ -42,8 +42,8 @@ final readonly class ResourceFiles
     /**
      * @return list<string> the files written, by path from the project
      *
-     * @throws RuntimeException when a file is already there or `routes/api.php` cannot list the domain: nothing is
-     *     then written
+     * @throws RuntimeException when a file is already there or `bootstrap/routes.php` cannot list the domain: nothing
+     *     is then written
      */
     public function write(NewResource $resource): array
     {
@@ -78,7 +78,7 @@ final readonly class ResourceFiles
         $files = [self::test($names) => ProjectFiles::render('test', $values)];
 
         foreach (self::ROLES as $stub => $file) {
-            $path = sprintf('src/%s/%s.php', $names->plural, sprintf($file, $names->model));
+            $path = sprintf('src/%s/%s.php', $names->plural, sprintf($file, $names->model, $names->plural));
             $files[$path] = ProjectFiles::render($stub, $values);
         }
 

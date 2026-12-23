@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Log;
 
 use LogicException;
-use Orbel\Http\Json;
+use Orbel\Codec\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Log\ThrowableContext;
 use PHPUnit\Framework\TestCase;

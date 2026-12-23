@@ -43,13 +43,23 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
   `Orbel\Http\Problem` gives them a `type` and a `title` (RFC 9457).
 - `$app->deprecationLink(1, 'https://...')` links the page that explains the end of a version (RFC 9745, RFC 8594).
 - The lines of the log carry the `trace_id` of a valid `traceparent` (W3C Trace Context), beside their `request_id`.
+- A rich domain may be written in the layers `Domain`, `Application`, `Infrastructure` and `Http`, which `orbel.role`
+  holds as it holds the files of a flat one, in any folder. `orbel.pure` lists the namespaces that use nothing but
+  themselves and the values of PHP, and `orbel.readonly` refuses a service or a controller that could keep a request.
+- A table stores the `id` that a domain gives it, a UUID or a ULID, when the model says `public string $id`. `find()`,
+  `findMany()`, `update()`, `change()` and `delete()` take it.
 - `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
   and another domain through the service.
 
 ### Changed
 
 - **Breaking:** a domain is a flat folder with a file per role. The façade and the four layers are gone.
-- **Breaking:** `routes/api.php` declares the whole API: versions, middlewares, the limit of each client and seeds.
+- **Breaking:** `bootstrap/` declares the whole API: `app.php` what every domain shares, such as the middlewares and the
+  limit of each client, then `routes.php` the domains of each version and the seeds.
+- **Breaking:** `Page` and `PageRequest` are in `Orbel\Data`. `Orbel\Http\Json` is split: `Orbel\Codec\Json` encodes and
+  decodes, `Orbel\Http\JsonResponse` answers. `Orbel\Http\Date` is `Orbel\Codec\Date`.
+- **Breaking:** `ValidationException` is no longer an `HttpException`: the API still answers `422` with its `errors`.
+- **Breaking:** `orbel make resource` names the params after the model, `CreateProductParams`.
 - **Breaking:** SQLite is the default storage. A table quotes its name and its columns: a field may be called `order`.
 - **Breaking:** a path is found before its method and before `Accept-Version`, which no longer hides a path that has a
   route. A segment that holds a `/`, a control character, `.` or `..` once decoded matches nothing.

@@ -158,8 +158,9 @@ final class BypassesTest extends TestCase
 
     public function testAWrongMapOfModulesIsABypass(): void
     {
-        $settings = new ProjectSettings(new ModuleMap(new CannedRunner('Could not open input file')));
-        $bypasses = new Bypasses(new ProjectCode($this->project), $settings);
+        $code = new ProjectCode($this->project);
+        $settings = new ProjectSettings(new ModuleMap(new CannedRunner('Could not open input file')), $code);
+        $bypasses = new Bypasses($code, $settings);
 
         $unread = 'PHPStan settings: orbel.modules cannot be read. Could not open input file';
         self::assertSame([$unread], $bypasses->find());
@@ -230,22 +231,18 @@ final class BypassesTest extends TestCase
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage('Cannot list "' . $this->project . '/missing"');
 
-        $missing = $this->project . '/missing';
-
-        new Bypasses(new ProjectCode($missing), self::settings())->find();
+        $this->bypasses('/missing');
     }
 
     /**
      * @return list<string>
      */
-    private function bypasses(): array
+    private function bypasses(string $folder = ''): array
     {
-        return new Bypasses(new ProjectCode($this->project), self::settings())->find();
-    }
+        $code = new ProjectCode($this->project . $folder);
+        $modules = new ModuleMap(CannedRunner::phpstan(self::MAP));
 
-    private static function settings(): ProjectSettings
-    {
-        return new ProjectSettings(new ModuleMap(CannedRunner::phpstan(self::MAP)));
+        return new Bypasses($code, new ProjectSettings($modules, $code))->find();
     }
 
     private function write(string $file, string $contents): void

@@ -6,7 +6,7 @@ namespace Orbel\Routing;
 
 use Closure;
 use InvalidArgumentException;
-use Orbel\Domain\PageRequest;
+use Orbel\Data\PageRequest;
 use Orbel\Http\HttpException;
 use Orbel\Validation\Params;
 use Psr\Http\Message\ServerRequestInterface;

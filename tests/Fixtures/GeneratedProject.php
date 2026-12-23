@@ -46,8 +46,8 @@ final class GeneratedProject
 
     private static function write(string $path): void
     {
-        mkdir($path . '/routes', recursive: true);
-        file_put_contents($path . '/routes/api.php', self::ROUTES);
+        mkdir($path . '/bootstrap', recursive: true);
+        file_put_contents($path . '/bootstrap/routes.php', self::ROUTES);
         $files = new ResourceFiles($path, 'sqlite');
 
         foreach (self::NAMES as $name) {

@@ -15,18 +15,19 @@ use PHPStan\Testing\RuleTestCase;
  */
 final class RoleRuleTest extends RuleTestCase
 {
-    private const string STORAGE = ' is storage, which only the service of a domain uses.';
+    private const string STORAGE = ' is storage, which only the service or the Infrastructure of a domain uses.';
 
-    private const string HTTP = ' is HTTP, which only the controller of a domain uses.';
+    private const string HTTP = ' is HTTP, which only the controller or the Http of a domain uses.';
 
     private const string BESIDE = ' is not for this role: routes use the controller, which uses the service, which '
-        . 'uses the model.';
+        . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
 
     public function testTheRoutesOfTheApiListDomainsAndNothingElse(): void
     {
-        $refusal = ': routes/api.php lists the routes of each domain, and uses nothing else of it.';
+        $refusal = ': bootstrap/routes.php lists the routes or the module of each domain, and '
+            . 'uses nothing else of it.';
 
-        $this->refuses('routes/api.phps', [
+        $this->refuses('bootstrap/routes.phps', [
             ['App\Orders\OrderController' . $refusal, 10],
             ['Orbel\Database\Database' . $refusal, 10],
         ]);
@@ -72,6 +73,54 @@ final class RoleRuleTest extends RuleTestCase
         $this->refuses('src/Orders/OrderStatus.phps', [
             ['App\Orders\OrderResponse' . self::BESIDE, 14],
         ]);
+    }
+
+    public function testADomainKnowsNoOtherLayer(): void
+    {
+        $this->refuses('src/Sales/Domain/Sale.phps', [
+            ['App\Sales\Application\SellBook' . self::BESIDE, 24],
+            ['Orbel\Data\Tables' . self::STORAGE, 24],
+            ['PDO' . self::STORAGE, 24],
+            ['Orbel\Http\HttpException' . self::HTTP, 30],
+        ]);
+    }
+
+    public function testAnApplicationKnowsNeitherHttpNorTheStorage(): void
+    {
+        $elsewhere = ' belongs to App\Orders: another domain, or a seed, calls its service.';
+
+        $this->refuses('src/Sales/Application/SaleService.phps', [
+            ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 18],
+            ['Orbel\Database\Database' . self::STORAGE, 18],
+            ['App\Sales\Http\SaleParams' . self::BESIDE, 20],
+            ['App\Orders\Infrastructure\SqlOrders' . $elsewhere, 20],
+            ['Orbel\Http\Created' . self::HTTP, 20],
+        ]);
+    }
+
+    public function testAnInfrastructureKnowsTheStorageButNotWhatFacesTheClient(): void
+    {
+        $this->refuses('src/Sales/Infrastructure/SqlSales.phps', [
+            ['App\Sales\Http\SaleResponse' . self::BESIDE, 18],
+            ['App\Sales\SaleModule' . self::BESIDE, 18],
+        ]);
+    }
+
+    public function testAControllerOfAnyFolderKnowsNoStorage(): void
+    {
+        $this->refuses('src/Sales/UI/Http/SaleController.phps', [
+            ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 15],
+            ['Orbel\Database\Database' . self::STORAGE, 15],
+        ]);
+        $this->refuses('src/Sales/Http/Clock.phps', [
+            ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 14],
+            ['Orbel\Data\Tables' . self::STORAGE, 14],
+        ]);
+    }
+
+    public function testTheModuleOfADomainBindsItsLayers(): void
+    {
+        $this->refuses('src/Sales/SaleModule.phps', []);
     }
 
     public function testTheCodeOutOfADomainIsLeftAlone(): void

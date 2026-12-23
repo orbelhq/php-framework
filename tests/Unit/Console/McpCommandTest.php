@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Codec\Json;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Commands\McpCommand;
@@ -11,7 +12,6 @@ use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Version;
-use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\HelloCommand;
 use PHPUnit\Framework\TestCase;
 
@@ -118,7 +118,7 @@ final class McpCommandTest extends TestCase
         );
         Folders::remove($project);
 
-        $error = Json::encode(['error' => $project . '/routes/api.php must return a function: return '
+        $error = Json::encode(['error' => $project . '/bootstrap/routes.php must return a function: return '
             . 'static fn(Application $app): Application => $app->version(1, ...);']);
         self::assertSame(
             ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true] + self::signature(),
@@ -197,13 +197,14 @@ final class McpCommandTest extends TestCase
     }
 
     /**
-     * A project whose routes/api.php returns no function. Remove it after the test.
+     * A project whose bootstrap/routes.php returns no function. Remove it after the test.
      */
     private static function brokenProject(): string
     {
         $project = sys_get_temp_dir() . '/orbel-mcp-' . bin2hex(random_bytes(4));
-        mkdir($project . '/routes', recursive: true);
-        file_put_contents($project . '/routes/api.php', "<?php return 'not a function';");
+        mkdir($project . '/bootstrap', recursive: true);
+        file_put_contents($project . '/bootstrap/app.php', '<?php return static function (): void {};');
+        file_put_contents($project . '/bootstrap/routes.php', "<?php return 'not a function';");
 
         return $project;
     }

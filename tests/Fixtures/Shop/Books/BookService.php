@@ -6,10 +6,10 @@ namespace Orbel\Tests\Fixtures\Shop\Books;
 
 use Closure;
 use DateTimeImmutable;
+use Orbel\Data\Page;
+use Orbel\Data\PageRequest;
 use Orbel\Data\Table;
 use Orbel\Data\Tables;
-use Orbel\Domain\Page;
-use Orbel\Domain\PageRequest;
 
 final readonly class BookService
 {
@@ -24,7 +24,7 @@ final readonly class BookService
     /**
      * @return Page<Book>
      */
-    public function list(PageRequest $page, ListParams $params): Page
+    public function list(PageRequest $page, ListBooksParams $params): Page
     {
         return $this->table->paginate($page, $params);
     }
@@ -34,7 +34,7 @@ final readonly class BookService
         return $this->table->find($id);
     }
 
-    public function create(CreateParams $params): Book
+    public function create(CreateBookParams $params): Book
     {
         return $this->table->create($params);
     }
@@ -42,7 +42,7 @@ final readonly class BookService
     /**
      * @param (Closure(Book): void)|null $check
      */
-    public function update(int $id, UpdateParams $params, ?Closure $check = null): Book
+    public function update(int $id, UpdateBookParams $params, ?Closure $check = null): Book
     {
         return $this->table->update($id, $params, $check);
     }

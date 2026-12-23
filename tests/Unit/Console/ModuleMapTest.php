@@ -20,6 +20,14 @@ final class ModuleMapTest extends TestCase
         self::assertSame($modules, new ModuleMap($runner)->read());
     }
 
+    public function testThePureNamespacesAreReadBesideTheMap(): void
+    {
+        $orbel = ['modules' => [], 'pure' => [7, 'App\Orders\Domain']];
+
+        self::assertSame(['App\Orders\Domain'], new ModuleMap(CannedRunner::phpstan(['orbel' => $orbel]))->pure());
+        self::assertSame([], new ModuleMap(new CannedRunner('Could not open input file'))->pure());
+    }
+
     /**
      * @return iterable<string, array{array<mixed>}>
      */

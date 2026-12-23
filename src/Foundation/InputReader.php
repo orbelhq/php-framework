@@ -6,7 +6,7 @@ namespace Orbel\Foundation;
 
 use LogicException;
 use Orbel\Http\HttpException;
-use Orbel\Http\Json;
+use Orbel\Http\JsonBody;
 use Orbel\Routing\Endpoint;
 use Orbel\Validation\Params;
 use Orbel\Validation\ParamsReader;
@@ -28,7 +28,7 @@ final readonly class InputReader
     public function __construct(private Endpoint $endpoint)
     {
         $this->params = $endpoint->action->params ?? throw new LogicException('The handler names no params.');
-        $this->largestJson = $endpoint->route->maxBody ?? Json::MAX_BODY;
+        $this->largestJson = $endpoint->route->maxBody ?? JsonBody::MAX_BODY;
     }
 
     /**
@@ -56,7 +56,7 @@ final readonly class InputReader
      */
     private function form(ServerRequestInterface $request): array
     {
-        Json::refuseCoding($request);
+        JsonBody::refuseCoding($request);
         $limit = $this->endpoint->route->maxBody ?? PHP_INT_MAX;
 
         if ((int) $request->getHeaderLine('Content-Length') > $limit) {
@@ -81,13 +81,13 @@ final readonly class InputReader
     private function json(ServerRequestInterface $request): array
     {
         $isDeclared = $request->getHeaderLine('Content-Type') !== '';
-        $body = $isDeclared && !Json::sentBy($request)
+        $body = $isDeclared && !JsonBody::sentBy($request)
             ? throw $this->unsupported()
-            : Json::body($request, $this->largestJson);
+            : JsonBody::body($request, $this->largestJson);
 
         return match (true) {
             trim($body) === '' => [],
-            $isDeclared => Json::decodeBody($body),
+            $isDeclared => JsonBody::decodeBody($body),
             default => throw $this->unsupported(),
         };
     }

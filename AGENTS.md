@@ -58,11 +58,12 @@ says where each one keeps each concept.
   update it when a module or an extension point changes.
 - Each folder of `src/` is a module. `orbel.modules` in `phpstan.neon.dist` lists the modules each one may use;
   `orbel check` refuses a cycle in that map, and the rules any other use. A folder the map does not list uses no
-  other module. `Foundation` wires the modules together.
+  other module. `Foundation` wires the modules together. `Codec` uses none, and `Http` never the database.
 - In an application, a domain is a flat folder with a file per role: routes, controller, params, service, model and
   response. `make resource` writes this layout. `RoleRule` holds each class to its role: only the service uses the
-  storage, only the controller HTTP, `routes/api.php` lists the routes and nothing else, and another domain or a seed
-  goes through the service, with its params and its model.
+  storage, only the controller HTTP, `bootstrap/routes.php` lists the routes and nothing else, and another domain or a
+  seed goes through the service, with its params and its model. A rich domain may use the layers `Domain`,
+  `Application`, `Infrastructure` and `Http`; `orbel.pure` keeps its `Domain` free of Orbel (`PureRule`).
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
 
@@ -93,8 +94,8 @@ says where each one keeps each concept.
 ## Never
 
 `orbel check` runs PHP-CS-Fixer with `php-cs-fixer.php` and PHPStan at `max` with the strict and the Orbel rules,
-both on every file of the code of the project, whatever its own settings say; `orbel.modules` is the only setting of
-PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), and no justification makes one acceptable:
+both on every file of the code of the project, whatever its own settings say; `orbel.modules` and `orbel.pure` are the only
+settings of PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), and no justification makes one acceptable:
 
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;

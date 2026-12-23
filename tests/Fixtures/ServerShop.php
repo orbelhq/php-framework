@@ -12,7 +12,7 @@ use Orbel\Filesystem\Folders;
  */
 final readonly class ServerShop
 {
-    private const string ROUTES = '/routes/api.php';
+    private const array BOOTSTRAP = ['/bootstrap/app.php', '/bootstrap/routes.php'];
 
     private const string MIGRATION = '/database/migrations/0001_create_books.sql';
 
@@ -30,7 +30,11 @@ final readonly class ServerShop
         $this->folder = sys_get_temp_dir() . '/orbel-shop-' . bin2hex(random_bytes(6));
         $books = Files::contents(__DIR__ . '/Shop' . self::MIGRATION);
         $books = str_replace('INTEGER PRIMARY KEY AUTOINCREMENT', self::ID[$driver] ?? '', $books);
-        $this->write(self::ROUTES, Files::contents(__DIR__ . '/Shop' . self::ROUTES));
+
+        foreach (self::BOOTSTRAP as $file) {
+            $this->write($file, Files::contents(__DIR__ . '/Shop' . $file));
+        }
+
         $this->write(self::MIGRATION, $books . self::COPIES);
     }
 

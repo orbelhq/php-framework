@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Mcp;
 
 use JsonException;
-use Orbel\Http\Json;
+use Orbel\Codec\Json;
 
 /**
  * A JSON-RPC 2.0 request of a client: `{"jsonrpc": "2.0", "id": 1, "method": "..."}`.

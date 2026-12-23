@@ -14,12 +14,12 @@ use RuntimeException;
 
 final class VersionCommandsTest extends ProjectTestCase
 {
-    private const string FILE = 'routes/api.php';
+    private const string FILE = 'bootstrap/routes.php';
 
     public function testANewVersionServesTheDomainsOfTheLastOne(): void
     {
         self::assertSame(
-            "Written: routes/api.php\nReplace in v3 only the routes that break clients; v2 keeps working.\n",
+            "Written: bootstrap/routes.php\nReplace in v3 only the routes that break clients; v2 keeps working.\n",
             CommandRun::passed(new VersionNewCommand($this->project), []),
         );
         self::assertStringContainsString(
@@ -74,7 +74,7 @@ final class VersionCommandsTest extends ProjectTestCase
     public function testAnUnknownVersionWritesNothing(): void
     {
         $this->expectExceptionObject(new RuntimeException(
-            'routes/api.php has no version 9, written as ->version(1, UserRoutes::all()): nothing was written.',
+            'bootstrap/routes.php has no version 9, written as ->version(1, UserRoutes::all()): nothing was written.',
         ));
 
         CommandRun::of(new VersionDeprecateCommand($this->project), ['9']);
@@ -83,7 +83,7 @@ final class VersionCommandsTest extends ProjectTestCase
     public function testAFileWithoutAVersionHasNoneToStartFrom(): void
     {
         $this->write(self::FILE, '<?php return 1;');
-        $this->expectExceptionMessage('routes/api.php has no version 1, written as');
+        $this->expectExceptionMessage('bootstrap/routes.php has no version 1, written as');
 
         CommandRun::of(new VersionNewCommand($this->project), []);
     }
@@ -91,7 +91,7 @@ final class VersionCommandsTest extends ProjectTestCase
     public function testOutOfAProjectThereIsNoFileOfRoutes(): void
     {
         $this->expectExceptionObject(new RuntimeException(
-            'There is no routes/api.php here: run the command at the root of the project.',
+            'There is no bootstrap/routes.php here: run the command at the root of the project.',
         ));
 
         CommandRun::of(new VersionNewCommand($this->project . '/src'), []);

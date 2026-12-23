@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Orbel\Database\Database;
-use Orbel\Domain\PageRequest;
 
 /**
  * The SQL of one table. A name is always checked as a plain identifier, and a value always bound.
@@ -62,67 +61,70 @@ final readonly class Rows
     }
 
     /**
-     * @param non-empty-list<int> $ids
+     * @param non-empty-list<int|string> $ids
      *
      * @return list<array<string, mixed>>
      */
     public function withIds(array $ids): array
     {
-        // PHP checks no element of an array: a text among the ids would be SQL.
-        $list = implode(', ', array_map(static fn(int $id): int => $id, $ids));
+        $tests = implode(', ', array_map(self::operand(...), $ids));
+        $sql = sprintf('SELECT * FROM %s WHERE id IN (%s)', $this->name(), $tests);
 
-        return $this->database->select(sprintf('SELECT * FROM %s WHERE id IN (%s)', $this->name(), $list));
+        return $this->database->select($sql, self::bound($ids));
     }
 
     /**
-     * Whether another row than `$id` has the value.
+     * Whether a row has the value, another one than `$id`.
      */
-    public function hasTaken(string $column, mixed $value, int $id): bool
+    public function hasTaken(string $column, mixed $value, int|string|null $id): bool
     {
-        $test = $this->database->identifier($column) . ' = ?';
-        $sql = sprintf('SELECT 1 FROM %s WHERE %s AND id <> %d', $this->name(), $test, $id);
+        $other = $id === null ? '' : ' AND id <> ' . self::operand($id);
+        $test = $this->database->identifier($column) . ' = ?' . $other;
+        $sql = sprintf('SELECT 1 FROM %s WHERE %s', $this->name(), $test);
 
-        return $value !== null && $this->database->select($sql, [$value]) !== [];
+        return $value !== null && $this->database->select($sql, [$value, ...self::bound([$id])]) !== [];
     }
 
     /**
      * @param array<string, mixed> $values
      *
-     * @return int the id of the new row
+     * @return int|string the id of the new row: the one given, or the one that the table gave it
      */
-    public function insert(array $values): int
+    public function insert(array $values): int|string
     {
         $isPostgres = $this->database->driver() === 'pgsql';
         $sql = sprintf('INSERT INTO %s %s', $this->name(), $this->inserted(array_keys($values)));
 
         if ($isPostgres) {
-            return self::integer($this->database->select($sql . ' RETURNING id', array_values($values))[0]['id'] ?? 0);
+            return self::id($this->database->select($sql . ' RETURNING id', array_values($values))[0]['id'] ?? 0);
         }
 
         $this->database->run($sql, array_values($values));
 
-        return $this->database->lastId();
+        return self::id($values['id'] ?? $this->database->lastId());
     }
 
     /**
      * @param array<string, mixed> $values
      */
-    public function update(int $id, array $values): void
+    public function update(int|string $id, array $values): void
     {
         $assigned = array_map(
             fn(string $column): string => $this->database->identifier($column) . ' = ?',
             array_keys($values),
         );
-        $sql = sprintf('UPDATE %s SET %s WHERE id = %d', $this->name(), implode(', ', $assigned), $id);
+        [$condition, $bound] = $this->where(['id' => $id]);
+        $sql = sprintf('UPDATE %s SET %s%s', $this->name(), implode(', ', $assigned), $condition);
 
         if ($values !== []) {
-            $this->database->run($sql, array_values($values));
+            $this->database->run($sql, [...array_values($values), ...$bound]);
         }
     }
 
-    public function delete(int $id): void
+    public function delete(int|string $id): void
     {
-        $this->database->run(sprintf('DELETE FROM %s WHERE id = %d', $this->name(), $id));
+        [$condition, $bound] = $this->where(['id' => $id]);
+        $this->database->run(sprintf('DELETE FROM %s%s', $this->name(), $condition), $bound);
     }
 
     /**
@@ -151,20 +153,47 @@ final readonly class Rows
      */
     private function where(array $values): array
     {
-        $test = fn(string $column, mixed $value): string => $this->database->identifier($column) . match (true) {
-            is_int($value) => ' = ' . $value,
-            $value === null => ' IS NULL',
-            default => ' = ?',
-        };
+        $test = fn(string $column, mixed $value): string => $this->database->identifier($column)
+            . ($value === null ? ' IS NULL' : ' = ' . self::operand($value));
         $conditions = array_map($test, array_keys($values), $values);
-        $bound = array_filter($values, static fn(mixed $value): bool => !is_int($value) && $value !== null);
 
-        return [$conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions), array_values($bound)];
+        return [$conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions), self::bound($values)];
+    }
+
+    /**
+     * An integer as it is, or the mark of a value that is bound.
+     */
+    private static function operand(mixed $value): string
+    {
+        return is_int($value) ? (string) $value : '?';
+    }
+
+    /**
+     * The values that a mark stands for.
+     *
+     * @param array<array-key, mixed> $values
+     *
+     * @return list<mixed>
+     */
+    private static function bound(array $values): array
+    {
+        return array_values(array_filter(
+            $values,
+            static fn(mixed $value): bool => !is_int($value) && $value !== null,
+        ));
     }
 
     private function name(): string
     {
         return $this->database->identifier($this->table);
+    }
+
+    /**
+     * An id as PHP reads it: an integer, even when the driver gives its digits, or a text.
+     */
+    private static function id(mixed $value): int|string
+    {
+        return is_string($value) ? $value : self::integer($value);
     }
 
     private static function integer(mixed $value): int

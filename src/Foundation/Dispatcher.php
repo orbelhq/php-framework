@@ -100,7 +100,7 @@ final class Dispatcher
     }
 
     /**
-     * The middlewares of the API around its routes, built with the first request: `routes/api.php` has then declared
+     * The middlewares of the API around its routes, built with the first request: `bootstrap/` has then declared
      * them all.
      */
     private function pipeline(): Pipeline

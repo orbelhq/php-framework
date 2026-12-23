@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use InvalidArgumentException;
-use Orbel\Domain\Page;
+use Orbel\Data\Page;
 use Orbel\Http\Created;
 use Orbel\Http\Response;
 use Orbel\Validation\Field;

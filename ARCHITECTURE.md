@@ -21,9 +21,9 @@ public/index.php (project)
 ```
 
 `Application::open($folder)` builds the API once per worker. It reads `.env`, builds the services, then calls the
-function that `routes/api.php` returns. Every route is prepared there: `Action` reads the types of its handler, and
-stops the start on a type that no request can give, a path declared twice or a contract that says less than the
-handler answers. No reflection is left for a request.
+functions that `bootstrap/app.php` and `bootstrap/routes.php` return: what every domain shares, then the domains. Every
+route is prepared there: `Action` reads the types of its handler, and stops the start on a type that no request can
+give, a path declared twice or a contract that says less than the handler answers. No reflection is left for a request.
 
 Nothing is kept between two requests except these services, read-only once the worker serves traffic. The `Logger`
 holds the id of the current request until it ends, and the `Database` opens its connection again when the server
@@ -89,22 +89,24 @@ Each folder of `src/` is a module with one namespace (`Orbel\Routing`, `Orbel\Ht
 | Module | Role | Start reading at |
 | --- | --- | --- |
 | `Foundation` | Builds the API and runs the request flow above | `Application`, `Dispatcher` |
-| `Routing` | Routes and groups as values, the tree of the paths, what a handler takes and answers, versions and their end, the OpenAPI document | `Route`, `Action`, `RouteTree`, `OpenApi` |
+| `Routing` | Routes and groups as values, the tree of the paths, what a handler takes and answers, versions, the OpenAPI document | `Route`, `Action`, `RouteTree`, `OpenApi` |
 | `Validation` | The input of a route as a class: a type per property, a rule per attribute, every wrong field in one `422` | `Params`, `Rule`, `ParamsReader` |
-| `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the id of a request and of its trace, trusted proxies | `Response`, `Created`, `ProblemDetails` |
-| `Domain` | What a business rule says without naming HTTP: its refusals, and a page of a list | `RefusedException`, `Page` |
-| `Data` | Models and their tables, fake rows for the seeds | `Table`, `Hydrator`, `Rows` |
+| `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the end of a version, the id of a request and of its trace, trusted proxies. It knows no database | `Response`, `Created`, `ProblemDetails` |
+| `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
+| `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
+| `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
 | `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations | `Database`, `DatabaseUrl`, `Migrator` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
-| `Throttle`, `Cors` | Middlewares: a limit per client, calls from other origins | `Throttle`, `Cors` |
+| `Throttle` | A middleware that limits each client | `Throttle` |
+| `Cors` | A middleware that takes the calls of other origins | `Cors` |
 | `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters | `Cache`, `Counter` |
 | `Filesystem` | File operations that raise an exception naming the path, the files that clients sent | `Files`, `Uploads` |
 | `Config` | `.env` and the process environment | `Env` |
 | `Log` | A PSR-3 logger, one line per message on the standard error | `Logger` |
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
-| `Console` | The `orbel` command line; `Stubs/` holds the templates of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |
-| `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule` |
+| `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |
+| `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule`, `PureRule` |
 | `Testing` | The base class of the tests of a project: an API of its own for each test, called without a server, on a database that only the tests use | `TestCase`, `TestDatabase` |
 
 Other folders:
@@ -117,7 +119,7 @@ Other folders:
 | `php-cs-fixer.php` | The code style of the core and of every project, with which `orbel check` runs PHP-CS-Fixer |
 | `.githooks/` | The pre-commit hook runs `orbel check`, the pre-push hook `composer check`; `composer install` enables them |
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
-| `tests/Integration` | Full requests through `Application`, on the small shop of `tests/Fixtures/Shop` |
+| `tests/Feature` | Full requests through `Application`, on the small shop of `tests/Fixtures/Shop` |
 | `tests/Contracts` | What a table and a migration do on every database, run on SQLite by `tests/Unit` |
 | `server-tests` | The same contracts on PostgreSQL and MySQL, run by the `Database servers` job of the CI |
 
@@ -129,14 +131,29 @@ A domain is a flat folder, `src/Users`, with a file per role. Its name says its 
 | --- | --- | --- |
 | `UserRoutes` | The list of its routes | The controller, the response |
 | `UserController` | What each route takes and answers | The service, the params, the response |
-| `CreateParams`, `UpdateParams`, `ListParams` | The input, with its rules | Nothing |
+| `CreateUserParams`, `UpdateUserParams`, `ListUsersParams` | The input, with its rules | Nothing |
 | `UserService` | The use cases, the only way in for another domain | The model, the params, its table |
 | `User` | What is stored, and its business rules | `Orbel\Domain` |
 | `UserResponse` | The JSON, the public contract | The model |
 
 Storage stays in the service, and HTTP in the controller. Another domain and the seeds use the service, its params and
 the model. `make resource` and `make api` write this layout. A class of any other name, such as an enum, a query or the
-client of another API, sits beside them.
+client of another API, sits beside them. A service and a controller are `readonly` (`ReadonlyRule`): a worker shares
+them between the requests.
+
+A domain with rules of its own weight may be written in layers instead, and `RoleRule` holds them the same way:
+
+| Layer | Holds | Uses |
+| --- | --- | --- |
+| `Orders\Domain` | Entities, values, errors and ports | Itself |
+| `Orders\Application` | The use cases, one class each | `Domain`, the use cases of another domain |
+| `Orders\Infrastructure` | The adapters of the ports: SQL, the clients of other APIs | `Domain`, `Application`, the storage |
+| `Orders\Http` | The routes, the controller, the params and the responses | `Application`, `Domain` |
+| `Orders\OrderModule` | `register()`: binds each port to its adapter, gives the errors a status, declares the routes | All of them |
+
+`orbel.pure` in `phpstan.neon.dist` lists the namespaces that use nothing but themselves and the values of PHP, such as
+`App\Orders\Domain`: `PureRule` refuses Orbel, a PSR, PDO or a file there, and `ProjectSettings` a namespace that holds
+no code.
 
 ## Extending the core
 
@@ -169,7 +186,7 @@ A route with `->mcp()` is a tool of `POST /mcp`, named after its operation (`get
 the route with the headers of the message, so its guards and its checks run as for any other request. The middlewares of
 `$app->use()` have run around the message, whose path is `/mcp`: guard some of the routes with a group, never by their
 path. `/mcp` takes `application/json` only (`415`), and answers `403` to an `Origin` other than its own host, or whose host
-is neither this computer nor in `APP_HOSTS`. Cover a change in `tests/Integration/McpTest.php`.
+is neither this computer nor in `APP_HOSTS`. Cover a change in `tests/Feature/McpTest.php`.
 
 The server speaks the version 2026-07-28 of the protocol, whose requests each carry their version, and those before it,
 which start with `initialize`: `ProtocolVersion` holds what differs. It names itself after `APP_NAME` and `APP_VERSION`.

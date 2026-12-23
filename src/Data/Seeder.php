@@ -12,7 +12,7 @@ use Closure;
  *
  * ```php
  * return static function (Seeder $seeder, UserService $users): void {
- *     $seeder->add('users', 20, static fn(Fake $fake, int $number): User => $users->create(CreateParams::of([
+ *     $seeder->add('users', 20, static fn(Fake $fake, int $number): User => $users->create(CreateUserParams::of([
  *         'email' => sprintf('user%d@example.com', $number),
  *         'name' => $fake->name(),
  *     ])));

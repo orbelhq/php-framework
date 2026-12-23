@@ -6,6 +6,7 @@ namespace Orbel\Routing;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Http\Deprecation;
 use Orbel\Http\HttpException;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;

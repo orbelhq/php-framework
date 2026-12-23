@@ -2,6 +2,7 @@
 parametersSchema:
     orbel: structure([
         modules: arrayOf(listOf(string()), string()),
+        pure: listOf(string()),
     ])
 
 parameters:
@@ -10,6 +11,7 @@ parameters:
         - stubs/frankenphp.stub
     orbel:
         modules: []
+        pure: []
 
 services:
     -
@@ -24,6 +26,14 @@ services:
     -
         class: Orbel\PHPStan\ModuleDependencyRule
         arguments: [%orbel.modules%]
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\PureRule
+        arguments:
+            pure: %orbel.pure%
+        tags: [phpstan.rules.rule]
+    -
+        class: Orbel\PHPStan\ReadonlyRule
         tags: [phpstan.rules.rule]
     -
         class: Orbel\PHPStan\RoleRule

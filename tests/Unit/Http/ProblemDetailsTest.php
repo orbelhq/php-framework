@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Http;
 
 use LogicException;
+use Orbel\Codec\Json;
 use Orbel\Domain\NotFoundException;
 use Orbel\Domain\RefusedException;
 use Orbel\Http\HttpException;
-use Orbel\Http\Json;
 use Orbel\Http\ProblemDetails;
 use Orbel\Tests\Fixtures\AlreadyCancelled;
 use PHPUnit\Framework\Attributes\DataProvider;

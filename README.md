@@ -41,11 +41,10 @@ covers the global `orbel` command and a start without Docker.
 
 ## A Quick Example
 
-`routes/api.php` lists the domains that each version of your API serves:
+`bootstrap/routes.php` lists the domains that each version of your API serves:
 
 ```php
 return static fn(Application $app): Application => $app
-    ->throttle(requests: 60, seconds: 60)
     ->version(1, UserRoutes::all());
 ```
 
@@ -70,7 +69,7 @@ final class UserRoutes
 The input is a class: its properties are the fields, its attributes their rules.
 
 ```php
-class CreateParams extends Params
+class CreateUserParams extends Params
 {
     #[Email, Lowercase, Max(254)]
     public string $email;
@@ -92,7 +91,7 @@ final readonly class UserController
         return UserResponse::of($this->service->find($id));
     }
 
-    public function create(CreateParams $params): Created
+    public function create(CreateUserParams $params): Created
     {
         return new Created(UserResponse::of($this->service->create($params)));
     }

@@ -8,7 +8,7 @@ use Orbel\PHPStan\FilledProperties;
 use Orbel\Tests\Fixtures\OptionalLog;
 use Orbel\Tests\Fixtures\Shop\Books\Book;
 use Orbel\Tests\Fixtures\Shop\Books\BookResponse;
-use Orbel\Tests\Fixtures\Shop\Books\CreateParams;
+use Orbel\Tests\Fixtures\Shop\Books\CreateBookParams;
 use PHPStan\Testing\PHPStanTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
 
@@ -19,7 +19,7 @@ final class FilledPropertiesTest extends PHPStanTestCase
      */
     #[TestWith([Book::class, 'title', true])]
     #[TestWith([BookResponse::class, 'title', true])]
-    #[TestWith([CreateParams::class, 'title', true])]
+    #[TestWith([CreateBookParams::class, 'title', true])]
     #[TestWith([OptionalLog::class, 'log', false])]
     public function testOrbelWritesThePropertiesOfAModelOfParamsAndOfAResponse(
         string $class,

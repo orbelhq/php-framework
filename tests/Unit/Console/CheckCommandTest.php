@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Codec\Json;
 use Orbel\Console\Bypasses;
 use Orbel\Console\CheckTools;
 use Orbel\Console\Commands\CheckCommand;
@@ -14,7 +15,6 @@ use Orbel\Console\ProjectSettings;
 use Orbel\Console\SystemRunner;
 use Orbel\Console\TestRun;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -185,7 +185,7 @@ final class CheckCommandTest extends TestCase
         $modules = new ModuleMap($runner);
         $tools = new CheckTools($runner, new PhpstanConfig($code, $modules));
 
-        return new CheckCommand(new Bypasses($code, new ProjectSettings($modules)), $tools);
+        return new CheckCommand(new Bypasses($code, new ProjectSettings($modules, $code)), $tools);
     }
 
     /**
@@ -251,7 +251,7 @@ final class CheckCommandTest extends TestCase
             'checkMissingOverrideMethodAttribute' => true,
             'paths' => [$project . '/100%%é.php', $project . '/src/A.php'],
             'tmpDir' => $folder . '/phpstan',
-            'orbel' => ['modules' => ['App\\Users' => []]],
+            'orbel' => ['modules' => ['App\\Users' => []], 'pure' => []],
         ];
 
         return ['includes' => $includes, 'parameters' => $parameters];

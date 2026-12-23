@@ -6,8 +6,8 @@ namespace Orbel\Testing;
 
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
+use Orbel\Codec\Json;
 use Orbel\Foundation\Application;
-use Orbel\Http\Json;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
