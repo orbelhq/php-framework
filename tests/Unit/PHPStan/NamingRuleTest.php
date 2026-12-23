@@ -17,7 +17,7 @@ final class NamingRuleTest extends RuleTestCase
 {
     public function testAVagueWordInAnyNameIsRefused(): void
     {
-        $this->analyse([self::fixtures() . '/UserManager.php'], [
+        $this->analyse([self::fixtures() . '/UserManager.phps'], [
             ['The name "UserManager" is vague (manager): name what it holds or does.', 7],
             ['The name "items" is vague (items): name what it holds or does.', 9],
             ['The name "getData" is vague (data): name what it holds or does.', 11],
@@ -31,7 +31,7 @@ final class NamingRuleTest extends RuleTestCase
 
     public function testTheWordsOfANameAreSplitOnCaseDigitsAndUnderscores(): void
     {
-        $this->analyse([self::fixtures() . '/VagueWords.php'], [
+        $this->analyse([self::fixtures() . '/VagueWords.phps'], [
             ['The name "Thing" is vague (thing): name what it holds or does.', 9],
             ['The name "HTTPData" is vague (data): name what it holds or does.', 14],
             ['The name "data2" is vague (data): name what it holds or does.', 16],
@@ -52,6 +52,6 @@ final class NamingRuleTest extends RuleTestCase
 
     private static function fixtures(): string
     {
-        return dirname(__DIR__, 3) . '/fixtures/PHPStan';
+        return dirname(__DIR__, 2) . '/Fixtures/PHPStan';
     }
 }

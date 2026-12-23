@@ -115,7 +115,6 @@ Other folders:
 | `tests/Integration` | Full requests through `Application`, on the small shop of `tests/Fixtures/Shop` |
 | `tests/Contracts` | What a table and a migration do on every database, run on SQLite by `tests/Unit` |
 | `server-tests` | The same contracts on PostgreSQL and MySQL, run by the `Database servers` job of the CI |
-| `fixtures/PHPStan` | Code that the Orbel rules must refuse, read only by their tests |
 
 ## The domains of a project
 
@@ -202,7 +201,7 @@ Every command answers `--json`, so that tools and AI agents can read its output.
 The limits are the constants of `FunctionSizeRule` and `FileSizeRule`, the vague words those of `VagueName`, the bypasses
 those of `Bypasses` and the required PHPStan settings those of `PhpstanSettings` (`src/Console`). A limit is
 never raised. Add a rule to `src/PHPStan`, register it in `extension.neon`, and cover it in
-`tests/Unit/PHPStan` with code to refuse in `fixtures/PHPStan`.
+`tests/Unit/PHPStan` with code to refuse in a `.phps` file of `tests/Fixtures/PHPStan`.
 
 ### A new module
 
