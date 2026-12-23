@@ -12,8 +12,8 @@ use Orbel\Data\Seeder;
 use Orbel\Database\Database;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\PhpFile;
+use Orbel\Http\Deprecation;
 use Orbel\Http\Problem;
-use Orbel\Routing\Deprecation;
 use Orbel\Routing\Group;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
@@ -27,11 +27,11 @@ use ReflectionFunction;
 use ReflectionParameter;
 
 /**
- * An API: its settings, its services and its routes. `routes/api.php` receives it, and declares what it serves:
+ * An API: its settings, its services and its routes. `bootstrap/app.php` receives it first, and sets what every domain
+ * shares, then `bootstrap/routes.php`, which declares what it serves:
  *
  * ```php
  * return static fn(Application $app): Application => $app
- *     ->throttle(requests: 60, seconds: 60)
  *     ->version(1, UserRoutes::all(), OrderRoutes::all())
  *     ->seeds('users', 'orders');
  * ```
@@ -42,9 +42,11 @@ use ReflectionParameter;
  */
 final class Application implements RequestHandlerInterface
 {
-    private const string ROUTES = 'routes/api.php';
-
-    private const string EXAMPLE = 'return static fn(Application $app): Application => $app->version(1, ...);';
+    /** What the files of `bootstrap/` do with the API, in order: its settings, then its domains. */
+    private const array BOOTSTRAP = [
+        'bootstrap/app.php' => 'return static fn(Application $app): Application => $app->throttle(60, 60);',
+        'bootstrap/routes.php' => 'return static fn(Application $app): Application => $app->version(1, ...);',
+    ];
 
     private const string SEED = 'return static function (Seeder $seeder, UserService $users): void { ... };';
 
@@ -89,14 +91,17 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The API of a project: the settings of its `.env`, and what its `routes/api.php` declares.
+     * The API of a project: the settings of its `.env`, and what its `bootstrap/` declares.
      *
      * @param array<string, string> $settings those that replace the ones of the environment, for a test
      */
     public static function open(string $folder, array $settings = []): self
     {
         $app = new self(Env::load($folder . '/.env', $settings), $folder);
-        PhpFile::closure($folder . '/' . self::ROUTES, self::EXAMPLE)($app);
+
+        foreach (self::BOOTSTRAP as $file => $example) {
+            PhpFile::closure($folder . '/' . $file, $example)($app);
+        }
 
         return $app;
     }

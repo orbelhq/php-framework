@@ -54,7 +54,7 @@ final class Output
     }
 
     /**
-     * Prints the files that a command wrote, `Written: routes/api.php`, then what to do next.
+     * Prints the files that a command wrote, `Written: bootstrap/routes.php`, then what to do next.
      *
      * @param list<string> $files
      */

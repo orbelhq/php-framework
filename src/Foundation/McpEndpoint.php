@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Response;
+use Orbel\Codec\Json;
 use Orbel\Http\HttpException;
-use Orbel\Http\Json;
+use Orbel\Http\JsonBody;
 use Orbel\Mcp\Server;
 use Orbel\Routing\Endpoint;
 use Orbel\Routing\OpenApi;
@@ -55,7 +56,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     {
         $calls = new ToolCalls($request, $this->routes);
         $server = new Server($this->app->identity(), new RouteTools($this->visible($tools, $request), $calls));
-        $answer = $server->answer(Json::body($request), $request);
+        $answer = $server->answer(JsonBody::body($request), $request);
 
         return $answer === null
             ? new Response(202)
@@ -71,7 +72,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
             throw new HttpException(405, 'Send MCP messages with POST.')->headers(['Allow' => 'POST']);
         }
 
-        if (!Json::sentBy($request)) {
+        if (!JsonBody::sentBy($request)) {
             throw new HttpException(415, 'Send MCP messages as application/json.');
         }
 

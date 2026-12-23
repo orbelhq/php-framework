@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Codec\Json;
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
 use Orbel\Console\PackageCommands;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Version;
-use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\EchoTwiceCommand;
 use Orbel\Tests\Fixtures\HelloCommand;

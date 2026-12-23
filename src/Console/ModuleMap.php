@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 /**
- * The map of the modules of a project, `orbel.modules` in its `phpstan.neon.dist`: the only setting of PHPStan that
- * `orbel check` reads from the project. Naming the file leaves a local `phpstan.neon` out. The map is read once, the
- * first time it is asked for.
+ * The map of the modules of a project, `orbel.modules` in its `phpstan.neon.dist`, and its pure namespaces,
+ * `orbel.pure`: the only settings of PHPStan that `orbel check` reads from the project. Naming the file leaves a local
+ * `phpstan.neon` out. They are read once, the first time one is asked for.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -21,8 +21,8 @@ final class ModuleMap
 
     private const string SHAPE = 'It names each module with the list of the modules it may use.';
 
-    /** @var array<string, list<string>>|string|null */
-    private array|string|null $map = null;
+    /** @var array<mixed>|string|null what PHPStan resolves, or what it printed when it could not */
+    private array|string|null $parameters = null;
 
     public function __construct(private readonly ProcessRunner $runner) {}
 
@@ -30,14 +30,6 @@ final class ModuleMap
      * @return array<string, list<string>>|string each module with the modules it may use, or why it cannot be read
      */
     public function read(): array|string
-    {
-        return $this->map ??= $this->dumped();
-    }
-
-    /**
-     * @return array<string, list<string>>|string
-     */
-    private function dumped(): array|string
     {
         $parameters = $this->parameters();
 
@@ -52,9 +44,29 @@ final class ModuleMap
     }
 
     /**
+     * The namespaces that use nothing but themselves and PHP; none when the settings cannot be read.
+     *
+     * @return list<string>
+     */
+    public function pure(): array
+    {
+        $pure = self::at(self::at($this->parameters(), 'orbel'), 'pure');
+
+        return array_values(array_filter((array) $pure, is_string(...)));
+    }
+
+    /**
      * @return array<mixed>|string the parameters that PHPStan resolves, or what it printed when it could not
      */
     private function parameters(): array|string
+    {
+        return $this->parameters ??= $this->dumped();
+    }
+
+    /**
+     * @return array<mixed>|string
+     */
+    private function dumped(): array|string
     {
         $dump = $this->runner->capture(self::COMMAND);
         $start = strpos($dump['output'], '{');

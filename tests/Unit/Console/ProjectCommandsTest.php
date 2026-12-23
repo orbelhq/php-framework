@@ -78,9 +78,10 @@ final class ProjectCommandsTest extends ProjectTestCase
         $seed = new DbSeedCommand($this->project);
 
         self::assertSame("Rows added: books: 3\n", CommandRun::passed($seed, []));
-        $this->write('routes/api.php', str_replace("\n    ->seeds('books')", '', $this->contents('routes/api.php')));
+        $routes = str_replace("\n    ->seeds('books')", '', $this->contents('bootstrap/routes.php'));
+        $this->write('bootstrap/routes.php', $routes);
         self::assertSame(
-            "Nothing to seed: name a file of database/seeds in routes/api.php, ->seeds('users').\n",
+            "Nothing to seed: name a file of database/seeds in bootstrap/routes.php, ->seeds('users').\n",
             CommandRun::passed($seed, []),
         );
     }

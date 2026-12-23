@@ -25,7 +25,10 @@ final class MakeApiCommandTest extends ProjectTestCase
         self::assertStringContainsString("Written: src/Lamps/Lamp.php\n", $printed);
         self::assertStringContainsString("Written: src/ProductLines/ProductLine.php\n", $printed);
         self::assertStringEndsWith("Create the tables with orbel migrate, then run orbel check.\n", $printed);
-        self::assertStringContainsString('->version(3, ProductLineRoutes::all())', $this->contents('routes/api.php'));
+        self::assertStringContainsString(
+            '->version(3, ProductLineRoutes::all())',
+            $this->contents('bootstrap/routes.php'),
+        );
     }
 
     public function testAListThatMayBeNullKeepsItsRules(): void
@@ -36,7 +39,7 @@ final class MakeApiCommandTest extends ProjectTestCase
 
         self::assertStringContainsString(
             "    #[ListOf('string'), Min(2)]\n    public ?array \$words = null;\n",
-            $this->contents('src/Lamps/CreateParams.php'),
+            $this->contents('src/Lamps/CreateLampParams.php'),
         );
         self::assertStringContainsString("'words' => ['a', 'a'],", $this->contents('tests/Feature/LampsTest.php'));
     }

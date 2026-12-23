@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * the row that it holds:
  *
  * ```php
- * public function update(int $id, UpdateParams $params, Precondition $condition): UserResponse
+ * public function update(int $id, UpdateUserParams $params, Precondition $condition): UserResponse
  * {
  *     return UserResponse::of($this->users->update($id, $params, $condition->on(UserResponse::of(...))));
  * }

@@ -9,7 +9,7 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
-use Orbel\Http\Json;
+use Orbel\Codec\Json;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionNamedType;
@@ -42,6 +42,9 @@ final readonly class Hydrator
     /** @var list<string> the fields whose value no other row has */
     public array $unique;
 
+    /** Whether the domain gives the id, a text such as a UUID, rather than the table. */
+    public bool $hasTextId;
+
     /**
      * @param class-string<T> $class
      */
@@ -54,6 +57,9 @@ final readonly class Hydrator
             $this->fields,
             static fn(ReflectionProperty $field): bool => $field->getAttributes(Unique::class) !== [],
         )));
+        $isTextId = static fn(ReflectionProperty $field): bool => $field->getName() === 'id'
+            && (string) $field->getType() === 'string';
+        $this->hasTextId = array_any($this->fields, $isTextId);
         $this->casts = array_combine(array_map($name, $this->fields), array_map(self::castOf(...), $this->fields));
     }
 

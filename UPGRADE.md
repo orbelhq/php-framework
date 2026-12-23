@@ -20,14 +20,15 @@ its field instead of `409`.
 | `Users::routes()`, `Interface/UserRoutes.php` | `UserRoutes::all()`, a list of routes |
 | `Interface/UserController.php` | `UserController.php` |
 | `Interface/UserResource.php`, `Orbel\Http\Resource` | `UserResponse.php`, `Orbel\Http\Response`: one public property per field |
-| The rules of the route, `Orbel\Http\Input` | `CreateParams.php`, `UpdateParams.php`, `ListParams.php`, `Orbel\Validation\Params` |
+| The rules of the route, `Orbel\Http\Input` | `CreateUserParams.php`, `UpdateUserParams.php`, `ListUsersParams.php`, `Orbel\Validation\Params` |
 | `Application/UserService.php` and the façade | `UserService.php`, which other domains call |
 | `Infrastructure/UserRepository.php`, `Orbel\Data\Repository` | A `Table<User>` in the service, `$tables->of(User::class)` |
 | `Domain/User.php` | `User.php` |
 
 ### Routes
 
-`routes/api.php` returns a function that receives the `Application`. A route is a value, not a call on a router:
+`bootstrap/app.php` and `bootstrap/routes.php` each return a function that receives the `Application`: the first sets what
+every domain shares, the second lists the domains. A route is a value, not a call on a router:
 
 ```php
 // 2.x
@@ -44,8 +45,8 @@ Route::post('/users', [UserController::class, 'create'])
 - An integer parameter says so, `{id:int}`; `{id}` is a text. `{key:uuid}` is the third kind.
 - `->middleware()` and `$app->middleware()` are `use()`.
 - `$router->resource()` is gone: `orbel make resource` writes the domain.
-- `routes/v{n}.php`, `routes/v{n}/`, `config/*.php` and `bootstrap/app.php` are no longer read: `routes/api.php` declares
-  the versions, the middlewares, the limit of each client and the seeds.
+- `routes/v{n}.php`, `routes/v{n}/`, `config/*.php` and `bootstrap/app.php` are no longer read as before:
+  `bootstrap/app.php` sets the middlewares and the limit of each client, `bootstrap/routes.php` the versions and the seeds.
 
 ### Input
 
@@ -74,7 +75,8 @@ variables become one, `DATABASE_URL`: `sqlite:storage/database.sqlite`, `postgre
 `find($id)` throws `NotFoundException` where `get($id)` did, and `first(['id' => $id])` answers null. `change($id, $rule)`
 applies a rule of the model to the row that it holds.
 
-`Page` and `Paginated` become `Orbel\Domain\PageRequest` and `Page`.
+`Page` and `Paginated` become `Orbel\Data\PageRequest` and `Page`, and `Orbel\Http\Json` becomes `Orbel\Codec\Json` to
+encode and decode, `Orbel\Http\JsonResponse` to answer.
 
 ### Requests and responses
 
@@ -95,7 +97,7 @@ A session belongs to an account: `$sessions->start(['user_id' => 7])` becomes `$
 and `$sessions->endAll('7')` ends all of them. The sessions of 2.x are not read: each client signs in again once.
 
 `Sessions` keeps them in a `SessionStore`, by default the cache of the machine. For several servers, share them through
-the database, with the migration that `DatabaseSessions` documents, in `routes/api.php`:
+the database, with the migration that `DatabaseSessions` documents, in `bootstrap/routes.php`:
 
 ```php
 $app->container->instance(SessionStore::class, new DatabaseSessions($app->container->make(Database::class)));

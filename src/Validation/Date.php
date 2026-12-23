@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Validation;
 
 use Attribute;
-use Orbel\Http\Date as CalendarDate;
+use Orbel\Codec\Date as CalendarDate;
 use Override;
 
 /**

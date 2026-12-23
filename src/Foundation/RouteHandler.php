@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Orbel\Http\HttpException;
-use Orbel\Http\Json;
+use Orbel\Http\JsonResponse;
 use Orbel\Routing\Endpoint;
 use Orbel\Routing\RouteMatch;
 use Override;
@@ -52,7 +52,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         }
 
         return $method === 'OPTIONS'
-            ? Json::noContent()->withHeader('Allow', $match->allowed())
+            ? JsonResponse::noContent()->withHeader('Allow', $match->allowed())
             : throw new HttpException(405, sprintf('The path does not answer %s.', $method))
                 ->headers(['Allow' => $match->allowed()]);
     }

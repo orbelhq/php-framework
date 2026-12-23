@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Session;
 
+use Orbel\Codec\Json;
 use Orbel\Database\Database;
-use Orbel\Http\Json;
 use Override;
 
 /**

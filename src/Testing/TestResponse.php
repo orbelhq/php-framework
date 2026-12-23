@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Testing;
 
-use Orbel\Http\Json;
+use Orbel\Codec\Json;
 use PHPUnit\Framework\Assert;
 use Psr\Http\Message\ResponseInterface;
 

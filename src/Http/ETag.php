@@ -48,7 +48,7 @@ final class ETag
      */
     public static function shown(Response $response): string
     {
-        return $response->tag() ?? self::of(Json::ok($response));
+        return $response->tag() ?? self::of(JsonResponse::ok($response));
     }
 
     /**

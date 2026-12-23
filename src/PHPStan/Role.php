@@ -14,11 +14,15 @@ use PhpParser\NodeFinder;
  * The role of a class in its domain, which its name says: `App\Users\UserService` is the `Service` of `App\Users`. A
  * class marked `#[Model]` is a `Model`; one of any other name has a file of its own, such as an enum, a query or the
  * client of another API, and no role.
+ *
+ * A rich domain is a folder of layers: the role of a class of `Domain`, `Application` or `Infrastructure` is its layer,
+ * whatever its name. In `Http`, or in any other folder, the name still says it: `App\Orders\Http\OrderController`.
  */
 final readonly class Role
 {
-    private const string NAME = '/^(?!Orbel|Nyholm|Tests)(\w+\\\\\w+)\\\\\w*?'
-        . '(Routes|Controller|Params|Response|Service|)\z/';
+    private const string NAME = '/^(?!Orbel|Nyholm|Tests|Bootstrap)(\w+\\\\\w+)\\\\'
+        . '(?|(Domain|Application|Infrastructure)\\\\.+|(?:\w+\\\\)*\w*?'
+        . '(Routes|Controller|Params|Response|Service|Module)|(Http)\\\\.+|(?:\w+\\\\)*\w+())\z/';
 
     private function __construct(public string $domain, public string $name) {}
 
@@ -40,7 +44,9 @@ final readonly class Role
         $class = new NodeFinder()->findFirstInstanceOf($nodes, Class_::class);
         $role = self::of((string) $class?->namespacedName);
 
-        return $role !== null && $class !== null && self::isModel($class) ? new self($role->domain, 'Model') : $role;
+        return $role?->name === '' && $class !== null && self::isModel($class)
+            ? new self($role->domain, 'Model')
+            : $role;
     }
 
     /**

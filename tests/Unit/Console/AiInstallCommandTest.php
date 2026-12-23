@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Codec\Json;
 use Orbel\Console\Commands\AiInstallCommand;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\CommandRun;
 use Override;
 use PHPUnit\Framework\TestCase;

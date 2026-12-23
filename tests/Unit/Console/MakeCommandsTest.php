@@ -45,15 +45,16 @@ final class MakeCommandsTest extends ProjectTestCase
     public function testAResourceIsWrittenWithItsTableItsTestAndItsRoutes(): void
     {
         $domain = array_map(static fn(string $name): string => "src/ProductLines/{$name}.php", [
-            'ProductLineRoutes', 'ProductLineController', 'CreateParams', 'UpdateParams', 'ListParams',
-            'ProductLineResponse', 'ProductLineService', 'ProductLine',
+            'ProductLineRoutes', 'ProductLineController', 'CreateProductLineParams',
+            'UpdateProductLineParams', 'ListProductLinesParams', 'ProductLineResponse',
+            'ProductLineService', 'ProductLine',
         ]);
 
         self::assertSame([
             'tests/Feature/ProductLinesTest.php',
             ...$domain,
             self::TABLE,
-            'routes/api.php',
+            'bootstrap/routes.php',
         ], $this->makeProductLine()['files'] ?? null);
     }
 
@@ -63,11 +64,11 @@ final class MakeCommandsTest extends ProjectTestCase
 
         self::assertStringContainsString(
             "use App\ProductLines\ProductLineRoutes;\nuse Orbel\Foundation\Application;\n",
-            $this->contents('routes/api.php'),
+            $this->contents('bootstrap/routes.php'),
         );
         self::assertStringContainsString(
             '->version(2, BookRoutes::all(), ProductLineRoutes::all())',
-            $this->contents('routes/api.php'),
+            $this->contents('bootstrap/routes.php'),
         );
     }
 
@@ -78,7 +79,7 @@ final class MakeCommandsTest extends ProjectTestCase
         self::assertStringContainsString(
             "    #[Min(1), Max(255)]\n    public string \$name;\n\n    public float \$price;\n\n    #[Date]\n"
             . "    public string \$sold_on;\n\n    public DateTimeImmutable \$seen_at;\n",
-            $this->contents('src/ProductLines/CreateParams.php'),
+            $this->contents('src/ProductLines/CreateProductLineParams.php'),
         );
         self::assertSame(<<<'SQL'
             CREATE TABLE "product_lines" (
@@ -105,16 +106,16 @@ final class MakeCommandsTest extends ProjectTestCase
     public function testAVersionWithADomainPerLineKeepsItsForm(): void
     {
         $line = "\n        BookRoutes::all(),";
-        $this->write('routes/api.php', str_replace(
+        $this->write('bootstrap/routes.php', str_replace(
             '->version(2, BookRoutes::all())',
             "->version(\n        2,{$line}\n    )",
-            $this->contents('routes/api.php'),
+            $this->contents('bootstrap/routes.php'),
         ));
         CommandRun::passed(new MakeResourceCommand($this->project), ['Lamp', 'name:string']);
 
         self::assertStringContainsString(
             "->version(\n        2,{$line}\n        LampRoutes::all(),\n    )",
-            $this->contents('routes/api.php'),
+            $this->contents('bootstrap/routes.php'),
         );
     }
 

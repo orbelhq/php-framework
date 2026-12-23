@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Validation\Types;
 
 use DateTimeImmutable;
-use Orbel\Http\Date;
+use Orbel\Codec\Date;
 use Orbel\Validation\Place;
 use Override;
 

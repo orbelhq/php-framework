@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Codec\Json;
 use Orbel\Console\CommandList;
 use Orbel\Console\Commands\MakeResourceCommand;
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
 use Orbel\Console\PackageCommands;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
 use Orbel\Tests\Fixtures\WarningCommand;

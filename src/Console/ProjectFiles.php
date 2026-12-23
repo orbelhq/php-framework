@@ -22,7 +22,7 @@ final class ProjectFiles
      */
     public static function render(string $stub, array $values): string
     {
-        return strtr(Files::contents(__DIR__ . '/Stubs/' . $stub . '.stub'), $values);
+        return strtr(Files::contents(__DIR__ . '/Templates/' . $stub . '.stub'), $values);
     }
 
     /**

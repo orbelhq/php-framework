@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{{plural}};
+
+use Orbel\Data\Page;
+use Orbel\Data\PageRequest;
+use Orbel\Http\Created;
+use Orbel\Http\Precondition;
+
+/**
+ * Answers the routes of the {{many}}.
+ */
+final readonly class {{model}}Controller
+{
+    public function __construct(private {{model}}Service $service) {}
+
+    /**
+     * @return Page<{{model}}Response>
+     */
+    public function list(PageRequest $page, List{{plural}}Params $params): Page
+    {
+        return $this->service->list($page, $params)->map({{model}}Response::of(...));
+    }
+
+    public function show(int $id): {{model}}Response
+    {
+        return {{model}}Response::of($this->service->find($id));
+    }
+
+    public function create(Create{{model}}Params $params): Created
+    {
+        return new Created({{model}}Response::of($this->service->create($params)));
+    }
+
+    /**
+     * Changes the fields sent, unless `If-Match` names another version of it.
+     */
+    public function update(
+        int $id,
+        Update{{model}}Params $params,
+        Precondition $condition,
+    ): {{model}}Response {
+        $check = $condition->on({{model}}Response::of(...));
+
+        return {{model}}Response::of($this->service->update($id, $params, $check));
+    }
+
+    /**
+     * Deletes it, unless `If-Match` names another version of it.
+     */
+    public function delete(int $id, Precondition $condition): void
+    {
+        $this->service->delete($id, $condition->on({{model}}Response::of(...)));
+    }
+}

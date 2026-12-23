@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Routing;
 
 use InvalidArgumentException;
-use Orbel\Domain\Page;
+use Orbel\Data\Page;
 use Orbel\Http\Created;
 use Orbel\Http\Precondition;
 use Orbel\Routing\Route;

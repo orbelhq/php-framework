@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
+use Orbel\Codec\Date;
 use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Console\UsageException;
-use Orbel\Http\Date;
 use Override;
 
 /**

@@ -8,7 +8,7 @@ use BackedEnum;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use Orbel\Http\Json;
+use Orbel\Codec\Json;
 
 /**
  * The values of a row as its columns hold them.

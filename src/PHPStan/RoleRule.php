@@ -13,7 +13,10 @@ use PHPStan\Rules\Rule;
 /**
  * Keeps each class of a domain to its role: the controller knows HTTP and calls the service, the service knows the
  * storage, the params and the model know neither. Another domain and the seeds call the service of a domain, with its
- * params, and read its model; `routes/api.php` lists its routes, and nothing else.
+ * params, and read its model; `bootstrap/routes.php` lists its routes, or its module, and nothing else.
+ *
+ * The layers of a rich domain are roles too: `Http` uses `Application`, which uses `Domain`, and only `Infrastructure`
+ * knows the storage. Its module, which binds the ports to their adapters, uses them all.
  *
  * @implements Rule<FileNode>
  */
@@ -21,27 +24,47 @@ final readonly class RoleRule implements Rule
 {
     /** The roles of its own domain that each role never uses. */
     private const array REFUSED = [
-        'Routes' => [],
-        'Controller' => ['Routes'],
-        'Service' => ['Routes', 'Controller', 'Response'],
-        'Response' => ['Routes', 'Controller', 'Service', 'Params'],
-        'Params' => ['Routes', 'Controller', 'Service', 'Response'],
-        'Model' => ['Routes', 'Controller', 'Service', 'Response', 'Params'],
-        '' => ['Routes', 'Controller', 'Response'],
+        'Routes' => ['Infrastructure', 'Module'],
+        'Controller' => ['Routes', 'Infrastructure', 'Module'],
+        'Http' => ['Infrastructure', 'Module'],
+        'Service' => ['Routes', 'Controller', 'Response', 'Http', 'Module'],
+        'Response' => ['Routes', 'Controller', 'Service', 'Params', 'Infrastructure', 'Module'],
+        'Params' => ['Routes', 'Controller', 'Service', 'Response', 'Infrastructure', 'Module'],
+        'Model' => ['Routes', 'Controller', 'Service', 'Response', 'Params', 'Http', 'Module'],
+        'Domain' => [...self::ENTRY, 'Service', 'Application', 'Infrastructure'],
+        'Application' => [...self::ENTRY, 'Infrastructure'],
+        'Infrastructure' => self::ENTRY,
+        '' => ['Routes', 'Controller', 'Response', 'Http', 'Module'],
     ];
 
+    /** What faces the client, and the module that starts the domain: no layer inside knows it. */
+    private const array ENTRY = ['Routes', 'Controller', 'Response', 'Params', 'Http', 'Module'];
+
     /** The roles that no other domain uses, and no seed. */
-    private const array PRIVATE = ['Routes', 'Controller', 'Response'];
+    private const array PRIVATE = ['Routes', 'Controller', 'Response', 'Http', 'Infrastructure', 'Module'];
 
-    private const array WITHOUT_STORAGE = ['Routes', 'Controller', 'Response', 'Params', 'Model'];
+    private const array WITHOUT_STORAGE = [
+        ...['Routes', 'Controller', 'Http', 'Response', 'Params', 'Model'],
+        ...['Domain', 'Application'],
+    ];
 
-    private const array WITHOUT_HTTP = ['Service', 'Params', 'Model'];
+    private const array WITHOUT_HTTP = ['Service', 'Params', 'Model', 'Domain', 'Application'];
 
     private const string STORAGE = '/^(?:Orbel\\\\Database\\\\|PDO|mysqli|SQLite3|Orbel\\\\Data\\\\Tables?\z)/i';
 
     /** A service still stores a file that a client sent. */
     private const string HTTP = '/^(?:Orbel\\\\Http\\\\|Orbel\\\\Routing\\\\|Nyholm\\\\Psr7\\\\'
         . '|Psr\\\\Http\\\\(?!Message\\\\UploadedFileInterface\z))/i';
+
+    private const string LIST_ONLY = '%s: bootstrap/routes.php lists the routes or the module of each domain, and uses '
+        . 'nothing else of it.';
+
+    private const string INSIDE = '%s is not for this role: routes use the controller, which uses the service, which '
+        . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
+
+    private const string STORED = '%s is storage, which only the service or the Infrastructure of a domain uses.';
+
+    private const string ASKED = '%s is HTTP, which only the controller or the Http of a domain uses.';
 
     public function __construct(private string $project) {}
 
@@ -59,7 +82,7 @@ final readonly class RoleRule implements Rule
         $own = Role::declaredIn($nodes);
         $isSeed = str_starts_with($file, 'database/');
         $refusal = match (true) {
-            str_starts_with($file, 'routes/') => self::inRoutes(...),
+            str_starts_with($file, 'bootstrap/routes.') => self::inRoutes(...),
             $own !== null, $isSeed => static fn(string $class): string => self::refusal($own, $class),
             default => static fn(): string => '',
         };
@@ -68,15 +91,15 @@ final readonly class RoleRule implements Rule
     }
 
     /**
-     * Why `routes/api.php` may not use a class, empty when it may.
+     * Why `bootstrap/routes.php` may not use a class, empty when it may.
      */
     private static function inRoutes(string $class): string
     {
-        $isRefused = !in_array(Role::of($class)->name ?? 'Routes', ['Routes', ''], true)
+        $isRefused = !in_array(Role::of($class)->name ?? 'Routes', ['Routes', 'Module', ''], true)
             || preg_match(self::STORAGE, $class) === 1;
 
         return $isRefused
-            ? sprintf('%s: routes/api.php lists the routes of each domain, and uses nothing else of it.', $class)
+            ? sprintf(self::LIST_ONLY, $class)
             : '';
     }
 
@@ -98,9 +121,7 @@ final readonly class RoleRule implements Rule
 
     private static function inside(Role $own, Role $used, string $class): string
     {
-        $message = '%s is not for this role: routes use the controller, which uses the service, which uses the model.';
-
-        return in_array($used->name, self::REFUSED[$own->name] ?? [], true) ? sprintf($message, $class) : '';
+        return in_array($used->name, self::REFUSED[$own->name] ?? [], true) ? sprintf(self::INSIDE, $class) : '';
     }
 
     private static function fromElsewhere(Role $used, string $class): string
@@ -116,8 +137,8 @@ final readonly class RoleRule implements Rule
         $isHttp = preg_match(self::HTTP, $class) === 1 && in_array($role, self::WITHOUT_HTTP, true);
 
         return match (true) {
-            $isStorage => sprintf('%s is storage, which only the service of a domain uses.', $class),
-            $isHttp => sprintf('%s is HTTP, which only the controller of a domain uses.', $class),
+            $isStorage => sprintf(self::STORED, $class),
+            $isHttp => sprintf(self::ASKED, $class),
             default => '',
         };
     }

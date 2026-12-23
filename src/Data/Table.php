@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Orbel\Data;
 
 use Closure;
+use LogicException;
 use Orbel\Domain\NotFoundException;
-use Orbel\Domain\Page;
-use Orbel\Domain\PageRequest;
 use Orbel\Domain\TakenException;
 use PDOException;
 
 /**
- * The rows of a model in its SQL table, whose migration gives them an integer `id`. An unknown id is a
- * {@see NotFoundException}, which the API answers with `404`, and the taken value of a {@see Unique} field a
- * {@see TakenException}, answered with `422`: the code that calls a table has neither to check.
+ * The rows of a model in its SQL table, whose migration gives them an integer `id`, or a text such as a UUID when the
+ * model says `public string $id`. An unknown id is a {@see NotFoundException}, which the API answers with `404`, and
+ * the taken value of a {@see Unique} field a {@see TakenException}, answered with `422`: the code that calls a table
+ * has neither to check.
  *
  * The values to store or to filter by are an array, or the params of a request, which are the list of their fields.
  *
@@ -56,7 +56,7 @@ final readonly class Table
      *
      * @throws NotFoundException when there is none
      */
-    public function find(int $id): object
+    public function find(int|string $id): object
     {
         return $this->first(['id' => $id]) ?? throw $this->missing($id);
     }
@@ -78,26 +78,24 @@ final readonly class Table
     /**
      * The rows of the ids that exist, by id, in one read: the authors of a page of books.
      *
-     * @param list<int> $ids
+     * @template K of int|string
      *
-     * @return array<int, T>
+     * @param list<K> $ids
+     *
+     * @return array<K, T>
      */
     public function findMany(array $ids): array
     {
         $rows = $ids === [] ? [] : $this->rows->withIds($ids);
 
-        $models = [];
-
-        foreach ($rows as $row) {
-            $models[is_numeric($row['id']) ? (int) $row['id'] : 0] = $this->hydrator->hydrate($row);
-        }
-
-        return $models;
+        /** @var array<K, T> */
+        return array_column(array_map($this->withId(...), $rows), 1, 0);
     }
 
     /**
      * Stores a new row, and gives it with its id. The table sets a field that is not given, such as
-     * `active BOOLEAN NOT NULL DEFAULT TRUE`.
+     * `active BOOLEAN NOT NULL DEFAULT TRUE`. The table numbers the rows: an `id` is stored only when that of the model
+     * is a text, such as the UUID that its domain gave it.
      *
      * @param iterable<string, mixed> $values
      *
@@ -107,7 +105,8 @@ final readonly class Table
      */
     public function create(iterable $values): object
     {
-        $row = array_diff_key(Values::of($values), ['id' => true]);
+        $row = Values::of($values);
+        $row = $this->hydrator->hasTextId ? $this->identified($row) : array_diff_key($row, ['id' => true]);
 
         return $this->write(function () use ($row): object {
             $this->refuseTaken($row);
@@ -126,7 +125,7 @@ final readonly class Table
      *
      * @throws NotFoundException|TakenException
      */
-    public function update(int $id, iterable $values, ?Closure $check = null): object
+    public function update(int|string $id, iterable $values, ?Closure $check = null): object
     {
         return $this->change($id, static function (object $stored) use ($values, $check): iterable {
             if ($check !== null) {
@@ -147,7 +146,7 @@ final readonly class Table
      *
      * @throws NotFoundException|TakenException
      */
-    public function change(int $id, Closure $rule): object
+    public function change(int|string $id, Closure $rule): object
     {
         return $this->write(function () use ($id, $rule): object {
             $row = array_diff_key(Values::of($rule($this->hold($id, Hold::Change))), ['id' => true]);
@@ -165,7 +164,7 @@ final readonly class Table
      *
      * @throws NotFoundException when there is none
      */
-    public function delete(int $id, ?Closure $check = null): void
+    public function delete(int|string $id, ?Closure $check = null): void
     {
         $this->write(function () use ($id, $check): null {
             $stored = $this->hold($id, Hold::Delete);
@@ -185,7 +184,7 @@ final readonly class Table
      *
      * @return T
      */
-    private function hold(int $id, Hold $hold): object
+    private function hold(int|string $id, Hold $hold): object
     {
         return $this->hydrator->hydrate($this->rows->first(['id' => $id], $hold) ?? throw $this->missing($id));
     }
@@ -216,9 +215,9 @@ final readonly class Table
      *
      * @throws TakenException when another row than `$id` has the value of a unique field
      */
-    private function refuseTaken(array $row, int $id = 0): void
+    private function refuseTaken(array $row, int|string|null $id = null): void
     {
-        $unique = array_intersect_key($row, array_flip($this->hydrator->unique));
+        $unique = array_intersect_key($row, array_flip(['id', ...$this->hydrator->unique]));
         $isTaken = fn(mixed $value, string $field): bool => $this->rows->hasTaken($field, $value, $id);
         $taken = array_find_key($unique, $isTaken);
 
@@ -227,8 +226,33 @@ final readonly class Table
         }
     }
 
-    private function missing(int $id): NotFoundException
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     *
+     * @throws LogicException when it has no id
+     */
+    private function identified(array $row): array
     {
-        return new NotFoundException(sprintf('Nothing in %s has the id %d.', $this->rows->table, $id));
+        return isset($row['id']) ? $row : throw new LogicException(sprintf(
+            "The id of %s is a text, which the table does not number: give it, create(['id' => ...]).",
+            $this->rows->table,
+        ));
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array{mixed, T}
+     */
+    private function withId(array $row): array
+    {
+        return [$row['id'] ?? null, $this->hydrator->hydrate($row)];
+    }
+
+    private function missing(int|string $id): NotFoundException
+    {
+        return new NotFoundException(sprintf('Nothing in %s has the id %s.', $this->rows->table, $id));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use Nyholm\Psr7\Response as HttpResponse;
+use Orbel\Codec\Json;
 use Orbel\Domain\NotFoundException;
 use Orbel\Domain\RefusedException;
 use Orbel\Domain\TakenException;

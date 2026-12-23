@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Response;
+use Orbel\Codec\Json;
 use Orbel\Filesystem\Files;
-use Orbel\Http\Json;
 use Orbel\Routing\OpenApi;
 use Psr\Http\Message\ResponseInterface;
 

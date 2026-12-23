@@ -66,7 +66,7 @@ final class CommandList
         $runner = new SystemRunner($basePath);
         $code = new ProjectCode($basePath);
         $modules = new ModuleMap($runner);
-        $bypasses = new Bypasses($code, new ProjectSettings($modules));
+        $bypasses = new Bypasses($code, new ProjectSettings($modules, $code));
 
         return new Commands\CheckCommand($bypasses, new CheckTools($runner, new PhpstanConfig($code, $modules)));
     }

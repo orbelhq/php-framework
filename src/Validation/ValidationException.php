@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace Orbel\Validation;
 
-use Orbel\Http\HttpException;
+use RuntimeException;
 
 /**
- * Rendered as a 422 problem document with an `errors` member: field => list of messages.
+ * The input breaks rules. The API answers `422` with an `errors` member: field => list of messages.
  */
-final class ValidationException extends HttpException
+final class ValidationException extends RuntimeException
 {
     /**
      * @param array<string, list<string>> $errors
      */
     public function __construct(public readonly array $errors)
     {
-        parent::__construct(422, 'The request is invalid.');
-        $this->extensions(['errors' => $errors]);
+        parent::__construct('The request is invalid.');
     }
 }

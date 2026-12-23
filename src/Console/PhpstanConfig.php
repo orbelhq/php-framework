@@ -8,7 +8,8 @@ use Orbel\Filesystem\FilesystemException;
 
 /**
  * The settings with which `orbel check` runs PHPStan: the level max, the strict rules and the Orbel rules, on every
- * file of the code of the project, with its map of modules. Nothing else of the project is read; a map that cannot be
+ * file of the code of the project, with its map of modules and its pure
+ * namespaces. Nothing else of the project is read; a map that cannot be
  * read is refused by {@see ProjectSettings}, and an extension by {@see PhpstanExtensions}. A name that is not UTF-8
  * reaches PHPStan changed, so it fails, and {@see Bypasses} names it.
  *
@@ -51,7 +52,7 @@ final readonly class PhpstanConfig
             'checkMissingOverrideMethodAttribute' => true,
             'paths' => $this->code->paths(),
             'tmpDir' => $folder,
-            'orbel' => ['modules' => is_array($modules) ? $modules : []],
+            'orbel' => ['modules' => is_array($modules) ? $modules : [], 'pure' => $this->modules->pure()],
         ];
 
         return ['includes' => $includes, 'parameters' => $parameters];

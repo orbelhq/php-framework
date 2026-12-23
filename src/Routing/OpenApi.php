@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
-use Orbel\Domain\PageRequest;
+use Orbel\Data\PageRequest;
 use Orbel\Session\RequireSession;
 use Orbel\Validation\Field;
 use Psr\Http\Server\MiddlewareInterface;

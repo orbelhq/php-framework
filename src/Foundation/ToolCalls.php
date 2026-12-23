@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Stream;
-use Orbel\Http\Json;
+use Orbel\Codec\Json;
 use Orbel\Mcp\Server;
 use Orbel\Routing\Endpoint;
 use Orbel\Routing\Segment;

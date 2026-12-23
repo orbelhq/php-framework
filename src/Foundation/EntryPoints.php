@@ -6,7 +6,7 @@ namespace Orbel\Foundation;
 
 use Orbel\Database\Database;
 use Orbel\Http\HttpException;
-use Orbel\Http\Json;
+use Orbel\Http\JsonResponse;
 use Orbel\Http\ProblemDetails;
 use PDOException;
 use Psr\Http\Message\ResponseInterface;
@@ -45,7 +45,7 @@ final readonly class EntryPoints
 
     private static function isWell(): ResponseInterface
     {
-        return Json::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
+        return JsonResponse::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
     }
 
     /**

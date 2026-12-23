@@ -6,7 +6,7 @@ namespace Orbel\Tests\Unit\Session;
 
 use Orbel\Cache\Cache;
 use Orbel\Filesystem\Folders;
-use Orbel\Http\Json;
+use Orbel\Http\JsonResponse;
 use Orbel\Routing\Route;
 use Orbel\Session\CachedSessions;
 use Orbel\Session\Session;
@@ -42,7 +42,7 @@ final class SessionTest extends TestCase
     private static function routes(): array
     {
         return [
-            Route::post('/sessions', static fn(Sessions $sessions): ResponseInterface => Json::ok(
+            Route::post('/sessions', static fn(Sessions $sessions): ResponseInterface => JsonResponse::ok(
                 ['token' => $sessions->start('7', ['user_id' => 7])->token],
             )),
             Route::get('/me', static fn(Session $session): array => ['user_id' => $session->int('user_id')])

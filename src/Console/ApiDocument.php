@@ -6,8 +6,8 @@ namespace Orbel\Console;
 
 use InvalidArgumentException;
 use JsonException;
+use Orbel\Codec\Json;
 use Orbel\Filesystem\Files;
-use Orbel\Http\Json;
 
 /**
  * The resources of an OpenAPI document in JSON, for `make api`: one for each `POST /v1/products` whose JSON body has

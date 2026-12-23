@@ -8,15 +8,15 @@ use Orbel\Filesystem\Files;
 use RuntimeException;
 
 /**
- * The file `routes/api.php` of a project, where each version lists its domains: `->version(1, UserRoutes::all())`. The
- * commands add to these calls, and leave the rest of the file as it is.
+ * The file `bootstrap/routes.php` of a project, where each version lists its domains:
+ * `->version(1, UserRoutes::all())`. The commands add to these calls, and leave the rest of the file as it is.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class ApiRoutes
 {
     /** The file, from the project. */
-    public const string FILE = 'routes/api.php';
+    public const string FILE = 'bootstrap/routes.php';
 
     /** What a call holds, down to the calls inside it. */
     private const string INSIDE = '((?:[^()]|\([^()]*\))*)';
