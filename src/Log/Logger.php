@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Log;
 
+use Deprecated;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Override;
@@ -61,10 +62,9 @@ final class Logger extends AbstractLogger
     /**
      * Gives the lines that follow the ids of a request, or none.
      *
-     * @deprecated since 3.3, removed in 4.0: Orbel gives its ids to the lines of any PSR-3 logger
-     *
      * @param array<string, string> $ids
      */
+    #[Deprecated('removed in 4.0: Orbel gives its ids to the lines of any PSR-3 logger', '3.3')]
     public function request(array $ids): void
     {
         $this->request = $ids;

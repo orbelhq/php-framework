@@ -3,6 +3,20 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
+## From 3.2 to 3.3
+
+No signature breaks. A project may have to change:
+
+- `->causedBy($error)` becomes the third argument, `new HttpException(503, 'Closed.', $error)`. The old call works until
+  4.0 and reports a deprecation, which fails `orbel check` when a test reaches it.
+- A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger. It works until 4.0
+  and reports a deprecation too.
+- A middleware that receives a `Logger` built by the project takes `LoggerInterface` in its constructor instead,
+  `$app->use(Audit::class)`: its lines have the ids of the request.
+- A logger or a database is set in `bootstrap/`, or before the first request of a test: after it, Orbel keeps the one
+  that it has.
+- A `Table` works on SQLite, PostgreSQL and MySQL only. Another database takes the SQL of the project.
+
 ## From 3.1 to 3.2
 
 Nothing changes in the API of the framework. A client may have to change:
