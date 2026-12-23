@@ -2,7 +2,7 @@
 
 ## Checklist
 
-- [ ] Targets the default branch `2.x`, or `main` for a breaking change
+- [ ] Targets the default branch `3.x`, or `main` for a breaking change
 - [ ] One commit only, following Conventional Commits
 - [ ] `composer check` passes
 - [ ] Tests cover the change

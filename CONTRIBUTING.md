@@ -11,19 +11,19 @@ official branches until a maintainer merges your pull request.
 # 1. Fork orbelhq/php-framework on GitHub, then:
 git clone https://github.com/<you>/php-framework.git && cd php-framework
 git remote add upstream https://github.com/orbelhq/php-framework.git
-git switch -c fix/route-slug upstream/2.x   # one branch per change, from the default branch
+git switch -c fix/route-slug upstream/3.x   # one branch per change, from the default branch
 
 # 2. Work, then check
 composer install
 composer check
 
-# 3. One commit, then open the pull request against 2.x
+# 3. One commit, then open the pull request against 3.x
 git commit -s -m "fix(routing): accept dashes in slug parameters"
 git push -u origin fix/route-slug
 ```
 
-Keep your branch up to date with `git fetch upstream && git rebase upstream/2.x`, then
-`git push --force-with-lease`. Never merge `2.x` into your branch.
+Keep your branch up to date with `git fetch upstream && git rebase upstream/3.x`, then
+`git push --force-with-lease`. Never merge `3.x` into your branch.
 
 ## Before you code
 
@@ -34,7 +34,7 @@ Keep your branch up to date with `git fetch upstream && git rebase upstream/2.x`
 
 ## Branches
 
-- Send fixes and features to the default branch (`2.x`).
+- Send fixes and features to the default branch (`3.x`).
 - Breaking changes go to `main`, which prepares the next major version.
 
 See [RELEASES.md](RELEASES.md).
@@ -54,14 +54,14 @@ on meeting them:
   the function of `tests/Fixtures/frankenphp-worker.php`, loaded by a test that runs in its own process.
 - The `Mutation` job runs [Infection](https://infection.github.io) on the lines of `src/` that the pull request
   changes. Locally, with the phar of Infection:
-  `php infection.phar --git-diff-lines --git-diff-base=origin/2.x --min-msi=85`. The `Mutation` workflow mutates
+  `php infection.phar --git-diff-lines --git-diff-base=origin/3.x --min-msi=85`. The `Mutation` workflow mutates
   the whole of `src/` every Monday; its log lists the mutants that survive.
 - Run the tests as a user other than root: some of them need a file that its owner cannot read.
 
 ## Commits
 
 A pull request holds exactly one commit to be merged: squash your work before asking for review
-(`git rebase -i 2.x`, then `git push --force-with-lease`). The `Single commit` check enforces it,
+(`git rebase -i 3.x`, then `git push --force-with-lease`). The `Single commit` check enforces it,
 and pull requests are merged with "Squash and merge": no branch ever holds a merge commit.
 
 Use [Conventional Commits](https://www.conventionalcommits.org): `feat(routing): add slug parameters`,
@@ -73,7 +73,7 @@ contributions are accepted under the [Developer Certificate of Origin](https://d
 - Contributors work from a fork and need no role in the organization.
 - Regular contributors can be given the **Write** role on a repository: they push branches there and
   open pull requests, but the rulesets still apply to them (no direct push, no force push, CI and a
-  single commit required on `2.x`, `main` and `N.x`).
+  single commit required on `3.x`, `main` and `N.x`).
 - Only maintainers hold the **Admin** role. They merge pull requests and publish releases.
 - Only the maintainer named in `.github/CODEOWNERS` can bypass the rulesets of the branches, an admin cannot.
   That maintainer fast-forwards `main`.

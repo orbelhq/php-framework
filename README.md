@@ -36,7 +36,7 @@ cd my-api
 ./orbel up
 ```
 
-Your API answers on http://localhost:8000. The [installation guide](https://orbelhq.com/php/2.x/installation) also
+Your API answers on http://localhost:8000. The [installation guide](https://orbelhq.com/php/3.x/installation) also
 covers the global `orbel` command and a start without Docker.
 
 ## A Quick Example
@@ -129,9 +129,9 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
-The guide of the released version, 2.x, is on [orbelhq.com](https://orbelhq.com/php/2.x/installation). The next major
-version, described here, changes how an application is written: [UPGRADE.md](UPGRADE.md) says how, and the example
-domain of the [skeleton](https://github.com/orbelhq/php/tree/main) shows it.
+The guide is on [orbelhq.com](https://orbelhq.com/php/3.x/installation). 3.0 changes how an application is written:
+[UPGRADE.md](UPGRADE.md) says how, and the examples of the [skeleton](https://github.com/orbelhq/php/tree/3.x/examples)
+show it.
 
 ## Requirements
 
@@ -148,7 +148,7 @@ PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
 
 ## Versions and Support
 
-Orbel follows [Semantic Versioning](https://semver.org). The default branch `2.x` holds the current version and `main`
+Orbel follows [Semantic Versioning](https://semver.org). The default branch `3.x` holds the current version and `main`
 the next major one. The support policy is in [RELEASES.md](RELEASES.md), and the upgrade notes are in
 [UPGRADE.md](UPGRADE.md).
 
