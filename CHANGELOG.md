@@ -55,6 +55,8 @@ Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and co
 
 ### Fixed
 
+- A route with a limit of its own, inside the one of the API, tells it in `RateLimit-*`: the limit of the API replaced
+  its headers, so a `429` said that requests were left.
 - `orbel check` looks for bypasses in every PHP file of the project but those of `.git`, `node_modules`, `storage`
   and `vendor` at its root, and in the commands of the `bin` section of `composer.json`. It skipped `build/`, and
   now refuses a link to a folder, which hid the files behind it from the check.
