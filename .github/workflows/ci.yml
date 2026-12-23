@@ -223,6 +223,42 @@ jobs:
           echo "$PSALM_SHA256  $RUNNER_TEMP/psalm.phar" | sha256sum --check
           php "$RUNNER_TEMP/psalm.phar" -c psalm-taint.xml --taint-analysis --no-progress --no-cache
 
+  # The skeleton, with this core in place of the released one: a change here must not break a new project.
+  skeleton:
+    name: Skeleton
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: framework
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: orbelhq/php
+          ref: main
+          path: project
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install the skeleton with this core
+        working-directory: project
+        env:
+          CORE: '{"type": "path", "url": "../framework", "options": {"versions": {"orbel/framework": "3.0.x-dev"}}}'
+        run: |
+          composer config repositories.framework "$CORE"
+          composer install --no-interaction --no-progress
+
+      - name: orbel check
+        working-directory: project
+        run: php orbel check
+
   single-commit:
     name: Single commit
     if: github.event_name == 'pull_request'
