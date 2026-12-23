@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Foundation;
 
 use LogicException;
+use Orbel\Container\Container;
+use Orbel\Container\ContainerException;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
-use Orbel\Foundation\Wiring;
 use Orbel\Routing\Route;
 use Orbel\Session\SessionStore;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\Refuse;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -61,6 +63,20 @@ final class WiringTest extends TestCase
         $client->get('/open')->assertStatus(403);
     }
 
+    /**
+     * @param class-string $class
+     */
+    #[TestWith([Container::class])]
+    #[TestWith([Application::class])]
+    public function testTheContainerAndTheApplicationAreNoServices(string $class): void
+    {
+        $this->expectExceptionObject(new ContainerException(
+            $class . ' is no service: name the services that the class uses in its constructor.',
+        ));
+
+        self::app()->service($class);
+    }
+
     public function testAServiceIsNotReplacedAfterARequest(): void
     {
         $app = self::app()->services([LoggerInterface::class => new CollectingLogger()]);
@@ -77,7 +93,7 @@ final class WiringTest extends TestCase
         $app = self::app();
         $written = new CollectingLogger();
         $app->services([LoggerInterface::class => $written]);
-        $logger = new Wiring($app)->logger();
+        $logger = $app->wiring->logger();
         $save = static fn() => $app->service(LoggerInterface::class)->info('Saved');
         $logger->during(['request_id' => 'r1'], $save);
 

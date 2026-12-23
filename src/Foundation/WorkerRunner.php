@@ -56,7 +56,7 @@ final readonly class WorkerRunner
 
     public function __construct(private Application $app, private ResponseEmitter $emitter = new ResponseEmitter())
     {
-        $wiring = new Wiring($app);
+        $wiring = $app->wiring;
         $this->logger = $wiring->logger();
         $this->errors = new PhpErrors(fn(): LoggerInterface => $this->logger);
         $this->database = $wiring->lazy(Database::class);

@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
-use Orbel\Foundation\Wiring;
 use Orbel\Http\Actor;
 use Orbel\Routing\Route;
 use Orbel\Session\Sessions;
@@ -103,7 +102,7 @@ final class IdempotentRoutesTest extends TestCase
         $this->database->run('UPDATE idempotency_keys SET expires_at = expires_at - 5');
         $client->post('/notes', headers: ['Idempotency-Key' => 'new']);
 
-        self::assertTrue(new Wiring($this->app)->pruner()->prune());
+        self::assertTrue($this->app->wiring->pruner()->prune());
         self::assertCount(1, $this->database->select('SELECT id FROM idempotency_keys'));
     }
 
@@ -119,7 +118,7 @@ final class IdempotentRoutesTest extends TestCase
     {
         $app = Api::with(['CACHE_PATH' => sys_get_temp_dir() . '/orbel-idempotent-none']);
 
-        self::assertTrue(new Wiring($app)->pruner()->prune());
+        self::assertTrue($app->wiring->pruner()->prune());
     }
 
     /**
@@ -144,7 +143,7 @@ final class IdempotentRoutesTest extends TestCase
 
         $this->expectException(PDOException::class);
 
-        new Wiring($this->app)->keys()?->check();
+        $this->app->wiring->keys()?->check();
     }
 
     private static function actor(ServerRequestInterface $request): string

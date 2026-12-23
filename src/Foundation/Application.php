@@ -47,7 +47,7 @@ final class Application implements RequestHandlerInterface
     private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
     /** The services of the API, given to a constructor or to a controller by their type. */
-    public readonly Container $container;
+    private readonly Container $container;
 
     /**
      * Whether the API is in development: errors show their detail, `/docs` is served and requests are logged.
@@ -55,6 +55,9 @@ final class Application implements RequestHandlerInterface
      * @internal
      */
     public readonly bool $isDebug;
+
+    /** @internal */
+    public readonly Wiring $wiring;
 
     /** @internal */
     public readonly Router $router;
@@ -91,7 +94,7 @@ final class Application implements RequestHandlerInterface
         $this->isDebug = $env->bool('APP_DEBUG')
             && in_array($env->get('APP_ENV', 'production'), self::DEBUG_ENVIRONMENTS, true);
         $this->container = Services::of($env, $folder);
-        $this->container->instance(self::class, $this);
+        $this->wiring = new Wiring($this, $this->container);
         $this->seeds = new Seeds($this->container, $folder);
         $this->router = new Router($this->container);
         $this->problems = new Problems();
@@ -288,6 +291,6 @@ final class Application implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return ($this->dispatcher ??= new Wiring($this)->dispatcher())->handle($request);
+        return ($this->dispatcher ??= $this->wiring->dispatcher())->handle($request);
     }
 }

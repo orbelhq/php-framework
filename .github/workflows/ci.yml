@@ -237,7 +237,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: orbelhq/php
-          ref: 3.x
+          ref: main
           path: project
           persist-credentials: false
 
@@ -250,12 +250,12 @@ jobs:
       - name: Install the skeleton with this core
         working-directory: project
         env:
-          CORE: '{"type": "path", "url": "../framework", "options": {"versions": {"orbel/framework": "3.x-dev"}}}'
+          CORE: '{"type": "path", "url": "../framework", "options": {"versions": {"orbel/framework": "4.x-dev"}}}'
         run: |
           composer config repositories.framework "$CORE"
           # The skeleton takes stable packages only: the core checked out here is the one exception.
           constraint=$(jq --raw-output '.require["orbel/framework"]' composer.json)
-          composer require --no-update --no-interaction "orbel/framework:$constraint@dev"
+          composer require --no-update --no-interaction "orbel/framework:${constraint%@dev}@dev"
           composer install --no-interaction --no-progress
 
       - name: orbel check

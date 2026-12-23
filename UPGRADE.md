@@ -5,6 +5,31 @@ Patch releases never need one.
 
 ## From 3.x to 4.0
 
+- `$app->container` is private. `bootstrap/` and the module of a domain set their services with `services()`, and a
+  command or a test reads one with `service()`:
+
+  ```php
+  // 3.x
+  $orders = static fn(Container $container): OrderRepository => $container->make(SqlOrderRepository::class);
+  $app->container->factory(OrderRepository::class, $orders);
+  $app->container->instance(LoggerInterface::class, new JsonLogger());
+  $app->container->instance(SessionStore::class, new DatabaseSessions($app->container->make(Database::class)));
+  $app->container->make(UserService::class);
+
+  // 4.0
+  $app->services([
+      OrderRepository::class => SqlOrderRepository::class,
+      LoggerInterface::class => new JsonLogger(),
+      SessionStore::class => static fn(Database $database): SessionStore => new DatabaseSessions($database),
+  ]);
+  $app->service(UserService::class);
+  ```
+
+- A constructor or an action that takes the `Container` or the `Application` names the services that it uses instead:
+  either one stops with an error that says so.
+- A service is set before anything uses it: `services()` refuses one in use, such as the `Counter` after `throttle()`, or
+  the logger after a request. In 3.x, what had it kept it without a word.
+- `Orbel\Container\Container` is internal. A function that builds a service names those that it uses by their type.
 - `Orbel\Http\RequestId` is `Orbel\Log\RequestId`, and `Orbel\Http\RequestLog` is `Orbel\Log\RequestLog`: change the
   `use` of a controller that asks for the id of its request.
 - `->headers([...])` and `->extensions([...])` of an `HttpException` become `->withHeaders([...])` and
