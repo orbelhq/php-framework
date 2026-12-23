@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Foundation;
 
-use Orbel\Container\Container;
-use Orbel\Foundation\Application;
 use Orbel\Foundation\Hosts;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\Api;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -47,19 +46,19 @@ final class HostsTest extends TestCase
 
     public function testInDebugTheApiAnswersItsHostsOnly(): void
     {
-        $refused = self::get('/v1/users', 'evil.example', debug: true);
+        $refused = self::get('/v1/users', 'evil.example', ['APP_DEBUG' => 'true']);
 
         self::assertSame(421, $refused->status());
         self::assertSame('Misdirected Request', $refused->json()['title'] ?? null);
         self::assertSame('This API does not answer this host.', $refused->json()['detail'] ?? null);
         self::assertNotSame('', $refused->header('X-Request-Id'));
-        self::assertSame(421, self::get('/docs', 'evil.example', debug: true)->status());
-        self::assertSame(200, self::get('/docs', 'localhost', debug: true)->status());
+        self::assertSame(421, self::get('/docs', 'evil.example', ['APP_DEBUG' => 'true'])->status());
+        self::assertSame(200, self::get('/docs', 'localhost', ['APP_DEBUG' => 'true'])->status());
     }
 
     public function testOutOfDebugTheHostIsCheckedWhenSomeAreListed(): void
     {
-        $listed = ['api.example.com'];
+        $listed = ['APP_HOSTS' => 'api.example.com'];
 
         self::assertSame(404, self::get('/v1/users', 'evil.example')->status());
         self::assertSame(421, self::get('/v1/users', 'evil.example', $listed)->status());
@@ -68,17 +67,16 @@ final class HostsTest extends TestCase
 
     public function testTheHealthCheckAnswersAnyHost(): void
     {
-        self::assertSame(200, self::get('/health', '10.0.0.2:8000', ['api.example.com'], debug: true)->status());
+        $settings = ['APP_HOSTS' => 'api.example.com', 'APP_DEBUG' => 'true'];
+
+        self::assertSame(200, self::get('/health', '10.0.0.2:8000', $settings)->status());
     }
 
     /**
-     * @param list<string> $listed
+     * @param array<string, string> $settings
      */
-    private static function get(string $path, string $host, array $listed = [], bool $debug = false): TestResponse
+    private static function get(string $path, string $host, array $settings = []): TestResponse
     {
-        $container = new Container();
-        $container->instance(Hosts::class, new Hosts($listed));
-
-        return new TestClient(new Application($container, $debug))->get($path, ['Host' => $host]);
+        return new TestClient(Api::with($settings))->get($path, ['Host' => $host]);
     }
 }

@@ -6,9 +6,9 @@ namespace Orbel\Fixtures\PHPStan;
 
 final class Measured
 {
-    public function __construct(int $first, int $second, int $third) {}
+    public function __construct(int $first, int $second, int $third, int $fourth) {}
 
-    public function atTheLimits(int $first, int $second, int $third, int $fourth): int
+    public function atTheLimits(int $first, int $second, int $third): int
     {
         $total = $first;
 
@@ -16,25 +16,25 @@ final class Measured
             $total += $second;
         }
 
-        $total += match ($third) {
-            1 => 1,
-            default => 0,
-        };
-        $total += $fourth;
-        $total
-            += 1;
-        $total
-            += 1;
+        foreach ([1, 2] as $step) {
+            if ($step === $third) {
+                ++$total;
+            }
+        }
+
+        ++$total;
+        ++$total;
+        ++$total;
+        ++$total;
+        ++$total;
 
         return $total
-            + 0
-            + 0
             + 0;
     }
 
-    public function parameters(int $first, int $second, int $third, int $fourth, int $fifth): int
+    public function parameters(int $first, int $second, int $third, int $fourth): int
     {
-        return $first + $second + $third + $fourth + $fifth;
+        return $first + $second + $third + $fourth;
     }
 
     public function complexity(int $value): string
@@ -43,6 +43,8 @@ final class Measured
             1 => 'one',
             2 => 'two',
             3 => 'three',
+            4 => 'four',
+            5 => 'five',
             default => 'many',
         };
     }
@@ -56,6 +58,10 @@ final class Measured
                 return 'two';
             case 3:
                 return 'three';
+            case 4:
+                return 'four';
+            case 5:
+                return 'five';
             default:
                 return 'many';
         }
@@ -67,8 +73,10 @@ final class Measured
     public function nesting(array $rows): int
     {
         foreach ($rows as $row) {
-            if ($row !== []) {
-                return 1;
+            foreach ($row as $value) {
+                if ($value > 0) {
+                    return $value;
+                }
             }
         }
 
@@ -84,7 +92,9 @@ final class Measured
     {
         return array_map(static function (int $value): int {
             if ($value > 0) {
-                return $value;
+                if ($value < 9) {
+                    return $value;
+                }
             }
 
             return 0;
@@ -94,6 +104,10 @@ final class Measured
     public function statements(): int
     {
         $total = 0;
+        $total++;
+        $total++;
+        $total++;
+        $total++;
         $total++;
         $total++;
         $total++;
@@ -135,5 +149,5 @@ function emptyFunction(): void {}
 
 function branching(int $value): bool
 {
-    return $value === 1 || $value === 2 || $value === 3 || $value === 4;
+    return $value === 1 || $value === 2 || $value === 3 || $value === 4 || $value === 5 || $value === 6;
 }

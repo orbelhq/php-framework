@@ -3,86 +3,88 @@
 Each version that requires a change in your code has a section here, newest first.
 Patch releases never need one.
 
-## From 2.3 to 3.0
+## From 2.x to 3.0
 
-A `Repository` and a table throw `Orbel\Domain\NotFoundException` for an id that does not exist, and
-`Orbel\Domain\RefusedException` for a write that a constraint of the table refuses, such as a value that must be
-unique. They threw an `HttpException` `404` and `409`, and the client still reads these answers. Change the code and
-the tests that catch them:
+Orbel 3 changes how an application is written. The classes of 2.x have no alias: start from the skeleton of 3.0, then
+move your domains into it one by one. `orbel make resource` writes a domain to compare with, and `orbel check` names
+what is left behind. The JSON that your clients read keeps its shape, `{"data": ...}` and `{"data": [...], "meta":
+{...}}`, but two statuses change: a creation answers `201` only through `Created`, and a taken value answers `422` with
+its field instead of `409`.
 
-```php
-try {
-    $user = $this->users->update($id, $values);
-} catch (NotFoundException) { // was HttpException, of status 404
-    // ...
-} catch (RefusedException) { // was HttpException, of status 409
-    // ...
-}
-```
+### A domain is flat
 
-These errors have no `status`, and their code is `0`. A value that its column cannot hold (`422`) and a JSON file that
-is full (`507`) are still an `HttpException`: catch it in the repository, which throws an error of the domain instead,
-or in the controller.
+`src/Users/{Interface,Application,Domain,Infrastructure}` and the façade become one folder with a file per role:
 
-`Page`, `Pages` and `Paginated` are in `Orbel\Domain`. Change the imports, `orbel check` names those left:
+| 2.x | 3.0 |
+| --- | --- |
+| `Users::routes()`, `Interface/UserRoutes.php` | `UserRoutes::all()`, a list of routes |
+| `Interface/UserController.php` | `UserController.php` |
+| `Interface/UserResource.php`, `Orbel\Http\Resource` | `UserResponse.php`, `Orbel\Http\Response`: one public property per field |
+| The rules of the route, `Orbel\Http\Input` | `CreateParams.php`, `UpdateParams.php`, `ListParams.php`, `Orbel\Validation\Params` |
+| `Application/UserService.php` and the façade | `UserService.php`, which other domains call |
+| `Infrastructure/UserRepository.php`, `Orbel\Data\Repository` | A `Table<User>` in the service, `$tables->of(User::class)` |
+| `Domain/User.php` | `User.php` |
 
-```php
-use Orbel\Domain\Page;      // was Orbel\Http\Page
-use Orbel\Domain\Paginated; // was Orbel\Http\Paginated
-```
+### Routes
 
-A controller that asks for a `Page` needs no other change: `?page=0` still answers `400`. Code that calls
-`Page::fromRequest($request)` itself asks for a `Page` in the controller instead, or calls
-`Page::fromQuery($request->getQueryParams())`. A page out of its bounds now throws an `InvalidArgumentException`, a
-`500` if no code catches it: for a value that a client sent, catch it and throw
-`new HttpException(400, $error->getMessage())`.
-
-A `Repository` takes arrays, no longer an `Input`. The controller gives the values of the request to its use case:
+`routes/api.php` returns a function that receives the `Application`. A route is a value, not a call on a router:
 
 ```php
-// Interface/OrderController.php
-return OrderResource::make($this->service->create($input->all())); // was create($input)
+// 2.x
+$router->post('/users', [UserController::class, 'store'])
+    ->summary('Create a user')
+    ->rules(['email' => 'required|email|unique:users', 'name' => 'required|string|max:80']);
 
-// Application/OrderService.php
-/**
- * @param array<string, mixed> $values
- */
-public function create(array $values): Order // was create(Input $input)
-{
-    return $this->repository->create($values);
-}
+// 3.0
+Route::post('/users', [UserController::class, 'create'])
+    ->summary('Create a user')
+    ->returns(UserResponse::class),
 ```
 
-A use case that reads some of the values asks for each by name and type, `ship(int $id, string $address)`, and the
-controller reads them: `$this->service->ship($id, $input->string('address'))`. A test that calls a use case passes the
-values too: `$service->create(['name' => 'Arc'])`.
+- An integer parameter says so, `{id:int}`; `{id}` is a text. `{key:uuid}` is the third kind.
+- `->middleware()` and `$app->middleware()` are `use()`.
+- `$router->resource()` is gone: `orbel make resource` writes the domain.
+- `routes/v{n}.php`, `routes/v{n}/`, `config/*.php` and `bootstrap/app.php` are no longer read: `routes/api.php` declares
+  the versions, the middlewares, the limit of each client and the seeds.
 
-`orbel check` now refuses all of HTTP in `Application\`, in `Domain\` and in the façade of a domain: every class of
-`Orbel\Http`, such as `Input`, `HttpException` and `Date`, `ValidationException`, and the requests, responses and
-clients of PSR-7 and PSR-18. `Infrastructure\` may still use them to call another API, but no longer `Input`. A use
-case takes an array or typed values, reads a date with `DateTimeImmutable`, and a rule refuses with an error of the
-domain:
+### Input
 
-```php
-throw new RefusedException('The order is already shipped.'); // was new HttpException(409, ...)
-throw new NotFoundException('Order 7 does not exist.');      // was new HttpException(404, ...)
-```
+Each rule of a string becomes the type of a property or an attribute:
 
-For another status, or for headers, name the refusal and answer it in the controller:
+| 2.x | 3.0 |
+| --- | --- |
+| `required` | A property without a default value |
+| `nullable`, or a field that may be left out | `?string $phone = null` |
+| The rules of a `PATCH` | `#[Partial]` on the class of a change |
+| `string`, `integer`, `numeric`, `boolean`, `datetime` | `string`, `int`, `float`, `bool`, `DateTimeImmutable` |
+| `email`, `url`, `uuid`, `date`, `lowercase` | `#[Email]`, `#[Url]`, `#[Uuid]`, `#[Date]`, `#[Lowercase]` |
+| `min:1`, `max:80` | `#[Min(1)]`, `#[Max(80)]` |
+| `in:a,b` | A backed enum, or `#[OneOf('a', 'b')]` |
+| `array`, `lines.*.quantity` | `#[ListOf(OrderLine::class), Max(50)]` on an `array` |
+| `file`, `image` | `UploadedFileInterface`, with `#[Image]` |
+| `unique:users` | `#[Unique]` on the field of the model |
+| `exists:products` | The service reads it, `$products->find($id)`, and names the refusal |
 
-```php
-// Domain/NotTheOwner.php
-final class NotTheOwner extends RefusedException {}
+### Storage
 
-// Interface/OrderController.php
-try {
-    return OrderResource::make($this->service->cancel($id));
-} catch (NotTheOwner $error) {
-    throw new HttpException(403, $error->getMessage());
-}
-```
+JSON files are no longer a storage: SQLite is the default, in `storage/database.sqlite`. `STORAGE_DRIVER` and the `DB_*`
+variables become one, `DATABASE_URL`: `sqlite:storage/database.sqlite`, `postgres://user:password@host:5432/name` or
+`mysql://user:password@host:3306/name`. Write a migration for each table that lived in a JSON file.
 
-Without this `catch` the client reads a `409`: test the status of each of these routes.
+`find($id)` throws `NotFoundException` where `get($id)` did, and `first(['id' => $id])` answers null. `change($id, $rule)`
+applies a rule of the model to the row that it holds.
+
+`Page` and `Paginated` become `Orbel\Domain\PageRequest` and `Page`.
+
+### Settings, commands and tests
+
+- `CACHE_PATH`, `UPLOAD_PATH`, `APP_NAME` and `APP_VERSION` replace the files of `config/`.
+- The commands are words: `orbel make resource`, `orbel migrate status`, `orbel cache clear`, `orbel version new`. They
+  were `make:resource`, `migrate:status`, `cache:clear` and `version:new`. `make:controller` and the others that wrote
+  one class, and `cache:prune`, are gone: a worker prunes the cache itself.
+- `TestCase::environment()` is `settings()`. Each test has a database in memory, with its migrations applied.
+- The limits of `orbel check` are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
+  included.
 
 ## From 2.2 to 2.3
 

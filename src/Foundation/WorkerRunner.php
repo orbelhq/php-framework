@@ -12,7 +12,6 @@ use Orbel\Config\Env;
 use Orbel\Database\Database;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\ProblemDetails;
-use Orbel\Http\RequestLog;
 use Orbel\Http\ResponseEmitter;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
@@ -27,8 +26,7 @@ use Psr\Log\LoggerInterface;
  *
  * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
  * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
- * Under another SAPI, `orbel cache:prune` does it from cron. The container binds the `Env`, the `Cache` and, for
- * its errors, the `LoggerInterface`, as `Application::create()` does.
+ * Under another SAPI, nothing prunes: `orbel cache clear` empties the cache.
  */
 final readonly class WorkerRunner
 {
@@ -42,10 +40,6 @@ final readonly class WorkerRunner
     {
         PhpErrors::hidden();
         new PhpErrors($this->logger(...))->onFatal(fn() => $this->emitter->emitFirst(self::failed(500)));
-
-        if ($this->app->debug) {
-            $this->app->log(new RequestLog($this->logger()));
-        }
 
         if (!function_exists('frankenphp_handle_request')) {
             $this->handleOne();
@@ -106,9 +100,7 @@ final readonly class WorkerRunner
      */
     private function recheckDatabase(): void
     {
-        if ($this->app->container->built(Database::class)) {
-            $this->app->container->make(Database::class)->recheck();
-        }
+        $this->app->container->make(Database::class)->recheck();
     }
 
     /**
@@ -185,9 +177,9 @@ final readonly class WorkerRunner
      */
     private static function failed(int $status, string $detail = ''): ResponseInterface
     {
-        $headers = ['Cache-Control' => 'no-store'];
+        $response = ProblemDetails::response($status, $detail)->withHeader('Cache-Control', 'no-store');
 
-        return HttpSemantics::secured(ProblemDetails::response($status, $detail, headers: $headers));
+        return HttpSemantics::secured($response);
     }
 
     private function logger(): LoggerInterface

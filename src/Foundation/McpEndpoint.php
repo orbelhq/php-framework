@@ -5,163 +5,110 @@ declare(strict_types=1);
 namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Response;
+use Orbel\Http\HttpException;
 use Orbel\Http\Json;
-use Orbel\Http\ProblemDetails;
 use Orbel\Mcp\Server;
-use Orbel\Routing\Route;
+use Orbel\Routing\Endpoint;
+use Orbel\Routing\OpenApi;
 use Orbel\Session\RequireSession;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Serves the routes declared with `->mcp()` as MCP tools on `/mcp` (Streamable HTTP transport, JSON
- * responses). Every other request, and `/mcp` when no route is exposed, goes to the dispatcher.
+ * Serves the routes that are tools to an AI agent, on `POST /mcp` (Streamable HTTP transport, JSON responses). Any
+ * other request, and `/mcp` when no route is a tool, goes to the routes.
  *
  * A message must be sent as `application/json` and from no other origin than the API itself, on one of its
- * {@see Hosts}: a page of another site, or of a DNS name rebound to the API, never calls a tool. A tool call runs
- * the global middleware again, then the route. A route that requires a session is only a tool for a request that
- * has one.
+ * {@see Hosts}: a page of another site, or of a DNS name rebound to the API, never calls a tool. The middlewares of
+ * the API ran around the message: a call then goes straight to its route, inside the middlewares of that route.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class McpEndpoint implements RequestHandlerInterface
 {
-    public const string PATH = '/mcp';
+    private const string PATH = '/mcp';
 
-    private const string FOREIGN = 'MCP messages from another origin are refused.';
-
-    /**
-     * @param list<MiddlewareInterface> $middleware the global middleware, run again for each tool call
-     */
-    public function __construct(private RouteDispatcher $dispatcher, private array $middleware = []) {}
+    public function __construct(private Application $app, private RequestHandlerInterface $routes) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $routes = $this->exposed($request);
-
-        return $routes === []
-            ? $this->dispatcher->handle($request)
-            : ($this->refusal($request) ?? $this->answer($routes, $request));
-    }
-
-    /**
-     * The routes exposed as tools, on `/mcp` only.
-     *
-     * @return array<int, Route>
-     */
-    private function exposed(ServerRequestInterface $request): array
-    {
-        return $request->getUri()->getPath() === self::PATH
-            ? array_filter($this->dispatcher->router()->routes, static fn(Route $route): bool => $route->mcp)
+        $tools = $request->getUri()->getPath() === self::PATH
+            ? array_filter($this->app->router->endpoints, static fn(Endpoint $one): bool => $one->route->isTool)
             : [];
+
+        if ($tools === []) {
+            return $this->routes->handle($request);
+        }
+
+        $this->check($request);
+
+        return $this->answer(array_values($tools), $request);
     }
 
     /**
-     * @param array<int, Route> $routes
+     * @param list<Endpoint> $tools
      */
-    private function answer(array $routes, ServerRequestInterface $request): ResponseInterface
+    private function answer(array $tools, ServerRequestInterface $request): ResponseInterface
     {
-        $handler = new Pipeline($this->middleware, $this->dispatcher);
-        $calls = new RouteCalls($handler, new ToolRequests($request, $this->dispatcher->router()));
-        $server = new Server(Application::VERSION, new RouteTools($this->tools($routes, $request), $calls));
-        $response = $server->answer(Json::body($request));
+        $calls = new ToolCalls($request, $this->routes);
+        $server = new Server(Version::ofCore(), new RouteTools($this->visible($tools, $request), $calls));
+        $answer = $server->answer(Json::body($request));
 
-        return $response === null
+        return $answer === null
             ? new Response(202)
-            : new Response(200, ['Content-Type' => 'application/json'], Json::encode($response));
+            : new Response(200, ['Content-Type' => 'application/json'], Json::encode($answer));
     }
 
     /**
-     * The `405`, `415` or `403` of a request that is not an MCP message of this API, or null.
+     * @throws HttpException 405, 415 or 403 when the request is not an MCP message of this API
      */
-    private function refusal(ServerRequestInterface $request): ?ResponseInterface
+    private function check(ServerRequestInterface $request): void
     {
-        return $request->getMethod() === 'POST'
-            ? $this->refusedMessage($request)
-            : ProblemDetails::response(405, 'Send MCP messages with POST.', headers: ['Allow' => 'POST']);
-    }
+        if ($request->getMethod() !== 'POST') {
+            throw new HttpException(405, 'Send MCP messages with POST.')->headers(['Allow' => 'POST']);
+        }
 
-    private function refusedMessage(ServerRequestInterface $request): ?ResponseInterface
-    {
-        return match (true) {
-            !Json::sentBy($request) => ProblemDetails::response(415, 'Send MCP messages as application/json.'),
-            !$this->isOwnOrigin($request) => ProblemDetails::response(403, self::FOREIGN),
-            default => null,
-        };
+        if (!Json::sentBy($request)) {
+            throw new HttpException(415, 'Send MCP messages as application/json.');
+        }
+
+        if ($request->hasHeader('Origin') && !$this->isOwnOrigin($request)) {
+            throw new HttpException(403, 'MCP messages from another origin are refused.');
+        }
     }
 
     /**
-     * Whether the `Origin` header, when sent, names the host the request was sent to, and that host is one of the
-     * API: a rebound DNS name is both the origin and the host.
+     * Whether the `Origin` names the host that the request was sent to, and that host is one of the API: a rebound DNS
+     * name is both the origin and the host.
      */
     private function isOwnOrigin(ServerRequestInterface $request): bool
     {
-        $origin = $request->getHeaderLine('Origin');
         $host = $request->getHeaderLine('Host');
+        $origin = parse_url($request->getHeaderLine('Origin'));
+        $parts = is_array($origin) ? $origin + ['host' => '', 'port' => ''] : ['host' => '', 'port' => ''];
+        $sent = rtrim($parts['host'] . ':' . $parts['port'], ':');
 
-        return $origin === ''
-            || (self::isHost(self::hostOf($origin), $host) && $this->dispatcher->hosts()->own($host));
+        return $sent !== '' && strcasecmp($sent, $host) === 0
+            && $this->app->container->make(Hosts::class)->own($host);
     }
 
     /**
-     * The host and port of an origin, such as `localhost:8000`.
-     */
-    private static function hostOf(string $origin): string
-    {
-        $url = parse_url($origin);
-
-        return ($url['host'] ?? '') . (isset($url['port']) ? ':' . $url['port'] : '');
-    }
-
-    private static function isHost(string $host, string $expected): bool
-    {
-        return $host !== '' && strcasecmp($host, $expected) === 0;
-    }
-
-    /**
-     * The routes that the request may call: it has the session that a route requires, if any. Each guard reads the
-     * session once, whatever the number of routes it guards.
+     * The tools that the request may call: one that needs a session is only listed to a request that has one.
      *
-     * @param array<int, Route> $routes
+     * @param list<Endpoint> $tools
      *
-     * @return list<Route>
+     * @return list<Endpoint>
      */
-    private function tools(array $routes, ServerRequestInterface $request): array
+    private function visible(array $tools, ServerRequestInterface $request): array
     {
-        $guards = array_map($this->guards(...), $routes);
-        $closed = array_filter(
-            array_replace([], ...$guards),
-            static fn(RequireSession $guard): bool => $guard->find($request) === null,
-        );
-        $open = array_filter($guards, static fn(array $own): bool => array_intersect_key($own, $closed) === []);
+        $isSignedIn = $this->app->container->make(RequireSession::class)->find($request) !== null;
 
-        return array_values(array_intersect_key($routes, $open));
-    }
-
-    /**
-     * @return array<int, RequireSession> the session guards of the route, by object id
-     */
-    private function guards(Route $route): array
-    {
-        $guards = array_filter(
-            array_map($this->guard(...), $route->middleware),
-            static fn(?RequireSession $guard): bool => $guard instanceof RequireSession,
-        );
-
-        return array_combine(array_map(spl_object_id(...), $guards), $guards);
-    }
-
-    /**
-     * @param class-string<MiddlewareInterface>|MiddlewareInterface $middleware
-     */
-    private function guard(string|MiddlewareInterface $middleware): ?RequireSession
-    {
-        $guard = $middleware === RequireSession::class ? $this->dispatcher->resolve($middleware) : $middleware;
-
-        return $guard instanceof RequireSession ? $guard : null;
+        return array_values(array_filter(
+            $tools,
+            static fn(Endpoint $tool): bool => $isSignedIn || !OpenApi::needsSession($tool->route),
+        ));
     }
 }

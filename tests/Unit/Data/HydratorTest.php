@@ -7,19 +7,19 @@ namespace Orbel\Tests\Unit\Data;
 use Orbel\Data\Hydrator;
 use Orbel\Data\Model;
 use Orbel\Data\ModelException;
-use Orbel\Tests\Unit\Database\Product;
+use Orbel\Tests\Contracts\Note;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class HydratorTest extends TestCase
 {
-    private const array PRODUCT = [
+    private const array NOTE = [
         'id' => 1,
-        'name' => 'Lamp',
-        'available' => true,
-        'status' => 'draft',
-        'tags' => '[]',
-        'createdAt' => '2026-12-18 10:00:00',
+        'title' => 'Lamp',
+        'pinned' => true,
+        'level' => 1,
+        'words' => '[]',
+        'read_at' => '2026-12-18 10:00:00',
     ];
 
     /**
@@ -28,9 +28,9 @@ final class HydratorTest extends TestCase
     public static function unconvertibleFields(): array
     {
         return [
-            'a date' => ['createdAt', 'not a date'],
-            'a JSON array' => ['tags', '[not json'],
-            'a backed enum' => ['status', 'archived'],
+            'a date' => ['read_at', 'not a date'],
+            'a JSON array' => ['words', '[not json'],
+            'a backed enum' => ['level', 9],
         ];
     }
 
@@ -40,7 +40,7 @@ final class HydratorTest extends TestCase
         $this->expectException(ModelException::class);
         $this->expectExceptionMessage(sprintf('The field "%s" cannot be converted: ', $field));
 
-        new Hydrator(Product::class)->hydrate([$field => $value] + self::PRODUCT);
+        new Hydrator(Note::class)->hydrate([$field => $value] + self::NOTE);
     }
 
     public function testANullForATypedFieldIsAModelError(): void

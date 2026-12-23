@@ -16,18 +16,15 @@ final readonly class RequestLog
 {
     public function __construct(private LoggerInterface $logger) {}
 
-    public function write(
-        ServerRequestInterface $request,
-        ResponseInterface $response,
-        RequestId $id,
-        float $milliseconds,
-    ): void {
+    public function write(ServerRequestInterface $request, ResponseInterface $response, float $milliseconds): void
+    {
+        $id = $request->getAttribute(RequestId::class);
         $this->logger->info(sprintf(
             '%s %s %d %.1f ms',
             $request->getMethod(),
             $request->getUri()->getPath(),
             $response->getStatusCode(),
             $milliseconds,
-        ), ['request_id' => $id->value]);
+        ), $id instanceof RequestId ? ['request_id' => $id->value] : []);
     }
 }

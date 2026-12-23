@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
-namespace App\{{plural}}\Domain;
+namespace App\{{plural}};
 
-use Orbel\Data\Model;
+{{date}}use Orbel\Data\Model;
 
 /**
- * One {{lower}}.
- * Its JSON shape is {{name}}Resource, the public contract of the API.
+ * What is stored of {{one}}.
+ * The API shows it as a `{{model}}Response`, its public contract.
  */
 #[Model]
-final readonly class {{name}}
+final readonly class {{model}}
 {
     public int $id;
-{{properties}}}
+
+{{stored}}}

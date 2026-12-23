@@ -19,22 +19,22 @@ final class FunctionSizeRuleTest extends RuleTestCase
     public function testEveryFunctionKeepsTheStrictLimits(): void
     {
         $this->analyse([self::fixtures() . '/Measured.php'], [
-            ['__construct() has 3 parameters, 2 at most.', 9],
-            ['parameters() has 5 parameters, 4 at most.', 35],
-            ['complexity() has a cyclomatic complexity of 4, 3 at most.', 40],
-            ['switchCases() has a cyclomatic complexity of 4, 3 at most.', 50],
-            ['nesting() nests 2 blocks, 1 at most.', 67],
-            ['closureNesting() nests 2 blocks, 1 at most.', 83],
-            ['statements() has 9 statements, 8 at most.', 94],
-            ['lines() has 21 lines, 20 at most.', 108],
-            ['branching() has a cyclomatic complexity of 4, 3 at most.', 136],
+            ['__construct() has 4 parameters, 3 at most.', 9],
+            ['parameters() has 4 parameters, 3 at most.', 35],
+            ['complexity() has a cyclomatic complexity of 6, 5 at most.', 40],
+            ['switchCases() has a cyclomatic complexity of 6, 5 at most.', 52],
+            ['nesting() nests 3 blocks, 2 at most.', 73],
+            ['closureNesting() nests 3 blocks, 2 at most.', 91],
+            ['statements() has 13 statements, 12 at most.', 104],
+            ['lines() has 21 lines, 20 at most.', 122],
+            ['branching() has a cyclomatic complexity of 6, 5 at most.', 150],
         ]);
     }
 
     public function testAClosureOutsideAFunctionIsChecked(): void
     {
-        $this->analyse([self::fixtures() . '/routes.php'], [
-            ['A closure has a cyclomatic complexity of 4, 3 at most.', 5],
+        $this->analyse([self::fixtures() . '/Closure.php'], [
+            ['A closure has 4 parameters, 3 at most.', 5],
         ]);
     }
 
@@ -49,7 +49,7 @@ final class FunctionSizeRuleTest extends RuleTestCase
         $identifiers = array_map(static fn(Error $error): ?string => $error->getIdentifier(), $errors);
 
         self::assertSame([
-            'orbel.constructor', 'orbel.parameters', 'orbel.complexity', 'orbel.complexity', 'orbel.nesting',
+            'orbel.parameters', 'orbel.parameters', 'orbel.complexity', 'orbel.complexity', 'orbel.nesting',
             'orbel.nesting', 'orbel.statements', 'orbel.lines', 'orbel.complexity',
         ], $identifiers);
     }

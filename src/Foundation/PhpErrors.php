@@ -108,10 +108,14 @@ final readonly class PhpErrors
     }
 
     /**
+     * @param string|int ...$place the file and the line, as PHP gives them
+     *
      * @throws ErrorException for a warning or a notice
      */
-    private function handle(int $level, string $message, string $file, int $line): bool
+    private function handle(int $level, string $message, string|int ...$place): bool
     {
+        [$file, $line] = [(string) $place[0], (int) $place[1]];
+
         if ((error_reporting() & $level) === 0) {
             return false;
         }

@@ -71,6 +71,18 @@ final readonly class TestResponse
     }
 
     /**
+     * Expects `422`, with this field among those that are wrong: `->assertInvalid('email')`.
+     */
+    public function assertInvalid(string $field): self
+    {
+        $errors = $this->assertUnprocessable()->json()['errors'] ?? [];
+        Assert::assertIsArray($errors);
+        Assert::assertArrayHasKey($field, $errors);
+
+        return $this;
+    }
+
+    /**
      * @param array<mixed> $expected the whole decoded body
      */
     public function assertJson(array $expected): self

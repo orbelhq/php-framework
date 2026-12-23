@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use JsonException;
-use Nyholm\Psr7\Response;
-use Orbel\Domain\Paginated;
+use Nyholm\Psr7\Response as HttpResponse;
+use Orbel\Domain\Page;
+use Orbel\Filesystem\Blocks;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -26,23 +27,18 @@ final class Json
     private const int FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_PRESERVE_ZERO_FRACTION;
 
-    public static function ok(mixed $body, int $status = 200): ResponseInterface
+    public static function ok(mixed $body): ResponseInterface
     {
-        $document = $body instanceof Paginated
-            ? ['data' => $body->records, 'meta' => $body->pages->meta()]
+        $document = $body instanceof Page
+            ? ['data' => $body->rows, 'meta' => $body->meta()]
             : ['data' => $body];
 
-        return new Response($status, ['Content-Type' => 'application/json'], self::encode($document));
-    }
-
-    public static function created(mixed $body): ResponseInterface
-    {
-        return self::ok($body, 201);
+        return new HttpResponse(200, ['Content-Type' => 'application/json'], self::encode($document));
     }
 
     public static function noContent(): ResponseInterface
     {
-        return new Response(204);
+        return new HttpResponse(204);
     }
 
     /**

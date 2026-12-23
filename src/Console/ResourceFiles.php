@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console;
+
+use Closure;
+use RuntimeException;
+
+/**
+ * Writes the domain of a resource, as the example `src/Users` is written: a flat folder with a file per role, the test
+ * of its routes, the migration of its table, and its line in `routes/api.php`.
+ *
+ * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
+ */
+final readonly class ResourceFiles
+{
+    /** Each file of a domain in its folder, by its stub: `%s` stands for the model. */
+    private const array ROLES = [
+        'routes' => '%sRoutes',
+        'controller' => '%sController',
+        'create' => 'CreateParams',
+        'update' => 'UpdateParams',
+        'list' => 'ListParams',
+        'response' => '%sResponse',
+        'service' => '%sService',
+        'model' => '%s',
+    ];
+
+    private const string RULES = '/\b(Date|Email|ListOf|Max|Min|OneOf|Url|Uuid)\b(?=[(,\]])/';
+
+    private ApiRoutes $routes;
+
+    /**
+     * @param string $driver the PDO driver of the database of the project
+     */
+    public function __construct(private string $basePath, private string $driver)
+    {
+        $this->routes = new ApiRoutes($basePath);
+    }
+
+    /**
+     * @return list<string> the files written, by path from the project
+     *
+     * @throws RuntimeException when a file is already there or `routes/api.php` cannot list the domain: nothing is
+     *     then written
+     */
+    public function write(NewResource $resource): array
+    {
+        $names = $resource->names;
+        $listed = $this->routes->with($names, $resource->version);
+        $migration = Migrations::next($this->basePath, 'create_' . $names->table);
+        $files = [
+            ...self::domain($resource),
+            $migration => new TableSql($this->driver)->create($names->table, $resource->properties),
+        ];
+
+        return [...ProjectFiles::create($this->basePath, $files), $this->routes->write($listed)];
+    }
+
+    /**
+     * What the project already has of the resource, its folder or its test; null when it has nothing.
+     */
+    public function present(ResourceNames $names): ?string
+    {
+        $paths = ['src/' . $names->plural, self::test($names)];
+
+        return array_find($paths, fn(string $path): bool => file_exists($this->basePath . '/' . $path));
+    }
+
+    /**
+     * @return array<string, string> the contents of each file, by its path
+     */
+    private static function domain(NewResource $resource): array
+    {
+        $names = $resource->names;
+        $values = self::values($resource);
+        $files = [self::test($names) => ProjectFiles::render('test', $values)];
+
+        foreach (self::ROLES as $stub => $file) {
+            $path = sprintf('src/%s/%s.php', $names->plural, sprintf($file, $names->model));
+            $files[$path] = ProjectFiles::render($stub, $values);
+        }
+
+        return $files;
+    }
+
+    private static function test(ResourceNames $names): string
+    {
+        return sprintf('tests/Feature/%sTest.php', $names->plural);
+    }
+
+    /**
+     * @return array<string, string> the value of each placeholder
+     */
+    private static function values(NewResource $resource): array
+    {
+        $params = self::each($resource, static fn(Property $property): string => $property->param());
+        $stored = self::each($resource, static fn(Property $property): string => $property->stored());
+        $shown = self::each($resource, static fn(Property $property): string => $property->shown());
+        $date = str_contains($stored, 'DateTimeImmutable') ? "use DateTimeImmutable;\n" : '';
+        preg_match_all(self::RULES, $params, $rules);
+        $imports = array_unique([...$rules[1], 'Params']);
+        sort($imports);
+
+        return [
+            '{{params}}' => $params,
+            '{{stored}}' => $stored,
+            '{{shown}}' => $shown,
+            '{{date}}' => $date,
+            '{{list}}' => str_contains($shown, '#[ListOf') ? "use Orbel\Validation\ListOf;\n" : '',
+            '{{rules}}' => 'use Orbel\Validation\\' . implode(";\nuse Orbel\Validation\\", $imports) . ";\n",
+            '{{url}}' => $resource->path(),
+            ...self::nameValues($resource->names),
+            ...self::sampleValues($resource),
+        ];
+    }
+
+    /**
+     * The properties one after the other, with an empty line between them.
+     *
+     * @param Closure(Property): string $write
+     */
+    private static function each(NewResource $resource, Closure $write): string
+    {
+        return implode("\n", array_map($write, $resource->properties));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function nameValues(ResourceNames $names): array
+    {
+        return [
+            '{{model}}' => $names->model,
+            '{{plural}}' => $names->plural,
+            '{{path}}' => $names->path,
+            '{{one}}' => $names->one,
+            '{{many}}' => $names->many,
+        ];
+    }
+
+    /**
+     * The values of the test: a body, then a change of the first field that has another value.
+     *
+     * @return array<string, string>
+     */
+    private static function sampleValues(NewResource $resource): array
+    {
+        $lines = [];
+        $samples = [];
+
+        foreach ($resource->properties as $property) {
+            $samples[$property->name] = new Samples($property->schema);
+            $lines[] = sprintf("        '%s' => %s,\n", $property->name, $samples[$property->name]->first);
+        }
+
+        $changes = static fn(Samples $sample): bool => $sample->first !== $sample->second;
+        $changed = array_find_key($samples, $changes) ?? $resource->properties[0]->name;
+
+        return [
+            '{{body}}' => implode('', $lines),
+            '{{changed}}' => $changed,
+            '{{change}}' => sprintf("'%s' => %s", $changed, $samples[$changed]->second),
+            '{{wrong}}' => $samples[$changed]->first[0] === '[' ? "'text'" : '[]',
+            // A change to the same value leaves the version of the resource as it was.
+            '{{late}}' => $changes($samples[$changed]) ? '412' : '204',
+        ];
+    }
+}

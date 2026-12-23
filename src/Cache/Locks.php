@@ -8,7 +8,6 @@ use Closure;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
-use Override;
 
 /**
  * Locks shared by every worker of the machine, such as those of the cache files: 256 lock files, chosen by the first
@@ -17,7 +16,7 @@ use Override;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final readonly class Locks implements Lock
+final readonly class Locks
 {
     /** The hexadecimal digits of a name that name its lock. */
     private const int STRIPE_LENGTH = 2;
@@ -36,7 +35,6 @@ final readonly class Locks implements Lock
      *
      * @throws FilesystemException when the lock cannot be taken
      */
-    #[Override]
     public function hold(string $name, Closure $work): mixed
     {
         Folders::create($this->directory, Folders::PRIVATE_FOLDER);

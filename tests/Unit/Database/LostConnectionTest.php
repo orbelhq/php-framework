@@ -42,7 +42,7 @@ final class LostConnectionTest extends TestCase
         $this->db->recheck();
         self::assertSame(0, $this->server->opened);
 
-        $this->db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY)');
+        $this->db->runScript('CREATE TABLE tags (id INTEGER PRIMARY KEY)');
         self::assertSame(1, $this->server->opened);
         self::assertSame([], $this->server->last->checks);
         self::assertSame(PDO::ERRMODE_EXCEPTION, $this->server->last->getAttribute(PDO::ATTR_ERRMODE));
@@ -52,8 +52,8 @@ final class LostConnectionTest extends TestCase
     {
         $this->createTags();
         $this->db->recheck();
-        $this->db->insert('tags', ['name' => 'php']);
-        $this->db->insert('tags', ['name' => 'go']);
+        self::add($this->db, 'php');
+        self::add($this->db, 'go');
 
         self::assertSame(1, $this->server->opened);
         self::assertSame(['SELECT 1'], $this->server->last->checks);
@@ -65,7 +65,8 @@ final class LostConnectionTest extends TestCase
         $this->server->last->isLost = true;
         $this->db->recheck();
 
-        self::assertSame(1, $this->db->insert('tags', ['name' => 'php']));
+        self::add($this->db, 'php');
+        self::assertSame(1, $this->db->lastId());
         self::assertSame(2, $this->server->opened);
         self::assertSame(PDO::ERRMODE_EXCEPTION, $this->server->last->getAttribute(PDO::ATTR_ERRMODE));
     }
@@ -76,7 +77,7 @@ final class LostConnectionTest extends TestCase
         $this->server->last->isLost = true;
         $this->db->recheck();
 
-        $this->db->transaction(static fn(Database $db): int => $db->insert('tags', ['name' => 'php']));
+        $this->db->transaction(static fn(Database $db): int => self::add($db, 'php'));
 
         self::assertFalse($this->server->last->inTransaction());
         self::assertSame([['name' => 'php']], $this->db->select('SELECT name FROM tags'));
@@ -86,7 +87,7 @@ final class LostConnectionTest extends TestCase
     {
         $this->createTags();
         $this->server->last->isLost = true;
-        $write = fn(): int => $this->db->insert('tags', ['name' => 'php']);
+        $write = fn(): int => self::add($this->db, 'php');
 
         self::assertSame('The server closed the connection.', self::refusal($write));
         self::assertSame(1, $this->server->opened);
@@ -107,8 +108,13 @@ final class LostConnectionTest extends TestCase
         }
     }
 
+    private static function add(Database $db, string $name): int
+    {
+        return $db->run('INSERT INTO tags (name) VALUES (?)', [$name]);
+    }
+
     private function createTags(): void
     {
-        $this->db->execute('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT)');
+        $this->db->runScript('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT)');
     }
 }

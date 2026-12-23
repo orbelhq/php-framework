@@ -6,132 +6,138 @@ namespace Orbel\Tests\Unit\Routing;
 
 use InvalidArgumentException;
 use LogicException;
+use Nyholm\Psr7\ServerRequest;
 use Orbel\Http\HttpException;
-use Orbel\Routing\PathPattern;
+use Orbel\Routing\Deprecation;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
-use Orbel\Routing\VersionPolicy;
+use Orbel\Tests\Fixtures\Api;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RouterTest extends TestCase
 {
-    public function testItMatchesStaticAndTypedPaths(): void
-    {
-        $router = new Router();
-        $router->version(2, static function (Router $router): void {
-            $router->get('users', static fn(): null => null);
-            $router->get('/users/{id:int}/posts/{slug:slug}', static fn(): null => null);
-        });
+    private const array PATHS = [
+        '/books', '/books/new', '/books/{id:int}', '/books/{id:int}/pages/{key:uuid}', '/shops/{slug}/books', '/a.b~c',
+    ];
 
-        self::assertSame([], $router->match('GET', '/v2/users/')->parameters);
-        $match = $router->match('GET', '/v2/users/42/posts/hello-world');
-        self::assertSame(['id' => 42, 'slug' => 'hello-world'], $match->parameters);
-        self::assertSame(2, $match->route->version);
+    #[TestWith(['/books', '/books'])]
+    #[TestWith(['/books/', '/books'])]
+    #[TestWith(['/books/new', '/books/new'])]
+    #[TestWith(['/books/7', '/books/{id:int}'])]
+    #[TestWith(['/books/7/pages/0b0e7c1e-52b1-4a50-9d0e-0C5D5C9F0A01', '/books/{id:int}/pages/{key:uuid}'])]
+    #[TestWith(['/shops/a%20b/books', '/shops/{slug}/books'])]
+    #[TestWith(['/shops/caf%C3%A9/books', '/shops/{slug}/books'])]
+    #[TestWith(['/%62ooks', '/books'])]
+    #[TestWith(['/a.b~c', '/a.b~c'])]
+    #[TestWith(['/', null])]
+    #[TestWith(['/books//', null])]
+    #[TestWith(['/Books', null])]
+    #[TestWith(['/books/007', null])]
+    #[TestWith(['/books/-1', null])]
+    #[TestWith(['/books/99999999999999999999', null])]
+    #[TestWith(['/books/7/pages/1', null])]
+    #[TestWith(['/shops/a%2Fb/books', null])]
+    #[TestWith(['/shops/%2E%2E/books', null])]
+    #[TestWith(['/shops/a%5Cb/books', null])]
+    #[TestWith(['/shops/a%00b/books', null])]
+    #[TestWith(['/shops/%FF/books', null])]
+    public function testAPathFindsItsRoute(string $path, ?string $route): void
+    {
+        self::assertSame($route, self::found(self::router(self::PATHS), $path));
     }
 
-    public function testARouteDeclaredTwiceIsAnError(): void
+    public function testALiteralWinsAndAParameterTakesTheRest(): void
     {
-        $router = new Router();
-        $router->get('/users/{id}', static fn(): array => []);
-        $router->post('/users/{id}', static fn(): array => []);
+        $router = self::router(['/a/{slug}/x', '/a/b/y']);
 
-        $this->expectExceptionObject(new LogicException('The route GET /users/{id} is declared twice.'));
-        $router->get('/users/{id}', static fn(): array => []);
+        self::assertSame('/a/{slug}/x', self::found($router, '/a/b/x'));
+        self::assertSame('/a/b/y', self::found($router, '/a/b/y'));
+        self::assertNull(self::found($router, '/a/c/y'));
     }
 
-    public function testHeadUsesGetRoutes(): void
+    public function testTheVersionOfTheHeaderOnlyCompletesAPathWithoutOne(): void
     {
-        $router = new Router();
-        $router->get('/health', static fn(): null => null);
+        $router = self::router([]);
+        $router->add([Route::get('/books', static fn(): array => [])], 1);
+        $router->add([Route::get('/status', static fn(): array => [])]);
 
-        self::assertSame('GET', $router->match('HEAD', '/health')->route->method);
-    }
+        foreach (['1', 'v1'] as $version) {
+            self::assertSame('/v1/books', self::found($router, '/books', $version));
+            self::assertSame('/status', self::found($router, '/status', $version));
+        }
 
-    public function testItThrows404ForUnknownPaths(): void
-    {
-        $this->expectExceptionObject(new HttpException(404, 'No route matches "/nope".'));
-
-        new Router()->match('GET', '/nope');
-    }
-
-    public function testGroupsAddAPrefix(): void
-    {
-        $router = new Router();
-        $router->group('admin', static function (Router $router): void {
-            $router->post('/users', static fn(): null => null);
-        });
-
-        self::assertSame('/admin/users', $router->routes[0]->path);
-    }
-
-    public function testAnIntParameterRejectsText(): void
-    {
-        self::assertNull(new PathPattern('/users/{id:int}')->match('/users/abc'));
-    }
-
-    public function testAPathEndsAtItsLastCharacterNotBeforeANewline(): void
-    {
-        self::assertNull(new PathPattern('/users/{id}')->match("/users/5\n"));
-        self::assertNull(new PathPattern('/users')->match("/users\n"));
-        self::assertFalse(new VersionPolicy()->isVersioned("/v1\n"));
-        self::assertTrue(new VersionPolicy()->isVersioned('/v1'));
-    }
-
-    public function testAStringParameterIsDecodedOnceAndAnIntegerMustFit(): void
-    {
-        self::assertSame(['name' => 'a b/c'], new PathPattern('/files/{name}')->match('/files/a%20b%2Fc'));
-        self::assertSame(['name' => '%41'], new PathPattern('/files/{name}')->match('/files/%2541'));
-        self::assertNull(new PathPattern('/files/{name}')->match('/files/%FF'));
-        self::assertNull(new PathPattern('/files/{name}')->match('/files/a%00b'));
-        self::assertNull(new PathPattern('/files/{name}')->match('/files/a%0Ab'));
-        self::assertNull(new PathPattern('/users/{id}')->match('/users/99999999999999999999'));
-        self::assertSame(['id' => PHP_INT_MAX], new PathPattern('/users/{id}')->match('/users/09223372036854775807'));
-        self::assertSame(['id' => 7], new PathPattern('/users/{id}')->match('/users/007'));
-    }
-
-    public function testIdParametersAreIntegersByDefault(): void
-    {
-        self::assertSame(['user_id' => 7, 'id' => 3], new PathPattern('/users/{user_id}/posts/{id}')
-            ->match('/users/7/posts/3'));
-        self::assertNull(new PathPattern('/users/{id}')->match('/users/abc'));
-        self::assertSame(['name' => 'ada'], new PathPattern('/users/{name}')->match('/users/ada'));
-    }
-
-    public function testUnknownParameterTypesFailFast(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        new PathPattern('/users/{id:float}');
-    }
-
-    public function testAResourceExposesOnlyTheChosenActionsAsMcpTools(): void
-    {
-        $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->resource('products', ['name' => 'required|string'])->mcp(['index', 'show']);
-        });
-        $tools = array_map(
-            static fn(Route $route): string => $route->toolName,
-            array_filter($router->routes, static fn(Route $route): bool => $route->mcp),
-        );
-
-        self::assertSame(['get_v1_products', 'get_v1_products_id'], array_values($tools));
+        self::assertNull(self::found($router, '/books'));
+        self::assertNull(self::found($router, '/books', '2'));
+        self::assertNull(self::found($router, '/books', '1/../2'));
     }
 
     /**
-     * @param list<string> $columns
+     * @param list<string> $paths
      */
-    #[TestWith(['users', ['email', 'login']])]
-    #[TestWith(['posts', ['slug']])]
-    #[TestWith(['notes', []])]
-    public function testTheUniqueColumnsOfATableComeFromTheRulesOfEveryRoute(string $table, array $columns): void
+    #[TestWith([['/a', '/a'], 'The route GET /a: It is declared twice.'])]
+    #[TestWith([['/a', '/a/'], 'The route GET /a/: The part "" of a path is neither a text such as users nor '])]
+    #[TestWith([['/a b'], 'The route GET /a b: The part "a b" of a path is neither'])]
+    #[TestWith([['/..'], 'The route GET /..: The part ".." of a path is neither'])]
+    #[TestWith([['/{id:float}'], 'The route GET /{id:float}: The part "{id:float}" of a path is neither'])]
+    #[TestWith([['/a/{id}', '/a/{slug}/b'], 'The parameter slug (text) is id (text) in another path: write them'])]
+    #[TestWith([['/a/{id}', '/a/{id:int}/b'], 'The parameter id (int) is id (text) in another path: write them'])]
+    public function testAPathThatCannotWorkStopsTheStart(array $paths, string $message): void
     {
-        $router = new Router();
-        $router->resource('users', ['email' => 'required|email|unique:users', 'name' => 'string']);
-        $router->post('/join', static fn(): null => null)
-            ->rules(['login' => 'required | unique:users', 'slug' => 'unique:posts', 'email' => 'email']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
 
-        self::assertSame($columns, $router->unique($table));
+        self::router($paths);
+    }
+
+    public function testAVersionIsDeclaredOnceThenDeprecated(): void
+    {
+        $router = self::router([]);
+        $router->declare(1);
+
+        self::assertNull($router->deprecation(1));
+        self::assertNull($router->deprecation(null));
+        $router->deprecate(1, new Deprecation('2027-01-01', null));
+        self::assertNotNull($router->deprecation(1));
+        $this->expectExceptionObject(new LogicException('The version 1 is declared twice, or is not from 1.'));
+        $router->declare(1);
+    }
+
+    public function testAVersionStartsFromOne(): void
+    {
+        $this->expectExceptionObject(new LogicException('The version 0 is declared twice, or is not from 1.'));
+
+        self::router([])->declare(0);
+    }
+
+    public function testAnUnknownVersionIsNotDeprecated(): void
+    {
+        $this->expectExceptionObject(new LogicException('The version 3 is deprecated before it is declared.'));
+
+        self::router([])->deprecate(3, new Deprecation('2027-01-01', null));
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    private static function router(array $paths): Router
+    {
+        $router = new Router(Api::with()->container);
+        $router->add(array_map(static fn(string $path): Route => Route::get($path, static fn(): array => []), $paths));
+
+        return $router;
+    }
+
+    private static function found(Router $router, string $path, string $version = ''): ?string
+    {
+        $request = new ServerRequest('GET', 'http://localhost' . $path, ['Accept-Version' => $version]);
+
+        try {
+            return $router->match($request)->endpoint('GET')?->route->path;
+        } catch (HttpException $error) {
+            self::assertSame(404, $error->status);
+
+            return null;
+        }
     }
 }

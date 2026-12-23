@@ -19,11 +19,11 @@
 > [orbelhq/php](https://github.com/orbelhq/php).
 
 Orbel is an open source framework for JSON APIs that are built to run in production. Each business domain
-is a module of its own, with a façade and four layers, and `orbel check` refuses the code that crosses them.
+is a flat folder with a file per role, and `orbel check` refuses the code that leaves its role.
 
-You write one line per endpoint and a typed controller; Orbel validates the input, shapes the response, formats every
-error and documents the route. An application answers JSON only; the one HTML page, `/docs`, is a
-development tool, served in debug only. Orbel follows the same design in PHP, Go, Node.js and Rust, and keeps the
+You write one line per endpoint and a typed controller. Orbel reads the types: it validates the input, shapes the
+response, formats every error and documents the route. An application answers JSON only; the one HTML page, `/docs`, is
+a development tool, served in debug only. Orbel follows the same design in PHP, Go, Node.js and Rust, and keeps the
 idioms of each language.
 
 ## Getting Started
@@ -41,85 +41,102 @@ covers the global `orbel` command and a start without Docker.
 
 ## A Quick Example
 
-`routes/api.php` lists the domains that each version of your API serves, one line each:
+`routes/api.php` lists the domains that each version of your API serves:
 
 ```php
-$v1 = [
-    Users::routes(...),
-];
-
-return static function (Router $router) use ($v1): void {
-    $router->version(1, ...$v1);
-};
+return static fn(Application $app): Application => $app
+    ->throttle(requests: 60, seconds: 60)
+    ->version(1, UserRoutes::all());
 ```
 
-Each domain declares its own endpoints. Here, `Users::routes()` declares two, served under `/v1`:
+Each domain declares its own routes. Here, two of them, served under `/v1`:
 
 ```php
-public static function routes(Router $router): void
+final class UserRoutes
 {
-    $router->post('/users', [UserController::class, 'store'])
-        ->summary('Create a user')
-        ->rules(['email' => 'required|email', 'name' => 'required|string|max:80']);
-
-    $router->get('/users/{id}', [UserController::class, 'show'])
-        ->summary('Show a user');
+    public static function all(): array
+    {
+        return [
+            Route::post('/users', [UserController::class, 'create'])
+                ->summary('Create a user')
+                ->returns(UserResponse::class),
+            Route::get('/users/{id:int}', [UserController::class, 'show'])
+                ->summary('Show a user'),
+        ];
+    }
 }
 ```
 
-`make:resource` and `make:api` write the domain, its endpoints and its line in `routes/api.php`.
+The input is a class: its properties are the fields, its attributes their rules.
 
-The controller receives typed parameters and returns a resource, the public shape of the data:
+```php
+class CreateParams extends Params
+{
+    #[Email, Lowercase, Max(254)]
+    public string $email;
+
+    #[Min(1), Max(80)]
+    public string $name;
+}
+```
+
+The controller takes what it needs by its type, and answers a response, the public shape of the data:
 
 ```php
 final readonly class UserController
 {
-    public function __construct(private UserRepository $users) {}
+    public function __construct(private UserService $service) {}
 
-    public function show(int $id): UserResource
+    public function show(int $id): UserResponse
     {
-        return UserResource::make($this->users->get($id));
+        return UserResponse::of($this->service->find($id));
     }
 
-    public function store(Input $input): UserResource
+    public function create(CreateParams $params): Created
     {
-        return UserResource::make($this->users->create($input->all()));
+        return new Created(UserResponse::of($this->service->create($params)));
     }
 }
 ```
 
 What Orbel does for you:
 
-- An invalid body gets a `422` response that lists every failing field.
-- `{id}` reaches the controller as an `int`, a `POST` answers `201`, and `UserRepository` is injected automatically.
-- The result is wrapped in `{"data": ...}`.
-- `get()` answers `404` when the user does not exist; any error is returned as an RFC 9457 problem details response.
+- An invalid body gets a `422` response that lists every wrong field.
+- `{id:int}` reaches the controller as an `int`, a creation answers `201` with its `Location`, and `UserService` is
+  injected by its type.
+- The result is wrapped in `{"data": ...}`; a stored field that `UserResponse` does not declare never leaves.
+- `find()` answers `404` when the user does not exist; any error is an RFC 9457 problem details response.
+- A handler that does not fit its route, such as a parameter that the path does not give, stops the start.
+
+`orbel make resource Product name:string price:number` writes a whole domain this way, with its table and its test.
 
 ## Features
 
 | Feature | What you get |
 | --- | --- |
-| [Routing](https://orbelhq.com/php/2.x/routing) and [versions](https://orbelhq.com/php/2.x/versioning) | One file that lists the domains of each version, typed parameters, groups, and headers that announce the end of a version |
-| [Validation](https://orbelhq.com/php/2.x/validation) | Rules declared on the route, [uploaded files](https://orbelhq.com/php/2.x/uploads) included; only the declared fields reach the controller |
-| [Responses and errors](https://orbelhq.com/php/2.x/responses) | A `{"data": ...}` envelope, resources, pages, and RFC 9457 problem details for every error |
-| [Resources in one line](https://orbelhq.com/php/2.x/resources) | List, show, create, update and delete from `$router->resource('products', $rules)` |
-| [Database](https://orbelhq.com/php/2.x/database) and [models](https://orbelhq.com/php/2.x/repositories) | JSON files to start, then SQL from `.env`, with migrations and seeds |
-| [Sessions](https://orbelhq.com/php/2.x/sessions), [rate limiting](https://orbelhq.com/php/2.x/rate-limiting), [CORS](https://orbelhq.com/php/2.x/cors) | Bearer tokens stored as hashes, a limit per client, [PSR-15 middleware](https://orbelhq.com/php/2.x/middleware) |
-| [Cache](https://orbelhq.com/php/2.x/cache) and [log](https://orbelhq.com/php/2.x/logging) | A PSR-16 cache shared by every worker, a log line that carries the id of its request |
-| [OpenAPI](https://orbelhq.com/php/2.x/openapi) | The OpenAPI 3.1 document built from the routes, and a `/docs` page in development |
-| [MCP](https://orbelhq.com/php/2.x/mcp) | A development server for coding agents, and an endpoint that exposes your routes as tools |
-| [Tests](https://orbelhq.com/php/2.x/testing) | Requests without a server, an empty storage for each test |
+| Routing and versions | One file that lists the domains of each version, typed parameters, groups that share a guard, and headers that announce the end of a version |
+| Validation | A class per input, a rule per attribute, uploaded files included; only the declared fields reach the controller |
+| Responses and errors | A `{"data": ...}` envelope, pages, and RFC 9457 problem details for every error |
+| Database | SQLite to start, PostgreSQL or MySQL with `DATABASE_URL`; tables of typed models, migrations and seeds |
+| Concurrent writes | A business rule applied to the row that it holds, and `If-Match` for a client that read an older version |
+| Sessions, rate limiting, CORS | Bearer tokens stored as hashes, a limit per client, PSR-15 middlewares |
+| Cache and log | A PSR-16 cache shared by every worker, a log line that carries the id of its request |
+| OpenAPI | The OpenAPI 3.1 document built from the routes, and a `/docs` page in development |
+| MCP | A development server for coding agents, and `->mcp()` to expose a route to an agent |
+| Tests | Requests without a server, a database of its own for each test |
 
 Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
-The guide is on [orbelhq.com](https://orbelhq.com/php/2.x/installation). Start with [your first
-endpoint](https://orbelhq.com/php/2.x/first-endpoint), then read the page of each feature above.
+The guide of the released version, 2.x, is on [orbelhq.com](https://orbelhq.com/php/2.x/installation). The next major
+version, described here, changes how an application is written: [UPGRADE.md](UPGRADE.md) says how, and the example
+domain of the [skeleton](https://github.com/orbelhq/php/tree/main) shows it.
 
 ## Requirements
 
-PHP 8.4 or later, 64-bit, with the mbstring and zlib extensions. Orbel is built on PSR-7, PSR-11, PSR-15, PSR-16 and
+PHP 8.4 or later, 64-bit, with the fileinfo, mbstring, pdo and zlib extensions, and the PDO driver of
+your database (`pdo_sqlite` by default). Orbel is built on PSR-7, PSR-11, PSR-15, PSR-16 and
 PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
 
 ## Versions and Support

@@ -1,0 +1,9 @@
+CREATE TABLE books (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    isbn VARCHAR(20) NOT NULL UNIQUE,
+    title VARCHAR(80) NOT NULL,
+    price DOUBLE PRECISION NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    tags JSON NOT NULL,
+    published_at TEXT
+);

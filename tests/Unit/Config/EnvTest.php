@@ -97,21 +97,14 @@ final class EnvTest extends TestCase
 
     public function testARelativePathOfALoadedFileStartsAtItsFolder(): void
     {
-        $env = EnvFile::load("STORAGE_PATH=storage\nEMPTY=\n");
+        $env = EnvFile::load("UPLOAD_PATH=storage\nEMPTY=\n");
         $folder = EnvFile::folder();
 
-        self::assertSame($folder . '/storage', $env->path('STORAGE_PATH'));
+        self::assertSame($folder . '/storage', $env->path('UPLOAD_PATH'));
         self::assertSame($folder . '/cache', $env->path('EMPTY', 'cache'));
         self::assertSame('/srv/cache', $env->path('MISSING', '/srv/cache'));
         self::assertSame('', $env->path('MISSING'));
-        self::assertSame('storage', new Env(['STORAGE_PATH' => 'storage'])->path('STORAGE_PATH'));
-    }
-
-    public function testTheStorageFolderIsAFolderOfTheProject(): void
-    {
-        self::assertSame(EnvFile::folder() . '/storage', EnvFile::load('')->storage());
-        self::assertSame('/srv/api', EnvFile::load("STORAGE_PATH=/srv/api\n")->storage());
-        self::assertSame('storage', new Env([])->storage());
+        self::assertSame('storage', new Env(['UPLOAD_PATH' => 'storage'])->path('UPLOAD_PATH'));
     }
 
     public function testAProjectNamedFromTheWorkingFolderHasAbsolutePaths(): void
@@ -126,12 +119,25 @@ final class EnvTest extends TestCase
         }
 
         $logs = EnvFile::folder() . "/{$name}/storage/logs";
-        self::assertSame($logs, $env->path('LOG_PATH', $env->storage() . '/logs'));
+        self::assertSame($logs, $env->path('LOG_PATH', 'storage/logs'));
     }
 
     public function testAProjectAtTheRootHasItsStorageAtTheRoot(): void
     {
-        self::assertSame('/storage', Env::load('/.env')->storage());
+        self::assertSame('/storage', Env::load('/.env')->path('CACHE_PATH', 'storage'));
+    }
+
+    public function testTheSettingsOfATestWinOverTheFileAndTheProcess(): void
+    {
+        putenv('ORBEL_ENV_TEST=from-process');
+
+        try {
+            $env = Env::load('/nowhere/.env', ['ORBEL_ENV_TEST' => 'from-test']);
+        } finally {
+            putenv('ORBEL_ENV_TEST');
+        }
+
+        self::assertSame('from-test', $env->get('ORBEL_ENV_TEST'));
     }
 
     public function testAPathFromARootIsKeptInALoadedFile(): void
@@ -147,12 +153,12 @@ final class EnvTest extends TestCase
 
     public function testAPathOfThisMachineIsRead(): void
     {
-        $env = new Env(['STORAGE_PATH' => '/srv/api/storage', 'DB_DATABASE' => 'C:\\data\\api.sqlite']);
+        $env = new Env(['UPLOAD_PATH' => '/srv/api/storage', 'CACHE_PATH' => 'C:\\data\\api.sqlite']);
 
-        self::assertSame('/srv/api/storage', $env->path('STORAGE_PATH'));
-        self::assertSame('C:\\data\\api.sqlite', $env->path('DB_DATABASE'));
-        self::assertSame('../default', $env->path('MISSING', '../default'));
-        self::assertSame(':memory:', new Env(['DB_DATABASE' => ':memory:'])->path('DB_DATABASE'));
+        self::assertSame('/srv/api/storage', $env->path('UPLOAD_PATH'));
+        self::assertSame('C:\\data\\api.sqlite', $env->path('CACHE_PATH'));
+        self::assertSame('storage/default', $env->path('MISSING', 'storage/default'));
+        self::assertSame(':memory:', new Env(['CACHE_PATH' => ':memory:'])->path('CACHE_PATH'));
     }
 
     #[TestWith(['https://example.com/storage'])]
@@ -166,43 +172,22 @@ final class EnvTest extends TestCase
     public function testAPathThatIsAUrlOrClimbsOutIsRefused(string $path): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('STORAGE_PATH must be a path of this machine, not "');
-        new Env(['STORAGE_PATH' => $path])->path('STORAGE_PATH');
-    }
-
-    #[TestWith(['db'])]
-    #[TestWith(['db.example.com'])]
-    #[TestWith(['10.0.0.5'])]
-    #[TestWith(['::1'])]
-    #[TestWith(['db_primary'])]
-    #[TestWith(['DB.Example.COM'])]
-    public function testAHostNameOrAnIpAddressIsRead(string $host): void
-    {
-        self::assertSame($host, new Env(['DB_HOST' => $host])->host('DB_HOST'));
-        self::assertSame('127.0.0.1', new Env([])->host('DB_HOST', '127.0.0.1'));
-    }
-
-    #[TestWith(['db.example.com/path'])]
-    #[TestWith(['user@db'])]
-    #[TestWith(['db.'])]
-    #[TestWith(['-db'])]
-    #[TestWith(["db\n"])]
-    #[TestWith([''])]
-    public function testAnythingElseIsNoHost(string $host): void
-    {
-        $this->expectExceptionObject(new InvalidArgumentException(
-            sprintf('DB_HOST must be a host name or an IP address, not "%s".', $host),
-        ));
-        new Env(['DB_HOST' => $host])->host('DB_HOST');
+        $this->expectExceptionMessage('UPLOAD_PATH must be a path of this machine, not "');
+        new Env(['UPLOAD_PATH' => $path])->path('UPLOAD_PATH');
     }
 
     public function testAListOfHostsIsRead(): void
     {
-        $env = new Env(['APP_HOSTS' => 'api.example.com, 192.0.2.1,,2001:db8::1 ']);
+        $listed = 'localhost, api.example.com, 192.0.2.1,,2001:db8::1 ,api_primary,API.Example.COM';
+        $hosts = ['localhost', 'api.example.com', '192.0.2.1', '2001:db8::1', 'api_primary', 'API.Example.COM'];
 
-        self::assertSame(['api.example.com', '192.0.2.1', '2001:db8::1'], $env->hosts('APP_HOSTS'));
-        self::assertSame([], $env->hosts('OTHER_HOSTS'));
+        self::assertSame($hosts, new Env(['APP_HOSTS' => $listed])->hosts('APP_HOSTS'));
+        self::assertSame([], new Env([])->hosts('APP_HOSTS'));
     }
+
+    #[TestWith(['user@db'])]
+    #[TestWith(['db.'])]
+    #[TestWith(['-db'])]
 
     #[TestWith(['https://api.example.com'])]
     #[TestWith(['api.example.com:8000'])]

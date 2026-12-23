@@ -4,274 +4,133 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Integration;
 
-use DateTimeImmutable;
 use Nyholm\Psr7\ServerRequest;
-use Orbel\Container\Container;
-use Orbel\Foundation\Application;
-use Orbel\Routing\Router;
+use Orbel\Database\Database;
+use Orbel\Domain\Page;
+use Orbel\Domain\PageRequest;
+use Orbel\Http\Created;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
-use Orbel\Testing\TestResponse;
 use Orbel\Tests\Fixtures\AddHeader;
-use Orbel\Tests\Fixtures\UserController;
-use Override;
-use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
+use Orbel\Tests\Fixtures\Api;
+use Orbel\Tests\Fixtures\Greeting;
+use Orbel\Tests\Fixtures\OptionalLog;
+use Orbel\Tests\Fixtures\RecordPaths;
+use Orbel\Tests\Fixtures\Shop\Books\BookResponse;
+use Orbel\Tests\Fixtures\ShopTestCase;
+use PDO;
+use PDOException;
+use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 
-final class ApplicationTest extends TestCase
+/**
+ * What the application answers around the routes, and what a handler may take and return.
+ */
+final class ApplicationTest extends ShopTestCase
 {
-    private Application $app;
-
-    private TestClient $client;
-
-    #[Override]
-    protected function setUp(): void
+    public function testHealthAndReadyAnswerWithoutARoute(): void
     {
-        $app = new Application(new Container(), debug: false);
-        $app->routes(static fn(Router $router) => $router->version(1, self::v1(...)));
-        $app->versions->deprecate(
-            1,
-            new DateTimeImmutable('2027-01-01T00:00:00Z'),
-            new DateTimeImmutable('2027-07-01T00:00:00Z'),
-        );
-
-        $this->app = $app;
-        $this->client = new TestClient($app);
+        foreach (['/health', '/ready'] as $path) {
+            $this->get($path)
+                ->assertOk()
+                ->assertJson(['data' => ['status' => 'ok']])
+                ->assertHeader('Cache-Control', 'no-store')
+                ->assertHeader('X-Content-Type-Options', 'nosniff');
+            $this->client()->send(new ServerRequest('HEAD', $path))->assertOk();
+            $this->post($path)->assertNotFound();
+        }
     }
 
-    private static function v1(Router $router): void
+    public function testAnApiWhoseDatabaseIsAwayIsNotReady(): void
     {
-        $router->get('/users', [UserController::class, 'index']);
-        $router->get('/users/{id:int}', [UserController::class, 'show'])->summary('Show a user');
-        $router->post('/users', [UserController::class, 'store'])->rules(['name' => 'required|string|max:80']);
-        $router->delete('/users/{id:int}', [UserController::class, 'destroy']);
-        $router->post('/notes', static fn(): array => ['id' => 1])->maxBody(200_000);
-        $router->get('/ping', static fn(): array => ['pong' => true])->middleware(AddHeader::class);
-        $router->get('/boom', static fn(): never => throw new RuntimeException('secret'));
+        $app = Api::with();
+        $app->container->instance(Database::class, new Database(static fn(): PDO => throw new PDOException('Down')));
+        $client = new TestClient($app);
+
+        $client->get('/ready')->assertStatus(503)->assertJsonPath('detail', 'The database does not answer.');
+        $client->get('/health')->assertOk();
     }
 
-    public function testHealthAnswersOkWithoutARoute(): void
+    public function testHeadAnswersAsGetWithoutABody(): void
     {
-        $response = $this->client->get('/health');
+        $this->createDune();
+        $response = $this->client()->send(new ServerRequest('HEAD', self::DUNE));
 
-        self::assertSame(200, $response->status());
-        self::assertSame(['data' => ['status' => 'ok']], $response->json());
-        self::assertSame('no-store', $response->header('Cache-Control'));
-        self::assertSame('nosniff', $response->header('X-Content-Type-Options'));
-        self::assertSame(200, $this->client->request('HEAD', '/health')->status());
-        self::assertSame(404, $this->client->post('/health')->status());
-    }
-
-    public function testItReturnsAResourceInTheEnvelope(): void
-    {
-        $response = $this->client->get('/v1/users/1');
-
-        self::assertSame(200, $response->status());
-        self::assertSame(['data' => ['id' => 1, 'name' => 'Ada']], $response->json());
-        self::assertSame('application/json', $response->header('Content-Type'));
-    }
-
-    public function testItRendersHttpErrorsAsProblemDetails(): void
-    {
-        $response = $this->client->get('/v1/users/9');
-
-        self::assertSame(404, $response->status());
-        self::assertSame('application/problem+json', $response->header('Content-Type'));
-        self::assertSame(
-            ['type' => 'about:blank', 'title' => 'Not Found', 'status' => 404, 'detail' => 'User 9 does not exist.'],
-            $response->json(),
-        );
-    }
-
-    public function testItValidatesTheBodyAndReturns422(): void
-    {
-        $response = $this->client->post('/v1/users', ['name' => '']);
-
-        self::assertSame(422, $response->status());
-        self::assertSame(['name' => ['The name field is required.']], $response->json()['errors']);
-    }
-
-    public function testItCreatesWith201(): void
-    {
-        $response = $this->client->post('/v1/users', ['name' => 'Linus', 'admin' => true]);
-
-        self::assertSame(201, $response->status());
-        self::assertSame(['data' => ['id' => 3, 'name' => 'Linus']], $response->json());
-        self::assertSame('/v1/users/3', $response->header('Location'));
-    }
-
-    public function testTheLocationOfACreatedUserIgnoresATrailingSlash(): void
-    {
-        self::assertSame('/v1/users/3', $this->client->post('/v1/users/', ['name' => 'Linus'])->header('Location'));
-    }
-
-    public function testABodyOfWhitespaceIsAnEmptyInput(): void
-    {
-        $request = new ServerRequest('POST', '/v1/users', ['Content-Type' => 'application/json'], " \n ");
-
-        self::assertSame(422, $this->app->handle($request)->getStatusCode());
-    }
-
-    public function testHeadAnswersLikeGetWithoutABody(): void
-    {
-        $response = $this->client->request('HEAD', '/v1/users/1');
-
-        self::assertSame(200, $response->status());
-        self::assertSame('application/json', $response->header('Content-Type'));
+        $response->assertOk()->assertHeader('Content-Type', 'application/json');
         self::assertSame('', (string) $response->response->getBody());
+        self::assertSame($this->get(self::DUNE)->header('ETag'), $response->header('ETag'));
     }
 
-    public function testOptionsListsTheAllowedMethods(): void
+    public function testThePathIsKnownBeforeItsMethods(): void
     {
-        $response = $this->client->request('OPTIONS', '/v1/users/1');
+        $methods = 'DELETE, GET, HEAD, OPTIONS, PATCH';
 
-        self::assertSame(204, $response->status());
-        self::assertSame('GET, HEAD, DELETE, OPTIONS', $response->header('Allow'));
-        self::assertSame(404, $this->client->request('OPTIONS', '/v1/missing')->status());
+        $this->put(self::DUNE)
+            ->assertStatus(405)
+            ->assertHeader('Allow', $methods)
+            ->assertJsonPath('detail', 'The path does not answer PUT.');
+        $this->client()->send(new ServerRequest('OPTIONS', self::DUNE))
+            ->assertNoContent()
+            ->assertHeader('Allow', $methods);
+        $this->client()->send(new ServerRequest('OPTIONS', '/v2/none'))->assertNotFound();
+        $this->put('/v2/none')->assertNotFound()->assertJsonPath('detail', 'No route matches "/v2/none".');
     }
 
-    public function testItReturns204WhenTheControllerReturnsNull(): void
+    public function testTheMiddlewaresRunFromTheFirstToTheOneOfTheRoute(): void
     {
-        self::assertSame(204, $this->client->delete('/v1/users/1')->status());
+        [$group, $route] = [new RecordPaths(), new RecordPaths()];
+        $app = Api::of([
+            Route::group('/admin')->use($group)->routes([
+                Route::get('/a', static fn(): array => [])->use($route),
+                Route::get('/b', static fn(): array => []),
+            ]),
+        ])->use(AddHeader::class);
+        $client = new TestClient($app);
+
+        $client->get('/admin/a')->assertOk()->assertHeader('X-Orbel-Test', 'yes');
+        $client->get('/admin/b')->assertOk();
+        $client->get('/none')->assertNotFound()->assertHeader('X-Orbel-Test', 'yes');
+        self::assertSame([['/admin/a', '/admin/b'], ['/admin/a']], [$group->paths, $route->paths]);
     }
 
-    public function testItRejectsANonJsonBody(): void
+    public function testAnErrorOfTheCodeIsHiddenOutOfDebug(): void
     {
-        $raw = $this->client->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => 'text/plain']);
+        $routes = [Route::get('/boom', static fn(): never => throw new RuntimeException('secret'))];
+        $hidden = ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500];
 
-        self::assertSame([415, 'Send the body as application/json.'], [$raw->status(), $raw->json()['detail'] ?? null]);
+        new TestClient(Api::of($routes))->get('/boom')->assertStatus(500)->assertJson($hidden);
+        new TestClient(Api::of($routes, ['APP_DEBUG' => 'true']))->get('/boom')->assertJsonPath('detail', 'secret');
     }
 
-    public function testADeclaredTypeThatIsNotJsonIsRefusedEvenWithoutABody(): void
+    public function testAHandlerTakesTheRequestItsPathAndAService(): void
     {
-        // A form of another site always declares its type, and needs no CORS preflight.
-        $empty = $this->client->request('POST', '/v1/users', null, ['Content-Type' => 'text/plain']);
-        $untyped = new TestResponse($this->app->handle(new ServerRequest('POST', '/v1/users', [], '{"name":"x"}')));
+        $show = static fn(string $slug, int $id, OptionalLog $log): array => [$slug, $id, $log->log !== null];
+        $method = static fn(ServerRequestInterface $request): array => [$request->getMethod()];
+        $client = new TestClient(Api::of([
+            Route::get('/shops/{slug}/books/{id:int}', $show),
+            Route::delete('/shops', $method),
+        ]));
 
-        $json = 'Send the body as application/json.';
-        self::assertSame([415, $json], [$empty->status(), $empty->json()['detail'] ?? null]);
-        self::assertSame(415, $untyped->status());
-        self::assertSame(422, $this->client->request('POST', '/v1/users')->status());
-        self::assertSame(204, $this->client->delete('/v1/users/1', ['Content-Type' => 'application/json'])->status());
+        $client->get('/shops/a%20b/books/7')->assertJson(['data' => ['a b', 7, true]]);
+        $client->delete('/shops')->assertJson(['data' => ['DELETE']]);
     }
 
-    #[TestWith(['{"name":', 'The request body is not valid JSON.'])]
-    #[TestWith(['"Ada"', 'The request body must be a JSON object.'])]
-    #[TestWith(['[1, 2]', 'The request body must be a JSON object.'])]
-    #[TestWith(['[]', 'The request body must be a JSON object.'])]
-    #[TestWith([" \n[]", 'The request body must be a JSON object.'])]
-    public function testABodyThatIsNotAJsonObjectIsA400(string $body, string $detail): void
+    public function testAPageOnlyShowsTheResponseOfItsRoute(): void
     {
-        $response = $this->send($body);
+        $list = static fn(PageRequest $page): Page => new Page([['secret' => 1]], 1, $page);
+        $app = Api::of([Route::get('/books', $list)->returns(BookResponse::class)], ['APP_DEBUG' => 'true']);
 
-        self::assertSame([400, $detail], [$response->status(), $response->json()['detail'] ?? null]);
+        new TestClient($app)->get('/books')
+            ->assertStatus(500)
+            ->assertJsonPath('detail', sprintf('Each row of the page must be a %s.', BookResponse::class));
     }
 
-    public function testBlanksBeforeAJsonObjectAreNoError(): void
+    public function testACreationWithoutAnIdHasNoLocation(): void
     {
-        self::assertSame(422, $this->send(" \t\r\n{}")->status());
-    }
+        $create = static fn(): Created => new Created(Greeting::saying('Hello'));
+        $app = Api::of([Route::post('/greetings', $create)->returns(Greeting::class)]);
+        $response = new TestClient($app)->post('/greetings')->assertCreated();
 
-    /**
-     * Sends a raw JSON body, as a client would, to the creation of a user.
-     */
-    private function send(string $body): TestResponse
-    {
-        return new TestResponse($this->app->handle(
-            new ServerRequest('POST', '/v1/users', ['Content-Type' => 'application/json'], $body),
-        ));
-    }
-
-    public function testOnlyAJsonMediaTypeIsReadAsJson(): void
-    {
-        $send = fn(string $type): int => $this->client
-            ->request('POST', '/v1/users', ['name' => 'x'], ['Content-Type' => $type])->status();
-
-        // A web page of another site can send text/plain without a CORS preflight.
-        self::assertSame(415, $send('text/plain; json'));
-        self::assertSame(415, $send('text/json'));
-        self::assertSame(201, $send('application/json; charset=utf-8'));
-        self::assertSame(201, $send('application/vnd.api+json'));
-    }
-
-    public function testAFormIsRefusedOnARouteWithoutAFile(): void
-    {
-        // A web page of another site can post a form without a CORS preflight.
-        $type = ['Content-Type' => 'multipart/form-data; boundary=x'];
-
-        $response = $this->client->request('POST', '/v1/users', null, $type);
-
-        $json = 'Send the body as application/json.';
-        self::assertSame([415, $json], [$response->status(), $response->json()['detail'] ?? null]);
-    }
-
-    public function testABodyAbove128KiBIsRefusedUnlessTheRouteTakesMore(): void
-    {
-        $body = ['name' => str_repeat('a', 131_072)];
-        self::assertSame('Content Too Large', $this->client->post('/v1/users', $body)->json()['title']);
-        self::assertSame(201, $this->client->post('/v1/notes', $body)->status());
-        self::assertSame(413, $this->client->post('/v1/notes', ['name' => str_repeat('a', 200_000)])->status());
-    }
-
-    public function testItResolvesTheVersionFromTheAcceptVersionHeader(): void
-    {
-        self::assertSame(200, $this->client->get('/users/2', ['Accept-Version' => '1'])->status());
-    }
-
-    public function testItAnnouncesDeprecatedVersions(): void
-    {
-        $response = $this->client->get('/v1/users/1');
-
-        self::assertSame('@1798761600', $response->header('Deprecation'));
-        self::assertSame('Thu, 01 Jul 2027 00:00:00 GMT', $response->header('Sunset'));
-    }
-
-    public function testItAnswers405WithTheAllowHeader(): void
-    {
-        $response = $this->client->request('PUT', '/v1/users/1');
-
-        self::assertSame(405, $response->status());
-        self::assertSame('GET, HEAD, DELETE, OPTIONS', $response->header('Allow'));
-    }
-
-    public function testItRunsRouteMiddleware(): void
-    {
-        self::assertSame('yes', $this->client->get('/v1/ping')->header('X-Orbel-Test'));
-    }
-
-    public function testGlobalMiddlewareAlsoSeeErrors(): void
-    {
-        $app = new Application(new Container());
-        $app->middleware(AddHeader::class);
-
-        self::assertSame('yes', new TestClient($app)->get('/v1/missing')->header('X-Orbel-Test'));
-    }
-
-    public function testItHidesInternalErrorsOutsideDebug(): void
-    {
-        $response = $this->client->get('/v1/boom');
-
-        self::assertSame(500, $response->status());
-        self::assertArrayNotHasKey('detail', $response->json());
-    }
-
-    #[TestWith(['GET', '/v1/users?name=A%FFB'])]
-    #[TestWith(['GET', '/v1/users?%FF=1'])]
-    #[TestWith(['GET', '/v1/users?tags[]=%FF'])]
-    #[TestWith(['POST', '/v1/users?src=%FF'])]
-    #[TestWith(['DELETE', '/v1/users/1?reason=%FF'])]
-    public function testAQueryWhoseTextIsNotUtf8IsABadRequest(string $method, string $uri): void
-    {
-        $response = $this->client->request($method, $uri, $method === 'POST' ? ['name' => 'Ada'] : null);
-
-        self::assertSame(
-            [400, 'Send the query and the fields of a form as UTF-8 text.'],
-            [$response->status(), $response->json()['detail'] ?? null],
-        );
-    }
-
-    public function testAQueryOfUtf8IsRead(): void
-    {
-        self::assertSame(200, $this->client->get('/v1/users?name=caf%C3%A9')->status());
+        self::assertFalse($response->response->hasHeader('Location'));
     }
 }

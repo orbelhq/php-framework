@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Session;
 
 use Orbel\Cache\Cache;
-use Orbel\Container\Container;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
 use Orbel\Http\HttpException;
 use Orbel\Http\Json;
-use Orbel\Routing\Router;
-use Orbel\Session\RequireSession;
+use Orbel\Routing\Route;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CountingCache;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -34,29 +32,25 @@ final class SessionTest extends TestCase
     {
         $this->directory = sys_get_temp_dir() . '/orbel-sessions-' . bin2hex(random_bytes(4));
         $this->cache = new Cache($this->directory);
-        $container = new Container();
-        $container->instance(CacheInterface::class, $this->cache);
-        $app = new Application($container);
-        $app->routes(self::routes(...));
+        $app = Api::of(self::routes());
+        $app->container->instance(CacheInterface::class, $this->cache);
         $this->client = new TestClient($app);
     }
 
-    private static function routes(Router $router): void
+    /**
+     * @return list<Route>
+     */
+    private static function routes(): array
     {
-        $router->post(
-            '/sessions',
-            static fn(Sessions $sessions): ResponseInterface => Json::created(
+        return [
+            Route::post('/sessions', static fn(Sessions $sessions): ResponseInterface => Json::ok(
                 ['token' => $sessions->start(['user_id' => 7])->token],
-            ),
-        );
-        $router->get(
-            '/me',
-            static fn(Session $session): array => ['user_id' => $session->get('user_id')],
-        )->middleware(RequireSession::class);
-        $router->delete(
-            '/sessions',
-            static fn(Session $session, Sessions $sessions): null => $sessions->end($session),
-        )->middleware(RequireSession::class);
+            )),
+            Route::get('/me', static fn(Session $session): array => ['user_id' => $session->get('user_id')])
+                ->requireSession(),
+            Route::delete('/sessions', static fn(Session $own, Sessions $sessions): null => $sessions->end($own))
+                ->requireSession(),
+        ];
     }
 
     #[Override]

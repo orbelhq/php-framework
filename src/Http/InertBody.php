@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http;
 
+use Orbel\Filesystem\Blocks;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use Orbel\Config\Config;
-use Orbel\Config\Env;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
+use Orbel\Database\Database;
 use Orbel\Foundation\Application;
-use Orbel\Foundation\AppLoader;
+use Orbel\Foundation\Version;
 use Override;
 
 /**
- * `orbel about`: the versions and settings of the project, to check an environment or report a bug.
+ * `orbel about`: the versions and the settings of the project, to check an environment or report a bug.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -31,13 +30,21 @@ final readonly class AboutCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Show the versions and settings of the project';
+        return 'Show the versions and the settings of the project';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $about = $this->about();
+        $app = Application::open($this->basePath);
+        $about = [
+            'orbel' => Version::ofCore(),
+            'php' => PHP_VERSION,
+            'environment' => $app->env->get('APP_ENV', 'production'),
+            'debug' => $app->isDebug,
+            'database' => $app->container->make(Database::class)->driver(),
+            'routes' => count($app->router->endpoints),
+        ];
 
         if ($arguments->json()) {
             $output->json($about);
@@ -45,40 +52,9 @@ final readonly class AboutCommand implements Command
             return 0;
         }
 
-        $output->table(array_map(self::row(...), array_keys($about), $about));
+        $texts = array_replace(array_map(strval(...), $about), ['debug' => $app->isDebug ? 'yes' : 'no']);
+        $output->table(array_map(null, array_keys($texts), array_values($texts)));
 
         return 0;
-    }
-
-    /**
-     * @return array<string, string|int|bool>
-     */
-    private function about(): array
-    {
-        $app = new AppLoader($this->basePath)->load();
-        $config = $app->container->make(Config::class);
-        $env = $app->container->make(Env::class);
-
-        return [
-            'orbel' => Application::VERSION,
-            'php' => PHP_VERSION,
-            'environment' => $config->string('app.env', 'production'),
-            'debug' => $app->debug,
-            'database' => $env->get('DB_CONNECTION', 'sqlite'),
-            'routes' => count($app->router->routes),
-        ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function row(string $name, string|int|bool $value): array
-    {
-        return [$name, is_bool($value) ? self::yesOrNo($value) : (string) $value];
-    }
-
-    private static function yesOrNo(bool $value): string
-    {
-        return $value ? 'yes' : 'no';
     }
 }

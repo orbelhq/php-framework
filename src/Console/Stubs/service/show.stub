@@ -1,5 +1,0 @@
-
-    public function find(int $id): {{name}}
-    {
-        return $this->repository->get($id);
-    }

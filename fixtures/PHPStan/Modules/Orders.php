@@ -8,7 +8,7 @@ use Shop\Billing\Invoice;
 use Shop\Catalog\Product;
 use Shop\Root;
 use Shop\Shipping\Parcel;
-use Shop\Stray\Interface\StrayResource;
+use Shop\Stray\StrayResource;
 use Shop\Stray\Stray;
 use Vendor\Clock;
 

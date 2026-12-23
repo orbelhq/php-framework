@@ -1,2 +1,0 @@
-        $router->get($path . '/{id}', [$controller, 'show'])
-            ->summary('Show {{one}}');

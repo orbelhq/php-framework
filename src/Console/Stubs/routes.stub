@@ -2,19 +2,34 @@
 
 declare(strict_types=1);
 
-namespace App\{{plural}}\Interface;
+namespace App\{{plural}};
 
-use Orbel\Routing\Router;
+use Orbel\Routing\Group;
+use Orbel\Routing\Route;
 
 /**
- * The routes of the module: method, path and handler, then the summary and the rules of the input. The return type of
- * the handler gives the response.
+ * The routes of the {{many}}: `routes/api.php` lists them in a version.
  */
-final class {{name}}Routes
+final class {{model}}Routes
 {
-    public static function register(Router $router): void
+    /**
+     * @return list<Route|Group>
+     */
+    public static function all(): array
     {
-        $controller = {{name}}Controller::class;
-        $path = '{{path}}';
-{{routes}}    }
+        return [
+            Route::get('/{{path}}', [{{model}}Controller::class, 'list'])
+                ->summary('List the {{many}}')
+                ->returns({{model}}Response::class),
+            Route::get('/{{path}}/{id:int}', [{{model}}Controller::class, 'show'])
+                ->summary('Show {{one}}'),
+            Route::post('/{{path}}', [{{model}}Controller::class, 'create'])
+                ->summary('Create {{one}}')
+                ->returns({{model}}Response::class),
+            Route::patch('/{{path}}/{id:int}', [{{model}}Controller::class, 'update'])
+                ->summary('Change {{one}}'),
+            Route::delete('/{{path}}/{id:int}', [{{model}}Controller::class, 'delete'])
+                ->summary('Delete {{one}}'),
+        ];
+    }
 }

@@ -6,43 +6,52 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+The next major version, 3.0: an application is written another way, simpler, and the same one in every language of
+Orbel. [UPGRADE.md](UPGRADE.md) gives the replacement of each class, rule and command.
+
 ### Added
 
-- `Orbel\Domain\RefusedException` and `NotFoundException`: a rule in `Domain\` or `Application\` refuses without
-  naming HTTP, `throw new RefusedException('The order is already cancelled.')`. The client reads the message in a `409`
-  or a `404` problem document, from a route and from an MCP tool. A project extends `RefusedException` to name a refusal.
-- The rules of a list of objects: `'lines' => 'required|array|min:1|max:50'` with `'lines.*.product_id' =>
-  'required|integer|exists:products'`, on one level. An error names the path of its field, `lines.0.quantity`, and
-  `$input->list('lines')` gives an `Input` for each element. `exists` reads each table once, whatever the number of
-  elements. The OpenAPI document and the tools of `/mcp` describe the elements.
-- `Orbel\Testing\TestCase::environment()` gives the variables of the tests over those of `.env` and of the process:
-  `APP_ENV=testing`, `APP_DEBUG=true` and a rate limit that a test of many requests does not reach. A project adds or
-  changes its own with `['MAIL_DSN' => 'null://'] + parent::environment()`, so its tests no longer need the `<php>`
-  block of `phpunit.xml.dist`.
+- `Orbel\Routing\Route` and `Group`: a route is a value, `Route::get('/users/{id:int}', [UserController::class, 'show'])`,
+  and a domain gives the list of its own. A group writes a guard once: `Route::group('/admin')->requireSession()`.
+- `Orbel\Validation\Params`: the input of a route is a class, its fields typed properties, its rules attributes. A
+  project adds a rule with a class that implements `Rule`. `#[ListOf(OrderLine::class)]` reads a list of objects at any
+  depth, and an error names the path of its field, `lines.0.quantity`.
+- `Orbel\Http\Response`: the JSON of a model, one public property per field. `Created` answers `201` with its
+  `Location`, `Precondition` gives `If-Match` to the table, which checks it on the row that it holds.
+- `Orbel\Data\Tables` and `Table`: the typed table of a model. `change()` applies a rule of the model to the row that it
+  holds, so of two requests at once, the second gets what the first stored. `#[Unique]` names the field of a taken value.
+- `Orbel\Domain\RefusedException`, `NotFoundException` and `TakenException`: a business rule refuses without naming
+  HTTP. The client reads the message in a `409`, a `404` or a `422` problem document, from a route and from an MCP tool.
+- `DATABASE_URL`, one setting for SQLite, PostgreSQL and MySQL. `GET /ready` answers `503` while the database does not.
+- `orbel check` holds each class of a domain to its role (`orbel.role`): storage in the service, HTTP in the controller,
+  and another domain through the service.
 
 ### Changed
 
-- A field whose name holds a `*` is a field of a list: any other form than `lines.*.quantity`, or a list without
-  `array` and `max`, stops the start. Such a field was accepted and never read.
-- **Breaking:** `Repository`, `$router->resource()` and the tables throw the errors of `Orbel\Domain`:
-  `NotFoundException` for an id that does not exist, `RefusedException` for a write that a constraint of the table
-  refuses, in place of an `HttpException` `404` and `409`. The client reads the same answers.
-- **Breaking:** `Page`, `Pages` and `Paginated` move from `Orbel\Http` to `Orbel\Domain`, so a use case and a
-  repository list without naming HTTP. `Page::fromRequest($request)` becomes `Page::fromQuery($query)`. A page out of
-  its bounds throws an `InvalidArgumentException`, a `500`; the `Page` that a controller asks for still answers `400`.
-- **Breaking:** `Repository::paginate()`, `create()` and `update()` take arrays only: a controller passes
-  `$input->all()`. The use cases that `make:resource` and `make:api` write take arrays too, so a command or a queue
-  calls them as a controller does.
-- **Breaking:** `orbel check` refuses all of HTTP in `Application\`, in `Domain\` and in the façade of a domain
-  (`orbel.layerConcern`): every class of `Orbel\Http`, `Input` and `HttpException` included, `ValidationException`, and
-  the messages and clients of PSR-7 and PSR-18. `Infrastructure\` keeps them to call another API, but no longer `Input`.
+- **Breaking:** a domain is a flat folder with a file per role. The façade and the four layers are gone.
+- **Breaking:** `routes/api.php` declares the whole API: versions, middlewares, the limit of each client and seeds.
+- **Breaking:** SQLite is the default storage. A table quotes its name and its columns: a field may be called `order`.
+- **Breaking:** a path is found before its method and before `Accept-Version`, which no longer hides a path that has a
+  route. A segment that holds a `/`, a control character, `.` or `..` once decoded matches nothing.
+- **Breaking:** a handler that its route cannot call, or that answers a stored model, stops the start.
+- **Breaking:** a taken value answers `422` with its field, no longer `409`.
+- **Breaking:** the commands are words, `orbel make resource`.
+- The limits of the code are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
+  included: they were 3, 8, 20, 1 and 2 or 4.
+- `Orbel\Testing\TestCase` gives each test a database in memory, with its migrations applied. `settings()` changes the
+  settings of a test.
+- `Cache::remember()` has the type of what its closure gives, no longer `mixed`.
 - `orbel check` runs every test of `tests/` without `phpunit.xml(.dist)`, so a suite, a group, a bootstrap or a local
   file of the project no longer leaves a test out. It fails on a test that warns, is risky, skipped or incomplete, on
   a deprecation or a notice, on no test at all, and when a test ends PHP before PHPUnit finished, as `exit(0)` does.
   `addToAssertionCount()` and the attributes `IgnoreDeprecations`, `IgnorePhpunitDeprecations` and
   `WithoutErrorHandler` are bypasses, and every refused name is found in any letter case. PHPUnit 11.5.19 is required.
-- The three variables of `TestCase::environment()` win over an `<env>` of `phpunit.xml`, forced or not: a test that
-  needs another value, such as a low `THROTTLE_REQUESTS` for a 429, overrides `environment()`.
+
+### Removed
+
+- **Breaking:** the storage in JSON files, `Repository`, `$router->resource()`, `Resource`, `Input`, the rules in strings,
+  the files of `config/` and `bootstrap/app.php`, the routes files per version, `Lock`, `make:controller` and the other
+  commands that wrote one class, and `cache:prune`.
 
 ### Fixed
 

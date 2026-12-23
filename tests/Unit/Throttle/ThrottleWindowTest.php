@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Throttle;
 
-use Orbel\Container\Container;
-use Orbel\Foundation\Application;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\ArrayCounter;
 use Orbel\Throttle\Throttle;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
 
 final class ThrottleWindowTest extends TestCase
 {
@@ -57,14 +54,8 @@ final class ThrottleWindowTest extends TestCase
 
     private function client(Throttle $throttle): TestClient
     {
-        $container = new Container();
-        $container->instance(LoggerInterface::class, new NullLogger());
-        $app = new Application($container);
-        $app->routes(static function (Router $router): void {
-            $router->get('/ping', static fn(): array => ['pong' => true]);
-        });
-        $app->middleware($throttle);
+        $app = Api::of([Route::get('/ping', static fn(): array => ['pong' => true])]);
 
-        return new TestClient($app);
+        return new TestClient($app->use($throttle));
     }
 }

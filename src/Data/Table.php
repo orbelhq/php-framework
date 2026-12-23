@@ -4,86 +4,230 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Closure;
+use Orbel\Domain\NotFoundException;
 use Orbel\Domain\Page;
-use Orbel\Domain\Paginated;
-use Orbel\Domain\RefusedException;
+use Orbel\Domain\PageRequest;
+use Orbel\Domain\TakenException;
+use PDOException;
 
 /**
- * The rows of one resource, keyed by an integer id. Every row comes back with its `id`.
+ * The rows of a model in its SQL table, whose migration gives them an integer `id`. An unknown id is a
+ * {@see NotFoundException}, which the API answers with `404`, and the taken value of a {@see Unique} field a
+ * {@see TakenException}, answered with `422`: the code that calls a table has neither to check.
  *
- * Orbel implements it: do not implement it in a project, as a minor release may add a method to it.
+ * The values to store or to filter by are an array, or the params of a request, which are the list of their fields.
+ *
+ * @template T of object
  */
-interface Table
+final readonly class Table
 {
     /**
-     * @return array<array-key, mixed>|null
+     * @param Hydrator<T> $hydrator
+     *
+     * @internal {@see Tables::of()} gives a table
      */
-    public function find(int $id): ?array;
+    public function __construct(private Rows $rows, private Hydrator $hydrator) {}
 
     /**
-     * Returns the rows of these ids, keyed by id; an unknown id is left out.
+     * One page of the rows with these values, in the order of `sort`, a field with `-` first for descending:
+     * `paginate($page, ['user_id' => 3, 'sort' => '-id'])`. A value that is null filters nothing. Rows with the same
+     * value follow their id, so the pages never repeat nor skip one.
+     *
+     * @param iterable<string, mixed> $query
+     *
+     * @return Page<T>
+     */
+    public function paginate(PageRequest $page, iterable $query = []): Page
+    {
+        $where = array_filter(Values::of($query), static fn(mixed $value): bool => $value !== null);
+        $sort = is_string($where['sort'] ?? null) ? $where['sort'] : 'id';
+        unset($where['sort']);
+        $rows = array_map($this->hydrator->hydrate(...), $this->rows->page($where, $sort, $page));
+
+        return new Page($rows, $this->rows->count($where), $page);
+    }
+
+    /**
+     * The row of the id.
+     *
+     * @return T
+     *
+     * @throws NotFoundException when there is none
+     */
+    public function find(int $id): object
+    {
+        return $this->first(['id' => $id]) ?? throw $this->missing($id);
+    }
+
+    /**
+     * The first row with these values, by id, or null: `first(['email' => $email])`.
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return T|null
+     */
+    public function first(array $values): ?object
+    {
+        $row = $this->rows->first(Values::of($values));
+
+        return $row === null ? null : $this->hydrator->hydrate($row);
+    }
+
+    /**
+     * The rows of the ids that exist, by id, in one read: the authors of a page of books.
      *
      * @param list<int> $ids
      *
-     * @return array<int, array<array-key, mixed>>
+     * @return array<int, T>
      */
-    public function findMany(array $ids): array;
+    public function findMany(array $ids): array
+    {
+        $rows = $ids === [] ? [] : $this->rows->withIds($ids);
+
+        $models = [];
+
+        foreach ($rows as $row) {
+            $models[is_numeric($row['id']) ? (int) $row['id'] : 0] = $this->hydrator->hydrate($row);
+        }
+
+        return $models;
+    }
 
     /**
-     * Returns one page of rows with the total number of matching rows. The query holds `column => value`
-     * filters and `sort`, a column, descending when it starts with `-`: `['role' => 'admin', 'sort' => '-id']`.
-     * Rows with the same value follow their id, so the pages never repeat or skip a row, whatever the storage.
+     * Stores a new row, and gives it with its id. The table sets a field that is not given, such as
+     * `active BOOLEAN NOT NULL DEFAULT TRUE`.
      *
-     * @param array<string, mixed> $query
+     * @param iterable<string, mixed> $values
      *
-     * @return Paginated<array<array-key, mixed>>
+     * @return T
+     *
+     * @throws TakenException when another row has the value of a unique field
      */
-    public function paginate(Page $page, array $query = []): Paginated;
+    public function create(iterable $values): object
+    {
+        $row = array_diff_key(Values::of($values), ['id' => true]);
+
+        return $this->write(function () use ($row): object {
+            $this->refuseTaken($row);
+
+            return $this->find($this->rows->insert($row));
+        });
+    }
 
     /**
-     * Returns the first rows in the order of paginate(), with no total: `firstRows(1, $query)` is the first match.
-     * The limit has no ceiling, unlike the size of a page.
+     * Changes the fields given and keeps the others, once `$check` accepts what is stored.
      *
-     * @param positive-int $limit
-     * @param array<string, mixed> $query
+     * @param iterable<string, mixed> $values
+     * @param (Closure(T): mixed)|null $check throws to refuse, such as a {@see \Orbel\Http\Precondition}
      *
-     * @return list<array<array-key, mixed>>
+     * @return T
+     *
+     * @throws NotFoundException|TakenException
      */
-    public function firstRows(int $limit, array $query = []): array;
+    public function update(int $id, iterable $values, ?Closure $check = null): object
+    {
+        return $this->change($id, static function (object $stored) use ($values, $check): iterable {
+            if ($check !== null) {
+                $check($stored);
+            }
+
+            return $values;
+        });
+    }
 
     /**
-     * Stores a new row and returns it with its id.
+     * Applies a rule of the model as one step: it gets the stored row, and gives the fields to change or throws to
+     * refuse. Of two requests at once, the second gets what the first stored.
      *
-     * @param array<string, mixed> $values
+     * @param Closure(T): iterable<string, mixed> $rule
      *
-     * @return array<array-key, mixed>
+     * @return T
      *
-     * @throws RefusedException when a constraint of the table refuses it
+     * @throws NotFoundException|TakenException
      */
-    public function insert(array $values): array;
+    public function change(int $id, Closure $rule): object
+    {
+        return $this->write(function () use ($id, $rule): object {
+            $row = array_diff_key(Values::of($rule($this->hold($id))), ['id' => true]);
+            $this->refuseTaken($row, $id);
+            $this->rows->update($id, $row);
+
+            return $this->find($id);
+        });
+    }
 
     /**
-     * Stores new rows at once, such as the rows of a seed: one write of a file, one transaction of a database.
+     * Removes the row, once `$check` accepts it.
      *
-     * @param list<array<string, mixed>> $rows
+     * @param (Closure(T): mixed)|null $check throws to refuse, such as a {@see \Orbel\Http\Precondition}
      *
-     * @throws RefusedException when a constraint of the table refuses it
+     * @throws NotFoundException when there is none
      */
-    public function insertMany(array $rows): void;
+    public function delete(int $id, ?Closure $check = null): void
+    {
+        $this->write(function () use ($id, $check): null {
+            $stored = $this->hold($id);
+
+            if ($check !== null) {
+                $check($stored);
+            }
+
+            $this->rows->delete($id);
+
+            return null;
+        });
+    }
 
     /**
-     * Changes the given fields of a row and returns the row, or null when it does not exist.
+     * The row of the id, that no other request changes before the end of the transaction.
      *
-     * @param array<string, mixed> $values
-     *
-     * @return array<array-key, mixed>|null
-     *
-     * @throws RefusedException when a constraint of the table refuses it
+     * @return T
      */
-    public function update(int $id, array $values): ?array;
+    private function hold(int $id): object
+    {
+        return $this->hydrator->hydrate($this->rows->first(['id' => $id], true) ?? throw $this->missing($id));
+    }
 
     /**
-     * @throws RefusedException when a constraint of the table refuses it
+     * Runs a write in a transaction. A unique value that the table refuses was written by another request in the
+     * meantime: the second run finds its row, and names the field.
+     *
+     * @template R
+     *
+     * @param Closure(): R $write
+     *
+     * @return R
      */
-    public function delete(int $id): bool;
+    private function write(Closure $write, bool $isRetry = false): mixed
+    {
+        try {
+            return $this->rows->database->transaction($write);
+        } catch (PDOException $error) {
+            $isRace = !$isRetry && Refusal::isTaken($error) && !$this->rows->database->inTransaction();
+
+            return $isRace ? $this->write($write, true) : throw Refusal::of($error);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @throws TakenException when another row than `$id` has the value of a unique field
+     */
+    private function refuseTaken(array $row, int $id = 0): void
+    {
+        $unique = array_intersect_key($row, array_flip($this->hydrator->unique));
+        $isTaken = fn(mixed $value, string $field): bool => $this->rows->hasTaken($field, $value, $id);
+        $taken = array_find_key($unique, $isTaken);
+
+        if ($taken !== null) {
+            throw new TakenException($taken);
+        }
+    }
+
+    private function missing(int $id): NotFoundException
+    {
+        return new NotFoundException(sprintf('Nothing in %s has the id %d.', $this->rows->table, $id));
+    }
 }

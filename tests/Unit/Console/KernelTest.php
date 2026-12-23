@@ -4,42 +4,26 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
+use Orbel\Console\CommandList;
 use Orbel\Console\Commands\MakeResourceCommand;
-use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Kernel;
 use Orbel\Console\Output;
+use Orbel\Console\PackageCommands;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
-use Orbel\Foundation\AppLoader;
+use Orbel\Foundation\Version;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\EchoCommand;
 use Orbel\Tests\Fixtures\HelloCommand;
-use Orbel\Tests\Fixtures\ProjectFile;
 use Orbel\Tests\Fixtures\WarningCommand;
 use Override;
 use PHPUnit\Framework\TestCase;
 
 final class KernelTest extends TestCase
 {
-    private const array PING = [
-        'routes' => [
-            [
-                'method' => 'GET',
-                'path' => '/v1/ping',
-                'version' => 1,
-                'handler' => 'Closure',
-                'summary' => 'Ping',
-                'rules' => [],
-                'mcp' => false,
-            ],
-        ],
-    ];
-
     private const array COMMANDS = [
-        'serve', 'up', 'down', 'logs', 'about', 'check', 'routes', 'version:new', 'version:deprecate',
-        'migrate', 'migrate:status', 'db:seed', 'cache:clear', 'cache:prune', 'openapi', 'make:resource',
-        'make:api', 'make:controller', 'make:middleware', 'make:command', 'make:test', 'make:migration',
-        'ai:install', 'mcp',
+        'serve', 'up', 'down', 'logs', 'about', 'check', 'routes', 'openapi', 'make resource', 'make api',
+        'make migration', 'version new', 'version deprecate', 'migrate', 'migrate status', 'db seed', 'cache clear',
+        'ai install', 'mcp',
     ];
 
     private string $directory;
@@ -56,19 +40,6 @@ final class KernelTest extends TestCase
         Folders::remove($this->directory);
     }
 
-    public function testRoutesAreListedAsJson(): void
-    {
-        $project = $this->directory;
-        $this->writePing();
-
-        [$exitCode, $printed] = $this->runKernel(
-            static fn(Output $output): Kernel => new Kernel([new RoutesCommand(new AppLoader($project))], $output),
-            ['orbel', 'routes', '--json'],
-        );
-
-        self::assertSame([0, self::PING], [$exitCode, Json::decode($printed)]);
-    }
-
     public function testCommandsDeclaredByInstalledPackagesAreAvailable(): void
     {
         $project = $this->directory;
@@ -79,7 +50,7 @@ final class KernelTest extends TestCase
         file_put_contents($project . '/vendor/composer/installed.json', json_encode($installed));
 
         [$exitCode, $printed] = $this->runKernel(
-            static fn(Output $output): Kernel => Kernel::default($project, $output),
+            static fn(Output $output): Kernel => new Kernel(PackageCommands::of($project), $output),
             ['orbel', 'hello'],
         );
 
@@ -93,7 +64,7 @@ final class KernelTest extends TestCase
         $this->writeObjectDeclarations();
 
         [$exitCode, $printed] = $this->runKernel(
-            static fn(Output $output): Kernel => Kernel::default($project, $output),
+            static fn(Output $output): Kernel => new Kernel(PackageCommands::of($project), $output),
             ['orbel', 'hello'],
         );
 
@@ -136,7 +107,7 @@ final class KernelTest extends TestCase
 
         self::assertSame(1, $exitCode);
         self::assertSame(
-            ['version' => Application::VERSION, 'commands' => [], 'error' => 'Unknown command deploy'],
+            ['version' => Version::ofCore(), 'commands' => [], 'error' => 'Unknown command "deploy".'],
             Json::decode($printed),
         );
     }
@@ -144,12 +115,16 @@ final class KernelTest extends TestCase
     public function testACommandThatThrowsPrintsTheErrorAndFails(): void
     {
         $kernel = static fn(Output $output): Kernel => new Kernel([new MakeResourceCommand('/project')], $output);
-        $message = 'Give a name in PascalCase, of at most 40 characters: orbel make:resource Product name:string';
+        $message = 'The name "" is not in PascalCase, or has over 24 characters: '
+            . 'orbel make resource Product name:string';
 
-        self::assertSame([1, 'Error: ' . $message . PHP_EOL], $this->runKernel($kernel, ['orbel', 'make:resource']));
+        self::assertSame(
+            [1, 'Error: ' . $message . PHP_EOL],
+            $this->runKernel($kernel, ['orbel', 'make', 'resource']),
+        );
         self::assertSame(
             [1, Json::encode(['error' => $message]) . PHP_EOL],
-            $this->runKernel($kernel, ['orbel', 'make:resource', '--json']),
+            $this->runKernel($kernel, ['orbel', 'make', 'resource', '--json']),
         );
     }
 
@@ -169,14 +144,14 @@ final class KernelTest extends TestCase
     }
 
     /**
-     * The exit code and the JSON list of the default kernel of a folder with no project.
+     * The exit code and the JSON list of the default kernel of a folder without a project.
      *
      * @return array{int, array<mixed>}
      */
     private function defaultList(): array
     {
         [$exitCode, $printed] = $this->runKernel(
-            static fn(Output $output): Kernel => Kernel::default(sys_get_temp_dir() . '/orbel-none', $output),
+            static fn(Output $output): Kernel => new Kernel(CommandList::of('/nowhere'), $output),
             ['orbel', '--json'],
         );
 
@@ -195,15 +170,6 @@ final class KernelTest extends TestCase
             json_encode(['packages' => ['acme/hello' => $commands(HelloCommand::class)]]),
         );
         file_put_contents($this->directory . '/composer.json', json_encode($commands(EchoCommand::class)));
-    }
-
-    private function writePing(): void
-    {
-        mkdir($this->directory . '/routes', recursive: true);
-        file_put_contents(
-            $this->directory . '/routes/v1.php',
-            ProjectFile::routes("\$router->get('/ping', static fn (): array => [])->summary('Ping');"),
-        );
     }
 
     /**

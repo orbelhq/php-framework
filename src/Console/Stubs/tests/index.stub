@@ -1,6 +1,0 @@
-    public function testTheListOf{{plural}}IsServed(): void
-    {
-        $this->get('/v{{version}}{{path}}')
-            ->assertOk()
-            ->assertJsonPath('meta.total', 0);
-    }

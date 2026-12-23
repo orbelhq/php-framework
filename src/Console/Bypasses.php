@@ -133,25 +133,19 @@ final readonly class Bypasses
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int, string> the file, the line and the name of each setting that turns a check off
      */
     private static function inSettings(string $file, string $contents): array
     {
-        $settings = self::SETTINGS[$file];
-        $line = static fn(string $pattern, string $name): ?string => self::setting($file, $contents, $pattern, $name);
+        $found = [];
 
-        return array_filter(array_map($line, $settings, array_keys($settings)), is_string(...));
-    }
-
-    /**
-     * The file, the line and the name of the setting, or null when the file does not have it.
-     */
-    private static function setting(string $file, string $contents, string $pattern, string $name): ?string
-    {
-        if (preg_match($pattern, $contents, $match, PREG_OFFSET_CAPTURE) !== 1) {
-            return null;
+        foreach (self::SETTINGS[$file] as $name => $pattern) {
+            if (preg_match($pattern, $contents, $match, PREG_OFFSET_CAPTURE) === 1) {
+                $line = substr_count($contents, "\n", 0, $match[0][1]) + 1;
+                $found[] = sprintf('%s:%d %s', $file, $line, $name);
+            }
         }
 
-        return sprintf('%s:%d %s', $file, substr_count($contents, "\n", 0, $match[0][1]) + 1, $name);
+        return $found;
     }
 }

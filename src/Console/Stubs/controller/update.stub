@@ -1,5 +1,0 @@
-
-    public function update(int $id, Input $input): {{name}}Resource
-    {
-        return {{name}}Resource::make($this->service->change($id, $input->all()));
-    }

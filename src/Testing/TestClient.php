@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use Nyholm\Psr7\ServerRequest;
+use Nyholm\Psr7\Stream;
 use Orbel\Foundation\Application;
 use Orbel\Http\Json;
 use Psr\Http\Message\ServerRequestInterface;
@@ -21,16 +22,25 @@ final readonly class TestClient
      */
     public function get(string $uri, array $headers = []): TestResponse
     {
-        return $this->request('GET', $uri, null, $headers);
+        return $this->send(new ServerRequest('GET', $uri, $headers));
+    }
+
+    /**
+     * @param array<mixed> $json the fields of the JSON object sent as the body
+     * @param array<string, string> $headers
+     */
+    public function post(string $uri, array $json = [], array $headers = []): TestResponse
+    {
+        return $this->send(self::withJson(new ServerRequest('POST', $uri, $headers), $json));
     }
 
     /**
      * @param array<mixed> $json
      * @param array<string, string> $headers
      */
-    public function post(string $uri, array $json = [], array $headers = []): TestResponse
+    public function put(string $uri, array $json = [], array $headers = []): TestResponse
     {
-        return $this->request('POST', $uri, $json, $headers);
+        return $this->send(self::withJson(new ServerRequest('PUT', $uri, $headers), $json));
     }
 
     /**
@@ -39,7 +49,7 @@ final readonly class TestClient
      */
     public function patch(string $uri, array $json = [], array $headers = []): TestResponse
     {
-        return $this->request('PATCH', $uri, $json, $headers);
+        return $this->send(self::withJson(new ServerRequest('PATCH', $uri, $headers), $json));
     }
 
     /**
@@ -47,19 +57,16 @@ final readonly class TestClient
      */
     public function delete(string $uri, array $headers = []): TestResponse
     {
-        return $this->request('DELETE', $uri, null, $headers);
+        return $this->send(new ServerRequest('DELETE', $uri, $headers));
     }
 
     /**
-     * @param array<mixed>|null $json the fields of the JSON object sent as the body: `[]` sends `{}`
-     * @param array<string, string> $headers
+     * Sends any request, such as a form with a file, to `localhost` unless its URI or a `Host` header names another
+     * host. Its query and its cookies are read as PHP does.
      */
-    public function request(string $method, string $uri, ?array $json = null, array $headers = []): TestResponse
+    public function send(ServerRequestInterface $request): TestResponse
     {
-        $body = $json === null ? null : Json::encode((object) $json);
-        $headers += $json === null ? [] : ['Content-Type' => 'application/json'];
-
-        $request = self::withHost(new ServerRequest($method, $uri, $headers, $body));
+        $request = $request->hasHeader('Host') ? $request : $request->withHeader('Host', 'localhost');
         parse_str($request->getUri()->getQuery(), $query);
         parse_str(strtr($request->getHeaderLine('Cookie'), ['; ' => '&']), $cookies);
 
@@ -67,10 +74,14 @@ final readonly class TestClient
     }
 
     /**
-     * The request to `localhost`, unless its URI or a `Host` header names another host.
+     * @param array<mixed> $json
      */
-    private static function withHost(ServerRequestInterface $request): ServerRequestInterface
+    private static function withJson(ServerRequestInterface $request, array $json): ServerRequestInterface
     {
-        return $request->hasHeader('Host') ? $request : $request->withHeader('Host', 'localhost');
+        $typed = $request->hasHeader('Content-Type')
+            ? $request
+            : $request->withHeader('Content-Type', 'application/json');
+
+        return $typed->withBody(Stream::create(Json::encode((object) $json)));
     }
 }

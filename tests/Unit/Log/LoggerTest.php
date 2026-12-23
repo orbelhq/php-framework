@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Log;
 
-use Orbel\Container\Container;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
 use Orbel\Log\Logger;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\Api;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -170,16 +169,9 @@ final class LoggerTest extends TestCase
      */
     private function clientOfAFailingRoute(): TestClient
     {
-        $container = new Container();
-        $container->instance(LoggerInterface::class, new Logger('debug', $this->file));
-        $app = new Application($container);
-        $app->routes(self::routes(...));
+        $app = Api::of([Route::get('/boom', static fn(): never => throw new RuntimeException('Disk is full'))]);
+        $app->container->instance(LoggerInterface::class, new Logger('debug', $this->file));
 
         return new TestClient($app);
-    }
-
-    private static function routes(Router $router): void
-    {
-        $router->get('/boom', static fn(): never => throw new RuntimeException('Disk is full'));
     }
 }

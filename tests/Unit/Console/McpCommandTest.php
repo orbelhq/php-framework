@@ -10,8 +10,7 @@ use Orbel\Console\Commands\McpCommand;
 use Orbel\Console\Commands\RoutesCommand;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
-use Orbel\Foundation\AppLoader;
+use Orbel\Foundation\Version;
 use Orbel\Http\Json;
 use Orbel\Tests\Fixtures\HelloCommand;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +43,7 @@ final class McpCommandTest extends TestCase
             [
                 'protocolVersion' => '2025-06-18',
                 'capabilities' => ['tools' => []],
-                'serverInfo' => ['name' => 'orbel', 'version' => Application::VERSION],
+                'serverInfo' => ['name' => 'orbel', 'version' => Version::ofCore()],
                 'instructions' => self::INSTRUCTIONS,
             ],
             $responses[0]['result'],
@@ -69,7 +68,7 @@ final class McpCommandTest extends TestCase
             [
                 'protocolVersion' => '2025-11-25',
                 'capabilities' => ['tools' => []],
-                'serverInfo' => ['name' => 'orbel', 'version' => Application::VERSION],
+                'serverInfo' => ['name' => 'orbel', 'version' => Version::ofCore()],
                 'instructions' => self::INSTRUCTIONS,
             ],
             $responses[0]['result'],
@@ -108,11 +107,12 @@ final class McpCommandTest extends TestCase
         $project = self::brokenProject();
         $responses = $this->exchange(
             [['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'routes']]],
-            ['routes' => new RoutesCommand(new AppLoader($project))],
+            [new RoutesCommand($project)],
         );
         Folders::remove($project);
 
-        $error = Json::encode(['error' => 'bootstrap/app.php must return an Orbel\\Foundation\\Application.']);
+        $error = Json::encode(['error' => $project . '/routes/api.php must return a function: return '
+            . 'static fn(Application $app): Application => $app->version(1, ...);']);
         self::assertSame(
             ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true],
             $responses[0]['result'],
@@ -143,27 +143,27 @@ final class McpCommandTest extends TestCase
     }
 
     /**
-     * A project whose bootstrap/app.php returns no application. Remove it after the test.
+     * A project whose routes/api.php returns no function. Remove it after the test.
      */
     private static function brokenProject(): string
     {
         $project = sys_get_temp_dir() . '/orbel-mcp-' . bin2hex(random_bytes(4));
-        mkdir($project . '/bootstrap', recursive: true);
-        file_put_contents($project . '/bootstrap/app.php', "<?php return 'not an application';");
+        mkdir($project . '/routes', recursive: true);
+        file_put_contents($project . '/routes/api.php', "<?php return 'not a function';");
 
         return $project;
     }
 
     /**
      * @param list<array<string, mixed>|string> $messages a string is sent as is
-     * @param array<string, Command> $tools
+     * @param list<Command> $tools
      *
      * @return list<array<mixed>>
      */
     private function exchange(array $messages, array $tools = []): array
     {
         $output = self::stream();
-        $tools = $tools === [] ? ['hello' => new HelloCommand('/project')] : $tools;
+        $tools = $tools === [] ? [new HelloCommand('/project')] : $tools;
         $command = new McpCommand($tools, self::input($messages));
 
         self::assertSame(0, $command->run(Arguments::parse([]), new Output($output)));

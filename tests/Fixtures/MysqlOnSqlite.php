@@ -6,17 +6,18 @@ namespace Orbel\Tests\Fixtures;
 
 use Override;
 use PDO;
-use PDOException;
-use PDOStatement;
+use Pdo\Sqlite;
 
 /**
  * SQLite that answers as MySQL does where the Database code differs between them.
  */
-final class MysqlOnSqlite extends PDO
+final class MysqlOnSqlite extends Sqlite
 {
-    public function __construct()
+    public function __construct(bool $hasLock = true)
     {
         parent::__construct('sqlite::memory:');
+        $this->createFunction('GET_LOCK', static fn(): int => (int) $hasLock);
+        $this->createFunction('RELEASE_LOCK', static fn(): int => 1);
     }
 
     /**
@@ -36,20 +37,5 @@ final class MysqlOnSqlite extends PDO
     public function getAttribute(int $attribute): mixed
     {
         return $attribute === PDO::ATTR_DRIVER_NAME ? 'mysql' : parent::getAttribute($attribute);
-    }
-
-    /**
-     * MySQL writes a row of default values `() VALUES ()`, and refuses the `DEFAULT VALUES` of SQLite.
-     *
-     * @param array<mixed> $options
-     */
-    #[Override]
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'DEFAULT VALUES')) {
-            throw new PDOException('MySQL has no DEFAULT VALUES.');
-        }
-
-        return parent::prepare(str_replace(' () VALUES ()', ' DEFAULT VALUES', $query), $options);
     }
 }

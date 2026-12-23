@@ -7,10 +7,10 @@ namespace Orbel\Tests\Unit\Session;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
 use Orbel\Http\HttpException;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
+use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\ArrayCounter;
 use Orbel\Tests\Fixtures\CountingCache;
 use Orbel\Tests\Fixtures\Processes;
@@ -56,6 +56,14 @@ final class SessionRotationTest extends TestCase
         self::assertSame(['session.' . hash('sha256', $new->token)], $this->cache->keys());
     }
 
+    public function testTheRotationsOfEachSessionAreCountedApart(): void
+    {
+        $other = $this->sessions->start(['user_id' => 8]);
+        $this->sessions->rotate($this->old);
+
+        self::assertSame(['user_id' => 8], $this->sessions->rotate($other)->values);
+    }
+
     public function testAFailedWriteDoesNotCountAsARotation(): void
     {
         $this->cache->refusesWrites = true;
@@ -77,7 +85,7 @@ final class SessionRotationTest extends TestCase
 
     public function testTheApplicationCountsTheRotationsOfItsSessions(): void
     {
-        $container = Application::create($this->directory)->container;
+        $container = Api::with()->container;
         $container->instance(CacheInterface::class, $this->cache);
         $container->instance(Counter::class, new ArrayCounter());
         $sessions = $container->make(Sessions::class);

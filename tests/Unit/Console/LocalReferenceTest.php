@@ -46,7 +46,7 @@ final class LocalReferenceTest extends TestCase
 
     public function testTheErrorEscapesTheControlCharactersOfTheReference(): void
     {
-        $this->expectExceptionMessage('make:api cannot follow the reference "#/x\\u007f\\u009b":');
+        $this->expectExceptionMessage('the reference "#/x\\u007f\\u009b" leads nowhere in the document');
 
         self::resolved("#/x\x7f\u{9b}");
     }
@@ -68,8 +68,7 @@ final class LocalReferenceTest extends TestCase
     public function testAReferenceThatLeadsNowhereStopsTheCommand(string $reference): void
     {
         $this->expectExceptionObject(new InvalidArgumentException(sprintf(
-            'make:api cannot follow the reference %s: it reads the references inside the document, such as '
-                . '"#/components/schemas/Book", at most 8 deep. Nothing was written.',
+            'the reference %s leads nowhere in the document, or to itself',
             json_encode($reference, JSON_UNESCAPED_SLASHES),
         )));
 
@@ -84,7 +83,7 @@ final class LocalReferenceTest extends TestCase
     public function testTheNinthReferenceStopsTheCommand(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('make:api cannot follow the reference "#/n8"');
+        $this->expectExceptionMessage('the reference "#/n8" leads nowhere');
 
         new LocalReference(self::chain())->resolved(['$ref' => '#/n0']);
     }

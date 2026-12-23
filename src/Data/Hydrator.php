@@ -7,6 +7,7 @@ namespace Orbel\Data;
 use BackedEnum;
 use Closure;
 use DateTimeImmutable;
+use DateTimeZone;
 use Exception;
 use Orbel\Http\Json;
 use ReflectionClass;
@@ -18,11 +19,10 @@ use ValueError;
 
 /**
  * Turns a row into a model ({@see Model}): keys match its public properties by name, set without a constructor. Dates
- * (`DateTimeImmutable`), backed enums and JSON arrays are converted from text, so a model reads the same from a JSON
- * file and from SQL. Integers, floats and booleans follow the conversion PHP gives a typed property set by
- * reflection, such as `"7"` to `7`, except that a number with a fraction is refused for an integer. A field that
- * allows null may be missing from the row. The class and the conversion of each of its fields are read once, for all
- * the rows of a hydrator.
+ * (`DateTimeImmutable`, in UTC), backed enums and JSON arrays are converted from text. Integers, floats and booleans
+ * follow the conversion that PHP gives a typed property set by reflection, such as `"7"` to `7`, except that a number
+ * with a fraction is refused for an integer. A field that allows null may be missing from the row. The class and the
+ * conversion of each of its fields are read once, for all the rows of a hydrator.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  *
@@ -39,6 +39,9 @@ final readonly class Hydrator
     /** @var array<string, (Closure(mixed): mixed)|null> the conversion of each field, by name; null keeps its value */
     private array $casts;
 
+    /** @var list<string> the fields whose value no other row has */
+    public array $unique;
+
     /**
      * @param class-string<T> $class
      */
@@ -47,6 +50,10 @@ final readonly class Hydrator
         $this->reflection = new ReflectionClass($class);
         $this->fields = Fields::of($this->reflection);
         $name = static fn(ReflectionProperty $field): string => $field->getName();
+        $this->unique = array_values(array_map($name, array_filter(
+            $this->fields,
+            static fn(ReflectionProperty $field): bool => $field->getAttributes(Unique::class) !== [],
+        )));
         $this->casts = array_combine(array_map($name, $this->fields), array_map(self::castOf(...), $this->fields));
     }
 
@@ -177,7 +184,7 @@ final readonly class Hydrator
 
     private static function date(mixed $value): mixed
     {
-        return is_string($value) ? new DateTimeImmutable($value) : $value;
+        return is_string($value) ? new DateTimeImmutable($value, new DateTimeZone('UTC')) : $value;
     }
 
     /**

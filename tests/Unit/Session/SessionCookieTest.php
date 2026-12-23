@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Session;
 
 use Orbel\Cache\Cache;
-use Orbel\Container\Container;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
 use Orbel\Http\Json;
-use Orbel\Routing\Router;
+use Orbel\Routing\Route;
 use Orbel\Session\RequireSession;
 use Orbel\Session\Session;
 use Orbel\Session\Sessions;
 use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\Api;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -124,27 +123,22 @@ final class SessionCookieTest extends TestCase
 
     private function client(bool $cookies = true): TestClient
     {
-        $container = new Container();
-        $container->instance(Sessions::class, $this->sessions);
-        $container->instance(RequireSession::class, new RequireSession($this->sessions, $cookies));
-        $app = new Application($container);
-        $app->routes(self::routes(...));
+        $app = Api::of([
+            Route::post('/sessions', self::login(...)),
+            Route::get('/me', self::me(...))->requireSession(),
+            Route::delete('/sessions', self::logout(...))->requireSession(),
+        ]);
+        $app->container->instance(Sessions::class, $this->sessions);
+        $app->container->instance(RequireSession::class, new RequireSession($this->sessions, $cookies));
 
         return new TestClient($app);
-    }
-
-    private static function routes(Router $router): void
-    {
-        $router->post('/sessions', self::login(...));
-        $router->get('/me', self::me(...))->middleware(RequireSession::class);
-        $router->delete('/sessions', self::logout(...))->middleware(RequireSession::class);
     }
 
     private static function login(Sessions $sessions): ResponseInterface
     {
         $session = $sessions->start(['user_id' => 7]);
 
-        return Json::created(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
+        return Json::ok(['csrf' => $session->csrf()])->withHeader('Set-Cookie', $sessions->cookie($session));
     }
 
     /**

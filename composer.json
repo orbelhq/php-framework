@@ -21,7 +21,9 @@
     "require": {
         "php": ">=8.4",
         "php-64bit": "*",
+        "ext-fileinfo": "*",
         "ext-mbstring": "*",
+        "ext-pdo": "*",
         "ext-zlib": "*",
         "nyholm/psr7": "^1.8.2",
         "nyholm/psr7-server": "^1.1",
@@ -34,6 +36,9 @@
         "psr/simple-cache": "^3.0"
     },
     "suggest": {
+        "ext-pdo_mysql": "To keep the tables in MySQL",
+        "ext-pdo_pgsql": "To keep the tables in PostgreSQL",
+        "ext-pdo_sqlite": "To keep the tables in SQLite, the default",
         "phpstan/phpstan": "To hold a project to the Orbel limits with extension.neon (^2.0)",
         "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.5.19)"
     },

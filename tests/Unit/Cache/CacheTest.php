@@ -12,7 +12,7 @@ use Orbel\Cache\Expiring;
 use Orbel\Cache\InvalidKeyException;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
+use Orbel\Tests\Fixtures\Api;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
@@ -193,9 +193,9 @@ final class CacheTest extends TestCase
         $this->cache->get('users:1');
     }
 
-    public function testTheApplicationProvidesOneCacheInTheStorageFolder(): void
+    public function testTheApplicationProvidesOneCache(): void
     {
-        $container = Application::create(sys_get_temp_dir() . '/orbel-no-project')->container;
+        $container = Api::with()->container;
 
         self::assertSame($container->get(Cache::class), $container->get(CacheInterface::class));
     }

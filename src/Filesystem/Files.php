@@ -113,23 +113,13 @@ final class Files
         $file = new OpenFile(self::attempt(static fn() => fopen($temporary, 'x'), sprintf('create "%s"', $temporary)));
 
         try {
-            self::fill($file, $temporary, $contents, $mode);
+            self::mode($temporary, $mode);
+            $file->write($contents);
+            $file->close();
             self::attempt(static fn(): bool => rename($temporary, $path), sprintf('replace "%s"', $path));
         } catch (FilesystemException $error) {
             self::discard($temporary, $error);
         }
-    }
-
-    /**
-     * Gives the new file its mode before anything is written to it, then writes and closes it.
-     *
-     * @throws FilesystemException when it cannot be written
-     */
-    private static function fill(OpenFile $file, string $temporary, string $contents, int $mode): void
-    {
-        self::mode($temporary, $mode);
-        $file->write($contents);
-        $file->close();
     }
 
     /**

@@ -4,110 +4,103 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Console;
 
-use Orbel\Console\Arguments;
 use Orbel\Console\Commands\AboutCommand;
-use Orbel\Console\Commands\ComposeCommand;
-use Orbel\Console\SystemRunner;
-use Orbel\Filesystem\Folders;
-use Orbel\Foundation\Application;
-use Orbel\Http\Json;
+use Orbel\Console\Commands\CacheClearCommand;
+use Orbel\Console\Commands\DbSeedCommand;
+use Orbel\Console\Commands\MigrateCommand;
+use Orbel\Console\Commands\MigrateStatusCommand;
+use Orbel\Console\Commands\OpenApiCommand;
+use Orbel\Console\Commands\RoutesCommand;
+use Orbel\Foundation\Version;
 use Orbel\Tests\Fixtures\CommandRun;
-use Orbel\Tests\Fixtures\ProjectFile;
-use Override;
-use PHPUnit\Framework\TestCase;
+use Orbel\Tests\Fixtures\ProjectTestCase;
 
-final class ProjectCommandsTest extends TestCase
+/**
+ * The commands that read or change a project as it runs.
+ */
+final class ProjectCommandsTest extends ProjectTestCase
 {
-    private string $project;
-
-    private string $path = '';
-
-    #[Override]
-    protected function setUp(): void
+    public function testAboutShowsTheVersionsAndTheSettings(): void
     {
-        $this->project = sys_get_temp_dir() . '/orbel-project-' . bin2hex(random_bytes(4));
-        mkdir($this->project . '/routes', recursive: true);
-    }
-
-    #[Override]
-    protected function tearDown(): void
-    {
-        if ($this->path !== '') {
-            putenv('PATH=' . $this->path);
-        }
-        Folders::remove($this->project);
-    }
-
-    public function testAboutShowsTheVersionsAndSettings(): void
-    {
-        $this->writeDebugProject();
+        $this->write('.env', "APP_ENV=local\nAPP_DEBUG=true\n");
+        $about = new AboutCommand($this->project);
 
         self::assertSame([
-            'orbel' => Application::VERSION,
+            'orbel' => Version::ofCore(),
             'php' => PHP_VERSION,
             'environment' => 'local',
             'debug' => true,
             'database' => 'sqlite',
-            'routes' => 1,
-        ], Json::decode(CommandRun::passed(new AboutCommand($this->project), ['--json'])));
-        self::assertStringContainsString(
-            "environment  local\ndebug        yes\n",
-            CommandRun::passed(new AboutCommand($this->project), []),
+            'routes' => 12,
+        ], self::json($about));
+        self::assertStringContainsString("debug        yes\n", CommandRun::passed($about, []));
+    }
+
+    public function testRoutesAreListedInTheirOrder(): void
+    {
+        $routes = new RoutesCommand($this->project);
+        $lines = explode("\n", CommandRun::passed($routes, []));
+        $listed = self::json($routes)['routes'] ?? null;
+
+        self::assertMatchesRegularExpression('/^METHOD +PATH +VERSION +HANDLER +SUMMARY$/', $lines[0]);
+        self::assertMatchesRegularExpression(
+            '#^GET +/v1/books +1 +Orbel.*BookController::list +List the books$#',
+            $lines[1] ?? '',
+        );
+        self::assertIsArray($listed);
+        self::assertCount(12, $listed);
+        self::assertSame(
+            ['method', 'path', 'version', 'handler', 'summary', 'tool', 'input'],
+            array_keys((array) ($listed[0] ?? null)),
         );
     }
 
-    public function testAboutShowsDebugOffWhereItIsIgnored(): void
+    public function testMigrationsAreListedThenAppliedOnce(): void
     {
-        $this->writeDebugProject('staging');
+        [$migrate, $status] = [new MigrateCommand($this->project), new MigrateStatusCommand($this->project)];
+        $file = '0001_create_books.sql';
 
-        self::assertStringContainsString(
-            "environment  staging\ndebug        no\n",
-            CommandRun::passed(new AboutCommand($this->project), []),
+        self::assertSame(
+            ['migrations' => [['name' => $file, 'applied_at' => null]]],
+            self::json($status),
+        );
+        self::assertSame("Applied: {$file}\n", CommandRun::passed($migrate, []));
+        self::assertSame("Nothing to migrate.\n", CommandRun::passed($migrate, []));
+        self::assertSame(['applied' => []], self::json($migrate));
+        self::assertMatchesRegularExpression('/^0001_create_books\.sql  \d{4}-/', CommandRun::passed($status, []));
+        unlink($this->project . '/database/migrations/' . $file);
+        self::assertSame("No migration in database/migrations.\n", CommandRun::passed($status, []));
+    }
+
+    public function testTheSeedsAddTheirRows(): void
+    {
+        CommandRun::passed(new MigrateCommand($this->project), []);
+        $seed = new DbSeedCommand($this->project);
+
+        self::assertSame("Rows added: books: 3\n", CommandRun::passed($seed, []));
+        $this->write('routes/api.php', str_replace("\n    ->seeds('books')", '', $this->contents('routes/api.php')));
+        self::assertSame(
+            "Nothing to seed: name a file of database/seeds in routes/api.php, ->seeds('users').\n",
+            CommandRun::passed($seed, []),
         );
     }
 
-    public function testComposeCommandsPassTheirArgumentsToDockerCompose(): void
+    public function testTheCacheIsCleared(): void
     {
-        $this->fakeDocker();
-        $runner = new SystemRunner($this->project);
+        $clear = new CacheClearCommand($this->project);
 
-        CommandRun::passed(new ComposeCommand($runner, 'logs'), ['--follow', '--tail=20', 'api']);
-        self::assertStringEqualsFile($this->project . '/called', "compose logs --follow --tail=20 api\n");
-
-        CommandRun::passed(new ComposeCommand($runner, 'down'), []);
-        self::assertStringEqualsFile($this->project . '/called', "compose down\n");
+        self::assertSame("Cache cleared.\n", CommandRun::passed($clear, []));
+        self::assertSame(['cleared' => true], self::json($clear));
     }
 
-    /**
-     * A project with `APP_DEBUG=true` and one route.
-     */
-    private function writeDebugProject(string $environment = 'local'): void
+    public function testTheDocumentIsPrintedOrWritten(): void
     {
-        file_put_contents($this->project . '/.env', "APP_ENV={$environment}\nAPP_DEBUG=true\n");
-        mkdir($this->project . '/config');
-        file_put_contents(
-            $this->project . '/config/app.php',
-            ProjectFile::config("['env' => \$env->get('APP_ENV', 'production'), 'debug' => \$env->bool('APP_DEBUG')]"),
-        );
-        file_put_contents(
-            $this->project . '/routes/v1.php',
-            ProjectFile::routes("\$router->get('/ping', static fn (): array => []);"),
-        );
-    }
+        $command = new OpenApiCommand($this->project);
+        $file = $this->project . '/openapi.json';
+        $printed = CommandRun::passed($command, []);
 
-    /**
-     * A `docker` first in the `PATH` that writes its arguments to the file `called`.
-     */
-    private function fakeDocker(): void
-    {
-        $bin = $this->project . '/bin';
-        mkdir($bin);
-        file_put_contents(
-            $bin . '/docker',
-            "#!/bin/sh\necho \"\$@\" > " . escapeshellarg($this->project . '/called') . "\n",
-        );
-        chmod($bin . '/docker', 0o755);
-        $this->path = (string) getenv('PATH');
-        putenv('PATH=' . $bin . ':' . $this->path);
+        self::assertStringStartsWith("{\n    \"openapi\": \"3.1.0\"", $printed);
+        self::assertSame("Written: {$file}\n", CommandRun::passed($command, ['--output=' . $file]));
+        self::assertSame($printed, $this->contents('openapi.json'));
     }
 }

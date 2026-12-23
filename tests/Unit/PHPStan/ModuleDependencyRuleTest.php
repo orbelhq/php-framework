@@ -22,9 +22,6 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         'Shop\Shipping' => ['Shop\Catalog'],
     ];
 
-    private const string STRAY_LAYER = 'Shop\Stray\Interface\StrayResource is in a layer of the module Shop\Stray: '
-        . 'go through the façade at its root.';
-
     /** @var array<string, list<string>> */
     private array $modules = self::MODULES;
 
@@ -33,7 +30,6 @@ final class ModuleDependencyRuleTest extends RuleTestCase
         $this->analyse([self::fixture()], [
             ['The module Shop\Orders may not use Shop\Billing: go through a module it depends on.', 17],
             ['The module Shop\Orders may not use Shop\Shipping: go through a module it depends on.', 17],
-            [self::STRAY_LAYER, 21],
         ]);
     }
 
@@ -48,18 +44,7 @@ final class ModuleDependencyRuleTest extends RuleTestCase
     {
         $this->modules['Shop\Orders'] = ['Shop\Catalog', 'Shop\Billing', 'Shop\Shipping'];
 
-        $this->analyse([self::fixture()], [[self::STRAY_LAYER, 21]]);
-    }
-
-    public function testAnotherModuleIsReachedThroughItsRootNeverItsLayers(): void
-    {
-        $layer = '%s is in a layer of the module Shop\Catalog: go through the façade at its root.';
-
-        $this->analyse([dirname(self::fixture()) . '/Layers.php'], [
-            [sprintf($layer, 'Shop\Catalog\Application\ProductRepository'), 22],
-            [sprintf($layer, 'Shop\Catalog\Infrastructure\ProductTable'), 22],
-            [sprintf($layer, 'Shop\Catalog\Interface\ProductResource'), 22],
-        ]);
+        $this->analyse([self::fixture()], []);
     }
 
     public function testANamespaceThatTheMapDoesNotListIsAModuleThatUsesNoOther(): void

@@ -1,3 +1,0 @@
-        $router->post($path, [$controller, 'store'])
-            ->summary('Create {{one}}')
-            ->rules({{name}}Controller::STORE);

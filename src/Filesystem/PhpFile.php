@@ -18,10 +18,14 @@ final class PhpFile
     /**
      * @param string $example the function the file returns, shown when it returns something else
      *
-     * @throws RuntimeException when the file returns no function
+     * @throws RuntimeException when there is no such file, or it returns no function
      */
     public static function closure(string $path, string $example): Closure
     {
+        if (!is_file($path)) {
+            throw new RuntimeException(sprintf('There is no %s: run the command in a project.', $path));
+        }
+
         $closure = require $path;
 
         if (!$closure instanceof Closure) {

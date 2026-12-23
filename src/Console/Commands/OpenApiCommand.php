@@ -9,15 +9,17 @@ use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Filesystem\Files;
 use Orbel\Foundation\ApiDocs;
-use Orbel\Foundation\AppLoader;
+use Orbel\Foundation\Application;
 use Override;
 
 /**
+ * `orbel openapi`: the OpenAPI 3.1 document of the routes, printed or written in a file.
+ *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class OpenApiCommand implements Command
 {
-    public function __construct(private AppLoader $loader) {}
+    public function __construct(private string $basePath) {}
 
     #[Override]
     public function name(): string
@@ -34,7 +36,8 @@ final readonly class OpenApiCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $document = $this->document();
+        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+        $document = json_encode(new ApiDocs(Application::open($this->basePath))->document(), $flags);
         $file = $arguments->options['output'] ?? null;
 
         if (!is_string($file)) {
@@ -47,12 +50,5 @@ final readonly class OpenApiCommand implements Command
         $output->result($arguments, ['written' => $file], 'Written: ' . $file);
 
         return 0;
-    }
-
-    private function document(): string
-    {
-        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
-
-        return json_encode(new ApiDocs($this->loader->load())->document(), $flags);
     }
 }

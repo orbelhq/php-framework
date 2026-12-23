@@ -6,217 +6,132 @@ namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
 use Orbel\Console\Commands\MakeApiCommand;
-use Orbel\Filesystem\FilesystemException;
-use Orbel\Filesystem\Folders;
-use Orbel\Http\Json;
-use Orbel\Routing\OpenApi;
-use Orbel\Routing\Router;
-use Orbel\Routing\SchemaRules;
 use Orbel\Tests\Fixtures\CommandRun;
-use Orbel\Tests\Fixtures\ProjectFile;
-use Override;
-use PHPUnit\Framework\TestCase;
+use Orbel\Tests\Fixtures\ProjectTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 
-final class MakeApiCommandTest extends TestCase
+final class MakeApiCommandTest extends ProjectTestCase
 {
-    public const string NEXT = 'The rules come from the POST body; summaries, query parameters, responses, keywords '
-        . 'beside a $ref, array item types and nested properties are not read. Run orbel check, complete the '
-        . 'tests of the routes and add a migration of each table for STORAGE_DRIVER=database.';
-
-    private const array RULES = [
-        'name' => 'required|string|max:80',
-        'email' => 'required|email',
-        'site' => 'nullable|url',
-        'stock' => 'integer|min:0',
-        'role' => 'string|in:admin,member',
-    ];
-
-    private const string USERS_ROUTES = "<?php\n\ndeclare(strict_types=1);\n\n"
-        . "use App\\Users\\UserController;\nuse Orbel\\Routing\\Router;\n\n"
-        . "return static function (Router \$router): void {\n"
-        . "    \$router->get('/users', [UserController::class, 'index']);\n};\n";
-
-    private string $project;
-
-    #[Override]
-    protected function setUp(): void
+    public function testEachPathThatCreatesIsADomain(): void
     {
-        $this->project = sys_get_temp_dir() . '/orbel-api-' . bin2hex(random_bytes(4));
-        mkdir($this->project . '/routes', 0o777, true);
+        $this->document([
+            '/v1/lamps' => self::post(['id' => ['type' => 'integer'], 'is_new' => ['type' => 'boolean']], ['is_new']),
+            '/v3/product-lines' => self::post(['name' => ['type' => 'string']]),
+            '/v1/lamps/{id}' => ['get' => []],
+            '/health' => self::post(['name' => ['type' => 'string']]),
+        ]);
+        $printed = CommandRun::passed(new MakeApiCommand($this->project), []);
+
+        self::assertStringContainsString("Written: src/Lamps/Lamp.php\n", $printed);
+        self::assertStringContainsString("Written: src/ProductLines/ProductLine.php\n", $printed);
+        self::assertStringEndsWith("Create the tables with orbel migrate, then run orbel check.\n", $printed);
+        self::assertStringContainsString('->version(3, ProductLineRoutes::all())', $this->contents('routes/api.php'));
     }
 
-    #[Override]
-    protected function tearDown(): void
+    public function testAListThatMayBeNullKeepsItsRules(): void
     {
-        Folders::remove($this->project);
+        $words = ['type' => ['array', 'null'], 'items' => ['type' => 'string'], 'minItems' => 2];
+        $this->document(['/v1/lamps' => self::post(['words' => $words])]);
+        CommandRun::passed(new MakeApiCommand($this->project), []);
+
+        self::assertStringContainsString(
+            "    #[ListOf('string'), Min(2)]\n    public ?array \$words = null;\n",
+            $this->contents('src/Lamps/CreateParams.php'),
+        );
+        self::assertStringContainsString("'words' => ['a', 'a'],", $this->contents('tests/Feature/LampsTest.php'));
     }
 
-    public function testTheRulesOfADocumentComeBackFromIt(): void
+    public function testADomainThatIsThereIsLeftAsItIs(): void
     {
-        $route = new Router()->post('/products', static fn(): array => [])->rules(self::RULES);
-
-        self::assertSame(self::RULES, SchemaRules::of(OpenApi::inputSchema($route)));
-    }
-
-    public function testEachResourceOfTheDocumentBecomesADomainUnlessItIsThere(): void
-    {
-        $this->writeShopWithUsers();
+        $this->write('src/Lamps/Lamp.php', 'mine');
+        $this->document(['/v1/lamps' => self::post(['name' => ['type' => 'string']])]);
 
         self::assertSame(
-            ['created' => ['Product'], 'skipped' => ['User'], 'ignored' => ['POST /v1/users'], 'next' => self::NEXT],
-            $this->make(['--json']),
-        );
-        self::assertFileExists($this->project . '/src/Products/Interface/ProductController.php');
-    }
-
-    public function testTheRoutesOfANewDomainAreInItsInterfaceAndTheVersionFileStaysAsItIs(): void
-    {
-        $this->writeShopWithUsers();
-        $this->make(['--json']);
-
-        self::assertStringEqualsFile($this->project . '/routes/v1.php', self::USERS_ROUTES);
-        self::assertStringContainsString(
-            "        \$router->post(\$path, [\$controller, 'store'])\n"
-            . "            ->summary('Create a product')\n"
-            . '            ->rules(ProductController::STORE);',
-            $this->routes(),
-        );
-        self::assertStringNotContainsString("'destroy'", $this->routes());
-    }
-
-    public function testTheRulesOfANewDomainAreThoseOfItsBody(): void
-    {
-        $this->writeShopWithUsers();
-        $this->make(['--json']);
-        $controller = $this->controller('Products', 'Product');
-
-        self::assertStringContainsString(
-            "    public const array STORE = [\n        'name' => 'required|string|max:80',\n",
-            $controller,
-        );
-        self::assertDoesNotMatchRegularExpression('/^.{121,}$/m', $controller . $this->routes());
-    }
-
-    public function testAListIsTypedForPhpStanAndIsNeitherAFilterNorASort(): void
-    {
-        $this->writePosts();
-        $this->make(['--json']);
-        $model = (string) file_get_contents($this->project . '/src/Posts/Domain/Post.php');
-
-        self::assertStringContainsString("    /** @var array<mixed> */\n    public array \$tags;\n", $model);
-        self::assertStringContainsString(
-            "    /** @var array<mixed>|null */\n    public ?array \$links;\n",
-            $model,
-        );
-        self::assertStringContainsString(
-            "'title' => 'string', 'sort' => 'in:id,title,-id,-title'",
-            $this->controller('Posts', 'Post'),
+            "Already there: src/Lamps\n",
+            CommandRun::passed(new MakeApiCommand($this->project), ['openapi.json']),
         );
     }
 
-    public function testAPathWithALineBreakIsNoResource(): void
+    public function testADocumentWithoutACreationSaysSo(): void
     {
-        $document = self::document();
-        $paths = $document['paths'] ?? null;
-        self::assertIsArray($paths);
-        self::assertIsArray($paths['/v1/products'] ?? null);
-        $document['paths'] = ["/v1/lamps\n" => $paths['/v1/products']];
-        file_put_contents($this->project . '/openapi.json', Json::encode($document));
+        $this->document(['/v1/lamps' => ['get' => []]]);
 
         self::assertSame(
-            ['created' => [], 'skipped' => [], 'ignored' => ["POST /v1/lamps\n"], 'next' => null],
-            $this->make(['--json']),
+            "No POST /v1/products in the document.\n",
+            CommandRun::passed(new MakeApiCommand($this->project), [$this->project . '/openapi.json']),
         );
-        self::assertDirectoryDoesNotExist($this->project . '/src');
     }
 
-    public function testAMissingDocumentIsReported(): void
+    /**
+     * @param array<string, mixed> $field
+     */
+    #[TestWith([['type' => 'object'], 'type "object" is not supported'])]
+    #[TestWith([['type' => 'string', 'pattern' => '^a'], 'pattern "^a" is not supported'])]
+    #[TestWith([['type' => 'string', 'format' => 'ipv4'], 'format "ipv4" is not supported'])]
+    #[TestWith([['type' => 'string', 'enum' => [1.5]], 'enum [1.5] is not supported'])]
+    #[TestWith([['type' => 'string', 'minLength' => 'a'], 'minLength "a" is not supported'])]
+    #[TestWith([['type' => 'string', 'minLength' => 90], 'no short example fits its rules'])]
+    #[TestWith([['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 9], 'no short example fits its'])]
+    #[TestWith([['type' => 'array', 'items' => ['type' => 'array']], 'items {"type":"array"} is not supported'])]
+    #[TestWith([['type' => 'integer', 'minimum' => 3, 'maximum' => 2], 'no example fits its rules'])]
+    #[TestWith([['type' => 'integer', 'minimum' => 1e30], 'no example fits its rules'])]
+    #[TestWith([['$ref' => '#/components/none'], 'leads nowhere'])]
+    public function testAFieldThatTheCodeCannotFollowRefusesItsResource(array $field, string $reason): void
     {
+        $this->document(['/v1/lamps' => self::post(['size' => $field])]);
+        [$exitCode, $printed] = CommandRun::of(new MakeApiCommand($this->project), []);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringStartsWith('Not written: /v1/lamps: "size": ', $printed);
+        self::assertStringContainsString($reason, $printed);
+        self::assertDirectoryDoesNotExist($this->project . '/src/Lamps');
+    }
+
+    public function testAPathThatIsNoPluralOrHasNoBodyIsRefused(): void
+    {
+        $this->document(['/v1/lamp' => self::post([]), '/v1/lamps' => ['post' => []]]);
+        [, $printed] = CommandRun::of(new MakeApiCommand($this->project), []);
+
+        self::assertStringContainsString(
+            'Not written: /v1/lamp: The name "lamp" is not the plural of a model, such as product-lines',
+            $printed,
+        );
+        self::assertStringContainsString('Not written: /v1/lamps: its POST has no JSON body', $printed);
+    }
+
+    #[TestWith([null, 'There is no OpenAPI document at "'])]
+    #[TestWith(['{', '" is not an OpenAPI document in JSON: '])]
+    #[TestWith(['{"openapi": "3.1.0"}', '" is not an OpenAPI document: it has no paths.'])]
+    public function testAnotherFileIsRefused(?string $contents, string $message): void
+    {
+        if ($contents !== null) {
+            $this->write('openapi.json', $contents);
+        }
+
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
 
-        $this->make(['nowhere.json']);
-    }
-
-    public function testADocumentThatIsNotJsonIsReported(): void
-    {
-        file_put_contents($this->project . '/openapi.json', 'openapi: 3.1.0');
-
-        $this->expectExceptionObject(
-            new InvalidArgumentException('"openapi.json" is not an OpenAPI document in JSON: Syntax error.'),
-        );
-        $this->make([]);
-    }
-
-    public function testARoutesFileThatCannotBeWrittenIsReported(): void
-    {
-        file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        mkdir($this->project . '/routes/api.php');
-
-        $file = $this->project . '/routes/api.php';
-        $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage(sprintf('Cannot write "%s": ', $file));
-        $this->make(['--json']);
+        CommandRun::of(new MakeApiCommand($this->project), []);
     }
 
     /**
-     * The document of products and users, in a project that has its users already.
+     * @param array<string, mixed> $paths
      */
-    private function writeShopWithUsers(): void
+    private function document(array $paths): void
     {
-        file_put_contents($this->project . '/openapi.json', Json::encode(self::document()));
-        file_put_contents($this->project . '/routes/v1.php', self::USERS_ROUTES);
-        mkdir($this->project . '/src/Users', 0o777, true);
+        $this->write('openapi.json', json_encode(['openapi' => '3.1.0', 'paths' => $paths], JSON_THROW_ON_ERROR));
     }
 
     /**
-     * The document of posts with a required list of tags and an optional list of links.
-     */
-    private function writePosts(): void
-    {
-        $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->get('/posts', static fn(): array => []);
-            $router->post('/posts', static fn(): array => [])
-                ->rules(['title' => 'required|string', 'tags' => 'required|array|max:5', 'links' => 'array']);
-        });
-        $document = new OpenApi()->document($router->routes, 'Blog', '1.0.0');
-        file_put_contents($this->project . '/openapi.json', Json::encode($document));
-        file_put_contents($this->project . '/routes/v1.php', ProjectFile::routes());
-    }
-
-    /**
+     * @param array<string, array<string, mixed>> $properties
+     * @param list<string> $required
+     *
      * @return array<string, mixed>
      */
-    private static function document(): array
+    private static function post(array $properties, array $required = []): array
     {
-        $router = new Router();
-        $router->version(1, static function (Router $router): void {
-            $router->post('/products', static fn(): array => [])->rules(self::RULES);
-            $router->post('/users', static fn(): array => [])->rules(['name' => 'required|string']);
-        });
+        $schema = ['type' => 'object', 'properties' => $properties, 'required' => $required];
 
-        return new OpenApi()->document($router->routes, 'Shop', '1.0.0');
-    }
-
-    private function routes(): string
-    {
-        return (string) file_get_contents($this->project . '/src/Products/Interface/ProductRoutes.php');
-    }
-
-    private function controller(string $domain, string $model): string
-    {
-        return (string) file_get_contents(
-            sprintf('%s/src/%s/Interface/%sController.php', $this->project, $domain, $model),
-        );
-    }
-
-    /**
-     * @param list<string> $argv
-     *
-     * @return array<mixed>
-     */
-    private function make(array $argv): array
-    {
-        return Json::decode(CommandRun::of(new MakeApiCommand($this->project), $argv)[1]);
+        return ['post' => ['requestBody' => ['content' => ['application/json' => ['schema' => $schema]]]]];
     }
 }

@@ -1,3 +1,0 @@
-        $router->get($path, [$controller, 'index'])
-            ->summary('List the {{many}}')
-            ->rules({{name}}Controller::INDEX);

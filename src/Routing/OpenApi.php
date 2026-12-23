@@ -4,278 +4,228 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
+use Orbel\Domain\PageRequest;
 use Orbel\Session\RequireSession;
-use Orbel\Validation\Rule;
+use Orbel\Validation\Field;
 use Psr\Http\Server\MiddlewareInterface;
 use stdClass;
 
 /**
- * Builds the OpenAPI 3.1 document of the routes: paths, parameters, bodies from the rules, errors. A route behind
- * `->middleware(RequireSession::class)` asks for the `bearerAuth` scheme and answers `401`; a global middleware is not
- * read, as it would guard the sign-in too.
+ * The OpenAPI 3.1 document of the routes, read from their paths, the types of their handlers and their guards.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
 final readonly class OpenApi
 {
-    private const array PARAMETERS = [
-        'int' => ['type' => 'integer'],
-        'string' => ['type' => 'string'],
-        'slug' => ['type' => 'string', 'pattern' => '^[a-z0-9]+(?:-[a-z0-9]+)*$'],
-        'uuid' => ['type' => 'string', 'format' => 'uuid'],
-    ];
-
     private const array PROBLEM = ['$ref' => '#/components/responses/Problem'];
 
-    /** The status and description of the success of a method; any other method answers `200`. */
-    private const array SUCCESS = ['POST' => ['201', 'Created'], 'DELETE' => ['204', 'No content']];
+    private const array PAGE = [
+        'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+        'per_page' => [
+            'type' => 'integer',
+            'minimum' => 1,
+            'maximum' => PageRequest::MAX_SIZE,
+            'default' => PageRequest::DEFAULT_SIZE,
+        ],
+    ];
 
     private const array COMPONENTS = [
-        'schemas' => ['Problem' => ResponseSchema::PROBLEM],
+        'securitySchemes' => ['Session' => [
+            'type' => 'http',
+            'scheme' => 'bearer',
+            'description' => 'The token of a session. With SESSION_COOKIE=true the session cookie works too, and a '
+                . 'request that changes something then sends X-CSRF-Token.',
+        ]],
+        'schemas' => [
+            'Problem' => [
+                'type' => 'object',
+                'required' => ['type', 'title', 'status'],
+                'properties' => [
+                    'type' => ['type' => 'string'],
+                    'title' => ['type' => 'string'],
+                    'status' => ['type' => 'integer'],
+                    'detail' => ['type' => 'string'],
+                    'errors' => [
+                        'type' => 'object',
+                        'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
+                    ],
+                ],
+            ],
+            'PageMeta' => [
+                'type' => 'object',
+                'required' => ['page', 'per_page', 'total', 'last_page'],
+                'properties' => [
+                    'page' => ['type' => 'integer'],
+                    'per_page' => ['type' => 'integer'],
+                    'total' => ['type' => 'integer'],
+                    'last_page' => ['type' => 'integer'],
+                ],
+            ],
+        ],
         'responses' => ['Problem' => [
             'description' => 'An error, as problem details (RFC 9457)',
-            'content' => ['application/problem+json' => [
-                'schema' => ['$ref' => '#/components/schemas/Problem'],
-            ]],
+            'content' => ['application/problem+json' => ['schema' => ['$ref' => '#/components/schemas/Problem']]],
         ]],
     ];
 
-    /** The session token that `RequireSession` reads, under the name that each protected operation gives. */
-    private const array SECURITY_SCHEMES = ['bearerAuth' => [
-        'type' => 'http',
-        'scheme' => 'bearer',
-        'description' => 'The token of a session, in Authorization: Bearer <token>. With SESSION_COOKIE=true the '
-            . 'session cookie works too, and a request that changes something sends X-CSRF-Token with it.',
-    ]];
-
-    public function __construct(private VersionPolicy $versions = new VersionPolicy()) {}
+    public function __construct(private Router $router) {}
 
     /**
-     * @param list<Route> $routes
+     * @param array{title: string, version: string} $info
      *
      * @return array<string, mixed>
      */
-    public function document(array $routes, string $title, string $version): array
+    public function document(array $info): array
     {
-        $paths = $this->paths($routes);
+        $paths = [];
+
+        foreach ($this->router->endpoints as $endpoint) {
+            $path = (string) preg_replace('/:[a-z]+\}/', '}', $endpoint->route->path);
+            $paths[$path][strtolower($endpoint->route->method)] = $this->operation($endpoint);
+        }
 
         return [
             'openapi' => '3.1.0',
-            'info' => ['title' => $title, 'version' => $version],
+            'info' => $info,
             'paths' => $paths === [] ? new stdClass() : $paths,
-            'components' => self::COMPONENTS + self::securitySchemes($routes),
+            'components' => self::COMPONENTS,
         ];
     }
 
     /**
-     * The JSON schema of everything a route reads: its path parameters and the fields of its rules.
+     * The JSON schema of everything that a route reads, for an AI agent: its path, its fields and its page.
      *
-     * @return array<string, mixed>
+     * @return array{type: string, properties: stdClass|array<string, mixed>, required: list<string>}
      */
-    public static function inputSchema(Route $route): array
+    public static function inputSchema(Endpoint $endpoint): array
     {
-        $schema = FieldSchema::body($route->rules);
-        $parameters = array_map(static fn(string $type): array => self::PARAMETERS[$type], $route->pattern->parameters);
-        $properties = $parameters + $schema['properties'] + Pagination::parameters($route->handler);
-        $required = [...array_keys($parameters), ...$schema['required'] ?? []];
+        $path = self::pathSchemas($endpoint);
+        $fields = $endpoint->action->params->fields ?? [];
+        $names = array_map(static fn(Field $field): string => $field->name, $fields);
+        $schemas = array_map(static fn(Field $field): array => $field->schema(), $fields);
+        $required = array_filter($fields, static fn(Field $field): bool => $field->isRequired);
+        $properties = $path + array_combine($names, $schemas) + ($endpoint->action->isPaginated ? self::PAGE : []);
 
-        return ['type' => 'object', 'properties' => $properties === [] ? new stdClass() : $properties]
-            + FieldSchema::required($required);
+        return [
+            'type' => 'object',
+            'properties' => $properties === [] ? new stdClass() : $properties,
+            'required' => [...array_keys($path), ...array_column($required, 'name')],
+        ];
     }
 
     /**
-     * The operations of the routes, by path with its parameters written `{id}`, then by method.
-     *
-     * @param list<Route> $routes
-     *
-     * @return array<string, array<string, array<string, mixed>>>
+     * Whether the route answers only with a session: a guard of the whole API is not read, as it would guard the
+     * sign-in too.
      */
-    private function paths(array $routes): array
-    {
-        $paths = [];
-
-        foreach ($routes as $route) {
-            $path = (string) preg_replace('/\{([a-z_][a-z0-9_]*):[a-z]+\}/', '{$1}', $route->path);
-            $paths[$path][strtolower($route->method)] = $this->operation($route);
-        }
-
-        return $paths;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function operation(Route $route): array
-    {
-        $texts = ['summary' => $route->summary, 'description' => $route->description];
-        $hasBody = $route->rules !== [] && $route->takesBody;
-
-        return array_filter($texts, static fn(string $text): bool => $text !== '')
-            + $this->deprecation($route)
-            + self::parameters($route, $hasBody)
-            + ($hasBody ? ['requestBody' => self::requestBody($route->rules)] : [])
-            + ['responses' => self::responses($route)]
-            + self::security($route);
-    }
-
-    /**
-     * @param list<Route> $routes
-     *
-     * @return array{securitySchemes?: array<string, mixed>} the scheme of the session, once a route asks for it
-     */
-    private static function securitySchemes(array $routes): array
-    {
-        return array_any($routes, self::isProtected(...)) ? ['securitySchemes' => self::SECURITY_SCHEMES] : [];
-    }
-
-    /**
-     * @return array{security?: list<array<string, list<string>>>}
-     */
-    private static function security(Route $route): array
-    {
-        return self::isProtected($route) ? ['security' => [['bearerAuth' => []]]] : [];
-    }
-
-    /**
-     * Whether the route answers only with a session: `RequireSession` is one of its middleware.
-     */
-    private static function isProtected(Route $route): bool
+    public static function needsSession(Route $route): bool
     {
         return array_any(
-            $route->middleware,
+            $route->middlewares,
             static fn(string|MiddlewareInterface $middleware): bool => is_a($middleware, RequireSession::class, true),
         );
     }
 
     /**
-     * @return array{deprecated?: true}
+     * @return array<string, mixed>
      */
-    private function deprecation(Route $route): array
+    private function operation(Endpoint $endpoint): array
     {
-        return $this->versions->isDeprecated($route->version) ? ['deprecated' => true] : [];
+        $route = $endpoint->route;
+        $isDeprecated = $this->router->deprecation($endpoint->version) !== null;
+
+        return array_filter([
+            'operationId' => $route->operation(),
+            'summary' => $route->summary,
+            'description' => $route->description,
+            'deprecated' => $isDeprecated,
+            'parameters' => self::parameters($endpoint),
+            'requestBody' => self::body($endpoint),
+            'security' => self::needsSession($route) ? [['Session' => []]] : [],
+        ], static fn(mixed $value): bool => !in_array($value, ['', false, []], true))
+            + ['responses' => self::success($endpoint) + self::problems($endpoint)];
     }
 
     /**
-     * The path parameters, the query fields of the rules when they are no body, then `page` and `per_page` on a
-     * paginated list.
-     *
-     * @return array{parameters?: list<array<string, mixed>>}
+     * @return array<string, array<string, mixed>>
      */
-    private static function parameters(Route $route, bool $hasBody): array
+    private static function pathSchemas(Endpoint $endpoint): array
     {
-        $query = $hasBody ? [] : $route->rules;
-        $parameters = [
-            ...self::pathParameters($route),
-            ...self::queryParameters($query),
-            ...self::pageParameters($route),
-        ];
+        $parameters = array_filter(
+            $endpoint->action->segments,
+            static fn(Segment $segment): bool => $segment->isParameter(),
+        );
 
-        return $parameters === [] ? [] : ['parameters' => $parameters];
+        return array_combine(
+            array_column($parameters, 'text'),
+            array_map(static fn(Segment $segment): array => $segment->schema(), $parameters),
+        );
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    private static function pathParameters(Route $route): array
-    {
-        $types = $route->pattern->parameters;
-        $parameter = static fn(string $name, string $type): array => [
-            'name' => $name, 'in' => 'path', 'required' => true, 'schema' => self::PARAMETERS[$type],
-        ];
-
-        return array_map($parameter, array_keys($types), $types);
-    }
-
-    /**
-     * @param array<string, string> $query
+     * The values that a route takes in its path and in its query, with the page of a list.
      *
      * @return list<array<string, mixed>>
      */
-    private static function queryParameters(array $query): array
+    private static function parameters(Endpoint $endpoint): array
     {
-        $parameter = static fn(string $name, string $rule): array => [
-            'name' => $name, 'in' => 'query', ...FieldSchema::field($rule),
-        ];
+        $path = self::pathSchemas($endpoint);
+        $schema = self::inputSchema($endpoint);
+        $query = ($endpoint->action->readsQuery() ? (array) $schema['properties'] : [])
+            + ($endpoint->action->isPaginated ? self::PAGE : []);
 
-        return array_map($parameter, array_keys($query), $query);
+        return array_map(static fn(string $name): array => [
+            'name' => $name,
+            'in' => isset($path[$name]) ? 'path' : 'query',
+            'required' => in_array($name, $schema['required'], true),
+            'schema' => ($path + $query)[$name],
+        ], array_keys($path + $query));
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    private static function pageParameters(Route $route): array
-    {
-        $schemas = Pagination::parameters($route->handler);
-        $parameter = static fn(string $name, array $schema): array => [
-            'name' => $name, 'in' => 'query', 'required' => false, 'schema' => $schema,
-        ];
-
-        return array_map($parameter, array_keys($schemas), $schemas);
-    }
-
-    /**
-     * @param array<string, string> $rules
+     * The body of a route, a form when it holds a file.
      *
      * @return array<string, mixed>
      */
-    private static function requestBody(array $rules): array
+    private static function body(Endpoint $endpoint): array
     {
-        $type = Rule::takeFiles($rules) ? 'multipart/form-data' : 'application/json';
+        $params = $endpoint->action->params;
 
-        return ['required' => true, 'content' => [$type => ['schema' => FieldSchema::body($rules)]]];
+        if ($params === null || $endpoint->action->readsQuery()) {
+            return [];
+        }
+
+        $type = $params->takesFiles() ? 'multipart/form-data' : 'application/json';
+
+        return ['required' => true, 'content' => [$type => ['schema' => $params->schema()]]];
     }
 
     /**
-     * The success of the route, with its body unless it has none, then the errors it can answer.
-     *
-     * @return array<int|string, mixed> status codes as keys
+     * @return array<int, array<string, mixed>> by status
      */
-    private static function responses(Route $route): array
+    private static function success(Endpoint $endpoint): array
     {
-        [$status, $description] = self::SUCCESS[$route->method] ?? ['200', 'Success, in the data envelope'];
-        $success = ['description' => $description] + self::content($route, $status);
+        $schema = ResponseSchema::of($endpoint->action);
+        $content = $schema === null ? [] : ['content' => ['application/json' => ['schema' => $schema]]];
 
-        return [$status => $success] + self::errors($route) + ['default' => self::PROBLEM];
+        return [ResponseSchema::status($endpoint->action) => ['description' => 'Success'] + $content];
     }
 
     /**
-     * The body of the success: none for a `204`, nor for a handler whose answer has no known schema.
+     * The problems that the route itself makes possible; `default` stands for any other one.
      *
-     * @return array{content?: array<string, mixed>}
+     * @return array<int|string, array<string, string>> by status
      */
-    private static function content(Route $route, string $status): array
+    private static function problems(Endpoint $endpoint): array
     {
-        $schema = $route->responseSchema ?? ResponseSchema::of($route->handler);
+        $action = $endpoint->action;
+        $possible = array_filter([
+            400 => $action->isPaginated || ($action->params !== null && !$action->readsQuery()),
+            401 => self::needsSession($endpoint->route),
+            404 => self::pathSchemas($endpoint) !== [],
+            422 => $action->params !== null,
+            'default' => true,
+        ]);
 
-        return $status === '204' ? [] : self::jsonContent($schema);
-    }
-
-    /**
-     * @param array<string, mixed>|null $schema
-     *
-     * @return array{content?: array<string, mixed>}
-     */
-    private static function jsonContent(?array $schema): array
-    {
-        return $schema === null ? [] : ['content' => ['application/json' => ['schema' => $schema]]];
-    }
-
-    /**
-     * `400` for a bad page, `401` without a session, `404` for a missing path parameter, `422` for invalid fields.
-     *
-     * @return array<int, array<string, string>> by status
-     */
-    private static function errors(Route $route): array
-    {
-        $answers = [
-            '400' => Pagination::parameters($route->handler) !== [],
-            '401' => self::isProtected($route),
-            '404' => $route->pattern->parameters !== [],
-            '422' => $route->rules !== [],
-        ];
-
-        $answered = array_filter($answers, static fn(bool $answers): bool => $answers);
-
-        return array_map(static fn(): array => self::PROBLEM, $answered);
+        return array_map(static fn(): array => self::PROBLEM, $possible);
     }
 }

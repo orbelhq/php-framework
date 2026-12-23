@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Contracts;
+
+use Orbel\Database\DatabaseException;
+use Orbel\Database\Migrator;
+use Orbel\Filesystem\Folders;
+use Override;
+
+/**
+ * How the migrations are applied, on each engine.
+ */
+abstract class MigratorContract extends SqlTestCase
+{
+    private string $folder;
+
+    protected Migrator $migrator;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->folder = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
+        Folders::create($this->folder, Folders::PRIVATE_FOLDER);
+        $this->write('0001_create_notes', "CREATE TABLE notes (id {$this->id()}, title VARCHAR(20) NOT NULL);");
+        $this->migrator = new Migrator($this->database, $this->folder);
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        Folders::remove($this->folder);
+    }
+
+    public function testEachFileIsAppliedOnceInTheOrderOfItsName(): void
+    {
+        self::assertSame(['0001_create_notes.sql'], $this->migrator->migrate());
+        self::assertSame([], $this->migrator->migrate());
+
+        $this->write('0003_add_second', "INSERT INTO notes (title) VALUES ('second');");
+        $this->write('0002_add_first', "INSERT INTO notes (title) VALUES ('first');");
+
+        self::assertSame(['0002_add_first.sql', '0003_add_second.sql'], $this->migrator->migrate());
+        self::assertSame(
+            ['first', 'second'],
+            array_column($this->database->select('SELECT title FROM notes ORDER BY id'), 'title'),
+        );
+    }
+
+    public function testTheStatusSaysWhenEachFileWasApplied(): void
+    {
+        self::assertSame([null], array_values($this->migrator->status()));
+        $this->migrator->migrate();
+
+        self::assertMatchesRegularExpression(
+            '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/',
+            (string) ($this->migrator->status()['0001_create_notes.sql'] ?? null),
+        );
+    }
+
+    public function testAFileThatFailsIsNamedAndNotRecorded(): void
+    {
+        $this->write('0002_broken', 'INSERT INTO nowhere VALUES (1);');
+
+        try {
+            $this->migrator->migrate();
+            self::fail('The second file should fail.');
+        } catch (DatabaseException $error) {
+            self::assertStringStartsWith('Migration "0002_broken.sql" failed: SQLSTATE', $error->getMessage());
+        }
+
+        self::assertNull($this->migrator->status()['0002_broken.sql'] ?? null);
+        self::assertNotNull($this->migrator->status()['0001_create_notes.sql'] ?? null);
+    }
+
+    protected function write(string $name, string $sql): void
+    {
+        file_put_contents($this->folder . '/' . $name . '.sql', $sql);
+    }
+}

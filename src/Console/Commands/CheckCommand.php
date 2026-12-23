@@ -45,7 +45,12 @@ final readonly class CheckCommand implements Command
         $tools = array_map($this->step(...), array_keys(self::STEPS), self::STEPS);
         $steps = [$this->bypassStep(), ...$tools, self::stepOf('tests', new TestRun($this->runner)->run())];
         $passed = array_all($steps, static fn(array $step): bool => $step['passed']);
-        self::print($arguments, $output, $passed, $steps);
+
+        if ($arguments->json()) {
+            $output->json(['passed' => $passed, 'steps' => $steps]);
+        } else {
+            self::print($steps, $output);
+        }
 
         return $passed ? 0 : 1;
     }
@@ -89,14 +94,8 @@ final readonly class CheckCommand implements Command
     /**
      * @param list<array{name: string, passed: bool, exit_code: int, output: string}> $steps
      */
-    private static function print(Arguments $arguments, Output $output, bool $passed, array $steps): void
+    private static function print(array $steps, Output $output): void
     {
-        if ($arguments->json()) {
-            $output->json(['passed' => $passed, 'steps' => $steps]);
-
-            return;
-        }
-
         foreach ($steps as $step) {
             self::report($step, $output);
         }

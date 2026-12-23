@@ -1,8 +1,0 @@
-
-    /**
-     * @param array<string, mixed> $values
-     */
-    public function create(array $values): {{name}}
-    {
-        return $this->repository->create($values);
-    }

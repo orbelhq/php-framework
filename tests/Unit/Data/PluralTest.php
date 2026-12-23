@@ -5,28 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Data;
 
 use Orbel\Data\Plural;
-use Orbel\Data\Storage;
-use Orbel\Filesystem\Folders;
-use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PluralTest extends TestCase
 {
-    private string $directory;
-
-    #[Override]
-    protected function setUp(): void
-    {
-        $this->directory = sys_get_temp_dir() . '/orbel-plural-' . bin2hex(random_bytes(4));
-    }
-
-    #[Override]
-    protected function tearDown(): void
-    {
-        Folders::remove($this->directory);
-    }
-
     /**
      * @return array<string, array{string, string}>
      */
@@ -76,13 +59,5 @@ final class PluralTest extends TestCase
     public function testAWordWithoutAnSIsAlreadySingular(): void
     {
         self::assertSame('data', Plural::singular('data'));
-    }
-
-    public function testTheRepositoryOfACategoryStoresItInCategories(): void
-    {
-        $path = $this->directory;
-        new CategoryRepository(new Storage($path))->create(['name' => 'Jazz']);
-
-        self::assertFileExists($path . '/data/categories.json');
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http;
 
 use LogicException;
+use Orbel\Filesystem\Blocks;
 use Psr\Http\Message\ResponseInterface;
 
 /**
