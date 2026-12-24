@@ -7,6 +7,7 @@ namespace Orbel\Foundation;
 use Closure;
 use Orbel\Http\HttpException;
 use Orbel\Http\JsonResponse;
+use Orbel\Http\RequestPath;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -47,7 +48,7 @@ final readonly class EntryPoints
      */
     public static function path(ServerRequestInterface $request): string
     {
-        $path = $request->getUri()->getPath();
+        $path = RequestPath::of($request);
 
         return str_ends_with($path, '/') ? substr($path, 0, -1) : $path;
     }

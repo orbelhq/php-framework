@@ -39,6 +39,24 @@ Patch releases never need one.
 - A class that extends `HttpException` becomes an error of its domain, which `$app->problems()` gives its status.
 - A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger.
 
+## From 3.3 to 3.4
+
+No signature breaks. A project may have to change:
+
+- A route whose SQL runs for more than 30 seconds sets `DATABASE_TIMEOUT`, in seconds. Behind a PgBouncer that shares a
+  connection between transactions, set it to 0 and give the limit to the user of the database, with
+  `ALTER ROLE app SET statement_timeout = '30s'`.
+- `max_execution_time` of PHP stays above `DATABASE_TIMEOUT` and 10 seconds under FrankenPHP, where it counts the time of a
+  statement: at 30, its own default, it stops the worker before the database answers. The image of the skeleton sets 60.
+- A migration that waits for a table for more than 5 seconds fails: the deployment runs `orbel migrate` again.
+- Under PHP-FPM, run `orbel cache prune` every 5 minutes. A command of the project that calls `deleteExpired()` of
+  `DatabaseSessions` is no longer needed. Run `orbel cache prune` once before the workers when the table has millions of
+  expired rows: a command has no limit of time.
+- `maxBody()` now counts for a handler that takes the request itself: raise it where a larger body was read.
+- A handler that calls `exit()` returns a response instead: it now answers `500`.
+- On MySQL, `select()` and `run()` take one statement, and `runScript()` several.
+- Copy the `Caddyfile` of the `Dockerfile` of a new project: Caddy reads the body of a request before it takes a worker.
+
 ## From 3.2 to 3.3
 
 No signature breaks. A project may have to change:

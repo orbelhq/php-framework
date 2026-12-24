@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Throttle;
 
 use InvalidArgumentException;
+use Orbel\Cache\BoundedCounter;
+use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
+use Orbel\Cache\CounterFullException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\RequestId;
@@ -20,7 +23,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * counter. Behind a load balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address.
  * Beyond the limit, answers `429` with `Retry-After`. Every response carries its limit in `RateLimit-Policy`
  * and what is left of it in `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12). When the counter fails, the request
- * answers `500` and the error is logged.
+ * answers `500` and the error is logged. When it is full, the clients that it knows keep their count, and the new ones
+ * share one by network: /16 in IPv4, /32 in IPv6. Past its bound of networks too, all the others share a single one: no
+ * request ever passes uncounted.
  */
 final class Throttle implements MiddlewareInterface
 {
@@ -28,10 +33,18 @@ final class Throttle implements MiddlewareInterface
 
     private int $seconds = 60;
 
+    private readonly Counter $counter;
+
+    /**
+     * @param Counter $counter the cache of Orbel, whose files are bounded here, or one of the project, which bounds
+     *                         what it holds itself
+     */
     public function __construct(
-        private readonly Counter $counter,
+        Counter $counter,
         private readonly TrustedProxies $proxies = new TrustedProxies(),
-    ) {}
+    ) {
+        $this->counter = $counter instanceof Cache ? new BoundedCounter($counter) : $counter;
+    }
 
     /**
      * A copy that allows this many requests per client in this many seconds (60 in 60 by default).
@@ -58,9 +71,7 @@ final class Throttle implements MiddlewareInterface
     {
         $now = time();
         $window = intdiv($now, $this->seconds);
-        $client = hash('sha256', self::client($this->proxies->clientIp($request)));
-        $key = sprintf('throttle.%d.%d.%s.%d', $this->requests, $this->seconds, $client, $window);
-        $count = $this->counter->increment($key, $this->seconds);
+        $count = $this->count($this->proxies->clientIp($request), $window);
         $reset = ($window + 1) * $this->seconds - $now;
 
         $response = $count > $this->requests
@@ -68,6 +79,37 @@ final class Throttle implements MiddlewareInterface
             : $handler->handle($request);
 
         return $this->tells($response, max(0, $this->requests - $count), $reset);
+    }
+
+    /**
+     * The requests of the client in the window, this one included. When the counter takes no new client, those of its
+     * network; when it takes no new network, those of all the others together. What nothing counts is refused.
+     */
+    private function count(string $address, int $window): int
+    {
+        $shares = [
+            'throttle' => self::client($address),
+            'throttle-network' => self::network($address),
+            'throttle-others' => 'all',
+        ];
+
+        foreach ($shares as $family => $client) {
+            try {
+                return $this->increment($family, $client, $window);
+            } catch (CounterFullException) {
+                continue;
+            }
+        }
+
+        return $this->requests + 1;
+    }
+
+    private function increment(string $family, string $client, int $window): int
+    {
+        $hash = hash('sha256', $client);
+        $key = sprintf('%s-%d-%d.%s.%d', $family, $this->requests, $this->seconds, $hash, $window);
+
+        return $this->counter->increment($key, $this->seconds);
     }
 
     /**
@@ -107,5 +149,15 @@ final class Throttle implements MiddlewareInterface
             strlen($packed) === 16 => bin2hex(substr($packed, 0, 8)),
             default => (string) inet_ntop($packed),
         };
+    }
+
+    /**
+     * The network that an address belongs to, as a registry gives it to one operator.
+     */
+    private static function network(string $address): string
+    {
+        $packed = TrustedProxies::pack($address);
+
+        return $packed === null ? $address : bin2hex(substr($packed, 0, strlen($packed) === 16 ? 4 : 2));
     }
 }

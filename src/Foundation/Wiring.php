@@ -6,13 +6,18 @@ namespace Orbel\Foundation;
 
 use Closure;
 use Orbel\Cache\Cache;
+use Orbel\Cache\Counter;
 use Orbel\Container\Container;
 use Orbel\Database\Database;
+use Orbel\Database\Prunable;
 use Orbel\Idempotency\Keys;
 use Orbel\Log\RequestLog;
 use Orbel\Log\RequestLogger;
 use Orbel\Routing\Endpoint;
 use Orbel\Session\RequireSession;
+use Orbel\Session\SessionStore;
+use Orbel\Throttle\Throttle;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use ReflectionClass;
 
@@ -71,7 +76,26 @@ final readonly class Wiring
 
     public function pruner(): Pruner
     {
-        return new Pruner($this->container->make(Cache::class), $this->keys());
+        return new Pruner($this->container->make(Cache::class), $this->prunables(...));
+    }
+
+    /**
+     * The services that keep rows in the database for a time: those of Orbel do.
+     *
+     * @return list<Prunable>
+     */
+    private function prunables(): array
+    {
+        $stores = [
+            $this->container->make(SessionStore::class),
+            $this->container->make(Counter::class),
+            $this->keys(),
+        ];
+
+        return array_values(array_filter(
+            $stores,
+            static fn(?object $store): bool => $store instanceof Prunable,
+        ));
     }
 
     /**
@@ -102,14 +126,43 @@ final readonly class Wiring
     private function entryPoints(): EntryPoints
     {
         $hosts = $this->container->make(Hosts::class);
-        $check = fn(Closure $check): Closure => fn(): mixed => $this->container->call($check);
-        $readiness = new Readiness($this->lazy(Database::class), $this->keys(), array_map($check, $this->app->checks));
+        $readiness = new Readiness($this->lazy(Database::class), $this->keys(), $this->checks());
 
         return new EntryPoints(
             $readiness,
             $this->app->isDebug || $hosts->listed !== [] ? $hosts : null,
             $this->app->isDebug ? $this->documentation() : null,
         );
+    }
+
+    /**
+     * What `/ready` checks beside the database: what the project adds, and the counter when the API, a group or a route
+     * limits its clients, as a full disk would then answer `500` to all of them.
+     *
+     * @return list<Closure(): mixed>
+     */
+    private function checks(): array
+    {
+        $call = fn(Closure $check): Closure => fn(): mixed => $this->container->call($check);
+        $checks = array_map($call, $this->app->checks);
+
+        return $this->isLimited()
+            ? [...$checks, fn(): int => $this->container->make(Counter::class)->increment('orbel.ready', 60)]
+            : $checks;
+    }
+
+    /**
+     * Whether a `Throttle`, or its class, is a middleware of the API or of one of its routes, which have those of their
+     * groups.
+     */
+    private function isLimited(): bool
+    {
+        $isThrottle = static fn(string|MiddlewareInterface $middleware): bool => $middleware instanceof Throttle
+            || $middleware === Throttle::class;
+        $isRouteLimited = static fn(Endpoint $endpoint): bool => array_any($endpoint->route->middlewares, $isThrottle);
+
+        return array_any($this->app->middlewares, $isThrottle)
+            || array_any($this->app->router->endpoints, $isRouteLimited);
     }
 
     /**

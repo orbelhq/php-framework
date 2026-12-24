@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Foundation;
 
 use LogicException;
+use Orbel\Cache\Counter;
+use Orbel\Cache\DatabaseCounter;
 use Orbel\Container\Container;
 use Orbel\Container\ContainerException;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Route;
+use Orbel\Session\DatabaseSessions;
 use Orbel\Session\SessionStore;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
@@ -98,6 +101,23 @@ final class WiringTest extends TestCase
         $logger->during(['request_id' => 'r1'], $save);
 
         self::assertSame([['request_id' => 'r1']], $written->contexts);
+    }
+
+    public function testThePruneDeletesTheRowsThatOrbelKeepsInTheDatabase(): void
+    {
+        $app = self::app();
+        $app->services([Counter::class => DatabaseCounter::class, SessionStore::class => DatabaseSessions::class]);
+        $database = $app->service(Database::class);
+        $sessions = $app->service(SessionStore::class);
+        $database->runScript('CREATE TABLE sessions (id TEXT PRIMARY KEY, content TEXT, expires_at INTEGER);'
+            . 'CREATE TABLE counters (id TEXT PRIMARY KEY, hits INTEGER, expires_at INTEGER);');
+        $app->service(Counter::class)->increment('old', 0);
+        $sessions->set('old', [], 0);
+        $sessions->set('new', [], 60);
+
+        self::assertTrue($app->wiring->pruner()->prune());
+        $count = static fn(string $table): int => count($database->select('SELECT id FROM ' . $table));
+        self::assertSame([0, 1], [$count('counters'), $count('sessions')]);
     }
 
     private static function app(): Application

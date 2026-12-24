@@ -63,6 +63,11 @@ final readonly class Hydrator
         $this->casts = array_combine(array_map($name, $this->fields), array_map(self::castOf(...), $this->fields));
     }
 
+    public function hasField(string $name): bool
+    {
+        return array_key_exists($name, $this->casts);
+    }
+
     /**
      * @param array<array-key, mixed> $row
      *

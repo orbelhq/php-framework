@@ -20,8 +20,8 @@ use Psr\Log\LoggerInterface;
  * so that a new version of PHP or of a package never stops the API. An error that `error_reporting()` leaves out
  * stays silent.
  *
- * A fatal error, such as the memory or the time limit, ends PHP itself: it is logged, then answered when nothing
- * of a response has left.
+ * A fatal error, such as the memory or the time limit, ends PHP itself, and so does an `exit()`: it is logged, then
+ * answered when nothing of a response has left.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -95,28 +95,37 @@ final readonly class PhpErrors implements MiddlewareInterface
     }
 
     /**
-     * When PHP stops on a fatal error, logs it and runs the answer.
+     * When PHP stops on a fatal error, or while it serves a request, by an `exit()`, logs it and runs the answer. PHP
+     * also stops when the client leaves: nobody waits for that answer.
      *
      * @param Closure(): void $answer
      */
-    public function onFatal(Closure $answer): void
+    public function onStop(OpenRequest $open, Closure $answer): void
     {
-        register_shutdown_function(fn() => $this->stopped(error_get_last(), $answer));
+        register_shutdown_function(fn() => $this->stopped(error_get_last(), $open, $answer));
     }
 
     /**
      * @param ?array{type: int, message: string, file: string, line: int} $error the last error of PHP
      * @param Closure(): void $answer
      */
-    public function stopped(?array $error, Closure $answer): void
+    public function stopped(?array $error, OpenRequest $open, Closure $answer): void
     {
-        if ($error === null || !in_array($error['type'], self::FATAL, true)) {
-            return;
-        }
+        $isFatal = $error !== null && in_array($error['type'], self::FATAL, true);
 
-        $context = ['message' => $error['message'], 'file' => $error['file'], 'line' => $error['line']];
-        ($this->log)()?->critical('PHP stopped: {message} in {file}:{line}', $context);
-        $answer();
+        if ($isFatal) {
+            $context = array_diff_key($error, ['type' => true]);
+            ($this->log)()?->critical('PHP stopped: {message} in {file}:{line}', $context);
+            $answer();
+        } elseif ($open->isOpen && connection_aborted() === 0) {
+            $this->exited();
+            $answer();
+        }
+    }
+
+    private function exited(): void
+    {
+        ($this->log)()?->critical('The code called exit() before the answer: return a response instead.');
     }
 
     /**

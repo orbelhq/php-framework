@@ -27,14 +27,22 @@ final class ThrowableContext
     {
         $previous = self::previous($error);
 
-        return ['class' => $error::class, 'message' => $error->getMessage(), 'at' => self::place($error)]
+        return ['class' => $error::class, 'message' => self::message($error), 'at' => self::place($error)]
             + ($previous === [] ? [] : ['previous' => $previous])
             + ['trace' => self::trace($error)];
     }
 
     public static function summary(Throwable $error): string
     {
-        return $error::class . ': ' . $error->getMessage();
+        return $error::class . ': ' . self::message($error);
+    }
+
+    /**
+     * The message, without the values of the rows that a database quotes in it: they belong to the clients.
+     */
+    public static function message(Throwable $error): string
+    {
+        return SqlMessage::masked($error->getMessage());
     }
 
     /**

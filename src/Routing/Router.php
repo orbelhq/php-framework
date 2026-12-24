@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use LogicException;
 use Orbel\Http\Deprecation;
 use Orbel\Http\HttpException;
+use Orbel\Http\RequestPath;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -81,7 +82,7 @@ final class Router
     public function match(ServerRequestInterface $request): RouteMatch
     {
         return $this->find($request)
-            ?? throw new HttpException(404, sprintf('No route matches "%s".', $request->getUri()->getPath()));
+            ?? throw new HttpException(404, sprintf('No route matches "%s".', RequestPath::of($request)));
     }
 
     /**
@@ -89,7 +90,7 @@ final class Router
      */
     public function find(ServerRequestInterface $request): ?RouteMatch
     {
-        $path = $request->getUri()->getPath();
+        $path = RequestPath::of($request);
         $version = ltrim($request->getHeaderLine('Accept-Version'), 'v');
         $match = $this->tree->match($path);
 

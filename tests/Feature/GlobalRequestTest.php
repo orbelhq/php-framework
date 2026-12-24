@@ -6,6 +6,9 @@ namespace Orbel\Tests\Feature;
 
 use Orbel\Foundation\GlobalRequest;
 use Orbel\Http\TrustedProxies;
+use Orbel\Routing\Route;
+use Orbel\Testing\TestClient;
+use Orbel\Tests\Fixtures\Api;
 use Override;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -71,6 +74,28 @@ final class GlobalRequestTest extends TestCase
         $request = self::request();
 
         self::assertSame([$path, $host], [$request->getUri()->getPath(), $request->getHeaderLine('Host')]);
+    }
+
+    /**
+     * PSR-7 hides the double slash that starts a path: a proxy that guards `/admin/` would let it pass.
+     */
+    #[TestWith(['//ping', 404])]
+    #[TestWith(['///ping', 404])]
+    #[TestWith(['//health', 404])]
+    #[TestWith(['http://api.test//ping?a=//b', 404])]
+    #[TestWith(['/ping//', 404])]
+    #[TestWith(['/ping?a=//b', 200])]
+    #[TestWith(['/ping/', 200])]
+    public function testADoubleSlashIsAPathOfItsOwn(string $target, int $status): void
+    {
+        $_SERVER['REQUEST_URI'] = $target;
+        $client = new TestClient(Api::of([Route::get('/ping', static fn(): array => [])]));
+
+        $hosted = $client->send(self::request())->status();
+        // HTTP/1.0 asks for no Host.
+        $_SERVER['HTTP_HOST'] = '';
+
+        self::assertSame([$status, $status], [$hosted, $client->send(self::request())->status()]);
     }
 
     public function testATrustedProxyGivesTheScheme(): void

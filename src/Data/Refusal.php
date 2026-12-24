@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Data;
 
+use Orbel\Database\DatabaseException;
 use Orbel\Database\Dialect;
 use Orbel\Domain\RefusedException;
 use PDOException;
@@ -25,6 +26,15 @@ final class Refusal
     public static function isTaken(PDOException $error): bool
     {
         return array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isTaken($error));
+    }
+
+    /**
+     * Whether the statement names a column that is not there, or that no database could have.
+     */
+    public static function isUnknownColumn(DatabaseException|PDOException $error): bool
+    {
+        return $error instanceof DatabaseException
+            || array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isUnknownColumn($error));
     }
 
     /**

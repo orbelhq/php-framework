@@ -12,6 +12,7 @@ use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\RecordingSapi;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -42,7 +43,7 @@ final class WorkerErrorsTest extends TestCase
 
     public function testAFatalErrorIsLoggedAndAnswered500(): void
     {
-        [$output, $log] = self::exhausted('run');
+        [$output, $log] = self::stopped('run');
 
         self::assertSame('{"type":"about:blank","title":"Internal Server Error","status":500}', $output);
         self::assertStringContainsString(self::STOPPED, $log);
@@ -50,19 +51,29 @@ final class WorkerErrorsTest extends TestCase
 
     public function testAFatalErrorIsLoggedAndLeftForTheServerToAnswer(): void
     {
-        [$output, $log] = self::exhausted('serve');
+        [$output, $log] = self::stopped('serve');
 
         self::assertSame('', $output);
         self::assertStringContainsString(self::STOPPED, $log);
     }
 
-    /**
-     * @return array{string, string} what a worker that fills its memory wrote on its output, and its log
-     */
-    private static function exhausted(string $method): array
+    #[TestWith(['run', '{"type":"about:blank","title":"Internal Server Error","status":500}'])]
+    #[TestWith(['serve', ''])]
+    public function testAHandlerThatExitsIsLoggedAndNeverAnswersAnEmpty200(string $method, string $answer): void
     {
-        $worker = dirname(__DIR__) . '/Fixtures/exhausted-worker.php';
-        $command = [PHP_BINARY, '-d', 'memory_limit=16M', $worker, $method];
+        [$output, $log] = self::stopped($method, 'exit');
+
+        self::assertSame($answer, $output);
+        self::assertStringContainsString('CRITICAL The code called exit() before the answer', $log);
+    }
+
+    /**
+     * @return array{string, string} what a worker that fills its memory, or exits, wrote on its output, and its log
+     */
+    private static function stopped(string $method, string $route = 'fill'): array
+    {
+        $worker = dirname(__DIR__) . '/Fixtures/stopped-worker.php';
+        $command = [PHP_BINARY, '-d', 'memory_limit=16M', $worker, $method, $route];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
         $written = [(string) stream_get_contents($pipes[1]), (string) stream_get_contents($pipes[2])];

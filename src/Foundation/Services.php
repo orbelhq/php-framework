@@ -16,6 +16,7 @@ use Orbel\Database\Migrator;
 use Orbel\Filesystem\Uploads;
 use Orbel\Http\TrustedProxies;
 use Orbel\Idempotency\Keys;
+use Orbel\Log\LogFormat;
 use Orbel\Log\Logger;
 use Orbel\Log\RequestLog;
 use Orbel\Log\RequestLogger;
@@ -38,7 +39,7 @@ final class Services
         $container = new Container();
         self::refuseInternals($container);
         $container->instance(Env::class, $env);
-        $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
+        $container->instance(LoggerInterface::class, RequestLogger::around(self::logger($env)));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
         $container->instance(Uploads::class, new Uploads($env->path('UPLOAD_PATH', 'storage/uploads')));
@@ -48,6 +49,13 @@ final class Services
         self::addSessions($container, $env);
 
         return $container;
+    }
+
+    private static function logger(Env $env): Logger
+    {
+        $format = LogFormat::named($env->get('LOG_FORMAT', LogFormat::Text->value));
+
+        return new Logger($env->get('LOG_LEVEL', 'info'), format: $format);
     }
 
     /**

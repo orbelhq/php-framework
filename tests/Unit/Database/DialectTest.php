@@ -33,6 +33,7 @@ final class DialectTest extends TestCase
     public function testARowThatIsThereStaysOrChanges(Dialect $dialect, string $stays, string $changes): void
     {
         self::assertSame([$stays, $changes], [$dialect->upsert(), $dialect->upsert('a', 'b')]);
+        self::assertSame($changes, $dialect->upsertAs(['a' => '?', 'b' => '?']));
     }
 
     #[TestWith([Dialect::Sqlite, 'HY000', 5])]
@@ -44,6 +45,14 @@ final class DialectTest extends TestCase
         $error = self::error($state, $code);
 
         self::assertSame([true, false], [$dialect->isBusy($error), $dialect->isLost($error)]);
+    }
+
+    #[TestWith([Dialect::Postgres, '42703', 7])]
+    #[TestWith([Dialect::Mysql, '42S22', 1054])]
+    public function testAColumnThatIsNotThereIsNamedByItsState(Dialect $dialect, string $state, int $code): void
+    {
+        self::assertTrue($dialect->isUnknownColumn(self::error($state, $code)));
+        self::assertFalse($dialect->isUnknownColumn(self::error('42P01', $code + 1)));
     }
 
     #[TestWith([Dialect::Postgres, 'HY000', 7])]
@@ -100,5 +109,13 @@ final class DialectTest extends TestCase
         $error->errorInfo = [$state, $code, $message];
 
         return $error;
+    }
+
+    #[TestWith([Dialect::Sqlite, null])]
+    #[TestWith([Dialect::Postgres, 'SET statement_timeout = 2000'])]
+    #[TestWith([Dialect::Mysql, 'SET SESSION innodb_lock_wait_timeout = 2 /*!50708 , max_execution_time = 2000 */'])]
+    public function testAStatementHasALimitOfTime(Dialect $dialect, ?string $sql): void
+    {
+        self::assertSame($sql, $dialect->limit(2));
     }
 }

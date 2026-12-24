@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Database;
 
 use Closure;
+use Orbel\Database\Connection;
 use Orbel\Database\Database;
+use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\LosableServer;
+use Orbel\Tests\Fixtures\ServerOnSqlite;
+use Orbel\Tests\Fixtures\SqlError;
 use Override;
 use PDO;
 use PDOException;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -67,8 +72,35 @@ final class LostConnectionTest extends TestCase
 
         self::add($this->db, 'php');
         self::assertSame(1, $this->db->lastId());
-        self::assertSame(2, $this->server->opened);
+        self::assertSame(3, $this->server->opened);
         self::assertSame(PDO::ERRMODE_EXCEPTION, $this->server->last->getAttribute(PDO::ATTR_ERRMODE));
+    }
+
+    /**
+     * The driver of MySQL alone reads this setting: a frozen server accepts the connection, then says nothing.
+     *
+     * @param list<string> $expected
+     */
+    #[TestWith([30, ['35', '5', '5', '35']])]
+    #[TestWith([0, ['86400', '5', '5', '86400']])]
+    public function testAfterAFailureAConnectionThatWaitsLittleIsTriedFirst(int $limit, array $expected): void
+    {
+        $waits = [];
+        $server = new DroppedSqlite('sqlite::memory:');
+        $connection = new Connection(static function () use (&$waits, $server): PDO {
+            $waits[] = ini_get('mysqlnd.net_read_timeout');
+
+            return count($waits) === 2 ? throw new SqlError('08006') : $server;
+        });
+        $connection->limit($limit);
+        $connection->pdo();
+        $server->isLost = true;
+        $connection->recheck();
+        self::refusal($connection->pdo(...));
+        $connection->pdo();
+
+        // The last one is the setting of PHP, put back.
+        self::assertSame([...$expected, '86400'], [...$waits, ini_get('mysqlnd.net_read_timeout')]);
     }
 
     public function testATransactionStartsOnTheNewConnection(): void
@@ -97,15 +129,17 @@ final class LostConnectionTest extends TestCase
     }
 
     /**
-     * @param Closure(): int $write
+     * @param Closure(): mixed $write
      */
     private static function refusal(Closure $write): string
     {
         try {
-            return (string) $write();
+            $write();
         } catch (PDOException $error) {
             return $error->getMessage();
         }
+
+        return '';
     }
 
     private static function add(Database $db, string $name): int
@@ -116,5 +150,30 @@ final class LostConnectionTest extends TestCase
     private function createTags(): void
     {
         $this->db->runScript('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT)');
+    }
+
+    public function testTheLimitOfAStatementIsSetOnceOnEachConnection(): void
+    {
+        $opened = [];
+        $database = new Database(static function () use (&$opened): PDO {
+            return $opened[] = new ServerOnSqlite('pgsql', 'app');
+        });
+        $database->select('SELECT 1');
+        $database->limit(30);
+        $database->select('SELECT 1');
+        $database->limit(30);
+        $database->select('SELECT 1');
+
+        self::assertSame(['SET statement_timeout = 30000'], $opened[0]->scripts ?? null);
+    }
+
+    public function testWithoutALimitTheDatabaseKeepsItsOwn(): void
+    {
+        $server = new ServerOnSqlite('pgsql', 'app');
+        $database = new Database($server);
+        $database->limit(0);
+        $database->select('SELECT 1');
+
+        self::assertSame([], $server->scripts);
     }
 }

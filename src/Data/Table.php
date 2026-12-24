@@ -6,8 +6,10 @@ namespace Orbel\Data;
 
 use Closure;
 use LogicException;
+use Orbel\Database\DatabaseException;
 use Orbel\Domain\NotFoundException;
 use Orbel\Domain\TakenException;
+use Orbel\Validation\ValidationException;
 use PDOException;
 
 /**
@@ -38,15 +40,35 @@ final readonly class Table
      * @param iterable<string, mixed> $query
      *
      * @return Page<T>
+     *
+     * @throws ValidationException when `sort` names no column, which the API answers with `422`
      */
     public function paginate(PageRequest $page, iterable $query = []): Page
     {
         $where = array_filter(Values::of($query), static fn(mixed $value): bool => $value !== null);
         $sort = is_string($where['sort'] ?? null) ? $where['sort'] : 'id';
         unset($where['sort']);
-        $rows = array_map($this->hydrator->hydrate(...), $this->rows->page($where, $sort, $page));
+        $rows = array_map($this->hydrator->hydrate(...), $this->sorted($where, $sort, $page));
 
         return new Page($rows, $this->rows->count($where), $page);
+    }
+
+    /**
+     * The client chooses the order: a column that is not there is its mistake, unless the model has the field.
+     *
+     * @param array<string, mixed> $where
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function sorted(array $where, string $sort, PageRequest $page): array
+    {
+        try {
+            return $this->rows->page($where, $sort, $page);
+        } catch (DatabaseException|PDOException $error) {
+            $isOwn = $this->hydrator->hasField(ltrim($sort, '-')) || !Refusal::isUnknownColumn($error);
+
+            throw $isOwn ? $error : new ValidationException(['sort' => ['The sort field names no field of the list.']]);
+        }
     }
 
     /**

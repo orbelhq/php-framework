@@ -122,15 +122,15 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator` |
+| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and whose statements it limits (`DATABASE_TIMEOUT`); migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
 | `Cors` | A middleware that takes the calls of other origins | `Cors` |
-| `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters | `Cache`, `Counter` |
+| `Cache` | A PSR-16 cache in files, shared by the workers of the machine, with exact counters; the same counts in the database, for several machines | `Cache`, `Counter`, `BoundedCounter`, `DatabaseCounter` |
 | `Filesystem` | File operations that raise an exception naming the path, the files that clients sent | `Files`, `Uploads` |
 | `Config` | `.env` and the process environment | `Env` |
-| `Log` | A PSR-3 logger, one line per message on the standard error; the id of a request and of its trace, in the lines of any logger | `Logger`, `RequestLogger`, `RequestId` |
+| `Log` | A PSR-3 logger, one line per message on the standard error, as text or as JSON; the id of a request and of its trace, in the lines of any logger. `SqlMessage` hides the values that a database quotes | `Logger`, `LogFormat`, `RequestLogger`, `RequestId` |
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |
