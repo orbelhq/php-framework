@@ -23,7 +23,7 @@ final class VersionCommandsTest extends ProjectTestCase
             CommandRun::passed(new VersionNewCommand($this->project), []),
         );
         self::assertStringContainsString(
-            "    ->version(2, BookRoutes::all())\n    ->version(3, BookRoutes::all())\n    ->seeds('books');",
+            "    ->version(2, BookRoutes::all())\n    ->version(3, BookRoutes::all());",
             $this->contents(self::FILE),
         );
     }
@@ -38,7 +38,7 @@ final class VersionCommandsTest extends ProjectTestCase
             $printed,
         );
         self::assertStringContainsString(
-            sprintf("BookRoutes::all())\n    ->deprecate(2, '%s', '%s')\n    ->seeds", gmdate('Y-m-d'), $sunset),
+            sprintf("BookRoutes::all())\n    ->deprecate(2, '%s', '%s');", gmdate('Y-m-d'), $sunset),
             $this->contents(self::FILE),
         );
     }

@@ -12,6 +12,17 @@ use PHPUnit\Framework\TestCase;
 
 final class EnvTest extends TestCase
 {
+    #[TestWith(['local', true])]
+    #[TestWith(['development', true])]
+    #[TestWith(['testing', true])]
+    #[TestWith(['production', false])]
+    #[TestWith(['Local', false])]
+    public function testADeveloperWorksInSomeEnvironmentsOnly(string $environment, bool $isDevelopment): void
+    {
+        self::assertSame($isDevelopment, new Env(['APP_ENV' => $environment])->isDevelopment());
+        self::assertFalse(new Env([])->isDevelopment());
+    }
+
     public function testSpacesQuotesCommentsAndEqualSignsAreRead(): void
     {
         $contents = "  # PORT=1\n  NAME = ' Ada ' \nURL=https://example.com/?a=b\nnot a variable\n#=\n";

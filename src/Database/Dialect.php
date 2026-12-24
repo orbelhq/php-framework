@@ -56,6 +56,28 @@ enum Dialect: string
     ];
 
     /**
+     * The query of the script that drops all that the open database holds. On SQLite, the views go first, then the
+     * virtual tables, which take their own tables with them; the script is one transaction, so that an API that runs
+     * meanwhile sees the tables before it or none.
+     */
+    private const array ERASER = [
+        'sqlite' => <<<'SQL'
+            SELECT 'PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE; ' || coalesce(group_concat(statement, ' '), '')
+                || ' COMMIT; PRAGMA foreign_keys = ON;' AS script
+            FROM (
+                SELECT 'DROP ' || type || ' IF EXISTS "' || replace(name, '"', '""') || '";' AS statement
+                FROM sqlite_master WHERE type IN ('table', 'view') AND substr(name, 1, 7) <> 'sqlite_'
+                ORDER BY type = 'table', sql NOT LIKE 'CREATE VIRTUAL%'
+            )
+            SQL,
+        'pgsql' => "SELECT format('DROP SCHEMA %1\$I CASCADE; CREATE SCHEMA %1\$I', current_schema()) AS script",
+        'mysql' => <<<'SQL'
+            SELECT REPLACE('DROP DATABASE `?`; CREATE DATABASE `?`; USE `?`', '?', REPLACE(DATABASE(), '`', '``'))
+                AS script
+            SQL,
+    ];
+
+    /**
      * A plain name, quoted so that `order` or `group` is a name like another. SQLite reads a name between `"` that no
      * column has as a text, and hides the mistake: it takes the quotes of MySQL.
      */
@@ -64,6 +86,14 @@ enum Dialect: string
         $quote = $this === self::Postgres ? '"' : '`';
 
         return $quote . $name . $quote;
+    }
+
+    /**
+     * The query whose only row holds, as `script`, what erases the open database.
+     */
+    public function eraser(): string
+    {
+        return self::ERASER[$this->value];
     }
 
     /**

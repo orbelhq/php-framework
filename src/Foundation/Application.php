@@ -30,8 +30,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * ```php
  * return static fn(Application $app): Application => $app
- *     ->version(1, UserRoutes::all(), OrderRoutes::all())
- *     ->seeds('users', 'orders');
+ *     ->version(1, UserRoutes::all(), OrderRoutes::all());
  * ```
  *
  * Built once by each worker, it answers every request without a global state.
@@ -47,9 +46,6 @@ final class Application implements RequestHandlerInterface
     ];
 
     private const string SEED = 'return static function (Seeder $seeder, UserService $users): void { ... };';
-
-    /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
-    private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
     /**
      * The services of the API, given to a constructor or to a controller by their type.
@@ -99,8 +95,7 @@ final class Application implements RequestHandlerInterface
      */
     public function __construct(public readonly Env $env, private readonly string $folder = '')
     {
-        $this->isDebug = $env->bool('APP_DEBUG')
-            && in_array($env->get('APP_ENV', 'production'), self::DEBUG_ENVIRONMENTS, true);
+        $this->isDebug = $env->bool('APP_DEBUG') && $env->isDevelopment();
         $this->container = Services::of($env, $folder);
         $this->container->instance(self::class, $this);
         $this->router = new Router($this->container);
