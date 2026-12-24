@@ -142,7 +142,7 @@ final readonly class Wiring
 
     /**
      * What `/ready` checks beside the database: what the project adds, and the counter when the API, a group or a route
-     * limits its clients, as a full disk would then answer `500` to all of them.
+     * limits its clients, as a full disk would then answer `503` to all of them.
      *
      * @return list<Closure(): mixed>
      */
