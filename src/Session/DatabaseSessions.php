@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Session;
 
+use Generator;
 use Orbel\Codec\Json;
 use Orbel\Database\Database;
+use Orbel\Database\ExpiredRows;
 use Orbel\Database\Prunable;
 use Override;
 
@@ -54,12 +56,22 @@ final readonly class DatabaseSessions implements SessionStore, Prunable
     }
 
     /**
-     * Deletes the rows of the sessions whose time is over.
+     * Deletes the rows of the sessions whose time is over, a few at a time.
      */
-    #[Override]
     public function deleteExpired(): void
     {
-        $this->database->run('DELETE FROM sessions WHERE expires_at <= ?', [time()]);
+        $this->expired()->delete();
+    }
+
+    #[Override]
+    public function pruning(): Generator
+    {
+        return $this->expired()->deleting();
+    }
+
+    private function expired(): ExpiredRows
+    {
+        return new ExpiredRows($this->database, 'sessions');
     }
 
     /**

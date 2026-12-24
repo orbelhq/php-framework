@@ -33,8 +33,8 @@ No signature breaks. A project may have to change:
   statement: at 30, its own default, it stops the worker before the database answers. The image of the skeleton sets 60.
 - A migration that waits for a table for more than 5 seconds fails: the deployment runs `orbel migrate` again.
 - Under PHP-FPM, run `orbel cache prune` every 5 minutes. A command of the project that calls `deleteExpired()` of
-  `DatabaseSessions` is no longer needed. Run `orbel cache prune` once before the workers when the table has millions of
-  expired rows: a command has no limit of time.
+  `DatabaseSessions` is no longer needed. In 3.4 and 3.5.0, run `orbel cache prune` once before the workers when the table
+  has millions of expired rows: a command has no limit of time.
 - `maxBody()` now counts for a handler that takes the request itself: raise it where a larger body was read.
 - A handler that calls `exit()` returns a response instead: it now answers `500`.
 - On MySQL, `select()` and `run()` take one statement, and `runScript()` several.
