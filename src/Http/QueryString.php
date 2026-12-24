@@ -59,6 +59,16 @@ final readonly class QueryString
         return $this->values[$name] ?? null;
     }
 
+    /**
+     * Whether the client sent the name as PHP writes a list, `page[]=1`: a field of one value never reads it.
+     */
+    public function hasBrackets(string $name): bool
+    {
+        $isBracketed = static fn(int|string $sent): bool => str_starts_with((string) $sent, $name . '[');
+
+        return array_any(array_keys($this->values), $isBracketed);
+    }
+
     public function last(string $name): ?string
     {
         $values = $this->values[$name] ?? [];

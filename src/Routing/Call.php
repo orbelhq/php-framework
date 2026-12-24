@@ -32,14 +32,15 @@ final readonly class Call
     /**
      * The page of a list that the query asks for.
      *
-     * @throws HttpException 400 when there is no such page
+     * @throws HttpException 400 when there is no such page, or for a list of them, `page[]=1`
      */
     public function page(): PageRequest
     {
         $query = new QueryString($this->request->getUri()->getQuery());
+        $sent = static fn(string $name): ?string => $query->hasBrackets($name) ? '' : $query->last($name);
 
         try {
-            return PageRequest::of(['page' => $query->last('page'), 'per_page' => $query->last('per_page')]);
+            return PageRequest::of(['page' => $sent('page'), 'per_page' => $sent('per_page')]);
         } catch (InvalidArgumentException $error) {
             throw new HttpException(400, $error->getMessage());
         }

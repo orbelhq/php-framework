@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\RequestId;
+use Orbel\Http\RequestPath;
 use Orbel\Log\ThrowableContext;
 use Orbel\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
@@ -63,7 +64,7 @@ final readonly class Failures
             'error' => ThrowableContext::summary($error),
             'exception' => $error,
             'method' => $request->getMethod(),
-            'path' => $request->getUri()->getPath(),
+            'path' => RequestPath::of($request),
         ]);
     }
 }

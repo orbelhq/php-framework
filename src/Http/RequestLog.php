@@ -22,7 +22,7 @@ final readonly class RequestLog
         $this->logger->log($this->level, sprintf(
             '%s %s %d %.1f ms',
             $request->getMethod(),
-            $request->getUri()->getPath(),
+            RequestPath::of($request),
             $response->getStatusCode(),
             $milliseconds,
         ), self::context($request));

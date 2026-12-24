@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Foundation;
 
+use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Cache\Counter;
+use Orbel\Foundation\Application;
+use Orbel\Foundation\WorkerRunner;
 use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\ArrayCounter;
+use Orbel\Throttle\Throttle;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ApplicationTest extends TestCase
@@ -39,5 +44,60 @@ final class ApplicationTest extends TestCase
         $this->expectException(LogicException::class);
 
         Api::with()->version(1)->version(1);
+    }
+
+    public function testADatabaseTimeoutBelowZeroStopsTheStart(): void
+    {
+        $this->expectExceptionObject(new InvalidArgumentException('DATABASE_TIMEOUT must be 0 or more, not -1.'));
+
+        new WorkerRunner(Api::with(['DATABASE_TIMEOUT' => '-1']));
+    }
+
+    /**
+     * @param Closure(Application): Application $limit
+     */
+    #[DataProvider('limits')]
+    public function testAnApiThatLimitsItsClientsIsReadyWhileItCounts(Closure $limit): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'orbel-full-');
+        $settings = ['CACHE_PATH' => $file . '/cache', 'DATABASE_URL' => 'sqlite::memory:'];
+
+        try {
+            new TestClient(Api::with($settings))->get('/ready')->assertOk();
+            new TestClient($limit(Api::with($settings)))->get('/ready')->assertStatus(503);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    /**
+     * @return array<string, array{Closure(Application): Application}>
+     */
+    public static function limits(): array
+    {
+        $route = Route::post('/sign-in', static fn(): null => null);
+        $group = Route::group('/admin')->use(Throttle::class)->routes([Route::group('/users')->routes([$route])]);
+
+        return [
+            'throttle()' => [static fn(Application $app): Application => $app->throttle(60, 60)],
+            'the API, by its class' => [static fn(Application $app): Application => $app->use(Throttle::class)],
+            'a group' => [static fn(Application $app): Application => $app->version(1, [$group])],
+            'a route, by its class' => [
+                static fn(Application $app): Application => $app->routes([$route->use(Throttle::class)]),
+            ],
+            'a route, by an object' => [static fn(Application $app): Application => $app->routes([
+                $route->use($app->container->make(Throttle::class)->allowing(5, 60)),
+            ])],
+        ];
+    }
+
+    public function testAThrottleTakesTheCounterOfTheProject(): void
+    {
+        $counter = new ArrayCounter();
+        $app = Api::with();
+        $app->container->instance(Counter::class, $counter);
+        new TestClient($app->throttle(60, 60))->get('/unknown');
+
+        self::assertCount(1, $counter->counts);
     }
 }

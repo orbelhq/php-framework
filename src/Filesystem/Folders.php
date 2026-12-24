@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Filesystem;
 
 use Closure;
+use Generator;
 
 /**
  * Folder operations that fail with an exception naming the folder and the reason given by PHP, instead of a warning
@@ -59,6 +60,31 @@ final class Folders
         }
 
         Files::attempt(static fn(): bool => rmdir($path), sprintf('delete the folder "%s"', $path));
+    }
+
+    /**
+     * The path of each name in the folder, `.` and `..` included, one at a time and in no order: a folder of any size
+     * takes the same memory. A missing folder has none.
+     *
+     * @return Generator<int, string>
+     *
+     * @throws FilesystemException when the folder cannot be listed
+     */
+    public static function each(string $path): Generator
+    {
+        if (!is_dir($path)) {
+            return;
+        }
+
+        $folder = Files::attempt(static fn() => opendir($path), sprintf('list "%s"', $path));
+
+        try {
+            while (($name = readdir($folder)) !== false) {
+                yield $path . '/' . $name;
+            }
+        } finally {
+            closedir($folder);
+        }
     }
 
     /**

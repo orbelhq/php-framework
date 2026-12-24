@@ -115,6 +115,19 @@ final class UploadTest extends TestCase
             ->assertJsonPath('detail', 'The request body is larger than 1000 bytes.');
     }
 
+    /**
+     * PHP gives a form beyond its `post_max_size` without what it holds, 8 MiB unless it is set.
+     */
+    public function testAFormThatPhpDroppedIsTooLargeAndNotInvalid(): void
+    {
+        $headers = ['Content-Type' => 'multipart/form-data; boundary=x', 'Content-Length' => '1000000000000'];
+        $form = new ServerRequest('POST', '/v1/avatars', $headers);
+
+        $this->client->send($form)->assertStatus(413);
+        $this->client->send($form->withHeader('Content-Length', '10'))->assertStatus(422);
+        $this->client->send($form->withParsedBody(['title' => 'Zoë']))->assertStatus(422);
+    }
+
     public function testOpenApiDescribesAFormWithABinaryField(): void
     {
         $this->client->get('/openapi.json')->assertJsonPath(

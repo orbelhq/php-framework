@@ -10,11 +10,12 @@ use LogicException;
 use Orbel\Data\PageRequest;
 use Orbel\Data\Table;
 use Orbel\Data\Tables;
-use Orbel\Database\DatabaseException;
 use Orbel\Domain\NotFoundException;
 use Orbel\Domain\RefusedException;
 use Orbel\Domain\TakenException;
+use Orbel\Validation\ValidationException;
 use Override;
+use PDOException;
 use Throwable;
 
 /**
@@ -113,13 +114,39 @@ abstract class TableContract extends SqlTestCase
         );
     }
 
-    public function testANameThatIsNoColumnNeverReachesTheDatabase(): void
+    public function testAnOrderByNoColumnIsAMistakeOfTheClient(): void
     {
-        $this->expectExceptionObject(
-            new DatabaseException('"id; DROP TABLE notes" is not a valid table or column name.'),
-        );
+        foreach (['id; DROP TABLE notes', '-none', ''] as $sort) {
+            try {
+                $this->notes->paginate(new PageRequest(), ['sort' => $sort]);
+                self::fail(sprintf('An order by "%s" should be refused.', $sort));
+            } catch (ValidationException $error) {
+                self::assertSame(['sort' => ['The sort field names no field of the list.']], $error->errors);
+            }
+        }
+    }
 
-        $this->notes->paginate(new PageRequest(), ['sort' => 'id; DROP TABLE notes']);
+    public function testAColumnThatTheModelLeavesOutStillOrders(): void
+    {
+        $this->database->runScript('ALTER TABLE notes ADD COLUMN place INTEGER');
+        $this->createNotes();
+
+        self::assertCount(5, $this->notes->paginate(new PageRequest(), ['sort' => '-place'])->rows);
+    }
+
+    public function testAWrongFilterStaysAFaultOfTheCode(): void
+    {
+        $this->expectException(PDOException::class);
+
+        $this->notes->paginate(new PageRequest(), ['none' => 1]);
+    }
+
+    public function testATableThatIsMissingIsNotAMistakeOfTheClient(): void
+    {
+        $this->database->runScript('DROP TABLE note_links; DROP TABLE notes');
+        $this->expectException(PDOException::class);
+
+        $this->notes->paginate(new PageRequest(), ['sort' => 'none']);
     }
 
     public function testTheFirstRowIsTheOneOfTheValuesOrNull(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Contracts;
 
+use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\Migrator;
 use Orbel\Filesystem\Folders;
@@ -25,7 +26,12 @@ abstract class MigratorContract extends SqlTestCase
         $this->folder = sys_get_temp_dir() . '/orbel-migrations-' . bin2hex(random_bytes(4));
         Folders::create($this->folder, Folders::PRIVATE_FOLDER);
         $this->write('0001_create_notes', "CREATE TABLE notes (id {$this->id()}, title VARCHAR(20) NOT NULL);");
-        $this->migrator = new Migrator($this->database, $this->folder);
+        $this->migrator = $this->migratorOf($this->database);
+    }
+
+    protected function migratorOf(Database $database): Migrator
+    {
+        return new Migrator($database, $this->folder);
     }
 
     #[Override]
@@ -79,5 +85,23 @@ abstract class MigratorContract extends SqlTestCase
     protected function write(string $name, string $sql): void
     {
         file_put_contents($this->folder . '/' . $name . '.sql', $sql);
+    }
+
+    public function testAFileThatSaysSoRunsOutsideATransaction(): void
+    {
+        $this->write('0002_index', "-- orbel:no-transaction\n{$this->indexAlone()}");
+
+        self::assertSame(['0001_create_notes.sql', '0002_index.sql'], $this->migrator->migrate());
+        self::assertSame([], $this->migrator->migrate());
+    }
+
+    /**
+     * A statement that the database refuses in a transaction, when it has one.
+     */
+    protected function indexAlone(): string
+    {
+        return $this->database->driver() === 'pgsql'
+            ? 'CREATE INDEX CONCURRENTLY notes_title ON notes (title);'
+            : 'CREATE INDEX notes_title ON notes (title);';
     }
 }

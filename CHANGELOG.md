@@ -6,6 +6,56 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `DATABASE_TIMEOUT`, 30 seconds by default: a statement of a request that runs for longer is stopped, and answers `503`.
+  Commands, migrations and seeds have no limit; 0 removes it. MySQL stops a `SELECT` and the wait for a row, not a change
+  that runs, and SQLite stops nothing.
+- A migration whose first line is `-- orbel:no-transaction` runs outside a transaction, with one statement, such as the
+  `CREATE INDEX CONCURRENTLY` of PostgreSQL. SQLite ignores that line.
+- `DatabaseCounter`, a `Counter` in the database of the API: a `Throttle` then limits a client on all the machines
+  together. It takes 10,000 new keys of a family in each window: a flood of addresses never fills the table.
+- `LOG_FORMAT=json` writes each line of the log as one JSON object: `time` in UTC, `level`, `message`, `request_id`,
+  `trace_id` and `context`. `Logger` takes a `LogFormat`.
+- `CounterFullException`, which a `Counter` throws when it takes no new key.
+
+### Changed
+
+- A statement of a migration that waits for a table for more than 5 seconds fails its file, where the whole API waited
+  behind it: run `orbel migrate` again. The wait for another process that migrates ends after 60 seconds on PostgreSQL
+  too.
+- `throttle()` keeps the counts of 10,000 clients per window in files. Beyond, those it knows keep theirs, and the new
+  ones share one by network: /16 in IPv4, /32 in IPv6. Beyond 10,000 networks, all the others share a single one: no
+  request passes uncounted. Each limit has its own bound, and a `Counter` of the project the one that it sets. The files
+  of the windows that ended stay until the prune.
+- `GET /ready` answers `503` when the API, a group or a route has a `Throttle` whose counter fails, on a full disk for
+  one.
+- `Route::maxBody()` applies to a handler that reads the request itself, and before the middlewares of the route: a
+  larger body answers `413`.
+- MySQL prepares each statement itself, where PDO wrote the values in the SQL. One call of `select()` or `run()` takes
+  one statement, as with PostgreSQL.
+- A `sort` that names no column answers `422` with the field, instead of `500`.
+- A database that refuses the user, the password or the name of `DATABASE_URL` answers `503` with "The API has no access
+  to its data.", and the log says to check `DATABASE_URL`: it was a busy API, or a `500` on MySQL.
+- A worker prunes the cache every 5 minutes, instead of 15. It also deletes the expired rows of `DatabaseSessions` and of
+  `DatabaseCounter` that are in the container, and so does `orbel cache prune`.
+- The values that a database quotes in its errors, such as the email address that another row has, are hidden in the log.
+- A server of PostgreSQL that left the network is given up after 20 seconds. A statement of a request that MySQL does not
+  answer is given up 5 seconds after `DATABASE_TIMEOUT`, a change that still runs included; 0 waits for a day.
+- A worker stops a prune after one second, between two files or tables, and goes on 5 seconds later.
+- `?page[]=1`, a list where a page is one number, answers `400` instead of the first page.
+
+### Fixed
+
+- FrankenPHP without a `worker` in its configuration answered `500` to every request: it serves them one by one.
+- The prune of a cache of a million files ran out of memory and deleted nothing.
+- A path that starts with `//`, such as `//v1/users`, answered as `/v1/users`, past a proxy that guards `/v1/`: it is
+  `404`.
+- A handler that calls `exit()` answered an empty `200`: it is a `500`, logged. What the handler already printed is sent
+  as it is.
+- A form larger than `post_max_size` of PHP answers `413`, instead of a `422` for the fields that PHP dropped.
+- A service of the project that fails during a prune stopped the worker: it is logged.
+
 ### Deprecated
 
 Deprecations in 3.x (planned for 4.0). Nothing breaks in 3.x; [UPGRADE.md](UPGRADE.md) says what to write instead.

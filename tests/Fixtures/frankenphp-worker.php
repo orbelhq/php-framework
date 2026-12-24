@@ -16,6 +16,8 @@ namespace {
     use FrankenPHP\RequestBodyException;
     use Orbel\Tests\Fixtures\FrankenPhp;
 
+    $_SERVER['FRANKENPHP_WORKER'] = '1';
+
     /**
      * @param callable(): void $handler
      */

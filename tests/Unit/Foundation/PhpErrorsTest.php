@@ -6,6 +6,7 @@ namespace Orbel\Tests\Unit\Foundation;
 
 use Closure;
 use ErrorException;
+use Orbel\Foundation\OpenRequest;
 use Orbel\Foundation\PhpErrors;
 use Orbel\Tests\Fixtures\CollectingLogger;
 use Override;
@@ -84,7 +85,7 @@ final class PhpErrorsTest extends TestCase
         $answered = 0;
         $error = ['type' => E_ERROR, 'message' => 'Allowed memory size exhausted', 'file' => '/app/a.php', 'line' => 3];
 
-        self::errors($log)->stopped($error, static function () use (&$answered): void {
+        self::errors($log)->stopped($error, new OpenRequest(), static function () use (&$answered): void {
             ++$answered;
         });
 
@@ -93,14 +94,35 @@ final class PhpErrorsTest extends TestCase
         self::assertSame([1, ...$logged], [$answered, $log->lines, $log->contexts]);
     }
 
+    public function testAnExitDuringARequestIsLoggedAndAnswered(): void
+    {
+        $log = new CollectingLogger();
+        $open = new OpenRequest();
+        $answered = 0;
+        $answer = static function () use (&$answered): void {
+            ++$answered;
+        };
+        $open->during(static fn() => self::errors($log)->stopped(null, $open, $answer));
+
+        self::assertSame([1, false], [$answered, $open->isOpen]);
+        self::assertSame(
+            ['critical The code called exit() before the answer: return a response instead.'],
+            $log->lines,
+        );
+    }
+
     public function testAnEndWithoutAFatalErrorIsNotAnswered(): void
     {
         $log = new CollectingLogger();
         $errors = self::errors($log);
-        $answer = static fn(): never => self::fail('Only a fatal error is answered.');
+        $answer = static fn(): never => self::fail('Only a request without an answer gets one.');
 
-        $errors->stopped(null, $answer);
-        $errors->stopped(['type' => E_WARNING, 'message' => 'A warning', 'file' => '/app/a.php', 'line' => 3], $answer);
+        $warning = ['type' => E_WARNING, 'message' => 'A warning', 'file' => '/app/a.php', 'line' => 3];
+        $served = new OpenRequest();
+        $served->during(static fn(): null => null);
+
+        $errors->stopped(null, $served, $answer);
+        $errors->stopped($warning, new OpenRequest(), $answer);
 
         self::assertSame([], $log->lines);
     }
@@ -132,7 +154,7 @@ final class PhpErrorsTest extends TestCase
         $error = ['type' => E_USER_ERROR, 'message' => 'Stopped', 'file' => '/app/a.php', 'line' => 3];
 
         $result = $errors->during(static fn(): bool => trigger_error('Old call', E_USER_DEPRECATED));
-        $errors->stopped($error, static function () use (&$answered): void {
+        $errors->stopped($error, new OpenRequest(), static function () use (&$answered): void {
             ++$answered;
         });
 

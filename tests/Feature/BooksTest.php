@@ -130,6 +130,10 @@ final class BooksTest extends ShopTestCase
     #[TestWith(['/v2/books?page=0&page=2', 200])]
     #[TestWith(['/v2/books?page=1000000001', 400])]
     #[TestWith(['/v2/books?page=%201', 400])]
+    #[TestWith(['/v2/books?page[]=1', 400])]
+    #[TestWith(['/v2/books?page%5B0%5D=1&page=1', 400])]
+    #[TestWith(['/v2/books?per_page[a]=1', 400])]
+    #[TestWith(['/v2/books?pages[]=1', 200])]
     #[TestWith(['/v2/books?title=caf%C3%A9', 200])]
     #[TestWith(['/v2/books?status=%FF', 422])]
     public function testTheQueryIsRefusedBeforeTheTableIsRead(string $uri, int $status): void

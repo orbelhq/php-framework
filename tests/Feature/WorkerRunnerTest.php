@@ -55,6 +55,20 @@ final class WorkerRunnerTest extends TestCase
         new WorkerRunner($this->app())->run();
     }
 
+    /**
+     * FrankenPHP has its function there too, which refuses to run.
+     */
+    #[RunInSeparateProcess]
+    public function testInFrankenPhpWithoutAWorkerItServesTheRequestOfTheGlobals(): void
+    {
+        $this->worker(responses: 1);
+        unset($_SERVER['FRANKENPHP_WORKER']);
+
+        new WorkerRunner($this->app())->run();
+
+        self::assertSame(0, FrankenPhp::$requests);
+    }
+
     #[RunInSeparateProcess]
     public function testAWorkerServesMaxRequestsThenStops(): void
     {
@@ -156,7 +170,7 @@ final class WorkerRunnerTest extends TestCase
         require dirname(__DIR__) . '/Fixtures/frankenphp-worker.php';
         $this->expectOutputString(str_repeat(self::HEALTH, 3));
 
-        $window = intdiv(time(), 900);
+        $window = intdiv(time(), 300);
         new WorkerRunner($this->app(['MAX_REQUESTS' => '3']))->run();
 
         $cache = new Cache($this->directory . '/cache');
@@ -223,10 +237,10 @@ final class WorkerRunnerTest extends TestCase
     private function countPrunes(): void
     {
         $cache = new Cache($this->directory . '/cache');
-        $window = intdiv(time(), 900);
+        $window = intdiv(time(), 300);
 
         foreach ([$window, $window + 1] as $count) {
-            $cache->increment('orbel.cache.pruned.' . $count, 900);
+            $cache->increment('orbel.cache.pruned.' . $count, 300);
         }
     }
 
@@ -239,7 +253,7 @@ final class WorkerRunnerTest extends TestCase
             self::fail('Run the tests as a user other than root: the superuser reads any file.');
         }
 
-        $window = intdiv(time(), 900);
+        $window = intdiv(time(), 300);
 
         foreach ([$window, $window + 1] as $count) {
             $file = sprintf('%s/cache/%s.cache', $this->directory, hash('sha256', 'orbel.cache.pruned.' . $count));
