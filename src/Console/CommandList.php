@@ -25,6 +25,7 @@ final class CommandList
             ...self::writing($basePath),
             new Commands\MigrateCommand($basePath),
             new Commands\MigrateStatusCommand($basePath),
+            new Commands\DbResetCommand($basePath),
             new Commands\DbSeedCommand($basePath),
             new Commands\CacheClearCommand($basePath),
             new Commands\CachePruneCommand($basePath),

@@ -116,7 +116,7 @@ Route::post('/users', [UserController::class, 'create'])
 - `->middleware()` and `$app->middleware()` are `use()`.
 - `$router->resource()` is gone: `orbel make resource` writes the domain.
 - `routes/v{n}.php`, `routes/v{n}/`, `config/*.php` and `bootstrap/app.php` are no longer read as before:
-  `bootstrap/app.php` sets the middlewares and the limit of each client, `bootstrap/routes.php` the versions and the seeds.
+  `bootstrap/app.php` sets the middlewares, the limit of each client and the seeds, `bootstrap/routes.php` the versions.
 
 ### Input
 

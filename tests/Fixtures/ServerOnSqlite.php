@@ -22,6 +22,11 @@ final class ServerOnSqlite extends Sqlite
         $this->createFunction('DATABASE', static fn(): string => $database);
         $this->createFunction('current_database', static fn(): string => $database);
         $this->createFunction('current_schema', static fn(): string => 'public');
+        $this->createFunction('format', static fn(string $script, string $name): string => str_replace(
+            '%1$I',
+            '"' . $name . '"',
+            $script,
+        ));
     }
 
     #[Override]

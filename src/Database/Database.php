@@ -135,6 +135,16 @@ final readonly class Database
     }
 
     /**
+     * Drops every table of the database with its rows, that of the migrations included, for the migrations to write
+     * them again: the whole file with SQLite, the schema that is open with PostgreSQL, and the whole database with
+     * MySQL, whose user needs the right to create it again. What else they hold goes too, whoever made it.
+     */
+    public function erase(): void
+    {
+        $this->runScript($this->eraser());
+    }
+
+    /**
      * The id that the last `INSERT` of this connection gave to its row.
      */
     public function lastId(): int
@@ -205,6 +215,19 @@ final readonly class Database
             $statement === 'COMMIT' => $pdo->commit(),
             default => $pdo->rollBack(),
         };
+    }
+
+    /**
+     * The script that erases this database. Each name in it, that a migration gave, comes quoted: see {@see Dialect}.
+     *
+     * @psalm-taint-escape sql
+     */
+    private function eraser(): string
+    {
+        /** @var array{script: string} $row */
+        $row = $this->select($this->dialect()->eraser())[0];
+
+        return $row['script'];
     }
 
     /**
