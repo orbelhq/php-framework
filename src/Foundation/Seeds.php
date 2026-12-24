@@ -7,10 +7,11 @@ namespace Orbel\Foundation;
 use Orbel\Container\Container;
 use Orbel\Data\Seeder;
 use Orbel\Database\Database;
+use Orbel\Filesystem\Files;
 use Orbel\Filesystem\PhpFile;
 
 /**
- * The files of `database/seeds` that a project names, in the order that they run.
+ * The files of `database/seeds`, in the order that they run: those that the project names, or else the whole folder.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -36,10 +37,7 @@ final class Seeds
      */
     public function run(): array
     {
-        $files = array_map(
-            fn(string $name): string => sprintf('%s/database/seeds/%s.php', $this->folder, $name),
-            $this->names,
-        );
+        $files = $this->files();
 
         return $this->container->make(Database::class)->transaction(function () use ($files): array {
             $seeder = new Seeder();
@@ -50,5 +48,15 @@ final class Seeds
 
             return $seeder->counts;
         });
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function files(): array
+    {
+        $path = fn(string $name): string => sprintf('%s/database/seeds/%s.php', $this->folder, $name);
+
+        return $this->names === [] ? Files::matching($path('*')) : array_map($path, $this->names);
     }
 }

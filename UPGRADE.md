@@ -26,9 +26,9 @@ Patch releases never need one.
   ```
 
 - A constructor or an action that takes the `Container` or the `Application` names the services that it uses instead:
-  either one stops with an error that says so.
+  a route that still needs either one answers `500`, and the log says so.
 - A service is set before anything uses it: `services()` refuses one in use, such as the `Counter` after `throttle()`, or
-  the logger after a request. In 3.x, what had it kept it without a word.
+  the logger after a request. With `$app->container`, what had it kept it without a word.
 - `Orbel\Container\Container` is internal. A function that builds a service names those that it uses by their type.
 - `Orbel\Http\RequestId` is `Orbel\Log\RequestId`, and `Orbel\Http\RequestLog` is `Orbel\Log\RequestLog`: change the
   `use` of a controller that asks for the id of its request.
@@ -38,6 +38,13 @@ Patch releases never need one.
 - `->causedBy($error)` is gone: give the error to the constructor, `new HttpException(503, 'Closed.', $error)`.
 - A class that extends `HttpException` becomes an error of its domain, which `$app->problems()` gives its status.
 - A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger.
+
+## From 3.4 to 3.5
+
+No signature breaks. A project may have to change:
+
+- A worker does not start when a class behind a route names an interface that has no service. That route answered `500`:
+  set the service in `bootstrap/`, with `$app->services([Mailer::class => SmtpMailer::class])`.
 
 ## From 3.3 to 3.4
 
@@ -50,8 +57,8 @@ No signature breaks. A project may have to change:
   statement: at 30, its own default, it stops the worker before the database answers. The image of the skeleton sets 60.
 - A migration that waits for a table for more than 5 seconds fails: the deployment runs `orbel migrate` again.
 - Under PHP-FPM, run `orbel cache prune` every 5 minutes. A command of the project that calls `deleteExpired()` of
-  `DatabaseSessions` is no longer needed. Run `orbel cache prune` once before the workers when the table has millions of
-  expired rows: a command has no limit of time.
+  `DatabaseSessions` is no longer needed. In 3.4 and 3.5.0, run `orbel cache prune` once before the workers when the table
+  has millions of expired rows: a command has no limit of time.
 - `maxBody()` now counts for a handler that takes the request itself: raise it where a larger body was read.
 - A handler that calls `exit()` returns a response instead: it now answers `500`.
 - On MySQL, `select()` and `run()` take one statement, and `runScript()` several.
@@ -141,7 +148,7 @@ Route::post('/users', [UserController::class, 'create'])
 - `->middleware()` and `$app->middleware()` are `use()`.
 - `$router->resource()` is gone: `orbel make resource` writes the domain.
 - `routes/v{n}.php`, `routes/v{n}/`, `config/*.php` and `bootstrap/app.php` are no longer read as before:
-  `bootstrap/app.php` sets the middlewares and the limit of each client, `bootstrap/routes.php` the versions and the seeds.
+  `bootstrap/app.php` sets the middlewares and the limit of each client, `bootstrap/routes.php` the versions.
 
 ### Input
 

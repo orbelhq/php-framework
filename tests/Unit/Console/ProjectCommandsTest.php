@@ -9,6 +9,7 @@ use Orbel\Cache\Cache;
 use Orbel\Console\Commands\AboutCommand;
 use Orbel\Console\Commands\CacheClearCommand;
 use Orbel\Console\Commands\CachePruneCommand;
+use Orbel\Console\Commands\DbResetCommand;
 use Orbel\Console\Commands\DbSeedCommand;
 use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\Commands\MigrateStatusCommand;
@@ -20,6 +21,8 @@ use Orbel\Session\Sessions;
 use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectTestCase;
 use Orbel\Tests\Fixtures\UndeletableEntry;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 /**
  * The commands that read or change a project as it runs.
@@ -84,12 +87,54 @@ final class ProjectCommandsTest extends ProjectTestCase
         $seed = new DbSeedCommand($this->project);
 
         self::assertSame("Rows added: books: 3\n", CommandRun::passed($seed, []));
-        $routes = str_replace("\n    ->seeds('books')", '', $this->contents('bootstrap/routes.php'));
-        $this->write('bootstrap/routes.php', $routes);
+        unlink($this->project . '/database/seeds/0001_books.php');
         self::assertSame(
-            "Nothing to seed: name a file of database/seeds in bootstrap/routes.php, ->seeds('users').\n",
+            "Nothing to seed: write a file of database/seeds with orbel make seed users.\n",
             CommandRun::passed($seed, []),
         );
+    }
+
+    public function testTheSeedsRunInTheOrderOfTheirNamesOrInTheOneThatTheProjectGives(): void
+    {
+        unlink($this->project . '/database/seeds/0001_books.php');
+        $this->write('database/seeds/0010_orders.php', self::seedOf('orders'));
+        $this->write('database/seeds/0002_users.php', self::seedOf('users'));
+        $seed = new DbSeedCommand($this->project);
+
+        self::assertSame("Rows added: users: 1, orders: 1\n", CommandRun::passed($seed, []));
+        $this->write('bootstrap/app.php', "<?php\n\nreturn static fn(\$app) => \$app->seeds('0010_orders');\n");
+        self::assertSame("Rows added: orders: 1\n", CommandRun::passed($seed, []));
+    }
+
+    public function testTheDatabaseIsErasedAndMigratedAgain(): void
+    {
+        $this->write('.env', "APP_ENV=local\n");
+        [$reset, $seed] = [new DbResetCommand($this->project), new DbSeedCommand($this->project)];
+        $done = "Erased the database.\nApplied: 0001_create_books.sql\n";
+
+        self::assertSame($done, CommandRun::passed($reset, []));
+        CommandRun::passed($seed, []);
+        self::assertSame(['applied' => ['0001_create_books.sql']], self::json($reset));
+        self::assertSame("Rows added: books: 3\n", CommandRun::passed($seed, []));
+        unlink($this->project . '/database/migrations/0001_create_books.sql');
+        self::assertSame("Erased the database.\nNothing to migrate.\n", CommandRun::passed($reset, []));
+    }
+
+    #[TestWith(['', 'production'])]
+    #[TestWith(["APP_ENV=staging\n", 'staging'])]
+    public function testTheDatabaseOfAServerIsNotErased(string $settings, string $environment): void
+    {
+        $this->write('.env', $settings);
+        CommandRun::passed(new MigrateCommand($this->project), []);
+
+        try {
+            CommandRun::of(new DbResetCommand($this->project), []);
+            self::fail('The rows of a server would be lost.');
+        } catch (RuntimeException $error) {
+            self::assertStringEndsWith("testing only, not \"{$environment}\".", $error->getMessage());
+        }
+
+        self::assertSame("Nothing to migrate.\n", CommandRun::passed(new MigrateCommand($this->project), []));
     }
 
     public function testTheCacheIsCleared(): void
@@ -137,5 +182,15 @@ final class ProjectCommandsTest extends ProjectTestCase
         self::assertStringStartsWith("{\n    \"openapi\": \"3.1.0\"", $printed);
         self::assertSame("Written: {$file}\n", CommandRun::passed($command, ['--output=' . $file]));
         self::assertSame($printed, $this->contents('openapi.json'));
+    }
+
+    /**
+     * A seed that adds one row under a name.
+     */
+    private static function seedOf(string $name): string
+    {
+        $add = "\$seeder->add('{$name}', 1, static fn() => null)";
+
+        return "<?php\n\nreturn static fn(Orbel\\Data\\Seeder \$seeder) => {$add};\n";
     }
 }

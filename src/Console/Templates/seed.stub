@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+use Orbel\Data\Fake;
+use Orbel\Data\Seeder;
+
+// Name the service of the domain as a parameter, and give the number of the rows that it creates.
+return static function (Seeder $seeder): void {
+    $seeder->add('{{name}}', 0, static fn(Fake $fake, int $number): string => $fake->word() . $number);
+};

@@ -9,23 +9,27 @@ use Orbel\Cache\BoundedCounter;
 use Orbel\Cache\Cache;
 use Orbel\Cache\Counter;
 use Orbel\Cache\CounterFullException;
+use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\TrustedProxies;
 use Orbel\Log\RequestId;
 use Override;
+use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Throwable;
+use UnexpectedValueException;
 
 /**
  * Limits each client (by IP address) to 60 requests a minute, or what {@see allowing()} sets, counted by the
  * counter. Behind a load balancer, `TRUSTED_PROXIES` names it, so that each client is counted by its own address.
  * Beyond the limit, answers `429` with `Retry-After`. Every response carries its limit in `RateLimit-Policy`
- * and what is left of it in `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12). When the counter fails, the request
- * answers `500` and the error is logged. When it is full, the clients that it knows keep their count, and the new ones
- * share one by network: /16 in IPv4, /32 in IPv6. Past its bound of networks too, all the others share a single one: no
- * request ever passes uncounted.
+ * and what is left of it in `RateLimit` (draft-ietf-httpapi-ratelimit-headers-12). When the counter fails, or gives no
+ * number from 1, the request answers `503` and the error is logged. When it is full, the clients that it knows keep
+ * their count, and the new ones share one by network: /16 in IPv4, /32 in IPv6. Past its bound of networks too, all the
+ * others share a single one: no request ever passes uncounted.
  */
 final class Throttle implements MiddlewareInterface
 {
@@ -104,12 +108,34 @@ final class Throttle implements MiddlewareInterface
         return $this->requests + 1;
     }
 
+    /**
+     * @throws CounterFullException when the counter takes no new key of this family
+     * @throws PDOException when the database does not count, answered as that of any statement
+     * @throws HttpException 503 when another counter does not count: nothing ran yet, the request can be sent again
+     */
     private function increment(string $family, string $client, int $window): int
     {
         $hash = hash('sha256', $client);
         $key = sprintf('%s-%d-%d.%s.%d', $family, $this->requests, $this->seconds, $hash, $window);
 
-        return $this->counter->increment($key, $this->seconds);
+        try {
+            return self::known($this->counter->increment($key, $this->seconds));
+        } catch (CounterFullException|PDOException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            throw new HttpException(503, 'The API is busy. Try again in a moment.', $error)
+                ->withHeaders(['Retry-After' => '1']);
+        }
+    }
+
+    /**
+     * A request that the counter counted makes one at least: less would let every request pass.
+     */
+    private static function known(int $count): int
+    {
+        return $count > 0
+            ? $count
+            : throw new UnexpectedValueException(sprintf('The counter gave %d, and not a number from 1.', $count));
     }
 
     /**

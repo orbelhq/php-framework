@@ -13,7 +13,7 @@ use RuntimeException;
 interface Counter
 {
     /**
-     * Adds one to the count of the key (0 when there is none), keeps it for `$seconds` and returns it.
+     * Adds one to the count of the key (0 when there is none), keeps it for `$seconds` and returns it: 1 at least.
      *
      * @throws RuntimeException when the count cannot be stored
      */

@@ -13,8 +13,8 @@ use Throwable;
 
 /**
  * Prunes what has expired once every `SECONDS` for all the workers of the machine: the keys never read again, such as
- * the rate limit of a client gone, leave the disk and the database. A prune stops after the file or the table that
- * passes a second, and the worker serves requests before it goes on: a cache of a million files never holds it.
+ * the rate limit of a client gone, leave the disk and the database. A prune stops after the file or the batch of
+ * rows that passes a second, and the worker serves requests before it goes on: a million of them never holds it.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */

@@ -182,16 +182,18 @@ final class ThrottleTest extends TestCase
         self::assertSame(200, $this->client(new Throttle($this->cache)->allowing(5, 60))->get('/ping')->status());
     }
 
-    public function testACacheThatCannotStoreAnswers500(): void
+    public function testACacheThatCannotStoreAnswers503(): void
     {
         mkdir($this->directory);
         Files::write($this->directory . '/file', '');
         $client = $this->client(new Throttle(new Cache($this->directory . '/file/cache')));
 
-        self::assertSame(500, $client->get('/ping')->status());
+        $refused = $client->get('/ping');
+
+        self::assertSame([503, '1'], [$refused->status(), $refused->header('Retry-After')]);
     }
 
-    public function testALockThatCannotBeTakenAnswers500(): void
+    public function testALockThatCannotBeTakenAnswers503(): void
     {
         mkdir($this->directory . '/locked', 0o700, true);
 
@@ -201,7 +203,7 @@ final class ThrottleTest extends TestCase
 
         $throttle = new Throttle(new Cache($this->directory . '/locked'));
 
-        self::assertSame(500, $this->client($throttle)->get('/ping')->status());
+        self::assertSame(503, $this->client($throttle)->get('/ping')->status());
     }
 
     public function testNoLockFileIsLeftInTheSharedTemporaryFolder(): void

@@ -74,6 +74,11 @@ final readonly class Wiring
         ];
     }
 
+    public function ports(): Ports
+    {
+        return new Ports($this->app, $this->container);
+    }
+
     public function pruner(): Pruner
     {
         return new Pruner($this->container->make(Cache::class), $this->prunables(...));
@@ -137,7 +142,7 @@ final readonly class Wiring
 
     /**
      * What `/ready` checks beside the database: what the project adds, and the counter when the API, a group or a route
-     * limits its clients, as a full disk would then answer `500` to all of them.
+     * limits its clients, as a full disk would then answer `503` to all of them.
      *
      * @return list<Closure(): mixed>
      */

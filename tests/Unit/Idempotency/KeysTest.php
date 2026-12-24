@@ -56,10 +56,10 @@ final class KeysTest extends TestCase
         new Keys($this->database, 900)->keep($this->attempt, static fn(): Response => new Response());
         self::assertEqualsWithDelta($before + 900, $this->expiry(), 2);
 
-        $this->keys->deleteExpired();
+        self::prune($this->keys);
         self::assertNotNull($this->keys->claim($this->attempt));
         $this->database->run('UPDATE idempotency_keys SET expires_at = ?', [time()]);
-        $this->keys->deleteExpired();
+        self::prune($this->keys);
         self::assertSame([], $this->database->select('SELECT id FROM idempotency_keys'));
     }
 
@@ -100,6 +100,15 @@ final class KeysTest extends TestCase
         $this->expectExceptionMessage('near "DUPLICATE": syntax error');
 
         new Keys(new Database($server), 60)->claim($this->attempt);
+    }
+
+    private static function prune(Keys $keys): void
+    {
+        $batches = $keys->pruning();
+
+        while ($batches->valid()) {
+            $batches->next();
+        }
     }
 
     private function expiry(): int

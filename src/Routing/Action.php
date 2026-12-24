@@ -55,6 +55,9 @@ final readonly class Action
     /** Whether it is a write whose handler does not check `If-Match`. */
     public bool $ignoresCondition;
 
+    /** @var list<string> the controller, and the classes that the handler takes from the container or a middleware */
+    public array $services;
+
     /** The type that the handler says it returns, such as `App\Users\UserResponse`, or an empty text. */
     public string $answer;
 
@@ -71,14 +74,24 @@ final readonly class Action
         $handler = self::reflect($route);
         $parameters = $handler->getParameters();
         $this->segments = self::segments($route->path);
-        $this->params = self::reader($parameters);
-        $this->isPaginated = array_any($parameters, self::takes(PageRequest::class));
-        $this->takesPrecondition = array_any($parameters, self::takes(Precondition::class));
+        $types = array_map(static fn(ReflectionParameter $one): string => self::typeName($one->getType()), $parameters);
+        $this->params = self::reader($types);
+        $this->isPaginated = in_array(PageRequest::class, $types, true);
+        $this->takesPrecondition = in_array(Precondition::class, $types, true);
         $this->ignoresCondition = $route->method !== 'GET' && !$this->takesPrecondition;
+        $this->services = self::services($route, $types);
         $this->answer = self::typeName($handler->getReturnType());
         $this->arguments = array_map($this->argument(...), $parameters);
+        $this->check();
+    }
+
+    /**
+     * @throws InvalidArgumentException when the route says less than its handler reads or answers
+     */
+    private function check(): void
+    {
         $this->checkParams();
-        RequiredHeaders::check($route, $this->takesPrecondition);
+        RequiredHeaders::check($this->route, $this->takesPrecondition);
         $this->checkAnswer();
     }
 
@@ -154,22 +167,27 @@ final readonly class Action
     }
 
     /**
-     * @param list<ReflectionParameter> $parameters
+     * @param list<string> $types
      */
-    private static function reader(array $parameters): ?ParamsReader
+    private static function reader(array $types): ?ParamsReader
     {
-        $names = array_map(static fn(ReflectionParameter $one): string => self::typeName($one->getType()), $parameters);
-        $class = array_find($names, static fn(string $name): bool => is_subclass_of($name, Params::class));
+        $class = array_find($types, static fn(string $name): bool => is_subclass_of($name, Params::class));
 
         return $class === null ? null : new ParamsReader($class);
     }
 
     /**
-     * @return Closure(ReflectionParameter): bool
+     * @param list<string> $types
+     *
+     * @return list<string>
      */
-    private static function takes(string $type): Closure
+    private static function services(Route $route, array $types): array
     {
-        return static fn(ReflectionParameter $parameter): bool => self::typeName($parameter->getType()) === $type;
+        $isService = static fn(string $type): bool => class_exists($type)
+            && !(is_subclass_of($type, Params::class) || $type === Precondition::class);
+        $controller = $route->handler instanceof Closure ? [] : [$route->handler[0]];
+
+        return [...$controller, ...array_values(array_filter($types, $isService))];
     }
 
     private static function typeName(mixed $type): string
