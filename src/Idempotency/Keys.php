@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Idempotency;
 
 use Closure;
+use Generator;
 use LogicException;
 use Orbel\Database\Database;
+use Orbel\Database\ExpiredRows;
 use Orbel\Database\Prunable;
 use Orbel\Http\HttpException;
 use Override;
@@ -117,13 +119,10 @@ final readonly class Keys implements Prunable
         }
     }
 
-    /**
-     * Deletes the keys whose answer is no longer kept.
-     */
     #[Override]
-    public function deleteExpired(): void
+    public function pruning(): Generator
     {
-        $this->database->run('DELETE FROM idempotency_keys WHERE expires_at <= ?', [time()]);
+        return new ExpiredRows($this->database, 'idempotency_keys')->deleting();
     }
 
     /**

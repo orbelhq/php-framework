@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Foundation;
 
 use Closure;
+use Generator;
 use Orbel\Cache\Cache;
+use Orbel\Cache\DatabaseCounter;
+use Orbel\Database\Database;
+use Orbel\Database\ExpiredRows;
 use Orbel\Database\Prunable;
 use Orbel\Filesystem\Folders;
 use Orbel\Foundation\Pruner;
@@ -54,6 +58,24 @@ final class WorkerPruneTest extends TestCase
         self::assertSame([], $this->logger->lines);
     }
 
+    public function testAPruneStopsBetweenTheBatchesOfATable(): void
+    {
+        $database = Database::open('sqlite::memory:', '');
+        $database->runScript('CREATE TABLE counters (id TEXT PRIMARY KEY, hits INTEGER, expires_at INTEGER)');
+
+        for ($id = 0; $id <= ExpiredRows::BATCH; $id++) {
+            $database->run('INSERT INTO counters VALUES (?, 1, 1)', [$id]);
+        }
+
+        $pass = new Pruner(new Cache($this->folder), static fn(): array => [new DatabaseCounter($database)])->pass();
+
+        self::assertTrue($pass->valid());
+        self::assertCount(1, $database->select('SELECT id FROM counters'));
+        $pass->next();
+        self::assertFalse($pass->valid());
+        self::assertSame([], $database->select('SELECT id FROM counters'));
+    }
+
     public function testAPruneThatFailsIsLoggedOnceAndLeftToTheNextTime(): void
     {
         $failing = $this->store('failing', then: static fn(): never => throw new RuntimeException('Closed.'));
@@ -99,9 +121,11 @@ final class WorkerPruneTest extends TestCase
             public function __construct(private Closure $delete) {}
 
             #[Override]
-            public function deleteExpired(): void
+            public function pruning(): Generator
             {
                 ($this->delete)();
+
+                yield;
             }
         };
     }

@@ -17,6 +17,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   of the cache that cannot be written, or a counter of the project whose server is down. An error of `DatabaseCounter`
   keeps its answer: `503` for a database that is down, `500` for a table that no migration made.
 
+- The prune of the sessions, the counts and the idempotency keys in the database deletes 1,000 rows at a time, and the
+  worker serves requests between them. On MySQL, one `DELETE` of them all held the other writes for seconds, and a limit
+  counted in the database held each request. Where it outlasted `DATABASE_TIMEOUT`, the rows stayed.
+
 ## [3.5.0] - 2026-12-24
 
 ### Added

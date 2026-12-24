@@ -43,7 +43,7 @@ final readonly class Pruner
     }
 
     /**
-     * The same, which stops after each file and each table: a worker goes on between two requests.
+     * The same, which stops after each file and each batch of rows: a worker goes on between two requests.
      *
      * @return Generator<int, null, void, bool>
      *
@@ -55,9 +55,7 @@ final readonly class Pruner
         $pruned = yield from $this->cache->pruning();
 
         foreach (($this->stores)() as $store) {
-            $store->deleteExpired();
-
-            yield;
+            yield from $store->pruning();
         }
 
         return $pruned;
