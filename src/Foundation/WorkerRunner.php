@@ -87,7 +87,7 @@ final readonly class WorkerRunner
             return;
         }
 
-        $this->checkKeys();
+        $this->start();
         $handleRequest = frankenphp_handle_request(...);
         $max = $this->app->env->int('MAX_REQUESTS');
         $this->loop(fn(): bool => $this->serveOne($handleRequest), $max);
@@ -116,8 +116,17 @@ final readonly class WorkerRunner
     {
         PhpErrors::hidden();
         $this->errors->onStop($this->open, static fn() => null);
-        $this->checkKeys();
+        $this->start();
         $this->loop(fn(): bool => $this->serveNext($next, $send));
+    }
+
+    /**
+     * What a worker checks before its first request: under PHP-FPM, every request would pay for it.
+     */
+    private function start(): void
+    {
+        $this->app->wiring->ports()->check();
+        $this->checkKeys();
     }
 
     /**

@@ -56,6 +56,23 @@ final class DatabaseTest extends TestCase
         self::assertSame([['one' => 1]], new Database($pdo)->select('SELECT 1 AS one'));
     }
 
+    public function testErasingSqliteLeavesNothingAndItsForeignKeysOn(): void
+    {
+        $this->database->runScript(<<<'SQL'
+            CREATE TABLE teams (id INTEGER PRIMARY KEY AUTOINCREMENT, lead_id INTEGER REFERENCES users (id));
+            CREATE TABLE users (id INTEGER PRIMARY KEY, team_id INTEGER REFERENCES teams (id));
+            INSERT INTO teams (id) VALUES (1); INSERT INTO users VALUES (1, 1); UPDATE teams SET lead_id = 1;
+            CREATE VIEW leads AS SELECT lead_id FROM teams; CREATE VIRTUAL TABLE pages USING fts5(body);
+            CREATE TABLE "a ""b""" (id INTEGER);
+            SQL);
+        $this->database->erase();
+
+        self::assertSame([], $this->database->select(
+            "SELECT name FROM sqlite_master WHERE name <> 'sqlite_sequence'",
+        ));
+        self::assertSame([['foreign_keys' => 1]], $this->database->select('PRAGMA foreign_keys'));
+    }
+
     public function testATransactionGivesTheResultOfItsWork(): void
     {
         self::assertSame(3, $this->database->transaction(static fn(): int => 3));

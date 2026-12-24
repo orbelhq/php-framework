@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Cache;
 
+use Generator;
 use Orbel\Database\Database;
+use Orbel\Database\ExpiredRows;
 use Orbel\Database\Prunable;
 use Override;
 use PDOException;
@@ -71,10 +73,23 @@ final readonly class DatabaseCounter implements Counter, Prunable
         });
     }
 
-    #[Override]
+    /**
+     * Deletes the rows of the counts whose time is over, a few at a time.
+     */
     public function deleteExpired(): void
     {
-        $this->database->run('DELETE FROM counters WHERE expires_at <= ?', [time()]);
+        $this->expired()->delete();
+    }
+
+    #[Override]
+    public function pruning(): Generator
+    {
+        return $this->expired()->deleting();
+    }
+
+    private function expired(): ExpiredRows
+    {
+        return new ExpiredRows($this->database, 'counters');
     }
 
     private function hits(string $id): int

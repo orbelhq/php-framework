@@ -27,8 +27,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * ```php
  * return static fn(Application $app): Application => $app
- *     ->version(1, UserRoutes::all(), OrderRoutes::all())
- *     ->seeds('users', 'orders');
+ *     ->version(1, UserRoutes::all(), OrderRoutes::all());
  * ```
  *
  * Built once by each worker, it answers every request without a global state.
@@ -42,9 +41,6 @@ final class Application implements RequestHandlerInterface
         'bootstrap/app.php' => 'return static fn(Application $app): Application => $app->throttle(60, 60);',
         'bootstrap/routes.php' => 'return static fn(Application $app): Application => $app->version(1, ...);',
     ];
-
-    /** The values of `APP_ENV` where `APP_DEBUG` counts: any other one, even misspelled, never debugs. */
-    private const array DEBUG_ENVIRONMENTS = ['local', 'development', 'testing'];
 
     /** The services of the API, given to a constructor or to a controller by their type. */
     private readonly Container $container;
@@ -91,8 +87,7 @@ final class Application implements RequestHandlerInterface
      */
     public function __construct(public readonly Env $env, string $folder = '')
     {
-        $this->isDebug = $env->bool('APP_DEBUG')
-            && in_array($env->get('APP_ENV', 'production'), self::DEBUG_ENVIRONMENTS, true);
+        $this->isDebug = $env->bool('APP_DEBUG') && $env->isDevelopment();
         $this->container = Services::of($env, $folder);
         $this->wiring = new Wiring($this, $this->container);
         $this->seeds = new Seeds($this->container, $folder);
@@ -256,7 +251,8 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The files of `database/seeds` that `orbel db seed` runs, in order: `$app->seeds('users')` for `users.php`.
+     * The only files of `database/seeds` that `orbel db seed` runs, in this order: `$app->seeds('users')` for
+     * `users.php`. Without it, every file of the folder runs, in the order of their names.
      */
     public function seeds(string ...$names): self
     {

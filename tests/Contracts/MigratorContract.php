@@ -67,6 +67,20 @@ abstract class MigratorContract extends SqlTestCase
         );
     }
 
+    public function testAnErasedDatabaseIsMigratedAgain(): void
+    {
+        $link = 'CREATE TABLE note_links (note_id INT, FOREIGN KEY (note_id) REFERENCES notes (id));';
+        $this->write('0002_link', $link);
+        $files = ['0001_create_notes.sql', '0002_link.sql'];
+
+        self::assertSame($files, $this->migrator->migrate());
+        $this->database->erase();
+        self::assertSame($files, $this->migrator->migrate());
+        $this->database->erase();
+        $this->database->erase();
+        self::assertSame($files, $this->migrator->migrate());
+    }
+
     public function testAFileThatFailsIsNamedAndNotRecorded(): void
     {
         $this->write('0002_broken', 'INSERT INTO nowhere VALUES (1);');

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Database;
 
+use Generator;
+
 /**
  * Keeps rows for a time, in a table of the database: `orbel cache prune` and the workers delete those that are over.
  *
@@ -12,7 +14,9 @@ namespace Orbel\Database;
 interface Prunable
 {
     /**
-     * Deletes the rows whose time is over.
+     * Deletes the rows whose time is over, and stops after each batch: the caller goes on when it wants.
+     *
+     * @return Generator<int, null, void, void>
      */
-    public function deleteExpired(): void;
+    public function pruning(): Generator;
 }

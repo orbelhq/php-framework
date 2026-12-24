@@ -18,6 +18,9 @@ final readonly class Env
 {
     private const string QUOTED = '/^\s*(?:"([^"]*)"|\'([^\']*)\')\s*(?:\s#.*)?\z/s';
 
+    /** The values of `APP_ENV` of a developer: any other one, even misspelled, is a server. */
+    private const array DEVELOPMENTS = ['local', 'development', 'testing'];
+
     private const array BOOLEANS = [
         '1' => true, 'true' => true, 'yes' => true, 'on' => true,
         '0' => false, 'false' => false, 'no' => false, 'off' => false,
@@ -93,6 +96,15 @@ final readonly class Env
     public function get(string $name, string $default = ''): string
     {
         return $this->values[$name] ?? $default;
+    }
+
+    /**
+     * Whether `APP_ENV` is `local`, `development` or `testing`: there alone `APP_DEBUG` counts, and `orbel db reset`
+     * may erase the database.
+     */
+    public function isDevelopment(): bool
+    {
+        return in_array($this->get('APP_ENV'), self::DEVELOPMENTS, true);
     }
 
     /**

@@ -6,11 +6,10 @@ namespace Orbel\Console\Commands;
 
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
-use Orbel\Console\Migrations;
+use Orbel\Console\NumberedFiles;
 use Orbel\Console\Output;
 use Orbel\Console\ProjectFiles;
 use Orbel\Console\TableSql;
-use Orbel\Console\UsageException;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
 use Override;
@@ -43,16 +42,12 @@ final readonly class MakeMigrationCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $name = $arguments->first() ?? '';
-
-        if (preg_match('/^[a-z][a-z0-9_]*\z/', $name) !== 1) {
-            throw new UsageException('Give a name in snake_case: orbel make migration create_orders');
-        }
+        $name = NumberedFiles::nameFrom($arguments, 'orbel make migration create_orders');
 
         [$name, $sql, $next] = $name === self::KEYS
             ? ['create_idempotency_keys', $this->keys(), 'Run orbel migrate.']
             : [$name, '', 'Write its SQL, then run orbel migrate.'];
-        $file = Migrations::next($this->basePath, $name);
+        $file = NumberedFiles::Migrations->next($this->basePath, $name);
         $title = sprintf("-- %s: applied once by orbel migrate, in a transaction.\n", $name);
         $output->files($arguments, ProjectFiles::create($this->basePath, [$file => $title . $sql]), $next);
 

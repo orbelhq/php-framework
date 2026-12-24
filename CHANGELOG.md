@@ -6,11 +6,6 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- `$app->services([OrderRepository::class => SqlOrderRepository::class])` sets the services of a project: a class, an
-  object, or a function whose parameters name the services that it uses. `$app->service(UserService::class)` reads one.
-
 ### Changed
 
 - **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
@@ -23,6 +18,43 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** `Application::$container`, and the `Container` and the `Application` given to a constructor or to an
   action. `services()` and `service()` take their place.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
+
+## [3.5.1] - 2026-12-24
+
+### Security
+
+- A `Counter` of a project that gives 0 or a negative number no longer lifts the limit of a `Throttle`: the request
+  answers `503`, and the log says what the counter gave. Those of Orbel count from 1.
+
+### Fixed
+
+- A `Throttle` whose counter fails answers `503` with `Retry-After`, and no longer `500`: a disk that is full, a folder
+  of the cache that cannot be written, or a counter of the project whose server is down. An error of `DatabaseCounter`
+  keeps its answer: `503` for a database that is down, `500` for a table that no migration made.
+
+- The prune of the sessions, the counts and the idempotency keys in the database deletes 1,000 rows at a time, and the
+  worker serves requests between them. On MySQL, one `DELETE` of them all held the other writes for seconds, and a limit
+  counted in the database held each request. Where it outlasted `DATABASE_TIMEOUT`, the rows stayed.
+
+## [3.5.0] - 2026-12-24
+
+### Added
+
+- `orbel db reset` erases the whole database, on SQLite, PostgreSQL and MySQL, then applies the migrations again:
+  `orbel db seed` fills it afresh. It runs with `APP_ENV=local`, `development` or `testing` only, and `production` is the
+  default. `Database::erase()` does it in code.
+- `orbel make seed orders` writes the next numbered file of `database/seeds`.
+- `$app->services([OrderRepository::class => SqlOrderRepository::class])` sets the services of a project: a class, an
+  object, or a function whose parameters name the services that it uses. `$app->service(UserService::class)` reads one.
+  They replace the deprecated `$app->container`, which still works.
+
+### Changed
+
+- A worker does not start when a class behind a route names an interface that has no service, such as the repository of a
+  domain: it names both, where the route answered `500` once deployed. `/health` and `/ready` did not tell.
+- `orbel db seed` runs every file of `database/seeds`, in the order of their names: `0001_users.php`, then
+  `0002_orders.php`. No line names them any more. A project that calls `->seeds(...)` still runs only the files that it
+  names: remove the call, and number the files whose order matters.
 
 ## [3.4.0] - 2026-12-24
 
@@ -1284,7 +1316,9 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.5.1...HEAD
+[3.5.1]: https://github.com/orbelhq/php-framework/compare/v3.5.0...v3.5.1
+[3.5.0]: https://github.com/orbelhq/php-framework/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/orbelhq/php-framework/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/orbelhq/php-framework/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/orbelhq/php-framework/compare/v3.1.0...v3.2.0

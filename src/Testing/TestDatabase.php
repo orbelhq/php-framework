@@ -17,16 +17,10 @@ use Orbel\Database\Dialect;
  */
 final class TestDatabase
 {
-    /** The database that a connection has open, and what holds its tables: with MySQL, the database itself. */
-    private const array OPEN = [
-        'mysql' => 'SELECT DATABASE() AS name, DATABASE() AS place',
-        'pgsql' => 'SELECT current_database() AS name, current_schema() AS place',
-    ];
-
-    /** One script, which the server ends even when the tests are stopped in the middle. */
-    private const array RENEW = [
-        'mysql' => 'DROP DATABASE %1$s; CREATE DATABASE %1$s; USE %1$s',
-        'pgsql' => 'DROP SCHEMA %1$s CASCADE; CREATE SCHEMA %1$s',
+    /** How a server names the database that a connection has open. */
+    private const array NAME = [
+        'mysql' => 'SELECT DATABASE() AS name',
+        'pgsql' => 'SELECT current_database() AS name',
     ];
 
     /**
@@ -43,8 +37,8 @@ final class TestDatabase
             return;
         }
 
-        /** @var array{name: string, place: string} $open */
-        $open = $database->select(self::OPEN[$dialect->value])[0];
+        /** @var array{name: string} $open */
+        $open = $database->select(self::NAME[$dialect->value])[0];
 
         if (!str_ends_with($open['name'], DatabaseUrl::TEST)) {
             throw new DatabaseException(sprintf(
@@ -53,6 +47,6 @@ final class TestDatabase
             ));
         }
 
-        $database->runScript(sprintf(self::RENEW[$dialect->value], $database->identifier($open['place'])));
+        $database->erase();
     }
 }

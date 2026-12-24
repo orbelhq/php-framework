@@ -9,7 +9,7 @@ use Orbel\Filesystem\Folders;
 use RuntimeException;
 
 /**
- * The new files that `orbel make resource` and `orbel make migration` write in a project.
+ * The new files that the `orbel make` commands write in a project.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
