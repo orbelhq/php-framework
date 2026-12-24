@@ -84,6 +84,7 @@ final class CommandList
             new Commands\MakeResourceCommand($basePath),
             new Commands\MakeApiCommand($basePath),
             new Commands\MakeMigrationCommand($basePath),
+            new Commands\MakeSeedCommand($basePath),
             new Commands\VersionNewCommand($basePath),
             new Commands\VersionDeprecateCommand($basePath),
         ];
