@@ -87,12 +87,23 @@ final class ProjectCommandsTest extends ProjectTestCase
         $seed = new DbSeedCommand($this->project);
 
         self::assertSame("Rows added: books: 3\n", CommandRun::passed($seed, []));
-        $bootstrap = str_replace("\n    ->seeds('books')", '', $this->contents('bootstrap/app.php'));
-        $this->write('bootstrap/app.php', $bootstrap);
+        unlink($this->project . '/database/seeds/0001_books.php');
         self::assertSame(
-            "Nothing to seed: name a file of database/seeds in bootstrap/app.php, ->seeds('users').\n",
+            "Nothing to seed: write a file of database/seeds with orbel make seed users.\n",
             CommandRun::passed($seed, []),
         );
+    }
+
+    public function testTheSeedsRunInTheOrderOfTheirNamesOrInTheOneThatTheProjectGives(): void
+    {
+        unlink($this->project . '/database/seeds/0001_books.php');
+        $this->write('database/seeds/0010_orders.php', self::seedOf('orders'));
+        $this->write('database/seeds/0002_users.php', self::seedOf('users'));
+        $seed = new DbSeedCommand($this->project);
+
+        self::assertSame("Rows added: users: 1, orders: 1\n", CommandRun::passed($seed, []));
+        $this->write('bootstrap/app.php', "<?php\n\nreturn static fn(\$app) => \$app->seeds('0010_orders');\n");
+        self::assertSame("Rows added: orders: 1\n", CommandRun::passed($seed, []));
     }
 
     public function testTheDatabaseIsErasedAndMigratedAgain(): void
@@ -171,5 +182,15 @@ final class ProjectCommandsTest extends ProjectTestCase
         self::assertStringStartsWith("{\n    \"openapi\": \"3.1.0\"", $printed);
         self::assertSame("Written: {$file}\n", CommandRun::passed($command, ['--output=' . $file]));
         self::assertSame($printed, $this->contents('openapi.json'));
+    }
+
+    /**
+     * A seed that adds one row under a name.
+     */
+    private static function seedOf(string $name): string
+    {
+        $add = "\$seeder->add('{$name}', 1, static fn() => null)";
+
+        return "<?php\n\nreturn static fn(Orbel\\Data\\Seeder \$seeder) => {$add};\n";
     }
 }

@@ -21,9 +21,8 @@ final class KernelTest extends TestCase
 {
     private const array COMMANDS = [
         'serve', 'up', 'down', 'logs', 'about', 'check', 'routes', 'openapi', 'make resource', 'make api',
-        'make migration', 'version new', 'version deprecate', 'migrate', 'migrate status', 'db reset', 'db seed',
-        'cache clear', 'cache prune',
-        'ai install', 'mcp',
+        'make migration', 'make seed', 'version new', 'version deprecate', 'migrate', 'migrate status', 'db reset',
+        'db seed', 'cache clear', 'cache prune', 'ai install', 'mcp',
     ];
 
     private string $directory;

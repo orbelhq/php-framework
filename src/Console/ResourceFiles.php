@@ -50,7 +50,7 @@ final readonly class ResourceFiles
     {
         $names = $resource->names;
         $listed = $this->routes->with($names, $resource->version);
-        $migration = Migrations::next($this->basePath, 'create_' . $names->table);
+        $migration = NumberedFiles::Migrations->next($this->basePath, 'create_' . $names->table);
         $files = [
             ...self::domain($resource),
             $migration => new TableSql($this->dialect)->create($names->table, $resource->properties),

@@ -254,7 +254,8 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The files of `database/seeds` that `orbel db seed` runs, in order: `$app->seeds('users')` for `users.php`.
+     * The only files of `database/seeds` that `orbel db seed` runs, in this order: `$app->seeds('users')` for
+     * `users.php`. Without it, every file of the folder runs, in the order of their names.
      */
     public function seeds(string ...$names): self
     {

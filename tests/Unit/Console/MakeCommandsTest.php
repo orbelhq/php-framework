@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Console;
 
 use InvalidArgumentException;
+use Orbel\Console\Commands\DbSeedCommand;
 use Orbel\Console\Commands\MakeMigrationCommand;
 use Orbel\Console\Commands\MakeResourceCommand;
+use Orbel\Console\Commands\MakeSeedCommand;
+use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\TableSql;
 use Orbel\Database\Database;
 use Orbel\Database\Dialect;
@@ -65,6 +68,27 @@ final class MakeCommandsTest extends ProjectTestCase
         );
 
         CommandRun::of(new MakeMigrationCommand($this->project), [$name]);
+    }
+
+    public function testASeedTakesTheNextNumberAndRuns(): void
+    {
+        $file = 'database/seeds/0002_orders.php';
+        $printed = CommandRun::passed(new MakeSeedCommand($this->project), ['orders']);
+        self::assertSame("Written: {$file}\nWrite its rows, then run orbel db seed.\n", $printed);
+
+        $this->write($file, str_replace("'orders', 0", "'orders', 2", $this->contents($file)));
+        CommandRun::passed(new MigrateCommand($this->project), []);
+        $seeded = CommandRun::passed(new DbSeedCommand($this->project), []);
+        self::assertSame("Rows added: books: 3, orders: 2\n", $seeded);
+    }
+
+    public function testASeedNeedsAPlainName(): void
+    {
+        $this->expectExceptionObject(
+            new InvalidArgumentException('Give a name in snake_case: orbel make seed orders'),
+        );
+
+        CommandRun::of(new MakeSeedCommand($this->project), ['../orders']);
     }
 
     public function testAResourceIsWrittenWithItsTableItsTestAndItsRoutes(): void
