@@ -24,22 +24,44 @@ final readonly class Database
     private Connection $connection;
 
     /**
-     * @param PDO|Closure(): PDO $connection an open connection, or how to open one: only the second can be opened
-     *                                       again in a worker after the server closed it
+     * @param PDO|(Closure(): PDO)|Connection $connection an open connection, or how to open one: only the second can be
+     *                                                    opened again in a worker after the server closed it
      */
-    public function __construct(PDO|Closure $connection)
+    public function __construct(PDO|Closure|Connection $connection)
     {
-        $this->connection = new Connection($connection instanceof PDO ? static fn(): PDO => $connection : $connection);
+        $this->connection = match (true) {
+            $connection instanceof Connection => $connection,
+            $connection instanceof PDO => new PdoConnection(static fn(): PDO => $connection),
+            default => new PdoConnection($connection),
+        };
     }
 
     /**
      * The database of a `DATABASE_URL` ({@see DatabaseUrl}). The first statement connects.
      *
      * @param string $folder the folder that the file of SQLite starts from, when its path is relative
+     * @param string $readUrl the address of the {@see replica()}, `DATABASE_READ_URL`, or an empty text without one
      */
-    public static function open(#[SensitiveParameter] string $url, string $folder): self
+    public static function open(
+        #[SensitiveParameter]
+        string $url,
+        string $folder,
+        #[SensitiveParameter]
+        string $readUrl = '',
+    ): self {
+        $main = new DatabaseUrl($url, $folder);
+        $replica = $readUrl === '' ? null : PdoConnection::readOnly($main->replica($readUrl)->connect(...));
+
+        return new self(new PdoConnection($main->connect(...), $replica));
+    }
+
+    /**
+     * The replica of `DATABASE_READ_URL`, for the reads that may miss the last changes, such as a list or a report; the
+     * same database without that setting. It refuses every write, and reads inside the transaction that is open here.
+     */
+    public function replica(): self
     {
-        return new self(new DatabaseUrl($url, $folder)->connect(...));
+        return new self($this->connection->replica());
     }
 
     /**
@@ -113,7 +135,7 @@ final readonly class Database
     public function select(string $sql, array $values = []): array
     {
         /** @var list<array<string, mixed>> */
-        return $this->execute($sql, $values)->fetchAll(PDO::FETCH_ASSOC);
+        return $this->execute($this->connection->pdo(), $sql, $values)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
@@ -123,7 +145,7 @@ final readonly class Database
      */
     public function run(string $sql, array $values = []): int
     {
-        return $this->execute($sql, $values)->rowCount();
+        return $this->execute($this->connection->writable(), $sql, $values)->rowCount();
     }
 
     /**
@@ -131,7 +153,7 @@ final readonly class Database
      */
     public function runScript(string $sql): void
     {
-        $this->connection->pdo()->exec($sql);
+        $this->connection->writable()->exec($sql);
     }
 
     /**
@@ -165,7 +187,7 @@ final readonly class Database
      */
     public function transaction(Closure $work): mixed
     {
-        if ($this->inTransaction()) {
+        if ($this->connection->writable()->inTransaction()) {
             return $work($this);
         }
 
@@ -185,7 +207,7 @@ final readonly class Database
 
     public function inTransaction(): bool
     {
-        return $this->connection->pdo()->inTransaction();
+        return $this->connection->inTransaction();
     }
 
     /**
@@ -235,9 +257,8 @@ final readonly class Database
      *
      * @param list<mixed>|array<string, mixed> $values
      */
-    private function execute(string $sql, array $values): PDOStatement
+    private function execute(PDO $pdo, string $sql, array $values): PDOStatement
     {
-        $pdo = $this->connection->pdo();
         $statement = $this->hasTwice($sql, $values) ? self::emulated($pdo, $sql) : $pdo->prepare($sql);
         $statement->execute(array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,

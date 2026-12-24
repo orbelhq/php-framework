@@ -93,6 +93,13 @@ SQLite is the default, `DATABASE_URL` names PostgreSQL or MySQL, and the same te
 (`tests/Contracts`). A name is checked as a plain identifier and quoted by `Database::identifier()`; a value is always
 bound.
 
+`DATABASE_READ_URL` names a replica, for the projects that want one. Nothing goes there by itself, as a replica is a
+little late: `$tables->replica()` and `$database->replica()` ask for it, and read the main database without that
+setting. `ReplicaConnection` refuses every write in both cases, and reads inside the transaction that the main database
+has open. The session of a real replica only reads, so the server refuses a write hidden in a `select()`. Sessions,
+counters, idempotency keys and migrations stay in the main database, and `/ready` does not check the replica: every
+instance shares it, and would stop writing with it.
+
 ### A request that is sent twice
 
 `Route::post(...)->idempotent()` runs `Idempotency` inside the middlewares of the route: a client is signed in before it
@@ -126,7 +133,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and whose statements it limits (`DATABASE_TIMEOUT`); migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
+| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |

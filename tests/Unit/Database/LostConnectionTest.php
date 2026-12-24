@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Database;
 
 use Closure;
-use Orbel\Database\Connection;
 use Orbel\Database\Database;
+use Orbel\Database\PdoConnection;
 use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\LosableServer;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
@@ -87,7 +87,7 @@ final class LostConnectionTest extends TestCase
     {
         $waits = [];
         $server = new DroppedSqlite('sqlite::memory:');
-        $connection = new Connection(static function () use (&$waits, $server): PDO {
+        $connection = new PdoConnection(static function () use (&$waits, $server): PDO {
             $waits[] = ini_get('mysqlnd.net_read_timeout');
 
             return count($waits) === 2 ? throw new SqlError('08006') : $server;

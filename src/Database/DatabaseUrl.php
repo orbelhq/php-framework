@@ -42,17 +42,22 @@ final readonly class DatabaseUrl
 
     /**
      * @param string $folder the folder that a relative path starts from, the one of the project
+     * @param string $setting the setting that holds the address, for the messages
      *
      * @throws InvalidArgumentException when it is not one of the addresses above; the message never holds the URL,
      *     which may have a password
      */
-    public function __construct(#[SensitiveParameter] string $url, private string $folder)
-    {
+    public function __construct(
+        #[SensitiveParameter]
+        string $url,
+        private string $folder,
+        private string $setting = 'DATABASE_URL',
+    ) {
         $this->file = str_starts_with($url, 'sqlite:') ? substr($url, strlen('sqlite:')) : null;
-        $this->server = $this->file === null ? self::serverOf($url) : [];
+        $this->server = $this->file === null ? $this->serverOf($url) : [];
 
         if ($this->file === '') {
-            throw self::invalid();
+            throw $this->invalid();
         }
     }
 
@@ -67,12 +72,37 @@ final readonly class DatabaseUrl
             : (string) preg_replace('/^[^?#]+/', '$0' . self::TEST, $url);
     }
 
-    public function connect(): PDO
+    /**
+     * The address of a replica of this database, `DATABASE_READ_URL`: another server of the same kind.
+     *
+     * @throws InvalidArgumentException when it is not one
+     */
+    public function replica(#[SensitiveParameter] string $url): self
+    {
+        $replica = new self($url, $this->folder, 'DATABASE_READ_URL');
+
+        return $replica->file === null && $replica->dialect() === $this->dialect()
+            ? $replica
+            : throw new InvalidArgumentException(
+                'DATABASE_READ_URL must name a server of the same database as DATABASE_URL, PostgreSQL or MySQL.',
+            );
+    }
+
+    private function dialect(): Dialect
     {
         return match (true) {
-            $this->file !== null => $this->sqlite($this->file),
-            $this->server['scheme'] === 'mysql' => $this->mysql(),
-            default => $this->postgres(),
+            $this->file !== null => Dialect::Sqlite,
+            $this->server['scheme'] === 'mysql' => Dialect::Mysql,
+            default => Dialect::Postgres,
+        };
+    }
+
+    public function connect(): PDO
+    {
+        return match ($this->dialect()) {
+            Dialect::Sqlite => $this->sqlite((string) $this->file),
+            Dialect::Mysql => $this->mysql(),
+            Dialect::Postgres => $this->postgres(),
         };
     }
 
@@ -111,8 +141,8 @@ final readonly class DatabaseUrl
         $mode = $this->option('sslmode');
         $authority = $this->option('sslrootcert');
         $authority = in_array($authority, ['', 'system'], true) ? $authority : $this->path($authority);
-        $dsn = ($mode === '' ? '' : ';sslmode=' . self::part($mode))
-            . ($authority === '' ? '' : ";sslrootcert='" . addcslashes(self::part($authority), "'\\") . "'");
+        $dsn = ($mode === '' ? '' : ';sslmode=' . $this->part($mode))
+            . ($authority === '' ? '' : ";sslrootcert='" . addcslashes($this->part($authority), "'\\") . "'");
 
         return $this->open('pgsql:' . ltrim($dsn . self::KEEPALIVE, ';'), 5432);
     }
@@ -122,8 +152,8 @@ final readonly class DatabaseUrl
      */
     private function open(string $dsn, int $port, array $options = []): PDO
     {
-        $name = self::part(rawurldecode(ltrim((string) $this->server['path'], '/')));
-        $host = self::part((string) $this->server['host']);
+        $name = $this->part(rawurldecode(ltrim((string) $this->server['path'], '/')));
+        $host = $this->part((string) $this->server['host']);
         $address = sprintf('host=%s;port=%d;dbname=%s', $host, $this->server['port'] ?? $port, $name);
 
         return PDO::connect(
@@ -137,13 +167,13 @@ final readonly class DatabaseUrl
     /**
      * @return array<string, int|string>
      */
-    private static function serverOf(#[SensitiveParameter] string $url): array
+    private function serverOf(#[SensitiveParameter] string $url): array
     {
         $parts = parse_url($url);
-        $server = is_array($parts) ? $parts + ['scheme' => '', 'host' => '', 'path' => ''] : throw self::invalid();
+        $server = is_array($parts) ? $parts + ['scheme' => '', 'host' => '', 'path' => ''] : throw $this->invalid();
         $isKnown = in_array($server['scheme'], ['postgres', 'postgresql', 'mysql'], true);
 
-        return $isKnown && $server['host'] !== '' && strlen($server['path']) > 1 ? $server : throw self::invalid();
+        return $isKnown && $server['host'] !== '' && strlen($server['path']) > 1 ? $server : throw $this->invalid();
     }
 
     private function option(string $name): string
@@ -151,26 +181,27 @@ final readonly class DatabaseUrl
         parse_str((string) ($this->server['query'] ?? ''), $options);
         $value = $options[$name] ?? '';
 
-        return is_string($value) ? $value : throw self::invalid();
+        return is_string($value) ? $value : throw $this->invalid();
     }
 
     /**
      * A value written in a DSN, where a `;` would start another setting, such as another host.
      */
-    private static function part(string $value): string
+    private function part(string $value): string
     {
-        return preg_match('/[;\x00-\x1f]/', $value) === 1 ? throw self::invalid() : $value;
+        return preg_match('/[;\x00-\x1f]/', $value) === 1 ? throw $this->invalid() : $value;
     }
 
     private function path(string $path): string
     {
-        return LocalPath::of($path, $this->folder) ?? throw self::invalid();
+        return LocalPath::of($path, $this->folder) ?? throw $this->invalid();
     }
 
-    private static function invalid(): InvalidArgumentException
+    private function invalid(): InvalidArgumentException
     {
         return new InvalidArgumentException(
-            'DATABASE_URL must be sqlite:path, postgres://user:password@host/name or mysql://user:password@host/name.',
+            $this->setting
+                . ' must be sqlite:path, postgres://user:password@host/name or mysql://user:password@host/name.',
         );
     }
 }

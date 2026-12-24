@@ -84,7 +84,7 @@ final class OutageTest extends TestCase
         self::assertSame('The API has no access to its data.', $answer->json()['detail'] ?? null);
         self::assertInstanceOf(HttpException::class, $error);
         self::assertSame(
-            'The database refuses the connection, it is not busy: check DATABASE_URL.',
+            'The database refuses the connection, it is not busy: check DATABASE_URL and DATABASE_READ_URL.',
             $error->getPrevious()?->getMessage(),
         );
     }
