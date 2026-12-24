@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Foundation;
 
 use LogicException;
+use Orbel\Container\Container;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
 use Orbel\Http\Precondition;
 use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
+use Orbel\Tests\Fixtures\Lending\ApiGuard;
 use Orbel\Tests\Fixtures\Lending\FindBorrower;
 use Orbel\Tests\Fixtures\Lending\LoanController;
 use Orbel\Tests\Fixtures\Lending\LoanGuard;
@@ -21,6 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
 
 /**
  * An interface that a domain names and that nothing implements, found before a request.
@@ -64,6 +67,45 @@ final class PortsTest extends TestCase
             ]),
             LoanGuard::class,
         ];
+    }
+
+    /**
+     * @param class-string $internal
+     */
+    #[DataProvider('internals')]
+    public function testTheContainerAndTheApiAreNamedWithWhatNeedsThem(
+        Application $app,
+        string $from,
+        string $internal,
+    ): void {
+        $this->expectExceptionObject(new LogicException(sprintf(
+            '%s needs %s, which is no service: name the services that it uses instead.',
+            ...[$from, $internal],
+        )));
+
+        $app->wiring->ports()->check();
+    }
+
+    /**
+     * @return iterable<string, array{Application, string, class-string}>
+     */
+    public static function internals(): iterable
+    {
+        $list = Route::get('/loans', static fn(OptionalLog $log): null => null);
+        $log = static fn(Container $container): OptionalLog => new OptionalLog();
+        $built = Api::of([$list])->services([OptionalLog::class => $log]);
+        $port = Route::get('/loans', static fn(MiddlewareInterface $guard): null => null);
+        $bound = Api::of([$port])->services([MiddlewareInterface::class => ApiGuard::class]);
+        $handler = static fn(Application $app): null => null;
+        $guarded = Route::get('/loans', static fn(): null => null)->use(ApiGuard::class);
+
+        yield 'a function' => [$built, OptionalLog::class, Container::class];
+
+        yield 'the class of an interface' => [$bound, ApiGuard::class, Application::class];
+
+        yield 'a handler' => [Api::of([Route::get('/loans', $handler)]), 'GET /loans', Application::class];
+
+        yield 'a middleware' => [Api::of([$guarded]), ApiGuard::class, Application::class];
     }
 
     /**

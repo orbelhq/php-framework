@@ -33,8 +33,9 @@ its first use: `/health` answers without it. `services()` refuses to replace a s
 would keep.
 
 `Ports` reads the constructors behind the routes when a worker starts, and stops it on an interface that has no service:
-it names the interface and the class that needs it. It builds nothing. Under PHP-FPM it would cost every request, so the
-first request that needs the service fails there.
+it names the interface and the class that needs it. It stops it too when one of them, or a handler, names the `Container`
+or the `Application`. It builds nothing. Under PHP-FPM it would cost every request, so the first request that needs the
+service fails there.
 
 Nothing is kept between two requests except these services, read-only once the worker serves traffic. The
 `RequestLogger` around the logger, that of Orbel or of the project, holds the id of the current request until it ends,
