@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-24
+
 ### Added
 
 - `orbel db reset` erases the whole database, on SQLite, PostgreSQL and MySQL, then applies the migrations again:
@@ -1284,7 +1286,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/orbelhq/php-framework/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/orbelhq/php-framework/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/orbelhq/php-framework/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/orbelhq/php-framework/compare/v3.1.0...v3.2.0
