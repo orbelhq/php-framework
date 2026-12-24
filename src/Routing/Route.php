@@ -228,8 +228,10 @@ final class Route
     }
 
     /**
-     * Takes a body of up to this number of bytes. By default a JSON body has 128 KiB, and a form the limits of PHP,
-     * `upload_max_filesize` and `post_max_size`, which PHP applies first, whatever the route says.
+     * Takes a body of up to this number of bytes. A larger one answers `413` before the middlewares of the route, also
+     * when the handler reads the request itself: without this limit, only the server bounds that body. By default a
+     * JSON body has 128 KiB, and a form the limits of PHP, `upload_max_filesize` and `post_max_size`, which PHP applies
+     * first, whatever the route says.
      */
     public function maxBody(int $bytes): self
     {

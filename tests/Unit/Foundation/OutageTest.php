@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Foundation;
 
+use Orbel\Http\HttpException;
 use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Testing\TestResponse;
@@ -39,6 +40,16 @@ final class OutageTest extends TestCase
         self::assertFalse($answer->response->hasHeader('Retry-After'));
     }
 
+    #[TestWith(['57014', 7])]
+    #[TestWith(['HY000', 3024])]
+    public function testAStatementThatWasStoppedIsNotSentAgainAtOnce(string $state, int $code): void
+    {
+        $answer = self::answerOf($state, $code)->assertStatus(503);
+
+        self::assertSame('The data took too long to answer.', $answer->json()['detail'] ?? null);
+        self::assertFalse($answer->response->hasHeader('Retry-After'));
+    }
+
     #[TestWith(['42703', 7])]
     #[TestWith(['HY000', 1])]
     public function testAnErrorOfTheCodeIsNoOutage(string $state, int $code): void
@@ -46,21 +57,73 @@ final class OutageTest extends TestCase
         self::answerOf($state, $code)->assertStatus(500);
     }
 
+    /**
+     * Docker forgets the name of a container that stops: the database is down, and `DATABASE_URL` is right.
+     */
+    #[TestWith(['08006', 7, 'could not translate host name "db" to address'])]
+    #[TestWith(['HY000', 2002, 'php_network_getaddresses: getaddrinfo for db failed'])]
+    public function testAHostThatHasNoAddressIsADatabaseThatIsDown(string $state, int $code, string $message): void
+    {
+        $answer = self::answerTo(self::error($state, $code, $message), new CollectingLogger())->assertStatus(503);
+
+        self::assertSame('1', $answer->response->getHeaderLine('Retry-After'));
+    }
+
+    #[TestWith(['08006', 7, 'port 5432 failed: FATAL:  password authentication failed for user "app"'])]
+    #[TestWith(['08006', 7, 'port 5432 failed: FATAL:  database "shop" does not exist'])]
+    #[TestWith(['HY000', 1045, 'Access denied for user'])]
+    #[TestWith(['HY000', 1049, 'Unknown database'])]
+    #[TestWith(['HY000', 14, 'unable to open database file'])]
+    public function testAWrongDatabaseUrlIsNotABusyDatabase(string $state, int $code, string $message): void
+    {
+        $logger = new CollectingLogger();
+        $answer = self::answerTo(self::error($state, $code, $message), $logger)->assertStatus(503);
+        $error = $logger->contexts[0]['exception'] ?? null;
+
+        self::assertFalse($answer->response->hasHeader('Retry-After'));
+        self::assertSame('The API has no access to its data.', $answer->json()['detail'] ?? null);
+        self::assertInstanceOf(HttpException::class, $error);
+        self::assertSame(
+            'The database refuses the connection, it is not busy: check DATABASE_URL.',
+            $error->getPrevious()?->getMessage(),
+        );
+    }
+
+    #[TestWith(['FATAL:  sorry, too many clients already'])]
+    #[TestWith(['FATAL:  the database system is starting up'])]
+    #[TestWith(['port 5432 failed: Connection refused'])]
+    #[TestWith(['port 5432 failed: timeout expired'])]
+    public function testAServerThatIsFullOrDownIsAskedAgain(string $message): void
+    {
+        self::answerTo(self::error('08006', 7, $message))->assertHeader('Retry-After', '1');
+    }
+
     public function testAnOutageIsLogged(): void
     {
         $logger = new CollectingLogger();
 
-        self::answerOf('08006', 7, $logger);
+        self::answerTo(self::error('08006', 7), $logger);
 
         self::assertSame(['error Request failed: {error}'], $logger->lines);
     }
 
-    private static function answerOf(string $state, int $code, ?LoggerInterface $logger = null): TestResponse
+    private static function answerOf(string $state, int $code): TestResponse
     {
-        $error = new PDOException('The server says why.');
-        $error->errorInfo = [$state, $code, 'The server says why.'];
+        return self::answerTo(self::error($state, $code));
+    }
+
+    private static function error(string $state, int $code, string $message = 'The server says why.'): PDOException
+    {
+        $error = new PDOException($message);
+        $error->errorInfo = [$state, $code, $message];
+
+        return $error;
+    }
+
+    private static function answerTo(PDOException $error, LoggerInterface $log = new CollectingLogger()): TestResponse
+    {
         $app = Api::of([Route::get('/books', static fn(): never => throw $error)]);
-        $app->container->instance(LoggerInterface::class, $logger ?? new CollectingLogger());
+        $app->container->instance(LoggerInterface::class, $log);
 
         return new TestClient($app)->get('/books');
     }

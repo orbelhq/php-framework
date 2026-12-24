@@ -113,4 +113,20 @@ final class FoldersTest extends TestCase
         Files::write($this->folder . '/tree/file', 'x');
         symlink($this->folder . '/kept', $this->folder . '/tree/link');
     }
+
+    public function testEachNameOfAFolderIsReadInTurnAndAMissingFolderHasNone(): void
+    {
+        $folder = sys_get_temp_dir() . '/orbel-each-' . bin2hex(random_bytes(4));
+        self::assertSame([], iterator_to_array(Folders::each($folder)));
+        mkdir($folder);
+        touch($folder . '/a');
+
+        try {
+            $paths = iterator_to_array(Folders::each($folder));
+            sort($paths);
+            self::assertSame([$folder . '/.', $folder . '/..', $folder . '/a'], $paths);
+        } finally {
+            Folders::remove($folder);
+        }
+    }
 }

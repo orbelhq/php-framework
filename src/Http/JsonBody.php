@@ -6,7 +6,6 @@ namespace Orbel\Http;
 
 use JsonException;
 use Orbel\Codec\Json;
-use Orbel\Filesystem\Blocks;
 use Psr\Http\Message\ServerRequestInterface;
 use stdClass;
 
@@ -46,13 +45,8 @@ final class JsonBody
     public static function body(ServerRequestInterface $request, int $limit = self::MAX_BODY): string
     {
         self::refuseEncoding($request);
-        $body = Blocks::head($request->getBody(), $limit + 1);
 
-        if (strlen($body) > $limit) {
-            throw new HttpException(413, sprintf('The request body is larger than %d bytes.', $limit));
-        }
-
-        return $body;
+        return BodyLimit::read($request, $limit);
     }
 
     /**

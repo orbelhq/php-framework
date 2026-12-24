@@ -9,10 +9,10 @@ use FrankenPHP\RequestBodyException;
 use InvalidArgumentException;
 use Orbel\Cache\Cache;
 use Orbel\Database\Database;
-use Orbel\Filesystem\FilesystemException;
 use Orbel\Http\ProblemDetails;
 use Orbel\Http\ResponseEmitter;
 use Orbel\Idempotency\Keys;
+use Orbel\Log\ThrowableContext;
 use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,33 +26,32 @@ use Psr\Log\LoggerInterface;
  * answers `500` ({@see Application}), and a fatal error is logged (see {@see PhpErrors}). `run()` then answers it `500`
  * when nothing of a response has left.
  *
- * After a response is sent, a worker prunes the cache once every `PRUNE_SECONDS` for all the workers of the
- * machine: the expired entries of keys never read again, such as the rate limit of a client gone, leave the disk.
- * So do the idempotency keys. Under PHP-FPM, nothing prunes: run `orbel cache prune` from cron.
+ * After a response is sent, a worker prunes what has expired ({@see WorkerPrune}): the entries of the cache, the rows
+ * of the sessions, of the counts and of the idempotency keys. Under PHP-FPM, nothing prunes: run `orbel cache prune`
+ * from cron.
  *
  * A worker serves one request at a time. Swoole with coroutines is not supported: the requests that it runs together
  * would share a connection to the database, and so a transaction.
  */
 final readonly class WorkerRunner
 {
-    private const int PRUNE_SECONDS = 900;
-
-    private const string PRUNE_KEY = 'orbel.cache.pruned';
-
     private LoggerInterface $logger;
 
     private PhpErrors $errors;
 
     private Database $database;
 
-    private Cache $cache;
+    /** How long a statement of a request may run, in seconds; 0 for no limit. A command has none. */
+    private int $databaseTimeout;
 
     /** The keys that the worker checks at its start, when a route is `idempotent()`. */
     private ?Keys $keys;
 
-    private Pruner $pruner;
+    private WorkerPrune $prune;
 
     private GlobalRequest $globals;
+
+    private OpenRequest $open;
 
     public function __construct(private Application $app, private ResponseEmitter $emitter = new ResponseEmitter())
     {
@@ -60,18 +59,29 @@ final readonly class WorkerRunner
         $this->logger = $wiring->logger();
         $this->errors = new PhpErrors(fn(): LoggerInterface => $this->logger);
         $this->database = $wiring->lazy(Database::class);
-        $this->cache = $app->container->make(Cache::class);
+        $this->databaseTimeout = self::timeout($app->env->int('DATABASE_TIMEOUT', 30));
         $this->keys = $wiring->keys();
-        $this->pruner = $wiring->pruner();
+        $this->prune = new WorkerPrune($app->container->make(Cache::class), $wiring->pruner(), $this->logger);
         $this->globals = $app->container->make(GlobalRequest::class);
+        $this->open = new OpenRequest();
+    }
+
+    /**
+     * @throws InvalidArgumentException when it is below 0, which stops the start
+     */
+    private static function timeout(int $seconds): int
+    {
+        return $seconds >= 0
+            ? $seconds
+            : throw new InvalidArgumentException(sprintf('DATABASE_TIMEOUT must be 0 or more, not %d.', $seconds));
     }
 
     public function run(): void
     {
         PhpErrors::hidden();
-        $this->errors->onFatal(fn() => $this->emitter->emitFirst(self::failed(500)));
+        $this->errors->onStop($this->open, fn() => $this->emitter->emitFirst(self::failed(500)));
 
-        if (!function_exists('frankenphp_handle_request')) {
+        if (!isset($_SERVER['FRANKENPHP_WORKER'])) {
             $this->handleOne();
 
             return;
@@ -105,22 +115,24 @@ final readonly class WorkerRunner
     public function serve(Closure $next, Closure $send): void
     {
         PhpErrors::hidden();
-        $this->errors->onFatal(static fn() => null);
+        $this->errors->onStop($this->open, static fn() => null);
         $this->checkKeys();
         $this->loop(fn(): bool => $this->serveNext($next, $send));
     }
 
     /**
      * A worker does not start without the table that its routes need. A database that is down is another matter: the
-     * worker starts, and `GET /ready` tells.
+     * worker starts, and `GET /ready` tells. The connection that it opens serves the requests: it has their limit.
      */
     private function checkKeys(): void
     {
-        $this->logged('The idempotency keys could not be checked', function (): bool {
+        try {
+            $this->database->limit($this->databaseTimeout);
             $this->keys?->check();
-
-            return true;
-        });
+        } catch (PDOException $error) {
+            $context = ['message' => ThrowableContext::message($error), 'exception' => $error];
+            $this->logger->error('The idempotency keys could not be checked: {message}', $context);
+        }
     }
 
     /**
@@ -143,8 +155,10 @@ final readonly class WorkerRunner
             return false;
         }
 
-        $this->recheckDatabase();
-        $send($this->app->handle($request));
+        $this->open->during(function () use ($request, $send): void {
+            $this->recheckDatabase();
+            $send($this->app->handle($request));
+        });
 
         return true;
     }
@@ -160,7 +174,7 @@ final readonly class WorkerRunner
 
         for ($served = 0; self::below($served, $max) && $serve(); ++$served) {
             gc_collect_cycles();
-            $pruneAt = $this->pruneFrom($pruneAt);
+            $pruneAt = $this->prune->after($pruneAt);
         }
     }
 
@@ -188,8 +202,10 @@ final readonly class WorkerRunner
 
     private function handleOne(): void
     {
-        $this->recheckDatabase();
-        $this->emitter->emit($this->response());
+        $this->open->during(function (): void {
+            $this->recheckDatabase();
+            $this->emitter->emit($this->response());
+        });
     }
 
     /**
@@ -197,6 +213,7 @@ final readonly class WorkerRunner
      */
     private function recheckDatabase(): void
     {
+        $this->database->limit($this->databaseTimeout);
         $this->database->recheck();
     }
 
@@ -212,59 +229,6 @@ final readonly class WorkerRunner
         }
 
         return $this->app->handle($request);
-    }
-
-    /**
-     * Prunes the cache when this worker has not checked for `PRUNE_SECONDS` and no other worker pruned in the
-     * current window: the first worker to count the key of the window prunes. A failure of a file or of the database is
-     * logged, never thrown: the worker keeps serving. Answers when to check again.
-     */
-    private function pruneFrom(int $pruneAt): int
-    {
-        if (time() < $pruneAt) {
-            return $pruneAt;
-        }
-
-        if ($this->firstInWindow()) {
-            $this->prune();
-        }
-
-        return time() + self::PRUNE_SECONDS;
-    }
-
-    /**
-     * A count that fails, on a full disk for one, answers true: the prune is what frees the disk.
-     */
-    private function firstInWindow(): bool
-    {
-        $key = sprintf('%s.%d', self::PRUNE_KEY, intdiv(time(), self::PRUNE_SECONDS));
-        $first = fn(): bool => $this->cache->increment($key, self::PRUNE_SECONDS) === 1;
-
-        return $this->logged('The cache prune could not be counted', $first) ?? true;
-    }
-
-    private function prune(): void
-    {
-        if ($this->logged('The cache could not be pruned', $this->pruner->prune(...)) === false) {
-            $this->logger->warning('Some expired cache entries are left for the next prune.');
-        }
-    }
-
-    /**
-     * @param Closure(): bool $work
-     *
-     * @return ?bool null when the work failed: the error is logged
-     */
-    private function logged(string $failure, Closure $work): ?bool
-    {
-        try {
-            return $work();
-        } catch (FilesystemException|PDOException $error) {
-            $context = ['message' => $error->getMessage(), 'exception' => $error];
-            $this->logger->error($failure . ': {message}', $context);
-
-            return null;
-        }
     }
 
     private static function malformed(): ResponseInterface

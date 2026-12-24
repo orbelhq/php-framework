@@ -40,6 +40,14 @@ final class DatabaseTest extends TestCase
         );
     }
 
+    public function testMysqlTakesANameWrittenTwice(): void
+    {
+        $database = new Database(new MysqlOnSqlite());
+        $rows = $database->select('SELECT :name AS one, :name AS two, :names AS three', ['name' => 1, 'names' => 2]);
+
+        self::assertEquals([['one' => 1, 'two' => 1, 'three' => 2]], $rows);
+    }
+
     public function testRowsStayAssociativeWhenThePdoChangesItsFetchMode(): void
     {
         $pdo = new PDO('sqlite::memory:');

@@ -15,13 +15,13 @@ parameters:
     orbel:
         # The modules that each module uses, no more: LayoutTest compares those of src/ with the code.
         modules:
-            Orbel\Cache: [Orbel\Filesystem]
+            Orbel\Cache: [Orbel\Database, Orbel\Filesystem]
             Orbel\Codec: []
             Orbel\Config: [Orbel\Filesystem]
             Orbel\Console: [Orbel\Cache, Orbel\Codec, Orbel\Data, Orbel\Database, Orbel\Filesystem, Orbel\Foundation, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing]
             Orbel\Container: []
             Orbel\Cors: []
-            Orbel\Data: [Orbel\Codec, Orbel\Database, Orbel\Domain]
+            Orbel\Data: [Orbel\Codec, Orbel\Database, Orbel\Domain, Orbel\Validation]
             Orbel\Database: [Orbel\Filesystem]
             Orbel\Domain: []
             Orbel\Filesystem: []
@@ -32,7 +32,7 @@ parameters:
             Orbel\Mcp: [Orbel\Codec]
             Orbel\PHPStan: [Orbel\Data, Orbel\Filesystem, Orbel\Http, Orbel\Routing, Orbel\Validation]
             Orbel\Routing: [Orbel\Data, Orbel\Http, Orbel\Session, Orbel\Validation]
-            Orbel\ServerTests: [Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Tests]
+            Orbel\ServerTests: [Orbel\Cache, Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Tests]
             Orbel\Session: [Orbel\Cache, Orbel\Codec, Orbel\Database, Orbel\Http]
             Orbel\Testing: [Orbel\Codec, Orbel\Config, Orbel\Database, Orbel\Filesystem, Orbel\Foundation]
             Orbel\Tests: [Orbel\Cache, Orbel\Codec, Orbel\Config, Orbel\Console, Orbel\Container, Orbel\Cors, Orbel\Data, Orbel\Database, Orbel\Domain, Orbel\Filesystem, Orbel\Foundation, Orbel\Http, Orbel\Idempotency, Orbel\Log, Orbel\Mcp, Orbel\PHPStan, Orbel\Routing, Orbel\Session, Orbel\Testing, Orbel\Throttle, Orbel\Validation]

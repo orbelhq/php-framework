@@ -45,7 +45,7 @@ final readonly class GlobalRequest
 
         if (is_string($target) && preg_match('#^https?://([^/?]*)(.*)$#i', $target, $parts) === 1) {
             $_SERVER['HTTP_HOST'] = $parts[1];
-            $_SERVER['REQUEST_URI'] = '/' . ltrim($parts[2], '/');
+            $_SERVER['REQUEST_URI'] = str_starts_with($parts[2], '/') ? $parts[2] : '/' . $parts[2];
         }
     }
 

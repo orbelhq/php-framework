@@ -6,6 +6,7 @@ namespace Orbel\Session;
 
 use Orbel\Codec\Json;
 use Orbel\Database\Database;
+use Orbel\Database\Prunable;
 use Override;
 
 /**
@@ -15,9 +16,10 @@ use Override;
  *     CREATE TABLE sessions (id VARCHAR(64) PRIMARY KEY, content TEXT NOT NULL, expires_at BIGINT NOT NULL);
  *     CREATE INDEX sessions_expires_at ON sessions (expires_at);
  *
- * An expired session opens nothing, but its row stays until `deleteExpired()`.
+ * An expired session opens nothing. The workers delete its row, and so does `orbel cache prune`, to run from cron under
+ * PHP-FPM.
  */
-final readonly class DatabaseSessions implements SessionStore
+final readonly class DatabaseSessions implements SessionStore, Prunable
 {
     public function __construct(private Database $database) {}
 
@@ -52,8 +54,9 @@ final readonly class DatabaseSessions implements SessionStore
     }
 
     /**
-     * Deletes the rows of the sessions whose time is over: do it now and then, on one machine or on each.
+     * Deletes the rows of the sessions whose time is over.
      */
+    #[Override]
     public function deleteExpired(): void
     {
         $this->database->run('DELETE FROM sessions WHERE expires_at <= ?', [time()]);

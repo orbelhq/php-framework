@@ -15,6 +15,7 @@ use Orbel\Filesystem\Uploads;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
 use Orbel\Idempotency\Keys;
+use Orbel\Log\LogFormat;
 use Orbel\Log\Logger;
 use Orbel\Log\RequestLogger;
 use Orbel\Session\CachedSessions;
@@ -37,7 +38,7 @@ final class Services
         // Deprecated, as is the `Application` that joins it: 4.0 injects neither, a class names what it uses.
         $container->instance(Container::class, $container);
         $container->instance(Env::class, $env);
-        $container->instance(LoggerInterface::class, RequestLogger::around(new Logger($env->get('LOG_LEVEL', 'info'))));
+        $container->instance(LoggerInterface::class, RequestLogger::around(self::logger($env)));
         $container->instance(Hosts::class, new Hosts($env->hosts('APP_HOSTS')));
         $container->instance(TrustedProxies::class, new TrustedProxies($env->get('TRUSTED_PROXIES')));
         $container->instance(Uploads::class, new Uploads($env->path('UPLOAD_PATH', 'storage/uploads')));
@@ -47,6 +48,13 @@ final class Services
         self::addSessions($container, $env);
 
         return $container;
+    }
+
+    private static function logger(Env $env): Logger
+    {
+        $format = LogFormat::named($env->get('LOG_FORMAT', LogFormat::Text->value));
+
+        return new Logger($env->get('LOG_LEVEL', 'info'), format: $format);
     }
 
     /**

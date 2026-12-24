@@ -6,6 +6,7 @@ namespace Orbel\Cache;
 
 use Closure;
 use DateInterval;
+use Generator;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Override;
@@ -132,13 +133,39 @@ final readonly class Cache implements CacheInterface, Counter
      */
     public function prune(): bool
     {
+        return self::finish($this->pruning());
+    }
+
+    /**
+     * The same, which stops at each file.
+     *
+     * @internal A worker prunes with it between two requests: it may change in a minor release.
+     *
+     * @return Generator<int, null, void, bool>
+     *
+     * @throws FilesystemException when the folder cannot be listed
+     */
+    public function pruning(): Generator
+    {
         return $this->files->sweep($this->files->live(...));
     }
 
     #[Override]
     public function clear(): bool
     {
-        return $this->files->sweep(Files::remove(...));
+        return self::finish($this->files->sweep(Files::remove(...)));
+    }
+
+    /**
+     * @param Generator<int, null, void, bool> $sweep
+     */
+    private static function finish(Generator $sweep): bool
+    {
+        while ($sweep->valid()) {
+            $sweep->next();
+        }
+
+        return $sweep->getReturn();
     }
 
     /**

@@ -70,18 +70,11 @@ final readonly class InputReader
      *
      * @return array<array-key, mixed>
      *
-     * @throws HttpException 413 when the form is larger than the route says, 415 when it is compressed or
-     *     in another charset
+     * @throws HttpException 415 when it is compressed or in another charset
      */
     private function form(ServerRequestInterface $request): array
     {
         JsonBody::refuseEncoding($request);
-        $limit = $this->endpoint->route->maxBody ?? PHP_INT_MAX;
-
-        if ((int) $request->getHeaderLine('Content-Length') > $limit) {
-            throw new HttpException(413, sprintf('The request body is larger than %d bytes.', $limit));
-        }
-
         $isSent = static fn(mixed $file): bool => !$file instanceof UploadedFileInterface
             || $file->getError() !== UPLOAD_ERR_NO_FILE;
         $fields = $request->getParsedBody();

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Database;
 
-use Closure;
 use Orbel\Filesystem\Files;
 use PDOException;
 
@@ -12,16 +11,25 @@ use PDOException;
  * Applies the SQL files of `database/migrations/` by name (`0001_create_products.sql`), each in a transaction, and
  * records them in the table `migrations`. A process that starts while another one migrates waits for it. MySQL commits
  * by itself on `CREATE`, `ALTER` and `DROP`: there, a file that fails can leave its first statements applied.
+ *
+ * A statement that waits more than 5 seconds for a table fails its file, instead of making the API wait behind it: run
+ * the migrations again. A file whose first line is `-- orbel:no-transaction` runs outside a transaction and holds one
+ * statement, such as the `CREATE INDEX CONCURRENTLY` of PostgreSQL. On SQLite, whose transaction is the lock, that line
+ * changes nothing.
  */
 final readonly class Migrator
 {
-    /** The name of the lock of MySQL, and its number for PostgreSQL. */
-    private const string LOCK = 'orbel.migrations';
+    /** The first line of a file that runs outside a transaction. */
+    private const string ALONE = '/\A-- orbel:no-transaction\r?$/m';
 
-    /** How long a process waits for the migrations of another one, in seconds. */
-    private const int WAIT = 60;
+    private const string UNDO = ' It ran outside a transaction: undo what it left before you run it again.';
 
-    public function __construct(private Database $database, private string $folder) {}
+    private MigrationLock $lock;
+
+    public function __construct(private Database $database, private string $folder)
+    {
+        $this->lock = new MigrationLock($database);
+    }
 
     /**
      * @return list<string> the files that this run applied
@@ -30,7 +38,7 @@ final readonly class Migrator
      */
     public function migrate(): array
     {
-        return $this->locked(function (): array {
+        return $this->lock->hold(function (): array {
             $pending = array_diff_key($this->files(), $this->applied());
 
             return array_keys(array_filter($pending, $this->apply(...), ARRAY_FILTER_USE_BOTH));
@@ -48,66 +56,50 @@ final readonly class Migrator
     }
 
     /**
-     * Runs the work while no other process migrates. SQLite needs no lock of its own: `apply()` holds its write lock.
-     *
-     * @template R
-     *
-     * @param Closure(): R $work
-     *
-     * @return R
-     */
-    private function locked(Closure $work): mixed
-    {
-        [$take, $release] = self::lock($this->database->dialect());
-
-        if (!in_array($this->database->select($take)[0]['held'] ?? 0, [1, '1'], true)) {
-            throw new DatabaseException('Another process has been applying the migrations for too long.');
-        }
-
-        try {
-            return $work();
-        } finally {
-            $this->database->select($release);
-        }
-    }
-
-    /**
-     * @return array{string, string} how to take the lock of the migrations, and how to give it back
-     */
-    private static function lock(Dialect $dialect): array
-    {
-        $key = crc32(self::LOCK);
-
-        return match ($dialect) {
-            Dialect::Sqlite => ['SELECT 1 AS held', 'SELECT 1'],
-            Dialect::Postgres => [sprintf('SELECT 1 AS held FROM pg_advisory_lock(%d)', $key),
-                sprintf('SELECT pg_advisory_unlock(%d)', $key)],
-            Dialect::Mysql => [sprintf("SELECT GET_LOCK('%s', %d) AS held", self::LOCK, self::WAIT),
-                sprintf("SELECT RELEASE_LOCK('%s')", self::LOCK)],
-        };
-    }
-
-    /**
      * Runs the file and records it, unless another process did in the meantime.
      *
      * @return bool whether this run applied it
      */
     private function apply(string $file, string $name): bool
     {
+        $sql = Files::contents($file);
+        $isAlone = $this->isAlone($sql);
+
         try {
-            return $this->database->transaction(
-                fn(): bool => !array_key_exists($name, $this->applied()) && $this->run($file, $name),
-            );
+            return $isAlone
+                ? $this->runAlone($sql, $name)
+                : $this->database->transaction(fn(): bool => $this->isPending($name) && $this->run($sql, $name));
         } catch (PDOException $error) {
             $message = sprintf('Migration "%s" failed: %s', $name, $error->getMessage());
 
-            throw new DatabaseException($message, previous: $error);
+            throw new DatabaseException($message . ($isAlone ? self::UNDO : ''), previous: $error);
         }
     }
 
-    private function run(string $file, string $name): bool
+    private function isPending(string $name): bool
     {
-        $this->database->runScript(Files::contents($file));
+        return !array_key_exists($name, $this->applied());
+    }
+
+    private function isAlone(string $sql): bool
+    {
+        return preg_match(self::ALONE, $sql) === 1 && $this->database->dialect() !== Dialect::Sqlite;
+    }
+
+    private function runAlone(string $sql, string $name): bool
+    {
+        return $this->isPending($name) && $this->lock->patiently(fn(): bool => $this->run($sql, $name));
+    }
+
+    private function run(string $sql, string $name): bool
+    {
+        $this->database->runScript($sql);
+
+        return $this->record($name);
+    }
+
+    private function record(string $name): bool
+    {
         $values = [$name, gmdate('Y-m-d H:i:s')];
 
         return $this->database->run('INSERT INTO migrations (name, applied_at) VALUES (?, ?)', $values) === 1;
