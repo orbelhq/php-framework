@@ -6,6 +6,17 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- A `Counter` of a project that gives 0 or a negative number no longer lifts the limit of a `Throttle`: the request
+  answers `503`, and the log says what the counter gave. Those of Orbel count from 1.
+
+### Fixed
+
+- A `Throttle` whose counter fails answers `503` with `Retry-After`, and no longer `500`: a disk that is full, a folder
+  of the cache that cannot be written, or a counter of the project whose server is down. An error of `DatabaseCounter`
+  keeps its answer: `503` for a database that is down, `500` for a table that no migration made.
+
 ## [3.5.0] - 2026-12-24
 
 ### Added
