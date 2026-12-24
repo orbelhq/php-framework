@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Container;
 
 use Closure;
+use LogicException;
 use Override;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionFunction;
+use ReflectionFunctionAbstract;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
@@ -27,8 +29,36 @@ final class Container implements ContainerInterface
     /** @var array<string, true> */
     private array $resolving = [];
 
-    /** @var array<string, true> the ids given to `factory()` or `instance()` */
+    /** @var array<string, true> the ids that `get()` gave */
+    private array $used = [];
+
+    /** @var array<string, true> the ids given to `set()`, `factory()` or `instance()` */
     private array $registered = [];
+
+    /** @var array<string, string|Closure> the class or the function that `set()` gave to an id */
+    private array $recipes = [];
+
+    /**
+     * Sets a service: an object, the class that is built for this id, or a function that builds it with the services
+     * that its parameters name by their type.
+     *
+     * @throws LogicException when the service is in use: what has it would keep it
+     */
+    public function set(string $id, object|string $service): void
+    {
+        if (isset($this->used[$id])) {
+            throw new LogicException(sprintf('%s is in use: set it before, in bootstrap/ or first in a test.', $id));
+        }
+
+        if (!is_string($service) && !$service instanceof Closure) {
+            $this->instance($id, $service);
+
+            return;
+        }
+
+        $this->factory($id, fn(): mixed => is_string($service) ? $this->get($service) : $this->call($service));
+        $this->recipes[$id] = $service;
+    }
 
     /**
      * @param Closure(self): mixed $factory
@@ -37,13 +67,14 @@ final class Container implements ContainerInterface
     {
         $this->factories[$id] = $factory;
         $this->registered[$id] = true;
-        unset($this->instances[$id]);
+        unset($this->instances[$id], $this->recipes[$id]);
     }
 
     public function instance(string $id, mixed $service): void
     {
         $this->instances[$id] = $service;
         $this->registered[$id] = true;
+        unset($this->recipes[$id]);
     }
 
     #[Override]
@@ -58,6 +89,8 @@ final class Container implements ContainerInterface
         if (!array_key_exists($id, $this->instances)) {
             $this->instances[$id] = $this->resolve($id);
         }
+
+        $this->used[$id] = true;
 
         return $this->instances[$id];
     }
@@ -139,6 +172,51 @@ final class Container implements ContainerInterface
         $service = $this->serviceOf($parameter);
 
         return $service === '' ? self::defaultValue($parameter) : $this->get($service);
+    }
+
+    /**
+     * The ids of the services that this one is built with, read from its types: nothing is built. The list is empty for
+     * an object, and for a service of `factory()`, whose function asks the container.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function needs(string $id): array
+    {
+        $recipe = $this->recipes[$id] ?? null;
+
+        if (is_string($recipe)) {
+            return [$recipe];
+        }
+
+        return $this->servicesOf($recipe === null ? $this->constructorOf($id) : new ReflectionFunction($recipe));
+    }
+
+    private function constructorOf(string $id): ?ReflectionFunctionAbstract
+    {
+        return isset($this->registered[$id]) || !class_exists($id) ? null : new ReflectionClass($id)->getConstructor();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function servicesOf(?ReflectionFunctionAbstract $function): array
+    {
+        $services = array_map($this->serviceOf(...), $function?->getParameters() ?? []);
+
+        return array_values(array_filter($services, static fn(string $service): bool => $service !== ''));
+    }
+
+    /**
+     * Whether it is an interface or an abstract class for which nothing sets a service.
+     *
+     * @internal
+     */
+    public function lacks(string $id): bool
+    {
+        return !isset($this->registered[$id])
+            && (interface_exists($id) || (class_exists($id) && new ReflectionClass($id)->isAbstract()));
     }
 
     /**

@@ -20,6 +20,16 @@ use PHPUnit\Framework\TestCase;
 
 final class ApplicationTest extends TestCase
 {
+    public function testACounterSetAfterTheLimitThatUsesItIsRefused(): void
+    {
+        $app = Api::with()->throttle(60, 60);
+
+        $this->expectExceptionObject(new LogicException(
+            Counter::class . ' is in use: set it before, in bootstrap/ or first in a test.',
+        ));
+        $app->services([Counter::class => new ArrayCounter()]);
+    }
+
     public function testAThrottleLimitsEveryRoute(): void
     {
         $app = Api::with();

@@ -37,8 +37,8 @@ final readonly class CacheClearCommand implements Command
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $container = Application::open($this->basePath)->container;
-        $caches = [$container->make(CacheInterface::class), $container->make(Cache::class)];
+        $app = Application::open($this->basePath);
+        $caches = [$app->service(CacheInterface::class), $app->service(Cache::class)];
         $cleared = array_map(static fn(CacheInterface $cache): bool => $cache->clear(), $caches) === [true, true];
         $text = $cleared ? 'Cache cleared.' : 'Some entries of the cache could not be deleted.';
         $output->result($arguments, ['cleared' => $cleared], $text);

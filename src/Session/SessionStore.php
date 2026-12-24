@@ -8,8 +8,8 @@ use RuntimeException;
 
 /**
  * Keeps the sessions for their time, under a key that is not their token. The cache is one, for one machine; for
- * several, give the container one that they share, {@see DatabaseSessions} or your own, such as Redis, in
- * `bootstrap/app.php`: `$app->container->instance(SessionStore::class, $store)`.
+ * several, set one that they share, {@see DatabaseSessions} or your own, such as Redis, in
+ * `bootstrap/app.php`: `$app->services([SessionStore::class => $store])`.
  *
  * It keeps each value until its time is over: one that drops them early may forget that a session has ended.
  */

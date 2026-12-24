@@ -16,9 +16,9 @@ use PDOException;
  *     CREATE TABLE counters (id VARCHAR(64) PRIMARY KEY, hits BIGINT NOT NULL, expires_at BIGINT NOT NULL);
  *     CREATE INDEX counters_expires_at ON counters (expires_at);
  *
- * Give it to the container in `bootstrap/app.php`, before `throttle()`:
+ * Set it in `bootstrap/app.php`, before `throttle()`:
  *
- *     $app->container->instance(Counter::class, new DatabaseCounter($app->container->make(Database::class)));
+ *     $app->services([Counter::class => DatabaseCounter::class]);
  *
  * Each count writes a row. The workers and `orbel cache prune` delete those whose time is over. Whoever sends requests
  * chooses the keys: a family, the first word of their name, takes 10,000 new ones in each window, on all the machines

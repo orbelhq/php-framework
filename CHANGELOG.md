@@ -11,9 +11,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - `orbel db reset` erases the whole database, on SQLite, PostgreSQL and MySQL, then applies the migrations again:
   `orbel db seed` fills it afresh. It runs with `APP_ENV=local`, `development` or `testing` only, and `production` is the
   default. `Database::erase()` does it in code.
+- `$app->services([OrderRepository::class => SqlOrderRepository::class])` sets the services of a project: a class, an
+  object, or a function whose parameters name the services that it uses. `$app->service(UserService::class)` reads one.
+  They replace the deprecated `$app->container`, which still works.
 
 ### Changed
 
+- A worker does not start when a class behind a route names an interface that has no service, such as the repository of a
+  domain: it names both, where the route answered `500` once deployed. `/health` and `/ready` did not tell.
 - The seeds are declared in `bootstrap/app.php`, with what every domain shares, rather than among the routes. A project
   that calls `->seeds(...)` in `bootstrap/routes.php` still works.
 
