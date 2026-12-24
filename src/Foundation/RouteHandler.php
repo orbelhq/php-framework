@@ -6,6 +6,7 @@ namespace Orbel\Foundation;
 
 use Nyholm\Psr7\Response;
 use Orbel\Container\Container;
+use Orbel\Http\BodyLimit;
 use Orbel\Http\HttpException;
 use Orbel\Idempotency\Idempotency;
 use Orbel\Routing\Endpoint;
@@ -108,6 +109,8 @@ final readonly class RouteHandler implements RequestHandlerInterface
         $pipeline = Pipeline::of($this->container, self::middlewares($endpoint->route), $handler);
 
         try {
+            // Before the middlewares of the route read the body.
+            $request = BodyLimit::on($request, $endpoint->route->maxBody);
             $response = self::kept($endpoint->route, $request, $pipeline->handle($request));
         } catch (Throwable $error) {
             $response = $this->failures->answer($error, $request);

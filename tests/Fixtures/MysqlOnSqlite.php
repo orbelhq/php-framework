@@ -21,11 +21,15 @@ final class MysqlOnSqlite extends Sqlite
     }
 
     /**
-     * MySQL commits the open transaction by itself before CREATE, ALTER and DROP.
+     * SQLite has no session to set. MySQL commits the open transaction by itself before CREATE, ALTER and DROP.
      */
     #[Override]
     public function exec(string $statement): int|false
     {
+        if (preg_match('/^(SET|DO) /', $statement) === 1) {
+            return 0;
+        }
+
         if ($this->inTransaction() && str_starts_with($statement, 'CREATE')) {
             $this->commit();
         }

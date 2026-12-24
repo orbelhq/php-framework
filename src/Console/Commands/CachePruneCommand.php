@@ -11,8 +11,8 @@ use Orbel\Foundation\Application;
 use Override;
 
 /**
- * `orbel cache prune`: deletes the entries of the cache and the idempotency keys that have expired. A FrankenPHP worker
- * does it by itself; run it from cron under PHP-FPM.
+ * `orbel cache prune`: deletes what has expired, the entries of the cache and, in the database, the sessions, the
+ * counts and the idempotency keys. A worker does it by itself; run it from cron under PHP-FPM.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -29,7 +29,7 @@ final readonly class CachePruneCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Delete the expired entries of the cache, for cron under PHP-FPM';
+        return 'Delete the expired entries, sessions, counts and keys, for cron under PHP-FPM';
     }
 
     #[Override]

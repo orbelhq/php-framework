@@ -7,7 +7,9 @@ namespace Orbel\Idempotency;
 use Closure;
 use LogicException;
 use Orbel\Database\Database;
+use Orbel\Database\Prunable;
 use Orbel\Http\HttpException;
+use Override;
 use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
@@ -23,7 +25,7 @@ use Throwable;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final readonly class Keys
+final readonly class Keys implements Prunable
 {
     /** How long the key of a request that a crash cut short stays taken, in seconds. */
     private const int LEASE = 60;
@@ -101,6 +103,7 @@ final readonly class Keys
 
     /**
      * @throws LogicException when the migration of the table is not there: each request would answer `500`
+     * @throws PDOException when the database does not answer
      */
     public function check(): void
     {
@@ -117,6 +120,7 @@ final readonly class Keys
     /**
      * Deletes the keys whose answer is no longer kept.
      */
+    #[Override]
     public function deleteExpired(): void
     {
         $this->database->run('DELETE FROM idempotency_keys WHERE expires_at <= ?', [time()]);

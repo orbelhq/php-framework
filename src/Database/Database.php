@@ -53,6 +53,16 @@ final readonly class Database
     }
 
     /**
+     * Stops a statement that runs for more than these seconds, 0 for never.
+     *
+     * @internal Orbel calls it for the requests, and never for a command: it is not part of the public API.
+     */
+    public function limit(int $seconds): void
+    {
+        $this->connection->limit($seconds);
+    }
+
+    /**
      * The driver of the connection: `sqlite`, `pgsql` or `mysql`.
      */
     public function driver(): string
@@ -204,12 +214,43 @@ final readonly class Database
      */
     private function execute(string $sql, array $values): PDOStatement
     {
-        $statement = $this->connection->pdo()->prepare($sql);
+        $pdo = $this->connection->pdo();
+        $statement = $this->hasTwice($sql, $values) ? self::emulated($pdo, $sql) : $pdo->prepare($sql);
         $statement->execute(array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
             $values,
         ));
 
         return $statement;
+    }
+
+    /**
+     * Whether a name is written twice in a statement for MySQL, which has no named values: PDO numbers them there, and
+     * then takes each name once.
+     *
+     * @param array<array-key, mixed> $values
+     */
+    private function hasTwice(string $sql, array $values): bool
+    {
+        $isRepeated = static fn(int|string $name): bool
+            => preg_match_all(sprintf('/:%s\b/', preg_quote(ltrim((string) $name, ':'), '/')), $sql) > 1;
+
+        return !array_is_list($values)
+            && $this->driver() === Dialect::Mysql->value
+            && array_any(array_keys($values), $isRepeated);
+    }
+
+    /**
+     * The statement whose values PDO writes itself, escaped.
+     */
+    private static function emulated(PDO $pdo, string $sql): PDOStatement
+    {
+        $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+
+        try {
+            return $pdo->prepare($sql);
+        } finally {
+            $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+        }
     }
 }

@@ -30,6 +30,10 @@ final readonly class DatabaseUrl
 
     private const string MEMORY = ':memory:';
 
+    /** A server of PostgreSQL that left the network is given up after 20 seconds, instead of some 15 minutes. */
+    private const string KEEPALIVE = ';keepalives_idle=5;keepalives_interval=5;keepalives_count=3'
+        . ';tcp_user_timeout=20000';
+
     /** @var array<string, int|string> the parts of the URL of a server */
     private array $server;
 
@@ -89,6 +93,9 @@ final readonly class DatabaseUrl
         return $pdo;
     }
 
+    /**
+     * The server prepares each statement, as PostgreSQL does: PDO would otherwise write the values in the SQL itself.
+     */
     private function mysql(): PDO
     {
         $authority = $this->option('ssl-ca');
@@ -96,7 +103,7 @@ final readonly class DatabaseUrl
             ? []
             : [Mysql::ATTR_SSL_CA => $this->path($authority), Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true];
 
-        return $this->open('mysql:charset=utf8mb4', 3306, $tls);
+        return $this->open('mysql:charset=utf8mb4', 3306, $tls + [PDO::ATTR_EMULATE_PREPARES => false]);
     }
 
     private function postgres(): PDO
@@ -107,7 +114,7 @@ final readonly class DatabaseUrl
         $dsn = ($mode === '' ? '' : ';sslmode=' . self::part($mode))
             . ($authority === '' ? '' : ";sslrootcert='" . addcslashes(self::part($authority), "'\\") . "'");
 
-        return $this->open('pgsql:' . ltrim($dsn, ';'), 5432);
+        return $this->open('pgsql:' . ltrim($dsn . self::KEEPALIVE, ';'), 5432);
     }
 
     /**

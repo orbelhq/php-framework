@@ -24,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class ToolCalls
 {
     /** The headers that speak of the message, not of the call. */
-    private const array DROPPED = ['If-Match', 'If-None-Match', 'Accept-Version'];
+    private const array DROPPED = ['If-Match', 'If-None-Match', 'Accept-Version', 'Content-Length'];
 
     public function __construct(private ServerRequestInterface $message, private RequestHandlerInterface $routes) {}
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Log;
 
+use Orbel\Http\RequestPath;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -22,7 +23,7 @@ final readonly class RequestLog
         $this->logger->log($this->level, sprintf(
             '%s %s %d %.1f ms',
             $request->getMethod(),
-            $request->getUri()->getPath(),
+            RequestPath::of($request),
             $response->getStatusCode(),
             $milliseconds,
         ), self::context($request));

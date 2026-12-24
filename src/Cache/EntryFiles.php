@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Cache;
 
 use Closure;
+use Generator;
 use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
+use Orbel\Filesystem\Folders;
 
 /**
  * The entry files of a cache folder: one per key, named by the SHA-256 of the key, written and deleted under the
@@ -127,19 +129,26 @@ final readonly class EntryFiles
     }
 
     /**
-     * Runs the operation on each file of an entry, even after one fails.
+     * Runs the operation on each file of an entry, even after one fails, and stops at each file: the caller goes on
+     * when it wants.
      *
      * @param Closure(string): mixed $operation
      *
-     * @return bool false when the operation failed on a file
+     * @return Generator<int, null, void, bool> false when the operation failed on a file
+     *
+     * @throws FilesystemException when the folder cannot be listed
      */
-    public function sweep(Closure $operation): bool
+    public function sweep(Closure $operation): Generator
     {
-        $done = array_map(static fn(string $file): bool => self::attempt($operation, $file), Files::matching(
-            $this->directory . '/*.cache',
-        ));
+        $isDone = true;
 
-        return !in_array(false, $done, true);
+        foreach (Folders::each($this->directory) as $file) {
+            $isDone = (!str_ends_with($file, '.cache') || self::attempt($operation, $file)) && $isDone;
+
+            yield;
+        }
+
+        return $isDone;
     }
 
     /**

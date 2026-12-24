@@ -57,19 +57,6 @@ final class RequestLogger extends AbstractLogger
     {
         $context = array_diff_key($context, $this->ids) + $this->ids;
 
-        $this->logger->log($level, $this->unplaced((string) $message), $context);
-    }
-
-    /**
-     * No placeholder takes an id: a text of a client, `{request_id} {"request_id":"forged"}`, would move it from the
-     * end of the line, where it is looked for.
-     */
-    private function unplaced(string $message): string
-    {
-        $names = array_keys($this->ids);
-        $placeholder = static fn(string $name): string => '{' . $name . '}';
-        $plain = static fn(string $name): string => '{ ' . $name . ' }';
-
-        return str_replace(array_map($placeholder, $names), array_map($plain, $names), $message);
+        $this->logger->log($level, Placeholders::without((string) $message, $this->ids), $context);
     }
 }
