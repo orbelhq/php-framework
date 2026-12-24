@@ -34,6 +34,9 @@ use Psr\SimpleCache\CacheInterface;
  */
 final class Services
 {
+    /** What no class is given: {@see Ports} stops a worker where one names them. */
+    public const array INTERNALS = [Container::class, Application::class];
+
     public static function of(Env $env, string $folder): Container
     {
         $container = new Container();
@@ -63,7 +66,7 @@ final class Services
      */
     private static function refuseInternals(Container $container): void
     {
-        foreach ([Container::class, Application::class] as $class) {
+        foreach (self::INTERNALS as $class) {
             $container->factory($class, static fn(): never => throw new ContainerException(
                 sprintf('%s is no service: name the services that the class uses in its constructor.', $class),
             ));

@@ -16,7 +16,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 ### Removed
 
 - **Breaking:** `Application::$container`, and the `Container` and the `Application` given to a constructor or to an
-  action. `services()` and `service()` take their place.
+  action. `services()` and `service()` take their place. A worker does not start while a class behind a route, or its
+  handler, names either one: it says which.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
 
 ## [3.5.1] - 2026-12-24

@@ -26,7 +26,8 @@ Patch releases never need one.
   ```
 
 - A constructor or an action that takes the `Container` or the `Application` names the services that it uses instead:
-  a route that still needs either one answers `500`, and the log says so.
+  a worker does not start while a class behind a route still names either one, and says which. Under PHP-FPM and in a
+  test, that route answers `500`, and the log says so.
 - A service is set before anything uses it: `services()` refuses one in use, such as the `Counter` after `throttle()`, or
   the logger after a request. With `$app->container`, what had it kept it without a word.
 - `Orbel\Container\Container` is internal. A function that builds a service names those that it uses by their type.

@@ -55,7 +55,7 @@ final readonly class Action
     /** Whether it is a write whose handler does not check `If-Match`. */
     public bool $ignoresCondition;
 
-    /** @var list<string> the controller, and the classes that the handler takes from the container or a middleware */
+    /** @var list<string> the controller, and the types that the handler takes from the container or a middleware */
     public array $services;
 
     /** The type that the handler says it returns, such as `App\Users\UserResponse`, or an empty text. */
@@ -183,7 +183,7 @@ final readonly class Action
      */
     private static function services(Route $route, array $types): array
     {
-        $isService = static fn(string $type): bool => class_exists($type)
+        $isService = static fn(string $type): bool => (class_exists($type) || interface_exists($type))
             && !(is_subclass_of($type, Params::class) || $type === Precondition::class);
         $controller = $route->handler instanceof Closure ? [] : [$route->handler[0]];
 
