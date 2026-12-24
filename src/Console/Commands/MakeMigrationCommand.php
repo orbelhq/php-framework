@@ -64,7 +64,7 @@ final readonly class MakeMigrationCommand implements Command
      */
     private function keys(): string
     {
-        $dialect = Application::open($this->basePath)->container->make(Database::class)->dialect();
+        $dialect = Application::open($this->basePath)->service(Database::class)->dialect();
 
         return new TableSql($dialect)->idempotencyKeys();
     }

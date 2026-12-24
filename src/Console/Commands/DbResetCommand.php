@@ -8,6 +8,7 @@ use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Orbel\Database\Database;
+use Orbel\Database\Migrator;
 use Orbel\Foundation\Application;
 use Override;
 use RuntimeException;
@@ -48,8 +49,8 @@ final readonly class DbResetCommand implements Command
             ));
         }
 
-        $app->container->make(Database::class)->erase();
-        $applied = $app->migrator()->migrate();
+        $app->service(Database::class)->erase();
+        $applied = $app->service(Migrator::class)->migrate();
         $files = $applied === [] ? 'Nothing to migrate.' : 'Applied: ' . implode(', ', $applied);
         $output->result($arguments, ['applied' => $applied], "Erased the database.\n" . $files);
 

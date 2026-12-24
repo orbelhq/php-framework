@@ -64,6 +64,17 @@ final class WiringTest extends TestCase
         $client->get('/open')->assertStatus(403);
     }
 
+    public function testAServiceIsNotReplacedAfterARequest(): void
+    {
+        $app = self::app()->services([LoggerInterface::class => new CollectingLogger()]);
+        new TestClient($app)->get('/open')->assertNoContent();
+
+        $this->expectExceptionObject(new LogicException(
+            LoggerInterface::class . ' is in use: set it before, in bootstrap/ or first in a test.',
+        ));
+        $app->use(new Refuse(403))->services([LoggerInterface::class => new CollectingLogger()]);
+    }
+
     public function testTheLoggerOfTheProjectCarriesTheIdsWhereverTheContainerGivesIt(): void
     {
         $app = self::app();

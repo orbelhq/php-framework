@@ -11,6 +11,7 @@ use Orbel\Config\Env;
 use Orbel\Container\Container;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseUrl;
+use Orbel\Database\Migrator;
 use Orbel\Filesystem\Uploads;
 use Orbel\Http\RequestLog;
 use Orbel\Http\TrustedProxies;
@@ -76,7 +77,7 @@ final class Services
     }
 
     /**
-     * The database, with the keys of the idempotent routes that it holds.
+     * The database, with its migrations and the keys of the idempotent routes that it holds.
      *
      * @throws InvalidArgumentException when a key would not last: no answer would be given again
      */
@@ -90,6 +91,10 @@ final class Services
         }
 
         $container->instance(Database::class, $database);
+        $container->factory(Migrator::class, static fn(Container $built): Migrator => new Migrator(
+            $built->make(Database::class),
+            $folder . '/database/migrations',
+        ));
         $container->factory(Keys::class, static fn(Container $built): Keys => new Keys(
             $built->make(Database::class),
             $lifetime,
