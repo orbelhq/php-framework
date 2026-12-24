@@ -8,13 +8,18 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Cache\Counter;
+use Orbel\Data\Tables;
+use Orbel\Database\Database;
+use Orbel\Database\PdoConnection;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
 use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\ArrayCounter;
+use Orbel\Tests\Fixtures\SqlError;
 use Orbel\Throttle\Throttle;
+use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,6 +66,26 @@ final class ApplicationTest extends TestCase
         $this->expectExceptionObject(new InvalidArgumentException('DATABASE_TIMEOUT must be 0 or more, not -1.'));
 
         new WorkerRunner(Api::with(['DATABASE_TIMEOUT' => '-1']));
+    }
+
+    public function testAReplicaThatIsNoneOfTheDatabaseStopsTheStart(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('DATABASE_READ_URL must name');
+
+        Api::with(['DATABASE_URL' => 'postgres://db/shop', 'DATABASE_READ_URL' => 'mysql://copy/shop']);
+    }
+
+    public function testAReplicaThatIsDownLeavesTheApiReady(): void
+    {
+        $down = static fn(): never => throw new SqlError('08006');
+        $main = new PdoConnection(static fn(): PDO => new PDO('sqlite::memory:'), new PdoConnection($down));
+        $read = static fn(Tables $tables): array => $tables->replica()->database->select('SELECT 1 AS one');
+        $app = Api::of([Route::get('/reports', $read)])->services([Database::class => new Database($main)]);
+        $client = new TestClient($app);
+
+        $client->get('/ready')->assertOk();
+        $client->get('/reports')->assertStatus(503);
     }
 
     /**

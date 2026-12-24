@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `DATABASE_READ_URL`, optional, names a replica of the database. `$tables->replica()->of(Report::class)` and
+  `$database->replica()->select(...)` read there; without the setting, they read the database of `DATABASE_URL`. Every
+  other read stays where it was. The replica refuses a write, and a read inside a transaction is part of it.
+
 ## [3.5.1] - 2026-12-24
 
 ### Security
