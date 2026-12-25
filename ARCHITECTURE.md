@@ -140,7 +140,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
+| `Database` | SQL, always bound, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. PDO speaks to SQLite and MySQL, and the extension `pgsql` to PostgreSQL: PDO has no limit on the answer of a frozen server. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Driver`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
@@ -168,6 +168,7 @@ Other folders:
 | `tests/Feature` | Full requests through `Application`, on the small shop of `tests/Fixtures/Shop` |
 | `tests/Contracts` | What a table and a migration do on every database, run on SQLite by `tests/Unit` |
 | `server-tests` | The same contracts on PostgreSQL and MySQL, run by the `Database servers` job of the CI. One test makes the server refuse the writes for a moment: use a server of your own, whose user of MySQL has `SYSTEM_VARIABLES_ADMIN` |
+| `server-tests/Postgres` | The driver of PostgreSQL on a real server, frozen too, run by the jobs `Database servers`, `Coverage` and `Mutation` of the CI: `POSTGRES_URL=postgres://user:password@host:5432/name vendor/bin/phpunit --testsuite Postgres` |
 
 ## The domains of a project
 

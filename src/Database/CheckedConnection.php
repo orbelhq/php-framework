@@ -16,21 +16,21 @@ use PDOException;
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
-final class PdoConnection implements Connection
+final class CheckedConnection implements Connection
 {
     /**
-     * A frozen server of MySQL accepts a connection and answers nothing, and the driver would wait for a day: it gives
-     * up on a read these seconds after the limit of a statement, which the server itself applies first.
+     * A frozen server accepts a connection and answers nothing: the driver gives up these seconds after the limit of a
+     * statement, which the server itself applies first.
      */
     private const int GRACE = 5;
 
-    /** The time of the driver, a day, for a connection without a limit. */
+    /** How long the driver waits without a limit: a day. */
     private const int NO_LIMIT = 86_400;
 
     /** The nanoseconds between two tries to leave a server that only reads. */
     private const int PAUSE = 1_000_000_000;
 
-    private ?PDO $pdo = null;
+    private ?Driver $driver = null;
 
     /** The time of the next try, on the clock of `hrtime()`. */
     private int $nextTry = 0;
@@ -47,7 +47,7 @@ final class PdoConnection implements Connection
     private bool $isLimited = true;
 
     /**
-     * @param Closure(): PDO $connect
+     * @param (Closure(int): (PDO|Driver)) $connect how to open a connection, which waits these seconds for an answer
      * @param self|null $replica checked and limited with this one; null when the project has none
      * @param bool $isReplica whether its server may refuse the writes
      */
@@ -60,17 +60,11 @@ final class PdoConnection implements Connection
     /**
      * The connection to a replica. The server refuses the writes of its session too: a replica of MySQL may take them.
      *
-     * @param Closure(): PDO $connect
+     * @param Closure(int): (PDO|Driver) $connect
      */
     public static function readOnly(Closure $connect): self
     {
-        return new self(static function () use ($connect): PDO {
-            $pdo = $connect();
-            $isMysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === Dialect::Mysql->value;
-            $pdo->exec($isMysql ? 'SET SESSION TRANSACTION READ ONLY' : 'SET default_transaction_read_only = on');
-
-            return $pdo;
-        }, isReplica: true);
+        return new self($connect, isReplica: true);
     }
 
     #[Override]
@@ -92,9 +86,9 @@ final class PdoConnection implements Connection
     }
 
     #[Override]
-    public function writable(): PDO
+    public function writable(): Driver
     {
-        return $this->pdo();
+        return $this->driver();
     }
 
     /**
@@ -103,7 +97,7 @@ final class PdoConnection implements Connection
     #[Override]
     public function inTransaction(): bool
     {
-        return !$this->mustBeChecked && ($this->pdo?->inTransaction() ?? false);
+        return !$this->mustBeChecked && ($this->driver?->inTransaction() ?? false);
     }
 
     #[Override]
@@ -113,28 +107,28 @@ final class PdoConnection implements Connection
     }
 
     #[Override]
-    public function pdo(): PDO
+    public function driver(): Driver
     {
-        if ($this->mustBeChecked && $this->pdo !== null) {
-            $this->check($this->pdo);
+        if ($this->mustBeChecked && $this->driver !== null) {
+            $this->check($this->driver);
         }
 
         $this->mustBeChecked = false;
-        $pdo = $this->pdo ??= $this->open();
+        $driver = $this->driver ??= $this->open();
 
         if (!$this->isLimited) {
-            $this->setLimit($pdo);
+            $this->setLimit($driver);
         }
 
-        return $pdo;
+        return $driver;
     }
 
-    private function check(PDO $pdo): void
+    private function check(Driver $driver): void
     {
         try {
-            $this->pdo = $this->serves($pdo) ? $pdo : $this->successor($pdo);
+            $this->driver = $this->serves($driver) ? $driver : $this->successor($driver);
         } catch (PDOException) {
-            $this->pdo = null;
+            $this->driver = null;
             $this->isDoubtful = true;
         }
     }
@@ -143,7 +137,7 @@ final class PdoConnection implements Connection
      * A main server that takes no write any more gave its place to another one, which a new connection finds. The one
      * that only reads is kept until then, and the next one is tried a second later.
      */
-    private function successor(PDO $reader): PDO
+    private function successor(Driver $reader): Driver
     {
         if (hrtime(true) < $this->nextTry) {
             return $reader;
@@ -160,71 +154,73 @@ final class PdoConnection implements Connection
         }
     }
 
-    private function serves(PDO $pdo): bool
+    private function serves(Driver $driver): bool
     {
-        return $this->isReplica ? $pdo->query('SELECT 1') !== false : self::takesWrites($pdo);
+        return $this->isReplica ? $driver->number('SELECT 1') === 1 : self::takesWrites($driver);
     }
 
     /**
      * Whether the server takes writes now. One that Orbel does not know has only to answer.
      */
-    public static function takesWrites(PDO $pdo): bool
+    public static function takesWrites(Driver $driver): bool
     {
-        $answer = $pdo->query(self::dialect($pdo)?->writableQuery() ?? 'SELECT 1');
-
-        return $answer !== false && (int) $answer->fetchColumn() === 1;
-    }
-
-    private static function dialect(PDO $pdo): ?Dialect
-    {
-        $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-
-        return is_string($driver) ? Dialect::tryFrom($driver) : null;
+        return $driver->number(Dialect::tryFrom($driver->name())?->writableQuery() ?? 'SELECT 1') === 1;
     }
 
     /**
      * The driver of MySQL waits as long for a new connection as for a statement. After a failure, a first connection
      * that waits little finds out whether the server answers: a frozen one holds each request for seconds.
      */
-    private function open(): PDO
+    private function open(): Driver
     {
         if ($this->isDoubtful) {
             $this->connectWaiting(self::GRACE);
         }
 
         $this->isDoubtful = true;
-        $pdo = $this->connectWaiting($this->limit === 0 ? self::NO_LIMIT : $this->limit + self::GRACE);
+        $driver = $this->connectWaiting($this->patience());
+
+        if ($this->isReplica) {
+            $isMysql = $driver->name() === Dialect::Mysql->value;
+            $driver->runScript(
+                $isMysql ? 'SET SESSION TRANSACTION READ ONLY' : 'SET default_transaction_read_only = on',
+            );
+        }
+
         $this->isDoubtful = false;
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->isLimited = $this->limit === 0;
 
-        return $pdo;
+        return $driver;
     }
 
     /**
-     * The setting is then put back, for the connections that the project opens itself.
-     *
-     * @param int $seconds how long a read of the connection waits; the driver of MySQL alone has it
+     * How long the driver waits for an answer, in seconds.
      */
-    private function connectWaiting(int $seconds): PDO
+    private function patience(): int
+    {
+        return $this->limit === 0 ? self::NO_LIMIT : $this->limit + self::GRACE;
+    }
+
+    /**
+     * MySQL reads the time in a setting of PHP, which is then put back for the connections that the project opens
+     * itself.
+     */
+    private function connectWaiting(int $seconds): Driver
     {
         $before = ini_set('mysqlnd.net_read_timeout', (string) $seconds);
 
         try {
-            return ($this->connect)();
+            $opened = ($this->connect)($seconds);
+
+            return $opened instanceof PDO ? new PdoDriver($opened) : $opened;
         } finally {
             ini_set('mysqlnd.net_read_timeout', (string) $before);
         }
     }
 
-    private function setLimit(PDO $pdo): void
+    private function setLimit(Driver $driver): void
     {
-        $sql = self::dialect($pdo)?->limit($this->limit);
-
-        if ($sql !== null) {
-            $pdo->exec($sql);
-        }
-
+        $driver->limit($this->limit, $this->patience());
         $this->isLimited = true;
     }
 }

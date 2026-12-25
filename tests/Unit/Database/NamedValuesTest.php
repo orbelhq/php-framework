@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Database;
 
+use Orbel\Database\Database;
 use Orbel\Database\NamedValues;
-use Orbel\Tests\Fixtures\MysqlOnSqlite;
-use Orbel\Tests\Fixtures\PostgresOnSqlite;
+use PDO;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -46,31 +46,30 @@ final class NamedValuesTest extends TestCase
      */
     private static function numbered(string $sql): array
     {
-        return NamedValues::numbered(new MysqlOnSqlite(), $sql, ['a' => 1, ':b' => null]);
+        return NamedValues::numbered($sql, ['a' => 1, ':b' => null]);
     }
 
     public function testAMistakeInTheNamesIsLeftToPdo(): void
     {
-        $mysql = new MysqlOnSqlite();
         $missing = ['SELECT :a, :c', ['a' => 1]];
         $unknown = ['SELECT :a', ['a' => 1, 'c' => 2]];
 
-        self::assertSame($missing, NamedValues::numbered($mysql, ...$missing));
-        self::assertSame($unknown, NamedValues::numbered($mysql, ...$unknown));
+        self::assertSame($missing, NamedValues::numbered(...$missing));
+        self::assertSame($unknown, NamedValues::numbered(...$unknown));
     }
 
     public function testTheOtherDatabasesTakeTheNames(): void
     {
-        $statement = ['SELECT :a, :a', ['a' => 1]];
+        $rows = new Database(new PDO('sqlite::memory:'))->select('SELECT :a AS one, :a AS two', ['a' => 'ada']);
 
-        self::assertSame($statement, NamedValues::numbered(new PostgresOnSqlite(), ...$statement));
+        self::assertSame([['one' => 'ada', 'two' => 'ada']], $rows);
     }
 
     public function testALongTextIsReadToItsEnd(): void
     {
         $text = "'" . str_repeat("it''s \\' long ", 100_000) . "'";
 
-        $numbered = NamedValues::numbered(new MysqlOnSqlite(), "SELECT $text, :a", ['a' => 1]);
+        $numbered = NamedValues::numbered("SELECT $text, :a", ['a' => 1]);
 
         self::assertSame(["SELECT $text, ?", [1]], $numbered);
     }

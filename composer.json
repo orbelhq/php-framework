@@ -37,8 +37,9 @@
     },
     "suggest": {
         "ext-pdo_mysql": "To keep the tables in MySQL",
-        "ext-pdo_pgsql": "To keep the tables in PostgreSQL",
         "ext-pdo_sqlite": "To keep the tables in SQLite, the default",
+        "ext-pgsql": "To keep the tables in PostgreSQL, with ext-sockets",
+        "ext-sockets": "To keep the tables in PostgreSQL, with ext-pgsql",
         "phpstan/phpstan": "To hold a project to the Orbel limits with extension.neon (^2.0)",
         "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.5.19)"
     },

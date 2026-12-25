@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Database;
 
-use PDO;
-
 /**
  * The named values of a statement for MySQL, which has none: PDO numbers them there, and then takes each name once.
  * Numbered here, a name can be written several times, and the server still prepares the statement.
@@ -22,17 +20,15 @@ final class NamedValues
         REGEX;
 
     /**
-     * The statement and its values as the driver of the connection takes them.
+     * The statement and its values as MySQL takes them.
      *
      * @param array<array-key, mixed> $values
      *
      * @return array{string, array<array-key, mixed>}
      */
-    public static function numbered(PDO $pdo, string $sql, array $values): array
+    public static function numbered(string $sql, array $values): array
     {
-        return array_is_list($values) || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== Dialect::Mysql->value
-            ? [$sql, $values]
-            : self::inOrder($sql, $values);
+        return array_is_list($values) ? [$sql, $values] : self::inOrder($sql, $values);
     }
 
     /**

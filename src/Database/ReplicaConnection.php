@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Database;
 
 use Override;
-use PDO;
 
 /**
  * The connection of the reads that may be a little late. While the main database has a transaction open, they are part
@@ -22,9 +21,9 @@ final readonly class ReplicaConnection implements Connection
     public function __construct(private Connection $main, private Connection $reads) {}
 
     #[Override]
-    public function pdo(): PDO
+    public function driver(): Driver
     {
-        return ($this->main->inTransaction() ? $this->main : $this->reads)->pdo();
+        return ($this->main->inTransaction() ? $this->main : $this->reads)->driver();
     }
 
     #[Override]

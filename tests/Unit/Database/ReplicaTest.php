@@ -7,10 +7,10 @@ namespace Orbel\Tests\Unit\Database;
 use Closure;
 use InvalidArgumentException;
 use Orbel\Data\Tables;
+use Orbel\Database\CheckedConnection;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\DatabaseUrl;
-use Orbel\Database\PdoConnection;
 use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
 use Orbel\Tests\Fixtures\SqlError;
@@ -37,8 +37,8 @@ final class ReplicaTest extends TestCase
     {
         $this->main = self::holding('main');
         $this->copy = self::holding('replica');
-        $replica = new PdoConnection(fn(): PDO => $this->copy);
-        $this->database = new Database(new PdoConnection(fn(): PDO => $this->main, $replica));
+        $replica = new CheckedConnection(fn(): PDO => $this->copy);
+        $this->database = new Database(new CheckedConnection(fn(): PDO => $this->main, $replica));
     }
 
     private static function holding(string $name): DroppedSqlite
@@ -84,7 +84,7 @@ final class ReplicaTest extends TestCase
 
             return self::holding('main');
         };
-        $database = new Database(new PdoConnection($main, new PdoConnection(fn(): PDO => $this->copy)));
+        $database = new Database(new CheckedConnection($main, new CheckedConnection(fn(): PDO => $this->copy)));
 
         self::assertFalse($database->inTransaction());
         self::assertSame('replica', self::place($database->replica()));
@@ -160,7 +160,7 @@ final class ReplicaTest extends TestCase
         $server = static function () use (&$opened): PDO {
             return $opened[] = new ServerOnSqlite('pgsql', 'app');
         };
-        $database = new Database(new PdoConnection(fn(): PDO => $this->main, new PdoConnection($server)));
+        $database = new Database(new CheckedConnection(fn(): PDO => $this->main, new CheckedConnection($server)));
         $database->limit(7);
         $database->replica()->select('SELECT 1');
 
@@ -170,8 +170,8 @@ final class ReplicaTest extends TestCase
     public function testTheReplicaCanHaveALimitOfItsOwn(): void
     {
         $server = new ServerOnSqlite('pgsql', 'app');
-        $reads = new PdoConnection(static fn(): PDO => $server);
-        $replica = new Database(new PdoConnection(fn(): PDO => $this->main, $reads))->replica();
+        $reads = new CheckedConnection(static fn(): PDO => $server);
+        $replica = new Database(new CheckedConnection(fn(): PDO => $this->main, $reads))->replica();
         $replica->limit(3);
         $replica->select('SELECT 1');
 
@@ -226,9 +226,9 @@ final class ReplicaTest extends TestCase
     public function testTheSessionOfAReplicaOnlyReads(string $driver, string $statement): void
     {
         $server = new ServerOnSqlite($driver, 'app');
-        $replica = PdoConnection::readOnly(static fn(): PDO => $server);
+        $replica = CheckedConnection::readOnly(static fn(): PDO => $server);
 
-        new Database(new PdoConnection(fn(): PDO => $this->main, $replica))->replica()->select('SELECT 1');
+        new Database(new CheckedConnection(fn(): PDO => $this->main, $replica))->replica()->select('SELECT 1');
 
         self::assertSame([$statement], $server->scripts);
     }
@@ -239,8 +239,8 @@ final class ReplicaTest extends TestCase
     {
         $server = new ServerOnSqlite('pgsql', 'app');
         $server->createFunction('nextval', static fn(): never => throw new SqlError($state));
-        $replica = new PdoConnection(static fn(): PDO => $server);
-        $database = new Database(new PdoConnection(fn(): PDO => $this->main, $replica));
+        $replica = new CheckedConnection(static fn(): PDO => $server);
+        $database = new Database(new CheckedConnection(fn(): PDO => $this->main, $replica));
 
         $this->expectExceptionMessage($message);
 

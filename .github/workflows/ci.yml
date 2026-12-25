@@ -87,6 +87,8 @@ jobs:
           MYSQL_ROOT_PASSWORD: orbel
         ports: ['3306:3306']
         options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      POSTGRES_URL: postgres://orbel:orbel@127.0.0.1:5432/orbel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,7 +98,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-          extensions: pdo_pgsql, pdo_mysql
+          extensions: pgsql, sockets, pdo_mysql
           tools: composer:v2
 
       - name: Install dependencies
@@ -124,6 +126,16 @@ jobs:
     name: Coverage
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The tests of the driver of PostgreSQL reach a real server.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: orbel
+          POSTGRES_USER: orbel
+          POSTGRES_PASSWORD: orbel
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,13 +145,16 @@ jobs:
         with:
           php-version: '8.4'
           coverage: pcov
+          extensions: pgsql, sockets
           tools: composer:v2
 
       - name: Install dependencies
         uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
 
       - name: Tests with coverage
-        run: vendor/bin/phpunit --no-progress --coverage-clover build/clover.xml
+        run: vendor/bin/phpunit --no-progress --testsuite Unit,Feature,Postgres --coverage-clover build/clover.xml
+        env:
+          POSTGRES_URL: postgres://orbel:orbel@127.0.0.1:5432/orbel
 
       - name: Line coverage is 100 %
         run: |
@@ -153,6 +168,16 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The tests of the driver of PostgreSQL reach a real server.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: orbel
+          POSTGRES_USER: orbel
+          POSTGRES_PASSWORD: orbel
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,6 +188,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: pcov
+          extensions: pgsql, sockets
           tools: composer:v2
 
       - name: Install dependencies
@@ -174,12 +200,14 @@ jobs:
           INFECTION_VERSION: 0.35.16
           INFECTION_SHA256: 151ebb47ad0d5b74529c35cc774d370e33f94496e337ba05f7e166452fdaa649
           BASE_REF: ${{ github.base_ref }}
+          POSTGRES_URL: postgres://orbel:orbel@127.0.0.1:5432/orbel
         run: |
           curl -fsSL -o "$RUNNER_TEMP/infection.phar" \
             "https://github.com/infection/infection/releases/download/$INFECTION_VERSION/infection.phar"
           echo "$INFECTION_SHA256  $RUNNER_TEMP/infection.phar" | sha256sum --check
           php "$RUNNER_TEMP/infection.phar" --threads=max --no-progress --git-diff-lines \
-            --git-diff-base="origin/$BASE_REF" --min-msi=85 --ignore-msi-with-no-mutations --logger-github
+            --git-diff-base="origin/$BASE_REF" --min-msi=85 --ignore-msi-with-no-mutations --logger-github \
+            --test-framework-options=--testsuite=Unit,Feature,Postgres
 
   duplication:
     name: Duplication

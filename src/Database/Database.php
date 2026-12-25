@@ -7,12 +7,11 @@ namespace Orbel\Database;
 use Closure;
 use PDO;
 use PDOException;
-use PDOStatement;
 use SensitiveParameter;
 use Throwable;
 
 /**
- * SQL on PDO, for the queries that {@see \Orbel\Data\Table} does not have. A statement is always prepared, and its
+ * SQL, for the queries that {@see \Orbel\Data\Table} does not have. A statement is always prepared, and its
  * values bound:
  *
  * ```php
@@ -32,8 +31,8 @@ final readonly class Database
     {
         $this->connection = match (true) {
             $connection instanceof Connection => $connection,
-            $connection instanceof PDO => new PdoConnection(static fn(): PDO => $connection),
-            default => new PdoConnection($connection),
+            $connection instanceof PDO => new CheckedConnection(static fn(): PDO => $connection),
+            default => new CheckedConnection($connection),
         };
     }
 
@@ -51,9 +50,9 @@ final readonly class Database
         string $readUrl = '',
     ): self {
         $main = new DatabaseUrl($url, $folder);
-        $replica = $readUrl === '' ? null : PdoConnection::readOnly($main->replica($readUrl)->connect(...));
+        $replica = $readUrl === '' ? null : CheckedConnection::readOnly($main->replica($readUrl)->connect(...));
 
-        return new self(new PdoConnection($main->connect(...), $replica));
+        return new self(new CheckedConnection($main->connect(...), $replica));
     }
 
     /**
@@ -92,7 +91,7 @@ final readonly class Database
      */
     public function isWritable(): bool
     {
-        return PdoConnection::takesWrites($this->connection->pdo());
+        return CheckedConnection::takesWrites($this->connection->driver());
     }
 
     /**
@@ -100,9 +99,7 @@ final readonly class Database
      */
     public function driver(): string
     {
-        $driver = $this->connection->pdo()->getAttribute(PDO::ATTR_DRIVER_NAME);
-
-        return is_string($driver) ? $driver : '';
+        return $this->connection->driver()->name();
     }
 
     /**
@@ -145,8 +142,9 @@ final readonly class Database
      */
     public function select(string $sql, array $values = []): array
     {
-        /** @var list<array<string, mixed>> */
-        return $this->execute($this->connection->pdo(), $sql, $values)->fetchAll(PDO::FETCH_ASSOC);
+        $driver = $this->connection->driver();
+
+        return $this->answer(static fn(): array => $driver->select($sql, self::plain($values)));
     }
 
     /**
@@ -156,7 +154,9 @@ final readonly class Database
      */
     public function run(string $sql, array $values = []): int
     {
-        return $this->execute($this->connection->writable(), $sql, $values)->rowCount();
+        $driver = $this->connection->writable();
+
+        return $this->answer(static fn(): int => $driver->run($sql, self::plain($values)));
     }
 
     /**
@@ -164,7 +164,7 @@ final readonly class Database
      */
     public function runScript(string $sql): void
     {
-        $this->connection->writable()->exec($sql);
+        $this->connection->writable()->runScript($sql);
     }
 
     /**
@@ -182,7 +182,7 @@ final readonly class Database
      */
     public function lastId(): int
     {
-        return (int) $this->connection->pdo()->lastInsertId();
+        return $this->connection->driver()->lastId();
     }
 
     /**
@@ -198,19 +198,23 @@ final readonly class Database
      */
     public function transaction(Closure $work): mixed
     {
-        if ($this->connection->writable()->inTransaction()) {
+        $driver = $this->connection->writable();
+
+        if ($driver->inTransaction()) {
             return $work($this);
         }
 
-        $this->begin();
+        $driver->begin();
 
         try {
             $result = $work($this);
-            $this->end('COMMIT');
+            $driver->commit();
 
             return $result;
         } catch (Throwable $error) {
-            $this->end('ROLLBACK');
+            if ($driver->inTransaction()) {
+                $driver->rollBack();
+            }
 
             throw $error;
         }
@@ -219,35 +223,6 @@ final readonly class Database
     public function inTransaction(): bool
     {
         return $this->connection->inTransaction();
-    }
-
-    /**
-     * SQLite takes its write lock at once: two transactions that read, then write, wait for each other instead of
-     * failing.
-     */
-    private function begin(): void
-    {
-        $this->driver() === Dialect::Sqlite->value
-            ? $this->runScript('BEGIN IMMEDIATE')
-            : $this->connection->pdo()->beginTransaction();
-    }
-
-    /**
-     * MySQL commits by itself on `CREATE`, `ALTER` and `DROP`: there is then no transaction left to end.
-     */
-    private function end(string $statement): void
-    {
-        $pdo = $this->connection->pdo();
-
-        if (!$pdo->inTransaction()) {
-            return;
-        }
-
-        match (true) {
-            $this->driver() === Dialect::Sqlite->value => $pdo->exec($statement),
-            $statement === 'COMMIT' => $pdo->commit(),
-            default => $pdo->rollBack(),
-        };
     }
 
     /**
@@ -264,24 +239,31 @@ final readonly class Database
     }
 
     /**
-     * PDO sends `false` as an empty text, which PostgreSQL refuses in a boolean column: 1 and 0 fit them all.
+     * `false` would leave as an empty text, which PostgreSQL refuses in a boolean column: 1 and 0 fit them all.
      *
-     * @param list<mixed>|array<string, mixed> $values
+     * @param array<array-key, mixed> $values
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function plain(array $values): array
+    {
+        return array_map(static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value, $values);
+    }
+
+    /**
+     * @template R
+     *
+     * @param Closure(): R $statement one that holds the driver alone: the trace of an error shows what it holds, and
+     *                                the connection knows the password
+     *
+     * @return R
      *
      * @throws DatabaseException when a statement of the replica writes: the code is wrong, and the server is not
      */
-    private function execute(PDO $pdo, string $sql, array $values): PDOStatement
+    private function answer(Closure $statement): mixed
     {
-        [$sql, $values] = NamedValues::numbered($pdo, $sql, array_map(
-            static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
-            $values,
-        ));
-
         try {
-            $statement = $pdo->prepare($sql);
-            $statement->execute($values);
-
-            return $statement;
+            return $statement();
         } catch (PDOException $error) {
             throw $this->isFaultOfReader($error)
                 ? new DatabaseException('A replica only reads: this statement writes, or locks rows.', previous: $error)

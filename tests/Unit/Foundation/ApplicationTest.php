@@ -9,8 +9,8 @@ use InvalidArgumentException;
 use LogicException;
 use Orbel\Cache\Counter;
 use Orbel\Data\Tables;
+use Orbel\Database\CheckedConnection;
 use Orbel\Database\Database;
-use Orbel\Database\PdoConnection;
 use Orbel\Foundation\Application;
 use Orbel\Foundation\WorkerRunner;
 use Orbel\Routing\Route;
@@ -79,7 +79,7 @@ final class ApplicationTest extends TestCase
     public function testAReplicaThatIsDownLeavesTheApiReady(): void
     {
         $down = static fn(): never => throw new SqlError('08006');
-        $main = new PdoConnection(static fn(): PDO => new PDO('sqlite::memory:'), new PdoConnection($down));
+        $main = new CheckedConnection(static fn(): PDO => new PDO('sqlite::memory:'), new CheckedConnection($down));
         $read = static fn(Tables $tables): array => $tables->replica()->database->select('SELECT 1 AS one');
         $app = Api::of([Route::get('/reports', $read)])->services([Database::class => new Database($main)]);
         $client = new TestClient($app);

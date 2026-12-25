@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\Database;
 
 use Closure;
+use Orbel\Database\CheckedConnection;
 use Orbel\Database\Database;
-use Orbel\Database\PdoConnection;
 use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\LosableServer;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
@@ -87,17 +87,17 @@ final class LostConnectionTest extends TestCase
     {
         $waits = [];
         $server = new DroppedSqlite('sqlite::memory:');
-        $connection = new PdoConnection(static function () use (&$waits, $server): PDO {
+        $connection = new CheckedConnection(static function () use (&$waits, $server): PDO {
             $waits[] = ini_get('mysqlnd.net_read_timeout');
 
             return count($waits) === 2 ? throw new SqlError('08006') : $server;
         });
         $connection->limit($limit);
-        $connection->pdo();
+        $connection->driver();
         $server->isLost = true;
         $connection->recheck();
-        self::refusal($connection->pdo(...));
-        $connection->pdo();
+        self::refusal($connection->driver(...));
+        $connection->driver();
 
         // The last one is the setting of PHP, put back.
         self::assertSame([...$expected, '86400'], [...$waits, ini_get('mysqlnd.net_read_timeout')]);
@@ -222,12 +222,12 @@ final class LostConnectionTest extends TestCase
         $opened = 0;
         $server = new ServerOnSqlite('pgsql', 'app');
         $server->readOnly = 'on';
-        $replica = PdoConnection::readOnly(static function () use (&$opened, $server): PDO {
+        $replica = CheckedConnection::readOnly(static function () use (&$opened, $server): PDO {
             ++$opened;
 
             return $server;
         });
-        $database = new Database(new PdoConnection(static fn(): PDO => new PDO('sqlite::memory:'), $replica));
+        $database = new Database(new CheckedConnection(static fn(): PDO => new PDO('sqlite::memory:'), $replica));
         $database->replica()->select('SELECT 1');
         $database->recheck();
         $database->replica()->select('SELECT 1');

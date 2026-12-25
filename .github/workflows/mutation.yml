@@ -15,6 +15,16 @@ jobs:
     name: Infection on src
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The tests of the driver of PostgreSQL reach a real server.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: orbel
+          POSTGRES_USER: orbel
+          POSTGRES_PASSWORD: orbel
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +34,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: pcov
+          extensions: pgsql, sockets
           tools: composer:v2
 
       - name: Install dependencies
@@ -37,7 +48,8 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/infection.phar" \
             "https://github.com/infection/infection/releases/download/$INFECTION_VERSION/infection.phar"
           echo "$INFECTION_SHA256  $RUNNER_TEMP/infection.phar" | sha256sum --check
-          php "$RUNNER_TEMP/infection.phar" --threads=max --no-progress
+          php "$RUNNER_TEMP/infection.phar" --threads=max --no-progress \
+            --test-framework-options=--testsuite=Unit,Feature,Postgres
           {
             echo '## Mutation score'
             echo '```'

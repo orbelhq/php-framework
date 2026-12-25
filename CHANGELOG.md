@@ -8,6 +8,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Changed
 
+- **Breaking:** PostgreSQL needs the extensions `pgsql` and `sockets` of PHP, no longer `pdo_pgsql`. A server that is
+  frozen, whose connections stay open and answer nothing, no longer holds a worker for ever: a statement is given up 5
+  seconds after `DATABASE_TIMEOUT`, and its request answers `503`. The next requests of the worker answer it in 5 seconds.
+- **Breaking:** a `bytea` column of PostgreSQL gives a string, as the other databases do, where PDO gave a stream.
 - **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
   `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
 - **Breaking:** an `HttpException` never changes. `withHeaders()` and `withExtensions()` give a copy that has more, where
