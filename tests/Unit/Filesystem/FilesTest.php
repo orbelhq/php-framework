@@ -74,6 +74,25 @@ final class FilesTest extends TestCase
         self::assertSame(0o640, fileperms($this->folder . '/class') & 0o777);
     }
 
+    public function testACreatedFileTakesTheModeOfTheUmaskAndIsNeverOverwritten(): void
+    {
+        $umask = umask(0o027);
+
+        try {
+            Files::create($this->folder . '/class', 'mine');
+            Files::create($this->folder . '/class', 'other');
+            self::fail('The file is there.');
+        } catch (FilesystemException $error) {
+            $start = sprintf('Cannot create "%s/class": ', $this->folder);
+            self::assertStringStartsWith($start, $error->getMessage());
+        } finally {
+            umask($umask);
+        }
+
+        self::assertSame('mine', Files::read($this->folder . '/class'));
+        self::assertSame(0o640, fileperms($this->folder . '/class') & 0o777);
+    }
+
     public function testAMissingFileIsNoContents(): void
     {
         self::assertNull(Files::read($this->folder . '/missing'));

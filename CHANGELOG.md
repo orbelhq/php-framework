@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Two `orbel make` commands at once, such as `make migration`, that choose the same new file no longer overwrite each
+  other: one writes it, and the other fails.
+
 ## [3.7.2] - 2026-12-25
 
 ### Fixed

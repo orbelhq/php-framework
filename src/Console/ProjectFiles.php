@@ -32,7 +32,8 @@ final class ProjectFiles
      *
      * @return list<string> the files created
      *
-     * @throws RuntimeException naming the first file that already exists, before any file is written
+     * @throws RuntimeException naming the first file that already exists, before any file is written; or a file that
+     *                          another process created meanwhile, which is kept
      */
     public static function create(string $basePath, array $files): array
     {
@@ -56,7 +57,7 @@ final class ProjectFiles
     {
         $path = $basePath . '/' . $file;
         Folders::create(dirname($path), Folders::PROJECT_FOLDER);
-        Files::write($path, $contents);
+        Files::create($path, $contents);
 
         return $file;
     }

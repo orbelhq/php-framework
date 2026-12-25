@@ -57,6 +57,27 @@ final class Files
     }
 
     /**
+     * Writes a new file, which takes the mode of the umask of the user: of the processes that create one file at once,
+     * one alone writes it.
+     *
+     * @throws FilesystemException when it exists or cannot be written
+     */
+    public static function create(string $path, string $contents): void
+    {
+        self::fresh($path)->write($contents);
+    }
+
+    /**
+     * A file that did not exist, open to write.
+     *
+     * @throws FilesystemException when it exists or cannot be created
+     */
+    private static function fresh(string $path): OpenFile
+    {
+        return new OpenFile(self::attempt(static fn() => fopen($path, 'x'), sprintf('create "%s"', $path)));
+    }
+
+    /**
      * Adds the contents at the end of the file, such as a line of a log.
      *
      * @throws FilesystemException when it cannot be written
@@ -110,7 +131,7 @@ final class Files
     public static function replace(string $path, string $contents, int $mode): void
     {
         $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        $file = new OpenFile(self::attempt(static fn() => fopen($temporary, 'x'), sprintf('create "%s"', $temporary)));
+        $file = self::fresh($temporary);
 
         try {
             self::mode($temporary, $mode);
