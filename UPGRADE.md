@@ -15,6 +15,14 @@ All of this works in every 3.x. What can already change makes the move to 4.0 sh
 - `Orbel\Http\RequestId`, `TraceId` and `RequestLog` move to `Orbel\Log`. Keep the `use` of `Orbel\Http` in 3.x: the
   new names do not exist before 4.0.
 
+## From 3.6 to 3.7
+
+No signature breaks. A project may have to change:
+
+- Copy the `Caddyfile` of the `Dockerfile` of a new project: the socket between its two sites has no limit of time of its
+  own, so a long request leaves those that wait behind it whole. `composer update` does not change that file.
+- A test that expects a `PDOException` from a write hidden in a `select()` of the replica expects a `DatabaseException`.
+
 ## From 3.4 to 3.5
 
 No signature breaks. A project may have to change:
