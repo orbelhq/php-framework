@@ -22,6 +22,8 @@ final class OutageTest extends TestCase
     #[TestWith(['HY000', 2002])]
     #[TestWith(['HY000', 1205])]
     #[TestWith(['HY000', 5])]
+    #[TestWith(['25006', 7])]
+    #[TestWith(['HY000', 1836])]
     public function testADatabaseThatIsDownOrBusyIsAskedAgain(string $state, int $code): void
     {
         self::answerOf($state, $code)
@@ -84,7 +86,7 @@ final class OutageTest extends TestCase
         self::assertSame('The API has no access to its data.', $answer->json()['detail'] ?? null);
         self::assertInstanceOf(HttpException::class, $error);
         self::assertSame(
-            'The database refuses the connection, it is not busy: check DATABASE_URL.',
+            'The database refuses the connection, it is not busy: check DATABASE_URL and DATABASE_READ_URL.',
             $error->getPrevious()?->getMessage(),
         );
     }

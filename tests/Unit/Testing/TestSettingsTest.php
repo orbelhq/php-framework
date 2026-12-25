@@ -31,6 +31,20 @@ final class TestSettingsTest extends ShopTestCase
         }
     }
 
+    /**
+     * @return array<string, string>
+     */
+    #[Override]
+    protected function settings(): array
+    {
+        return ['DATABASE_READ_URL' => 'postgres://replica/shop'] + parent::settings();
+    }
+
+    public function testATestNeverReadsTheReplicaOfTheProject(): void
+    {
+        self::assertSame('', $this->service(Env::class)->get('DATABASE_READ_URL'));
+    }
+
     public function testATestKeepsItsFilesInAFolderOfItsOwn(): void
     {
         $env = $this->service(Env::class);

@@ -106,7 +106,8 @@ jobs:
       - name: Create the test databases
         run: |
           psql postgres://orbel:orbel@127.0.0.1:5432/orbel -c 'CREATE DATABASE orbel_test'
-          mysql -h 127.0.0.1 -u root -porbel -e 'CREATE DATABASE orbel_test; GRANT ALL ON orbel_test.* TO orbel'
+          mysql -h 127.0.0.1 -u root -porbel -e 'CREATE DATABASE orbel_test; GRANT ALL ON orbel_test.* TO orbel;
+            GRANT SYSTEM_VARIABLES_ADMIN ON *.* TO orbel'
 
       # SQLite runs in every other job; these tests reach a real server.
       - name: PostgreSQL

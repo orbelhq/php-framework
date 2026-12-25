@@ -48,6 +48,13 @@ enum Dialect: string
         'mysql' => ['HY000/3024'],
     ];
 
+    /** The server takes no write, or not in this transaction. The code 1290 of MySQL also names its other options. */
+    private const array READ_ONLY = [
+        'sqlite' => [],
+        'pgsql' => ['25006'],
+        'mysql' => ['25006', 'HY000/1290', 'HY000/1836'],
+    ];
+
     /** The connection broke, or the server stopped, before the answer. */
     private const array LOST = [
         'sqlite' => [],
@@ -173,7 +180,7 @@ enum Dialect: string
      */
     public function isBusy(PDOException $error): bool
     {
-        return in_array(self::state($error), self::BUSY[$this->value], true);
+        return in_array(self::state($error), self::BUSY[$this->value], true) || $this->isReadOnly($error);
     }
 
     /**
@@ -205,6 +212,29 @@ enum Dialect: string
     public function isStopped(PDOException $error): bool
     {
         return in_array(self::state($error), self::STOPPED[$this->value], true);
+    }
+
+    /**
+     * Whether the server refused a statement that writes, and did nothing.
+     */
+    public function isReadOnly(PDOException $error): bool
+    {
+        $state = self::state($error);
+
+        return in_array($state, self::READ_ONLY[$this->value], true)
+            && ($state !== 'HY000/1290' || preg_match('/read[-_]only/', $error->getMessage()) === 1);
+    }
+
+    /**
+     * The query whose only value is 1 while the server takes writes, and 0 while it refuses them.
+     */
+    public function writableQuery(): string
+    {
+        return match ($this) {
+            self::Sqlite => 'SELECT 1',
+            self::Postgres => "SELECT CASE current_setting('transaction_read_only') WHEN 'off' THEN 1 ELSE 0 END",
+            self::Mysql => 'SELECT NOT (@@global.read_only OR @@global.innodb_read_only)',
+        };
     }
 
     /**

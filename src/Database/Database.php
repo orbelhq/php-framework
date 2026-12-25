@@ -6,6 +6,7 @@ namespace Orbel\Database;
 
 use Closure;
 use PDO;
+use PDOException;
 use PDOStatement;
 use SensitiveParameter;
 use Throwable;
@@ -24,22 +25,44 @@ final readonly class Database
     private Connection $connection;
 
     /**
-     * @param PDO|Closure(): PDO $connection an open connection, or how to open one: only the second can be opened
-     *                                       again in a worker after the server closed it
+     * @param PDO|(Closure(): PDO)|Connection $connection an open connection, or how to open one: only the second can be
+     *                                                    opened again in a worker after the server closed it
      */
-    public function __construct(PDO|Closure $connection)
+    public function __construct(PDO|Closure|Connection $connection)
     {
-        $this->connection = new Connection($connection instanceof PDO ? static fn(): PDO => $connection : $connection);
+        $this->connection = match (true) {
+            $connection instanceof Connection => $connection,
+            $connection instanceof PDO => new PdoConnection(static fn(): PDO => $connection),
+            default => new PdoConnection($connection),
+        };
     }
 
     /**
      * The database of a `DATABASE_URL` ({@see DatabaseUrl}). The first statement connects.
      *
      * @param string $folder the folder that the file of SQLite starts from, when its path is relative
+     * @param string $readUrl the address of the {@see replica()}, `DATABASE_READ_URL`, or an empty text without one
      */
-    public static function open(#[SensitiveParameter] string $url, string $folder): self
+    public static function open(
+        #[SensitiveParameter]
+        string $url,
+        string $folder,
+        #[SensitiveParameter]
+        string $readUrl = '',
+    ): self {
+        $main = new DatabaseUrl($url, $folder);
+        $replica = $readUrl === '' ? null : PdoConnection::readOnly($main->replica($readUrl)->connect(...));
+
+        return new self(new PdoConnection($main->connect(...), $replica));
+    }
+
+    /**
+     * The replica of `DATABASE_READ_URL`, for the reads that may miss the last changes, such as a list or a report; the
+     * same database without that setting. It refuses every write, and reads inside the transaction that is open here.
+     */
+    public function replica(): self
     {
-        return new self(new DatabaseUrl($url, $folder)->connect(...));
+        return new self($this->connection->replica());
     }
 
     /**
@@ -60,6 +83,16 @@ final readonly class Database
     public function limit(int $seconds): void
     {
         $this->connection->limit($seconds);
+    }
+
+    /**
+     * Whether the server takes writes: one that became a replica still answers, and refuses them.
+     *
+     * @internal Orbel calls it for `GET /ready`: it is not part of the public API.
+     */
+    public function isWritable(): bool
+    {
+        return PdoConnection::takesWrites($this->connection->pdo());
     }
 
     /**
@@ -113,7 +146,7 @@ final readonly class Database
     public function select(string $sql, array $values = []): array
     {
         /** @var list<array<string, mixed>> */
-        return $this->execute($sql, $values)->fetchAll(PDO::FETCH_ASSOC);
+        return $this->execute($this->connection->pdo(), $sql, $values)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
@@ -123,7 +156,7 @@ final readonly class Database
      */
     public function run(string $sql, array $values = []): int
     {
-        return $this->execute($sql, $values)->rowCount();
+        return $this->execute($this->connection->writable(), $sql, $values)->rowCount();
     }
 
     /**
@@ -131,7 +164,7 @@ final readonly class Database
      */
     public function runScript(string $sql): void
     {
-        $this->connection->pdo()->exec($sql);
+        $this->connection->writable()->exec($sql);
     }
 
     /**
@@ -165,7 +198,7 @@ final readonly class Database
      */
     public function transaction(Closure $work): mixed
     {
-        if ($this->inTransaction()) {
+        if ($this->connection->writable()->inTransaction()) {
             return $work($this);
         }
 
@@ -185,7 +218,7 @@ final readonly class Database
 
     public function inTransaction(): bool
     {
-        return $this->connection->pdo()->inTransaction();
+        return $this->connection->inTransaction();
     }
 
     /**
@@ -234,46 +267,31 @@ final readonly class Database
      * PDO sends `false` as an empty text, which PostgreSQL refuses in a boolean column: 1 and 0 fit them all.
      *
      * @param list<mixed>|array<string, mixed> $values
+     *
+     * @throws DatabaseException when a statement of the replica writes: the code is wrong, and the server is not
      */
-    private function execute(string $sql, array $values): PDOStatement
+    private function execute(PDO $pdo, string $sql, array $values): PDOStatement
     {
-        $pdo = $this->connection->pdo();
-        $statement = $this->hasTwice($sql, $values) ? self::emulated($pdo, $sql) : $pdo->prepare($sql);
-        $statement->execute(array_map(
+        [$sql, $values] = NamedValues::numbered($pdo, $sql, array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
             $values,
         ));
 
-        return $statement;
-    }
-
-    /**
-     * Whether a name is written twice in a statement for MySQL, which has no named values: PDO numbers them there, and
-     * then takes each name once.
-     *
-     * @param array<array-key, mixed> $values
-     */
-    private function hasTwice(string $sql, array $values): bool
-    {
-        $isRepeated = static fn(int|string $name): bool
-            => preg_match_all(sprintf('/:%s\b/', preg_quote(ltrim((string) $name, ':'), '/')), $sql) > 1;
-
-        return !array_is_list($values)
-            && $this->driver() === Dialect::Mysql->value
-            && array_any(array_keys($values), $isRepeated);
-    }
-
-    /**
-     * The statement whose values PDO writes itself, escaped.
-     */
-    private static function emulated(PDO $pdo, string $sql): PDOStatement
-    {
-        $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
-
         try {
-            return $pdo->prepare($sql);
-        } finally {
-            $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+            $statement = $pdo->prepare($sql);
+            $statement->execute($values);
+
+            return $statement;
+        } catch (PDOException $error) {
+            throw $this->isFaultOfReader($error)
+                ? new DatabaseException('A replica only reads: this statement writes, or locks rows.', previous: $error)
+                : $error;
         }
+    }
+
+    private function isFaultOfReader(PDOException $error): bool
+    {
+        return $this->connection instanceof ReplicaConnection
+            && Dialect::tryFrom($this->driver())?->isReadOnly($error) === true;
     }
 }

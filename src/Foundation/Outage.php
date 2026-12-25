@@ -37,7 +37,7 @@ final class Outage
             // Before a busy database, whose state it can have. Without `Retry-After`: only a person ends it.
             array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isRefused($error))
                 => new HttpException(503, 'The API has no access to its data.', new DatabaseException(
-                    'The database refuses the connection, it is not busy: check DATABASE_URL.',
+                    'The database refuses the connection, it is not busy: check DATABASE_URL and DATABASE_READ_URL.',
                     previous: $error,
                 )),
             array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isBusy($error))

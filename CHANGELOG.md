@@ -20,6 +20,35 @@ All notable changes to `orbel/framework` are documented here. The format follows
   handler, names either one: it says which.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
 
+## [3.7.0] - 2026-12-25
+
+### Added
+
+- `GET /ready` has `"database": "read_only"` in its `data` while the database answers and refuses the writes. The log
+  has a warning when that starts, and when it ends.
+
+### Changed
+
+- A write hidden in a `select()` of the replica throws a `DatabaseException`, whose previous error is the one of the
+  server.
+- On MySQL, the server prepares every statement, also when a name is written several times in it.
+
+### Fixed
+
+- After a failover, a worker finds the new main database by itself: it tries another connection, once a second at most,
+  while the server of its own only reads. Until then, that server still answers the reads, and a write answers `503`
+  with `Retry-After`, and no longer `500`.
+- On MySQL, `change()` and `update()` give the row as it is stored when nothing changes in it, also in a transaction
+  that had read it before another request changed it.
+
+## [3.6.0] - 2026-12-24
+
+### Added
+
+- `DATABASE_READ_URL`, optional, names a replica of the database. `$tables->replica()->of(Report::class)` and
+  `$database->replica()->select(...)` read there; without the setting, they read the database of `DATABASE_URL`. Every
+  other read stays where it was. The replica refuses a write, and a read inside a transaction is part of it.
+
 ## [3.5.1] - 2026-12-24
 
 ### Security
@@ -1317,7 +1346,9 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.5.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/orbelhq/php-framework/compare/v3.6.0...v3.7.0
+[3.6.0]: https://github.com/orbelhq/php-framework/compare/v3.5.1...v3.6.0
 [3.5.1]: https://github.com/orbelhq/php-framework/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/orbelhq/php-framework/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/orbelhq/php-framework/compare/v3.3.0...v3.4.0
