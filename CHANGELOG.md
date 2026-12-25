@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A migration `-- orbel:no-transaction` that waits more than 5 seconds for a table fails, as the other ones do, instead
+  of making the API wait behind it. A statement `CONCURRENTLY` of PostgreSQL, behind which nobody waits, still waits as
+  long as it needs.
+
 ## [3.7.1] - 2026-12-25
 
 ### Fixed

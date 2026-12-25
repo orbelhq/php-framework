@@ -39,6 +39,10 @@ final class PostgresLock extends PDO
     #[Override]
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
+        if (!str_contains($query, 'pg_try_advisory_lock')) {
+            return parent::prepare('SELECT ?, ?', $options);
+        }
+
         $held = $this->refusals-- > 0 ? 0 : 1;
 
         return parent::prepare("SELECT {$held} AS held", $options);

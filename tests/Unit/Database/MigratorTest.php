@@ -11,9 +11,12 @@ use Orbel\Tests\Contracts\MigratorContract;
 use Orbel\Tests\Fixtures\MysqlOnSqlite;
 use Orbel\Tests\Fixtures\PostgresLock;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class MigratorTest extends MigratorContract
 {
+    private const string BOUND = 'SET lock_timeout = 5000; SET statement_timeout = 0';
+
     #[Override]
     protected static function open(): Database
     {
@@ -48,7 +51,7 @@ final class MigratorTest extends MigratorContract
         $key = crc32('orbel.migrations');
 
         self::assertSame([
-            'SET lock_timeout = 5000; SET statement_timeout = 0',
+            self::BOUND,
             "SELECT pg_advisory_unlock({$key}); RESET lock_timeout; RESET statement_timeout",
         ], $server->scripts);
     }
@@ -60,6 +63,38 @@ final class MigratorTest extends MigratorContract
 
         self::assertSame('done', $lock->hold(static fn(): string => 'done'));
         self::assertGreaterThanOrEqual(0.2, microtime(true) - $startedAt);
+    }
+
+    #[TestWith([true, 'CREATE INDEX CONCURRENTLY notes_title ON notes (title);'])]
+    #[TestWith([true, 'create unique index concurrently if not exists notes_title on notes (title)'])]
+    #[TestWith([true, "/* it's /* slow */; */ --;\nCREATE /* a */ INDEX -- don't\nCONCURRENTLY ON notes (title)"])]
+    #[TestWith([true, 'DROP INDEX CONCURRENTLY notes_title'])]
+    #[TestWith([true, 'REINDEX TABLE CONCURRENTLY notes'])]
+    #[TestWith([true, 'REINDEX (VERBOSE) INDEX CONCURRENTLY notes_title'])]
+    #[TestWith([true, 'REINDEX (CONCURRENTLY) TABLE notes'])]
+    #[TestWith([true, 'REINDEX(VERBOSE, CONCURRENTLY on, TABLESPACE fast) TABLE notes'])]
+    #[TestWith([true, 'ALTER TABLE "my notes" DETACH PARTITION app.old CONCURRENTLY'])]
+    #[TestWith([true, 'ALTER TABLE IF EXISTS notes DETACH PARTITION old CONCURRENTLY'])]
+    #[TestWith([false, 'ALTER TABLE notes ADD COLUMN body TEXT;'])]
+    #[TestWith([false, "-- CREATE INDEX CONCURRENTLY\nALTER TABLE notes ADD COLUMN body TEXT;"])]
+    #[TestWith([false, "ALTER TABLE notes -- concurrently\nADD COLUMN body TEXT;"])]
+    #[TestWith([false, 'ALTER TABLE notes ADD COLUMN concurrently INT;'])]
+    #[TestWith([false, "ALTER TABLE notes ADD COLUMN mode TEXT DEFAULT 'concurrently';"])]
+    #[TestWith([false, 'COMMENT ON TABLE notes IS $$concurrently$$'])]
+    #[TestWith([false, 'ALTER TABLE notes DETACH PARTITION old'])]
+    #[TestWith([false, 'ALTER TABLE notes DETACH PARTITION concurrently'])]
+    #[TestWith([false, 'CREATE INDEX concurrently_made ON notes (title)'])]
+    #[TestWith([false, 'REINDEX TABLE notes'])]
+    #[TestWith([false, 'REINDEX (CONCURRENTLY false) TABLE notes'])]
+    #[TestWith([false, 'REINDEX (VERBOSE) TABLE notes -- (CONCURRENTLY)'])]
+    public function testPostgresWaitsWithoutABoundForAConcurrentStatementAlone(bool $isPatient, string $sql): void
+    {
+        $this->write('0001_create_notes', "-- orbel:no-transaction\n" . $sql);
+        $server = new PostgresLock();
+        $this->migratorOf(new Database($server))->migrate();
+
+        self::assertSame($isPatient, in_array('SET lock_timeout = 0', $server->scripts, true));
+        self::assertSame($isPatient ? 2 : 1, count(array_keys($server->scripts, self::BOUND, true)));
     }
 
     public function testMysqlGivesItsLockBack(): void

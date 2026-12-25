@@ -10,6 +10,7 @@ use Orbel\Database\MigrationLock;
 use Orbel\Tests\Contracts\MigratorContract;
 use Orbel\Tests\Fixtures\Processes;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class MigratorServerTest extends MigratorContract
 {
@@ -19,11 +20,13 @@ final class MigratorServerTest extends MigratorContract
         return Database::open((string) getenv('DATABASE_URL'), '');
     }
 
-    public function testAFileThatWaitsForATableFailsInsteadOfBlockingTheApi(): void
+    #[TestWith([''])]
+    #[TestWith(["-- orbel:no-transaction\n"])]
+    public function testAFileThatWaitsForATableFailsInsteadOfBlockingTheApi(string $firstLine): void
     {
         $this->migrator->migrate();
         $this->database->run('INSERT INTO notes (title) VALUES (?)', ['first']);
-        $this->write('0002_add_body', 'ALTER TABLE notes ADD COLUMN body VARCHAR(20);');
+        $this->write('0002_add_body', $firstLine . 'ALTER TABLE notes ADD COLUMN body VARCHAR(20);');
         $startedAt = microtime(true);
 
         $message = self::open()->transaction(function (Database $other): string {
@@ -46,6 +49,27 @@ final class MigratorServerTest extends MigratorContract
         }
 
         return '';
+    }
+
+    /**
+     * PostgreSQL alone makes an index so: it waits for the transactions that use the table, and nobody waits for it.
+     */
+    public function testAnIndexMadeConcurrentlyWaitsForAsLongAsItNeeds(): void
+    {
+        $this->migrator->migrate();
+        [$index, $pause] = $this->database->driver() === 'pgsql' ? ['INDEX CONCURRENTLY', 7] : ['INDEX', 1];
+        $this->write('0002_index', "-- orbel:no-transaction\nCREATE $index notes_title ON notes (title);");
+        $code = 'require $argv[1] . "/vendor/autoload.php";'
+            . 'Orbel\Database\Database::open($argv[2], "")->transaction(static function ($database) use ($argv): void {'
+            . '$database->run("INSERT INTO notes (title) VALUES (1)"); echo "open\n"; sleep((int) $argv[3]); });';
+        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__), (string) getenv('DATABASE_URL'), (string) $pause];
+        $writer = proc_open($command, [1 => ['pipe', 'w']], $pipes);
+        self::assertSame("open\n", isset($pipes[1]) ? fgets($pipes[1]) : null);
+        $startedAt = microtime(true);
+
+        self::assertSame(['0002_index.sql'], $this->migrator->migrate());
+        self::assertEqualsWithDelta($pause, microtime(true) - $startedAt, 1);
+        self::assertSame(0, is_resource($writer) ? proc_close($writer) : 1);
     }
 
     public function testASecondProcessGivesUpAfterItsWait(): void
