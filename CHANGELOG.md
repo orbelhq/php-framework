@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- On PostgreSQL, several processes can run `orbel migrate` at once when a file has `CREATE INDEX CONCURRENTLY`: the ones
+  that wait for their turn no longer stop the one that makes the index.
+
 ## [3.7.0] - 2026-12-25
 
 ### Added

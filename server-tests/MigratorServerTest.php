@@ -8,6 +8,7 @@ use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\MigrationLock;
 use Orbel\Tests\Contracts\MigratorContract;
+use Orbel\Tests\Fixtures\Processes;
 use Override;
 
 final class MigratorServerTest extends MigratorContract
@@ -56,6 +57,22 @@ final class MigratorServerTest extends MigratorContract
         new MigrationLock($this->database)->hold(
             static fn(): bool => new MigrationLock(self::open(), 1)->hold(static fn(): bool => true),
         );
+    }
+
+    /**
+     * One process applies the files. The pause gives the others the time to wait for it before it makes the index.
+     */
+    public function testTheProcessesThatWaitDoNotStopAnIndexMadeOutsideATransaction(): void
+    {
+        $this->write('0002_pause', $this->database->driver() === 'pgsql' ? 'SELECT pg_sleep(1);' : 'DO SLEEP(1);');
+        $this->write('0003_index', "-- orbel:no-transaction\n{$this->indexAlone()}");
+        $code = 'require $argv[1] . "/vendor/autoload.php";'
+            . '$database = Orbel\Database\Database::open($argv[2], "");'
+            . '(new Orbel\Database\Migrator($database, $argv[3]))->migrate();';
+        $command = [PHP_BINARY, '-r', $code, dirname(__DIR__), (string) getenv('DATABASE_URL'), $this->folder];
+
+        self::assertSame([0, 0, 0, 0, 0], Processes::exits($command, 5));
+        self::assertSame([], $this->migrator->migrate());
     }
 
     public function testTheSessionHasItsSettingsBack(): void
