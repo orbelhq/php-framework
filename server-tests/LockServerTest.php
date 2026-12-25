@@ -68,6 +68,18 @@ final class LockServerTest extends SqlTestCase
         self::assertTrue($wait);
     }
 
+    public function testARuleThatChangesNothingGivesTheRowOfNow(): void
+    {
+        $title = $this->database->transaction(function (): string {
+            $this->notes->find(1);
+            new Tables(self::open())->of(Note::class)->update(1, ['title' => 'Written']);
+
+            return $this->notes->update(1, ['pinned' => false])->title;
+        });
+
+        self::assertSame('Written', $title);
+    }
+
     /**
      * A request added a link to the note and is not over; another changes the note. On PostgreSQL it does not wait for
      * the link: two requests that each did both would block each other. MySQL makes it wait.

@@ -172,7 +172,8 @@ final readonly class Table
             $this->refuseTaken($row, $id);
             $this->rows->update($id, $row);
 
-            return $this->find($id);
+            // Held again: MySQL would read the row as it was at the start of the transaction, before another change.
+            return $this->accepted($id, null);
         });
     }
 

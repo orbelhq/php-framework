@@ -6,6 +6,7 @@ namespace Orbel\Database;
 
 use Closure;
 use PDO;
+use PDOException;
 use PDOStatement;
 use SensitiveParameter;
 use Throwable;
@@ -82,6 +83,16 @@ final readonly class Database
     public function limit(int $seconds): void
     {
         $this->connection->limit($seconds);
+    }
+
+    /**
+     * Whether the server takes writes: one that became a replica still answers, and refuses them.
+     *
+     * @internal Orbel calls it for `GET /ready`: it is not part of the public API.
+     */
+    public function isWritable(): bool
+    {
+        return PdoConnection::takesWrites($this->connection->pdo());
     }
 
     /**
@@ -256,45 +267,31 @@ final readonly class Database
      * PDO sends `false` as an empty text, which PostgreSQL refuses in a boolean column: 1 and 0 fit them all.
      *
      * @param list<mixed>|array<string, mixed> $values
+     *
+     * @throws DatabaseException when a statement of the replica writes: the code is wrong, and the server is not
      */
     private function execute(PDO $pdo, string $sql, array $values): PDOStatement
     {
-        $statement = $this->hasTwice($sql, $values) ? self::emulated($pdo, $sql) : $pdo->prepare($sql);
-        $statement->execute(array_map(
+        [$sql, $values] = NamedValues::numbered($pdo, $sql, array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
             $values,
         ));
 
-        return $statement;
-    }
-
-    /**
-     * Whether a name is written twice in a statement for MySQL, which has no named values: PDO numbers them there, and
-     * then takes each name once.
-     *
-     * @param array<array-key, mixed> $values
-     */
-    private function hasTwice(string $sql, array $values): bool
-    {
-        $isRepeated = static fn(int|string $name): bool
-            => preg_match_all(sprintf('/:%s\b/', preg_quote(ltrim((string) $name, ':'), '/')), $sql) > 1;
-
-        return !array_is_list($values)
-            && $this->driver() === Dialect::Mysql->value
-            && array_any(array_keys($values), $isRepeated);
-    }
-
-    /**
-     * The statement whose values PDO writes itself, escaped.
-     */
-    private static function emulated(PDO $pdo, string $sql): PDOStatement
-    {
-        $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
-
         try {
-            return $pdo->prepare($sql);
-        } finally {
-            $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+            $statement = $pdo->prepare($sql);
+            $statement->execute($values);
+
+            return $statement;
+        } catch (PDOException $error) {
+            throw $this->isFaultOfReader($error)
+                ? new DatabaseException('A replica only reads: this statement writes, or locks rows.', previous: $error)
+                : $error;
         }
+    }
+
+    private function isFaultOfReader(PDOException $error): bool
+    {
+        return $this->connection instanceof ReplicaConnection
+            && Dialect::tryFrom($this->driver())?->isReadOnly($error) === true;
     }
 }

@@ -13,6 +13,7 @@ use Orbel\Database\DatabaseUrl;
 use Orbel\Database\PdoConnection;
 use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
+use Orbel\Tests\Fixtures\SqlError;
 use Orbel\Tests\Unit\Data\Post;
 use Override;
 use PDO;
@@ -230,6 +231,37 @@ final class ReplicaTest extends TestCase
         new Database(new PdoConnection(fn(): PDO => $this->main, $replica))->replica()->select('SELECT 1');
 
         self::assertSame([$statement], $server->scripts);
+    }
+
+    #[TestWith(['25006', 'A replica only reads: this statement writes, or locks rows.'])]
+    #[TestWith(['42703', 'SQLSTATE[42703]: Refused by the server'])]
+    public function testAWriteHiddenInAReadIsAFaultOfTheCode(string $state, string $message): void
+    {
+        $server = new ServerOnSqlite('pgsql', 'app');
+        $server->createFunction('nextval', static fn(): never => throw new SqlError($state));
+        $replica = new PdoConnection(static fn(): PDO => $server);
+        $database = new Database(new PdoConnection(fn(): PDO => $this->main, $replica));
+
+        $this->expectExceptionMessage($message);
+
+        $database->replica()->select("SELECT nextval('orders')");
+    }
+
+    public function testADatabaseThatOrbelDoesNotKnowKeepsItsError(): void
+    {
+        $this->expectExceptionMessage('no such column: nope');
+
+        new Database(new ServerOnSqlite('oci', 'app'))->replica()->select('SELECT nope');
+    }
+
+    public function testTheMainDatabaseKeepsTheErrorOfItsServer(): void
+    {
+        $server = new ServerOnSqlite('pgsql', 'app');
+        $server->createFunction('nextval', static fn(): never => throw new SqlError('25006'));
+
+        $this->expectException(SqlError::class);
+
+        new Database($server)->select("SELECT nextval('orders')");
     }
 
     public function testTheTransactionOfARequestThatStoppedIsNotOneOfTheNext(): void

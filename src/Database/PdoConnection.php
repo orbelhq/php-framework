@@ -12,7 +12,7 @@ use PDOException;
 /**
  * The connection of a `Database`, opened by its first statement. A worker serves requests for days with the same one,
  * which the server may close meanwhile: after `recheck()`, the next statement first asks whether the connection still
- * answers, and opens another one if not. No statement ever runs twice.
+ * answers and takes the writes, and opens another one if not. No statement ever runs twice.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -27,7 +27,13 @@ final class PdoConnection implements Connection
     /** The time of the driver, a day, for a connection without a limit. */
     private const int NO_LIMIT = 86_400;
 
+    /** The nanoseconds between two tries to leave a server that only reads. */
+    private const int PAUSE = 1_000_000_000;
+
     private ?PDO $pdo = null;
+
+    /** The time of the next try, on the clock of `hrtime()`. */
+    private int $nextTry = 0;
 
     private bool $mustBeChecked = false;
 
@@ -43,8 +49,13 @@ final class PdoConnection implements Connection
     /**
      * @param Closure(): PDO $connect
      * @param self|null $replica checked and limited with this one; null when the project has none
+     * @param bool $isReplica whether its server may refuse the writes
      */
-    public function __construct(private readonly Closure $connect, private readonly ?self $replica = null) {}
+    public function __construct(
+        private readonly Closure $connect,
+        private readonly ?self $replica = null,
+        private readonly bool $isReplica = false,
+    ) {}
 
     /**
      * The connection to a replica. The server refuses the writes of its session too: a replica of MySQL may take them.
@@ -59,7 +70,7 @@ final class PdoConnection implements Connection
             $pdo->exec($isMysql ? 'SET SESSION TRANSACTION READ ONLY' : 'SET default_transaction_read_only = on');
 
             return $pdo;
-        });
+        }, isReplica: true);
     }
 
     #[Override]
@@ -104,10 +115,11 @@ final class PdoConnection implements Connection
     #[Override]
     public function pdo(): PDO
     {
-        if ($this->mustBeChecked) {
-            $this->forgetIfLost();
+        if ($this->mustBeChecked && $this->pdo !== null) {
+            $this->check($this->pdo);
         }
 
+        $this->mustBeChecked = false;
         $pdo = $this->pdo ??= $this->open();
 
         if (!$this->isLimited) {
@@ -117,16 +129,57 @@ final class PdoConnection implements Connection
         return $pdo;
     }
 
-    private function forgetIfLost(): void
+    private function check(PDO $pdo): void
     {
-        $this->mustBeChecked = false;
-
         try {
-            $this->pdo?->query('SELECT 1');
+            $this->pdo = $this->serves($pdo) ? $pdo : $this->successor($pdo);
         } catch (PDOException) {
             $this->pdo = null;
             $this->isDoubtful = true;
         }
+    }
+
+    /**
+     * A main server that takes no write any more gave its place to another one, which a new connection finds. The one
+     * that only reads is kept until then, and the next one is tried a second later.
+     */
+    private function successor(PDO $reader): PDO
+    {
+        if (hrtime(true) < $this->nextTry) {
+            return $reader;
+        }
+
+        $this->isDoubtful = true;
+
+        try {
+            return $this->open();
+        } catch (PDOException) {
+            return $reader;
+        } finally {
+            $this->nextTry = hrtime(true) + self::PAUSE;
+        }
+    }
+
+    private function serves(PDO $pdo): bool
+    {
+        return $this->isReplica ? $pdo->query('SELECT 1') !== false : self::takesWrites($pdo);
+    }
+
+    /**
+     * Whether the server takes writes now. One that Orbel does not know has only to answer.
+     */
+    public static function takesWrites(PDO $pdo): bool
+    {
+        $answer = $pdo->query(self::dialect($pdo)?->writableQuery() ?? 'SELECT 1');
+
+        return $answer !== false && (int) $answer->fetchColumn() === 1;
+    }
+
+    private static function dialect(PDO $pdo): ?Dialect
+    {
+        $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+
+        return is_string($driver) ? Dialect::tryFrom($driver) : null;
     }
 
     /**
@@ -166,8 +219,7 @@ final class PdoConnection implements Connection
 
     private function setLimit(PDO $pdo): void
     {
-        $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-        $sql = is_string($driver) ? Dialect::tryFrom($driver)?->limit($this->limit) : null;
+        $sql = self::dialect($pdo)?->limit($this->limit);
 
         if ($sql !== null) {
             $pdo->exec($sql);

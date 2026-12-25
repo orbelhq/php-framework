@@ -15,6 +15,12 @@ final class ConnectionServerTest extends TestCase
         'pgsql' => 'SELECT pg_backend_pid() AS id',
     ];
 
+    /** The administrator who refuses the writes, 1, or takes them again, 0. */
+    private const array READ_ONLY = [
+        'mysql' => 'SET GLOBAL read_only = %d',
+        'pgsql' => "ALTER ROLE CURRENT_USER SET default_transaction_read_only = '%d'",
+    ];
+
     private const array CLOSE = ['mysql' => 'KILL %d', 'pgsql' => 'SELECT pg_terminate_backend(%d, 5000)'];
 
     public function testAConnectionThatTheServerClosedIsOpenedAgain(): void
@@ -46,6 +52,41 @@ final class ConnectionServerTest extends TestCase
         $database->recheck();
 
         self::assertSame([['seconds' => '7s']], $database->select($limit));
+    }
+
+    /**
+     * As when another server takes its place: the connection of the worker still answers, and refuses the writes.
+     */
+    public function testAServerThatOnlyReadsIsLeftUntilItTakesTheWrites(): void
+    {
+        [$administrator, $database] = [self::open(), self::open()];
+        $driver = $administrator->driver();
+        $administrator->runScript(sprintf(self::READ_ONLY[$driver] ?? '', 1));
+
+        try {
+            $session = $database->select(self::SESSION[$driver] ?? '');
+            self::assertSame([false, true], [$database->isWritable(), self::isRefusedAWrite($database)]);
+            $database->recheck();
+            self::assertNotSame($session, $database->select(self::SESSION[$driver] ?? ''));
+        } finally {
+            $administrator->runScript(sprintf(self::READ_ONLY[$driver] ?? '', 0));
+        }
+
+        usleep(1_000_000);
+        $database->recheck();
+        self::assertSame([true, false], [$database->isWritable(), self::isRefusedAWrite($database)]);
+    }
+
+    private static function isRefusedAWrite(Database $database): bool
+    {
+        try {
+            $database->runScript('CREATE TABLE written (id INTEGER)');
+            $database->runScript('DROP TABLE written');
+
+            return false;
+        } catch (PDOException $error) {
+            return $database->dialect()->isReadOnly($error) ? true : throw $error;
+        }
     }
 
     public function testAnAuthorityThatIsNoFileStopsATlsConnection(): void
@@ -101,6 +142,19 @@ final class ConnectionServerTest extends TestCase
         $sql = 'SELECT 1 AS one WHERE :name = :name AND :other <> :name';
 
         self::assertCount(1, self::open()->select($sql, ['name' => "o'neil", 'other' => 'ada']));
+        $this->expectException(PDOException::class);
+
+        self::open()->select('SELECT :name, :name; SELECT 2', ['name' => 'ada']);
+    }
+
+    public function testANameInATextOrACommentIsNoValue(): void
+    {
+        $rows = self::open()->select(<<<'SQL'
+            SELECT ':name' AS text, /* it's :name */ :name AS one, --
+                :name AS two -- :name
+            SQL, ['name' => 'ada']);
+
+        self::assertSame([['text' => ':name', 'one' => 'ada', 'two' => 'ada']], $rows);
     }
 
     /**

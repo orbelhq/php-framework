@@ -22,6 +22,8 @@ final class OutageTest extends TestCase
     #[TestWith(['HY000', 2002])]
     #[TestWith(['HY000', 1205])]
     #[TestWith(['HY000', 5])]
+    #[TestWith(['25006', 7])]
+    #[TestWith(['HY000', 1836])]
     public function testADatabaseThatIsDownOrBusyIsAskedAgain(string $state, int $code): void
     {
         self::answerOf($state, $code)

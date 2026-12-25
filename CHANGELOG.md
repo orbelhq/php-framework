@@ -6,6 +6,25 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `GET /ready` has `"database": "read_only"` in its `data` while the database answers and refuses the writes. The log
+  has a warning when that starts, and when it ends.
+
+### Changed
+
+- A write hidden in a `select()` of the replica throws a `DatabaseException`, whose previous error is the one of the
+  server.
+- On MySQL, the server prepares every statement, also when a name is written several times in it.
+
+### Fixed
+
+- After a failover, a worker finds the new main database by itself: it tries another connection, once a second at most,
+  while the server of its own only reads. Until then, that server still answers the reads, and a write answers `503`
+  with `Retry-After`, and no longer `500`.
+- On MySQL, `change()` and `update()` give the row as it is stored when nothing changes in it, also in a transaction
+  that had read it before another request changed it.
+
 ## [3.6.0] - 2026-12-24
 
 ### Added
