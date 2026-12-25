@@ -53,14 +53,14 @@ final readonly class MigrationLock
     }
 
     /**
-     * Runs the work with no bound on its waits, for a statement that makes nobody wait while it does, such as `CREATE
-     * INDEX CONCURRENTLY`, and that a timeout would leave half done.
+     * Runs the work with no bound on its waits, for a statement `CONCURRENTLY` of PostgreSQL: it makes nobody wait
+     * while it does, and a timeout would leave it half done.
      *
      * @param Closure(): bool $work
      */
     public function patiently(Closure $work): bool
     {
-        $this->waitForTables(0);
+        $this->database->runScript('SET lock_timeout = 0');
 
         try {
             return $work();
@@ -71,8 +71,6 @@ final readonly class MigrationLock
 
     /**
      * No migration has a limit of time of its own, which the user of the database may have.
-     *
-     * @param int $seconds 0 for no bound
      */
     private function waitForTables(int $seconds): void
     {
@@ -81,9 +79,7 @@ final readonly class MigrationLock
             Dialect::Postgres => $this->database->runScript(
                 sprintf('SET lock_timeout = %d; SET statement_timeout = 0', $seconds * 1000),
             ),
-            Dialect::Mysql => $this->database->runScript(
-                sprintf('SET SESSION lock_wait_timeout = %s', $seconds === 0 ? 'DEFAULT' : $seconds),
-            ),
+            Dialect::Mysql => $this->database->runScript(sprintf('SET SESSION lock_wait_timeout = %d', $seconds)),
         };
     }
 

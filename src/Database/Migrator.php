@@ -14,13 +14,32 @@ use PDOException;
  *
  * A statement that waits more than 5 seconds for a table fails its file, instead of making the API wait behind it: run
  * the migrations again. A file whose first line is `-- orbel:no-transaction` runs outside a transaction and holds one
- * statement, such as the `CREATE INDEX CONCURRENTLY` of PostgreSQL. On SQLite, whose transaction is the lock, that line
- * changes nothing.
+ * statement, such as the `CREATE INDEX CONCURRENTLY` of PostgreSQL, which waits for as long as it needs: nobody waits
+ * behind it. On SQLite, whose transaction is the lock, that line changes nothing.
  */
 final readonly class Migrator
 {
     /** The first line of a file that runs outside a transaction. */
     private const string ALONE = '/\A-- orbel:no-transaction\r?$/m';
+
+    /**
+     * What PostgreSQL does to an index while the others read and write its table, and that a timeout would leave half
+     * done, with a comment or not between two words. Any other statement keeps the bound.
+     */
+    private const string CONCURRENT = <<<'REGEX'
+        ~(?(DEFINE)
+            (?<comment>/\*(?:[^*/]++|\*(?!/)|/(?!\*)|(?&comment))*+\*/)
+            (?<blank>(?:\s++|--[^\n]*+|(?&comment))++)
+            (?<on>concurrently(?:(?&blank)(?:true|on|1))?+(?&blank)?+[,)])
+            (?<options>\((?:(?!(?&on))[\w\s,]|(?&comment)|--[^\n]*+)*+(?&on)[^)]*+)
+        )
+        \A(?&blank)?+(?:
+            create(?&blank)(?:unique(?&blank))?+index(?&blank)concurrently\b
+            |drop(?&blank)index(?&blank)concurrently\b
+            |reindex(?&blank)(?:\([^)]*+\)(?&blank)?+)?+(?:index|table|schema|database|system)(?&blank)concurrently\b
+            |reindex(?&blank)?+(?&options)
+        )~xi
+        REGEX;
 
     private const string UNDO = ' It ran outside a transaction: undo what it left before you run it again.';
 
@@ -86,9 +105,16 @@ final readonly class Migrator
         return preg_match(self::ALONE, $sql) === 1 && $this->database->dialect() !== Dialect::Sqlite;
     }
 
+    private function isConcurrent(string $sql): bool
+    {
+        return preg_match(self::CONCURRENT, $sql) === 1 && $this->database->dialect() === Dialect::Postgres;
+    }
+
     private function runAlone(string $sql, string $name): bool
     {
-        return $this->isPending($name) && $this->lock->patiently(fn(): bool => $this->run($sql, $name));
+        $run = fn(): bool => $this->run($sql, $name);
+
+        return $this->isPending($name) && ($this->isConcurrent($sql) ? $this->lock->patiently($run) : $run());
     }
 
     private function run(string $sql, string $name): bool
