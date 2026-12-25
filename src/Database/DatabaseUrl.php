@@ -31,8 +31,15 @@ final readonly class DatabaseUrl
     private const string MEMORY = ':memory:';
 
     /** A server of PostgreSQL that left the network is given up after 20 seconds, instead of some 15 minutes. */
-    private const string KEEPALIVE = ';keepalives_idle=5;keepalives_interval=5;keepalives_count=3'
-        . ';tcp_user_timeout=20000';
+    private const array KEEPALIVE = [
+        'keepalives_idle' => '5',
+        'keepalives_interval' => '5',
+        'keepalives_count' => '3',
+        'tcp_user_timeout' => '20000',
+    ];
+
+    /** How long a server may take to accept a connection, in seconds. */
+    private const int CONNECT = 5;
 
     /** @var array<string, int|string> the parts of the URL of a server */
     private array $server;
@@ -97,12 +104,15 @@ final readonly class DatabaseUrl
         };
     }
 
-    public function connect(): PDO
+    /**
+     * @param int $wait how long PostgreSQL may take to answer a statement, in seconds
+     */
+    public function connect(int $wait): PDO|Driver
     {
         return match ($this->dialect()) {
             Dialect::Sqlite => $this->sqlite((string) $this->file),
             Dialect::Mysql => $this->mysql(),
-            Dialect::Postgres => $this->postgres(),
+            Dialect::Postgres => $this->postgres($wait),
         };
     }
 
@@ -133,35 +143,59 @@ final readonly class DatabaseUrl
             ? []
             : [Mysql::ATTR_SSL_CA => $this->path($authority), Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true];
 
-        return $this->open('mysql:charset=utf8mb4', 3306, $tls + [PDO::ATTR_EMULATE_PREPARES => false]);
-    }
+        $address = vsprintf('mysql:charset=utf8mb4;host=%s;port=%s;dbname=%s', $this->place(3306));
 
-    private function postgres(): PDO
-    {
-        $mode = $this->option('sslmode');
-        $authority = $this->option('sslrootcert');
-        $authority = in_array($authority, ['', 'system'], true) ? $authority : $this->path($authority);
-        $dsn = ($mode === '' ? '' : ';sslmode=' . $this->part($mode))
-            . ($authority === '' ? '' : ";sslrootcert='" . addcslashes($this->part($authority), "'\\") . "'");
-
-        return $this->open('pgsql:' . ltrim($dsn . self::KEEPALIVE, ';'), 5432);
+        return PDO::connect($address, $this->user(), $this->password(), $tls + [
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_TIMEOUT => self::CONNECT,
+        ]);
     }
 
     /**
-     * @param array<int, mixed> $options
+     * @throws DatabaseException when PHP has not both extensions
      */
-    private function open(string $dsn, int $port, array $options = []): PDO
+    private function postgres(int $wait): Driver
     {
-        $name = $this->part(rawurldecode(ltrim((string) $this->server['path'], '/')));
-        $host = $this->part((string) $this->server['host']);
-        $address = sprintf('host=%s;port=%d;dbname=%s', $host, $this->server['port'] ?? $port, $name);
+        $authority = $this->option('sslrootcert');
+        $authority = in_array($authority, ['', 'system'], true) ? $authority : $this->path($authority);
+        $settings = [
+            ...$this->place(5432),
+            'user' => $this->user(),
+            'password' => $this->password(),
+            'sslmode' => $this->part($this->option('sslmode')),
+            'sslrootcert' => $this->part($authority),
+            'connect_timeout' => (string) self::CONNECT,
+        ];
 
-        return PDO::connect(
-            rtrim($dsn, ';') . (str_ends_with($dsn, ':') ? '' : ';') . $address,
-            rawurldecode((string) ($this->server['user'] ?? '')),
-            rawurldecode((string) ($this->server['pass'] ?? '')),
-            $options + [PDO::ATTR_TIMEOUT => 5],
-        );
+        if (!extension_loaded('pgsql') || !extension_loaded('sockets')) {
+            throw new DatabaseException('PostgreSQL needs the extensions pgsql and sockets of PHP.');
+        }
+
+        $link = PostgresLink::open(array_diff($settings, ['']) + self::KEEPALIVE);
+
+        return new PostgresDriver($link, $wait);
+    }
+
+    /**
+     * @return array{host: string, port: string, dbname: string}
+     */
+    private function place(int $port): array
+    {
+        return [
+            'host' => $this->part((string) $this->server['host']),
+            'port' => (string) ($this->server['port'] ?? $port),
+            'dbname' => $this->part(rawurldecode(ltrim((string) $this->server['path'], '/'))),
+        ];
+    }
+
+    private function user(): string
+    {
+        return rawurldecode((string) ($this->server['user'] ?? ''));
+    }
+
+    private function password(): string
+    {
+        return rawurldecode((string) ($this->server['pass'] ?? ''));
     }
 
     /**

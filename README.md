@@ -135,9 +135,9 @@ show it.
 
 ## Requirements
 
-PHP 8.4 or later, 64-bit, with the fileinfo, mbstring, pdo and zlib extensions, and the PDO driver of
-your database (`pdo_sqlite` by default). Orbel is built on PSR-7, PSR-11, PSR-15, PSR-16 and
-PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
+PHP 8.4 or later, 64-bit, with the fileinfo, mbstring, pdo and zlib extensions, and those of your
+database: `pdo_sqlite` by default, `pdo_mysql` for MySQL, `pgsql` and `sockets` for PostgreSQL. Orbel is
+built on PSR-7, PSR-11, PSR-15, PSR-16 and PSR-17, and runs in [FrankenPHP](https://frankenphp.dev) worker mode.
 
 | Server | What to know |
 | --- | --- |

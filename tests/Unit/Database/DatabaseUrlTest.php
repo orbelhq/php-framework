@@ -6,9 +6,11 @@ namespace Orbel\Tests\Unit\Database;
 
 use InvalidArgumentException;
 use Orbel\Database\Database;
+use Orbel\Database\DatabaseException;
 use Orbel\Database\DatabaseUrl;
 use Orbel\Filesystem\Folders;
 use PDOException;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -22,10 +24,10 @@ final class DatabaseUrlTest extends TestCase
         $folder = sys_get_temp_dir() . '/orbel-url-' . bin2hex(random_bytes(4));
 
         try {
-            new DatabaseUrl('sqlite:storage/api.sqlite', $folder)->connect();
+            new DatabaseUrl('sqlite:storage/api.sqlite', $folder)->connect(5);
             self::assertFileExists($folder . '/storage/api.sqlite');
             self::assertSame(0o700, fileperms($folder . '/storage') & 0o777);
-            new DatabaseUrl("sqlite:{$folder}/other/api.sqlite", '/nowhere')->connect();
+            new DatabaseUrl("sqlite:{$folder}/other/api.sqlite", '/nowhere')->connect(5);
             self::assertFileExists($folder . '/other/api.sqlite');
         } finally {
             Folders::remove($folder);
@@ -77,17 +79,26 @@ final class DatabaseUrlTest extends TestCase
     {
         $this->expectExceptionObject(new InvalidArgumentException(self::INVALID));
 
-        new DatabaseUrl($url, '')->connect();
+        new DatabaseUrl($url, '')->connect(5);
     }
 
-    #[TestWith(['mysql://127.0.0.1:1/shop?ssl-ca=certs/ca.pem'])]
-    #[TestWith(['postgres://ada:p%40ss@127.0.0.1:1/shop?sslmode=require&sslrootcert=system'])]
-    #[TestWith(['postgresql://127.0.0.1:1/shop'])]
-    public function testAServerIsReachedAtItsHostAndPort(string $url): void
+    public function testAServerIsReachedAtItsHostAndPort(): void
     {
         // Nothing listens on port 1: the driver of the server tries it and refuses the connection.
         $this->expectException(PDOException::class);
 
-        new DatabaseUrl($url, '/srv/api')->connect();
+        new DatabaseUrl('mysql://127.0.0.1:1/shop?ssl-ca=certs/ca.pem', '/srv/api')->connect(5);
+    }
+
+    #[RunInSeparateProcess]
+    public function testPostgresNamesTheExtensionsThatPhpMisses(): void
+    {
+        require __DIR__ . '/../../Fixtures/no-extension.php';
+
+        $this->expectExceptionObject(
+            new DatabaseException('PostgreSQL needs the extensions pgsql and sockets of PHP.'),
+        );
+
+        new DatabaseUrl('postgres://ada:p%40ss@db/shop?sslmode=require&sslrootcert=system', '')->connect(5);
     }
 }

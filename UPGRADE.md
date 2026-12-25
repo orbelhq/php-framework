@@ -5,6 +5,14 @@ Patch releases never need one.
 
 ## From 3.x to 4.0
 
+- A project on PostgreSQL installs the extensions `pgsql` and `sockets` of PHP. `pdo_pgsql` serves only a connection that
+  the project opens itself, `new Database(new PDO('pgsql:...'))`, which has no limit on a server that is frozen.
+- A `bytea` column of PostgreSQL gives a string: remove the `stream_get_contents()` around it.
+- On PostgreSQL, a value of a statement is a text, a number, a boolean, `null` or a `Stringable`: an array is refused, where
+  PDO sent the text `Array`.
+- On PostgreSQL, a statement whose values are named leaves each `?` as it is, the operator of `jsonb`, and `COPY` is
+  refused. An error is still a `PDOException` with the same state in `errorInfo`; the name of the state is no longer in
+  its message.
 - `$app->container` is private. `bootstrap/` and the module of a domain set their services with `services()`, and a
   command or a test reads one with `service()`:
 

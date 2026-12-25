@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Database;
 
-use PDO;
-
 /**
  * Where a `Database` runs its statements.
  *
@@ -16,14 +14,14 @@ interface Connection
     /**
      * Where a statement that reads runs.
      */
-    public function pdo(): PDO;
+    public function driver(): Driver;
 
     /**
      * Where a statement that writes runs.
      *
      * @throws DatabaseException when nothing is written here
      */
-    public function writable(): PDO;
+    public function writable(): Driver;
 
     /**
      * Whether a transaction is open. It never connects.
