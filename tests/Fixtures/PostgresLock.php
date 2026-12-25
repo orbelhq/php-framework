@@ -9,8 +9,8 @@ use PDO;
 use PDOStatement;
 
 /**
- * A server of PostgreSQL that gives the lock of the migrations, or answers with an error, and keeps the scripts that it
- * is given.
+ * A server of PostgreSQL that gives the lock of the migrations, at once or later, and keeps the scripts that it is
+ * given.
  */
 final class PostgresLock extends PDO
 {
@@ -18,9 +18,9 @@ final class PostgresLock extends PDO
     public array $scripts = [];
 
     /**
-     * @param string $refusal the SQLSTATE of the error, or nothing to give the lock
+     * @param int $refusals how many times another process still has the lock
      */
-    public function __construct(private readonly string $refusal = '')
+    public function __construct(private int $refusals = 0)
     {
         parent::__construct('sqlite::memory:');
     }
@@ -39,9 +39,9 @@ final class PostgresLock extends PDO
     #[Override]
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
-        return $this->refusal === ''
-            ? parent::prepare('SELECT 1 AS held', $options)
-            : throw new SqlError($this->refusal);
+        $held = $this->refusals-- > 0 ? 0 : 1;
+
+        return parent::prepare("SELECT {$held} AS held", $options);
     }
 
     #[Override]
