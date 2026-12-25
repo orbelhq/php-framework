@@ -176,4 +176,67 @@ final class LostConnectionTest extends TestCase
 
         self::assertSame([], $server->scripts);
     }
+
+    public function testAServerThatBecameAReplicaIsLeftForTheNextRequest(): void
+    {
+        $opened = [];
+        $database = new Database(static function () use (&$opened): PDO {
+            return $opened[] = new ServerOnSqlite('pgsql', 'app');
+        });
+        self::assertTrue($database->isWritable());
+        $database->recheck();
+        self::assertTrue($database->isWritable());
+        self::assertCount(1, $opened);
+
+        $opened[0]->readOnly = 'on';
+        self::assertFalse($database->isWritable());
+        $database->recheck();
+
+        // The first of the two others finds out whether the server answers.
+        self::assertTrue($database->isWritable());
+        self::assertCount(3, $opened);
+    }
+
+    public function testAServerThatOnlyReadsServesUntilAnotherOneAnswers(): void
+    {
+        $server = new ServerOnSqlite('pgsql', 'app');
+        $server->readOnly = 'on';
+        $tries = 0;
+        $seen = [];
+        $database = new Database(static function () use (&$tries, $server): PDO {
+            return ++$tries === 1 ? $server : throw new SqlError('08006');
+        });
+
+        foreach ([0, 0, 0, 1_000_000] as $pause) {
+            usleep($pause);
+            $database->recheck();
+            self::assertCount(1, $database->select('SELECT 1'));
+            $seen[] = $tries;
+        }
+
+        self::assertSame([1, 2, 2, 3], $seen);
+    }
+
+    public function testAReplicaThatOnlyReadsIsKept(): void
+    {
+        $opened = 0;
+        $server = new ServerOnSqlite('pgsql', 'app');
+        $server->readOnly = 'on';
+        $replica = PdoConnection::readOnly(static function () use (&$opened, $server): PDO {
+            ++$opened;
+
+            return $server;
+        });
+        $database = new Database(new PdoConnection(static fn(): PDO => new PDO('sqlite::memory:'), $replica));
+        $database->replica()->select('SELECT 1');
+        $database->recheck();
+        $database->replica()->select('SELECT 1');
+
+        self::assertSame(1, $opened);
+    }
+
+    public function testAServerThatOrbelDoesNotKnowHasOnlyToAnswer(): void
+    {
+        self::assertTrue(new Database(new ServerOnSqlite('oci', 'app'))->isWritable());
+    }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\ServerTests;
 
 use Orbel\Database\Database;
-use PDOException;
+use Orbel\Database\DatabaseException;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,20 +13,17 @@ use PHPUnit\Framework\TestCase;
  */
 final class ReplicaServerTest extends TestCase
 {
-    private const array REFUSALS = ['mysql' => '1792', 'pgsql' => '25006'];
-
     public function testTheServerRefusesAWriteHiddenInARead(): void
     {
         $database = self::open();
         $database->runScript('DROP TABLE IF EXISTS replica_notes');
         $database->runScript('CREATE TABLE replica_notes (id INTEGER)');
-        $code = self::REFUSALS[$database->driver()] ?? 'unknown driver';
 
         try {
             $database->replica()->select('INSERT INTO replica_notes VALUES (1)');
             self::fail('A replica only reads.');
-        } catch (PDOException $error) {
-            self::assertStringContainsString($code, $error->getMessage());
+        } catch (DatabaseException $error) {
+            self::assertSame('A replica only reads: this statement writes, or locks rows.', $error->getMessage());
         }
 
         self::assertSame([], $database->replica()->select('SELECT id FROM replica_notes'));
