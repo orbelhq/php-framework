@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Database;
 
 use Closure;
-use PDOException;
 
 /**
  * Lets one process migrate at a time, and bounds how long its statements wait for the tables: an `ALTER TABLE` that
@@ -18,8 +17,8 @@ final readonly class MigrationLock
     /** The name of the lock of MySQL, and its number for PostgreSQL. */
     private const string NAME = 'orbel.migrations';
 
-    /** What PostgreSQL answers when a lock is not free in time. */
-    private const string TOO_LONG = '55P03';
+    /** The time between two questions about the lock, in microseconds. */
+    private const int PAUSE = 100_000;
 
     /** How long a statement of a migration waits for a table, in seconds. */
     private const int TABLE_WAIT = 5;
@@ -44,12 +43,7 @@ final readonly class MigrationLock
     public function hold(Closure $work): mixed
     {
         try {
-            $this->waitForTables($this->wait);
-
-            if (!$this->isTaken()) {
-                throw new DatabaseException('Another process has been applying the migrations for too long.');
-            }
-
+            $this->take(microtime(true) + $this->wait);
             $this->waitForTables(self::TABLE_WAIT);
 
             return $work();
@@ -93,27 +87,30 @@ final readonly class MigrationLock
         };
     }
 
-    private function isTaken(): bool
+    /**
+     * Asks again until the lock is free. A statement that waits for it on the server is one that `CREATE INDEX
+     * CONCURRENTLY` waits for, in the process that has the lock: PostgreSQL would stop one of the two.
+     */
+    private function take(float $deadline): void
     {
-        $sql = $this->take($this->database->dialect());
+        while (!$this->isTaken()) {
+            if (microtime(true) >= $deadline) {
+                throw new DatabaseException('Another process has been applying the migrations for too long.');
+            }
 
-        try {
-            return in_array($this->database->select($sql)[0]['held'] ?? 0, [1, '1'], true);
-        } catch (PDOException $error) {
-            return $error->getCode() === self::TOO_LONG ? false : throw $error;
+            usleep(self::PAUSE);
         }
     }
 
-    /**
-     * MySQL answers 0 after its wait, and PostgreSQL an error.
-     */
-    private function take(Dialect $dialect): string
+    private function isTaken(): bool
     {
-        return match ($dialect) {
+        $sql = match ($this->database->dialect()) {
             Dialect::Sqlite => 'SELECT 1 AS held',
-            Dialect::Postgres => sprintf('SELECT 1 AS held FROM pg_advisory_lock(%d)', crc32(self::NAME)),
-            Dialect::Mysql => sprintf("SELECT GET_LOCK('%s', %d) AS held", self::NAME, $this->wait),
+            Dialect::Postgres => sprintf('SELECT pg_try_advisory_lock(%d)::int AS held', crc32(self::NAME)),
+            Dialect::Mysql => sprintf("SELECT GET_LOCK('%s', 0) AS held", self::NAME),
         };
+
+        return in_array($this->database->select($sql)[0]['held'] ?? null, [1, '1'], true);
     }
 
     /**

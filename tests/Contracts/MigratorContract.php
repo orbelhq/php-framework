@@ -15,7 +15,7 @@ use Override;
  */
 abstract class MigratorContract extends SqlTestCase
 {
-    private string $folder;
+    protected string $folder;
 
     protected Migrator $migrator;
 
