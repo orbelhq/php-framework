@@ -7,11 +7,9 @@ namespace Orbel\Tests\Unit\Database;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
 use Orbel\Database\MigrationLock;
-use Orbel\Database\Migrator;
 use Orbel\Tests\Contracts\MigratorContract;
 use Orbel\Tests\Fixtures\MysqlOnSqlite;
 use Orbel\Tests\Fixtures\PostgresLock;
-use Orbel\Tests\Fixtures\SqlError;
 use Override;
 
 final class MigratorTest extends MigratorContract
@@ -40,36 +38,28 @@ final class MigratorTest extends MigratorContract
             new DatabaseException('Another process has been applying the migrations for too long.'),
         );
 
-        new Migrator(new Database(new MysqlOnSqlite(hasLock: false)), '')->migrate();
+        new MigrationLock(new Database(new MysqlOnSqlite(hasLock: false)), 0)->hold(static fn(): bool => true);
     }
 
-    public function testPostgresWaitsForAnotherProcessThenForEachTable(): void
+    public function testPostgresBoundsTheWaitForEachTable(): void
     {
         $server = new PostgresLock();
-        new MigrationLock(new Database($server), 3)->hold(static fn(): bool => true);
+        new MigrationLock(new Database($server))->hold(static fn(): bool => true);
         $key = crc32('orbel.migrations');
 
         self::assertSame([
-            'SET lock_timeout = 3000; SET statement_timeout = 0',
             'SET lock_timeout = 5000; SET statement_timeout = 0',
             "SELECT pg_advisory_unlock({$key}); RESET lock_timeout; RESET statement_timeout",
         ], $server->scripts);
     }
 
-    public function testPostgresStopsWhenAnotherProcessMigratesForTooLong(): void
+    public function testItAsksForTheLockAgainUntilAnotherProcessGivesItBack(): void
     {
-        $this->expectExceptionObject(
-            new DatabaseException('Another process has been applying the migrations for too long.'),
-        );
+        $lock = new MigrationLock(new Database(new PostgresLock(refusals: 2)), 5);
+        $startedAt = microtime(true);
 
-        new MigrationLock(new Database(new PostgresLock('55P03')))->hold(static fn(): bool => true);
-    }
-
-    public function testAnotherErrorOfTheLockIsNotHidden(): void
-    {
-        $this->expectException(SqlError::class);
-
-        new MigrationLock(new Database(new PostgresLock('42501')))->hold(static fn(): bool => true);
+        self::assertSame('done', $lock->hold(static fn(): string => 'done'));
+        self::assertGreaterThanOrEqual(0.2, microtime(true) - $startedAt);
     }
 
     public function testMysqlGivesItsLockBack(): void
