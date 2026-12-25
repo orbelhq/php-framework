@@ -23,14 +23,13 @@ final readonly class Migrator
     private const string ALONE = '/\A-- orbel:no-transaction\r?$/m';
 
     /**
-     * The statements of PostgreSQL that wait while the others use the table, and that a timeout would leave half done,
-     * with a comment or not between two words. A name, a text or a comment that holds the word changes nothing.
+     * What PostgreSQL does to an index while the others read and write its table, and that a timeout would leave half
+     * done, with a comment or not between two words. Any other statement keeps the bound.
      */
     private const string CONCURRENT = <<<'REGEX'
         ~(?(DEFINE)
             (?<comment>/\*(?:[^*/]++|\*(?!/)|/(?!\*)|(?&comment))*+\*/)
             (?<blank>(?:\s++|--[^\n]*+|(?&comment))++)
-            (?<name>(?:"[^"]*+"|[\w.$\x80-\xff]++)++)
             (?<on>concurrently(?:(?&blank)(?:true|on|1))?+(?&blank)?+[,)])
             (?<options>\((?:(?!(?&on))[\w\s,]|(?&comment)|--[^\n]*+)*+(?&on)[^)]*+)
         )
@@ -39,8 +38,6 @@ final readonly class Migrator
             |drop(?&blank)index(?&blank)concurrently\b
             |reindex(?&blank)(?:\([^)]*+\)(?&blank)?+)?+(?:index|table|schema|database|system)(?&blank)concurrently\b
             |reindex(?&blank)?+(?&options)
-            |alter(?&blank)table(?&blank)(?:if(?&blank)exists(?&blank))?+(?&name)(?&blank)
-                detach(?&blank)partition(?&blank)(?&name)(?&blank)concurrently\b
         )~xi
         REGEX;
 
