@@ -20,6 +20,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
   handler, names either one: it says which.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
 
+## [3.7.2] - 2026-12-25
+
+### Fixed
+
+- A migration `-- orbel:no-transaction` that waits more than 5 seconds for a table fails, as the other ones do, instead
+  of making the API wait behind it. An index of PostgreSQL made, dropped or made again `CONCURRENTLY`, behind which nobody
+  waits, still waits as long as it needs.
+
 ## [3.7.1] - 2026-12-25
 
 ### Fixed
@@ -1353,7 +1361,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.7.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.7.2...HEAD
+[3.7.2]: https://github.com/orbelhq/php-framework/compare/v3.7.1...v3.7.2
 [3.7.1]: https://github.com/orbelhq/php-framework/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/orbelhq/php-framework/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/orbelhq/php-framework/compare/v3.5.1...v3.6.0
