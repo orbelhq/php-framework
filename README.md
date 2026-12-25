@@ -116,7 +116,7 @@ What Orbel does for you:
 | Routing and versions | One file that lists the domains of each version, typed parameters, groups that share a guard, and headers that announce the end of a version |
 | Validation | A class per input, a rule per attribute, uploaded files included; only the declared fields reach the controller |
 | Responses and errors | A `{"data": ...}` envelope, pages, and RFC 9457 problem details for every error |
-| Database | SQLite to start, PostgreSQL or MySQL with `DATABASE_URL`; tables of typed models, migrations and seeds |
+| Database | SQLite to start, PostgreSQL or MySQL with `DATABASE_URL`; tables of typed models, migrations and seeds; reads in a replica for a project that sets `DATABASE_READ_URL` |
 | Concurrent writes | A business rule applied to the row that it holds, and `If-Match` for a client that read an older version |
 | Requests sent twice | `->idempotent()`, experimental: one write per `Idempotency-Key`, whose answer is kept in the same transaction |
 | Sessions, rate limiting, CORS | Bearer tokens stored as hashes, a limit per client, PSR-15 middlewares |

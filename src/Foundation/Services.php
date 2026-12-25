@@ -98,7 +98,8 @@ final class Services
      */
     private static function addDatabase(Container $container, Env $env, string $folder): void
     {
-        $database = Database::open($env->get('DATABASE_URL', DatabaseUrl::DEFAULT), $folder);
+        $url = $env->get('DATABASE_URL', DatabaseUrl::DEFAULT);
+        $database = Database::open($url, $folder, $env->get('DATABASE_READ_URL'));
         $lifetime = $env->int('IDEMPOTENCY_LIFETIME', 24 * 60 * 60);
 
         if ($lifetime < 1) {

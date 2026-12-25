@@ -37,7 +37,7 @@ final readonly class EntryPoints
         self::checkHost($request);
 
         return match (self::path($request)) {
-            '/health' => self::read($request, self::isWell(...)),
+            '/health' => self::read($request, static fn(): ResponseInterface => self::isWell()),
             '/ready' => self::read($request, $this->ready(...)),
             default => $this->documented($request),
         };
@@ -80,9 +80,12 @@ final readonly class EntryPoints
         }
     }
 
-    private static function isWell(): ResponseInterface
+    /**
+     * @param array<string, string> $details
+     */
+    private static function isWell(array $details = []): ResponseInterface
     {
-        return JsonResponse::ok(['status' => 'ok'])->withHeader('Cache-Control', 'no-store');
+        return JsonResponse::ok(['status' => 'ok', ...$details])->withHeader('Cache-Control', 'no-store');
     }
 
     /**
@@ -90,9 +93,9 @@ final readonly class EntryPoints
      */
     private function ready(): ResponseInterface
     {
-        $this->readiness->check();
+        $state = $this->readiness->check();
 
-        return self::isWell();
+        return self::isWell($state === DatabaseState::READ_ONLY ? ['database' => $state] : []);
     }
 
     /**

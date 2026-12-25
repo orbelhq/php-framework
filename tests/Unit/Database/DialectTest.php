@@ -47,6 +47,36 @@ final class DialectTest extends TestCase
         self::assertSame([true, false], [$dialect->isBusy($error), $dialect->isLost($error)]);
     }
 
+    #[TestWith([Dialect::Postgres, '25006', 7])]
+    #[TestWith([Dialect::Mysql, '25006', 1792])]
+    #[TestWith([Dialect::Mysql, 'HY000', 1836])]
+    public function testAServerThatTakesNoWriteSaysSo(Dialect $dialect, string $state, int $code): void
+    {
+        $error = self::error($state, $code);
+
+        self::assertSame([true, true], [$dialect->isReadOnly($error), $dialect->isBusy($error)]);
+        self::assertFalse(Dialect::Sqlite->isReadOnly($error) || $dialect->isLost($error));
+    }
+
+    #[TestWith(['--read-only', true])]
+    #[TestWith(['--super-read-only', true])]
+    #[TestWith(['--secure-file-priv', false])]
+    public function testMysqlNamesTheOptionThatRefusesTheStatement(string $option, bool $isReadOnly): void
+    {
+        $message = "The MySQL server is running with the $option option so it cannot execute this statement";
+
+        self::assertSame($isReadOnly, Dialect::Mysql->isReadOnly(self::error('HY000', 1290, $message)));
+    }
+
+    public function testEachServerIsAskedWhetherItTakesWrites(): void
+    {
+        $postgres = "SELECT CASE current_setting('transaction_read_only') WHEN 'off' THEN 1 ELSE 0 END";
+        $mysql = 'SELECT NOT (@@global.read_only OR @@global.innodb_read_only)';
+        $queries = array_map(static fn(Dialect $dialect): string => $dialect->writableQuery(), Dialect::cases());
+
+        self::assertSame(['SELECT 1', $postgres, $mysql], $queries);
+    }
+
     #[TestWith([Dialect::Postgres, '42703', 7])]
     #[TestWith([Dialect::Mysql, '42S22', 1054])]
     public function testAColumnThatIsNotThereIsNamedByItsState(Dialect $dialect, string $state, int $code): void

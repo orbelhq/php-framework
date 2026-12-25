@@ -131,7 +131,9 @@ final readonly class Wiring
     private function entryPoints(): EntryPoints
     {
         $hosts = $this->container->make(Hosts::class);
-        $readiness = new Readiness($this->lazy(Database::class), $this->keys(), $this->checks());
+        $logger = $this->container->make(LoggerInterface::class);
+        $database = new DatabaseState($this->lazy(Database::class), $logger);
+        $readiness = new Readiness($database, $this->keys(), $this->checks());
 
         return new EntryPoints(
             $readiness,

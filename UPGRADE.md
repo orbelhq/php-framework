@@ -40,6 +40,14 @@ Patch releases never need one.
 - A class that extends `HttpException` becomes an error of its domain, which `$app->problems()` gives its status.
 - A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger.
 
+## From 3.6 to 3.7
+
+No signature breaks. A project may have to change:
+
+- Copy the `Caddyfile` of the `Dockerfile` of a new project: the socket between its two sites has no limit of time of its
+  own, so a long request leaves those that wait behind it whole. `composer update` does not change that file.
+- A test that expects a `PDOException` from a write hidden in a `select()` of the replica expects a `DatabaseException`.
+
 ## From 3.4 to 3.5
 
 No signature breaks. A project may have to change:

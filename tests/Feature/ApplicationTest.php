@@ -14,9 +14,11 @@ use Orbel\Routing\Route;
 use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\AddHeader;
 use Orbel\Tests\Fixtures\Api;
+use Orbel\Tests\Fixtures\CollectingLogger;
 use Orbel\Tests\Fixtures\Greeting;
 use Orbel\Tests\Fixtures\OptionalLog;
 use Orbel\Tests\Fixtures\RecordPaths;
+use Orbel\Tests\Fixtures\ServerOnSqlite;
 use Orbel\Tests\Fixtures\Shop\Books\BookResponse;
 use Orbel\Tests\Fixtures\ShopTestCase;
 use PDO;
@@ -52,6 +54,23 @@ final class ApplicationTest extends ShopTestCase
 
         $client->get('/ready')->assertStatus(503)->assertJsonPath('detail', 'The database does not answer.');
         $client->get('/health')->assertOk();
+    }
+
+    public function testAnApiWhoseDatabaseOnlyReadsIsReadyAndSaysSo(): void
+    {
+        $server = new ServerOnSqlite('pgsql', 'app');
+        $logger = new CollectingLogger();
+        $app = Api::with();
+        $app->services([LoggerInterface::class => $logger, Database::class => new Database($server)]);
+        $client = new TestClient($app);
+
+        foreach (['off', 'on', 'on', 'off'] as $server->readOnly) {
+            $state = $server->readOnly === 'on' ? ['database' => 'read_only'] : [];
+            $client->get('/ready')->assertOk()->assertJson(['data' => ['status' => 'ok', ...$state]]);
+        }
+
+        self::assertSame(['read_only', 'read_write'], array_column($logger->contexts, 'state'));
+        self::assertSame('warning The database is now {state}.', $logger->lines[0] ?? null);
     }
 
     public function testAnApiIsReadyOnceWhatItsProjectChecksAnswers(): void

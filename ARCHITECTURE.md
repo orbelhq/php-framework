@@ -94,6 +94,19 @@ SQLite is the default, `DATABASE_URL` names PostgreSQL or MySQL, and the same te
 (`tests/Contracts`). A name is checked as a plain identifier and quoted by `Database::identifier()`; a value is always
 bound.
 
+`DATABASE_READ_URL` names a replica, for the projects that want one. Nothing goes there by itself, as a replica is a
+little late: `$tables->replica()` and `$database->replica()` ask for it, and read the main database without that
+setting. `ReplicaConnection` refuses every write in both cases, and reads inside the transaction that the main database
+has open. The session of a real replica only reads, so the server refuses a write hidden in a `select()`, a fault of the
+code that answers `500`. Sessions, counters, idempotency keys and migrations stay in the main database, and `/ready`
+does not check the replica: every instance shares it, and would stop writing with it.
+
+When another server takes the place of the main one, the old connection still answers, and refuses the writes. So a
+worker asks its connection, before each request, whether the server takes them. While it does not, the worker tries
+another one, once a second at most, until the address leads to the new server. Meanwhile a write answers `503` with
+`Retry-After`, the old connection serves the reads, and `/ready` stays `200` with `"database": "read_only"`. Each worker
+that answers `/ready` tells the log when that changes; under PHP-FPM, each call does while the database only reads.
+
 ### A request that is sent twice
 
 `Route::post(...)->idempotent()` runs `Idempotency` inside the middlewares of the route: a client is signed in before it
@@ -127,7 +140,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and whose statements it limits (`DATABASE_TIMEOUT`); migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
+| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
@@ -154,7 +167,7 @@ Other folders:
 | `tests/Unit/<Module>` | One test class per class or behaviour, mirroring `src/` |
 | `tests/Feature` | Full requests through `Application`, on the small shop of `tests/Fixtures/Shop` |
 | `tests/Contracts` | What a table and a migration do on every database, run on SQLite by `tests/Unit` |
-| `server-tests` | The same contracts on PostgreSQL and MySQL, run by the `Database servers` job of the CI |
+| `server-tests` | The same contracts on PostgreSQL and MySQL, run by the `Database servers` job of the CI. One test makes the server refuse the writes for a moment: use a server of your own, whose user of MySQL has `SYSTEM_VARIABLES_ADMIN` |
 
 ## The domains of a project
 

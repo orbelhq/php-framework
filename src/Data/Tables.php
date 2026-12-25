@@ -25,6 +25,8 @@ final class Tables
     /** @var array<string, Hydrator<covariant object>> the fields of each model, read once by a worker */
     private array $hydrators = [];
 
+    private ?self $replica = null;
+
     public function __construct(public readonly Database $database) {}
 
     /**
@@ -44,5 +46,18 @@ final class Tables
         $rows = new Rows($this->database, Plural::table(new ReflectionClass($model)->getShortName()));
 
         return new Table($rows, $hydrator);
+    }
+
+    /**
+     * The same tables, read in the replica of `DATABASE_READ_URL`, or in the same database without that setting. It is
+     * for the reads that may miss the last changes, such as a list or a report, and refuses every write:
+     *
+     * ```php
+     * $this->reports = $tables->replica()->of(Report::class);
+     * ```
+     */
+    public function replica(): self
+    {
+        return $this->replica ??= new self($this->database->replica());
     }
 }

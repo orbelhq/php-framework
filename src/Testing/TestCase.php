@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase as BaseTestCase;
  * calls it as a client does: `$this->get('/v1/users')->assertOk()`. No test sees what another one or the running API
  * keeps: its cache and its uploads are in a temporary folder, and its database is the one of the tests. With SQLite, it
  * is in memory. On a server, it is `app_test` beside the `app` of `DATABASE_URL`, which the project creates once.
+ * The replica of `DATABASE_READ_URL` is never read: the tests have one database.
  */
 abstract class TestCase extends BaseTestCase
 {
@@ -126,6 +127,7 @@ abstract class TestCase extends BaseTestCase
             'CACHE_PATH' => $files . '/cache',
             'UPLOAD_PATH' => $files . '/uploads',
             'DATABASE_URL' => DatabaseUrl::forTests($url),
+            'DATABASE_READ_URL' => '',
         ]);
         TestDatabase::renew($app->service(Database::class));
         $app->service(Migrator::class)->migrate();
