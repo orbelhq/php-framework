@@ -14,7 +14,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Keeps the system out of a use case, a class of the layer `Application`: it asks a port for the files, the network,
+ * Keeps the system out of a use case, any code of the layer `Application`: it asks a port for the files, the network,
  * the processes and the settings, so that a test runs it without them.
  *
  * @implements Rule<FuncCall>
@@ -35,7 +35,7 @@ final readonly class UseCaseRule implements Rule
     #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
-        $isUseCase = Role::of($scope->getClassReflection()?->getName() ?? '')?->name === 'Application';
+        $isUseCase = Role::of($scope->getNamespace() . '\of')?->name === 'Application';
         $name = $node->name instanceof Name ? $this->functions->resolveFunctionName($node->name, $scope) : null;
 
         return $isUseCase && SystemFunctions::has((string) $name)

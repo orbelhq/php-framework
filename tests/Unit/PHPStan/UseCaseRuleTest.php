@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\UseCaseRule;
+use Orbel\Tests\Fixtures\RuleClasses;
 use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -31,6 +32,13 @@ final class UseCaseRuleTest extends RuleTestCase
     public function testAnotherLayerIsLeftAlone(): void
     {
         $this->analyse([dirname(__DIR__, 2) . self::FOLDER . 'Domain/Receipt.phps'], []);
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        RuleClasses::load();
     }
 
     #[Override]

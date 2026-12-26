@@ -6,6 +6,23 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `orbel check` keeps the tables behind the service by the types of the whole project, and no longer by the names of one
+  file:
+  - A controller, a response, params, a model, a job, the routes, `Http` and `Application` hold no table, even one that a
+    service, a container or a variable gives.
+  - The check follows what leads to the tables, however many classes, traits and functions stand between: only the service
+    of the domain uses it, and another domain or a seed calls this service.
+  - `Http` uses no port that an adapter on the tables fills: it calls a use case.
+  - A module, `bootstrap/` and `public/` only give `Tables` or `Database` to what opens them.
+  - An interface, a trait, an enum and a function have the role of their folder, as a class has. So has each class of a
+    file that declares several.
+  - Doctrine, Eloquent and the other libraries of databases, a class that wraps PDO, and the functions such as
+    `pg_connect()` are storage too.
+- A layer `Domain` is pure without a line in `orbel.pure`, which still lists the namespaces of another name.
+- A class whose name ends with `Jobs` has a role: it calls the service, and knows neither HTTP nor the storage.
+
 ### Fixed
 
 - Two `orbel make` commands at once, such as `make migration`, that choose the same new file no longer overwrite each

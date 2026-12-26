@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\PHPStan;
 
 use Orbel\Data\Model;
-use PhpParser\Node;
 use PhpParser\Node\Name\FullyQualified;
-use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Trait_;
 use PhpParser\NodeFinder;
 
 /**
@@ -22,9 +22,12 @@ use PhpParser\NodeFinder;
  */
 final readonly class Role
 {
-    private const string NAME = '/^(?!(?:Orbel|Nyholm|Tests|Bootstrap)\\\\)(\w+\\\\\w+)\\\\'
+    /** The namespaces that hold no domain. */
+    private const string TECHNICAL = '(?:Orbel|Nyholm|Tests|Bootstrap)\\\\';
+
+    private const string NAME = '/^(?!' . self::TECHNICAL . ')(\w+\\\\\w+)\\\\'
         . '(?|(Domain|Application|Infrastructure)\\\\.+|(?:\w+\\\\)*\w*?'
-        . '(Routes|Controller|Params|Response|Service|Module)|(Http)\\\\.+|(?:\w+\\\\)*\w+())\z/';
+        . '(Routes|Controller|Params|Response|Service|Module|Jobs)|(Http)\\\\.+|(?:\w+\\\\)*\w+())\z/';
 
     private function __construct(public string $domain, public string $name) {}
 
@@ -37,18 +40,55 @@ final readonly class Role
     }
 
     /**
-     * The role of the first class that the nodes of a file declare; null when none is in a domain.
-     *
-     * @param array<Node> $nodes
+     * The role of a class, an interface, a trait or an enum; null out of a domain. The code of a trait runs in the
+     * class that uses it, so that it is never the service of a domain.
      */
-    public static function declaredIn(array $nodes): ?self
+    public static function declaredBy(ClassLike $class): ?self
     {
-        $class = new NodeFinder()->findFirstInstanceOf($nodes, Class_::class);
-        $role = self::of((string) $class?->namespacedName);
+        $role = self::of((string) $class->namespacedName);
 
-        return $role?->name === '' && $class !== null && self::isModel($class)
-            ? new self($role->domain, 'Model')
-            : $role;
+        return match ($role?->name) {
+            '' => self::isModel($class) ? new self($role->domain, 'Model') : $role,
+            'Service' => $class instanceof Trait_ ? new self($role->domain, '') : $role,
+            default => $role,
+        };
+    }
+
+    /**
+     * The role of a function, which its folder says alone: a layer, `Http`, or none.
+     */
+    public static function ofFunction(string $name): ?self
+    {
+        return self::of(substr($name, 0, (int) strrpos($name, '\\')) . '\of');
+    }
+
+    /**
+     * Whether a class is of the core, of the tests or of `bootstrap/`.
+     */
+    public static function isTechnical(string $class): bool
+    {
+        return preg_match('/^' . self::TECHNICAL . '/', $class) === 1;
+    }
+
+    /**
+     * What the classes of the role may do with the tables.
+     */
+    public function reach(): Reach
+    {
+        return match ($this->name) {
+            'Module' => Reach::Hands,
+            'Service' => Reach::Opens,
+            'Infrastructure', '' => Reach::Free,
+            default => Reach::Closed,
+        };
+    }
+
+    /**
+     * @param array{string, string} $words its domain and its name
+     */
+    public static function in(array $words): self
+    {
+        return new self(...$words);
     }
 
     /**
@@ -59,7 +99,7 @@ final readonly class Role
         return strtok($this->domain, '\\') === strtok($other->domain, '\\');
     }
 
-    private static function isModel(Class_ $class): bool
+    private static function isModel(ClassLike $class): bool
     {
         $names = new NodeFinder()->findInstanceOf($class->attrGroups, FullyQualified::class);
 
