@@ -125,9 +125,11 @@ final class FilesTest extends TestCase
         FailingStream::$refusesToOpen = true;
 
         $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage(
-            sprintf('Cannot read "%s": file_get_contents(%1$s): Failed to open stream', self::STREAM),
-        );
+        // PHP writes the path in its own warning, or not, by its version and its settings.
+        $this->expectExceptionMessageMatches(sprintf(
+            '~^Cannot read "%s": file_get_contents\([^)]*\): Failed to open stream~',
+            preg_quote(self::STREAM, '~'),
+        ));
         Files::read(self::STREAM);
     }
 
@@ -187,8 +189,12 @@ final class FilesTest extends TestCase
     {
         mkdir($this->folder . '/folder');
 
-        $this->expectExceptionObject(new FilesystemException(
-            sprintf('Cannot delete "%s/folder": unlink(%s/folder): Is a directory', $this->folder, $this->folder),
+        $this->expectException(FilesystemException::class);
+        // PHP writes the path in its own warning, or not, by its version and its settings.
+        // Linux and macOS each name the reason in their way.
+        $this->expectExceptionMessageMatches(sprintf(
+            '~^Cannot delete "%s": unlink\([^)]*\): (?:Is a directory|Operation not permitted)$~',
+            preg_quote($this->folder . '/folder', '~'),
         ));
         Files::remove($this->folder . '/folder');
     }
