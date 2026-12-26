@@ -39,6 +39,7 @@
         "ext-pdo_mysql": "To keep the tables in MySQL",
         "ext-pdo_pgsql": "To keep the tables in PostgreSQL",
         "ext-pdo_sqlite": "To keep the tables in SQLite, the default",
+        "ext-posix": "To keep the writes of SQLite fast when many requests write at once",
         "phpstan/phpstan": "To hold a project to the Orbel limits with extension.neon (^2.0)",
         "phpunit/phpunit": "To write the tests of a project with Orbel\\Testing\\TestCase (^11.5.19)"
     },

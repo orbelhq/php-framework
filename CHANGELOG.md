@@ -6,6 +6,14 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With SQLite, the writes of all the workers and commands of a machine take turns, nearly in the order in which they
+  came. Under many writes at once, one could wait for more than half a second, asleep, while others passed before it.
+  Two files beside the database, `-turn` and `-bell`, hold the turns. The extension `posix`, which the images of PHP
+  have, wakes the next write at once; without it they still take turns, and fewer of them run in a second.
+- With SQLite, `replica()` refuses a write hidden in a `select()`, such as an `INSERT ... RETURNING`, as a server does.
+
 ## [3.8.0] - 2026-12-26
 
 ### Changed

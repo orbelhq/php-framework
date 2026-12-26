@@ -106,6 +106,18 @@ another one, once a second at most, until the address leads to the new server. M
 `Retry-After`, the old connection serves the reads, and `/ready` stays `200` with `"database": "read_only"`. Each worker
 that answers `/ready` tells the log when that changes; under PHP-FPM, each call does while the database only reads.
 
+A file of SQLite takes one write at a time, and its lock keeps no order: a write that waits for it sleeps, for up to
+100 ms, while others take it again and again. The workers share no memory, but they share the disk. So a transaction, or
+a statement alone that writes, first waits for the lock of `<database>-turn` (`Turns`), where the kernel wakes it. It is
+then alone to ask SQLite, and lets the next one in as soon as its transaction is open. When that one ends, it writes a
+byte in the pipe `<database>-bell` (`Bell`), which wakes the one that asks. After the `busy_timeout` of the connection,
+5 seconds, a write answers `503` with `Retry-After`.
+
+The lock of SQLite still guards the data. A process that dies leaves its turn, and a lost ring costs 10 ms. Every worker
+and command that opens the file on the same machine takes turns; the kernel wakes all those that wait, so the order is
+close, not strict. A program that writes without Orbel, a script (`runScript()`), a `VACUUM` and a `PRAGMA` wait for
+SQLite alone. PostgreSQL, MySQL and a database in memory have no turns.
+
 ### A request that is sent twice
 
 `Route::post(...)->idempotent()` runs `Idempotency` inside the middlewares of the route: a client is signed in before it
@@ -139,7 +151,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
-| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
+| `Database` | SQL on PDO, always prepared, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL; `Turns` orders the writes of SQLite | `Database`, `Dialect`, `DatabaseUrl`, `Transactions`, `Turns`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
