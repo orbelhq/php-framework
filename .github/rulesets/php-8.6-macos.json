@@ -1,0 +1,44 @@
+{
+  "name": "Require PHP 8.6 and macOS",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [
+    {
+      "actor_id": 16049399,
+      "actor_type": "User",
+      "bypass_mode": "always"
+    },
+    {
+      "actor_id": 20245644,
+      "actor_type": "User",
+      "bypass_mode": "always"
+    }
+  ],
+  "conditions": {
+    "ref_name": {
+      "include": [
+        "refs/heads/3.x"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": true,
+        "required_status_checks": [
+          {
+            "context": "PHP 8.6",
+            "integration_id": 15368
+          },
+          {
+            "context": "macOS",
+            "integration_id": 15368
+          }
+        ]
+      }
+    }
+  ]
+}

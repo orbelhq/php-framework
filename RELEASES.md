@@ -80,6 +80,8 @@ Rulesets > New ruleset > Import a ruleset:
   force push, changes land through a pull request with resolved threads, and the CI must pass on every PHP version.
 - `legacy-branches.json` protects `0.x` and `1.x` the same way, and also requires the `Legacy` check that those
   branches still run.
+- `php-8.6-macos.json` requires the checks `PHP 8.6` and `macOS`, only on the branches whose CI runs them: a pull
+  request to another one would wait for them for ever. Add a branch once its CI runs both.
 - `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
 
 In an emergency, only the maintainer named in `.github/CODEOWNERS` can bypass the rules of the branches. Any
