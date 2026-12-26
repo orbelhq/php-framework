@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\PureCallRule;
+use Orbel\Tests\Fixtures\RuleClasses;
 use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -33,11 +34,37 @@ final class PureCallRuleTest extends RuleTestCase
         ]);
     }
 
-    public function testAnotherNamespaceIsLeftAlone(): void
+    public function testALayerDomainIsPureWithoutAList(): void
     {
         $this->pure = ['App\Sales\Dom'];
 
-        $this->analyse([dirname(__DIR__, 2) . self::FILE], []);
+        $this->testAPureDomainComputesAndReachesNothing();
+    }
+
+    public function testAnotherNamespaceIsLeftAlone(): void
+    {
+        $file = dirname(__DIR__, 2) . '/Fixtures/PHPStan/Roles/src/Sales/Application/ExportSales.phps';
+
+        $this->analyse([$file], []);
+    }
+
+    public function testAListedNamespaceIsPure(): void
+    {
+        $this->pure = ['App\Sales\Application'];
+        $refusal = '() is not for App\Sales\Application, which is pure: it computes, and a port reaches the rest.';
+
+        $this->analyse([dirname(__DIR__, 2) . '/Fixtures/PHPStan/Roles/src/Sales/Application/ExportSales.phps'], [
+            ['getenv' . $refusal, 11],
+            ['curl_init' . $refusal, 12],
+            ['file_get_contents' . $refusal, 14],
+        ]);
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        RuleClasses::load();
     }
 
     #[Override]

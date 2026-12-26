@@ -151,7 +151,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |
-| `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule`, `PureRule` |
+| `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule`, `TablesRule`, `PureRule` |
 | `Testing` | The base class of the tests of a project: an API of its own for each test, called without a server, on a database that only the tests use | `TestCase`, `TestDatabase` |
 
 Other folders:
@@ -186,6 +186,11 @@ the model. `make resource` and `make api` write this layout. A class of any othe
 client of another API, sits beside them. A service and a controller are `readonly` (`ReadonlyRule`): a worker shares
 them between the requests.
 
+`RoleRule` reads the names of a file. `TablesRule` reads the whole project, and refuses what a name does not show: a table
+that a value gives (`HeldCollector`), or a class between the controller and the database (`PartCollector`, `Leads`). A
+class without a role that opens the tables belongs to the service. `Storage` lists what reaches a database, and
+`DatabaseClasses` finds the wrappers that it does not know.
+
 A domain with rules of its own weight may be written in layers instead, and `RoleRule` holds them the same way:
 
 | Layer | Holds | Uses |
@@ -196,8 +201,8 @@ A domain with rules of its own weight may be written in layers instead, and `Rol
 | `Orders\Http` | The routes, the controller, the params and the responses | `Application`, `Domain` |
 | `Orders\OrderModule` | `register()`: binds each port to its adapter, gives the errors a status, declares the routes | All of them |
 
-`orbel.pure` in `phpstan.neon.dist` lists the namespaces that use nothing but themselves and the values of PHP, such as
-`App\Orders\Domain`: `PureRule` refuses the classes of Orbel, of a PSR or of PDO there, `PureCallRule` the functions that
+A layer `Domain` uses nothing but itself and the values of PHP, and so do the namespaces that `orbel.pure` lists in
+`phpstan.neon.dist`: `PureRule` refuses the classes of Orbel, of a PSR or of PDO there, `PureCallRule` the functions that
 reach a file, a server or a setting, and `ProjectSettings` a namespace that holds no code.
 
 ## Extending the core

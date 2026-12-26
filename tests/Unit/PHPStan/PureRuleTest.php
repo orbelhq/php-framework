@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\PureRule;
+use Orbel\Tests\Fixtures\RuleClasses;
 use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -32,6 +33,13 @@ final class PureRuleTest extends RuleTestCase
     public function testAnotherNamespaceIsLeftAlone(): void
     {
         $this->analyse([self::file('Application/SaleService')], []);
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        RuleClasses::load();
     }
 
     #[Override]

@@ -51,5 +51,19 @@ services:
         arguments: [%currentWorkingDirectory%]
         tags: [phpstan.rules.rule]
     -
+        class: Orbel\PHPStan\DatabaseClasses
+    -
+        class: Orbel\PHPStan\PartCollector
+        arguments: [%currentWorkingDirectory%]
+        tags: [phpstan.collector]
+    -
+        class: Orbel\PHPStan\HeldCollector
+        arguments: [%currentWorkingDirectory%]
+        tags: [phpstan.collector]
+    -
+        class: Orbel\PHPStan\TablesRule
+        arguments: [%currentWorkingDirectory%]
+        tags: [phpstan.rules.rule]
+    -
         class: Orbel\PHPStan\FilledProperties
         tags: [phpstan.properties.readWriteExtension]
