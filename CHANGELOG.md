@@ -6,6 +6,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- PHP 8.6 is supported: every change is tested on it, on Linux and on macOS.
+
 ## [3.8.1] - 2026-12-26
 
 ### Fixed
