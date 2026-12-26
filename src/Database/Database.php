@@ -9,7 +9,6 @@ use PDO;
 use PDOException;
 use PDOStatement;
 use SensitiveParameter;
-use Throwable;
 
 /**
  * SQL on PDO, for the queries that {@see \Orbel\Data\Table} does not have. A statement is always prepared, and its
@@ -24,6 +23,8 @@ final readonly class Database
 {
     private Connection $connection;
 
+    private Transactions $transactions;
+
     /**
      * @param PDO|(Closure(): PDO)|Connection $connection an open connection, or how to open one: only the second can be
      *                                                    opened again in a worker after the server closed it
@@ -35,6 +36,7 @@ final readonly class Database
             $connection instanceof PDO => new PdoConnection(static fn(): PDO => $connection),
             default => new PdoConnection($connection),
         };
+        $this->transactions = new Transactions($this->connection);
     }
 
     /**
@@ -146,7 +148,11 @@ final readonly class Database
     public function select(string $sql, array $values = []): array
     {
         /** @var list<array<string, mixed>> */
-        return $this->execute($this->connection->pdo(), $sql, $values)->fetchAll(PDO::FETCH_ASSOC);
+        return $this->execute(
+            $this->connection->pdo(),
+            [$sql, $values],
+            static fn(PDOStatement $statement): array => $statement->fetchAll(PDO::FETCH_ASSOC),
+        );
     }
 
     /**
@@ -156,7 +162,11 @@ final readonly class Database
      */
     public function run(string $sql, array $values = []): int
     {
-        return $this->execute($this->connection->writable(), $sql, $values)->rowCount();
+        return $this->execute(
+            $this->connection->writable(),
+            [$sql, $values],
+            static fn(PDOStatement $statement): int => $statement->rowCount(),
+        );
     }
 
     /**
@@ -198,56 +208,12 @@ final readonly class Database
      */
     public function transaction(Closure $work): mixed
     {
-        if ($this->connection->writable()->inTransaction()) {
-            return $work($this);
-        }
-
-        $this->begin();
-
-        try {
-            $result = $work($this);
-            $this->end('COMMIT');
-
-            return $result;
-        } catch (Throwable $error) {
-            $this->end('ROLLBACK');
-
-            throw $error;
-        }
+        return $this->transactions->run(fn(): mixed => $work($this));
     }
 
     public function inTransaction(): bool
     {
         return $this->connection->inTransaction();
-    }
-
-    /**
-     * SQLite takes its write lock at once: two transactions that read, then write, wait for each other instead of
-     * failing.
-     */
-    private function begin(): void
-    {
-        $this->driver() === Dialect::Sqlite->value
-            ? $this->runScript('BEGIN IMMEDIATE')
-            : $this->connection->pdo()->beginTransaction();
-    }
-
-    /**
-     * MySQL commits by itself on `CREATE`, `ALTER` and `DROP`: there is then no transaction left to end.
-     */
-    private function end(string $statement): void
-    {
-        $pdo = $this->connection->pdo();
-
-        if (!$pdo->inTransaction()) {
-            return;
-        }
-
-        match (true) {
-            $this->driver() === Dialect::Sqlite->value => $pdo->exec($statement),
-            $statement === 'COMMIT' => $pdo->commit(),
-            default => $pdo->rollBack(),
-        };
     }
 
     /**
@@ -266,22 +232,31 @@ final readonly class Database
     /**
      * PDO sends `false` as an empty text, which PostgreSQL refuses in a boolean column: 1 and 0 fit them all.
      *
-     * @param list<mixed>|array<string, mixed> $values
+     * @template R
+     *
+     * @param array{string, list<mixed>|array<string, mixed>} $query the SQL and its values
+     * @param Closure(PDOStatement): R $result what the statement gives, read before its transaction ends
+     *
+     * @return R
      *
      * @throws DatabaseException when a statement of the replica writes: the code is wrong, and the server is not
      */
-    private function execute(PDO $pdo, string $sql, array $values): PDOStatement
+    private function execute(PDO $pdo, array $query, Closure $result): mixed
     {
-        [$sql, $values] = NamedValues::numbered($pdo, $sql, array_map(
+        [$sql, $values] = NamedValues::numbered($pdo, $query[0], array_map(
             static fn(mixed $value): mixed => is_bool($value) ? (int) $value : $value,
-            $values,
+            $query[1],
         ));
 
         try {
             $statement = $pdo->prepare($sql);
-            $statement->execute($values);
+            $work = static function () use ($statement, $values, $result): mixed {
+                $statement->execute($values);
 
-            return $statement;
+                return $result($statement);
+            };
+
+            return $this->transactions->needsOne($pdo, $statement) ? $this->transactions->run($work) : $work();
         } catch (PDOException $error) {
             throw $this->isFaultOfReader($error)
                 ? new DatabaseException('A replica only reads: this statement writes, or locks rows.', previous: $error)

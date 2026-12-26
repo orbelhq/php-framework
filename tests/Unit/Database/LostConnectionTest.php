@@ -7,6 +7,7 @@ namespace Orbel\Tests\Unit\Database;
 use Closure;
 use Orbel\Database\Database;
 use Orbel\Database\PdoConnection;
+use Orbel\Filesystem\Files;
 use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\LosableServer;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
@@ -39,7 +40,7 @@ final class LostConnectionTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        unlink($this->file);
+        array_map(unlink(...), Files::matching($this->file . '*'));
     }
 
     public function testTheFirstStatementConnects(): void
