@@ -12,6 +12,7 @@ use Orbel\Filesystem\Files;
 use Orbel\Filesystem\FilesystemException;
 use Orbel\Filesystem\Folders;
 use Orbel\Tests\Fixtures\CannedRunner;
+use Orbel\Tests\Fixtures\ListedStream;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -226,13 +227,26 @@ final class BypassesTest extends TestCase
 
     public function testAFileWhoseNameTheToolsCannotBeGivenIsABypass(): void
     {
-        $this->write("src/Caf\xE9.php", "<?php\n");
         $this->write('src/Back\\Slash.php', "<?php\n");
 
         self::assertSame([
             'src/Back\\Slash.php a name that is not UTF-8 or holds a backslash, which the tools cannot be given',
-            'src/Caf?.php a name that is not UTF-8 or holds a backslash, which the tools cannot be given',
         ], $this->bypasses());
+    }
+
+    public function testAFileWhoseNameIsNotUtf8IsABypass(): void
+    {
+        ListedStream::register("Caf\xE9.php");
+
+        try {
+            $bypasses = self::bypassesOf(ListedStream::PROTOCOL . '://project');
+        } finally {
+            ListedStream::unregister();
+        }
+
+        self::assertSame([
+            'src/Caf?.php a name that is not UTF-8 or holds a backslash, which the tools cannot be given',
+        ], $bypasses);
     }
 
     public function testAProjectThatCannotBeListedFails(): void
@@ -248,7 +262,15 @@ final class BypassesTest extends TestCase
      */
     private function bypasses(string $folder = ''): array
     {
-        $code = new ProjectCode($this->project . $folder);
+        return self::bypassesOf($this->project . $folder);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function bypassesOf(string $project): array
+    {
+        $code = new ProjectCode($project);
         $modules = new ModuleMap(CannedRunner::phpstan(self::MAP));
 
         return new Bypasses($code, new ProjectSettings($modules, $code))->find();
