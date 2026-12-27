@@ -6,6 +6,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.0.0-rc.1] - 2026-12-27
+
+Orbel stores no model by itself any more, and finds the domains of a project. [UPGRADE.md](UPGRADE.md) moves a project
+from 3.x.
+
 ### Added
 
 - Orbel finds the domains of a project: each folder of `src/` whose root has `UserRoutes`, or `OrderModule`, is served.
@@ -23,7 +28,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** PostgreSQL needs the extensions `pgsql` and `sockets` of PHP, no longer `pdo_pgsql`. A server that is
   frozen, whose connections stay open and answer nothing, no longer holds a worker for ever: a statement is given up 5
   seconds after `DATABASE_TIMEOUT`, and its request answers `503`. The next requests of the worker answer it in 5 seconds.
-- **Breaking:** a `bytea` column of PostgreSQL gives a string, as the other databases do, where PDO gave a stream.
+- **Breaking:** a `bytea` column of PostgreSQL gives a string, as the other databases do, where PDO gave a stream. A value
+  that is an array is refused, as is `COPY`, and the message of an error no longer has the name of its state.
 - **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
   `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
 - **Breaking:** `orbel make resource` and `orbel make api` write a model and a service for Doctrine ORM, with the package
@@ -32,10 +38,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
   model.
 - **Breaking:** an `HttpException` never changes. `withHeaders()` and `withExtensions()` give a copy that has more, where
   `headers()` and `extensions()` replaced what the error had. The class is `final`.
-
-- An error of the database that a library wrapped in its own, such as an ORM, means what it does without it: `503` when the
-  database is busy, down or too slow. A unique constraint or a foreign key that refuses a statement answers `409`, where it was
-  a `500`, as does a text too long for its column or a number out of its range. The log names it at the `notice` level.
+- **Breaking:** an error of the database that a library wrapped in its own, such as an ORM, means what it does without it:
+  `503` when the database is busy, down or too slow. A unique constraint or a foreign key that refuses a statement answers
+  `409`, where it was a `500`, as does a text too long for its column or a number out of its range. The log names it at the
+  `notice` level.
 
 ### Removed
 
@@ -1439,7 +1445,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.8.2...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v4.0.0-rc.1...HEAD
+[4.0.0-rc.1]: https://github.com/orbelhq/php-framework/compare/v3.8.2...v4.0.0-rc.1
 [3.8.2]: https://github.com/orbelhq/php-framework/compare/v3.8.1...v3.8.2
 [3.8.1]: https://github.com/orbelhq/php-framework/compare/v3.8.0...v3.8.1
 [3.8.0]: https://github.com/orbelhq/php-framework/compare/v3.7.2...v3.8.0

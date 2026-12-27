@@ -108,7 +108,7 @@ service stores the products with Doctrine ORM, in the package `orbel/doctrine`.
 
 | Feature | What you get |
 | --- | --- |
-| Routing and versions | One file that lists the domains of each version, typed parameters, groups that share a guard, and headers that announce the end of a version |
+| Routing and versions | Each domain found and served in every version, typed parameters, groups that share a guard, and headers that announce the end of a version |
 | Validation | A class per input, a rule per attribute, uploaded files included; only the declared fields reach the controller |
 | Responses and errors | A `{"data": ...}` envelope, pages, and RFC 9457 problem details for every error |
 | Database | SQLite to start, PostgreSQL or MySQL with `DATABASE_URL`; models stored with Doctrine ORM, migrations and seeds; reads in a replica for a project that sets `DATABASE_READ_URL` |
@@ -124,8 +124,8 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
-The guide is on [orbelhq.com](https://orbelhq.com/php/3.x/installation). 3.0 changes how an application is written:
-[UPGRADE.md](UPGRADE.md) says how, and the examples of the [skeleton](https://github.com/orbelhq/php/tree/3.x/examples)
+The guide is on [orbelhq.com](https://orbelhq.com/php/3.x/installation). 4.0 changes how the models are stored:
+[UPGRADE.md](UPGRADE.md) says how, and the examples of the [skeleton](https://github.com/orbelhq/php/tree/main/examples)
 show it.
 
 ## Requirements
