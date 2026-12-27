@@ -5,9 +5,11 @@ Patch releases never need one.
 
 ## From 3.x to 4.0
 
-- Orbel no longer stores the models: `Tables`, `Table`, `#[Unique]`, `Model::make()` and `ModelException` are gone. Run
-  `composer require orbel/doctrine`, which stores them with Doctrine ORM. The tables, the migrations, the routes and the
-  JSON do not change. `orbel make resource` and `orbel make api` write a domain to compare with.
+- Require `orbel/framework` `^4.0` and `orbel/doctrine` `^1.0` in `composer.json` (and `orbel/capsule` `^4.0` if you use
+  it), then run `composer update -W`. For a release candidate, write `^4.0@rc` and `^1.0@rc`.
+- Orbel no longer stores the models: `Tables`, `Table`, `#[Unique]`, `Model::make()` and `ModelException` are gone.
+  `orbel/doctrine` stores them with Doctrine ORM. The tables, the migrations, the routes and the JSON do not change.
+  `orbel make resource` and `orbel make api` write a domain to compare with.
 
   A model is a class whose fields change, no longer `readonly`:
 
@@ -138,6 +140,8 @@ Patch releases never need one.
 - `->causedBy($error)` is gone: give the error to the constructor, `new HttpException(503, 'Closed.', $error)`.
 - A class that extends `HttpException` becomes an error of its domain, which `$app->problems()` gives its status.
 - A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger.
+- Composer does not change the files of the project. Copy `AGENTS.md`, `.ai/skills/` and `.github/workflows/ci.yml` of a new
+  project, and keep what you added to yours: those of 3.x name `Tables`, `bootstrap/routes.php` and `pdo_pgsql`.
 
 ## From 3.7 to 3.8
 
