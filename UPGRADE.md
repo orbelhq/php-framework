@@ -338,59 +338,31 @@ A project that bound its own `CacheInterface` for the sessions, or gave a `Count
 
 ### Uploads
 
-`$uploads->store($file, 'avatars')` gives `uploads/avatars/<name>`, no longer `avatars/<name>`. Add `uploads/` before the
-paths that you stored, for `$uploads->locate($path)` and `$uploads->delete($path)` to take them.
+`$storage->upload($file, 'avatars')` is `$uploads->store($file, 'avatars')`. The paths that you stored keep their form,
+`uploads/avatars/<name>`, but `$uploads->locate($path)` and `$uploads->delete($path)` take only the names of 3.0, of 32
+hexadecimal characters in a folder in lower case, where 2.x wrote 16. Rename these files, on the disk and in the database.
 
 ### Settings, commands and tests
 
 - `CACHE_PATH`, `UPLOAD_PATH`, `APP_NAME` and `APP_VERSION` replace the files of `config/`.
 - The commands are words: `orbel make resource`, `orbel migrate status`, `orbel cache clear`, `orbel version new`. They
   were `make:resource`, `migrate:status`, `cache:clear` and `version:new`. `make:controller` and the others that wrote
-  one class, and `cache:prune`, are gone: a worker prunes the cache itself.
+  one class are gone. `cache:prune` is `orbel cache prune`: a worker prunes the cache itself, and only a server without
+  one needs the command.
 - A script that runs a command reads the exit code `2` for a line that is not written well, and `1` for a failure.
-- `TestCase::environment()` is `settings()`. Each test starts with tables that the migrations just created, in
-  memory with SQLite. On PostgreSQL or MySQL, create once the database of the tests, `app_test` for the `app` of
-  `DATABASE_URL`: `CREATE DATABASE app_test OWNER app` on PostgreSQL, `CREATE DATABASE app_test` then
-  `GRANT ALL ON app_test.* TO app` on MySQL. The tests erase it.
+- `orbel check` runs PHPUnit without `phpunit.xml`, over the files of `tests/` whose name ends with `Test.php`: set the
+  variables of the tests in `settings()` of `TestCase`, move a test that needs a server out of `tests/`, and fix a test
+  that warns, is risky, skipped or incomplete, or raises a deprecation.
+- `orbel check` styles and analyses every PHP file of the project with the settings of the core: a rule, an ignored
+  error, a baseline or an excluded path of the project no longer applies. Remove the extensions of PHPStan that
+  `phpstan/extension-installer` loads, and replace a link to a folder with its files: the check refuses both.
+- A PHP warning or notice answers `500`, in the tests as in production, and makes a command exit `1`: code that read a
+  missing key as `null` checks first, `$row['name'] ?? null`.
+- Each test starts with tables that the migrations just created, in memory with SQLite. On PostgreSQL or MySQL, create
+  once the database of the tests, `app_test` for the `app` of `DATABASE_URL`: `CREATE DATABASE app_test OWNER app` on
+  PostgreSQL, `CREATE DATABASE app_test` then `GRANT ALL ON app_test.* TO app` on MySQL. The tests erase it.
 - The limits of `orbel check` are 5 paths, 12 statements, 20 lines, 2 levels of nesting and 3 parameters, constructors
   included.
-
-## From 2.2 to 2.3
-
-`Orbel\Testing\TestCase` now sets `APP_ENV=testing`, `APP_DEBUG=true` and `THROTTLE_REQUESTS=1000000` over an
-`<env>` of `phpunit.xml`. A test that needs another value, such as a low `THROTTLE_REQUESTS` to see a 429, overrides
-`environment()`: `return ['THROTTLE_REQUESTS' => '3'] + parent::environment();`.
-
-`orbel check` now reads the PHP files of `build/` and of any folder but `.git`, `node_modules`, `storage` and
-`vendor` at the root, those a tool writes in an ignored folder included, and the commands of the `bin` section of
-`composer.json`. A link to a folder anywhere else fails the check: replace it with the files of the folder.
-
-A PHP warning or notice in a route or a middleware now answers `500`, in the tests of `Orbel\Testing\TestCase` as in
-production: code that read a missing key as `null`, or ignored a warning, must check first (`$row['name'] ?? null`,
-`is_file()`). The log names each one. A deprecation only logs a line. A warning of a command makes it exit `1`.
-
-`orbel check` now runs PHPUnit without `phpunit.xml(.dist)`, over the files of `tests/` whose name ends with
-`Test.php` or `.phpt`: require `phpunit/phpunit` `^11.5.19`, and
-
-- move a test that needs a server out of `tests/`, and rename a test file whose name ends otherwise: it is not run;
-- set the variables of the tests in `environment()` of `TestCase`: the `<env>`, `<server>`, `<ini>` and `<const>` of
-  `phpunit.xml` no longer apply, nor does its `bootstrap` or an `<extensions>`;
-- fix a test that warns, is risky, skipped or incomplete, or raises a deprecation: with no `<source>`, a deprecation
-  raised in `vendor/` fails the run too.
-
-`orbel check` now styles and analyses the code with the settings of the core, on every PHP file of the project (the
-folders of the root but `.git`, `node_modules`, `storage` and `vendor`, and the commands of the `bin` section of
-`composer.json`):
-
-- require `friendsofphp/php-cs-fixer` `^3.90`, the first version with the rule set `@PHP8x4Migration:risky`;
-- `.php-cs-fixer.dist.php` becomes `return require __DIR__ . '/vendor/orbel/framework/php-cs-fixer.php';`, so that
-  `php-cs-fixer fix` and the editor style as the check does; a rule or a finder of the project no longer applies;
-- `phpstan.neon.dist` only gives `orbel.modules` to the check, which reads it with `--configuration`, so a local
-  `phpstan.neon` is left out too: an ignored error, a baseline, an excluded path or a lower level no longer hide an
-  error;
-- remove the extensions of PHPStan that `phpstan/extension-installer` loads: the analysis fails while there is one;
-- fix what the analysis now finds in the files it did not read, such as `.php-cs-fixer.dist.php` or a script of the
-  root.
 
 ## From 2.1 to 2.2
 

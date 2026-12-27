@@ -15,7 +15,7 @@ final readonly class Writers
     public function __construct(private string $folder, private array $options = []) {}
 
     /**
-     * Writes again and again in each process for this time, in the ways of a project.
+     * Writes again and again in each process for this time, in the ways of a project, once all of them are ready.
      *
      * @param positive-int $count
      *
@@ -24,25 +24,42 @@ final readonly class Writers
     public function shares(int $count, float $seconds): array
     {
         $code = <<<'PHP'
-            $start = (float) $argv[3];
             $ways = [
                 fn() => $database->run('INSERT INTO notes (writer) VALUES (?)', ['run']),
                 fn() => $database->select('INSERT INTO notes (writer) VALUES (?) RETURNING id', ['select']),
                 fn() => $database->transaction(fn() => $database->run('DELETE FROM notes WHERE id = 1')),
             ];
+            echo "ready\n";
+            $start = (float) fgets(STDIN);
             time_sleep_until($start);
-            for ($turn = 0; microtime(true) < $start + (float) $argv[4]; ++$turn) {
+            for ($turn = 0; microtime(true) < $start + (float) $argv[3]; ++$turn) {
                 $ways[$turn % 3]();
             }
             echo $turn;
             PHP;
-        $arguments = [(string) (microtime(true) + 0.3), (string) $seconds];
-        $writers = array_map(fn(): WriterProcess => $this->start($code, $arguments), range(1, $count));
-
+        $writers = $this->startTogether($count, $code, [(string) $seconds]);
         $shares = array_map(static fn(WriterProcess $writer): int => (int) $writer->rest(), $writers);
         sort($shares);
 
         return $shares;
+    }
+
+    /**
+     * Starts processes that say when they are ready, then wait for the time to start at: a late one would write less.
+     *
+     * @param positive-int $count
+     * @param list<string> $arguments from `$argv[3]` on
+     *
+     * @return non-empty-list<WriterProcess>
+     */
+    private function startTogether(int $count, string $code, array $arguments): array
+    {
+        $writers = array_map(fn(): WriterProcess => $this->start($code, $arguments), range(1, $count));
+        array_walk($writers, static fn(WriterProcess $writer): string => $writer->line());
+        $start = (string) (microtime(true) + 0.3);
+        array_walk($writers, static fn(WriterProcess $writer) => $writer->tell($start));
+
+        return $writers;
     }
 
     /**
