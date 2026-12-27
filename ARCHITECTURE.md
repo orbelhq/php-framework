@@ -244,6 +244,8 @@ A business rule throws `RefusedException` (`409`), `NotFoundException` (`404`) o
 (`422`), of `Orbel\Domain`. None names a status, so the same rule serves a route, a tool and a command. An error of the
 request itself is an `HttpException`. `Failures` turns them into `application/problem+json`. Any other exception is
 logged and answered `500`, with its message only in debug, and an outage of the database `503` (`Outage`).
+`DatabaseFailure` finds the error of the database under those of a library, such as an ORM: a unique value or a foreign
+key that refuses the change is `409`.
 
 A domain that imports nothing of Orbel throws its own exceptions: `$app->problems([OrderClosed::class => 409])` gives
 them a status, or a `Problem` with its `type` and its `title`. An `HttpException` gives its own to
