@@ -195,18 +195,6 @@ enum Dialect: string
     }
 
     /**
-     * Whether the statement names a column that no table of its own has.
-     */
-    public function isUnknownColumn(PDOException $error): bool
-    {
-        return match ($this) {
-            self::Sqlite => str_contains($error->getMessage(), 'no such column'),
-            self::Postgres => self::state($error) === '42703',
-            self::Mysql => self::code($error) === '1054',
-        };
-    }
-
-    /**
      * Whether the statement ran for longer than its {@see limit()}: sent again at once, it would again.
      */
     public function isStopped(PDOException $error): bool

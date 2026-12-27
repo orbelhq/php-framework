@@ -44,6 +44,16 @@ final class DatabaseFailureTest extends TestCase
         );
     }
 
+    #[TestWith(['22001', 7])]
+    #[TestWith(['22003', 1264])]
+    public function testAValueTooLargeForItsColumnIsAConflict(string $state, int $code): void
+    {
+        self::answerTo(self::wrapped(self::error($state, $code)))->assertStatus(409)->assertJsonPath(
+            'detail',
+            'A value does not fit its column, such as a number or a text too large for it.',
+        );
+    }
+
     public function testAnErrorThatNoLibraryWrapsMeansTheSame(): void
     {
         self::answerTo(self::error('23505', 7))->assertStatus(409);

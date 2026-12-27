@@ -35,10 +35,13 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - An error of the database that a library wrapped in its own, such as an ORM, means what it does without it: `503` when the
   database is busy, down or too slow. A unique constraint or a foreign key that refuses a statement answers `409`, where it was
-  a `500`, and the log names it at the `notice` level.
+  a `500`, as does a text too long for its column or a number out of its range. The log names it at the `notice` level.
 
 ### Removed
 
+- **Breaking:** the data mapper of Orbel: `Tables`, `Table`, `#[Unique]`, `Model::make()` and `ModelException`, all of
+  `Orbel\Data`. Doctrine ORM takes their place, with the package `orbel/doctrine`, or any other library.
+  [UPGRADE.md](UPGRADE.md) gives the replacement of each call.
 - **Breaking:** `Application::$container`, and the `Container` and the `Application` given to a constructor or to an
   action. `services()` and `service()` take their place. A worker does not start while a class behind a route, or its
   handler, names either one: it says which.

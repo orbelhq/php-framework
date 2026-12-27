@@ -52,7 +52,7 @@ final readonly class RoleRule implements Rule
     private const array WITHOUT_HTTP = ['Service', 'Params', 'Model', 'Domain', 'Application'];
 
     /** Doctrine is storage too, but for the attributes and the collections that a model has. */
-    private const string STORAGE = '/^(?:Orbel\\\\Database\\\\|PDO|mysqli|SQLite3|Orbel\\\\Data\\\\Tables?\z'
+    private const string STORAGE = '/^(?:Orbel\\\\Database\\\\|PDO|mysqli|SQLite3'
         . '|Orbel\\\\Doctrine\\\\|Doctrine\\\\Persistence\\\\'
         . '|Doctrine\\\\ORM\\\\(?!Mapping\\\\)|Doctrine\\\\DBAL\\\\(?!Types\\\\Types\z))/i';
 

@@ -11,8 +11,8 @@ use SensitiveParameter;
 use Throwable;
 
 /**
- * SQL, for the queries that {@see \Orbel\Data\Table} does not have. A statement is always prepared, and its
- * values bound:
+ * SQL on the connection of the project, which a library such as an ORM may share. A statement is always prepared, and
+ * its values bound:
  *
  * ```php
  * $database->select('SELECT * FROM products WHERE price < ?', [5000]);

@@ -6,7 +6,6 @@ namespace Orbel\Tests\Unit\Database;
 
 use Closure;
 use InvalidArgumentException;
-use Orbel\Data\Tables;
 use Orbel\Database\CheckedConnection;
 use Orbel\Database\Database;
 use Orbel\Database\DatabaseException;
@@ -14,7 +13,6 @@ use Orbel\Database\DatabaseUrl;
 use Orbel\Tests\Fixtures\DroppedSqlite;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
 use Orbel\Tests\Fixtures\SqlError;
-use Orbel\Tests\Unit\Data\Post;
 use Override;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -127,9 +125,6 @@ final class ReplicaTest extends TestCase
 
         yield 'transaction' => [static fn(Database $replica): int => $replica->transaction(static fn(): int => 1)];
 
-        yield 'table' => [
-            static fn(Database $replica): object => new Tables($replica)->of(Post::class)->create(['title' => 'a']),
-        ];
     }
 
     /**
@@ -144,14 +139,6 @@ final class ReplicaTest extends TestCase
         }
 
         return '';
-    }
-
-    public function testTheTablesOfTheReplicaAreMadeOnce(): void
-    {
-        $tables = new Tables($this->database);
-
-        self::assertSame('replica', self::place($tables->replica()->database));
-        self::assertSame($tables->replica(), $tables->replica());
     }
 
     public function testTheLimitOfARequestHoldsInTheReplicaToo(): void

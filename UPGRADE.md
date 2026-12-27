@@ -5,8 +5,59 @@ Patch releases never need one.
 
 ## From 3.x to 4.0
 
-- `orbel make resource` and `orbel make api` write a domain for Doctrine ORM: run `composer require orbel/doctrine`
-  before them.
+- Orbel no longer stores the models: `Tables`, `Table`, `#[Unique]`, `Model::make()` and `ModelException` are gone. Run
+  `composer require orbel/doctrine`, which stores them with Doctrine ORM. The tables, the migrations, the routes and the
+  JSON do not change. `orbel make resource` and `orbel make api` write a domain to compare with.
+
+  A model is a class whose fields change, no longer `readonly`:
+
+  ```php
+  // 3.x
+  #[Model]
+  final readonly class User
+  {
+      public int $id;
+
+      #[Unique]
+      public string $email;
+  }
+
+  // 4.0
+  #[Model]
+  #[Entity]
+  final class User
+  {
+      #[Id, GeneratedValue, Column]
+      public private(set) int $id;
+
+      #[Column]
+      public private(set) string $email;
+  }
+  ```
+
+  The service asks for `Orbel\Doctrine\Entities`, no longer for `Tables`:
+
+  | 3.x, `$table` | 4.0, `$entities` |
+  | --- | --- |
+  | `paginate($page, $params)` | `page(User::class, $page, $params)` |
+  | `find($id)` | `store()->find(User::class, $id) ?? throw new NotFoundException('...')` |
+  | `first(['email' => $email])` | `store()->getRepository(User::class)->findOneBy(['email' => $email], ['id' => 'ASC'])` |
+  | `findMany($ids)` | `store()->getRepository(User::class)->findBy(['id' => $ids])`, a list, no longer by id |
+  | `create($values)` | In `transaction()`: `$store->persist($user)`, the user made by `fill(new User(), $values)` |
+  | `update($id, $values, $check)` | In `transaction()`: read the row with `LockMode::PESSIMISTIC_WRITE`, call `$check`, then `fill($user, $values)` |
+  | `change($id, $rule, $check)` | In `transaction()`: read the row and call `$check` as above, then the method of the model, which changes its own fields |
+  | `delete($id, $check)` | In `transaction()`: read the row and call `$check` as above, then `$store->remove($user)` |
+  | `$tables->replica()->of(User::class)` | `replica()` |
+
+  A field that the table sets by `DEFAULT` has its value in the class: `public private(set) bool $active = true;`. A
+  value taken by another row answers `409` by its `UNIQUE` constraint. To keep the `422` of `#[Unique]`, the service looks
+  for the value first, and throws `new TakenException('email')` when another row than the one it changes has it.
+
+  A transaction that adds a row to a parent, such as a line to an order, and changes that parent reads the parent first
+  with `LockMode::PESSIMISTIC_WRITE`. On PostgreSQL, two requests that add their row first would wait for each other, and
+  one of them would answer `503`.
+- A text too long for its column, or a number out of its range, answers `409` for any statement of the project, as it did
+  for a `Table`.
 - `bootstrap/routes.php` is no longer read: delete it, and Orbel serves each folder of `src/` that has its routes. What it
   held beside the domains goes to `bootstrap/app.php`, with the number of versions when there is more than one:
 

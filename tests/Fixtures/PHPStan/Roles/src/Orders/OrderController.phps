@@ -7,13 +7,13 @@ namespace App\Orders;
 use App\Users\User;
 use App\Users\UserController;
 use App\Users\UserService;
-use Orbel\Data\Tables;
+use Orbel\Doctrine\Entities;
 use Orbel\Http\Created;
 use Vendor\Orders\OrderController as VendorController;
 
 final readonly class OrderController
 {
-    public function __construct(private OrderService $service, private Tables $tables) {}
+    public function __construct(private OrderService $service, private Entities $entities) {}
 
     public function show(User $user, UserService $users, UserController $controller): OrderResponse {}
 

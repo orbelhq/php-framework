@@ -77,14 +77,6 @@ final class DialectTest extends TestCase
         self::assertSame(['SELECT 1', $postgres, $mysql], $queries);
     }
 
-    #[TestWith([Dialect::Postgres, '42703', 7])]
-    #[TestWith([Dialect::Mysql, '42S22', 1054])]
-    public function testAColumnThatIsNotThereIsNamedByItsState(Dialect $dialect, string $state, int $code): void
-    {
-        self::assertTrue($dialect->isUnknownColumn(self::error($state, $code)));
-        self::assertFalse($dialect->isUnknownColumn(self::error('42P01', $code + 1)));
-    }
-
     #[TestWith([Dialect::Postgres, 'HY000', 7])]
     #[TestWith([Dialect::Postgres, '57P01', 7])]
     #[TestWith([Dialect::Mysql, 'HY000', 2006])]

@@ -21,7 +21,7 @@ final class PureRuleTest extends RuleTestCase
     {
         $this->analyse([self::file('Domain/Sale')], [
             ['PDO' . self::PURE, 24],
-            ['Orbel\Data\Tables' . self::PURE, 24],
+            ['Orbel\Doctrine\Entities' . self::PURE, 24],
             ['App\Sales\Application\SellBook' . self::PURE, 24],
             ['Psr\Log\LoggerInterface' . self::PURE, 30],
             ['SplFileObject' . self::PURE, 30],

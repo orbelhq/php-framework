@@ -77,8 +77,8 @@ A stored model is never an answer: the start refuses a handler that returns one,
 | Inert bodies | HTML or XML leaves only under a `Content-Security-Policy` whose scripts are its own; otherwise `500` (`InertBody`) |
 
 A write based on an older version (RFC 9110 §13.1) is refused where the row is held: a handler asks for a
-`Precondition`, and gives `$condition->on(UserResponse::of(...))` to `Table::update()` or `delete()`. The table runs it
-on the row that its transaction has locked, so of two writes with the same `If-Match`, the second gets `412`. A model
+`Precondition`, and gives `$condition->on(UserResponse::of(...))` to its service. The service runs it on the row that
+its transaction has locked, so of two writes with the same `If-Match`, the second gets `412`. A model
 with a version of its own gives it, `$condition->version($order->version)`, and its response names it too, `->etag()`.
 A use case that compares the version itself takes it from `$condition->expectedInt()` or `expectedString()`.
 A write whose handler takes no `Precondition` answers `412` to an `If-Match` or an `If-None-Match`, before it runs: the
@@ -87,19 +87,22 @@ the code, a logged `500`. A route with `->requirePrecondition()` answers `428` t
 
 ### Storing
 
-`Tables::of(User::class)` gives the table of a model, `users`. A write is one transaction: it holds the row, applies
-the check or the rule of `change()`, then writes. `SELECT ... FOR UPDATE` holds the row on PostgreSQL and MySQL (`FOR
-NO KEY UPDATE` for a change on PostgreSQL); SQLite takes the lock of the file when the transaction begins. A field
-marked `#[Unique]` is read before the write to name it in a `422`. The constraint of the table catches a race: the
-write runs once more, and finds the row of the other request.
+Orbel has no ORM. It gives the connection, the transaction and the migrations; a library stores the models. By default
+it is Doctrine ORM, through the package `orbel/doctrine`, which `make resource` writes for. Any other one runs on the
+public methods of `Database`, with a savepoint for a transaction of its own. A `#[Model]` marks what is stored, so that
+no route answers it.
+
+A write is one transaction: the service holds the row, applies the check or the rule of the model, then writes. `SELECT
+... FOR UPDATE` holds the row on PostgreSQL and MySQL; SQLite takes the lock of the file when the transaction begins.
+The service looks for a unique value before the write, to name its field in a `422`. The constraint of the table catches
+a race, with `409`: `DatabaseFailure` finds the error of the database under those of the library.
 
 SQLite is the default, `DATABASE_URL` names PostgreSQL or MySQL, and the same tests run on the three
 (`tests/Contracts`). A name is checked as a plain identifier and quoted by `Database::identifier()`; a value is always
 bound.
 
 `DATABASE_READ_URL` names a replica, for the projects that want one. Nothing goes there by itself, as a replica is a
-little late: `$tables->replica()` and `$database->replica()` ask for it, and read the main database without that
-setting. `ReplicaConnection` refuses every write in both cases, and reads inside the transaction that the main database
+little late: `$database->replica()` asks for it, and reads the main database without that setting. `ReplicaConnection` refuses every write in both cases, and reads inside the transaction that the main database
 has open. The session of a real replica only reads, so the server refuses a write hidden in a `select()`, a fault of the
 code that answers `500`. Sessions, counters, idempotency keys and migrations stay in the main database, and `/ready`
 does not check the replica: every instance shares it, and would stop writing with it.
@@ -142,7 +145,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Http` | The JSON of a model, `201`, `If-Match`, errors as problem details (RFC 9457), entity tags, the end of a version, trusted proxies. It knows no database | `Response`, `Created`, `ProblemDetails` |
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
-| `Data` | Models and their tables, a page of a list, fake rows for the seeds | `Table`, `Page`, `Hydrator`, `Rows` |
+| `Data` | The mark of a model, a page of a list, fake rows for the seeds | `Model`, `Page`, `PageRequest`, `Seeder` |
 | `Database` | SQL, always bound, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. PDO speaks to SQLite and MySQL, and the extension `pgsql` to PostgreSQL: PDO has no limit on the answer of a frozen server. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Driver`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |

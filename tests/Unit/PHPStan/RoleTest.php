@@ -14,7 +14,7 @@ final class RoleTest extends TestCase
     #[TestWith(['App\Orders\Domain\OrderService', 'App\Orders Domain'])]
     #[TestWith(['OrbelShop\Users\UserController', 'OrbelShop\Users Controller'])]
     #[TestWith(['Testsuite\Users\UserStatus', 'Testsuite\Users '])]
-    #[TestWith(['Orbel\Data\Table', ''])]
+    #[TestWith(['Orbel\Data\Page', ''])]
     #[TestWith(['Tests\Feature\UsersTest', ''])]
     #[TestWith(['Bootstrap\Middleware\Trace', ''])]
     #[TestWith(['App\Kernel', ''])]

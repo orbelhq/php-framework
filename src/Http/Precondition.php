@@ -10,8 +10,8 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * The condition of a write: `If-Match` names the version of the resource that the client read, so that it never
- * overwrites a change it has not seen (RFC 9110 §13.1). A controller names it by its type, and the table checks it on
- * the row that it holds:
+ * overwrites a change it has not seen (RFC 9110 §13.1). A controller names it by its type, and the service checks it
+ * on the row that it holds:
  *
  * ```php
  * public function update(int $id, UpdateUserParams $params, Precondition $condition): UserResponse
