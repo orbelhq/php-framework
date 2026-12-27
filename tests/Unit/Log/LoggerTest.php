@@ -63,8 +63,12 @@ final class LoggerTest extends TestCase
             ini_set('error_log', (string) $previous);
         }
 
-        self::assertStringContainsString(
-            sprintf('Cannot write "%s": file_put_contents(%1$s): Failed to open stream: Is a directory: ', $this->file),
+        // PHP writes the path in its own warning, or not, by its version and its settings.
+        self::assertMatchesRegularExpression(
+            sprintf(
+                '~Cannot write "%s": file_put_contents\([^)]*\): Failed to open stream: Is a directory: ~',
+                preg_quote($this->file, '~'),
+            ),
             Files::contents($phpLog),
         );
         self::assertStringContainsString(' ERROR Payment failed', Files::contents($phpLog));

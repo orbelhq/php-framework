@@ -23,13 +23,15 @@ final readonly class ReplicaConnection implements Connection
     #[Override]
     public function driver(): Driver
     {
-        return ($this->main->inTransaction() ? $this->main : $this->reads)->driver();
+        $driver = ($this->main->inTransaction() ? $this->main : $this->reads)->driver();
+
+        return $driver instanceof SqliteDriver ? $driver->reader() : $driver;
     }
 
     #[Override]
     public function writable(): never
     {
-        throw new DatabaseException('A replica only reads: write with the tables or the database that it comes from.');
+        throw new DatabaseException('A replica only reads: write with the database that it comes from.');
     }
 
     #[Override]

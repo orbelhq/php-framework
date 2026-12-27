@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Unit\PHPStan;
 
 use Orbel\PHPStan\RoleRule;
+use Orbel\Tests\Fixtures\RuleClasses;
 use Override;
 use PHPStan\Analyser\Error;
 use PHPStan\Rules\Rule;
@@ -21,6 +22,74 @@ final class RoleRuleTest extends RuleTestCase
 
     private const string BESIDE = ' is not for this role: routes use the controller, which uses the service, which '
         . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
+
+    public function testWhatStartsTheApiBindsAndOpensNothing(): void
+    {
+        $refusal = ': bootstrap/ and public/ start the API. They use the core and the errors of a domain, and bind a '
+            . 'port; the database is only given, as Orbel\Doctrine\Entities or Orbel\Database\Database.';
+
+        $this->refuses('bootstrap/app.phps', [
+            ['App\Orders\OrderRoutes' . $refusal, 21],
+            ['App\Orders\OrderController' . $refusal, 23],
+            ['App\Orders\OrderJobs' . $refusal, 24],
+            ['App\Orders\OrderService' . $refusal, 25],
+            ['App\Sales\Application\SellBook' . $refusal, 26],
+            ['App\Sales\Infrastructure\SqlSales' . $refusal, 27],
+            ['PDO' . $refusal, 28],
+            ['Doctrine\ORM\EntityRepository' . $refusal, 29],
+            ['pg_connect()' . $refusal, 31],
+        ]);
+    }
+
+    public function testAJobCallsTheServiceWithoutARequest(): void
+    {
+        $elsewhere = ' belongs to App\Sales: another domain, or a seed, calls its service.';
+
+        $this->refuses('src/Orders/OrderJobs.phps', [
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 13],
+            ['App\Orders\OrderResponse' . self::BESIDE, 15],
+            ['Orbel\Http\Created' . self::HTTP, 15],
+            ['App\Sales\Infrastructure\SqlSales' . $elsewhere, 17],
+        ]);
+    }
+
+    public function testAModuleOnlyGivesTheDatabase(): void
+    {
+        $refusal = ' opens the storage: a module gives Orbel\Doctrine\Entities, or '
+            . 'Orbel\Database\Database, to an adapter.';
+
+        $this->refuses('src/Orders/OrderModule.phps', [
+            ['PDO' . $refusal, 18],
+            ['Doctrine\DBAL\Connection' . $refusal, 18],
+            ['mysqli_connect()' . $refusal, 20],
+        ]);
+    }
+
+    public function testAnyCodeOfALayerHasItsRole(): void
+    {
+        $this->refuses('src/Sales/Application/Kinds.phps', [
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 15],
+            ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 20],
+            ['Illuminate\Database\Eloquent\Model' . self::STORAGE, 25],
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 28],
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 31],
+        ]);
+    }
+
+    public function testEachClassOfAFileHasItsOwnRole(): void
+    {
+        $this->refuses('src/Orders/Three.phps', [['Orbel\Doctrine\Entities' . self::STORAGE, 16]]);
+    }
+
+    public function testATraitIsNeverAService(): void
+    {
+        $this->refuses('src/Orders/ReadsOrdersService.phps', [['App\Orders\OrderResponse' . self::BESIDE, 13]]);
+    }
+
+    public function testAClassBesideTheDomainsHasNoRole(): void
+    {
+        $this->refuses('src/Kernel.phps', []);
+    }
 
     public function testAMiddlewareOfTheApiIsTechnical(): void
     {
@@ -144,6 +213,13 @@ final class RoleRuleTest extends RuleTestCase
         );
 
         self::assertEqualsCanonicalizing($errors, $found);
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        RuleClasses::load();
     }
 
     #[Override]

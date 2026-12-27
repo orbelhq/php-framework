@@ -212,7 +212,7 @@ final class CheckedConnection implements Connection
         try {
             $opened = ($this->connect)($seconds);
 
-            return $opened instanceof PDO ? new PdoDriver($opened) : $opened;
+            return $opened instanceof PDO ? PdoDriver::of($opened) : $opened;
         } finally {
             ini_set('mysqlnd.net_read_timeout', (string) $before);
         }

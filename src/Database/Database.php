@@ -8,7 +8,6 @@ use Closure;
 use PDO;
 use PDOException;
 use SensitiveParameter;
-use Throwable;
 
 /**
  * SQL on the connection of the project, which a library such as an ORM may share. A statement is always prepared, and
@@ -204,20 +203,7 @@ final readonly class Database
             return $work($this);
         }
 
-        $driver->begin();
-
-        try {
-            $result = $work($this);
-            $driver->commit();
-
-            return $result;
-        } catch (Throwable $error) {
-            if ($driver->inTransaction()) {
-                $driver->rollBack();
-            }
-
-            throw $error;
-        }
+        return Transaction::run($driver, fn(): mixed => $work($this));
     }
 
     public function inTransaction(): bool

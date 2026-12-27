@@ -16,13 +16,18 @@ final class DroppedSqlite extends PDO
 {
     public bool $isLost = false;
 
-    /** @var list<string> */
+    private const string CHECK = 'SELECT 1';
+
+    /** @var list<string> the questions whether the connection still answers */
     public array $checks = [];
 
     #[Override]
     public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
     {
-        $this->checks[] = $query;
+        if ($query === self::CHECK) {
+            $this->checks[] = $query;
+        }
+
         $this->failIfLost();
 
         return parent::query($query, $fetchMode, ...$fetchModeArgs);

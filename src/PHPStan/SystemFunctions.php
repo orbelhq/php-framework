@@ -10,8 +10,8 @@ namespace Orbel\PHPStan;
 final class SystemFunctions
 {
     /** The families of functions that reach something else. */
-    private const string FAMILIES = '/^(curl|posix|pcntl|mysqli|pg|sqlite|odbc|ldap|imap|ftp|socket|stream|proc|apcu'
-        . '|opcache|session|shm|sem|msg|dns|file|ini|output|ob)_/i';
+    private const string FAMILIES = '/^(curl|posix|pcntl|mysqli|pg|sqlite|sqlsrv|oci|odbc|db2|dba|ibase|fbird|cubrid'
+        . '|ldap|imap|ftp|socket|stream|proc|apcu|opcache|session|shm|sem|msg|dns|file|ini|output|ob)_/i';
 
     /** The other ones. */
     private const string REACHING = '/^(f(open|close|read|write|puts|gets|getc|getcsv|putcsv|passthru|scanf|sockopen)'
