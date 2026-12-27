@@ -168,6 +168,22 @@ final class MakeCommandsTest extends ProjectTestCase
             SQL, $this->contents(self::TABLE));
     }
 
+    public function testTheModelIsAnEntityThatTheServiceStores(): void
+    {
+        $this->makeProductLine();
+        $model = $this->contents('src/ProductLines/ProductLine.php');
+        $service = $this->contents('src/ProductLines/ProductLineService.php');
+
+        self::assertStringContainsString("in the table `product_lines`.\n", $model);
+        self::assertStringContainsString(
+            "#[Model]\n#[Entity]\nfinal class ProductLine\n{\n    #[Id, GeneratedValue, Column]\n"
+            . "    public private(set) int \$id;\n\n    #[Column]\n    public private(set) string \$name;\n",
+            $model,
+        );
+        self::assertStringContainsString("'Nothing in product_lines has the id %d.'", $service);
+        self::assertStringContainsString('$this->entities->page(ProductLine::class, $page, $params)', $service);
+    }
+
     /**
      * @return array<array-key, mixed>
      */

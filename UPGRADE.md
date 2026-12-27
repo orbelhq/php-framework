@@ -5,6 +5,8 @@ Patch releases never need one.
 
 ## From 3.x to 4.0
 
+- `orbel make resource` and `orbel make api` write a domain for Doctrine ORM: run `composer require orbel/doctrine`
+  before them.
 - A project on PostgreSQL installs the extensions `pgsql` and `sockets` of PHP. `pdo_pgsql` serves only a connection that
   the project opens itself, `new Database(new PDO('pgsql:...'))`, which has no limit on a server that is frozen.
 - A `bytea` column of PostgreSQL gives a string: remove the `stream_get_contents()` around it.

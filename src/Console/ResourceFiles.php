@@ -146,6 +146,7 @@ final readonly class ResourceFiles
             '{{model}}' => $names->model,
             '{{plural}}' => $names->plural,
             '{{path}}' => $names->path,
+            '{{table}}' => $names->table,
             '{{one}}' => $names->one,
             '{{many}}' => $names->many,
         ];

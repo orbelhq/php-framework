@@ -107,7 +107,8 @@ What Orbel does for you:
 - `find()` answers `404` when the user does not exist; any error is an RFC 9457 problem details response.
 - A handler that does not fit its route, such as a parameter that the path does not give, stops the start.
 
-`orbel make resource Product name:string price:number` writes a whole domain this way, with its table and its test.
+`orbel make resource Product name:string price:number` writes a whole domain this way, with its table and its test. Its
+service stores the products with Doctrine ORM, in the package `orbel/doctrine`.
 
 ## Features
 

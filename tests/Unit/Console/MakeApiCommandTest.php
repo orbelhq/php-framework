@@ -42,6 +42,10 @@ final class MakeApiCommandTest extends ProjectTestCase
             $this->contents('src/Lamps/CreateLampParams.php'),
         );
         self::assertStringContainsString("'words' => ['a', 'a'],", $this->contents('tests/Feature/LampsTest.php'));
+        self::assertStringContainsString(
+            "    /** @var list<string>|null */\n    #[Column]\n    public private(set) ?array \$words;\n",
+            $this->contents('src/Lamps/Lamp.php'),
+        );
     }
 
     public function testADomainThatIsThereIsLeftAsItIs(): void

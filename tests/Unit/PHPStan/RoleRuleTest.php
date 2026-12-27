@@ -74,8 +74,12 @@ final class RoleRuleTest extends RuleTestCase
     public function testAModelKnowsNothingElse(): void
     {
         $this->refuses('src/Orders/Order.phps', [
-            ['PDO' . self::STORAGE, 17],
-            ['App\Orders\OrderService' . self::BESIDE, 17],
+            ['App\Orders\OrderService' . self::BESIDE, 29],
+            ['Doctrine\DBAL\Connection' . self::STORAGE, 33],
+            ['Doctrine\ORM\EntityManagerInterface' . self::STORAGE, 31],
+            ['Doctrine\Persistence\ObjectManager' . self::STORAGE, 33],
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 31],
+            ['PDO' . self::STORAGE, 29],
         ]);
     }
 

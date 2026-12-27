@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\{{plural}};
 
-{{date}}use Orbel\Data\Model;
+{{date}}use Doctrine\ORM\Mapping\Column;
+use Doctrine\ORM\Mapping\Entity;
+use Doctrine\ORM\Mapping\GeneratedValue;
+use Doctrine\ORM\Mapping\Id;
+use Orbel\Data\Model;
 
 /**
- * What is stored of {{one}}.
+ * What is stored of {{one}}, in the table `{{table}}`.
  * The API shows it as a `{{model}}Response`, its public contract.
  */
 #[Model]
-final readonly class {{model}}
+#[Entity]
+final class {{model}}
 {
-    public int $id;
+    #[Id, GeneratedValue, Column]
+    public private(set) int $id;
 
 {{stored}}}

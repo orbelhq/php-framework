@@ -14,6 +14,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** a `bytea` column of PostgreSQL gives a string, as the other databases do, where PDO gave a stream.
 - **Breaking:** `RequestId` and `RequestLog` are in `Orbel\Log`, with the lines that carry the id, no longer in
   `Orbel\Http`. [UPGRADE.md](UPGRADE.md) gives the replacement.
+- **Breaking:** `orbel make resource` and `orbel make api` write a model and a service for Doctrine ORM, with the package
+  `orbel/doctrine`: the attributes of Doctrine on the model, and `Entities` in the service. `orbel check` counts Doctrine as
+  storage, which only the service or the `Infrastructure` of a domain uses, but for the attributes and the collections of a
+  model.
 - **Breaking:** an `HttpException` never changes. `withHeaders()` and `withExtensions()` give a copy that has more, where
   `headers()` and `extensions()` replaced what the error had. The class is `final`.
 

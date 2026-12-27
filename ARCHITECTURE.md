@@ -179,12 +179,13 @@ A domain is a flat folder, `src/Users`, with a file per role. Its name says its 
 | `UserRoutes` | The list of its routes | The controller, the response |
 | `UserController` | What each route takes and answers | The service, the params, the response |
 | `CreateUserParams`, `UpdateUserParams`, `ListUsersParams` | The input, with its rules | Nothing |
-| `UserService` | The use cases, the only way in for another domain | The model, the params, its table |
+| `UserService` | The use cases, the only way in for another domain | The model, the params, the storage |
 | `User` | What is stored, and its business rules | `Orbel\Domain` |
 | `UserResponse` | The JSON, the public contract | The model |
 
 Storage stays in the service, and HTTP in the controller. Another domain and the seeds use the service, its params and
-the model. `make resource` and `make api` write this layout. A class of any other name, such as an enum, a query or the
+the model. Doctrine is storage too, but for the attributes and the collections of a model. `make resource` and `make api`
+write this layout, with the package `orbel/doctrine`. A class of any other name, such as an enum, a query or the
 client of another API, sits beside them. A service and a controller are `readonly` (`ReadonlyRule`): a worker shares
 them between the requests.
 
