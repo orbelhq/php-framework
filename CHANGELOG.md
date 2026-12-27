@@ -6,6 +6,8 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-12-27
+
 ### Added
 
 - PHP 8.6 is supported: every change is tested on it, on Linux and on macOS.
@@ -1390,7 +1392,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.8.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.8.2...HEAD
+[3.8.2]: https://github.com/orbelhq/php-framework/compare/v3.8.1...v3.8.2
 [3.8.1]: https://github.com/orbelhq/php-framework/compare/v3.8.0...v3.8.1
 [3.8.0]: https://github.com/orbelhq/php-framework/compare/v3.7.2...v3.8.0
 [3.7.2]: https://github.com/orbelhq/php-framework/compare/v3.7.1...v3.7.2
