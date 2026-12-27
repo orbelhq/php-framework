@@ -46,7 +46,7 @@ final class RoleRuleTest extends RuleTestCase
 
         $this->refuses('src/Orders/OrderController.phps', [
             ['App\Users\UserController' . $elsewhere, 18],
-            ['Orbel\Data\Tables' . self::STORAGE, 16],
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 16],
             ['App\Orders\OrderRoutes' . self::BESIDE, 20],
         ]);
     }
@@ -83,7 +83,7 @@ final class RoleRuleTest extends RuleTestCase
     {
         $this->refuses('src/Sales/Domain/Sale.phps', [
             ['App\Sales\Application\SellBook' . self::BESIDE, 24],
-            ['Orbel\Data\Tables' . self::STORAGE, 24],
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 24],
             ['PDO' . self::STORAGE, 24],
             ['Orbel\Http\HttpException' . self::HTTP, 30],
         ]);
@@ -118,7 +118,7 @@ final class RoleRuleTest extends RuleTestCase
         ]);
         $this->refuses('src/Sales/Http/Clock.phps', [
             ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 14],
-            ['Orbel\Data\Tables' . self::STORAGE, 14],
+            ['Orbel\Doctrine\Entities' . self::STORAGE, 14],
         ]);
     }
 

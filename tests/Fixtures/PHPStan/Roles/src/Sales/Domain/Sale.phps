@@ -8,7 +8,7 @@ use App\Sales\Application\SellBook;
 use App\Sales\Domain\Prices\Price;
 use DateTimeImmutable;
 use DomainException;
-use Orbel\Data\Tables;
+use Orbel\Doctrine\Entities;
 use Orbel\Http\HttpException;
 use Override;
 use PDO;
@@ -21,7 +21,7 @@ final readonly class Sale
 {
     public function __construct(private Price $price, private DateTimeImmutable $at) {}
 
-    public function sold(PDO $pdo, Tables $tables, SellBook $use): void
+    public function sold(PDO $pdo, Entities $entities, SellBook $use): void
     {
         throw new DomainException(\json_encode([], JSON_THROW_ON_ERROR));
     }

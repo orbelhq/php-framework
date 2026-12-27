@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Foundation;
 
-use Orbel\Data\Refusal;
 use Orbel\Database\DatabaseException;
+use Orbel\Database\Dialect;
 use Orbel\Domain\RefusedException;
 use Orbel\Http\HttpException;
 use Orbel\Http\ProblemDetails;
@@ -19,6 +19,15 @@ use Throwable;
  */
 final class DatabaseFailure
 {
+    private const string TAKEN = 'Another row already has one of these values.';
+
+    private const string LINKED = 'Another row depends on this one, or the row that it names does not exist.';
+
+    private const string UNFIT = 'A value does not fit its column, such as a number or a text too large for it.';
+
+    /** The standard states of a value too long for its column, or out of its range. */
+    private const array UNFITS = ['22001', '22003'];
+
     /**
      * The refusal or the outage that the client reads, or the error itself when it is neither.
      */
@@ -44,11 +53,28 @@ final class DatabaseFailure
 
     private static function meaning(Throwable $cause, Throwable $error): RefusedException|HttpException|null
     {
+        $refusal = $cause instanceof PDOException ? self::refusal($cause) : null;
+
         return match (true) {
             !$cause instanceof PDOException => null,
-            Refusal::isTaken($cause) => new RefusedException(Refusal::TAKEN, $error),
-            Refusal::isLinked($cause) => new RefusedException(Refusal::LINKED, $error),
-            default => Outage::of($cause, $error),
+            $refusal === null => Outage::of($cause, $error),
+            default => new RefusedException($refusal, $error),
+        };
+    }
+
+    /**
+     * What the client reads of a row that the database refused, or null for any other error.
+     */
+    private static function refusal(PDOException $error): ?string
+    {
+        $isTaken = static fn(Dialect $dialect): bool => $dialect->isTaken($error);
+        $isLinked = static fn(Dialect $dialect): bool => $dialect->isLinked($error);
+
+        return match (true) {
+            array_any(Dialect::cases(), $isTaken) => self::TAKEN,
+            array_any(Dialect::cases(), $isLinked) => self::LINKED,
+            in_array($error->errorInfo[0] ?? null, self::UNFITS, true) => self::UNFIT,
+            default => null,
         };
     }
 

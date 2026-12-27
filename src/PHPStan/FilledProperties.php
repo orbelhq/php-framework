@@ -13,7 +13,8 @@ use PHPStan\Reflection\PropertyReflection;
 use PHPStan\Rules\Properties\ReadWritePropertiesExtension;
 
 /**
- * Tells PHPStan that Orbel fills the properties of a model, of params and of a response, without a constructor.
+ * Tells PHPStan that the properties of params and of a response, which Orbel fills, and those of a model, which its
+ * library does, need no constructor.
  */
 final readonly class FilledProperties implements ReadWritePropertiesExtension
 {

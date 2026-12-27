@@ -8,7 +8,6 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Cache\Counter;
-use Orbel\Data\Tables;
 use Orbel\Database\CheckedConnection;
 use Orbel\Database\Database;
 use Orbel\Foundation\Application;
@@ -80,7 +79,7 @@ final class ApplicationTest extends TestCase
     {
         $down = static fn(): never => throw new SqlError('08006');
         $main = new CheckedConnection(static fn(): PDO => new PDO('sqlite::memory:'), new CheckedConnection($down));
-        $read = static fn(Tables $tables): array => $tables->replica()->database->select('SELECT 1 AS one');
+        $read = static fn(Database $database): array => $database->replica()->select('SELECT 1 AS one');
         $app = Api::of([Route::get('/reports', $read)])->services([Database::class => new Database($main)]);
         $client = new TestClient($app);
 

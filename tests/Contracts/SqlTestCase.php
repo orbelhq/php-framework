@@ -15,7 +15,7 @@ abstract class SqlTestCase extends TestCase
 {
     /** The tables that a test creates, those that name another one first. */
     private const array TABLES = [
-        'note_links', 'notes', 'tickets', 'migrations', 'sessions', 'idempotency_keys', 'counters',
+        'note_links', 'notes', 'migrations', 'sessions', 'idempotency_keys', 'counters',
     ];
 
     /** The type of an id, by driver. */

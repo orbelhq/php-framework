@@ -9,12 +9,11 @@ use App\Books\BookService;
 use Orbel\Container\Container;
 use Orbel\Container\ContainerException;
 use Orbel\Container\NotFoundException;
-use Orbel\Data\Tables;
 use Orbel\Database\Database;
 use Orbel\Http\Response;
 use Orbel\Tests\Fixtures\OptionalLog;
-use Orbel\Tests\Fixtures\RacedSqlite;
 use Orbel\Tests\Fixtures\Refuse;
+use Orbel\Tests\Fixtures\SqlError;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;
@@ -38,7 +37,7 @@ final class ContainerTest extends TestCase
     public function testFactoriesWin(): void
     {
         $container = new Container();
-        $service = new BookService(new Tables(new Database(new PDO('sqlite::memory:'))));
+        $service = new BookService(new Database(new PDO('sqlite::memory:')));
         $container->factory(BookService::class, static fn(): BookService => $service);
 
         self::assertSame($service, $container->get(BookService::class));
@@ -49,11 +48,11 @@ final class ContainerTest extends TestCase
         $container = new Container();
         $container->set(Database::class, $database = new Database(new PDO('sqlite::memory:')));
         $container->set(LoggerInterface::class, NullLogger::class);
-        $container->set(Tables::class, static fn(Database $given): Tables => new Tables($given));
+        $container->set(BookService::class, static fn(Database $given): BookService => new BookService($given));
 
         self::assertSame($database, $container->get(Database::class));
         self::assertSame($container->get(NullLogger::class), $container->get(LoggerInterface::class));
-        self::assertSame($container->get(Tables::class), $container->make(Tables::class));
+        self::assertSame($container->get(BookService::class), $container->make(BookService::class));
     }
 
     public function testAClassThatBuildsItselfIsCircular(): void
@@ -156,9 +155,9 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(Refuse::class, $container->make(Refuse::class));
 
         $this->expectExceptionObject(new ContainerException(
-            'Cannot resolve parameter $row of Orbel\Tests\Fixtures\RacedSqlite; register a factory for it.',
+            'Cannot resolve parameter $sqlState of Orbel\Tests\Fixtures\SqlError; register a factory for it.',
         ));
 
-        $container->make(RacedSqlite::class);
+        $container->make(SqlError::class);
     }
 }
