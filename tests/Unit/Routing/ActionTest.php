@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Routing;
 
+use App\Books\Book;
 use InvalidArgumentException;
 use Orbel\Data\Page;
 use Orbel\Http\Created;
@@ -13,7 +14,6 @@ use Orbel\Testing\TestClient;
 use Orbel\Tests\Fixtures\Api;
 use Orbel\Tests\Fixtures\Avatars\AvatarParams;
 use Orbel\Tests\Fixtures\Greeting;
-use Orbel\Tests\Fixtures\Shop\Books\Book;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

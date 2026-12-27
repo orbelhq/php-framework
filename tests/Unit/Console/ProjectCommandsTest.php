@@ -53,7 +53,7 @@ final class ProjectCommandsTest extends ProjectTestCase
 
         self::assertMatchesRegularExpression('/^METHOD +PATH +VERSION +HANDLER +SUMMARY$/', $lines[0]);
         self::assertMatchesRegularExpression(
-            '#^GET +/v1/books +1 +Orbel.*BookController::list +List the books$#',
+            '#^GET +/v1/books +1 +App.*BookController::list +List the books$#',
             $lines[1] ?? '',
         );
         self::assertIsArray($listed);
@@ -61,6 +61,18 @@ final class ProjectCommandsTest extends ProjectTestCase
         self::assertSame(
             ['method', 'path', 'version', 'handler', 'summary', 'tool', 'input'],
             array_keys((array) ($listed[0] ?? null)),
+        );
+    }
+
+    public function testAnEntryWhoseVersionIsNotOpenIsNamed(): void
+    {
+        $routes = new RoutesCommand($this->project);
+        $this->write('src/Books/BookV3Routes.php', '');
+
+        self::assertSame(['App\Books\BookV3Routes'], self::json($routes)['pending'] ?? null);
+        self::assertStringEndsWith(
+            "\nNot served, as its version is not open: App\Books\BookV3Routes\n",
+            CommandRun::passed($routes, []),
         );
     }
 

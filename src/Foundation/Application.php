@@ -22,25 +22,21 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * An API: its settings, its services and its routes. `bootstrap/app.php` receives it first, and sets what every domain
- * shares, then `bootstrap/routes.php`, which declares what it serves:
+ * An API: its settings, its services and its routes. `bootstrap/app.php` receives it, and sets what the project adds:
  *
  * ```php
  * return static fn(Application $app): Application => $app
- *     ->version(1, UserRoutes::all(), OrderRoutes::all());
+ *     ->throttle(requests: 60, seconds: 60);
  * ```
  *
- * Built once by each worker, it answers every request without a global state.
+ * Orbel then serves the domains of `src/`. Built once by each worker, the API has no global state.
  *
  * @phpstan-import-type Middleware from Route
  */
 final class Application implements RequestHandlerInterface
 {
-    /** What the files of `bootstrap/` do with the API, in order: its settings, then its domains. */
-    private const array BOOTSTRAP = [
-        'bootstrap/app.php' => 'return static fn(Application $app): Application => $app->throttle(60, 60);',
-        'bootstrap/routes.php' => 'return static fn(Application $app): Application => $app->version(1, ...);',
-    ];
+    /** What `bootstrap/app.php` does with the API. */
+    private const string BOOTSTRAP = 'return static fn(Application $app): Application => $app->throttle(60, 60);';
 
     /** The services of the API, given to a constructor or to a controller by their type. */
     private readonly Container $container;
@@ -96,7 +92,7 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * The API of a project: the settings of its `.env`, and what its `bootstrap/` declares.
+     * The API of a project: the settings of its `.env`, what its `bootstrap/app.php` adds, and the domains of `src/`.
      *
      * @param array<string, string> $settings those that replace the ones of the environment, for a test
      */
@@ -104,9 +100,8 @@ final class Application implements RequestHandlerInterface
     {
         $app = new self(Env::load($folder . '/.env', $settings), $folder);
 
-        foreach (self::BOOTSTRAP as $file => $example) {
-            PhpFile::closure($folder . '/' . $file, $example)($app);
-        }
+        PhpFile::closure($folder . '/bootstrap/app.php', self::BOOTSTRAP)($app);
+        new Domains($folder)->serve($app);
 
         return $app;
     }
@@ -175,7 +170,20 @@ final class Application implements RequestHandlerInterface
     }
 
     /**
-     * Serves the routes of each domain under the prefix of a version, `/v1`.
+     * Opens the versions of the API, from 1 to this one. A domain answers in version 2 with its `UserV2Routes`, or as
+     * in version 1 without them. A project that says nothing has version 1 alone.
+     *
+     * @throws LogicException when the number is not from 1, or they are already open
+     */
+    public function versions(int $last): self
+    {
+        array_map($this->router->declare(...), range(1, $last));
+
+        return $this;
+    }
+
+    /**
+     * Serves routes under the prefix of a version, `/v1`, in an API that has no `src/`, such as the one of a test.
      *
      * @param list<Route|Group> ...$domains
      */

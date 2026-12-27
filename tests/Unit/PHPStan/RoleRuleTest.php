@@ -22,17 +22,6 @@ final class RoleRuleTest extends RuleTestCase
     private const string BESIDE = ' is not for this role: routes use the controller, which uses the service, which '
         . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
 
-    public function testTheRoutesOfTheApiListDomainsAndNothingElse(): void
-    {
-        $refusal = ': bootstrap/routes.php lists the routes or the module of each domain, and '
-            . 'uses nothing else of it.';
-
-        $this->refuses('bootstrap/routes.phps', [
-            ['App\Orders\OrderController' . $refusal, 10],
-            ['Orbel\Database\Database' . $refusal, 10],
-        ]);
-    }
-
     public function testAMiddlewareOfTheApiIsTechnical(): void
     {
         $refusal = ': a middleware of bootstrap/ is technical, it uses no storage, and nothing of a domain but its '

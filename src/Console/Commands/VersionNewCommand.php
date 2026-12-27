@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Console\Commands;
 
-use Orbel\Console\ApiRoutes;
+use Orbel\Console\ApiVersions;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
 use Override;
 
 /**
- * `orbel version new`: starts the next version of the API, which serves the domains of the last one.
+ * `orbel version new`: opens the next version of the API, which serves the domains as the last one does.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -28,17 +28,17 @@ final readonly class VersionNewCommand implements Command
     #[Override]
     public function description(): string
     {
-        return 'Start the next version of the API, with the domains of the last one';
+        return 'Open the next version of the API, which starts as the last one';
     }
 
     #[Override]
     public function run(Arguments $arguments, Output $output): int
     {
-        $routes = new ApiRoutes($this->basePath);
-        $last = $routes->lastVersion();
-        $file = $routes->write($routes->withNext());
-        $next = sprintf('Replace in v%d only the routes that break clients; v%d keeps working.', $last + 1, $last);
-        $output->files($arguments, [$file], $next);
+        $versions = new ApiVersions($this->basePath);
+        $last = $versions->last();
+        $file = $versions->write($versions->opening($last + 1));
+        $next = 'v%1$d answers as v%2$d: write UserV%1$dRoutes for a domain that changes. v%2$d keeps working.';
+        $output->files($arguments, [$file], sprintf($next, $last + 1, $last));
 
         return 0;
     }

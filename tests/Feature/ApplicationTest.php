@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Feature;
 
+use App\Books\BookResponse;
 use ArrayObject;
 use Nyholm\Psr7\ServerRequest;
 use Orbel\Data\Page;
@@ -19,7 +20,6 @@ use Orbel\Tests\Fixtures\Greeting;
 use Orbel\Tests\Fixtures\OptionalLog;
 use Orbel\Tests\Fixtures\RecordPaths;
 use Orbel\Tests\Fixtures\ServerOnSqlite;
-use Orbel\Tests\Fixtures\Shop\Books\BookResponse;
 use Orbel\Tests\Fixtures\ShopTestCase;
 use PDO;
 use PDOException;

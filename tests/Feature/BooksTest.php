@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Feature;
 
+use App\Books\BookService;
 use Orbel\Domain\TakenException;
-use Orbel\Tests\Fixtures\Shop\Books\BookService;
 use Orbel\Tests\Fixtures\ShopTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
 

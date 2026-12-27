@@ -41,14 +41,8 @@ covers the global `orbel` command and a start without Docker.
 
 ## A Quick Example
 
-`bootstrap/routes.php` lists the domains that each version of your API serves:
-
-```php
-return static fn(Application $app): Application => $app
-    ->version(1, UserRoutes::all());
-```
-
-Each domain declares its own routes. Here, two of them, served under `/v1`:
+A domain is a folder of `src/`, and Orbel serves it as soon as it has its routes: no file lists the domains. Here, two
+routes in `src/Users/UserRoutes.php`, served under `/v1`:
 
 ```php
 final class UserRoutes

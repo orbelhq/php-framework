@@ -7,13 +7,18 @@ namespace App\Sales;
 use App\Sales\Http\SaleRoutes;
 use App\Sales\Infrastructure\SqlSales;
 use Orbel\Foundation\Application;
+use Orbel\Routing\Group;
+use Orbel\Routing\Route;
 
 final class SaleModule
 {
-    public static function register(Application $app): Application
+    /**
+     * @return list<Route|Group>
+     */
+    public static function routes(Application $app): array
     {
         $app->services([Domain\Sales::class => SqlSales::class]);
 
-        return $app->version(1, SaleRoutes::all());
+        return SaleRoutes::all();
     }
 }

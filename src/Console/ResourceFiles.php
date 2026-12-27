@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * Writes the domain of a resource, as the example `src/Users` is written: a flat folder with a file per role, the test
- * of its routes, the migration of its table, and its line in `bootstrap/routes.php`.
+ * of its routes and the migration of its table.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -18,7 +18,6 @@ final readonly class ResourceFiles
 {
     /** Each file of a domain in its folder, by its template: `%s` stands for the model, `%2$s` for its plural. */
     private const array ROLES = [
-        'routes' => '%sRoutes',
         'controller' => '%sController',
         'create' => 'Create%sParams',
         'update' => 'Update%sParams',
@@ -30,33 +29,34 @@ final readonly class ResourceFiles
 
     private const string RULES = '/\b(Date|Email|ListOf|Max|Min|OneOf|Url|Uuid)\b(?=[(,\]])/';
 
-    private ApiRoutes $routes;
-
     /**
      * @param Dialect $dialect that of the database of the project
      */
-    public function __construct(private string $basePath, private Dialect $dialect)
-    {
-        $this->routes = new ApiRoutes($basePath);
-    }
+    public function __construct(private string $basePath, private Dialect $dialect) {}
 
     /**
      * @return list<string> the files written, by path from the project
      *
-     * @throws RuntimeException when a file is already there or `bootstrap/routes.php` cannot list the domain: nothing
-     *     is then written
+     * @throws RuntimeException when a file is already there, or `bootstrap/app.php` cannot open the version: nothing is
+     *     then written
      */
     public function write(NewResource $resource): array
     {
         $names = $resource->names;
-        $listed = $this->routes->with($names, $resource->version);
         $migration = NumberedFiles::Migrations->next($this->basePath, 'create_' . $names->table);
         $files = [
             ...self::domain($resource),
             $migration => new TableSql($this->dialect)->create($names->table, $resource->properties),
         ];
 
-        return [...ProjectFiles::create($this->basePath, $files), $this->routes->write($listed)];
+        $versions = new ApiVersions($this->basePath);
+        // The file that opens the version is read first: when it cannot be written, nothing is.
+        $opening = $resource->version > $versions->last() ? [$versions->opening($resource->version)] : [];
+
+        return [
+            ...ProjectFiles::create($this->basePath, $files),
+            ...array_map($versions->write(...), $opening),
+        ];
     }
 
     /**
@@ -77,8 +77,9 @@ final readonly class ResourceFiles
         $names = $resource->names;
         $values = self::values($resource);
         $files = [self::test($names) => ProjectFiles::render('test', $values)];
+        $roles = ['routes' => '%s' . $values['{{since}}'] . 'Routes', ...self::ROLES];
 
-        foreach (self::ROLES as $stub => $file) {
+        foreach ($roles as $stub => $file) {
             $path = sprintf('src/%s/%s.php', $names->plural, sprintf($file, $names->model, $names->plural));
             $files[$path] = ProjectFiles::render($stub, $values);
         }
@@ -110,6 +111,7 @@ final readonly class ResourceFiles
             '{{rules}}' => self::imports($params, 'Params'),
             '{{partialRules}}' => self::imports($params, 'Params', 'Partial'),
             '{{url}}' => $resource->path(),
+            '{{since}}' => $resource->version === 1 ? '' : 'V' . $resource->version,
             ...self::nameValues($resource->names),
             ...self::sampleValues($resource),
         ];

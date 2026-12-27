@@ -118,8 +118,8 @@ final class McpCommandTest extends TestCase
         );
         Folders::remove($project);
 
-        $error = Json::encode(['error' => $project . '/bootstrap/routes.php must return a function: return '
-            . 'static fn(Application $app): Application => $app->version(1, ...);']);
+        $error = Json::encode(['error' => $project . '/bootstrap/app.php must return a function: return '
+            . 'static fn(Application $app): Application => $app->throttle(60, 60);']);
         self::assertSame(
             ['content' => [['type' => 'text', 'text' => $error]], 'isError' => true] + self::signature(),
             $responses[0]['result'],
@@ -197,14 +197,13 @@ final class McpCommandTest extends TestCase
     }
 
     /**
-     * A project whose bootstrap/routes.php returns no function. Remove it after the test.
+     * A project whose bootstrap/app.php returns no function. Remove it after the test.
      */
     private static function brokenProject(): string
     {
         $project = sys_get_temp_dir() . '/orbel-mcp-' . bin2hex(random_bytes(4));
         mkdir($project . '/bootstrap', recursive: true);
-        file_put_contents($project . '/bootstrap/app.php', '<?php return static function (): void {};');
-        file_put_contents($project . '/bootstrap/routes.php', "<?php return 'not a function';");
+        file_put_contents($project . '/bootstrap/app.php', "<?php return 'not a function';");
 
         return $project;
     }

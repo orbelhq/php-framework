@@ -8,9 +8,9 @@ use Orbel\Routing\Group;
 use Orbel\Routing\Route;
 
 /**
- * The routes of the {{many}}: `bootstrap/routes.php` lists them in a version.
+ * The routes of the {{many}}, that Orbel finds and serves.
  */
-final class {{model}}Routes
+final class {{model}}{{since}}Routes
 {
     /**
      * @return list<Route|Group>

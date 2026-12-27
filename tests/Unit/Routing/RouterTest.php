@@ -112,7 +112,9 @@ final class RouterTest extends TestCase
 
     public function testAnUnknownVersionIsNotDeprecated(): void
     {
-        $this->expectExceptionObject(new LogicException('The version 3 is deprecated before it is declared.'));
+        $this->expectExceptionObject(new LogicException(
+            'Version 3 is not open: write ->versions(3) before what names it.',
+        ));
 
         self::router([])->deprecate(3, new Deprecation('2027-01-01', null));
     }
