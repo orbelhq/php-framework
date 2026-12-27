@@ -40,6 +40,22 @@ final class DatabaseTest extends TestCase
         );
     }
 
+    /**
+     * As a text, an integer would be greater than any count.
+     */
+    public function testAnIntegerIsComparedWithWhatTheDatabaseComputes(): void
+    {
+        $this->database->run('INSERT INTO tags (name, pinned) VALUES (?, ?), (?, ?)', ['php', 1, 'go', 0]);
+        $sql = 'SELECT COUNT(*) AS count FROM tags HAVING COUNT(*) > %s AND MAX(pinned) = %s';
+
+        self::assertSame([['count' => 2]], $this->database->select(sprintf($sql, '?', '?'), [1, true]));
+        self::assertSame([['count' => 2]], $this->database->select(sprintf($sql, ':few', ':pinned'), [
+            'few' => 1,
+            'pinned' => true,
+        ]));
+        self::assertSame([], $this->database->select(sprintf($sql, '?', '?'), [2, true]));
+    }
+
     public function testMysqlTakesANameWrittenTwice(): void
     {
         $database = new Database(new MysqlOnSqlite());
