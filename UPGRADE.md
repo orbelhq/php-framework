@@ -98,6 +98,10 @@ Patch releases never need one.
   }
   ```
 
+- In a domain in layers, the folder `Http/` becomes `Interfaces/`. For each one, here `Orders`: move
+  `src/Orders/Http` to `src/Orders/Interfaces`, then write `App\Orders\Interfaces` for `App\Orders\Http` in the lines
+  `namespace` and `use`. `orbel check` names the folder that is left. `Infrastructure/Http/`, for the client of another
+  API, keeps its name.
 - A project on PostgreSQL installs the extensions `pgsql` and `sockets` of PHP. `pdo_pgsql` serves only a connection that
   the project opens itself, `new Database(new PDO('pgsql:...'))`, which has no limit on a server that is frozen.
 - A `bytea` column of PostgreSQL gives a string: remove the `stream_get_contents()` around it.

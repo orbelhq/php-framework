@@ -54,6 +54,15 @@ final class BypassesTest extends TestCase
             . 'they share, with its middleware/, then database/, public/ and tests/'], $this->bypasses());
     }
 
+    public function testTheFormerNameOfALayerIsABypass(): void
+    {
+        $this->write('bootstrap/app.php', "<?php\n");
+        $this->write('src/Orders/Http/OrderRoutes.php', "<?php\n");
+
+        self::assertSame(['src/Orders/Http is the layer Interfaces of its domain: rename the folder to Interfaces/, or '
+            . 'the rules of the layers do not read it'], $this->bypasses());
+    }
+
     public function testACommentThatSilencesAToolIsABypass(): void
     {
         $this->write('src/Silenced.php', implode("\n", [

@@ -18,7 +18,8 @@ use PhpParser\NodeFinder;
  * The namespace of a project is one word, such as `App`, and the next one is the domain.
  *
  * A rich domain is a folder of layers: the role of a class of `Domain`, `Application` or `Infrastructure` is its layer,
- * whatever its name. In `Http`, or in any other folder, the name still says it: `App\Orders\Http\OrderController`.
+ * whatever its name. In `Interfaces`, or in any other folder, the name still says it, as that of
+ * `App\Orders\Interfaces\OrderController`.
  */
 final readonly class Role
 {
@@ -27,7 +28,7 @@ final readonly class Role
 
     private const string NAME = '/^(?!' . self::TECHNICAL . ')(\w+\\\\\w+)\\\\'
         . '(?|(Domain|Application|Infrastructure)\\\\.+|(?:\w+\\\\)*\w*?'
-        . '(Routes|Controller|Params|Response|Service|Module|Jobs)|(Http)\\\\.+|(?:\w+\\\\)*\w+())\z/';
+        . '(Routes|Controller|Params|Response|Service|Module|Jobs)|(Interfaces)\\\\.+|(?:\w+\\\\)*\w+())\z/';
 
     private function __construct(public string $domain, public string $name) {}
 
@@ -55,7 +56,7 @@ final readonly class Role
     }
 
     /**
-     * The role of a function, which its folder says alone: a layer, `Http`, or none.
+     * The role of a function, which its folder says alone: a layer, or none.
      */
     public static function ofFunction(string $name): ?self
     {

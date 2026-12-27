@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Sales\Http;
+namespace App\Sales\Interfaces;
 
 use App\Sales\Infrastructure\SqlSales;
 use App\Sales\Application\SellBook;

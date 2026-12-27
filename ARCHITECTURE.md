@@ -219,7 +219,7 @@ A domain with rules of its own weight may be written in layers instead, and `Rol
 | `Orders\Domain` | Entities, values, errors and ports | Itself |
 | `Orders\Application` | The use cases, one class each | `Domain`, the use cases of another domain |
 | `Orders\Infrastructure` | The adapters of the ports: SQL, the clients of other APIs | `Domain`, `Application`, the storage |
-| `Orders\Http` | The routes, the controller, the params and the responses | `Application`, `Domain` |
+| `Orders\Interfaces` | The routes, the controller, the params and the responses | `Application`, `Domain` |
 | `Orders\OrderModule` | `register()`: binds each port to its adapter, gives the errors a status, declares the routes | All of them |
 
 A layer `Domain` uses nothing but itself and the values of PHP, and so do the namespaces that `orbel.pure` lists in

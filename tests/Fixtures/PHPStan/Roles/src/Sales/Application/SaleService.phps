@@ -7,7 +7,7 @@ namespace App\Sales\Application;
 use App\Orders\Infrastructure\SqlOrders;
 use App\Orders\OrderService;
 use App\Sales\Domain\Sale;
-use App\Sales\Http\SaleParams;
+use App\Sales\Interfaces\SaleParams;
 use App\Sales\Infrastructure\SqlSales;
 use Orbel\Database\Database;
 use Orbel\Http\Created;

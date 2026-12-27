@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Sales;
 
-use App\Sales\Http\SaleRoutes;
+use App\Sales\Interfaces\SaleRoutes;
 use App\Sales\Infrastructure\SqlSales;
 use Orbel\Foundation\Application;
 use Orbel\Routing\Group;

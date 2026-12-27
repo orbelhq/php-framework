@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Orders\Http;
+namespace App\Orders\Interfaces;
 
 use App\Orders\Application\FindsOrders;
 use App\Orders\Application\ShowOrder;

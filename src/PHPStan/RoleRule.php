@@ -18,8 +18,8 @@ use PHPStan\Rules\RuleErrorBuilder;
  * params, and read its model; the middlewares of `bootstrap/middleware/` use its routes, or its module, and nothing
  * else.
  *
- * The layers of a rich domain are roles too: `Http` uses `Application`, which uses `Domain`, and only `Infrastructure`
- * knows the storage. Its module, which binds the ports to their adapters, uses them all.
+ * The layers of a rich domain are roles too: `Interfaces` uses `Application`, which uses `Domain`, and only
+ * `Infrastructure` knows the storage. Its module, which binds the ports to their adapters, uses them all.
  *
  * @implements Rule<FileNode>
  */
@@ -29,26 +29,26 @@ final readonly class RoleRule implements Rule
     private const array REFUSED = [
         'Routes' => ['Infrastructure', 'Module'],
         'Controller' => ['Routes', 'Infrastructure', 'Module'],
-        'Http' => ['Infrastructure', 'Module'],
+        'Interfaces' => ['Infrastructure', 'Module'],
         'Jobs' => self::INNER,
-        'Service' => ['Routes', 'Controller', 'Response', 'Http', 'Module'],
+        'Service' => ['Routes', 'Controller', 'Response', 'Interfaces', 'Module'],
         'Response' => ['Routes', 'Controller', 'Service', 'Params', 'Infrastructure', 'Module', 'Jobs'],
         'Params' => ['Routes', 'Controller', 'Service', 'Response', 'Infrastructure', 'Module', 'Jobs'],
         'Model' => ['Service', 'Params', 'Jobs', ...self::INNER],
         'Domain' => [...self::ENTRY, 'Service', 'Application', 'Infrastructure'],
         'Application' => [...self::ENTRY, 'Infrastructure'],
         'Infrastructure' => self::ENTRY,
-        '' => ['Routes', 'Controller', 'Response', 'Http', 'Module'],
+        '' => ['Routes', 'Controller', 'Response', 'Interfaces', 'Module'],
     ];
 
     /** What faces the client, and the module that starts the domain: no layer inside knows it. */
-    private const array ENTRY = ['Routes', 'Controller', 'Response', 'Params', 'Http', 'Module', 'Jobs'];
+    private const array ENTRY = ['Routes', 'Controller', 'Response', 'Params', 'Interfaces', 'Module', 'Jobs'];
 
     /** What a job, or a model, never uses: it runs without a request, and the module binds the adapters. */
-    private const array INNER = ['Routes', 'Controller', 'Response', 'Http', 'Infrastructure', 'Module'];
+    private const array INNER = ['Routes', 'Controller', 'Response', 'Interfaces', 'Infrastructure', 'Module'];
 
     /** The roles that no other domain uses, and no seed. */
-    private const array PRIVATE = ['Routes', 'Controller', 'Response', 'Http', 'Infrastructure', 'Module', 'Jobs'];
+    private const array PRIVATE = [...self::INNER, 'Jobs'];
 
     /** The roles that what starts the API never uses. */
     private const array STARTED = [
@@ -69,14 +69,15 @@ final readonly class RoleRule implements Rule
         . 'domain, and bind a port; the database is only given, as Orbel\Doctrine\Entities or Orbel\Database\Database.';
 
     private const string INSIDE = '%s is not for this role: routes use the controller, which uses the service, which '
-        . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
+        . 'uses the model. In layers, Interfaces uses Application, which uses Domain; Infrastructure implements '
+        . 'their ports.';
 
     private const string STORED = '%s is storage, which only the service or the Infrastructure of a domain uses.';
 
     private const string OPENED = '%s opens the storage: a module gives Orbel\Doctrine\Entities, or '
         . 'Orbel\Database\Database, to an adapter.';
 
-    private const string ASKED = '%s is HTTP, which only the controller or the Http of a domain uses.';
+    private const string ASKED = '%s is HTTP, which only the controller or the Interfaces of a domain uses.';
 
     public function __construct(private string $project) {}
 

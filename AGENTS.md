@@ -66,7 +66,7 @@ says where each one keeps each concept.
 - In an application, a domain is a flat folder with a file per role: routes, controller, params, service, model and
   response. `make resource` writes this layout. `RoleRule` holds each class to its role, and `TablesRule` follows the
   types through the project: only the service uses the storage or what leads to it, only the controller HTTP,
-  and another domain or a seed goes through the service, with its params and its model. A rich domain may use the layers `Domain`, `Application`, `Infrastructure` and `Http`;
+  and another domain or a seed goes through the service, with its params and its model. A rich domain may use the layers `Domain`, `Application`, `Infrastructure` and `Interfaces`;
   `PureRule` keeps its `Domain`, and what `orbel.pure` lists, free of Orbel.
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no
   real value is deleted.
@@ -103,6 +103,7 @@ settings of PHPStan it reads. It refuses these (`Bypasses`, `ProjectSettings`), 
 
 - a PHP file of a project out of `bootstrap/`, `bootstrap/middleware/`, `database/`, `examples/`, `public/`, `src/` and
   `tests/`, but for the commands of `composer.json` and the settings of a tool, whose name starts with a dot;
+- a folder `Http/` of a domain, the former name of its layer `Interfaces/`;
 - a comment `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@infection-ignore`, `@psalm-suppress`,
   `@php-cs-fixer-ignore`, `jscpd:ignore`, `@requires`, `@coversNothing` or `@doesNotPerformAssertions`;
 - `markTestSkipped`, `markTestIncomplete`, `expectNotToPerformAssertions`, `addToAssertionCount`, or the PHPUnit

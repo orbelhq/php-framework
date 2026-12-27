@@ -6,7 +6,7 @@ namespace App\Sales\Infrastructure;
 
 use App\Sales\Application\SellBook;
 use App\Sales\Domain\Sale;
-use App\Sales\Http\SaleResponse;
+use App\Sales\Interfaces\SaleResponse;
 use App\Sales\SaleModule;
 use Orbel\Database\Database;
 use Psr\Http\Client\ClientInterface;

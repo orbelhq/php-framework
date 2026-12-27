@@ -6,6 +6,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** in a domain in layers, the folder `Http/` is `Interfaces/`, the name that DDD gives to the layer that
+  faces the client. `orbel check` refuses the former one. [UPGRADE.md](UPGRADE.md) gives the steps; a flat domain changes
+  nothing, and neither do the paths of an API.
+
 ## [4.0.0-rc.1] - 2026-12-27
 
 Orbel stores no model by itself any more, and finds the domains of a project. [UPGRADE.md](UPGRADE.md) moves a project

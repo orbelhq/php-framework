@@ -18,10 +18,11 @@ final class RoleRuleTest extends RuleTestCase
 {
     private const string STORAGE = ' is storage, which only the service or the Infrastructure of a domain uses.';
 
-    private const string HTTP = ' is HTTP, which only the controller or the Http of a domain uses.';
+    private const string HTTP = ' is HTTP, which only the controller or the Interfaces of a domain uses.';
 
     private const string BESIDE = ' is not for this role: routes use the controller, which uses the service, which '
-        . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
+        . 'uses the model. In layers, Interfaces uses Application, which uses Domain; Infrastructure implements '
+        . 'their ports.';
 
     public function testWhatStartsTheApiBindsAndOpensNothing(): void
     {
@@ -165,7 +166,7 @@ final class RoleRuleTest extends RuleTestCase
         $this->refuses('src/Sales/Application/SaleService.phps', [
             ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 18],
             ['Orbel\Database\Database' . self::STORAGE, 18],
-            ['App\Sales\Http\SaleParams' . self::BESIDE, 20],
+            ['App\Sales\Interfaces\SaleParams' . self::BESIDE, 20],
             ['App\Orders\Infrastructure\SqlOrders' . $elsewhere, 20],
             ['Orbel\Http\Created' . self::HTTP, 20],
         ]);
@@ -174,7 +175,7 @@ final class RoleRuleTest extends RuleTestCase
     public function testAnInfrastructureKnowsTheStorageButNotWhatFacesTheClient(): void
     {
         $this->refuses('src/Sales/Infrastructure/SqlSales.phps', [
-            ['App\Sales\Http\SaleResponse' . self::BESIDE, 18],
+            ['App\Sales\Interfaces\SaleResponse' . self::BESIDE, 18],
             ['App\Sales\SaleModule' . self::BESIDE, 18],
         ]);
     }
@@ -185,7 +186,7 @@ final class RoleRuleTest extends RuleTestCase
             ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 15],
             ['Orbel\Database\Database' . self::STORAGE, 15],
         ]);
-        $this->refuses('src/Sales/Http/Clock.phps', [
+        $this->refuses('src/Sales/Interfaces/Clock.phps', [
             ['App\Sales\Infrastructure\SqlSales' . self::BESIDE, 14],
             ['Orbel\Doctrine\Entities' . self::STORAGE, 14],
         ]);

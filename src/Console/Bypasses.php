@@ -50,6 +50,9 @@ final readonly class Bypasses
     private const string STRAY = 'is out of the folders of a project: src/ holds the domains, bootstrap/ what they '
         . 'share, with its middleware/, then database/, public/ and tests/';
 
+    private const string FORMER = 'is the layer Interfaces of its domain: rename the folder to Interfaces/, or the '
+        . 'rules of the layers do not read it';
+
     public function __construct(private ProjectCode $code, private ProjectSettings $settings) {}
 
     /**
@@ -66,9 +69,20 @@ final readonly class Bypasses
         $links = array_map(self::folderLink(...), $this->code->folderLinks());
         $names = array_map(self::nameOf(...), array_filter($files, self::isUnreadable(...)));
 
-        $strays = array_map(static fn(string $file): string => $file . ' ' . self::STRAY, $this->code->strays());
+        return [...$code, ...$settings, ...$links, ...$names, ...$this->misplaced(), ...$this->settings->bypasses()];
+    }
 
-        return [...$code, ...$settings, ...$links, ...$names, ...$strays, ...$this->settings->bypasses()];
+    /**
+     * @return list<string> one line for each file or folder that no rule reads where it is
+     *
+     * @throws FilesystemException when a folder cannot be listed
+     */
+    private function misplaced(): array
+    {
+        return [
+            ...array_map(static fn(string $file): string => $file . ' ' . self::STRAY, $this->code->strays()),
+            ...array_map(static fn(string $name): string => $name . ' ' . self::FORMER, $this->code->formerLayers()),
+        ];
     }
 
     /**

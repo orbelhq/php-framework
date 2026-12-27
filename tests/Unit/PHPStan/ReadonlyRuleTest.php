@@ -28,7 +28,7 @@ final class ReadonlyRuleTest extends RuleTestCase
 
     public function testAReadonlyOneAndAnyOtherRoleAreLeftAlone(): void
     {
-        $this->analyse([self::file('Orders/OrderService'), self::file('Sales/Http/Clock')], []);
+        $this->analyse([self::file('Orders/OrderService'), self::file('Sales/Interfaces/Clock')], []);
         $this->analyse([dirname(__DIR__, 2) . '/Fixtures/PHPStan/UserManager.phps'], []);
     }
 

@@ -22,6 +22,9 @@ final readonly class ProjectCode
     private const string PLACES = '#^(bootstrap/(?i:middleware/.+|[^/]+)|(database|examples|public|src|tests)/.+'
         . '|\.[^/]+)$#D';
 
+    /** The name that the layer `Interfaces` of a domain had: the rules of the layers no longer read it. */
+    private const string FORMER = '#^(?:.+/)?src/[^/]+/Http(?=/)#';
+
     public function __construct(public string $basePath) {}
 
     /**
@@ -69,7 +72,7 @@ final readonly class ProjectCode
      */
     public function strays(): array
     {
-        if (!is_dir($this->basePath . '/bootstrap')) {
+        if (!$this->isProject()) {
             return [];
         }
 
@@ -77,6 +80,30 @@ final readonly class ProjectCode
 
         return array_values(array_filter($this->files(), static fn(string $file): bool
             => preg_match(self::PLACES, $file) !== 1 && !in_array($file, $commands, true)));
+    }
+
+    /**
+     * The folders `Http` of the domains, once each. A package, which has no `bootstrap/`, chooses its folders.
+     *
+     * @return list<string>
+     *
+     * @throws FilesystemException when a folder cannot be listed or `composer.json` cannot be read
+     */
+    public function formerLayers(): array
+    {
+        $files = $this->isProject() ? $this->files() : [];
+        $folders = array_map(static function (string $file): string {
+            preg_match(self::FORMER, $file, $match);
+
+            return $match[0] ?? '';
+        }, $files);
+
+        return array_values(array_unique(array_filter($folders, static fn(string $folder): bool => $folder !== '')));
+    }
+
+    private function isProject(): bool
+    {
+        return is_dir($this->basePath . '/bootstrap');
     }
 
     private static function isPhp(string $file): bool

@@ -79,6 +79,23 @@ final class ProjectCodeTest extends TestCase
         );
     }
 
+    public function testTheFormerNameOfALayerIsFoundOnceInEachDomain(): void
+    {
+        array_map($this->write(...), [
+            ...['src/Orders/Http/OrderRoutes.php', 'src/Orders/Http/OrderController.php', 'src/Http/Client.php'],
+            ...['src/Users/Interfaces/UserRoutes.php', 'src/Orders/Infrastructure/Http/Client.php'],
+            'examples/layered/src/Sales/Http/SaleRoutes.php',
+        ]);
+        $this->write('composer.json', '{}');
+        self::assertSame([], new ProjectCode($this->project)->formerLayers());
+
+        $this->write('bootstrap/app.php');
+        self::assertEqualsCanonicalizing(
+            ['src/Orders/Http', 'examples/layered/src/Sales/Http'],
+            new ProjectCode($this->project)->formerLayers(),
+        );
+    }
+
     private function write(string $file, string $contents = "<?php\n"): void
     {
         Folders::create(dirname($this->project . '/' . $file), Folders::PRIVATE_FOLDER);
