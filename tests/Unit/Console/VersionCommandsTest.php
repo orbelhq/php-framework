@@ -14,18 +14,52 @@ use RuntimeException;
 
 final class VersionCommandsTest extends ProjectTestCase
 {
-    private const string FILE = 'bootstrap/routes.php';
+    private const string FILE = 'bootstrap/app.php';
 
-    public function testANewVersionServesTheDomainsOfTheLastOne(): void
+    public function testANewVersionAnswersAsTheLastOne(): void
     {
         self::assertSame(
-            "Written: bootstrap/routes.php\nReplace in v3 only the routes that break clients; v2 keeps working.\n",
+            "Written: bootstrap/app.php\n"
+                . "v3 answers as v2: write UserV3Routes for a domain that changes. v2 keeps working.\n",
             CommandRun::passed(new VersionNewCommand($this->project), []),
         );
-        self::assertStringContainsString(
-            "    ->version(2, BookRoutes::all())\n    ->version(3, BookRoutes::all());",
+        self::assertStringEndsWith(
+            "=> \$app\n    ->versions(3)\n    ->deprecate(1, '2027-01-01', '2027-07-01');\n",
             $this->contents(self::FILE),
         );
+    }
+
+    public function testTheSecondVersionIsOpenedFirst(): void
+    {
+        $this->write(self::FILE, "<?php return static fn(\$app) => \$app\n    ->throttle(60, 60);");
+        CommandRun::passed(new VersionNewCommand($this->project), []);
+
+        self::assertStringEndsWith("=> \$app\n    ->versions(2)\n    ->throttle(60, 60);", $this->contents(self::FILE));
+    }
+
+    public function testACommentIsLeftAsItIs(): void
+    {
+        $this->write(self::FILE, "<?php // ->versions(5)\nreturn static fn(\$app) => \$app->throttle(60, 60);");
+        CommandRun::passed(new VersionNewCommand($this->project), []);
+
+        self::assertSame(
+            "<?php // ->versions(5)\n"
+                . "return static fn(\$app) => \$app\n    ->versions(2)\n    ->throttle(60, 60);",
+            $this->contents(self::FILE),
+        );
+    }
+
+    #[TestWith(["version: 1, since: '2027-01-01'"])]
+    #[TestWith(['1, "2027-01-01"'])]
+    public function testADeprecationOfAnotherFormIsLeftAsItIs(string $arguments): void
+    {
+        $this->write(self::FILE, "<?php return static fn(\$app) => \$app->versions(2)->deprecate({$arguments});");
+        $this->expectExceptionObject(new RuntimeException(sprintf(
+            "bootstrap/app.php deprecates version 1 in another form than ->deprecate(1, '%s'): nothing was written.",
+            gmdate('Y-m-d'),
+        )));
+
+        CommandRun::of(new VersionDeprecateCommand($this->project), ['1']);
     }
 
     public function testAVersionIsDeprecatedFromToday(): void
@@ -37,8 +71,9 @@ final class VersionCommandsTest extends ProjectTestCase
             "Each response of v2 now carries the headers Deprecation and Sunset, {$sunset}.\n",
             $printed,
         );
-        self::assertStringContainsString(
-            sprintf("BookRoutes::all())\n    ->deprecate(2, '%s', '%s');", gmdate('Y-m-d'), $sunset),
+        self::assertStringEndsWith(
+            sprintf("    ->versions(2)\n    ->deprecate(2, '%s', '%s')\n", gmdate('Y-m-d'), $sunset)
+                . "    ->deprecate(1, '2027-01-01', '2027-07-01');\n",
             $this->contents(self::FILE),
         );
     }
@@ -51,8 +86,8 @@ final class VersionCommandsTest extends ProjectTestCase
             "Each response of v1 now carries the Deprecation header.\n",
             CommandRun::passed($command, ['1']),
         );
-        self::assertStringContainsString(
-            "    ->deprecate(1, '2027-01-01')\n    ->version(2, ",
+        self::assertStringEndsWith(
+            "=> \$app\n    ->versions(2)\n    ->deprecate(1, '2027-01-01');\n",
             $this->contents(self::FILE),
         );
     }
@@ -71,27 +106,28 @@ final class VersionCommandsTest extends ProjectTestCase
         CommandRun::of(new VersionDeprecateCommand($this->project), $argv);
     }
 
-    public function testAnUnknownVersionWritesNothing(): void
+    public function testAVersionThatIsNotOpenWritesNothing(): void
     {
-        $this->expectExceptionObject(new RuntimeException(
-            'bootstrap/routes.php has no version 9, written as ->version(1, UserRoutes::all()): nothing was written.',
-        ));
+        $this->expectExceptionObject(new RuntimeException('The last version is 2: nothing was written.'));
 
         CommandRun::of(new VersionDeprecateCommand($this->project), ['9']);
     }
 
-    public function testAFileWithoutAVersionHasNoneToStartFrom(): void
+    public function testAFileOfAnotherFormIsLeftAsItIs(): void
     {
         $this->write(self::FILE, '<?php return 1;');
-        $this->expectExceptionMessage('bootstrap/routes.php has no version 1, written as');
+        $this->expectExceptionObject(new RuntimeException(
+            'bootstrap/app.php does not return static fn(Application $app): Application => $app...: nothing was '
+                . 'written.',
+        ));
 
         CommandRun::of(new VersionNewCommand($this->project), []);
     }
 
-    public function testOutOfAProjectThereIsNoFileOfRoutes(): void
+    public function testOutOfAProjectThereIsNoFileToWrite(): void
     {
         $this->expectExceptionObject(new RuntimeException(
-            'There is no bootstrap/routes.php here: run the command at the root of the project.',
+            'There is no bootstrap/app.php here: run the command at the root of the project.',
         ));
 
         CommandRun::of(new VersionNewCommand($this->project . '/src'), []);

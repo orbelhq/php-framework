@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Console\Commands;
 
 use InvalidArgumentException;
-use Orbel\Console\ApiRoutes;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\NewResource;
@@ -20,8 +19,7 @@ use Override;
 use RuntimeException;
 
 /**
- * `orbel make resource`: writes the domain of a resource, with its table and its test, and lists it in the last
- * version of the API.
+ * `orbel make resource`: writes the domain of a resource, with its table and its test. The API finds it.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -67,9 +65,8 @@ final readonly class MakeResourceCommand implements Command
         try {
             $names = ResourceNames::of($arguments->first() ?? '');
             $properties = array_map(Property::parse(...), array_slice($arguments->positional, 1));
-            $version = max(1, new ApiRoutes($this->basePath)->lastVersion());
 
-            return NewResource::of($names, $properties, $version);
+            return NewResource::of($names, $properties, 1);
         } catch (InvalidArgumentException $error) {
             throw new UsageException($error->getMessage(), previous: $error);
         }

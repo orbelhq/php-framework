@@ -9,6 +9,7 @@ use Orbel\Console\Commands\MakeApiCommand;
 use Orbel\Tests\Fixtures\CommandRun;
 use Orbel\Tests\Fixtures\ProjectTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 final class MakeApiCommandTest extends ProjectTestCase
 {
@@ -26,9 +27,26 @@ final class MakeApiCommandTest extends ProjectTestCase
         self::assertStringContainsString("Written: src/ProductLines/ProductLine.php\n", $printed);
         self::assertStringEndsWith("Create the tables with orbel migrate, then run orbel check.\n", $printed);
         self::assertStringContainsString(
-            '->version(3, ProductLineRoutes::all())',
-            $this->contents('bootstrap/routes.php'),
+            '->versions(3)',
+            $this->contents('bootstrap/app.php'),
         );
+        self::assertStringContainsString(
+            "final class ProductLineV3Routes\n",
+            $this->contents('src/ProductLines/ProductLineV3Routes.php'),
+        );
+    }
+
+    public function testAVersionThatCannotBeOpenedWritesNothing(): void
+    {
+        $this->write('bootstrap/app.php', '<?php return static function ($app): void {};');
+        $this->document(['/v3/lamps' => self::post(['name' => ['type' => 'string']])]);
+
+        try {
+            CommandRun::of(new MakeApiCommand($this->project), []);
+            self::fail('The command wrote a domain that no version serves.');
+        } catch (RuntimeException) {
+            self::assertDirectoryDoesNotExist($this->project . '/src/Lamps');
+        }
     }
 
     public function testAListThatMayBeNullKeepsItsRules(): void

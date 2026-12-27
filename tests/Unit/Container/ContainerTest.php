@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\Container;
 
+use App\Books\BookController;
+use App\Books\BookService;
 use Orbel\Container\Container;
 use Orbel\Container\ContainerException;
 use Orbel\Container\NotFoundException;
@@ -13,8 +15,6 @@ use Orbel\Http\Response;
 use Orbel\Tests\Fixtures\OptionalLog;
 use Orbel\Tests\Fixtures\RacedSqlite;
 use Orbel\Tests\Fixtures\Refuse;
-use Orbel\Tests\Fixtures\Shop\Books\BookController;
-use Orbel\Tests\Fixtures\Shop\Books\BookService;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\MiddlewareInterface;

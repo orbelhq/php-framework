@@ -6,8 +6,20 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Orbel finds the domains of a project: each folder of `src/` whose root has `UserRoutes`, or `OrderModule`, is served.
+  `UserV2Routes` answers from version 2 on, and a domain without one answers as before. The start stops on a controller
+  that nothing serves, on two entries of one version, and on an entry named `V1`.
+- `Application::versions(2)` opens the versions of the API, version 1 alone without it. `orbel routes` names what waits for
+  a version that is not open, under `pending` with `--json`.
+
 ### Changed
 
+- **Breaking:** `bootstrap/routes.php` is no longer read: delete it. The module of a domain has
+  `routes(Application $app): array`, which gives its routes. [UPGRADE.md](UPGRADE.md) shows both.
+- **Breaking:** `orbel version new` and `orbel version deprecate` write `bootstrap/app.php`. `orbel make resource` writes in
+  no file of `bootstrap/`, except to open the version of a resource that starts in a later one.
 - **Breaking:** PostgreSQL needs the extensions `pgsql` and `sockets` of PHP, no longer `pdo_pgsql`. A server that is
   frozen, whose connections stay open and answer nothing, no longer holds a worker for ever: a statement is given up 5
   seconds after `DATABASE_TIMEOUT`, and its request answers `503`. The next requests of the worker answer it in 5 seconds.

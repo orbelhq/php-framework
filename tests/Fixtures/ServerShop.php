@@ -12,8 +12,6 @@ use Orbel\Filesystem\Folders;
  */
 final readonly class ServerShop
 {
-    private const array BOOTSTRAP = ['/bootstrap/app.php', '/bootstrap/routes.php'];
-
     private const string MIGRATION = '/database/migrations/0001_create_books.sql';
 
     private const array ID = [
@@ -31,8 +29,8 @@ final readonly class ServerShop
         $books = Files::contents(__DIR__ . '/Shop' . self::MIGRATION);
         $books = str_replace('INTEGER PRIMARY KEY AUTOINCREMENT', self::ID[$driver] ?? '', $books);
 
-        foreach (self::BOOTSTRAP as $file) {
-            $this->write($file, Files::contents(__DIR__ . '/Shop' . $file));
+        foreach (Folders::files(__DIR__ . '/Shop', ['database']) as $file) {
+            $this->write('/' . $file, Files::contents(__DIR__ . '/Shop/' . $file));
         }
 
         $this->write(self::MIGRATION, $books . self::COPIES);

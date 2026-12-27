@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Unit\PHPStan;
 
+use App\Books\Book;
+use App\Books\BookResponse;
+use App\Books\CreateBookParams;
 use Orbel\PHPStan\FilledProperties;
 use Orbel\Tests\Fixtures\OptionalLog;
-use Orbel\Tests\Fixtures\Shop\Books\Book;
-use Orbel\Tests\Fixtures\Shop\Books\BookResponse;
-use Orbel\Tests\Fixtures\Shop\Books\CreateBookParams;
 use PHPStan\Testing\PHPStanTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
 

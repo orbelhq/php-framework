@@ -22,9 +22,12 @@ public/index.php (project)
 ```
 
 `Application::open($folder)` builds the API once per worker. It reads `.env`, builds the services, then calls the
-functions that `bootstrap/app.php` and `bootstrap/routes.php` return: what every domain shares, then the domains. Every
-route is prepared there: `Action` reads the types of its handler, and stops the start on a type that no request can
-give, a path declared twice or a contract that says less than the handler answers. No reflection is left for a request.
+function that `bootstrap/app.php` returns, what the project adds, and serves the domains. `Domains` finds them by the
+names of the files of `src/`: each folder is a `ServedDomain`, opened once with its `Entry` of each version, its
+`OrderModule` or else its `UserRoutes`. A version without an entry keeps the one before. The start stops on a file that
+would be left out without a word: two entries of a version, or a controller without an entry. Every route is prepared
+there: `Action` reads the types of its handler, and stops the start on a type that no request can give, a path declared
+twice or a contract that says less than the handler answers. No reflection is left for a request.
 
 `Wiring` builds the objects above with the first request, when `bootstrap/` has set the services and declared the routes.
 Each constructor names what its class uses, and none asks the container during a request; only `RouteHandler` has it, for

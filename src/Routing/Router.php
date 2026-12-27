@@ -23,7 +23,7 @@ final class Router
     public private(set) array $endpoints = [];
 
     /** @var array<int, Deprecation|null> each version, with its end once it is announced */
-    private array $versions = [];
+    public private(set) array $versions = [];
 
     private readonly RouteTree $tree;
 
@@ -62,7 +62,9 @@ final class Router
     public function deprecate(int $version, Deprecation $deprecation): void
     {
         if (!array_key_exists($version, $this->versions)) {
-            throw new LogicException(sprintf('The version %d is deprecated before it is declared.', $version));
+            $message = 'Version %d is not open: write ->versions(%1$d) before what names it.';
+
+            throw new LogicException(sprintf($message, $version));
         }
 
         $this->versions[$version] = $deprecation;

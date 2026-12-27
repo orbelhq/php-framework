@@ -7,6 +7,44 @@ Patch releases never need one.
 
 - `orbel make resource` and `orbel make api` write a domain for Doctrine ORM: run `composer require orbel/doctrine`
   before them.
+- `bootstrap/routes.php` is no longer read: delete it, and Orbel serves each folder of `src/` that has its routes. What it
+  held beside the domains goes to `bootstrap/app.php`, with the number of versions when there is more than one:
+
+  ```php
+  // 3.x, bootstrap/routes.php
+  return static fn(Application $app): Application => OrderModule::register($app)
+      ->version(1, UserRoutes::all())
+      ->version(2, UserV2Routes::all())
+      ->deprecate(1, '2027-01-01');
+
+  // 4.0, bootstrap/app.php
+  return static fn(Application $app): Application => $app
+      ->versions(2)
+      ->deprecate(1, '2027-01-01');
+  ```
+
+  The routes of a domain are at the root of its folder: `src/Users/UserRoutes.php`, and `src/Users/UserV2Routes.php` for
+  what version 2 changes. A domain that changes nothing answers in version 2 as in version 1.
+- The module of a domain in layers, `src/Orders/OrderModule.php`, gives its routes instead of serving them:
+
+  ```php
+  // 3.x
+  public static function register(Application $app): Application
+  {
+      $app->services([OrderRepository::class => SqlOrderRepository::class]);
+
+      return $app->version(1, OrderRoutes::all());
+  }
+
+  // 4.0
+  public static function routes(Application $app): array
+  {
+      $app->services([OrderRepository::class => SqlOrderRepository::class]);
+
+      return OrderRoutes::all();
+  }
+  ```
+
 - A project on PostgreSQL installs the extensions `pgsql` and `sockets` of PHP. `pdo_pgsql` serves only a connection that
   the project opens itself, `new Database(new PDO('pgsql:...'))`, which has no limit on a server that is frozen.
 - A `bytea` column of PostgreSQL gives a string: remove the `stream_get_contents()` around it.

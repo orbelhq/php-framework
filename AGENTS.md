@@ -65,7 +65,7 @@ says where each one keeps each concept.
   more. A folder the map does not list uses no other module. `Foundation` wires the modules together. `Codec` uses none, and `Http` never the database.
 - In an application, a domain is a flat folder with a file per role: routes, controller, params, service, model and
   response. `make resource` writes this layout. `RoleRule` holds each class to its role: only the service uses the
-  storage, only the controller HTTP, `bootstrap/routes.php` lists the routes and nothing else, and another domain or a
+  storage, only the controller HTTP, and another domain or a
   seed goes through the service, with its params and its model. A rich domain may use the layers `Domain`,
   `Application`, `Infrastructure` and `Http`; `orbel.pure` keeps its `Domain` free of Orbel (`PureRule`).
 - No speculative abstraction, factory, empty layer or pass-through class: a file or an abstraction that brings no

@@ -24,8 +24,8 @@ final class GeneratedProject
     private const array SCHEMA = ['type' => 'string', 'minLength' => 1, 'maxLength' => 80]
         + ['enum' => ['first_value', 'second_value', 'third_value']];
 
-    private const string ROUTES = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Foundation\\Application;\n\n"
-        . "return static fn(Application \$app): Application => \$app\n    ->version(1);\n";
+    private const string APP = "<?php\n\ndeclare(strict_types=1);\n\nuse Orbel\\Foundation\\Application;\n\n"
+        . "return static fn(Application \$app): Application => \$app;\n";
 
     /**
      * Writes the project in a temporary folder, gives the path of each of its files to the check, then removes it.
@@ -48,7 +48,7 @@ final class GeneratedProject
     private static function write(string $path): void
     {
         mkdir($path . '/bootstrap', recursive: true);
-        file_put_contents($path . '/bootstrap/routes.php', self::ROUTES);
+        file_put_contents($path . '/bootstrap/app.php', self::APP);
         $files = new ResourceFiles($path, Dialect::Sqlite);
 
         foreach (self::NAMES as $name) {

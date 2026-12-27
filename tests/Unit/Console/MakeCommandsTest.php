@@ -103,22 +103,7 @@ final class MakeCommandsTest extends ProjectTestCase
             'tests/Feature/ProductLinesTest.php',
             ...$domain,
             self::TABLE,
-            'bootstrap/routes.php',
         ], $this->makeProductLine()['files'] ?? null);
-    }
-
-    public function testAResourceIsListedInTheLastVersion(): void
-    {
-        $this->makeProductLine();
-
-        self::assertStringContainsString(
-            "use App\ProductLines\ProductLineRoutes;\nuse Orbel\Foundation\Application;\n",
-            $this->contents('bootstrap/routes.php'),
-        );
-        self::assertStringContainsString(
-            '->version(2, BookRoutes::all(), ProductLineRoutes::all())',
-            $this->contents('bootstrap/routes.php'),
-        );
     }
 
     public function testTheParamsOfAChangeAreAClassOfTheirOwn(): void
@@ -192,22 +177,6 @@ final class MakeCommandsTest extends ProjectTestCase
         return self::json(new MakeResourceCommand($this->project), [
             'ProductLine', 'name:string', 'price:number', 'sold_on:date', 'seen_at:datetime',
         ]);
-    }
-
-    public function testAVersionWithADomainPerLineKeepsItsForm(): void
-    {
-        $line = "\n        BookRoutes::all(),";
-        $this->write('bootstrap/routes.php', str_replace(
-            '->version(2, BookRoutes::all())',
-            "->version(\n        2,{$line}\n    )",
-            $this->contents('bootstrap/routes.php'),
-        ));
-        CommandRun::passed(new MakeResourceCommand($this->project), ['Lamp', 'name:string']);
-
-        self::assertStringContainsString(
-            "->version(\n        2,{$line}\n        LampRoutes::all(),\n    )",
-            $this->contents('bootstrap/routes.php'),
-        );
     }
 
     public function testATestThatIsThereStopsTheResource(): void

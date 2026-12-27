@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Fixtures\Shop\Books;
+namespace App\Books;
 
 use Orbel\Routing\Group;
 use Orbel\Routing\Route;

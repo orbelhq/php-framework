@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console\Commands;
 
 use Orbel\Codec\Date;
-use Orbel\Console\ApiRoutes;
+use Orbel\Console\ApiVersions;
 use Orbel\Console\Arguments;
 use Orbel\Console\Command;
 use Orbel\Console\Output;
@@ -43,8 +43,8 @@ final readonly class VersionDeprecateCommand implements Command
         }
 
         $sunset = self::sunset($arguments);
-        $routes = new ApiRoutes($this->basePath);
-        $file = $routes->write($routes->deprecating((int) $version, $sunset));
+        $versions = new ApiVersions($this->basePath);
+        $file = $versions->write($versions->deprecating((int) $version, $sunset));
         $headers = $sunset === null ? 'the Deprecation header' : "the headers Deprecation and Sunset, {$sunset}";
         $output->files($arguments, [$file], "Each response of v{$version} now carries {$headers}.");
 
