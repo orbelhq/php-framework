@@ -17,6 +17,10 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - **Breaking:** an `HttpException` never changes. `withHeaders()` and `withExtensions()` give a copy that has more, where
   `headers()` and `extensions()` replaced what the error had. The class is `final`.
 
+- An error of the database that a library wrapped in its own, such as an ORM, means what it does without it: `503` when the
+  database is busy, down or too slow. A unique constraint or a foreign key that refuses a statement answers `409`, where it was
+  a `500`, and the log names it at the `notice` level.
+
 ### Removed
 
 - **Breaking:** `Application::$container`, and the `Container` and the `Application` given to a constructor or to an

@@ -14,6 +14,7 @@ use Orbel\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Throwable;
 
 /**
@@ -29,10 +30,14 @@ final readonly class Failures
 
     public function answer(Throwable $error, ServerRequestInterface $request): ResponseInterface
     {
-        $error = self::meant(Outage::of($this->problems->of($error)));
+        $met = self::meant($this->problems->of($error));
+        $error = DatabaseFailure::of($met);
 
         if (ProblemDetails::status($error) >= 500) {
-            $this->log($error, $request);
+            $this->log(LogLevel::ERROR, $error, $request);
+        } elseif ($error !== $met) {
+            // The client reads no name of a constraint: only the log tells a fault of the code from a wrong request.
+            $this->log(LogLevel::NOTICE, $met, $request);
         }
 
         return ProblemDetails::fromThrowable($error, $this->isDebug, RequestId::instance($request));
@@ -58,9 +63,9 @@ final readonly class Failures
      * Its message is a value of the line, never the text whose placeholders are replaced: it can hold what a client
      * sent.
      */
-    private function log(Throwable $error, ServerRequestInterface $request): void
+    private function log(string $level, Throwable $error, ServerRequestInterface $request): void
     {
-        $this->logger->error('Request failed: {error}', [
+        $this->logger->log($level, 'Request failed: {error}', [
             'error' => ThrowableContext::summary($error),
             'exception' => $error,
             'method' => $request->getMethod(),

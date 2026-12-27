@@ -16,7 +16,9 @@ use PDOException;
  */
 final class Refusal
 {
-    private const string LINKED = 'Another row depends on this one, or the row that it names does not exist.';
+    public const string TAKEN = 'Another row already has one of these values.';
+
+    public const string LINKED = 'Another row depends on this one, or the row that it names does not exist.';
 
     private const string UNFIT = 'A value does not fit its column, such as a number or a text too large for it.';
 
@@ -26,6 +28,11 @@ final class Refusal
     public static function isTaken(PDOException $error): bool
     {
         return array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isTaken($error));
+    }
+
+    public static function isLinked(PDOException $error): bool
+    {
+        return array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isLinked($error));
     }
 
     /**
@@ -43,10 +50,8 @@ final class Refusal
      */
     public static function of(PDOException $error): RefusedException|PDOException
     {
-        $isLinked = array_any(Dialect::cases(), static fn(Dialect $dialect): bool => $dialect->isLinked($error));
-
         return match (true) {
-            $isLinked => new RefusedException(self::LINKED, $error),
+            self::isLinked($error) => new RefusedException(self::LINKED, $error),
             in_array($error->errorInfo[0] ?? null, self::UNFITS, true) => new RefusedException(self::UNFIT, $error),
             default => $error,
         };
