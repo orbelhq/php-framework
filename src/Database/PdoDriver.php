@@ -9,7 +9,7 @@ use PDO;
 use PDOStatement;
 
 /**
- * SQLite, MySQL, and each connection that the project opens itself.
+ * MySQL, and each connection that the project opens itself on another server. {@see SqliteDriver} adds the turns.
  *
  * @internal Orbel runs it for you: it is not part of the public API and may change in a minor release.
  */
@@ -18,6 +18,16 @@ final readonly class PdoDriver implements Driver
     public function __construct(private PDO $pdo)
     {
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    }
+
+    /**
+     * The driver of an open connection.
+     */
+    public static function of(PDO $pdo): Driver
+    {
+        return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === Dialect::Sqlite->value
+            ? new SqliteDriver($pdo)
+            : new self($pdo);
     }
 
     #[Override]
@@ -61,14 +71,10 @@ final readonly class PdoDriver implements Driver
         return (int) $this->pdo->lastInsertId();
     }
 
-    /**
-     * SQLite takes its write lock at once: two transactions that read, then write, wait for each other instead of
-     * failing.
-     */
     #[Override]
     public function begin(): void
     {
-        $this->isSqlite() ? $this->pdo->exec('BEGIN IMMEDIATE') : $this->pdo->beginTransaction();
+        $this->pdo->beginTransaction();
     }
 
     /**
@@ -77,9 +83,7 @@ final readonly class PdoDriver implements Driver
     #[Override]
     public function commit(): void
     {
-        if ($this->isSqlite()) {
-            $this->pdo->exec('COMMIT');
-        } elseif ($this->pdo->inTransaction()) {
+        if ($this->pdo->inTransaction()) {
             $this->pdo->commit();
         }
     }
@@ -87,7 +91,7 @@ final readonly class PdoDriver implements Driver
     #[Override]
     public function rollBack(): void
     {
-        $this->isSqlite() ? $this->pdo->exec('ROLLBACK') : $this->pdo->rollBack();
+        $this->pdo->rollBack();
     }
 
     #[Override]
@@ -121,10 +125,5 @@ final readonly class PdoDriver implements Driver
         $statement->execute($values);
 
         return $statement;
-    }
-
-    private function isSqlite(): bool
-    {
-        return $this->name() === Dialect::Sqlite->value;
     }
 }

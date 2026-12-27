@@ -113,6 +113,18 @@ another one, once a second at most, until the address leads to the new server. M
 `Retry-After`, the old connection serves the reads, and `/ready` stays `200` with `"database": "read_only"`. Each worker
 that answers `/ready` tells the log when that changes; under PHP-FPM, each call does while the database only reads.
 
+A file of SQLite takes one write at a time, and its lock keeps no order: a write that waits for it sleeps, for up to
+100 ms, while others take it again and again. The workers share no memory, but they share the disk. So a transaction, or
+a statement alone that writes, first waits for the lock of `<database>-turn` (`Turns`), where the kernel wakes it. It is
+then alone to ask SQLite, and lets the next one in as soon as its transaction is open. When that one ends, it writes a
+byte in the pipe `<database>-bell` (`Bell`), which wakes the one that asks. After the `busy_timeout` of the connection,
+5 seconds, a write answers `503` with `Retry-After`.
+
+The lock of SQLite still guards the data. A process that dies leaves its turn, and a lost ring costs 10 ms. Every worker
+and command that opens the file on the same machine takes turns; the kernel wakes all those that wait, so the order is
+close, not strict. A program that writes without Orbel, a script (`runScript()`), a `VACUUM` and a `PRAGMA` wait for
+SQLite alone. PostgreSQL, MySQL and a database in memory have no turns.
+
 ### A request that is sent twice
 
 `Route::post(...)->idempotent()` runs `Idempotency` inside the middlewares of the route: a client is signed in before it
@@ -146,7 +158,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Codec` | JSON and dates, written and read one way everywhere. It uses no other module | `Json`, `Date` |
 | `Domain` | What a business rule says without naming HTTP: its refusals | `RefusedException`, `TakenException` |
 | `Data` | The mark of a model, a page of a list, fake rows for the seeds | `Model`, `Page`, `PageRequest`, `Seeder` |
-| `Database` | SQL, always bound, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. PDO speaks to SQLite and MySQL, and the extension `pgsql` to PostgreSQL: PDO has no limit on the answer of a frozen server. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL | `Database`, `Driver`, `Dialect`, `DatabaseUrl`, `Migrator`, `MigrationLock` |
+| `Database` | SQL, always bound, on a connection that each request of a worker checks, and leaves when its server takes no write, and whose statements it limits (`DATABASE_TIMEOUT`); the replica of `DATABASE_READ_URL`; migrations. PDO speaks to SQLite and MySQL, and the extension `pgsql` to PostgreSQL: PDO has no limit on the answer of a frozen server. `Dialect` alone knows what differs between SQLite, PostgreSQL and MySQL; `Turns` orders the writes of SQLite | `Database`, `Driver`, `Dialect`, `DatabaseUrl`, `Turns`, `Migrator`, `MigrationLock` |
 | `Idempotency` | The answer of a `POST` or a `PATCH` that its client sends twice, kept in the transaction of its writes | `Idempotency`, `Keys` |
 | `Session` | Opaque bearer tokens, or the session cookie with a CSRF token; only their hash is stored | `Sessions`, `SessionStore`, `RequireSession` |
 | `Throttle` | A middleware that limits each client | `Throttle` |
@@ -158,7 +170,7 @@ a line that no code needs any more, and `ProjectSettings` a cycle in that map. `
 | `Container` | A PSR-11 container that builds a class from the types of its constructor | `Container` |
 | `Mcp` | The JSON-RPC messages of the Model Context Protocol, whatever the transport | `Server`, `Tools` |
 | `Console` | The `orbel` command line; `Templates/` holds the files of `make resource` | `Kernel`, `CommandList`, `ResourceFiles` |
-| `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule`, `PureRule` |
+| `PHPStan` | The rules of the Orbel limits, loaded by `extension.neon` here and in every project, never by a running API | `FunctionSizeRule`, `RoleRule`, `TablesRule`, `PureRule` |
 | `Testing` | The base class of the tests of a project: an API of its own for each test, called without a server, on a database that only the tests use | `TestCase`, `TestDatabase` |
 
 Other folders:
@@ -195,6 +207,11 @@ write this layout, with the package `orbel/doctrine`. A class of any other name,
 client of another API, sits beside them. A service and a controller are `readonly` (`ReadonlyRule`): a worker shares
 them between the requests.
 
+`RoleRule` reads the names of a file. `TablesRule` reads the whole project, and refuses what a name does not show: a table
+that a value gives (`HeldCollector`), or a class between the controller and the database (`PartCollector`, `Leads`). A
+class without a role that opens the tables belongs to the service. `Storage` lists what reaches a database, and
+`DatabaseClasses` finds the wrappers that it does not know.
+
 A domain with rules of its own weight may be written in layers instead, and `RoleRule` holds them the same way:
 
 | Layer | Holds | Uses |
@@ -205,8 +222,8 @@ A domain with rules of its own weight may be written in layers instead, and `Rol
 | `Orders\Http` | The routes, the controller, the params and the responses | `Application`, `Domain` |
 | `Orders\OrderModule` | `register()`: binds each port to its adapter, gives the errors a status, declares the routes | All of them |
 
-`orbel.pure` in `phpstan.neon.dist` lists the namespaces that use nothing but themselves and the values of PHP, such as
-`App\Orders\Domain`: `PureRule` refuses the classes of Orbel, of a PSR or of PDO there, `PureCallRule` the functions that
+A layer `Domain` uses nothing but itself and the values of PHP, and so do the namespaces that `orbel.pure` lists in
+`phpstan.neon.dist`: `PureRule` refuses the classes of Orbel, of a PSR or of PDO there, `PureCallRule` the functions that
 reach a file, a server or a setting, and `ProjectSettings` a namespace that holds no code.
 
 ## Extending the core

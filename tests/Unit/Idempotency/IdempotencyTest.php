@@ -15,7 +15,7 @@ final class IdempotencyTest extends IdempotencyContract
     {
         parent::tearDown();
 
-        foreach (['', '-wal', '-shm'] as $end) {
+        foreach (['', '-wal', '-shm', '-turn', '-bell'] as $end) {
             Files::remove(self::file() . $end);
         }
     }

@@ -8,6 +8,7 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
+- PHP 8.6 is supported: every change is tested on it, on Linux and on macOS.
 - Orbel finds the domains of a project: each folder of `src/` whose root has `UserRoutes`, or `OrderModule`, is served.
   `UserV2Routes` answers from version 2 on, and a domain without one answers as before. The start stops on a controller
   that nothing serves, on two entries of one version, and on an entry named `V1`.
@@ -46,6 +47,40 @@ All notable changes to `orbel/framework` are documented here. The format follows
   action. `services()` and `service()` take their place. A worker does not start while a class behind a route, or its
   handler, names either one: it says which.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
+
+## [3.8.1] - 2026-12-26
+
+### Fixed
+
+- With SQLite, the writes of all the workers and commands of a machine take turns, nearly in the order in which they
+  came. Under many writes at once, one could wait for more than half a second, asleep, while others passed before it.
+  Two files beside the database, `-turn` and `-bell`, hold the turns. The extension `posix`, which the images of PHP
+  have, wakes the next write at once; without it they still take turns, and fewer of them run in a second.
+- With SQLite, `replica()` refuses a write hidden in a `select()`, such as an `INSERT ... RETURNING`, as a server does.
+
+## [3.8.0] - 2026-12-26
+
+### Changed
+
+- `orbel check` keeps the tables behind the service by the types of the whole project, and no longer by the names of one
+  file:
+  - A controller, a response, params, a model, a job, the routes, `Http` and `Application` hold no table, even one that a
+    service, a container or a variable gives.
+  - The check follows what leads to the tables, however many classes, traits and functions stand between: only the service
+    of the domain uses it, and another domain or a seed calls this service.
+  - `Http` uses no port that an adapter on the tables fills: it calls a use case.
+  - A module, `bootstrap/` and `public/` only give `Tables` or `Database` to what opens them.
+  - An interface, a trait, an enum and a function have the role of their folder, as a class has. So has each class of a
+    file that declares several.
+  - Doctrine, Eloquent and the other libraries of databases, a class that wraps PDO, and the functions such as
+    `pg_connect()` are storage too.
+- A layer `Domain` is pure without a line in `orbel.pure`, which still lists the namespaces of another name.
+- A class whose name ends with `Jobs` has a role: it calls the service, and knows neither HTTP nor the storage.
+
+### Fixed
+
+- Two `orbel make` commands at once, such as `make migration`, that choose the same new file no longer overwrite each
+  other: one writes it, and the other fails.
 
 ## [3.7.2] - 2026-12-25
 
@@ -1388,7 +1423,9 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.7.2...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.8.1...HEAD
+[3.8.1]: https://github.com/orbelhq/php-framework/compare/v3.8.0...v3.8.1
+[3.8.0]: https://github.com/orbelhq/php-framework/compare/v3.7.2...v3.8.0
 [3.7.2]: https://github.com/orbelhq/php-framework/compare/v3.7.1...v3.7.2
 [3.7.1]: https://github.com/orbelhq/php-framework/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/orbelhq/php-framework/compare/v3.6.0...v3.7.0

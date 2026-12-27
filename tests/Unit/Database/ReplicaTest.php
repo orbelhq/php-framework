@@ -104,7 +104,7 @@ final class ReplicaTest extends TestCase
     public function testEveryWriteIsRefusedWithOrWithoutAReplica(Closure $write): void
     {
         $alone = Database::open('sqlite::memory:', '');
-        $refusal = 'A replica only reads: write with the tables or the database that it comes from.';
+        $refusal = 'A replica only reads: write with the database that it comes from.';
 
         self::assertSame($refusal, self::refusal($write, $alone->replica()));
         self::assertSame($refusal, self::refusal($write, $this->database->replica()));
@@ -125,6 +125,17 @@ final class ReplicaTest extends TestCase
 
         yield 'transaction' => [static fn(Database $replica): int => $replica->transaction(static fn(): int => 1)];
 
+    }
+
+    public function testAWriteHiddenInAReadIsRefusedWithoutAFileToo(): void
+    {
+        $write = static fn(Database $replica): array => $replica->select('DELETE FROM places RETURNING name');
+
+        self::assertSame(
+            'A replica only reads: this statement writes.',
+            self::refusal($write, $this->database->replica()),
+        );
+        self::assertSame('main', self::place($this->database));
     }
 
     /**

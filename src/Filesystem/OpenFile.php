@@ -24,9 +24,9 @@ final class OpenFile
     }
 
     /**
-     * Takes the lock of the file, as `flock()` does, waiting for it.
+     * Takes the lock of the file, as `flock()` does, waiting for it, or gives it back.
      *
-     * @param LOCK_EX $operation
+     * @param LOCK_EX|LOCK_UN $operation
      *
      * @throws FilesystemException when it cannot be taken
      */

@@ -13,8 +13,10 @@ use Orbel\Console\Commands\MigrateCommand;
 use Orbel\Console\TableSql;
 use Orbel\Database\Database;
 use Orbel\Database\Dialect;
+use Orbel\Filesystem\Files;
 use Orbel\Idempotency\Keys;
 use Orbel\Tests\Fixtures\CommandRun;
+use Orbel\Tests\Fixtures\Processes;
 use Orbel\Tests\Fixtures\ProjectTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
@@ -35,6 +37,26 @@ final class MakeCommandsTest extends ProjectTestCase
             "-- create_orders: applied once by orbel migrate, in a transaction.\n",
             $this->contents('database/migrations/0002_create_orders.sql'),
         );
+    }
+
+    public function testMigrationsMadeAtOnceNeverShareAFile(): void
+    {
+        $code = <<<'PHP'
+            require $argv[1] . '/vendor/autoload.php';
+            $command = new Orbel\Console\Commands\MakeMigrationCommand($argv[2]);
+            time_sleep_until((float) $argv[3]);
+            try {
+                Orbel\Tests\Fixtures\CommandRun::passed($command, ['create_orders']);
+            } catch (RuntimeException $error) {
+                exit(str_contains($error->getMessage(), 'exists') ? 9 : 1);
+            }
+            PHP;
+        $start = sprintf('%.3F', microtime(true) + 0.5);
+        $exits = Processes::exits([PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->project, $start], 8);
+        $made = Files::matching($this->project . '/database/migrations/*_create_orders.sql');
+
+        self::assertNotEmpty($made);
+        self::assertSame([...array_fill(0, count($made), 0), ...array_fill(0, 8 - count($made), 9)], $exits);
     }
 
     public function testTheTableOfTheIdempotencyKeysIsWrittenWhole(): void

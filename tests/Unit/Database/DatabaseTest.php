@@ -112,6 +112,7 @@ final class DatabaseTest extends TestCase
         $database = new Database(new MysqlOnSqlite());
         $database->runScript('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT)');
         $database->transaction(self::add(...));
+        self::assertSame([['name' => 'php']], $database->select('SELECT name FROM tags'));
         $fail = static function (Database $database): never {
             self::add($database);
 

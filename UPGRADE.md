@@ -139,6 +139,23 @@ Patch releases never need one.
 - A class that extends `HttpException` becomes an error of its domain, which `$app->problems()` gives its status.
 - A call to `Logger::request()` is removed: Orbel gives the ids of the request to any PSR-3 logger.
 
+## From 3.7 to 3.8
+
+The API runs as before; `orbel check` refuses more code. Where it now says no:
+
+- A controller, a job or a class of `Http` that uses a query of its domain, such as `UserSearch`, or a table that the
+  service gives: write a method of the service that answers the model.
+- A class that uses the query of another domain, or its repository: call the service of that domain.
+- `Tables`, `Database` or `PDO` in a trait, an enum or an interface of `Domain` or `Application`: move this code to
+  `Infrastructure`, behind a port.
+- A port of `Domain` that `Http` calls: write the use case between them.
+- `$app->service(Tables::class)->of(...)` in a module, `bootstrap/` or `public/`: move the query to a service or to an
+  adapter that receives `Tables`. A factory still gives it: `static fn(Tables $tables) => new SqlOrders($tables, 50)`.
+- `new PDO(...)` or the connection of a library in a module or in `bootstrap/`: open it in the adapter that uses it.
+- The service, the controller, the params, a use case or an adapter of a domain in `bootstrap/app.php`: bind the port in
+  the module of the domain.
+- A class of Orbel or of a library in a layer `Domain` that `orbel.pure` did not list: ask a port for it.
+
 ## From 3.6 to 3.7
 
 No signature breaks. A project may have to change:

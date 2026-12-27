@@ -54,7 +54,7 @@ major and minor numbers. Each repository tags its own patch releases.
 | 3.x (released 2026-12-23) | Until 2028-06-23 | Until 2028-12-23 |
 | Each next major | 18 months | 2 years |
 
-The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 from 1.2), 64-bit
+The supported PHP versions of a release are those tested in its CI matrix (8.4 and 8.5 from 1.2, 8.6 from 3.9), 64-bit
 builds only.
 
 ## Deprecations
@@ -80,9 +80,11 @@ Rulesets > New ruleset > Import a ruleset:
   force push, changes land through a pull request with resolved threads, and the CI must pass on every PHP version.
 - `legacy-branches.json` protects `0.x` and `1.x` the same way, and also requires the `Legacy` check that those
   branches still run.
+- `php-8.6-macos.json` requires the checks `PHP 8.6` and `macOS`, only on the branches whose CI runs them: a pull
+  request to another one would wait for them for ever. Add a branch once its CI runs both.
 - `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
 
-In an emergency, only the maintainer named in `.github/CODEOWNERS` can bypass the rules of the branches. Any
+In an emergency, only the maintainers that each file lists in `bypass_actors` can bypass its rules on the branches. Any
 repository admin can bypass those of the tags.
 
 ## Releasing

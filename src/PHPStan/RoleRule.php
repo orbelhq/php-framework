@@ -8,7 +8,9 @@ use Override;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
+use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
+use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Keeps each class of a domain to its role: the controller knows HTTP and calls the service, the service knows the
@@ -28,10 +30,11 @@ final readonly class RoleRule implements Rule
         'Routes' => ['Infrastructure', 'Module'],
         'Controller' => ['Routes', 'Infrastructure', 'Module'],
         'Http' => ['Infrastructure', 'Module'],
+        'Jobs' => self::INNER,
         'Service' => ['Routes', 'Controller', 'Response', 'Http', 'Module'],
-        'Response' => ['Routes', 'Controller', 'Service', 'Params', 'Infrastructure', 'Module'],
-        'Params' => ['Routes', 'Controller', 'Service', 'Response', 'Infrastructure', 'Module'],
-        'Model' => ['Routes', 'Controller', 'Service', 'Response', 'Params', 'Http', 'Module'],
+        'Response' => ['Routes', 'Controller', 'Service', 'Params', 'Infrastructure', 'Module', 'Jobs'],
+        'Params' => ['Routes', 'Controller', 'Service', 'Response', 'Infrastructure', 'Module', 'Jobs'],
+        'Model' => ['Service', 'Params', 'Jobs', ...self::INNER],
         'Domain' => [...self::ENTRY, 'Service', 'Application', 'Infrastructure'],
         'Application' => [...self::ENTRY, 'Infrastructure'],
         'Infrastructure' => self::ENTRY,
@@ -39,37 +42,39 @@ final readonly class RoleRule implements Rule
     ];
 
     /** What faces the client, and the module that starts the domain: no layer inside knows it. */
-    private const array ENTRY = ['Routes', 'Controller', 'Response', 'Params', 'Http', 'Module'];
+    private const array ENTRY = ['Routes', 'Controller', 'Response', 'Params', 'Http', 'Module', 'Jobs'];
+
+    /** What a job, or a model, never uses: it runs without a request, and the module binds the adapters. */
+    private const array INNER = ['Routes', 'Controller', 'Response', 'Http', 'Infrastructure', 'Module'];
 
     /** The roles that no other domain uses, and no seed. */
-    private const array PRIVATE = ['Routes', 'Controller', 'Response', 'Http', 'Infrastructure', 'Module'];
+    private const array PRIVATE = ['Routes', 'Controller', 'Response', 'Http', 'Infrastructure', 'Module', 'Jobs'];
 
-    private const array WITHOUT_STORAGE = [
-        ...['Routes', 'Controller', 'Http', 'Response', 'Params', 'Model'],
-        ...['Domain', 'Application'],
+    /** The roles that what starts the API never uses. */
+    private const array STARTED = [
+        ...['Routes', 'Controller', 'Params', 'Response', 'Service', 'Jobs'],
+        ...['Application', 'Infrastructure'],
     ];
 
-    private const array WITHOUT_HTTP = ['Service', 'Params', 'Model', 'Domain', 'Application'];
-
-    /** Doctrine is storage too, but for the attributes and the collections that a model has. */
-    private const string STORAGE = '/^(?:Orbel\\\\Database\\\\|PDO|mysqli|SQLite3'
-        . '|Orbel\\\\Doctrine\\\\|Doctrine\\\\Persistence\\\\'
-        . '|Doctrine\\\\ORM\\\\(?!Mapping\\\\)|Doctrine\\\\DBAL\\\\(?!Types\\\\Types\z))/i';
+    private const array WITHOUT_HTTP = ['Service', 'Params', 'Model', 'Domain', 'Application', 'Jobs'];
 
     /** A service still stores a file that a client sent. */
     private const string HTTP = '/^(?:Orbel\\\\Http\\\\|Orbel\\\\Routing\\\\|Nyholm\\\\Psr7\\\\'
         . '|Psr\\\\Http\\\\(?!Message\\\\UploadedFileInterface\z))/i';
 
-    /** The folder of the namespace `Bootstrap\Middleware`, in any case. */
-    private const string MIDDLEWARE = '#^bootstrap/middleware/#i';
-
     private const string TECHNICAL = '%s: a middleware of bootstrap/ is technical, it uses no storage, and nothing of '
         . 'a domain but its routes or its module. One of a domain goes in its folder.';
+
+    private const string STARTS = '%s: bootstrap/ and public/ start the API. They use the core and the errors of a '
+        . 'domain, and bind a port; the database is only given, as Orbel\Doctrine\Entities or Orbel\Database\Database.';
 
     private const string INSIDE = '%s is not for this role: routes use the controller, which uses the service, which '
         . 'uses the model. In layers, Http uses Application, which uses Domain; Infrastructure implements their ports.';
 
     private const string STORED = '%s is storage, which only the service or the Infrastructure of a domain uses.';
+
+    private const string OPENED = '%s opens the storage: a module gives Orbel\Doctrine\Entities, or '
+        . 'Orbel\Database\Database, to an adapter.';
 
     private const string ASKED = '%s is HTTP, which only the controller or the Http of a domain uses.';
 
@@ -84,44 +89,78 @@ final readonly class RoleRule implements Rule
     #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
-        $nodes = $node->getNodes();
         $file = substr($scope->getFile(), strlen($this->project) + 1);
-        $own = Role::declaredIn($nodes);
-        $isSeed = str_starts_with($file, 'database/');
-        $refusal = match (true) {
-            preg_match(self::MIDDLEWARE, $file) === 1 => self::inMiddleware(...),
-            $own !== null, $isSeed => static fn(string $class): string => self::refusal($own, $class),
-            default => static fn(): string => '',
-        };
+        $errors = array_map(self::errors(...), CodePart::in($file, $node->getNodes()));
 
-        return ClassNames::errors($nodes, 'orbel.role', $refusal);
+        return array_merge(...$errors);
     }
 
     /**
-     * Why a technical middleware may not use a class, empty when it may.
+     * An error on the line of each name that the part may not use.
+     *
+     * @return list<IdentifierRuleError>
      */
-    private static function inMiddleware(string $class): string
+    private static function errors(CodePart $part): array
     {
-        $isRefused = !in_array(Role::of($class)->name ?? 'Routes', ['Routes', 'Module', ''], true)
-            || preg_match(self::STORAGE, $class) === 1;
+        $errors = [];
 
-        return $isRefused ? sprintf(self::TECHNICAL, $class) : '';
-    }
+        foreach ($part->uses as $use) {
+            $refusal = self::refusal($part, $use->name);
 
-    /**
-     * Why a class of a role, or a seed, may not use a class, empty when it may.
-     */
-    private static function refusal(?Role $own, string $class): string
-    {
-        $used = Role::of($class);
-
-        if ($used === null || $own?->isBeside($used) === false) {
-            return self::concern($own->name ?? '', $class);
+            if ($refusal !== '') {
+                $errors[] = RuleErrorBuilder::message($refusal)->identifier('orbel.role')->line($use->line)->build();
+            }
         }
 
-        return $own?->domain === $used->domain
-            ? self::inside($own, $used, $class)
-            : self::fromElsewhere($used, $class);
+        return $errors;
+    }
+
+    /**
+     * Why the part may not use a class or a function, empty when it may.
+     */
+    private static function refusal(CodePart $part, string $name): string
+    {
+        return match (true) {
+            $part->isMiddleware() => self::inMiddleware($name),
+            $part->starts() => self::inStart($name),
+            $part->isShared() => '',
+            default => self::inDomain($part, $name),
+        };
+    }
+
+    /**
+     * Why a technical middleware may not use a class.
+     */
+    private static function inMiddleware(string $name): string
+    {
+        $isAllowed = in_array(Role::of($name)->name ?? '', ['Routes', 'Module', 'Jobs', ''], true);
+
+        return $isAllowed && !Storage::has($name) ? '' : sprintf(self::TECHNICAL, $name);
+    }
+
+    /**
+     * Why the rest of `bootstrap/`, or `public/`, may not use a class.
+     */
+    private static function inStart(string $name): string
+    {
+        $isRefused = in_array(Role::of($name)?->name, self::STARTED, true) || self::isOpened($name);
+
+        return $isRefused ? sprintf(self::STARTS, $name) : '';
+    }
+
+    /**
+     * Why a class of a role, or a seed, may not use a class.
+     */
+    private static function inDomain(CodePart $part, string $name): string
+    {
+        $own = $part->unit->role;
+        $used = Role::of($name);
+
+        if ($used === null || $own?->isBeside($used) === false) {
+            return self::concern($part, $name);
+        }
+
+        return $own?->domain === $used->domain ? self::inside($own, $used, $name) : self::fromElsewhere($used, $name);
     }
 
     private static function inside(Role $own, Role $used, string $class): string
@@ -136,15 +175,28 @@ final readonly class RoleRule implements Rule
             : '';
     }
 
-    private static function concern(string $role, string $class): string
+    private static function concern(CodePart $part, string $name): string
     {
-        $isStorage = preg_match(self::STORAGE, $class) === 1 && in_array($role, self::WITHOUT_STORAGE, true);
-        $isHttp = preg_match(self::HTTP, $class) === 1 && in_array($role, self::WITHOUT_HTTP, true);
+        $isHttp = preg_match(self::HTTP, $name) === 1
+            && in_array($part->unit->role?->name, self::WITHOUT_HTTP, true);
 
-        return match (true) {
-            $isStorage => sprintf(self::STORED, $class),
-            $isHttp => sprintf(self::ASKED, $class),
+        return $isHttp ? sprintf(self::ASKED, $name) : self::stored($part, $name);
+    }
+
+    private static function stored(CodePart $part, string $name): string
+    {
+        return match ($part->reach) {
+            Reach::Closed => Storage::has($name) ? sprintf(self::STORED, $name) : '',
+            Reach::Hands => self::isOpened($name) ? sprintf(self::OPENED, $name) : '',
             default => '',
         };
+    }
+
+    /**
+     * Whether the name opens the tables, where the database is only given.
+     */
+    private static function isOpened(string $name): bool
+    {
+        return Storage::gives($name) && !Storage::isHandle($name);
     }
 }
