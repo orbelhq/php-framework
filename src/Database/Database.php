@@ -165,7 +165,13 @@ final readonly class Database
         return $this->execute(
             $this->connection->writable(),
             [$sql, $values],
-            static fn(PDOStatement $statement): int => $statement->rowCount(),
+            static function (PDOStatement $statement): int {
+                $count = $statement->rowCount();
+                // The rows of a `RETURNING`, which nobody reads here, would keep the transaction from ending.
+                $statement->closeCursor();
+
+                return $count;
+            },
         );
     }
 

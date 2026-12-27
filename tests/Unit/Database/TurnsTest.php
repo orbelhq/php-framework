@@ -161,6 +161,14 @@ final class TurnsTest extends TestCase
         self::assertSame([['count' => 2]], $this->database->select('SELECT COUNT(*) AS count FROM notes'));
     }
 
+    public function testAWriteWhoseRowsNobodyReadsIsKept(): void
+    {
+        $this->database->run('INSERT INTO notes (writer) VALUES (?), (?) RETURNING id', ['first', 'next']);
+
+        self::assertFalse($this->database->inTransaction());
+        self::assertSame([['count' => 2]], $this->open()->select('SELECT COUNT(*) AS count FROM notes'));
+    }
+
     public function testAReplicaRefusesAWriteThatGivesRowsBack(): void
     {
         $this->expectException(DatabaseException::class);
