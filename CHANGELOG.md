@@ -8,7 +8,6 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 ### Added
 
-- PHP 8.6 is supported: every change is tested on it, on Linux and on macOS.
 - Orbel finds the domains of a project: each folder of `src/` whose root has `UserRoutes`, or `OrderModule`, is served.
   `UserV2Routes` answers from version 2 on, and a domain without one answers as before. The start stops on a controller
   that nothing serves, on two entries of one version, and on an entry named `V1`.
@@ -53,6 +52,17 @@ All notable changes to `orbel/framework` are documented here. The format follows
 - With SQLite, an integer given to a statement is one, also beside what the database computes: `HAVING COUNT(*) > ?` was
   never true, as the value left as a text. So it no longer equals a text that the database computes, or that a column
   without a type holds: give a string there. A decimal still leaves as a text: write `CAST(? AS REAL)` beside an `AVG()`.
+
+## [3.8.2] - 2026-12-27
+
+### Added
+
+- PHP 8.6 is supported: every change is tested on it, on Linux and on macOS.
+
+### Fixed
+
+- With a file of SQLite, `Database::run()` keeps a write that has a `RETURNING`: since 3.8.1 it threw
+  "SQL statements in progress" and wrote nothing. `select()`, which gives these rows, already kept it.
 
 ## [3.8.1] - 2026-12-26
 
@@ -1429,7 +1439,8 @@ The first stable version: from now on, a minor release never breaks your code, a
 - Strict quality gate from the first commit: PHPStan level max with strict rules and no baseline,
   PHP-CS-Fixer (PER-CS 2.0), PHPUnit, CI on PHP 8.2 to 8.5.
 
-[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.8.1...HEAD
+[Unreleased]: https://github.com/orbelhq/php-framework/compare/v3.8.2...HEAD
+[3.8.2]: https://github.com/orbelhq/php-framework/compare/v3.8.1...v3.8.2
 [3.8.1]: https://github.com/orbelhq/php-framework/compare/v3.8.0...v3.8.1
 [3.8.0]: https://github.com/orbelhq/php-framework/compare/v3.7.2...v3.8.0
 [3.7.2]: https://github.com/orbelhq/php-framework/compare/v3.7.1...v3.7.2
