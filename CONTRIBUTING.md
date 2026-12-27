@@ -75,6 +75,6 @@ contributions are accepted under the [Developer Certificate of Origin](https://d
   open pull requests, but the rulesets still apply to them (no direct push, no force push, CI and a
   single commit required on `3.x`, `main` and `N.x`).
 - Only maintainers hold the **Admin** role. They merge pull requests and publish releases.
-- Only the maintainer named in `.github/CODEOWNERS` can bypass the rulesets of the branches, an admin cannot.
-  That maintainer fast-forwards `main`.
-- A pull request is merged only after the approval of the maintainer named in `.github/CODEOWNERS`.
+- Only the maintainers that a file of `.github/rulesets/` lists in `bypass_actors` can bypass its rules on the
+  branches; the **Admin** role alone does not allow it. They fast-forward `main`.
+- A pull request is merged only after the approval of a maintainer of the team named in `.github/CODEOWNERS`.

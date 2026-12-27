@@ -84,7 +84,7 @@ Rulesets > New ruleset > Import a ruleset:
   request to another one would wait for them for ever. Add a branch once its CI runs both.
 - `tags.json` protects the `v*` release tags: only a repository admin can create, move or delete one.
 
-In an emergency, only the maintainer named in `.github/CODEOWNERS` can bypass the rules of the branches. Any
+In an emergency, only the maintainers that each file lists in `bypass_actors` can bypass its rules on the branches. Any
 repository admin can bypass those of the tags.
 
 ## Releasing
