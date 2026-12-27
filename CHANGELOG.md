@@ -10,6 +10,11 @@ All notable changes to `orbel/framework` are documented here. The format follows
 
 - PHP 8.6 is supported: every change is tested on it, on Linux and on macOS.
 
+### Fixed
+
+- With a file of SQLite, `Database::run()` keeps a write that has a `RETURNING`: since 3.8.1 it threw
+  "SQL statements in progress" and wrote nothing. `select()`, which gives these rows, already kept it.
+
 ## [3.8.1] - 2026-12-26
 
 ### Fixed
