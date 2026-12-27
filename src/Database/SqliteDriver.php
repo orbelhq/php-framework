@@ -139,8 +139,9 @@ final class SqliteDriver implements Driver
     private function execute(string $sql, array $values, Closure $result): mixed
     {
         $statement = $this->pdo->prepare($sql);
-        $work = static function () use ($statement, $values, $result): mixed {
-            $statement->execute($values);
+        self::bind($statement, $values);
+        $work = static function () use ($statement, $result): mixed {
+            $statement->execute();
             $read = $result($statement);
             // The rows that a `RETURNING` gives and that nobody read would keep the transaction from ending.
             $statement->closeCursor();
@@ -149,6 +150,20 @@ final class SqliteDriver implements Driver
         };
 
         return $this->takesTurn($statement) ? Transaction::run($this, $work) : $work();
+    }
+
+    /**
+     * PDO sends a value as a text unless told otherwise. SQLite puts a text after any number, so that `COUNT(*) > ?`
+     * would never be true, and only turns it into a number beside a column of that type.
+     *
+     * @param array<array-key, mixed> $values
+     */
+    private static function bind(PDOStatement $statement, array $values): void
+    {
+        foreach ($values as $key => $value) {
+            $place = is_int($key) ? $key + 1 : $key;
+            $statement->bindValue($place, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
     }
 
     /**

@@ -48,6 +48,12 @@ All notable changes to `orbel/framework` are documented here. The format follows
   handler, names either one: it says which.
 - **Breaking:** `HttpException::causedBy()` and `Logger::request()`, deprecated in 3.3.
 
+### Fixed
+
+- With SQLite, an integer given to a statement is one, also beside what the database computes: `HAVING COUNT(*) > ?` was
+  never true, as the value left as a text. So it no longer equals a text that the database computes, or that a column
+  without a type holds: give a string there. A decimal still leaves as a text: write `CAST(? AS REAL)` beside an `AVG()`.
+
 ## [3.8.1] - 2026-12-26
 
 ### Fixed
