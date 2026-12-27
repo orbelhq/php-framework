@@ -73,11 +73,11 @@ final readonly class Property
     }
 
     /**
-     * The property of the model.
+     * The property of the model, which only its own rules change.
      */
     public function stored(): string
     {
-        return $this->listType() . $this->declaration(';');
+        return $this->listType() . "    #[Column]\n" . $this->declaration(';', 'public private(set)');
     }
 
     /**
@@ -99,11 +99,11 @@ final readonly class Property
         return !$this->isRequired || $this->schema->isNullable;
     }
 
-    private function declaration(string $end): string
+    private function declaration(string $end, string $scope = 'public'): string
     {
         $type = ($this->isNullable() ? '?' : '') . $this->schema->type;
 
-        return "    public {$type} \${$this->name}{$end}\n";
+        return "    {$scope} {$type} \${$this->name}{$end}\n";
     }
 
     private function listType(): string

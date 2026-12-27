@@ -35,8 +35,9 @@ final readonly class ResourceNames
 
     /** The classes that the code of a resource imports beside its model. */
     private const array IMPORTED = [
-        'closure', 'created', 'datetimeimmutable', 'group', 'model', 'page', 'pagerequest', 'params', 'precondition',
-        'response', 'route', 'table', 'tables', 'testcase',
+        'closure', 'column', 'created', 'datetimeimmutable', 'entities', 'entity', 'generatedvalue', 'group', 'id',
+        'lockmode', 'model', 'notfoundexception', 'page', 'pagerequest', 'params', 'precondition', 'response', 'route',
+        'testcase',
     ];
 
     /** The folder and the namespace of its domain: `ProductLines`. */

@@ -5,41 +5,43 @@ declare(strict_types=1);
 namespace App\{{plural}};
 
 use Closure;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
 use Orbel\Data\Page;
 use Orbel\Data\PageRequest;
-use Orbel\Data\Table;
-use Orbel\Data\Tables;
+use Orbel\Doctrine\Entities;
+use Orbel\Domain\NotFoundException;
 
 /**
  * Reads and changes the {{many}}. Every other domain goes through it.
- * An unknown id answers 404 by itself.
  */
 final readonly class {{model}}Service
 {
-    /** @var Table<{{model}}> */
-    private Table $table;
-
-    public function __construct(Tables $tables)
-    {
-        $this->table = $tables->of({{model}}::class);
-    }
+    public function __construct(private Entities $entities) {}
 
     /**
      * @return Page<{{model}}>
      */
     public function list(PageRequest $page, List{{plural}}Params $params): Page
     {
-        return $this->table->paginate($page, $params);
+        return $this->entities->page({{model}}::class, $page, $params);
     }
 
     public function find(int $id): {{model}}
     {
-        return $this->table->find($id);
+        return $this->entities->store()->find({{model}}::class, $id) ?? throw self::unknown($id);
     }
 
     public function create(Create{{model}}Params $params): {{model}}
     {
-        return $this->table->create($params);
+        return $this->entities->transaction(
+            function (EntityManagerInterface $store) use ($params): {{model}} {
+                $created = $this->entities->fill(new {{model}}(), $params);
+                $store->persist($created);
+
+                return $created;
+            },
+        );
     }
 
     /**
@@ -52,7 +54,12 @@ final readonly class {{model}}Service
         Update{{model}}Params $params,
         ?Closure $check = null,
     ): {{model}} {
-        return $this->table->update($id, $params, $check);
+        return $this->entities->transaction(
+            fn(EntityManagerInterface $store): {{model}} => $this->entities->fill(
+                self::held($store, $id, $check),
+                $params,
+            ),
+        );
     }
 
     /**
@@ -62,6 +69,36 @@ final readonly class {{model}}Service
      */
     public function delete(int $id, ?Closure $check = null): void
     {
-        $this->table->delete($id, $check);
+        $this->entities->transaction(
+            static fn(EntityManagerInterface $store) => $store->remove(self::held($store, $id, $check)),
+        );
+    }
+
+    /**
+     * What is stored, once the check accepts it: no other request changes it before the end of the transaction.
+     *
+     * @param (Closure({{model}}): void)|null $check
+     */
+    private static function held(
+        EntityManagerInterface $store,
+        int $id,
+        ?Closure $check,
+    ): {{model}} {
+        $stored = $store->find({{model}}::class, $id, LockMode::PESSIMISTIC_WRITE);
+
+        if ($stored === null) {
+            throw self::unknown($id);
+        }
+
+        if ($check !== null) {
+            $check($stored);
+        }
+
+        return $stored;
+    }
+
+    private static function unknown(int $id): NotFoundException
+    {
+        return new NotFoundException(sprintf('Nothing in {{table}} has the id %d.', $id));
     }
 }
