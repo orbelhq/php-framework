@@ -21,14 +21,14 @@ final class MoneyRateTest extends TestCase
         self::assertEquals(new Money(400, 'EUR'), $tax);
     }
 
-    /** Amounts of 5, 15, 25, 11, 19 and 20 cents, at one tenth. */
+    /** Amounts of 5, 15, 25, 11, 19, 20, -5, -15 and -11 cents, at one tenth. */
     #[DataProvider('roundings')]
     public function testRoundsAsWritten(RoundingMode $rounding, string $expected): void
     {
         $rate = new TaxRate('0.1');
         $rounded = array_map(
             static fn(int $amount): int => new Money($amount, 'EUR')->rate($rate, $rounding)->amount,
-            [5, 15, 25, 11, 19, 20],
+            [5, 15, 25, 11, 19, 20, -5, -15, -11],
         );
 
         self::assertSame($expected, implode(' ', $rounded));
@@ -37,14 +37,14 @@ final class MoneyRateTest extends TestCase
     /** @return iterable<string, array{RoundingMode, string}> */
     public static function roundings(): iterable
     {
-        yield 'half away from zero' => [RoundingMode::HalfAwayFromZero, '1 2 3 1 2 2'];
-        yield 'half towards zero' => [RoundingMode::HalfTowardsZero, '0 1 2 1 2 2'];
-        yield 'half even' => [RoundingMode::HalfEven, '0 2 2 1 2 2'];
-        yield 'half odd' => [RoundingMode::HalfOdd, '1 1 3 1 2 2'];
-        yield 'towards zero' => [RoundingMode::TowardsZero, '0 1 2 1 1 2'];
-        yield 'away from zero' => [RoundingMode::AwayFromZero, '1 2 3 2 2 2'];
-        yield 'down' => [RoundingMode::NegativeInfinity, '0 1 2 1 1 2'];
-        yield 'up' => [RoundingMode::PositiveInfinity, '1 2 3 2 2 2'];
+        yield 'half away from zero' => [RoundingMode::HalfAwayFromZero, '1 2 3 1 2 2 -1 -2 -1'];
+        yield 'half towards zero' => [RoundingMode::HalfTowardsZero, '0 1 2 1 2 2 0 -1 -1'];
+        yield 'half even' => [RoundingMode::HalfEven, '0 2 2 1 2 2 0 -2 -1'];
+        yield 'half odd' => [RoundingMode::HalfOdd, '1 1 3 1 2 2 -1 -1 -1'];
+        yield 'towards zero' => [RoundingMode::TowardsZero, '0 1 2 1 1 2 0 -1 -1'];
+        yield 'away from zero' => [RoundingMode::AwayFromZero, '1 2 3 2 2 2 -1 -2 -2'];
+        yield 'down' => [RoundingMode::NegativeInfinity, '0 1 2 1 1 2 -1 -2 -2'];
+        yield 'up' => [RoundingMode::PositiveInfinity, '1 2 3 2 2 2 0 -1 -1'];
     }
 
     public function testKeepsEveryCentOfALargeAmount(): void
@@ -61,11 +61,11 @@ final class MoneyRateTest extends TestCase
         self::assertSame(999_999_000_000, $exchanged->amount);
     }
 
-    public function testRefusesANegativeRate(): void
+    public function testTakesANegativeRate(): void
     {
-        $this->expectExceptionObject(new Invalid('invalid_money', 'A rate of an amount is not negative.'));
+        $change = new Money(1_999, 'EUR')->rate(new TaxRate('-0.2'), RoundingMode::HalfAwayFromZero);
 
-        new Money(100, 'EUR')->rate(new TaxRate('-0.1'), RoundingMode::HalfEven);
+        self::assertEquals(new Money(-400, 'EUR'), $change);
     }
 
     public function testRefusesARateThatGivesTooMuch(): void

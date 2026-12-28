@@ -26,13 +26,15 @@ final class MoneyTest extends TestCase
     public static function goodAmounts(): iterable
     {
         yield 'nothing' => [0];
+        yield 'negative' => [-250];
         yield 'the largest' => [self::LARGEST];
+        yield 'the smallest' => [-self::LARGEST];
     }
 
     #[DataProvider('wrongAmounts')]
-    public function testRefusesAWrongAmount(int $amount): void
+    public function testRefusesAnAmountThatIsTooLarge(int $amount): void
     {
-        $this->expectExceptionObject(self::refusal('An amount is between 0 and 1000000000000000.'));
+        $this->expectExceptionObject(self::refusal('This amount is too large.'));
 
         new Money($amount, 'EUR');
     }
@@ -40,8 +42,8 @@ final class MoneyTest extends TestCase
     /** @return iterable<string, array{int}> */
     public static function wrongAmounts(): iterable
     {
-        yield 'negative' => [-1];
-        yield 'too large' => [self::LARGEST + 1];
+        yield 'above the largest' => [self::LARGEST + 1];
+        yield 'below the smallest' => [-self::LARGEST - 1];
     }
 
     #[DataProvider('wrongCurrencies')]
@@ -67,6 +69,11 @@ final class MoneyTest extends TestCase
 
         self::assertEquals(new Money(349, 'EUR'), $price->plus(new Money(99, 'EUR')));
         self::assertSame(250, $price->amount);
+    }
+
+    public function testAddsANegativeAmount(): void
+    {
+        self::assertEquals(new Money(-150, 'EUR'), new Money(100, 'EUR')->plus(new Money(-250, 'EUR')));
     }
 
     public function testRefusesToMixTwoCurrencies(): void
@@ -95,23 +102,28 @@ final class MoneyTest extends TestCase
         yield 'a price and a quantity' => [250, 3, 750];
         yield 'no item' => [250, 0, 0];
         yield 'free, many times' => [0, PHP_INT_MAX, 0];
+        yield 'a negative quantity' => [250, -3, -750];
+        yield 'two negative numbers' => [-250, -3, 750];
+        yield 'free, with the smallest quantity' => [0, PHP_INT_MIN + 1, 0];
+        yield 'down to the smallest' => [intdiv(self::LARGEST, 4), -4, -self::LARGEST];
         yield 'up to the largest' => [intdiv(self::LARGEST, 4), 4, self::LARGEST];
     }
 
-    #[DataProvider('wrongQuantities')]
-    public function testRefusesAWrongQuantity(int $quantity, string $sentence): void
+    #[DataProvider('largeQuantities')]
+    public function testRefusesAProductThatIsTooLarge(int $quantity): void
     {
-        $this->expectExceptionObject(self::refusal($sentence));
+        $this->expectExceptionObject(self::refusal('This amount is too large.'));
 
-        new Money(2, 'EUR')->times($quantity);
+        new Money(-2, 'EUR')->times($quantity);
     }
 
-    /** @return iterable<string, array{int, string}> */
-    public static function wrongQuantities(): iterable
+    /** @return iterable<string, array{int}> */
+    public static function largeQuantities(): iterable
     {
-        yield 'negative' => [-1, 'An amount is multiplied by 0 or more.'];
-        yield 'too large' => [intdiv(self::LARGEST, 2) + 1, 'This amount is too large.'];
-        yield 'larger than an integer can hold' => [PHP_INT_MAX, 'This amount is too large.'];
+        yield 'just too large' => [intdiv(self::LARGEST, 2) + 1];
+        yield 'just too small' => [-intdiv(self::LARGEST, 2) - 1];
+        yield 'larger than an integer can hold' => [PHP_INT_MAX];
+        yield 'smaller than an integer can hold' => [PHP_INT_MIN];
     }
 
     /** @param list<int> $shares */
@@ -129,22 +141,15 @@ final class MoneyTest extends TestCase
         yield 'the first ones have one more' => [1_000, 3, [334, 333, 333]];
         yield 'equal' => [900, 3, [300, 300, 300]];
         yield 'fewer cents than parts' => [2, 3, [1, 1, 0]];
+        yield 'negative' => [-1_000, 3, [-334, -333, -333]];
         yield 'one part of the largest' => [self::LARGEST, 1, [self::LARGEST]];
     }
 
-    #[DataProvider('wrongParts')]
-    public function testRefusesAWrongNumberOfParts(int $parts): void
+    public function testRefusesToShareInNoPart(): void
     {
-        $this->expectExceptionObject(self::refusal('An amount is shared in 1 to 1000 parts.'));
+        $this->expectExceptionObject(self::refusal('An amount is shared in one part or more.'));
 
-        new Money(1_000, 'EUR')->split($parts);
-    }
-
-    /** @return iterable<string, array{int}> */
-    public static function wrongParts(): iterable
-    {
-        yield 'none' => [0];
-        yield 'too many' => [1_001];
+        new Money(1_000, 'EUR')->split(0);
     }
 
     private static function refusal(string $sentence): Invalid
