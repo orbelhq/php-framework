@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Primitives;
+namespace Orbel\Kernel\Number;
 
 use BcMath\Number as Exact;
+use Orbel\Kernel\Domain\Error\Invalid;
 use RoundingMode;
 
 final readonly class Number

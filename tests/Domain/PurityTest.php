@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Domain;
 
 use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -10,10 +10,12 @@ use PHPUnit\Framework\TestCase;
 
 final class PurityTest extends TestCase
 {
-    private const string FOLDER = __DIR__ . '/../../src/Primitives/';
+    private const string FOLDER = __DIR__ . '/../../src/';
 
     private const array PURE_NAMES = [
-        'BcMath\Number', 'DomainException', 'RoundingMode',
+        'Domain/' => [],
+        'Domain/Error/' => ['Exception'],
+        'Number/' => ['BcMath\Number', 'Orbel\Kernel\Domain\Error\Invalid', 'RoundingMode'],
     ];
 
     private const array PURE_FUNCTIONS = [
@@ -27,14 +29,14 @@ final class PurityTest extends TestCase
     #[DataProvider('files')]
     public function testImportsOnlyPureClasses(string $file, array $tokens): void
     {
-        self::assertSame([], array_values(array_diff(self::imports($tokens), self::PURE_NAMES)), $file);
+        self::assertSame([], array_values(array_diff(self::imports($tokens), self::PURE_NAMES[dirname($file) . '/'] ?? [])), $file);
     }
 
     /** @param list<PhpToken> $tokens */
     #[DataProvider('files')]
     public function testCallsOnlyPureFunctions(string $file, array $tokens): void
     {
-        $allowed = $file === 'Uuid7.php' ? self::FUNCTIONS_OF_UUID7 : self::PURE_FUNCTIONS;
+        $allowed = $file === 'Domain/Uuid7.php' ? self::FUNCTIONS_OF_UUID7 : self::PURE_FUNCTIONS;
 
         self::assertSame([], array_values(array_diff(self::calls($tokens), $allowed)), $file);
     }
@@ -51,9 +53,17 @@ final class PurityTest extends TestCase
     /** @return iterable<string, array{string, list<PhpToken>}> */
     public static function files(): iterable
     {
-        foreach (scandir(self::FOLDER) as $file) {
+        foreach (array_keys(self::PURE_NAMES) as $folder) {
+            yield from self::filesOf($folder);
+        }
+    }
+
+    /** @return iterable<string, array{string, list<PhpToken>}> */
+    private static function filesOf(string $folder): iterable
+    {
+        foreach (scandir(self::FOLDER . $folder) as $file) {
             if (str_ends_with($file, '.php')) {
-                yield $file => [$file, self::tokens($file)];
+                yield $folder . $file => [$folder . $file, self::tokens($folder . $file)];
             }
         }
     }

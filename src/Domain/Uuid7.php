@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Primitives;
+namespace Orbel\Kernel\Domain;
 
 /**
  * RFC 9562, section 5.7.

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Domain;
 
-use Orbel\Kernel\Primitives\Conflict;
-use Orbel\Kernel\Tests\Primitives\Parcels\Parcel;
-use Orbel\Kernel\Tests\Primitives\Parcels\ParcelId;
-use Orbel\Kernel\Tests\Primitives\Parcels\ParcelShipped;
+use Orbel\Kernel\Domain\Error\Conflict;
+use Orbel\Kernel\Tests\Domain\Parcels\Parcel;
+use Orbel\Kernel\Tests\Domain\Parcels\ParcelId;
+use Orbel\Kernel\Tests\Domain\Parcels\ParcelShipped;
 use PHPUnit\Framework\TestCase;
 
 final class AggregateRootTest extends TestCase

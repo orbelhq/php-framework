@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Domain\Error;
 
-use Orbel\Kernel\Primitives\Conflict;
-use Orbel\Kernel\Primitives\DomainError;
-use Orbel\Kernel\Primitives\Invalid;
-use Orbel\Kernel\Primitives\Missing;
+use Orbel\Kernel\Domain\Error\Conflict;
+use Orbel\Kernel\Domain\Error\DomainError;
+use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Domain\Error\Missing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

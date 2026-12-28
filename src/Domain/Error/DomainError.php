@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Primitives;
+namespace Orbel\Kernel\Domain\Error;
 
-use DomainException;
+use Exception;
 
-abstract class DomainError extends DomainException
+abstract class DomainError extends Exception
 {
     final public function __construct(public readonly string $reason, string $sentence)
     {

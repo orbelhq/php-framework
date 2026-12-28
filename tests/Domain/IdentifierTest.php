@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Domain;
 
-use Orbel\Kernel\Tests\Primitives\Parcels\ParcelId;
+use Orbel\Kernel\Tests\Domain\Parcels\ParcelId;
 use PHPUnit\Framework\TestCase;
 
 final class IdentifierTest extends TestCase

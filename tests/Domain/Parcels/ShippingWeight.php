@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives\Parcels;
+namespace Orbel\Kernel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Primitives\Invalid;
-use Orbel\Kernel\Primitives\Number;
-use Orbel\Kernel\Primitives\ValueObject;
+use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Domain\ValueObject;
+use Orbel\Kernel\Number\Number;
 
 final readonly class ShippingWeight extends ValueObject
 {

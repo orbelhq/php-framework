@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Number;
 
-use Orbel\Kernel\Primitives\Invalid;
-use Orbel\Kernel\Primitives\Number;
+use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

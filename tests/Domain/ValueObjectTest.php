@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Domain;
 
-use Orbel\Kernel\Primitives\Invalid;
-use Orbel\Kernel\Primitives\Number;
-use Orbel\Kernel\Tests\Primitives\Parcels\CountryCode;
-use Orbel\Kernel\Tests\Primitives\Parcels\Destination;
-use Orbel\Kernel\Tests\Primitives\Parcels\ShippingWeight;
+use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Number\Number;
+use Orbel\Kernel\Tests\Domain\Parcels\CountryCode;
+use Orbel\Kernel\Tests\Domain\Parcels\Destination;
+use Orbel\Kernel\Tests\Domain\Parcels\ShippingWeight;
 use PHPUnit\Framework\TestCase;
 
 final class ValueObjectTest extends TestCase

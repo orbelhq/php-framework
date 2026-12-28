@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives\Parcels;
+namespace Orbel\Kernel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Primitives\Invalid;
-use Orbel\Kernel\Primitives\ValueObject;
+use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Domain\ValueObject;
 
 final readonly class CountryCode extends ValueObject
 {

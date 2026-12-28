@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives;
+namespace Orbel\Kernel\Tests\Number;
 
 use DivisionByZeroError;
-use Orbel\Kernel\Primitives\Number;
+use Orbel\Kernel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RoundingMode;

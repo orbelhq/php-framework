@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Primitives;
+namespace Orbel\Kernel\Domain\Error;
 
 final class Conflict extends DomainError {}

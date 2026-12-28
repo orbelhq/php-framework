@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Primitives\Parcels;
+namespace Orbel\Kernel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Primitives\AggregateRoot;
-use Orbel\Kernel\Primitives\Conflict;
+use Orbel\Kernel\Domain\AggregateRoot;
+use Orbel\Kernel\Domain\Error\Conflict;
 
 final class Parcel extends AggregateRoot
 {
