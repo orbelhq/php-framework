@@ -18,22 +18,24 @@
 > [Orbel 3](https://github.com/orbelhq/php-framework/tree/3.x).
 
 Orbel is an open source framework for JSON APIs that run in production. You write the rules of your business in plain
-language, one domain at a time, and the code follows them. The core carries the difficult part, so that a project stays
-short and pleasant to read. Orbel 4 is designed to bring:
+language, one domain at a time, and the code follows them. The core does the difficult work, so your project stays
+short and easy to read. Orbel 4 is designed to offer:
 
-- Addresses declared in one line, with who may call them.
-- Strict validation of every request, and errors in one standard format.
-- One code for SQLite, MySQL and PostgreSQL, with transactions and migrations.
-- Background work, after an event or at a fixed time.
-- Sessions, passwords, roles and limits on requests.
-- Files, and messages by email, SMS and push.
+- Endpoints declared in one line, with who can call them.
+- Validation of every request, and clear errors in a single format.
+- SQLite, MySQL and PostgreSQL, without changing your code.
+- Background jobs, after an event or at a set time.
+- Sign-in, roles and rate limiting.
+- File uploads, and messages by email, SMS and push.
 - Logs, metrics and traces.
-- An OpenAPI document written from the code.
-- One command that checks that the code and the rules say the same thing.
+- API documentation generated from your code, in the OpenAPI format.
+- One command that checks that your code follows your rules.
 
-Orbel shares one design in PHP, [Go](https://github.com/orbelhq/go-framework/tree/4.x),
-[Rust](https://github.com/orbelhq/rust-framework/tree/4.x), [Node.js](https://github.com/orbelhq/node-framework/tree/4.x)
-and [Kotlin](https://github.com/orbelhq/kotlin-framework/tree/4.x), and follows the style of each language.
+Orbel is also made for
+[Go](https://github.com/orbelhq/go-framework/tree/4.x),
+[Rust](https://github.com/orbelhq/rust-framework/tree/4.x),
+[Node.js](https://github.com/orbelhq/node-framework/tree/4.x) and
+[Kotlin](https://github.com/orbelhq/kotlin-framework/tree/4.x).
 
 ## Learning Orbel
 
@@ -42,8 +44,8 @@ The documentation of Orbel 4 will come with its first release. To build an API t
 
 ## Contributing
 
-Thank you for considering contributing to Orbel! The [contribution guide](CONTRIBUTING.md) says what helps today, and what
-we ask of a change.
+Thank you for considering contributing to Orbel! The [contribution guide](CONTRIBUTING.md) explains how to help
+today, and what we expect from a change.
 
 ## Code of Conduct
 

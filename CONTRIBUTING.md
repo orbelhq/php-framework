@@ -13,7 +13,7 @@ The design comes first: this branch takes no code until it is settled. Until the
   [guide of Orbel 3](https://github.com/orbelhq/php-framework/blob/3.x/CONTRIBUTING.md), and send your pull request to
   `3.x`.
 
-The issues of every language and every repository are gathered in php-framework. For a security problem, never open a
+All issues go to php-framework, whatever the language. For a security problem, never open a
 public issue: follow the [security policy](https://github.com/orbelhq/php-framework/security/policy).
 
 ## Core, Package or Project?
@@ -24,17 +24,17 @@ Three questions decide where a feature goes:
 2. Is it independent of the choices of a product?
 3. Is it dangerous or hard to write yourself?
 
-Three times yes, it goes in the core, asleep until a project asks for it. If it is hard but useful to some projects only,
+Three times yes, it goes in the core, turned off until a project needs it. If it is hard but only some projects need it,
 it goes in an official package. If it depends on the product, it stays in the project.
 
-PHP opens the way. A new capability is proven here, then carried to Go, Rust, Node.js and Kotlin, and one set of tests
-judges the five languages.
+PHP comes first. A new feature is built and tested here, then added to Go, Rust, Node.js and Kotlin. The same tests run
+on the five languages.
 
-## What We Will Ask of the Code
+## What We Will Expect of the Code
 
 - **The style of PHP.** [PER Coding Style](https://www.php-fig.org/per/coding-style/), PSR-1 and PSR-4, with
   PHP-CS-Fixer, PHPStan at its highest level and `composer audit`. No warning is silenced.
-- **The simplest form.** Three parameters at most, short functions, and no layer that brings nothing.
+- **The simplest form.** Three parameters at most, short functions, and no useless layer.
 - **No magic.** You can follow a request from its route to the database by reading the code.
 - **The standard library first,** then a recognized library, then our own code.
 - **The test before the code,** and it fails first.
