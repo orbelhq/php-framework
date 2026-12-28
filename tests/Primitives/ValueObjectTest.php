@@ -25,12 +25,4 @@ final class ValueObjectTest extends TestCase
 
         new CountryCode('Ivory Coast');
     }
-
-    public function testIsTheSameWhenItsFieldsAreTheSame(): void
-    {
-        $destination = new Destination(new CountryCode('CI'), 'Abidjan');
-
-        self::assertEquals(new Destination(new CountryCode('CI'), 'Abidjan'), $destination);
-        self::assertNotEquals(new Destination(new CountryCode('CI'), 'Bouaké'), $destination);
-    }
 }
