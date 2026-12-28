@@ -30,7 +30,7 @@ it goes in an official package. If it depends on the product, it stays in the pr
 PHP comes first. A new feature is built and tested here, then added to Go, Rust, Node.js and Kotlin. The same tests run
 on the five languages.
 
-## What We Will Expect of the Code
+## What We Expect from the Code
 
 - **The style of PHP.** [PER Coding Style](https://www.php-fig.org/per/coding-style/), PSR-1 and PSR-4, with
   PHP-CS-Fixer, PHPStan at its highest level and `composer audit`. No warning is silenced.
