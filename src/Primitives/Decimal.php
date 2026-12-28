@@ -31,7 +31,11 @@ abstract readonly class Decimal
 
         $this->units = self::read($value);
         $this->value = self::write($this->units);
+        $this->check();
     }
+
+    /** The rule of the project, which every result of a calculation follows too. */
+    protected function check(): void {}
 
     final public function plus(self $other): static
     {

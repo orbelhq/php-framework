@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Kernel\Tests\Primitives;
 
-use Orbel\Kernel\Primitives\UserId;
 use Orbel\Kernel\Tests\Primitives\Parcels\ParcelId;
 use PHPUnit\Framework\TestCase;
 
@@ -13,12 +12,11 @@ final class IdentifierTest extends TestCase
     public function testKeepsItsOwnType(): void
     {
         self::assertSame(ParcelId::class, ParcelId::new()::class);
-        self::assertSame(UserId::class, UserId::new()::class);
     }
 
     public function testKeepsTheValueThatItReceives(): void
     {
-        self::assertSame('system', new UserId('system')->value);
+        self::assertSame('system', new ParcelId('system')->value);
     }
 
     public function testNewOneIsAUuidVersion7(): void
