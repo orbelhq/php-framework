@@ -7,7 +7,7 @@ namespace Orbel\Kernel\Primitives;
 use RoundingMode;
 
 /**
- * The result of a division of integers, rounded without a `float`. The remainder has the sign of the result.
+ * The remainder has the sign of the result.
  *
  * @internal
  */
@@ -23,7 +23,7 @@ final readonly class Quotient
     private function goesAwayFromZero(RoundingMode $rounding): bool
     {
         $side = 2 * abs($this->remainder) <=> $this->divisor;
-        // 1 when the whole is odd, so that a tie, whose side is 0, goes to the even or to the odd neighbor.
+        // For a tie, `$side` is 0 and the parity decides.
         $parity = abs($this->whole % 2);
 
         return match ($rounding) {

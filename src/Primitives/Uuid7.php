@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Kernel\Primitives;
 
 /**
- * The only place of this folder that reads the time and chance. The form comes from RFC 9562, section 5.7.
+ * RFC 9562, section 5.7.
  *
  * @internal
  */

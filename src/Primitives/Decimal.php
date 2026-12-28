@@ -7,12 +7,11 @@ namespace Orbel\Kernel\Primitives;
 use LogicException;
 use RoundingMode;
 
-/** An exact number with a point. Its class says how many digits follow the point, from 1 to 6. */
 abstract readonly class Decimal
 {
     public const int PLACES = 0;
 
-    /** A number of 18 digits always fits in an integer, which the three databases sort and add without a loss. */
+    /** 18 digits always fit in an integer: the three databases sort and add them without a loss. */
     private const int DIGITS = 18;
 
     private const string CODE = 'invalid_number';
@@ -21,7 +20,7 @@ abstract readonly class Decimal
 
     public string $value;
 
-    /** The number without its point: 1.250 has 1250 units. */
+    /** 1.250 has 1250 units. */
     public int $units;
 
     final public function __construct(string $value)
@@ -49,7 +48,6 @@ abstract readonly class Decimal
         return $this->units < $this->unitsOf($other);
     }
 
-    /** The result keeps the digits of this number, so the project says how to round the others. */
     final public function times(self $factor, RoundingMode $rounding): static
     {
         // Each number is cut in two, because the whole product can be larger than an integer.
@@ -65,13 +63,11 @@ abstract readonly class Decimal
         return new static(self::write(new Quotient($large, $small % $scale, $scale)->rounded($rounding)));
     }
 
-    /** A weight and a rate have different units: adding or comparing them has no meaning. */
     private function unitsOf(self $other): int
     {
         return $other instanceof static ? $other->units : throw new LogicException(static::class . ' and ' . $other::class . ' are different numbers.');
     }
 
-    /** How many units make one. */
     private static function scale(): int
     {
         return (int) 10 ** static::PLACES;

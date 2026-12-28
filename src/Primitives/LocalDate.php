@@ -8,7 +8,6 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Override;
 
-/** A day without an hour, such as a birthday. */
 final readonly class LocalDate extends Text
 {
     public const string EXAMPLE = '2027-01-05';

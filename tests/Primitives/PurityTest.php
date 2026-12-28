@@ -8,7 +8,6 @@ use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** The business of a project can use this folder only, so it reaches nothing outside of PHP itself. */
 final class PurityTest extends TestCase
 {
     private const string FOLDER = __DIR__ . '/../../src/Primitives/';
@@ -21,7 +20,7 @@ final class PurityTest extends TestCase
         'abs', 'checkdate', 'filter_var', 'intdiv', 'preg_match', 'sprintf', 'str_pad', 'strlen',
     ];
 
-    /** Decided by the rules: an identifier starts with the time of its creation, and ends with chance. */
+    /** An identifier starts with the time of its creation, and ends with chance. */
     private const array FUNCTIONS_OF_UUID7 = ['bin2hex', 'dechex', 'microtime', 'random_bytes', 'random_int', 'sprintf', 'substr'];
 
     /** @param list<PhpToken> $tokens */

@@ -6,7 +6,6 @@ namespace Orbel\Kernel\Primitives;
 
 use DomainException;
 
-/** A refusal of the business: a stable code for programs, and a sentence for people. */
 abstract class DomainError extends DomainException
 {
     final public function __construct(public readonly string $reason, string $sentence)
