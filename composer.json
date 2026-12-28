@@ -1,0 +1,27 @@
+{
+    "name": "orbel/php-framework",
+    "description": "The core of Orbel for PHP.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-filter": "*"
+    },
+    "require-dev": {
+        "ext-tokenizer": "*",
+        "phpunit/phpunit": "^13.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Orbel\\Kernel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Orbel\\Kernel\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
