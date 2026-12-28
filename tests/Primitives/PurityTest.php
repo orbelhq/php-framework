@@ -13,11 +13,11 @@ final class PurityTest extends TestCase
     private const string FOLDER = __DIR__ . '/../../src/Primitives/';
 
     private const array PURE_NAMES = [
-        'DomainException', 'LogicException', 'RoundingMode',
+        'BcMath\Number', 'DomainException', 'RoundingMode',
     ];
 
     private const array PURE_FUNCTIONS = [
-        'abs', 'intdiv', 'preg_match', 'sprintf', 'str_pad', 'strlen',
+        'is_numeric', 'preg_match', 'rtrim', 'str_starts_with', 'strlen',
     ];
 
     /** An identifier starts with the time of its creation, and ends with chance. */
