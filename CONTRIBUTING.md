@@ -1,20 +1,16 @@
 # Contributing to Orbel
 
-Thank you for helping. This guide is for the core of Orbel 4 for PHP, which is in preparation.
+Thank you for helping. This guide is for the core of Orbel for PHP.
 
-## What Helps Today
+## How to Help
 
-The design comes first: this branch takes no code until it is settled. Until then, you can:
+- **Share a need or an idea.** Open an [issue](https://github.com/orbelhq/php-framework/issues). Start from the problem,
+  and give an example of an API that meets it.
+- **Report a bug.** Open an issue too, with the smallest example that shows it.
+- **Send a change.** Open an issue before you write the code, so that we agree on the design first.
 
-- **Share a need or an idea for Orbel 4.** Open an [issue](https://github.com/orbelhq/php-framework/issues) titled
-  `RFC: ...` and say that it is about 4.x. Start from the problem, and give an example of an API that meets it.
-- **Tell us what slows you down in Orbel 3.** Open an issue too: it is the best guide for what comes next.
-- **Fix a bug of the current version.** Follow the
-  [guide of Orbel 3](https://github.com/orbelhq/php-framework/blob/3.x/CONTRIBUTING.md), and send your pull request to
-  `3.x`.
-
-All issues go to php-framework, whatever the language. For a security problem, never open a
-public issue: follow the [security policy](https://github.com/orbelhq/php-framework/security/policy).
+All issues go to php-framework, whatever the language. For a security problem, never open a public issue: follow the
+[security policy](https://github.com/orbelhq/php-framework/security/policy).
 
 ## Core, Package or Project?
 
@@ -39,8 +35,6 @@ on the five languages.
 - **The standard library first,** then a recognized library, then our own code.
 - **The test before the code,** and it fails first.
 - **No local exception.** A rule that gets in the way is changed for everyone, never bypassed.
-
-The setup of the project and its commands will be written here with the first lines of code.
 
 ## Commits
 
