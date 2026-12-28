@@ -1,0 +1,115 @@
+# Write the core of Orbel for PHP
+
+This repository is the core: the difficult work that people who build an API never see. It is not the
+[skeleton](https://github.com/orbelhq/php) that they receive. These rules have no exception. When one of them blocks
+you, stop and say so: it changes for everyone, or not at all.
+
+## Never invent
+- The rules of Orbel 4.0 decide what the core does, and your task names those that it builds. What they do not say does
+  not exist: ask. If you cannot read them, ask.
+- Open the source or the official documentation before you use a function, an option, an RFC or a package. Never write
+  one from memory.
+- Say what you ran and what it answered. What you did not run is "not checked", never "it works".
+- Do what was asked, and nothing more: no option, no hook, no file "for later".
+
+## The limits
+The CI refuses what goes over, in `src/` and in `tests/`. The way out is a better design: the tricks of the last column
+are refused too, by the CI or by the reader.
+
+| Limit | When you reach it | Never |
+| --- | --- | --- |
+| 3 parameters; 7 to create an object | Name the value that groups those that go together, or split the function by responsibility | An array of named fields, a variadic, a setter called before the real method |
+| 20 lines in a function | Name one of its steps after what it does | `part1()` and `part2()`, two statements on one line |
+| 2 levels of nesting | Send the abnormal case out first, or name the inner block | The same nesting hidden in closures |
+| 10 paths, cognitive complexity of 15 | A `match`, an enum, or one function for each case | A long condition moved to a variable |
+| 200 lines in a file | It has two reasons to change: the second gets its own class | A trait or a parent that only holds the rest |
+
+A class that only carries data has no limit of fields. Blank lines and comments are not counted.
+
+No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local configuration or skipped test. A `@var` never
+changes a type that PHPStan found: check the value, and refuse it when it is wrong.
+
+## Where things go
+- `src/<Capability>/`, one class per file: `Primitives`, `Action`, `Routing`, `Validation`, `Http`, `Persistence`,
+  `Jobs`, `Security`, `Observability`, `Files`, `Notifications`, `Container`, `Package`, `Config`, `Console`, `Testing`.
+  A new folder is a decision: ask.
+- `Primitives` is what the business of a project uses. It knows only PHP: no database, no HTTP, no clock, no chance, and
+  nothing else of the core.
+- The core knows no business, and never the skeleton.
+- The standard library first, then a well-known package, then our code. A new package is a decision: ask.
+
+## Design
+| Principle | Here, it means |
+| --- | --- |
+| Single responsibility | You can say what a class does in one sentence, without "and" |
+| Open/closed | A new database or provider is a new class behind the same interface, not one more `if` in five files |
+| Liskov substitution | A class keeps every promise of its interface: no "not supported", no caller that asks which one it has |
+| Interface segregation | A caller receives only the methods that it calls |
+| Dependency inversion | The constructor receives what it needs. Nothing calls the container, a global or a static state |
+| Don't repeat yourself, single source of truth | A rule, a number or a name is written once. The rest reads it |
+| Rule of three | Two pieces that look alike may stay apart. The third time, name what they share |
+| Keep it simple | You can follow a request from its route to the database by reading the code |
+| You aren't gonna need it | An interface has two implementations today, or hides what is outside. Otherwise it is a class |
+| Separation of concerns | SQL stays in `Persistence` and the stores, HTTP in `Http` |
+| Law of Demeter | A method talks to what it holds, not to `$a->b()->c()` |
+| Tell, don't ask | The object that has the data decides. Do not read its state to decide for it |
+| Command-query separation | A method changes something or answers. Never both, unless atomicity needs it: say why |
+| Composition over inheritance | One level of inheritance at most. Classes are `final`, or `abstract` |
+| Least privilege | Everything is `private` until somebody needs it. What a project can call is small, listed and documented |
+| Fail fast | A wrong setting stops the start. A wrong value is refused where it enters. No error is swallowed |
+| Least astonishment | The name says everything that the method does, side effects included |
+| Boy scout rule | Leave the code that you touch cleaner. The rest goes in another pull request |
+| No premature optimization | Choose the right algorithm first. Any other speed-up comes with a measure, before and after |
+
+## Cost
+- Know the cost of what you write, in time and in memory, for `n` rows or `n` fields. Look up by key rather than search
+  a list inside a loop: O(n), not O(n²).
+- A number of queries never depends on a number of rows. Read together what is used together.
+- Nothing grows without a limit: a list has a maximum, a large set is read in batches, a cache has a size and an end.
+- What only depends on the code, such as routes and constructors, is computed once, at the start.
+- A function that reads rows has a test that counts its queries with 10 and with 1,000 rows, and finds the same number.
+  When a cost is not linear and cannot be, a comment gives it and says why.
+
+## PHP
+- [PER Coding Style](https://www.php-fig.org/per/coding-style/), PSR-4, `declare(strict_types=1)`.
+- `final readonly class` when nothing changes, promoted properties, typed enums, exhaustive `match`, named constructors
+  such as `Order::place()`, native attributes. No getter that only returns a property.
+- No `mixed` that travels: read the unknown value at the edge, and give it a type there. No `float` for an amount.
+- SQL is a fixed text, and each value a parameter. It runs on SQLite, MySQL and PostgreSQL.
+- The process serves many requests: no static or shared property keeps something of one of them.
+
+## Names and comments
+- Plain English, whole words: `quantity`, not `qty`. A boolean reads as a question: `isPaid`. The same thing has the
+  same name everywhere.
+- Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, nor a number that separates two versions.
+- The code explains itself. Before you write a comment, look for a better name. A comment says a reason that the code
+  cannot show, in one short and direct sentence.
+- A docblock only gives a type that PHP cannot write, such as `list<Money>`. No documentation file that nobody asked
+  for.
+
+## Tests
+- Write the test first, and see it fail for the right reason. A corrected bug keeps the test that shows it.
+- A test names the behavior: `testRefusesAnExpiredToken`. It checks what the caller sees, not how it is done.
+- Test both sides of a limit, and the failure: a lost connection, a duplicate, two calls at once.
+- Never change a test to make it pass, unless the rule itself changed. Then say it.
+
+## Check
+With PHP 8.5, and the [shared checks](https://github.com/orbelhq/.github) next to this repository:
+
+```bash
+git clone https://github.com/orbelhq/.github ../.github
+composer install
+../.github/checks/php/check --fix
+vendor/bin/phpunit
+```
+
+Correct the cause of the first refusal, then start again until `check: OK`. A tool cannot judge the rest, so read your
+own diff before you give it:
+
+1. Can a line, a class or a parameter go away without losing anything?
+2. Does each name, method, package and RFC really exist? Where did you see it?
+3. Does each principle above hold? Name the one that you doubt.
+4. What does it cost with 1,000 times more rows?
+5. Did you go around a limit instead of improving the design?
+
+Then say what changed, what you ran, and what remains uncertain. Merging and publishing belong to a maintainer.
