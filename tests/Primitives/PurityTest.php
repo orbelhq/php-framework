@@ -14,7 +14,7 @@ final class PurityTest extends TestCase
     private const string FOLDER = __DIR__ . '/../../src/Primitives/';
 
     private const array PURE_NAMES = [
-        'DateTimeImmutable', 'DateTimeZone', 'DomainException', 'LogicException', 'Override',
+        'DateTimeImmutable', 'DateTimeZone', 'DomainException', 'LogicException', 'Override', 'RoundingMode',
     ];
 
     private const array PURE_FUNCTIONS = [
