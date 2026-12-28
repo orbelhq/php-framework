@@ -23,6 +23,11 @@ final class NumberTest extends TestCase
         self::assertSame($written, new Number($received)->value);
     }
 
+    public function testTakesAWholeNumberOfPhp(): void
+    {
+        self::assertSame('-9223372036854775808', new Number(PHP_INT_MIN)->value);
+    }
+
     #[TestWith([''])]
     #[TestWith(['1,25'])]
     #[TestWith(['1.'])]
@@ -62,6 +67,24 @@ final class NumberTest extends TestCase
         self::assertTrue(new Number('9')->isLessThan(new Number('10')));
         self::assertFalse(new Number('2')->isLessThan(new Number('2.0')));
         self::assertFalse(new Number('-1')->isLessThan(new Number('-2')));
+        self::assertTrue(new Number('10')->isGreaterThan(new Number('9')));
+        self::assertFalse(new Number('2')->isGreaterThan(new Number('2.0')));
+    }
+
+    public function testSortsAList(): void
+    {
+        $numbers = [new Number('10'), new Number('-1'), new Number('9.5')];
+        usort($numbers, static fn(Number $one, Number $other): int => $one->compareTo($other));
+
+        self::assertSame(['-1', '9.5', '10'], array_column($numbers, 'value'));
+    }
+
+    public function testKnowsZeroAndAWholeNumber(): void
+    {
+        self::assertTrue(new Number('0.00')->isZero());
+        self::assertFalse(new Number('0.01')->isZero());
+        self::assertTrue(new Number('2.0')->isWhole());
+        self::assertFalse(new Number('2.5')->isWhole());
     }
 
     public function testKnowsAnEqualNumberEvenWhenItIsVeryLarge(): void

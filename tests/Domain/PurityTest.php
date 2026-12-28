@@ -15,11 +15,12 @@ final class PurityTest extends TestCase
     private const array PURE_NAMES = [
         'Domain/' => [],
         'Domain/Error/' => ['Exception'],
-        'Number/' => ['BcMath\Number', 'Orbel\Kernel\Domain\Error\Invalid', 'RoundingMode'],
+        'Number/' => ['BcMath\Number', 'LogicException', 'Orbel\Kernel\Domain\Error\Invalid', 'RoundingMode'],
     ];
 
     private const array PURE_FUNCTIONS = [
-        'is_numeric', 'preg_match', 'rtrim', 'str_starts_with', 'strlen',
+        'array_any', 'array_map', 'array_reduce', 'array_sum', 'is_numeric', 'preg_match', 'rtrim', 'str_contains',
+        'str_starts_with', 'strlen',
     ];
 
     /** An identifier starts with the time of its creation, and ends with chance. */
