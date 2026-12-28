@@ -4,8 +4,7 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": ">=8.5",
-        "ext-filter": "*"
+        "php": ">=8.5"
     },
     "require-dev": {
         "ext-tokenizer": "*",
