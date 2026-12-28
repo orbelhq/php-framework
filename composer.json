@@ -1,5 +1,5 @@
 {
-    "name": "orbel/php-framework",
+    "name": "orbel/framework",
     "description": "The core of Orbel for PHP.",
     "type": "library",
     "license": "MIT",
