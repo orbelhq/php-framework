@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Kernel\Tests\Domain\Parcels;
 
 use Orbel\Kernel\Domain\AggregateRoot;
-use Orbel\Kernel\Domain\Error\Conflict;
 
 final class Parcel extends AggregateRoot
 {
@@ -22,7 +21,7 @@ final class Parcel extends AggregateRoot
 
     public function ship(): void
     {
-        Conflict::when($this->isLost, 'parcel_lost', 'The parcel is lost.');
+        ParcelLost::when($this->isLost);
 
         if ($this->isShipped) {
             return;

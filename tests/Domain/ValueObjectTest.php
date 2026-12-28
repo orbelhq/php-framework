@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Kernel\Tests\Domain;
 
-use Orbel\Kernel\Domain\Error\Invalid;
 use Orbel\Kernel\Number\Number;
 use Orbel\Kernel\Tests\Domain\Parcels\CountryCode;
+use Orbel\Kernel\Tests\Domain\Parcels\CountryCodeInvalid;
 use Orbel\Kernel\Tests\Domain\Parcels\Destination;
 use Orbel\Kernel\Tests\Domain\Parcels\ShippingWeight;
+use Orbel\Kernel\Tests\Domain\Parcels\WeightNegative;
 use PHPUnit\Framework\TestCase;
 
 final class ValueObjectTest extends TestCase
@@ -23,7 +24,7 @@ final class ValueObjectTest extends TestCase
 
     public function testRefusesWhatTheProjectRefuses(): void
     {
-        $this->expectExceptionObject(new Invalid('country_code_invalid', 'A country code has two capital letters.'));
+        $this->expectExceptionObject(new CountryCodeInvalid());
 
         new CountryCode('Ivory Coast');
     }
@@ -31,7 +32,7 @@ final class ValueObjectTest extends TestCase
     public function testHoldsANumberWithTheRuleOfTheProject(): void
     {
         self::assertSame('1.25', new ShippingWeight(new Number('1.25'))->kilograms->value);
-        $this->expectExceptionObject(new Invalid('weight_negative', 'A weight is 0 or more.'));
+        $this->expectExceptionObject(new WeightNegative());
 
         new ShippingWeight(new Number('1')->minus(new Number('1.001')));
     }

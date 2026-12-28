@@ -6,7 +6,7 @@ namespace Orbel\Kernel\Tests\Number;
 
 use DivisionByZeroError;
 use LogicException;
-use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Number\InvalidNumber;
 use Orbel\Kernel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -82,7 +82,7 @@ final class NumberCalculationTest extends TestCase
 
     public function testRefusesAPowerThatWouldTakeTooLong(): void
     {
-        $this->expectExceptionObject(new Invalid('invalid_number', 'This power is too large to be calculated.'));
+        $this->expectExceptionObject(new InvalidNumber('This power is too large to be calculated.'));
 
         new Number('1.000000001')->power(1_000_000, 2, RoundingMode::HalfEven);
     }

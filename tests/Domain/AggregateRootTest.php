@@ -51,7 +51,7 @@ final class AggregateRootTest extends TestCase
             $parcel->ship();
             self::fail('A lost parcel was shipped.');
         } catch (Conflict $refusal) {
-            self::assertSame('parcel_lost', $refusal->reason);
+            self::assertSame('parcel_lost', $refusal->reason());
         }
 
         self::assertSame([], $parcel->recordedEvents());

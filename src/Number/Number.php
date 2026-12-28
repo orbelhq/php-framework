@@ -6,7 +6,6 @@ namespace Orbel\Kernel\Number;
 
 use BcMath\Number as Exact;
 use LogicException;
-use Orbel\Kernel\Domain\Error\Invalid;
 use RoundingMode;
 
 final readonly class Number
@@ -17,8 +16,6 @@ final readonly class Number
     /** The digits of the exact result, before it is rounded. */
     private const int LONGEST_POWER = 20_000;
 
-    private const string CODE = 'invalid_number';
-
     public string $value;
 
     private Exact $exact;
@@ -28,11 +25,14 @@ final readonly class Number
         $value = (string) $value;
 
         if (!is_numeric($value) || preg_match('/\A(-?)(0|[1-9]\d*)(?:\.(\d+))?\z/', $value, $part) !== 1) {
-            throw new Invalid(self::CODE, 'A number is written as 12 or 1.5, with a point before its decimals.');
+            throw new InvalidNumber();
         }
 
         $decimals = rtrim($part[3] ?? '', '0');
-        Invalid::when(strlen($part[2] . $decimals) > self::DIGITS, self::CODE, 'A number has at most ' . self::DIGITS . ' digits.');
+
+        if (strlen($part[2] . $decimals) > self::DIGITS) {
+            throw new InvalidNumber('A number has at most ' . self::DIGITS . ' digits.');
+        }
 
         $digits = $decimals === '' ? $part[2] : "{$part[2]}.{$decimals}";
         $this->value = $digits === '0' ? $digits : $part[1] . $digits;
@@ -83,7 +83,9 @@ final readonly class Number
             throw new LogicException('A power is 0 or more. Divide 1 by the positive power.');
         }
 
-        Invalid::when(strlen($this->value) * $exponent > self::LONGEST_POWER, self::CODE, 'This power is too large to be calculated.');
+        if (strlen($this->value) * $exponent > self::LONGEST_POWER) {
+            throw new InvalidNumber('This power is too large to be calculated.');
+        }
 
         return self::of($this->exact->pow($exponent)->round($places, $rounding));
     }

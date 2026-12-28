@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Kernel\Tests\Number;
 
-use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Kernel\Number\InvalidNumber;
 use Orbel\Kernel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +38,7 @@ final class NumberTest extends TestCase
     #[TestWith(["1.25\n"])]
     public function testRefusesWhatIsNotANumber(string $value): void
     {
-        $this->expectExceptionObject(new Invalid('invalid_number', 'A number is written as 12 or 1.5, with a point before its decimals.'));
+        $this->expectExceptionObject(new InvalidNumber('A number is written as 12 or 1.5, with a point before its decimals.'));
 
         new Number($value);
     }
@@ -48,7 +48,7 @@ final class NumberTest extends TestCase
         $longest = str_repeat('9', 60) . '.' . str_repeat('9', 40);
         self::assertSame($longest, new Number($longest)->value);
 
-        $this->expectExceptionObject(new Invalid('invalid_number', 'A number has at most 100 digits.'));
+        $this->expectExceptionObject(new InvalidNumber('A number has at most 100 digits.'));
 
         new Number("{$longest}9");
     }
@@ -57,7 +57,7 @@ final class NumberTest extends TestCase
     {
         $largest = new Number(str_repeat('9', 100));
 
-        $this->expectExceptionObject(new Invalid('invalid_number', 'A number has at most 100 digits.'));
+        $this->expectExceptionObject(new InvalidNumber('A number has at most 100 digits.'));
 
         $largest->plus(new Number('1'));
     }
