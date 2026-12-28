@@ -33,8 +33,8 @@ final class DecimalTest extends TestCase
         yield 'smaller than one' => ['0.005', '0.005'];
         yield 'negative' => ['-0.5', '-0.500'];
         yield 'what a float loses' => ['0.1', '0.100'];
-        yield 'the largest' => ['1000000000', '1000000000.000'];
-        yield 'the smallest' => ['-1000000000', '-1000000000.000'];
+        yield 'the largest' => ['999999999999999.999', '999999999999999.999'];
+        yield 'the smallest' => ['-999999999999999.999', '-999999999999999.999'];
     }
 
     #[DataProvider('wrongNumbers')]
@@ -70,25 +70,23 @@ final class DecimalTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function largeNumbers(): iterable
     {
-        yield 'just above' => ['1000000000.001'];
-        yield 'just below' => ['-1000000000.001'];
+        yield 'just above' => ['1000000000000000'];
+        yield 'just below' => ['-1000000000000000'];
         yield 'larger than an integer' => [str_repeat('9', 40)];
     }
 
-    #[DataProvider('largeRates')]
-    public function testRefusesANumberThatIsTooLargeWithSixPlaces(string $value): void
+    public function testKeepsEighteenDigitsWithSixPlaces(): void
     {
+        self::assertSame('999999999999.999999', new ExchangeRate('999999999999.999999')->value);
         $this->expectExceptionObject(new Invalid('invalid_number', 'This number is too large.'));
 
-        new ExchangeRate($value);
+        new ExchangeRate('1000000000000');
     }
 
-    /** @return iterable<string, array{string}> */
-    public static function largeRates(): iterable
+    public function testCountsItsUnitsForAnExactCalculation(): void
     {
-        yield 'just above' => ['1000000.000001'];
-        yield 'twelve digits' => ['999999999999.999999'];
-        yield 'thirteen digits' => ['9999999999999'];
+        self::assertSame(1_250, new Weight('1.25')->units);
+        self::assertSame(-999_999_999_999_999_999, new Weight('-999999999999999.999')->units);
     }
 
     /** @param class-string<Decimal> $type */

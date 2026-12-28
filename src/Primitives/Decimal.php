@@ -11,8 +11,8 @@ abstract readonly class Decimal
 {
     public const int PLACES = 0;
 
-    /** An amount below 10^6 multiplied by this many units still fits in an integer. `Money::rate` needs it. */
-    private const int LARGEST = 1_000_000_000_000;
+    /** A number of 18 digits always fits in an integer, which the three databases sort and add without a loss. */
+    private const int DIGITS = 18;
 
     private const string CODE = 'invalid_number';
 
@@ -32,7 +32,7 @@ abstract readonly class Decimal
     }
 
     /** How many units make one. */
-    final public static function scale(): int
+    private static function scale(): int
     {
         return (int) 10 ** static::PLACES;
     }
@@ -45,12 +45,9 @@ abstract readonly class Decimal
         $whole = $part[2];
         $decimals = $part[3] ?? '';
         Invalid::when(strlen($decimals) > static::PLACES, self::CODE, self::advice());
-
-        // Before the calculation, because a longer number would not fit in an integer.
-        Invalid::when(strlen($whole) >= strlen((string) self::LARGEST), self::CODE, 'This number is too large.');
+        Invalid::when(strlen($whole) + static::PLACES > self::DIGITS, self::CODE, 'This number is too large.');
 
         $units = (int) $whole * self::scale() + (int) str_pad($decimals, static::PLACES, '0');
-        Invalid::when($units > self::LARGEST, self::CODE, 'This number is too large.');
 
         return $part[1] === '-' ? -$units : $units;
     }

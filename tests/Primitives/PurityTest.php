@@ -14,11 +14,11 @@ final class PurityTest extends TestCase
     private const string FOLDER = __DIR__ . '/../../src/Primitives/';
 
     private const array PURE_NAMES = [
-        'DateTimeImmutable', 'DateTimeZone', 'DomainException', 'LogicException', 'Override', 'RoundingMode',
+        'DateTimeImmutable', 'DateTimeZone', 'DomainException', 'LogicException', 'Override',
     ];
 
     private const array PURE_FUNCTIONS = [
-        'abs', 'array_map', 'checkdate', 'filter_var', 'intdiv', 'preg_match', 'range', 'sprintf', 'str_pad', 'strlen',
+        'abs', 'checkdate', 'filter_var', 'intdiv', 'preg_match', 'sprintf', 'str_pad', 'strlen',
     ];
 
     /** Decided by the rules: an identifier starts with the time of its creation, and ends with chance. */
