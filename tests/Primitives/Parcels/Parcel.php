@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Kernel\Tests\Primitives\Parcels;
 
+use Orbel\Kernel\Primitives\AggregateRoot;
 use Orbel\Kernel\Primitives\Conflict;
-use Orbel\Kernel\Primitives\Entity;
 
-final class Parcel extends Entity
+final class Parcel extends AggregateRoot
 {
     private bool $isShipped = false;
 

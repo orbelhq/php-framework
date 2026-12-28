@@ -10,7 +10,7 @@ use Orbel\Kernel\Tests\Primitives\Parcels\ParcelId;
 use Orbel\Kernel\Tests\Primitives\Parcels\ParcelShipped;
 use PHPUnit\Framework\TestCase;
 
-final class EntityTest extends TestCase
+final class AggregateRootTest extends TestCase
 {
     public function testHasNoEventBeforeAnythingHappens(): void
     {

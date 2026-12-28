@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Kernel\Primitives;
 
-abstract class Entity
+abstract class AggregateRoot
 {
     /** @var list<object> */
     private array $events = [];
@@ -15,7 +15,7 @@ abstract class Entity
     }
 
     /**
-     * A method, because a public property would take the name of a field from the entities of a project.
+     * A method, because a public property would take the name of a field from the aggregates of a project.
      *
      * @return list<object>
      */
