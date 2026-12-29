@@ -1,11 +1,50 @@
 {
-    "name": "orbel/php-framework",
-    "description": "The core of Orbel for PHP.",
+    "name": "orbel/framework",
+    "description": "The core of Orbel for PHP, an open source framework for production APIs.",
     "type": "library",
+    "keywords": [
+        "api",
+        "framework",
+        "json",
+        "orbel",
+        "rest"
+    ],
+    "homepage": "https://orbelhq.com",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "Hassane Dao",
+            "homepage": "https://github.com/daohassane"
+        },
+        {
+            "name": "Houssene Dao",
+            "homepage": "https://github.com/houssenedao"
+        },
+        {
+            "name": "Orbel contributors",
+            "homepage": "https://github.com/orbelhq/php-framework/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/orbelhq/php-framework/issues",
+        "source": "https://github.com/orbelhq/php-framework",
+        "docs": "https://orbelhq.com/docs",
+        "rss": "https://orbelhq.com/blog/feed.xml",
+        "security": "https://github.com/orbelhq/.github/blob/main/SECURITY.md"
+    },
+    "funding": [
+        {
+            "type": "github",
+            "url": "https://github.com/sponsors/orbelhq"
+        },
+        {
+            "type": "other",
+            "url": "https://orbelhq.com/sponsors"
+        }
+    ],
     "require": {
         "php": ">=8.5",
-        "ext-filter": "*"
+        "ext-bcmath": "*"
     },
     "require-dev": {
         "ext-tokenizer": "*",
@@ -19,6 +58,13 @@
     "autoload-dev": {
         "psr-4": {
             "Orbel\\Kernel\\Tests\\": "tests/"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "extra": {
+        "branch-alias": {
+            "4.x-dev": "4.0.x-dev"
         }
     },
     "config": {

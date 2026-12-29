@@ -30,11 +30,11 @@ No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local conf
 changes a type that PHPStan found: check the value, and refuse it when it is wrong.
 
 ## Where things go
-- `src/<Capability>/`, one class per file: `Primitives`, `Action`, `Routing`, `Validation`, `Http`, `Persistence`,
-  `Jobs`, `Security`, `Observability`, `Files`, `Notifications`, `Container`, `Package`, `Config`, `Console`, `Testing`.
-  A new folder is a decision: ask.
-- `Primitives` is what the business of a project uses. It knows only PHP: no database, no HTTP, no clock, no chance, and
-  nothing else of the core.
+- `src/<Capability>/`, one class per file: `Domain`, `Number`, `Action`, `Routing`, `Validation`, `Http`,
+  `Persistence`, `Jobs`, `Security`, `Observability`, `Files`, `Notifications`, `Container`, `Package`, `Config`,
+  `Console`, `Testing`. A new folder is a decision: ask.
+- `Domain` and `Number` are what the business of a project uses. They know only PHP: no database, no HTTP, no clock, no
+  chance, and nothing else of the core.
 - The core knows no business, and never the skeleton.
 - The standard library first, then a well-known package, then our code. A new package is a decision: ask.
 
