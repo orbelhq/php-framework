@@ -42,7 +42,7 @@ final readonly class ProjectFolder
     public function implementation(string $contract): string
     {
         $file = (string) new ReflectionClass($contract)->getFileName();
-        $sources = "{$this->root}/src/";
+        $sources = $this->sources();
 
         if (!str_starts_with($file, $sources)) {
             throw new LogicException(
@@ -55,7 +55,7 @@ final readonly class ProjectFolder
         $namespace = substr($contract, 0, -strlen($insideOfTheDomain));
         $found = array_values(array_filter(
             self::classesOfInfrastructure("{$sources}{$domain}", $namespace),
-            static fn(string $class): bool => is_subclass_of($class, $contract),
+            static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
         ));
 
         return match (count($found)) {
@@ -63,6 +63,17 @@ final readonly class ProjectFolder
             0 => throw new LogicException("No class of src/{$domain}/Infrastructure implements {$contract} (I4)."),
             default => throw new LogicException(implode(' and ', $found) . " implement {$contract}. Keep one (I4)."),
         };
+    }
+
+    /** @param ReflectionClass<object> $class */
+    public function holds(ReflectionClass $class): bool
+    {
+        return str_starts_with((string) $class->getFileName(), $this->sources());
+    }
+
+    private function sources(): string
+    {
+        return "{$this->root}/src/";
     }
 
     /** @return list<string> their names: a namespace follows its folder */

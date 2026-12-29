@@ -9,7 +9,6 @@ use Orbel\Discovery\ProjectFolder;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
-use ReflectionProperty;
 
 /** @internal */
 final class Container
@@ -17,8 +16,13 @@ final class Container
     /** @var array<class-string, true> what is being built, in order */
     private array $open = [];
 
+    private readonly StateCheck $state;
+
     /** @param array<class-string, object> $built what the core gives to a project */
-    public function __construct(private readonly ProjectFolder $project, private array $built) {}
+    public function __construct(private readonly ProjectFolder $project, private array $built)
+    {
+        $this->state = new StateCheck($project);
+    }
 
     /** @param class-string $type */
     public function get(string $type): object
@@ -26,8 +30,6 @@ final class Container
         if (isset($this->built[$type])) {
             return $this->built[$type];
         }
-
-        $class = self::inspected(interface_exists($type) ? $this->project->implementation($type) : $type);
 
         if (isset($this->open[$type])) {
             throw new LogicException(
@@ -37,32 +39,45 @@ final class Container
         }
 
         $this->open[$type] = true;
-        $arguments = array_map($this->argument(...), $class->getConstructor()?->getParameters() ?? []);
+        $object = interface_exists($type) ? $this->get($this->project->implementation($type)) : $this->build($type);
         unset($this->open[$type]);
 
-        return $this->built[$type] = $class->newInstanceArgs($arguments);
+        return $this->built[$type] = $object;
+    }
+
+    /** @param class-string $name */
+    private function build(string $name): object
+    {
+        $class = $this->inspected($name);
+        $arguments = array_map($this->argument(...), $class->getConstructor()?->getParameters() ?? []);
+        $object = $class->newInstanceArgs($arguments);
+        $this->state->checkValues($object, $arguments);
+
+        return $object;
     }
 
     private function argument(ReflectionParameter $parameter): object
     {
         $type = $parameter->getType();
-        $name = $type instanceof ReflectionNamedType ? $type->getName() : '';
+        $name = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : '';
 
-        if (!class_exists($name) && !interface_exists($name)) {
-            throw new LogicException(
-                "{$parameter->getDeclaringClass()?->getName()} asks for \${$parameter->getName()}. "
-                . 'A constructor only receives classes and interfaces (I1).',
-            );
+        if (class_exists($name) || interface_exists($name)) {
+            return $this->get($name);
         }
 
-        return $this->get($name);
+        throw new LogicException(
+            "{$parameter->getDeclaringClass()?->getName()} asks for \${$parameter->getName()}. " . match ($name) {
+                '' => 'A constructor only receives classes and interfaces (I1).',
+                default => "PHP does not find {$name} (I2).",
+            },
+        );
     }
 
     /**
      * @param class-string $name
      * @return ReflectionClass<object>
      */
-    private static function inspected(string $name): ReflectionClass
+    private function inspected(string $name): ReflectionClass
     {
         $class = new ReflectionClass($name);
 
@@ -70,32 +85,8 @@ final class Container
             throw new LogicException("{$name} cannot be built for a constructor (I1).");
         }
 
-        foreach (self::properties($class) as $property) {
-            if (!$property->isReadOnly()) {
-                throw new LogicException(
-                    "{$name} would keep \${$property->getName()} from one request to the next. "
-                    . 'Make its class readonly (I3).',
-                );
-            }
-        }
+        $this->state->checkClass($class);
 
         return $class;
-    }
-
-    /**
-     * PHP does not give the private ones of a parent.
-     *
-     * @param ReflectionClass<object> $class
-     * @return list<ReflectionProperty>
-     */
-    private static function properties(ReflectionClass $class): array
-    {
-        $properties = [];
-
-        for ($one = $class; $one !== false; $one = $one->getParentClass()) {
-            array_push($properties, ...$one->getProperties());
-        }
-
-        return $properties;
     }
 }

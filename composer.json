@@ -98,7 +98,9 @@
             "FeatureInput\\": "tests/Witness/faults/feature-input/src/",
             "Hidden\\": "tests/Witness/faults/hidden/src/",
             "Missing\\": "tests/Witness/faults/missing/src/",
-            "Witness\\": "tests/Witness/src/"
+            "StaticVariable\\": "tests/Witness/faults/static-variable/src/",
+            "Witness\\": "tests/Witness/src/",
+            "Workshop\\": "tests/Container/Workshop/src/"
         }
     },
     "minimum-stability": "stable",

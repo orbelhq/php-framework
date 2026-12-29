@@ -21,6 +21,13 @@ final readonly class ActionMethod
     /** @param class-string $action */
     public static function of(string $action, string $method): self
     {
+        if (!class_exists($action) && !interface_exists($action)) {
+            throw new LogicException(
+                "PHP does not find the class {$action}. "
+                . 'Its file follows its name, and its first word is under "autoload" in composer.json (E1).',
+            );
+        }
+
         if (!method_exists($action, $method)) {
             throw new LogicException("{$action} has no method {$method}() (E1).");
         }
