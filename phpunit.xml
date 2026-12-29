@@ -13,4 +13,8 @@
             <directory>src</directory>
         </include>
     </source>
+    <php>
+        <!-- PHP then puts the values that it receives in its exceptions: none may reach a log. -->
+        <ini name="zend.exception_ignore_args" value="0"/>
+    </php>
 </phpunit>
