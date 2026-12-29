@@ -14,6 +14,7 @@ final class ComponentsTest extends TestCase
     private const array ALLOWED = [
         'Domain' => [],
         'Number' => [],
+        'Observability' => [],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void

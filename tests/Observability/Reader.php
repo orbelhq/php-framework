@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Observability;
+
+use Orbel\Observability\Output;
+use RuntimeException;
+
+final readonly class Reader
+{
+    /**
+     * @param resource $reader
+     * @param resource $writer
+     */
+    private function __construct(private mixed $reader, private mixed $writer) {}
+
+    public static function open(): self
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        $reader = $pair[0] ?? null;
+        $writer = $pair[1] ?? null;
+
+        if ($reader === null || $writer === null) {
+            throw new RuntimeException('No pair of sockets.');
+        }
+
+        stream_set_blocking($reader, false);
+
+        return new self($reader, $writer);
+    }
+
+    public function output(): Output
+    {
+        return new Output($this->writer);
+    }
+
+    public function close(): void
+    {
+        fclose($this->reader);
+    }
+
+    public function text(): string
+    {
+        return (string) stream_get_contents($this->reader);
+    }
+
+    /** @return list<array<mixed>> */
+    public function lines(): array
+    {
+        $lines = [];
+
+        foreach (explode("\n", rtrim($this->text(), "\n")) as $line) {
+            $lines[] = (array) json_decode($line, true, 512, JSON_THROW_ON_ERROR);
+        }
+
+        return $lines;
+    }
+}

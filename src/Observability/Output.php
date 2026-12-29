@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Observability;
+
+use RuntimeException;
+use SplQueue;
+
+/** @internal */
+final class Output
+{
+    private const int KEPT_BYTES = 262_144;
+
+    private const int SECONDS_TO_CLOSE = 1;
+
+    public private(set) int $lost = 0;
+
+    /** @var SplQueue<string> */
+    private readonly SplQueue $waiting;
+
+    private int $size = 0;
+
+    /** @param resource $stream */
+    public function __construct(private readonly mixed $stream)
+    {
+        $this->waiting = new SplQueue();
+        stream_set_write_buffer($stream, 0);
+
+        // A terminal is shared with the shell, which would not understand this mode after the program.
+        if (!stream_isatty($stream)) {
+            stream_set_blocking($stream, false);
+        }
+    }
+
+    public static function standard(): self
+    {
+        $stream = fopen('php://stdout', 'a');
+
+        return new self($stream !== false ? $stream : throw new RuntimeException('The standard output does not open.'));
+    }
+
+    public function write(string $line): void
+    {
+        $this->empty();
+
+        if ($this->size + strlen($line) > self::KEPT_BYTES) {
+            $this->lost++;
+
+            return;
+        }
+
+        $this->waiting->enqueue($line);
+        $this->size += strlen($line);
+        $this->empty();
+    }
+
+    public function close(): void
+    {
+        $end = microtime(true) + self::SECONDS_TO_CLOSE;
+        $this->empty();
+
+        while (!$this->waiting->isEmpty() && microtime(true) < $end) {
+            usleep(10_000);
+            $this->empty();
+        }
+
+        $this->lost += $this->waiting->count();
+    }
+
+    private function empty(): void
+    {
+        while (!$this->waiting->isEmpty()) {
+            $line = $this->waiting->dequeue();
+            $written = $this->send($line);
+            $this->size -= $written;
+
+            if ($written < strlen($line)) {
+                $this->waiting->unshift(substr($line, $written));
+
+                return;
+            }
+        }
+    }
+
+    /** PHP warns when the output is full or closed: the line waits, then counts as lost. */
+    private function send(string $text): int
+    {
+        set_error_handler(static fn(): bool => true, E_NOTICE | E_WARNING);
+
+        try {
+            return (int) fwrite($this->stream, $text);
+        } finally {
+            restore_error_handler();
+        }
+    }
+}

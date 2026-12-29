@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Observability;
+
+use Orbel\Observability\Output;
+use PHPUnit\Framework\TestCase;
+
+final class OutputTest extends TestCase
+{
+    private const string LINE = "a line of the log\n";
+
+    public function testWritesEachLineAtOnce(): void
+    {
+        $reader = Reader::open();
+
+        $reader->output()->write(self::LINE);
+
+        self::assertSame(self::LINE, $reader->text());
+    }
+
+    public function testKeepsTheLinesThatNobodyReadsYet(): void
+    {
+        $reader = Reader::open();
+        $output = $reader->output();
+        $line = str_repeat('x', 4_095) . "\n";
+
+        array_map($output->write(...), array_fill(0, 100, $line));
+        $text = self::readAll($reader, $output);
+
+        self::assertSame(0, $output->lost);
+        self::assertSame(str_repeat($line, 100) . self::LINE, $text);
+    }
+
+    public function testLosesAndCountsTheLinesThatDoNotFit(): void
+    {
+        $output = new Output(self::open('/dev/full'));
+
+        array_map($output->write(...), array_fill(0, 65, str_repeat('x', 4_095) . "\n"));
+
+        self::assertSame(1, $output->lost);
+    }
+
+    public function testGoesOnWhenTheReaderLeaves(): void
+    {
+        $reader = Reader::open();
+        $output = $reader->output();
+        $reader->close();
+
+        $output->write(self::LINE);
+        $output->close();
+
+        self::assertSame(1, $output->lost);
+    }
+
+    public function testDoesNotWaitForAReaderThatNeverComes(): void
+    {
+        $output = Reader::open()->output();
+        $start = microtime(true);
+
+        array_map($output->write(...), array_fill(0, 1_000, str_repeat('x', 4_095) . "\n"));
+        self::assertLessThan(0.5, microtime(true) - $start);
+
+        $output->close();
+        self::assertLessThan(2.0, microtime(true) - $start);
+    }
+
+    private static function readAll(Reader $reader, Output $output): string
+    {
+        $text = $reader->text();
+        $output->write(self::LINE);
+
+        for ($last = null; $last !== ''; $text .= $last) {
+            $last = $reader->text();
+            $output->close();
+        }
+
+        return $text;
+    }
+
+    /** @return resource */
+    private static function open(string $path): mixed
+    {
+        $stream = fopen($path, 'a');
+        self::assertIsResource($stream);
+
+        return $stream;
+    }
+}
