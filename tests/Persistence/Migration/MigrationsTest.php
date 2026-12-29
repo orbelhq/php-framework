@@ -7,7 +7,6 @@ namespace Orbel\Tests\Persistence\Migration;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -21,6 +20,8 @@ final class MigrationsTest extends TestCase
     private const string FIRST = '20990101_000000_create_shelves.sql';
 
     private const string SECOND = '20990102_000000_create_labels.sql';
+
+    private const string FULL = 'CREATE TABLE migrations (name VARCHAR(255), steps BIGINT CHECK (steps < 1));';
 
     private string $root = '';
 
@@ -81,22 +82,13 @@ final class MigrationsTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testKeepsNoLineWithoutTheRecordOfItsStatement(string $server): void
+    public function testKeepsNoLineWhenItCannotRecordItsStatement(string $server): void
     {
-        $connection = TestDatabase::empty($server)->prepare(self::SHELVES)->connection;
-        $cutBeforeTheRecord = static function () use ($connection): never {
-            $connection->script("INSERT INTO shelves (id) VALUES ('a')");
+        $base = TestDatabase::empty($server)->prepare(self::SHELVES)->prepare(self::FULL);
+        $this->write(self::FIRST, "INSERT INTO shelves (id) VALUES ('a');");
 
-            throw new RuntimeException('cut');
-        };
-
-        try {
-            $connection->migrate(static fn() => $connection->together($cutBeforeTheRecord));
-        } catch (RuntimeException $cut) {
-            self::assertSame('cut', $cut->getMessage());
-        }
-
-        self::assertSame([], $connection->rows(Statement::of('SELECT id FROM shelves', [])));
+        self::assertNotSame('', $this->refusal($base));
+        self::assertSame([], $base->reads()->rows('SELECT id FROM shelves'));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

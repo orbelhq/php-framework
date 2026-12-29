@@ -173,6 +173,18 @@ final class CompositionRootTest extends TestCase
         self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->errorCode]);
     }
 
+    public function testRefusesAKeyOnARouteOutsideOfATransaction(): void
+    {
+        $root = self::root(['DATABASE_URL' => TestDatabase::empty('sqlite:')->address]);
+        $address = '/v1/parcels/01890a5d-ac96-774b-bcce-b302099a8057/units';
+        $headers = ['content-type' => 'application/json', 'idempotency-key' => 'a-key-of-more-than-sixteen-characters'];
+        $body = '{"units":"one"}';
+
+        $outcome = $root->app()->handle(new Request('POST', $address, $headers, static fn(): string => $body));
+
+        self::assertSame('idempotency_not_enabled', $outcome->errorCode);
+    }
+
     private static function call(CompositionRoot $root, string $address): Outcome
     {
         return $root->app()->handle(new Request('GET', $address, [], static fn(): string => ''));

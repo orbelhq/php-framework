@@ -118,8 +118,8 @@ final readonly class Migrations
         $cause = $error->getPrevious()?->getMessage();
 
         return new RuntimeException(
-            "{$file->name}: {$cause}. Correct this statement, or undo by hand what is already there, then start "
-            . 'migrate again. The statements before it are not repeated (L4).',
+            "{$file->name}: {$cause}. Correct it, or undo by hand what is already there, then start migrate again: "
+            . 'it does only what is left (L4).',
             previous: $error,
         );
     }
