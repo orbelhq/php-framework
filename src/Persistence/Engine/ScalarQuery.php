@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence\Engine;
 
-use PDO;
+use Orbel\Persistence\Statement;
 use UnexpectedValueException;
 
 /** @internal */
 final class ScalarQuery
 {
-    public static function value(PDO $server, string $question): string
+    public static function value(OpenConnection $server, string $question): string
     {
-        $answer = $server->query($question);
-        $value = $answer === false ? null : $answer->fetchColumn();
+        $value = $server->query(Statement::of($question, []))->firstColumn()[0] ?? null;
 
         if (!is_scalar($value)) {
             throw new UnexpectedValueException("The database did not answer: {$question}");

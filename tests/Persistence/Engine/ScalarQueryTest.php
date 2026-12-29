@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Engine;
 
 use Orbel\Persistence\Engine\ScalarQuery;
-use PDO;
+use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\TestCase;
 use UnexpectedValueException;
 
@@ -13,13 +13,15 @@ final class ScalarQueryTest extends TestCase
 {
     public function testGivesTheOnlyValue(): void
     {
-        self::assertSame('3', ScalarQuery::value(new PDO('sqlite::memory:'), 'SELECT 1 + 2'));
+        $server = TestDatabase::empty('sqlite:')->connection->engine->open();
+
+        self::assertSame('3', ScalarQuery::value($server, 'SELECT 1 + 2'));
     }
 
     public function testRefusesAnAnswerWithoutAValue(): void
     {
         $this->expectExceptionObject(new UnexpectedValueException('The database did not answer: SELECT NULL'));
 
-        ScalarQuery::value(new PDO('sqlite::memory:'), 'SELECT NULL');
+        ScalarQuery::value(TestDatabase::empty('sqlite:')->connection->engine->open(), 'SELECT NULL');
     }
 }

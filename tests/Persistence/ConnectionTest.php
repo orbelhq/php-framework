@@ -9,10 +9,10 @@ use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Observability\Reader;
-use PDO;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 
@@ -122,7 +122,7 @@ final class ConnectionTest extends TestCase
     public function testRefusesAServerThatLosesWhatItStored(): void
     {
         $engine = self::createStub(Engine::class);
-        $engine->method('open')->willReturn(new PDO('sqlite::memory:'));
+        $engine->method('open')->willReturn(self::createStub(OpenConnection::class));
         $engine->method('unsafeReason')->willReturn('fsync is off');
 
         $this->expectExceptionObject(new LogicException('This database cannot be used: fsync is off.'));

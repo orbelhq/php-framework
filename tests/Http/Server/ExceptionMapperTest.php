@@ -7,6 +7,7 @@ namespace Orbel\Tests\Http\Server;
 use Orbel\Http\Server\ExceptionMapper;
 use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\InvalidCursor;
 use Orbel\Persistence\NotFound;
@@ -15,7 +16,6 @@ use Orbel\Persistence\StaleObject;
 use Orbel\Tests\Domain\Parcels\CountryCodeInvalid;
 use Orbel\Tests\Domain\Parcels\ParcelLost;
 use Orbel\Tests\Domain\Parcels\ParcelNotFound;
-use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -62,6 +62,6 @@ final class ExceptionMapperTest extends TestCase
 
     private static function failed(Failure $failure): DatabaseError
     {
-        return new DatabaseError($failure, new PDOException('It failed.'), 'SELECT 1', '');
+        return new DatabaseError($failure, new SqlError('HY000', 'It failed.'), 'SELECT 1', '');
     }
 }

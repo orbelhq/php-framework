@@ -119,6 +119,17 @@ final class ReadSideTest extends TestCase
         );
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testReadsAgainAfterItStoppedWaiting(string $server): void
+    {
+        $base = self::withNames($server);
+        self::total($base);
+
+        $base->readSide->stopWaiting();
+
+        self::assertSame(1, self::total($base));
+    }
+
     /** @return array{int, int} */
     private static function countsAroundAnAddition(TestDatabase $base): array
     {

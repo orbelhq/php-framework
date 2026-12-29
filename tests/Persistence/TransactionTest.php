@@ -6,9 +6,9 @@ namespace Orbel\Tests\Persistence;
 
 use LogicException;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Row;
-use PDOException;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -70,7 +70,7 @@ final class TransactionTest extends TestCase
             ++$tries;
 
             if ($tries < 3) {
-                throw new DatabaseError(Failure::Deadlock, new PDOException('deadlock'), 'COMMIT');
+                throw new DatabaseError(Failure::Deadlock, new SqlError('HY000', 'deadlock'), 'COMMIT');
             }
         });
 
@@ -136,7 +136,7 @@ final class TransactionTest extends TestCase
         $work = static function () use (&$tries): never {
             ++$tries;
 
-            throw new DatabaseError(Failure::Deadlock, new PDOException('deadlock'), 'COMMIT');
+            throw new DatabaseError(Failure::Deadlock, new SqlError('HY000', 'deadlock'), 'COMMIT');
         };
 
         $failure = self::failureOf(static fn() => $base->transaction->run($work));
@@ -153,7 +153,7 @@ final class TransactionTest extends TestCase
         $work = static function () use (&$tries): never {
             ++$tries;
 
-            throw new DatabaseError(Failure::Duplicate, new PDOException('duplicate'), 'INSERT');
+            throw new DatabaseError(Failure::Duplicate, new SqlError('HY000', 'duplicate'), 'INSERT');
         };
 
         self::failureOf(static fn() => $base->transaction->run($work));

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence\Backup;
 
+use Orbel\Persistence\Engine\PdoConnection;
 use Orbel\Persistence\Engine\ScalarQuery;
+use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Engine\Sqlite;
+use Orbel\Persistence\Statement;
 use Override;
 use PDO;
 use Pdo\Sqlite as Driver;
-use PDOException;
 use RuntimeException;
 
 /** @internal */
@@ -26,7 +28,7 @@ final readonly class SqliteBackup implements Backup
     #[Override]
     public function save(string $copy): void
     {
-        new Sqlite($this->file)->open()->prepare('VACUUM INTO ?')->execute([$copy]);
+        new Sqlite($this->file)->open()->query(Statement::of('VACUUM INTO ?', [$copy]));
     }
 
     #[Override]
@@ -57,13 +59,13 @@ final readonly class SqliteBackup implements Backup
     private static function isWhole(string $copy): bool
     {
         try {
-            $pdo = new PDO("sqlite:{$copy}", options: [Driver::ATTR_OPEN_FLAGS => Driver::OPEN_READONLY]);
-
-            $isIntact = ScalarQuery::value($pdo, 'PRAGMA integrity_check') === 'ok';
+            $options = [Driver::ATTR_OPEN_FLAGS => Driver::OPEN_READONLY];
+            $server = PdoConnection::open(static fn(): PDO => new PDO("sqlite:{$copy}", options: $options));
+            $isIntact = ScalarQuery::value($server, 'PRAGMA integrity_check') === 'ok';
 
             // SQLite reads an empty file as a good database without tables.
-            return $isIntact && ScalarQuery::value($pdo, 'SELECT count(*) FROM sqlite_master') !== '0';
-        } catch (PDOException) {
+            return $isIntact && ScalarQuery::value($server, 'SELECT count(*) FROM sqlite_master') !== '0';
+        } catch (SqlError) {
             return false;
         }
     }

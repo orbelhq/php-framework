@@ -16,7 +16,6 @@ use Orbel\Persistence\Statement;
 use Override;
 use PDO;
 use Pdo\Mysql as Driver;
-use PDOException;
 use RuntimeException;
 
 /** @internal */
@@ -55,25 +54,28 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function open(): PDO
+    public function open(): OpenConnection
     {
         // The driver keeps the limit that it finds here for the whole connection.
         ini_set('mysqlnd.net_read_timeout', (string) ($this->seconds + self::MARGIN));
-        $dsn = "host={$this->address->host};port={$this->address->port};dbname={$this->address->name}";
+        $dsn = "mysql:host={$this->address->host};port={$this->address->port};dbname={$this->address->name}"
+            . ';charset=utf8mb4';
         $credentials = $this->address->credentials;
-        $pdo = new PDO("mysql:{$dsn};charset=utf8mb4", $credentials->user, $credentials->password, [
+        $options = [
             PDO::ATTR_EMULATE_PREPARES => false,
             PDO::ATTR_TIMEOUT => 2,
             Driver::ATTR_FOUND_ROWS => true,
             Driver::ATTR_MULTI_STATEMENTS => false,
-        ] + $this->encryption());
-        self::refuseMariaDb($pdo->getAttribute(PDO::ATTR_SERVER_VERSION));
-        $pdo->exec('SET NAMES utf8mb4 COLLATE ' . self::COLLATION);
-        $pdo->exec(self::LIMITS);
-        $pdo->exec('SET SESSION max_execution_time = ' . $this->seconds * 1_000);
-        $pdo->exec('SET SESSION TRANSACTION READ ONLY');
+        ] + $this->encryption();
+        $open = static fn(): PDO => new PDO($dsn, $credentials->user, $credentials->password, $options);
+        $server = PdoConnection::open($open);
+        self::refuseMariaDb(ScalarQuery::value($server, 'SELECT version()'));
+        $server->run('SET NAMES utf8mb4 COLLATE ' . self::COLLATION);
+        $server->run(self::LIMITS);
+        $server->run('SET SESSION max_execution_time = ' . $this->seconds * 1_000);
+        $server->run('SET SESSION TRANSACTION READ ONLY');
 
-        return $pdo;
+        return $server;
     }
 
     #[Override]
@@ -90,7 +92,7 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function read(PDO $pdo, Closure $work): mixed
+    public function read(OpenConnection $server, Closure $work): mixed
     {
         return $work();
     }
@@ -123,10 +125,10 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function unsafeReason(PDO $pdo): string
+    public function unsafeReason(OpenConnection $server): string
     {
-        $version = ScalarQuery::value($pdo, 'SELECT version()');
-        $flushes = ScalarQuery::value($pdo, 'SELECT @@innodb_flush_log_at_trx_commit');
+        $version = ScalarQuery::value($server, 'SELECT version()');
+        $flushes = ScalarQuery::value($server, 'SELECT @@innodb_flush_log_at_trx_commit');
 
         return match (true) {
             version_compare($version, self::OLDEST, '<') => "MySQL {$version} is older than " . self::OLDEST . ' (D11)',
@@ -136,42 +138,41 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function canDropTables(PDO $pdo): bool
+    public function canDropTables(OpenConnection $server): bool
     {
-        $answer = $pdo->query('SHOW GRANTS');
-        $grants = $answer === false ? [] : $answer->fetchAll(PDO::FETCH_COLUMN);
+        $grants = $server->query(Statement::of('SHOW GRANTS', []))->firstColumn();
 
         return MySqlGrants::canDropTables(array_values(array_filter($grants, is_string(...))), $this->address->name);
     }
 
     #[Override]
-    public function migrate(PDO $pdo, Closure $work): void
+    public function migrate(OpenConnection $server, Closure $work): void
     {
-        $pdo->exec('SET SESSION TRANSACTION READ WRITE');
+        $server->run('SET SESSION TRANSACTION READ WRITE');
 
-        if (ScalarQuery::value($pdo, 'SELECT GET_LOCK(' . self::LOCK . ', 3600)') !== '1') {
+        if (ScalarQuery::value($server, 'SELECT GET_LOCK(' . self::LOCK . ', 3600)') !== '1') {
             throw new RuntimeException('Another migrate has been running for an hour. Look at it first (L4).');
         }
 
         // This change waits for every open transaction and stops the reads behind it: only when it is needed.
-        if (ScalarQuery::value($pdo, 'SELECT @@collation_database') !== self::COLLATION) {
-            $pdo->exec('ALTER DATABASE CHARACTER SET utf8mb4 COLLATE ' . self::COLLATION);
+        if (ScalarQuery::value($server, 'SELECT @@collation_database') !== self::COLLATION) {
+            $server->run('ALTER DATABASE CHARACTER SET utf8mb4 COLLATE ' . self::COLLATION);
         }
 
         try {
             $work();
         } finally {
-            ScalarQuery::value($pdo, 'SELECT RELEASE_LOCK(' . self::LOCK . ')');
-            $pdo->exec('SET SESSION TRANSACTION READ ONLY');
+            ScalarQuery::value($server, 'SELECT RELEASE_LOCK(' . self::LOCK . ')');
+            $server->run('SET SESSION TRANSACTION READ ONLY');
         }
     }
 
     #[Override]
-    public function together(PDO $pdo, Closure $work): void
+    public function together(OpenConnection $server, Closure $work): void
     {
-        $pdo->exec('START TRANSACTION');
+        $server->run('START TRANSACTION');
         $work();
-        $pdo->exec('COMMIT');
+        $server->run('COMMIT');
     }
 
     /** MySQL stores each change of a table alone, so the kernel counts them. */
@@ -193,9 +194,9 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function failure(PDOException $error): Failure
+    public function failure(SqlError $error): Failure
     {
-        return match ($error->errorInfo[1] ?? 0) {
+        return match ($error->number) {
             1062 => Failure::Duplicate,
             1146 => Failure::MissingTable,
             1213 => Failure::Deadlock,
@@ -207,15 +208,15 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function key(PDO $pdo, PDOException $error): string
+    public function key(OpenConnection $server, SqlError $error): string
     {
-        return preg_match("/ for key '(?:\w+\.)?(\w+)'\z/", $error->getMessage(), $found) === 1 ? $found[1] : '';
+        return preg_match("/ for key '(?:\w+\.)?(\w+)'\z/", $error->sentence, $found) === 1 ? $found[1] : '';
     }
 
     /** It does not know all the settings of MySQL, so this comes before them. */
-    public static function refuseMariaDb(mixed $version): void
+    public static function refuseMariaDb(string $version): void
     {
-        if (is_string($version) && str_contains($version, 'MariaDB')) {
+        if (str_contains($version, 'MariaDB')) {
             throw new LogicException('This database cannot be used: MariaDB is not MySQL (D11).');
         }
     }

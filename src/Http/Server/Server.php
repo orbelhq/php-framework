@@ -19,9 +19,13 @@ final class Server
 
     private ?Exchange $exchange = null;
 
-    /** @param Closure(Request): Outcome $response */
+    /**
+     * @param Closure(Request): Outcome $response
+     * @param Closure(): void $stopWaiting what frees the worker from a database that does not answer
+     */
     public function __construct(
         private readonly Closure $response,
+        private readonly Closure $stopWaiting,
         private readonly bool $isLocal,
         private readonly Proxies $proxies,
     ) {}
@@ -62,21 +66,24 @@ final class Server
     /** Too much time or memory, or `exit`, stops a request without an exception. The caller still gets an answer. */
     private function handleFatalError(): void
     {
-        if ($this->exchange === null) {
+        $exchange = $this->exchange;
+
+        if ($exchange === null) {
             return;
         }
 
         self::discardOutput();
+        ($this->stopWaiting)();
 
         Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', self::fatalError()));
 
         $outcome = Outcome::refused(Problem::internal());
 
         if (!headers_sent()) {
-            $this->exchange->send($outcome->response);
+            $exchange->send($outcome->response);
         }
 
-        $this->exchange->report($outcome);
+        $exchange->report($outcome);
     }
 
     private static function discardOutput(): void

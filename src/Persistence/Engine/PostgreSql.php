@@ -13,9 +13,6 @@ use Orbel\Persistence\Isolation;
 use Orbel\Persistence\PageCursor;
 use Orbel\Persistence\Statement;
 use Override;
-use PDO;
-use Pdo\Pgsql as Driver;
-use PDOException;
 
 /** @internal */
 final readonly class PostgreSql implements Engine
@@ -27,7 +24,20 @@ final readonly class PostgreSql implements Engine
         SQL;
 
     /** A machine that no longer answers is noticed. */
-    private const string ALIVE = 'keepalives_idle=5;keepalives_interval=3;keepalives_count=2;tcp_user_timeout=12000';
+    private const array ALIVE = [
+        'connect_timeout' => '2',
+        'keepalives_idle' => '5',
+        'keepalives_interval' => '3',
+        'keepalives_count' => '2',
+        'tcp_user_timeout' => '12000',
+    ];
+
+    private const array USUAL = ['sslmode' => 'prefer'];
+
+    private const array ENCRYPTED = ['sslmode' => 'verify-full', 'sslrootcert' => 'system'];
+
+    /** So that PostgreSQL itself ends a statement, before PHP stops listening to it. */
+    private const int MARGIN = 2;
 
     /** In seconds: longer than a route that asks for nothing. */
     private const int LONGEST_SILENCE = 40;
@@ -52,17 +62,17 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
-    public function open(): PDO
+    public function open(): OpenConnection
     {
-        $encryption = $this->address->isPrivate ? 'sslmode=prefer' : 'sslmode=verify-full;sslrootcert=system';
-        $dsn = "host={$this->address->host};port={$this->address->port};dbname={$this->address->name}";
-
-        return new PDO(
-            "pgsql:{$dsn};{$encryption};" . self::ALIVE,
-            $this->address->credentials->user,
-            $this->address->credentials->password,
-            [PDO::ATTR_TIMEOUT => 2, Driver::ATTR_DISABLE_PREPARES => true],
-        );
+        return PgsqlConnection::open([
+            'host' => $this->address->host,
+            'port' => (string) $this->address->port,
+            'dbname' => $this->address->name,
+            'user' => $this->address->credentials->user,
+            'password' => $this->address->credentials->password,
+            ...($this->address->isPrivate ? self::USUAL : self::ENCRYPTED),
+            ...self::ALIVE,
+        ], $this->seconds + self::MARGIN);
     }
 
     #[Override]
@@ -84,14 +94,14 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
-    public function read(PDO $pdo, Closure $work): mixed
+    public function read(OpenConnection $server, Closure $work): mixed
     {
-        $pdo->exec('BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY' . $this->limits());
+        $server->run('BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY' . $this->limits());
 
         try {
             return $work();
         } finally {
-            $pdo->exec('COMMIT');
+            $server->run('COMMIT');
         }
     }
 
@@ -121,11 +131,11 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
-    public function unsafeReason(PDO $pdo): string
+    public function unsafeReason(OpenConnection $server): string
     {
-        $name = ScalarQuery::value($pdo, 'SELECT version()');
-        $version = (int) ScalarQuery::value($pdo, 'SHOW server_version_num');
-        $syncs = ScalarQuery::value($pdo, 'SHOW fsync');
+        $name = ScalarQuery::value($server, 'SELECT version()');
+        $version = (int) ScalarQuery::value($server, 'SHOW server_version_num');
+        $syncs = ScalarQuery::value($server, 'SHOW fsync');
         $isAnother = array_any(self::OTHERS, static fn(string $other): bool => str_contains($name, $other));
 
         return match (true) {
@@ -138,9 +148,9 @@ final readonly class PostgreSql implements Engine
 
     /** The owner of a table or of its schema can delete it, and nobody else, except a superuser. */
     #[Override]
-    public function canDropTables(PDO $pdo): bool
+    public function canDropTables(OpenConnection $server): bool
     {
-        return ScalarQuery::value($pdo, <<<'SQL'
+        return ScalarQuery::value($server, <<<'SQL'
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE c.relkind IN ('r', 'p') AND n.nspname = current_schema()
               AND (pg_has_role(c.relowner, 'USAGE') OR pg_has_role(n.nspowner, 'USAGE'))
@@ -148,20 +158,20 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
-    public function migrate(PDO $pdo, Closure $work): void
+    public function migrate(OpenConnection $server, Closure $work): void
     {
-        $pdo->exec('BEGIN READ WRITE' . $this->limits());
+        $server->run('BEGIN READ WRITE' . $this->limits());
         // The lock ends with the transaction, on any server.
-        $pdo->exec("SET LOCAL lock_timeout = '1h'");
-        $pdo->query("SELECT pg_advisory_xact_lock(hashtext('orbel migrations'))");
-        $pdo->exec('SET LOCAL lock_timeout = 5000');
+        $server->run("SET LOCAL lock_timeout = '1h'");
+        $server->run("SELECT pg_advisory_xact_lock(hashtext('orbel migrations'))");
+        $server->run('SET LOCAL lock_timeout = 5000');
         $work();
-        $pdo->exec('COMMIT');
+        $server->run('COMMIT');
     }
 
     /** The migrations are already in one transaction. */
     #[Override]
-    public function together(PDO $pdo, Closure $work): void
+    public function together(OpenConnection $server, Closure $work): void
     {
         $work();
     }
@@ -170,7 +180,9 @@ final readonly class PostgreSql implements Engine
     #[Override]
     public function steps(string $migration): array
     {
-        return [(string) preg_replace('/(?<!\bAS )\b(VARCHAR\(\d+\)|TEXT)(?=[\s,;)])/', '$1 COLLATE "C"', $migration)];
+        $text = '/(?<!\bAS )\b(VARCHAR\(\d+\)|TEXT)(?=[\s,;)]|$)/';
+
+        return [(string) preg_replace($text, '$1 COLLATE "C"', $migration)];
     }
 
     #[Override]
@@ -180,22 +192,22 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
-    public function failure(PDOException $error): Failure
+    public function failure(SqlError $error): Failure
     {
-        return match ((string) $error->getCode()) {
+        return match ($error->state) {
             '23505' => Failure::Duplicate,
             '42P01' => Failure::MissingTable,
             '40001', '40P01' => Failure::Deadlock,
             '22007', '22008', '22P02', '22003' => Failure::WrongValue,
             '55P03' => Failure::LockTimeout,
-            '7', 'HY000', '08006', '08003', '08001', '57P01', '57P02', '57P03', '25P03' => Failure::ConnectionLost,
+            '08006', '08003', '08001', '57P01', '57P02', '57P03', '25P03' => Failure::ConnectionLost,
             default => Failure::Other,
         };
     }
 
     #[Override]
-    public function key(PDO $pdo, PDOException $error): string
+    public function key(OpenConnection $server, SqlError $error): string
     {
-        return preg_match('/unique constraint "(\w+)"/', $error->getMessage(), $found) === 1 ? $found[1] : '';
+        return $error->constraint;
     }
 }

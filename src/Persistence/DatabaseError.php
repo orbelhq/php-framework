@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
-use PDOException;
+use Orbel\Persistence\Engine\SqlError;
 use RuntimeException;
 
 /**
@@ -17,12 +17,12 @@ final class DatabaseError extends RuntimeException
     /** @param string $key the unique key that refused, when one did */
     public function __construct(
         public readonly Failure $failure,
-        PDOException $cause,
+        SqlError $cause,
         string $sql,
         public readonly string $key = '',
     ) {
         $text = trim((string) preg_replace('/\s+/', ' ', $sql));
 
-        parent::__construct("The database refused ({$cause->getCode()}, {$failure->name}): {$text}", previous: $cause);
+        parent::__construct("The database refused ({$cause->state}, {$failure->name}): {$text}", previous: $cause);
     }
 }

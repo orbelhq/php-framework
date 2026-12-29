@@ -7,7 +7,7 @@ namespace Orbel\Console;
 use Closure;
 use Orbel\Observability\Log;
 use Orbel\Observability\Logger;
-use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\SqlError;
 use Throwable;
 
 /** @internal */
@@ -29,10 +29,8 @@ final readonly class Commands
             Log::start(($this->logger)());
 
             return $this->start($words[0] ?? '', array_slice($words, 1));
-        } catch (DatabaseError $error) {
-            return self::refuse($error->getPrevious()?->getMessage() ?? $error->getMessage(), 1);
         } catch (Throwable $error) {
-            return self::refuse($error->getMessage(), 1);
+            return self::refuse(self::explanation($error), 1);
         } finally {
             Log::stop();
         }
@@ -50,6 +48,21 @@ final readonly class Commands
         $this->commands[$name]()->run($words, self::say(...));
 
         return 0;
+    }
+
+    /** Only here, in front of the person who starts the command, is the sentence of the database written. */
+    private static function explanation(Throwable $error): string
+    {
+        return $error->getMessage() . self::databaseSentence($error);
+    }
+
+    private static function databaseSentence(?Throwable $error): string
+    {
+        return match (true) {
+            $error === null => '',
+            $error instanceof SqlError => "\n{$error->sentence}",
+            default => self::databaseSentence($error->getPrevious()),
+        };
     }
 
     private static function say(string $sentence): void

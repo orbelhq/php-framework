@@ -9,8 +9,10 @@ use LogicException;
 /** @internal */
 final readonly class Statement
 {
+    private const string TEXT = '\'[^\']*+(?:\'\'[^\']*+)*+\'|"[^"]*+"|--[^\n]*+|\/\*.*?\*\/';
+
     /** A text, a name, a comment, or the operator that PDO writes `??`: a sign in it is not a place. */
-    private const string SKIPPED = '(?:\'[^\']*+(?:\'\'[^\']*+)*+\'|"[^"]*+"|--[^\n]*+|\/\*.*?\*\/|\?\?)(*SKIP)(*FAIL)';
+    private const string SKIPPED = '(?:' . self::TEXT . '|\?\?)(*SKIP)(*FAIL)';
 
     private const string PLACE = '/' . self::SKIPPED
         . '|(?<!ARRAY)\[(?<before>[^\[\]?]*)\?(?<after>[^\[\]?]*)\]'
@@ -52,6 +54,18 @@ final readonly class Statement
         }
 
         return $values === [] ? new self($text, $given) : throw self::wrongCount($sql);
+    }
+
+    /** PostgreSQL names its places `$1` and `$2`, and `??` is there its operator `?`. */
+    public function withNumberedPlaces(): string
+    {
+        $count = 0;
+        $name = static function (array $found) use (&$count): string {
+            return isset($found['place']) ? '$' . ++$count : ($found['operator'] ?? $found['text'] ?? '');
+        };
+        $signs = '/(?<text>' . self::TEXT . ')|(?<operator>\?)\?|(?<place>\?)/s';
+
+        return (string) preg_replace_callback($signs, $name, $this->sql, flags: PREG_UNMATCHED_AS_NULL);
     }
 
     /**

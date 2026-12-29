@@ -6,6 +6,7 @@ namespace Orbel\Tests\Persistence;
 
 use LogicException;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Tests\Persistence\Warehouse\Alarm;
 use Orbel\Tests\Persistence\Warehouse\Crate;
@@ -15,7 +16,6 @@ use Orbel\Tests\Persistence\Warehouse\CrateView;
 use Orbel\Tests\Persistence\Warehouse\Label;
 use Orbel\Tests\Persistence\Warehouse\Pallet;
 use Orbel\Tests\Persistence\Warehouse\Price;
-use PDOException;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -139,7 +139,7 @@ final class DatabaseTest extends TestCase
             $base->database->save('crates', $crate, searchable: ['label']);
 
             if (++$tries < 3) {
-                throw new DatabaseError(Failure::Deadlock, new PDOException('deadlock'), 'COMMIT');
+                throw new DatabaseError(Failure::Deadlock, new SqlError('HY000', 'deadlock'), 'COMMIT');
             }
         });
 
