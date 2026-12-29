@@ -23,9 +23,10 @@ are refused too, by the CI or by the reader.
 | 2 levels of nesting | Send the abnormal case out first, or name the inner block | The same nesting hidden in closures |
 | 10 paths, cognitive complexity of 15 | A `match`, an enum, or one function for each case | A long condition moved to a variable |
 | 200 lines in a file | It has two reasons to change: the second gets its own class | A trait or a parent that only holds the rest |
-| 120 characters in a line, and aim for 80 | Put each argument on its own line, or name a part of it | A name cut short |
+| 120 characters in a line, comments and texts included; aim for 80 | Put each argument on its own line, name a part of it, or write a shorter sentence | A name cut short |
 
-A class that only carries data has no limit of fields. Blank lines and comments are not counted.
+A class that only carries data has no limit of fields. Blank lines and comments do not count in the length of a function
+or a file.
 
 No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local configuration or skipped test. A `@var` never
 changes a type that PHPStan found: check the value, and refuse it when it is wrong.
@@ -36,10 +37,10 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   `Console`, `Testing`. A new folder is a decision: ask.
 - `Domain` and `Number` are what the business of a project uses. They know only PHP: no database, no HTTP, no clock, no
   chance, and nothing else of the core.
-- Each folder has its own errors. Outside `Domain`, no class extends a refusal of the business, such as `Conflict`:
-  `Number` has its own error, and depends on no other folder.
+- Each folder has its own errors. Outside `Domain`, no class extends a refusal of the business, such as `Conflict`.
 - Each folder is a package in the making: its `composer.json` names the folders and the packages that it uses, and the
-  root one replaces it. Two folders never need each other. `ComponentsTest` checks it.
+  root one replaces it. A folder uses another one only when the list in `ComponentsTest` allows it, and two folders
+  never need each other.
 - The core knows no business, and never the skeleton.
 - The standard library first, then a well-known package, then our code. A new package is a decision: ask.
 
