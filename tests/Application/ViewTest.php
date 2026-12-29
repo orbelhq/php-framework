@@ -6,11 +6,19 @@ namespace Orbel\Tests\Application;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Number\Number;
+use Orbel\Tests\Persistence\Warehouse\Box;
+use Orbel\Tests\Persistence\Warehouse\BoxId;
+use Orbel\Tests\Persistence\Warehouse\BoxView;
 use Orbel\Tests\Persistence\Warehouse\Crate;
 use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\CrateView;
+use Orbel\Tests\Persistence\Warehouse\Delivery;
+use Orbel\Tests\Persistence\Warehouse\DeliveryView;
 use Orbel\Tests\Persistence\Warehouse\FloatRate;
 use Orbel\Tests\Persistence\Warehouse\Label;
+use Orbel\Tests\Persistence\Warehouse\Price;
+use Orbel\Tests\Persistence\Warehouse\Weight;
 use PHPUnit\Framework\TestCase;
 
 final class ViewTest extends TestCase
@@ -24,6 +32,30 @@ final class ViewTest extends TestCase
             [$crate->id, $crate->label, $crate->packedAt, 0],
             [$view->id, $view->label, $view->packedAt, $view->version],
         );
+    }
+
+    public function testShowsEachEntityOfAListWithItsOwnView(): void
+    {
+        $box = new Box(BoxId::new(), new Weight(new Number(3)), isFull: true);
+        $crate = self::crate();
+        $crate->pack([$box]);
+
+        self::assertEquals([new BoxView($box->id, $box->weight)], CrateView::of($crate)->boxes);
+    }
+
+    public function testKeepsAListOfValuesAndAListThatIsAbsent(): void
+    {
+        $prices = [new Price(12, new Label('EUR'))];
+        $view = DeliveryView::of(new Delivery($prices, null));
+
+        self::assertSame([$prices, null], [$view->prices, $view->boxes]);
+    }
+
+    public function testRefusesWhatIsNotAnEntityInItsList(): void
+    {
+        $this->expectExceptionObject(new LogicException(BoxView::class . ' shows an entity, not a string (C12).'));
+
+        DeliveryView::of(new Delivery([], ['Books']));
     }
 
     public function testRefusesAFieldThatTheAggregateDoesNotHave(): void

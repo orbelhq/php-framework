@@ -6,12 +6,17 @@ namespace Orbel\Tests\Http\Message;
 
 use DateTimeImmutable;
 use LogicException;
-use Orbel\Domain\AggregateRoot;
 use Orbel\Http\Message\Json;
 use Orbel\Number\Number;
+use Orbel\Tests\Persistence\Warehouse\Box;
+use Orbel\Tests\Persistence\Warehouse\BoxId;
+use Orbel\Tests\Persistence\Warehouse\Tariff;
+use Orbel\Tests\Persistence\Warehouse\TariffId;
+use Orbel\Tests\Persistence\Warehouse\Weight;
 use Orbel\Tests\Routing\Library\Price;
 use Orbel\Tests\Routing\Library\SealedCode;
 use Orbel\Tests\Routing\Library\Shelf;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class JsonTest extends TestCase
@@ -46,12 +51,14 @@ final class JsonTest extends TestCase
         self::assertSame('{"at":"2027-01-05T09:00:00.500Z"}', self::write(['at' => $time]));
     }
 
-    public function testRefusesAnAggregate(): void
+    #[TestWith([new Tariff(new TariffId('t1'), [])], 'an aggregate')]
+    #[TestWith([new Box(new BoxId('b1'), new Weight(new Number(3)))], 'an entity in a list')]
+    public function testRefusesAnEntity(object $entity): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('(C12)');
+        $this->expectExceptionMessage($entity::class . ' is neither a view nor a value.');
 
-        self::write(['aggregate' => new class extends AggregateRoot {}]);
+        self::write(['shown' => [$entity]]);
     }
 
     /** @param array<string, mixed> $fields */
