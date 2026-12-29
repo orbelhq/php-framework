@@ -91,9 +91,10 @@ never changes a type that PHPStan found: check the value, and refuse it when it 
 - Plain English, whole words: `quantity`, not `qty`. A boolean reads as a question: `isPaid`. The same thing has the
   same name everywhere.
 - No name is invented. Take the first word that fits: the one of a standard, then of the language, then of the business
-  (here, the words of DDD), otherwise a common word that says what the thing does. Replace a name that needs an
-  explanation. A name that a project writes or receives never changes without a decision: ask.
-- Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, nor a number that separates two versions.
+  (here, the words of DDD), otherwise a common word that says what the thing does. Replace a name that nobody
+  understands without opening the code. A name that a project writes or receives never changes without a decision: ask.
+- Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, even when a standard uses the word, nor a number that
+  separates two versions.
 - A number that means something is a constant with a name. A condition with several parts is a function with a name.
 - No parameter that is true or false and chooses what a function does: write two functions, each with its name.
 - A file reads from top to bottom: the most important first, then what it calls.
