@@ -8,6 +8,8 @@
     },
     "autoload": {
         "psr-4": {
+            "FeatureAnswer\\": "faults/feature-answer/src/",
+            "FeatureInput\\": "faults/feature-input/src/",
             "Witness\\": "src/"
         }
     }

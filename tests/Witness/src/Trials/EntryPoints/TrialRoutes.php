@@ -10,6 +10,7 @@ use Witness\Trials\Application\Fail;
 use Witness\Trials\Application\PrivateRemark;
 use Witness\Trials\Application\Remark;
 use Witness\Trials\Application\TrialQueries;
+use Witness\Trials\Application\WriteLibraryMessage;
 
 Route::post('/v1/failures', Fail::class)->public();
 Route::get('/v1/unwritable-answers', TrialQueries::class, 'getUnwritable')->public();
@@ -18,3 +19,4 @@ Route::get('/v1/long-pauses/{seconds}', TrialQueries::class, 'getPause')->public
 Route::post('/v1/note-counts', CountNote::class)->public()->maxBody('5 MB');
 Route::post('/v1/remarks', Remark::class)->public();
 Route::post('/v1/private-remarks', PrivateRemark::class)->public();
+Route::post('/v1/library-messages', WriteLibraryMessage::class, 204)->public();

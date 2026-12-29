@@ -42,6 +42,13 @@ final class CompositionRootTest extends TestCase
         self::assertSame([503, 'busy'], [$outcome->response->status, $outcome->errorCode]);
     }
 
+    public function testGivesALoggerToAnInstalledPackage(): void
+    {
+        $root = self::migrated(TestDatabase::empty('sqlite:')->address);
+
+        self::assertSame(204, self::call($root, '/v1/library-messages', 'POST')->response->status);
+    }
+
     public function testRefusesACopyOfAnotherType(): void
     {
         $root = self::root([
@@ -58,6 +65,8 @@ final class CompositionRootTest extends TestCase
     /** @param string $sentence what the developer reads */
     #[TestWith(['circle', 'These classes need each other'], 'a circle')]
     #[TestWith(['double', 'Keep one (I4)'], 'two classes for an interface')]
+    #[TestWith(['feature-answer', 'returns the same'], 'two answers for one address')]
+    #[TestWith(['feature-input', 'receives and returns the same'], 'two inputs for one address')]
     #[TestWith(['hidden', 'would keep $total from one request to the next.'], 'a parent that remembers')]
     #[TestWith(['missing', 'implements Missing'], 'no class for an interface')]
     public function testRefusesAProjectThatItCannotBuild(string $fault, string $sentence): void
@@ -177,9 +186,9 @@ final class CompositionRootTest extends TestCase
         self::assertSame('idempotency_not_enabled', $outcome->errorCode);
     }
 
-    private static function call(CompositionRoot $root, string $address): Outcome
+    private static function call(CompositionRoot $root, string $address, string $method = 'GET'): Outcome
     {
-        return $root->app()->handle(new Request('GET', $address, [], static fn(): string => ''));
+        return $root->app()->handle(new Request($method, $address, [], static fn(): string => ''));
     }
 
     /** @param array<string, string> $settings */

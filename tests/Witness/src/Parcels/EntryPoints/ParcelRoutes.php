@@ -28,6 +28,9 @@ Route::post('/v1/parcels/{parcelId}/pairs', PairParcels::class, 204)->public();
 Route::get('/v1/parcels/{parcelId}/changing-reads', ParcelQueries::class, 'getParcelThatChanges')
     ->public()
     ->etag('version');
+Route::get('/v1/parcels/{parcelId}/changing-copies', ParcelQueries::class, 'getParcelThatChanges')
+    ->public()
+    ->fromReplica();
 Route::get('/v1/parcels/{parcelId}/copies', ParcelQueries::class, 'getCopy')->public()->fromReplica()->etag('version');
 Route::get('/v1/parcel-counts', ParcelQueries::class, 'countTwice')->public();
 Route::get('/v1/repeatable-parcel-counts', ParcelQueries::class, 'countTwiceRepeatably')->public()->repeatableRead();
