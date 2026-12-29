@@ -37,6 +37,33 @@ final class ProjectFolderTest extends TestCase
         self::assertSame([], new ProjectFolder($root)->routes());
     }
 
+    public function testReadsTheFilesOfRoutesInTheSameOrderAndNoOther(): void
+    {
+        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
+        $files = ['Late/OrderRoutes.php', 'BookRoutes.php', '._BookRoutes.php', '.history/BookRoutes.php', 'Notes.php'];
+
+        foreach ($files as $position => $file) {
+            $path = "{$root}/src/Shop/EntryPoints/{$file}";
+            is_dir(dirname($path)) || mkdir(dirname($path), recursive: true);
+            $route = "Orbel\\Routing\\Route::get('/v1/{$position}', %s::class, 'countTwice')->public();";
+            file_put_contents($path, '<?php ' . sprintf($route, ParcelQueries::class));
+        }
+
+        $routes = new ProjectFolder($root)->routes();
+
+        self::assertSame(['/v1/1', '/v1/0'], array_map(static fn(Route $route): string => $route->path, $routes));
+    }
+
+    public function testRunsNoFileOfTheInfrastructureThatIsNotAClass(): void
+    {
+        $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
+
+        ob_start();
+        $project->implementation(ParcelQueries::class);
+
+        self::assertSame('', ob_get_clean());
+    }
+
     public function testFindsTheClassThatDoesWhatAnInterfaceSays(): void
     {
         $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
