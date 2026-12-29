@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Witness\Countries\Domain;
+namespace Witness\Countries\Domain\Errors;
 
 use Orbel\Domain\Error\Invalid;
 use Override;
