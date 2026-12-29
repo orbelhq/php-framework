@@ -6,8 +6,8 @@ namespace Orbel\Routing;
 
 use Closure;
 use LogicException;
-use Orbel\Action\Page;
-use Orbel\Action\View;
+use Orbel\Application\Page;
+use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 use ReflectionMethod;
 use ReflectionNamedType;

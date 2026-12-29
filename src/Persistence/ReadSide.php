@@ -91,7 +91,7 @@ final class ReadSide implements Source
     {
         Log::exception($error);
 
-        return new ReplicaUnavailable('The copy of DATABASE_READ_URL does not answer.', previous: $error);
+        return new ReplicaUnavailable('The copy of DATABASE_REPLICA_URL does not answer.', previous: $error);
     }
 
     /**

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Witness\Visits\Application;
 
 use DateTimeImmutable;
-use Orbel\Action\View;
+use Orbel\Application\View;
 use Witness\Visits\Domain\EmailAddress;
 use Witness\Visits\Domain\PhoneNumber;
 use Witness\Visits\Domain\ReminderDay;

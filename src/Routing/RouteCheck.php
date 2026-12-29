@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Action\Paging;
+use Orbel\Application\PageRequest;
 use Orbel\Domain\Identifier;
 use ReflectionNamedType;
 use ReflectionProperty;
@@ -26,7 +26,7 @@ final class RouteCheck
             );
         }
 
-        if ($route->maxItems !== Paging::MAX && !$call->givesAPage()) {
+        if ($route->maxItems !== PageRequest::MAX && !$call->givesAPage()) {
             throw self::refusal($route, '->maxPageSize() is for a list, that returns a Page (P22).');
         }
 

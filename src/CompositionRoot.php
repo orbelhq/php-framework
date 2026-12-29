@@ -6,7 +6,7 @@ namespace Orbel;
 
 use Closure;
 use LogicException;
-use Orbel\Action\UnitOfWork;
+use Orbel\Application\UnitOfWork;
 use Orbel\Clock\SystemClock;
 use Orbel\Config\Settings;
 use Orbel\Console\BackupCommand;
@@ -94,7 +94,7 @@ final readonly class CompositionRoot
             new Router($this->routes, $features),
             new Endpoints($this->routes, $this->container($reads, $clock)->get(...)),
             new ActionRunner($this->transaction, $reads, $idempotency),
-            new Readiness($reads, Migrations::of($this->main, $this->folder())),
+            new Readiness($reads, $this->migrations()),
             $clock,
         );
     }
@@ -104,7 +104,6 @@ final readonly class CompositionRoot
     {
         $this->settings->check();
         $this->server();
-        $this->migrations();
 
         return new ServeCommand($this->settings, $this->databaseCheck(), "{$this->project->root}/public");
     }
@@ -119,17 +118,17 @@ final readonly class CompositionRoot
 
     private function migrations(): Migrations
     {
-        return Migrations::of($this->connection('MIGRATE_DATABASE_URL'), $this->folder());
+        return Migrations::of($this->main, $this->folder());
     }
 
     private function backupFiles(): BackupFiles
     {
-        return new BackupFiles($this->connection('MIGRATE_DATABASE_URL')->engine->backup(), new SystemClock());
+        return new BackupFiles($this->main->engine->backup(), new SystemClock());
     }
 
     private function databaseCheck(): DatabaseCheck
     {
-        return new DatabaseCheck($this->main, Migrations::of($this->main, $this->folder()));
+        return new DatabaseCheck($this->main, $this->migrations());
     }
 
     /** @return list<string> */
@@ -162,26 +161,23 @@ final readonly class CompositionRoot
         ]);
     }
 
+    /** A worker never holds two connections to the same database (P17). */
     private function replica(): Connection
     {
-        $replica = $this->connection('DATABASE_READ_URL');
+        if ($this->settings->database('DATABASE_REPLICA_URL') === $this->settings->database('DATABASE_URL')) {
+            return $this->main;
+        }
+
+        $replica = $this->open('DATABASE_REPLICA_URL');
         $names = [$replica->engine->name(), $this->main->engine->name()];
 
         if ($names[0] !== $names[1]) {
             throw new LogicException(
-                "DATABASE_READ_URL is {$names[0]} and DATABASE_URL is {$names[1]}. A copy has the same type (D17).",
+                "DATABASE_REPLICA_URL is {$names[0]} and DATABASE_URL is {$names[1]}. A copy has the same type (D17).",
             );
         }
 
         return $replica;
-    }
-
-    /** A worker never holds two connections to the same database (P17). */
-    private function connection(string $setting): Connection
-    {
-        $isMain = $this->settings->database($setting) === $this->settings->database('DATABASE_URL');
-
-        return $isMain ? $this->main : $this->open($setting);
     }
 
     private function open(string $setting): Connection

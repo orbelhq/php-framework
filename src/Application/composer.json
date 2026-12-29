@@ -1,6 +1,6 @@
 {
-    "name": "orbel/action",
-    "description": "What an action receives and gives back.",
+    "name": "orbel/application",
+    "description": "What the actions and the reads of a project receive and give back.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -31,7 +31,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Orbel\\Action\\": ""
+            "Orbel\\Application\\": ""
         }
     },
     "extra": {

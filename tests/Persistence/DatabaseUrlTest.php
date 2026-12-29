@@ -28,10 +28,10 @@ final class DatabaseUrlTest extends TestCase
     public function testNamesTheSettingAndNeverThePassword(string $address): void
     {
         try {
-            DatabaseUrl::engine('DATABASE_READ_URL', $address, []);
+            DatabaseUrl::engine('DATABASE_REPLICA_URL', $address, []);
             self::fail('This address is accepted.');
         } catch (InvalidArgumentException $refusal) {
-            self::assertStringContainsString('DATABASE_READ_URL', $refusal->getMessage());
+            self::assertStringContainsString('DATABASE_REPLICA_URL', $refusal->getMessage());
             self::assertStringNotContainsString('secret', $refusal->getMessage());
         }
     }

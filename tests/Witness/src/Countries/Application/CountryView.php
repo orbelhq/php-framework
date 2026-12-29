@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Witness\Countries\Application;
 
-use Orbel\Action\View;
+use Orbel\Application\View;
 use Witness\Countries\Domain\CountryCode;
 use Witness\Countries\Domain\Price;
 

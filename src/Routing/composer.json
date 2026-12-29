@@ -27,7 +27,7 @@
     },
     "require": {
         "php": ">=8.5",
-        "orbel/action": "^4.0",
+        "orbel/application": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/observability": "^4.0",

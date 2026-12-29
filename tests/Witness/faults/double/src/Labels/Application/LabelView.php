@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Double\Labels\Application;
 
-use Orbel\Action\View;
+use Orbel\Application\View;
 
 final readonly class LabelView extends View
 {

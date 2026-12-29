@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Witness\Parcels\Application;
 
 use DateTimeImmutable;
-use Orbel\Action\View;
+use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 use Witness\Parcels\Domain\Floor;
 use Witness\Parcels\Domain\Money;

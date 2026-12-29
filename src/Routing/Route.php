@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Action\Paging;
+use Orbel\Application\PageRequest;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Isolation;
 
@@ -28,7 +28,7 @@ final class Route
     public private(set) int $statementSeconds = Engine::STATEMENT_SECONDS;
 
     /** @internal */
-    public private(set) int $maxItems = Paging::MAX;
+    public private(set) int $maxItems = PageRequest::MAX;
 
     /** @internal */
     public private(set) ?Feature $feature = null;

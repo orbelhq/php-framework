@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing\Depot;
 
-use Orbel\Action\Caller;
+use Orbel\Application\Caller;
 use Orbel\Persistence\Database;
 use Orbel\Tests\Persistence\Crates;
 use Orbel\Tests\Persistence\Warehouse\Box;

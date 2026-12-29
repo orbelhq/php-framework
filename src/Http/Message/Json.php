@@ -8,7 +8,7 @@ use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
-use Orbel\Action\Page;
+use Orbel\Application\Page;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ValueFields;

@@ -34,7 +34,7 @@ No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local conf
 never changes a type that PHPStan found: check the value, and refuse it when it is wrong.
 
 ## Where things go
-- `src/<Capability>/`, one class per file: `Domain`, `Number`, `Action`, `Routing`, `Validation`, `Http/Message`,
+- `src/<Capability>/`, one class per file: `Domain`, `Number`, `Application`, `Routing`, `Validation`, `Http/Message`,
   `Http/Server`, `Http/Client`, `OpenApi`, `Persistence`, `Cache`, `Lock`, `Clock`, `Jobs`, `Security`, `Observability`,
   `Files`, `Notifications`, `Container`, `Discovery`, `Package`, `Config`, `Console`, `Testing`. A new folder is a
   decision: ask.

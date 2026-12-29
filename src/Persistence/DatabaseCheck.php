@@ -30,7 +30,7 @@ final readonly class DatabaseCheck
         if ($this->connection->canDropTables()) {
             Log::warn(
                 'database.too_many_rights',
-                'The account of DATABASE_URL can delete a table: only the one of MIGRATE_DATABASE_URL needs it',
+                'The account of DATABASE_URL can delete a table: only migrate needs one that can (D16)',
             );
         }
     }

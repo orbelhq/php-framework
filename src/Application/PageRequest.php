@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Action;
+namespace Orbel\Application;
 
-final readonly class Paging
+final readonly class PageRequest
 {
     public const int MAX = 100;
 

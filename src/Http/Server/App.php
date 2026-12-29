@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Orbel\Action\Caller;
+use Orbel\Application\Caller;
 use Orbel\Http\Message\Accept;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;

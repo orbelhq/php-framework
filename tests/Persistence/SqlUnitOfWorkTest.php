@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
-use Orbel\Action\UnitOfWork;
+use Orbel\Application\UnitOfWork;
 use Orbel\Persistence\SqlUnitOfWork;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;

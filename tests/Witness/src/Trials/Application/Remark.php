@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Witness\Trials\Application;
 
-use Orbel\Action\Caller;
+use Orbel\Application\Caller;
 use Orbel\Observability\Log;
 
 final readonly class Remark

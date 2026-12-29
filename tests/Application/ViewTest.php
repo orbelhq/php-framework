@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Action;
+namespace Orbel\Tests\Application;
 
 use DateTimeImmutable;
 use LogicException;

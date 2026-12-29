@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use LogicException;
-use Orbel\Action\Paging;
+use Orbel\Application\PageRequest;
 use Orbel\Http\Message\Body;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\QueryString;
@@ -52,7 +52,7 @@ final readonly class ArgumentResolver
         return new self(
             $route,
             array_map($texts->value(...), $signature->address),
-            $signature->input === Paging::class ? $types->paging() : $types->object($signature->input),
+            $signature->input === PageRequest::class ? $types->pageRequest() : $types->object($signature->input),
             $signature->hasInput(),
         );
     }

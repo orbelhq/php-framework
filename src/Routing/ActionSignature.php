@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Action\Caller;
-use Orbel\Action\Paging;
+use Orbel\Application\Caller;
+use Orbel\Application\PageRequest;
 use ReflectionNamedType;
 use ReflectionParameter;
 use stdClass;
@@ -56,7 +56,7 @@ final readonly class ActionSignature
     private static function input(ActionMethod $call, array $rest): string
     {
         $type = $rest === [] ? stdClass::class : self::type($rest[0]);
-        $isInput = in_array($type, [stdClass::class, Paging::class], true) || str_ends_with($type, 'Input');
+        $isInput = in_array($type, [stdClass::class, PageRequest::class], true) || str_ends_with($type, 'Input');
 
         if (count($rest) > 1 || !$isInput || !class_exists($type)) {
             throw new LogicException(

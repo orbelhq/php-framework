@@ -35,7 +35,7 @@ final class CompositionRootTest extends TestCase
     public function testStopsOnlyTheRoutesOfACopyThatDoesNotAnswer(): void
     {
         $main = 'postgresql://ann:secret@127.0.0.1:1/shop';
-        $root = self::root(['DATABASE_URL' => $main, 'DATABASE_READ_URL' => "{$main}_copy"]);
+        $root = self::root(['DATABASE_URL' => $main, 'DATABASE_REPLICA_URL' => "{$main}_copy"]);
 
         $outcome = self::call($root, '/v1/parcels/01a2bf1d-e9d1-7391-8617-055f7d613e48/copies');
 
@@ -46,11 +46,11 @@ final class CompositionRootTest extends TestCase
     {
         $root = self::root([
             'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
-            'DATABASE_READ_URL' => 'mysql://ann:secret@127.0.0.1/shop',
+            'DATABASE_REPLICA_URL' => 'mysql://ann:secret@127.0.0.1/shop',
         ]);
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('DATABASE_READ_URL is mysql and DATABASE_URL is sqlite.');
+        $this->expectExceptionMessage('DATABASE_REPLICA_URL is mysql and DATABASE_URL is sqlite.');
 
         $root->app();
     }
@@ -78,16 +78,8 @@ final class CompositionRootTest extends TestCase
         self::start('migrate', ['DATABASE_URL' => 'sqlite://nowhere/app.db']);
     }
 
-    public function testNamesAWrongAddressForTheWordMigrate(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('MIGRATE_DATABASE_URL');
-
-        self::start('migrate', ['DATABASE_URL' => 'sqlite:app.db', 'MIGRATE_DATABASE_URL' => 'nowhere']);
-    }
-
-    /** Without this, the address is only read at the next version, and the database hides a wrong port. */
-    #[TestWith(['MIGRATE_DATABASE_URL', 'nowhere'], 'the address for migrate')]
+    /** Without this, the database that does not answer hides a wrong port. */
+    #[TestWith(['DATABASE_REPLICA_URL', 'nowhere'], 'the address of the copy')]
     #[TestWith(['TRUSTED_PROXIES', 'nowhere'], 'the proxies')]
     #[TestWith(['PORT', 'web'], 'the port')]
     #[TestWith(['DATABASE_CONNECTIONS', '5000'], 'the number of connections')]

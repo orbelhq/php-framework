@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use Closure;
-use Orbel\Action\UnitOfWork;
+use Orbel\Application\UnitOfWork;
 use Override;
 
 /** @internal */

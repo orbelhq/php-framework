@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Circle\Labels\Application;
 
-use Orbel\Action\Caller;
+use Orbel\Application\Caller;
 
 final readonly class PrintLabel
 {
