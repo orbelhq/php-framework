@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence;
+
+use Closure;
+use LogicException;
+use Override;
+use PDO;
+use Pdo\Mysql as Driver;
+use PDOException;
+use RuntimeException;
+
+/** @internal */
+final readonly class MySql implements Engine
+{
+    /** As PostgreSQL does: a statement sees what is stored when it starts, and a wrong value is refused. */
+    private const string LIMITS = <<<'SQL'
+        SET SESSION time_zone = '+00:00', transaction_isolation = 'READ-COMMITTED',
+        innodb_lock_wait_timeout = 5, lock_wait_timeout = 5, lc_messages = 'en_US',
+        sql_mode = 'TRADITIONAL,NO_BACKSLASH_ESCAPES,ANSI_QUOTES,ONLY_FULL_GROUP_BY'
+        SQL;
+
+    /** Compares a text letter by letter, as the two others do. */
+    private const string COLLATION = 'utf8mb4_0900_bin';
+
+    /** MySQL shares the names of its locks between all its databases, and takes 64 characters. */
+    private const string LOCK = "CONCAT('orbel ', SHA1(DATABASE()))";
+
+    private const string OLDEST = '8.4.0';
+
+    /** So that MySQL itself ends a statement, before PHP stops to listen to it. */
+    private const int MARGIN = 2;
+
+    public function __construct(private DatabaseUrl $address, private int $seconds = self::STATEMENT_SECONDS) {}
+
+    #[Override]
+    public function name(): string
+    {
+        return 'mysql';
+    }
+
+    #[Override]
+    public function withStatementLimit(int $seconds): self
+    {
+        return new self($this->address, $seconds);
+    }
+
+    #[Override]
+    public function open(): PDO
+    {
+        // The driver keeps the limit that it finds here for the whole connection.
+        ini_set('mysqlnd.net_read_timeout', (string) ($this->seconds + self::MARGIN));
+        $dsn = "host={$this->address->host};port={$this->address->port};dbname={$this->address->name}";
+        $pdo = new PDO("mysql:{$dsn};charset=utf8mb4", $this->address->login->user, $this->address->login->password, [
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_TIMEOUT => 2,
+            Driver::ATTR_FOUND_ROWS => true,
+            Driver::ATTR_MULTI_STATEMENTS => false,
+        ] + $this->encryption());
+        self::refuseMariaDb($pdo->getAttribute(PDO::ATTR_SERVER_VERSION));
+        $pdo->exec('SET NAMES utf8mb4 COLLATE ' . self::COLLATION);
+        $pdo->exec(self::LIMITS);
+        $pdo->exec('SET SESSION max_execution_time = ' . $this->seconds * 1_000);
+        $pdo->exec('SET SESSION TRANSACTION READ ONLY');
+
+        return $pdo;
+    }
+
+    #[Override]
+    public function begin(Isolation $isolation): array
+    {
+        return match ($isolation) {
+            Isolation::ReadCommitted => ['START TRANSACTION READ WRITE'],
+            Isolation::Serializable => ['SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', 'START TRANSACTION READ WRITE'],
+            Isolation::RepeatableRead => [
+                'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ',
+                'START TRANSACTION READ ONLY',
+            ],
+        };
+    }
+
+    #[Override]
+    public function read(PDO $pdo, Closure $work): mixed
+    {
+        return $work();
+    }
+
+    /** MySQL reads all the equal lines for `(column, id) > (?, ?)`. */
+    #[Override]
+    public function after(string $column, string $side, Cursor $last): Statement
+    {
+        $sql = "(({$column} = ? AND id {$side} ?) OR {$column} {$side} ?)";
+
+        return Statement::of($sql, [$last->value, $last->id, $last->value]);
+    }
+
+    #[Override]
+    public function forUpdate(): string
+    {
+        return ' FOR UPDATE';
+    }
+
+    #[Override]
+    public function forUpdateSkipLocked(): string
+    {
+        return ' FOR UPDATE SKIP LOCKED';
+    }
+
+    #[Override]
+    public function insertOrIgnore(string $insert): string
+    {
+        return (string) preg_replace('/\AINSERT\b/', 'INSERT IGNORE', $insert);
+    }
+
+    #[Override]
+    public function unsafeReason(PDO $pdo): string
+    {
+        $version = ScalarQuery::value($pdo, 'SELECT version()');
+        $flushes = ScalarQuery::value($pdo, 'SELECT @@innodb_flush_log_at_trx_commit');
+
+        return match (true) {
+            version_compare($version, self::OLDEST, '<') => "MySQL {$version} is older than " . self::OLDEST . ' (D11)',
+            $flushes !== '1' => 'innodb_flush_log_at_trx_commit is not 1, so it can lose what it said it stored (D8)',
+            default => '',
+        };
+    }
+
+    #[Override]
+    public function canDropTables(PDO $pdo): bool
+    {
+        $answer = $pdo->query('SHOW GRANTS');
+        $grants = $answer === false ? [] : $answer->fetchAll(PDO::FETCH_COLUMN);
+
+        return MySqlGrants::canDropTables(array_values(array_filter($grants, is_string(...))), $this->address->name);
+    }
+
+    #[Override]
+    public function migrate(PDO $pdo, Closure $work): void
+    {
+        $pdo->exec('SET SESSION TRANSACTION READ WRITE');
+
+        if (ScalarQuery::value($pdo, 'SELECT GET_LOCK(' . self::LOCK . ', 3600)') !== '1') {
+            throw new RuntimeException('Another migrate has been running for an hour. Look at it first (L4).');
+        }
+
+        // This change waits for every open transaction and stops the reads behind it: only when it is needed.
+        if (ScalarQuery::value($pdo, 'SELECT @@collation_database') !== self::COLLATION) {
+            $pdo->exec('ALTER DATABASE CHARACTER SET utf8mb4 COLLATE ' . self::COLLATION);
+        }
+
+        try {
+            $work();
+        } finally {
+            ScalarQuery::value($pdo, 'SELECT RELEASE_LOCK(' . self::LOCK . ')');
+            $pdo->exec('SET SESSION TRANSACTION READ ONLY');
+        }
+    }
+
+    /** MySQL stores each change of a table alone, so the kernel counts them. */
+    #[Override]
+    public function steps(string $migration): array
+    {
+        $words = ['/\bTIMESTAMPTZ\b/', '/\bTEXT\b/', '/^\s*--.*$/m'];
+        $adapted = (string) preg_replace($words, ['DATETIME', 'MEDIUMTEXT', ''], $migration);
+        $statements = (array) preg_split('/;[ \t]*(?:--[^\n]*)?(?:\r?\n|\z)/', $adapted);
+        $texts = array_map(static fn(mixed $one): string => trim((string) $one), $statements);
+
+        return array_values(array_filter($texts, static fn(string $one): bool => $one !== ''));
+    }
+
+    #[Override]
+    public function backup(): Backup
+    {
+        return new MySqlBackup($this, $this->address);
+    }
+
+    #[Override]
+    public function failure(PDOException $error): Failure
+    {
+        return match ($error->errorInfo[1] ?? 0) {
+            1062 => Failure::Duplicate,
+            1146 => Failure::MissingTable,
+            1213 => Failure::Deadlock,
+            1292, 1525 => Failure::WrongValue,
+            1205, 3572 => Failure::LockTimeout,
+            1053, 2002, 2003, 2006, 2013, 4031 => Failure::ConnectionLost,
+            default => Failure::Other,
+        };
+    }
+
+    #[Override]
+    public function key(PDO $pdo, PDOException $error): string
+    {
+        return preg_match("/ for key '(?:\w+\.)?(\w+)'\z/", $error->getMessage(), $found) === 1 ? $found[1] : '';
+    }
+
+    /** It does not know all the settings of MySQL, so this comes before them. */
+    public static function refuseMariaDb(mixed $version): void
+    {
+        if (is_string($version) && str_contains($version, 'MariaDB')) {
+            throw new LogicException('This database cannot be used: MariaDB is not MySQL (D11).');
+        }
+    }
+
+    /** @return string the file of the authorities that this machine trusts */
+    public static function authorities(): string
+    {
+        return openssl_get_cert_locations()['default_cert_file'] ?? '';
+    }
+
+    /** @return array<int, bool|string> */
+    private function encryption(): array
+    {
+        return $this->address->isPrivate ? [] : [
+            Driver::ATTR_SSL_CA => self::authorities(),
+            Driver::ATTR_SSL_VERIFY_SERVER_CERT => true,
+        ];
+    }
+}

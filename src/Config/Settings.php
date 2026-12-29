@@ -7,23 +7,24 @@ namespace Orbel\Config;
 use InvalidArgumentException;
 use Orbel\Observability\HiddenFields;
 use Orbel\Observability\Level;
+use Orbel\Observability\Logger;
+use Orbel\Observability\Output;
 use Orbel\Observability\ServiceResource;
 
 /** @internal */
 final readonly class Settings
 {
-    private const array DATABASES = ['sqlite:', 'mysql://', 'postgresql://'];
-
     /** @param array<string, string> $values */
     public function __construct(private array $values) {}
 
     public function check(): void
     {
         $this->port();
-        $this->logLevel();
-        $this->hiddenFields();
-        $this->checkDatabase();
-        $this->checkProxies();
+        $this->logger();
+        $this->connections();
+        $this->allowedPrivateHosts();
+        $this->database('DATABASE_URL');
+        $this->trustedProxies();
     }
 
     /** A forgotten setting never opens anything: without `local`, it is a server. */
@@ -34,84 +35,83 @@ final readonly class Settings
 
     public function port(): int
     {
-        $given = $this->text('PORT', '8000');
-        $port = filter_var($given, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65_535]]);
+        return $this->number('PORT', 8_000, 65_535);
+    }
 
-        if (!is_int($port)) {
-            throw new InvalidArgumentException("PORT is a number from 1 to 65535, not \"{$given}\" (P2).");
+    /** @return int how many requests use the database at once */
+    public function connections(): int
+    {
+        return $this->number('DATABASE_CONNECTIONS', 16, 1_000);
+    }
+
+    /** `DATABASE_READ_URL` and `MIGRATE_DATABASE_URL` are the main database until they are given. */
+    public function database(string $name): string
+    {
+        $address = $this->text($name, $this->text('DATABASE_URL'));
+
+        if ($address === '') {
+            throw self::missing('DATABASE_URL', 'the address of the database, such as sqlite:data/app.db');
         }
 
-        return $port;
+        return $address;
     }
 
-    public function logLevel(): Level
+    /** @return list<string> each `machine:port` of your network */
+    public function allowedPrivateHosts(): array
     {
-        return Level::lowest($this->text('LOG_LEVEL', 'info'));
+        $given = $this->text('ALLOWED_PRIVATE_HOSTS');
+        $hosts = $given === '' ? [] : array_map(trim(...), explode(',', $given));
+
+        foreach ($hosts as $host) {
+            if (preg_match('/\A[^\s:\/]+:\d{1,5}\z/', $host) !== 1) {
+                throw new InvalidArgumentException(
+                    "ALLOWED_PRIVATE_HOSTS holds \"{$host}\". Write machine:port, with commas between them (P2).",
+                );
+            }
+        }
+
+        return $hosts;
     }
 
-    public function hiddenFields(): HiddenFields
+    public function logger(): Logger
     {
-        return new HiddenFields($this->text('LOG_HIDDEN_FIELDS'));
-    }
-
-    public function resource(): ServiceResource
-    {
-        return new ServiceResource(
+        $service = new ServiceResource(
             $this->text('SERVICE_NAME', 'app'),
             $this->text('SERVICE_VERSION', 'dev'),
             $this->text('ENVIRONMENT', 'production'),
         );
+        $lowest = Level::lowest($this->text('LOG_LEVEL', 'info'));
+
+        return new Logger(Output::standard(), $service, $lowest, new HiddenFields($this->text('LOG_HIDDEN_FIELDS')));
     }
 
-    /** The value holds a password, so the refusal does not repeat it. */
-    private function checkDatabase(): void
+    /** @return list<string> */
+    public function trustedProxies(): array
     {
-        $url = $this->neededOnAServer('DATABASE_URL', 'the address of the database');
+        $given = $this->text('TRUSTED_PROXIES', $this->isLocal() ? 'none' : '');
 
-        $isKnown = array_any(self::DATABASES, static fn(string $start): bool => str_starts_with($url, $start));
-
-        if ($url !== '' && !$isKnown) {
-            throw new InvalidArgumentException('DATABASE_URL begins with ' . implode(', ', self::DATABASES) . ' (P2).');
+        if ($given === '') {
+            throw self::missing('TRUSTED_PROXIES', 'the addresses of your proxies, such as 10.0.0.0/8, or none');
         }
+
+        return $given === 'none' ? [] : array_map(trim(...), explode(',', $given));
     }
 
-    private function checkProxies(): void
+    private static function missing(string $name, string $meaning): InvalidArgumentException
     {
-        $meaning = 'the addresses of your proxies, such as 10.0.0.0/8, or none';
-        $given = $this->neededOnAServer('TRUSTED_PROXIES', $meaning);
-
-        if ($given === '' || $given === 'none') {
-            return;
-        }
-
-        foreach (explode(',', $given) as $range) {
-            if (!self::isRange(trim($range))) {
-                throw new InvalidArgumentException(
-                    "TRUSTED_PROXIES holds \"{$range}\", that is not an address. "
-                    . 'Write addresses such as 10.0.0.0/8 with commas between them, or none (O13).',
-                );
-            }
-        }
+        return new InvalidArgumentException("{$name} is missing. Give {$meaning} in an environment variable (P2).");
     }
 
-    private static function isRange(string $text): bool
+    private function number(string $name, int $usual, int $max): int
     {
-        $parts = explode('/', $text, 2);
-        $bits = $parts[1] ?? '0';
-        $most = str_contains($parts[0], ':') ? 128 : 32;
+        $given = $this->text($name, (string) $usual);
+        $number = filter_var($given, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
 
-        return filter_var($parts[0], FILTER_VALIDATE_IP) !== false && ctype_digit($bits) && (int) $bits <= $most;
-    }
-
-    private function neededOnAServer(string $name, string $meaning): string
-    {
-        $value = $this->text($name);
-
-        if ($value === '' && !$this->isLocal()) {
-            throw new InvalidArgumentException("{$name} is missing. Give {$meaning} in an environment variable (P2).");
+        if (!is_int($number)) {
+            throw new InvalidArgumentException("{$name} is a number from 1 to {$max}, not \"{$given}\" (P2).");
         }
 
-        return $value;
+        return $number;
     }
 
     private function text(string $name, string $usual = ''): string

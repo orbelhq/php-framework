@@ -18,7 +18,11 @@ final class Server
     private ?Exchange $exchange = null;
 
     /** @param Closure(Request): Outcome $response */
-    public function __construct(private readonly Closure $response, private readonly bool $isLocal) {}
+    public function __construct(
+        private readonly Closure $response,
+        private readonly bool $isLocal,
+        private readonly Proxies $proxies,
+    ) {}
 
     public function run(): void
     {
@@ -35,7 +39,7 @@ final class Server
 
     private function serve(): void
     {
-        $request = self::request();
+        $request = $this->request();
         $exchange = new Exchange($request, $this->isLocal);
         $this->exchange = $exchange;
 
@@ -96,7 +100,7 @@ final class Server
         ];
     }
 
-    private static function request(): Request
+    private function request(): Request
     {
         $headers = [];
 
@@ -107,12 +111,14 @@ final class Server
 
         $method = $_SERVER['REQUEST_METHOD'] ?? null;
         $url = $_SERVER['REQUEST_URI'] ?? null;
+        $connected = $_SERVER['REMOTE_ADDR'] ?? null;
 
         return new Request(
             is_string($method) ? $method : '',
             is_string($url) ? $url : '',
             $headers,
             self::body(...),
+            $this->proxies->clientIp(is_string($connected) ? $connected : '', $headers['x-forwarded-for'] ?? ''),
         );
     }
 

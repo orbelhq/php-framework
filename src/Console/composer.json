@@ -30,7 +30,11 @@
         "ext-pcntl": "*",
         "orbel/config": "^4.0",
         "orbel/container": "^4.0",
-        "orbel/routing": "^4.0"
+        "orbel/http": "^4.0",
+        "orbel/observability": "^4.0",
+        "orbel/persistence": "^4.0",
+        "orbel/routing": "^4.0",
+        "psr/clock": "^1.0"
     },
     "autoload": {
         "psr-4": {

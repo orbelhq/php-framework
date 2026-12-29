@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence;
+
+use Closure;
+use LogicException;
+use Orbel\Observability\Log;
+use Override;
+
+/** @internal */
+final class ReadSide implements Source
+{
+    /** The texts, the names between quotes and the comments: a word in them changes nothing. */
+    private const string TEXTS = '#\'[^\']*\'|"[^"]*"|`[^`]*`|--[^\n]*|/\*.*?\*/#s';
+
+    private const string READS = '/\A[\s(]*(?:SELECT|WITH)\b/i';
+
+    private const string WRITES = '/\b(?:INSERT|INTO|UPDATE|DELETE|MERGE|REPLACE\s+INTO'
+        . '|CREATE|ALTER|DROP|TRUNCATE|CALL)\b/i';
+
+    private Connection $connection;
+
+    private ?Transaction $moment = null;
+
+    public function __construct(
+        private readonly Connection $main,
+        private readonly Connection $copy,
+        private readonly Transaction $action,
+    ) {
+        $this->connection = $main;
+    }
+
+    #[Override]
+    public function rows(Statement $statement): array
+    {
+        if (!$this->action->isOpen) {
+            return $this->moment?->rows($statement) ?? $this->connection->read($statement);
+        }
+
+        // This connection can write, and a second one for each action would block them all when they are many (D2).
+        if (self::writes((string) preg_replace(self::TEXTS, '', $statement->sql))) {
+            throw new LogicException(
+                "A read changes nothing: \"{$statement->sql}\". Change a thing through its repository (D2).",
+            );
+        }
+
+        return $this->action->rows($statement);
+    }
+
+    /**
+     * @template T
+     * @param Closure(): T $work
+     * @return T
+     */
+    public function withStatementLimit(int $seconds, Closure $work): mixed
+    {
+        $onBoth = fn(): mixed => $this->copy->withStatementLimit($seconds, $work);
+
+        return $this->copy === $this->main ? $onBoth() : $this->main->withStatementLimit($seconds, $onBoth);
+    }
+
+    /**
+     * The copy is a little late.
+     *
+     * @template T
+     * @param Closure(): T $work
+     * @return T
+     */
+    public function fromReplica(Closure $work): mixed
+    {
+        $this->connection = $this->copy;
+
+        try {
+            return $work();
+        } catch (DatabaseError $error) {
+            throw $error->failure === Failure::ConnectionLost ? self::unavailable($error) : $error;
+        } finally {
+            $this->connection = $this->main;
+        }
+    }
+
+    private static function writes(string $sql): bool
+    {
+        return preg_match(self::READS, $sql) !== 1 || preg_match(self::WRITES, $sql) === 1;
+    }
+
+    /** Nothing is read again on the main database: it would receive all the heavy reads at once (D17). */
+    private static function unavailable(DatabaseError $error): ReplicaUnavailable
+    {
+        Log::exception($error);
+
+        return new ReplicaUnavailable('The copy of DATABASE_READ_URL does not answer.', previous: $error);
+    }
+
+    /**
+     * @template T
+     * @param Closure(): T $work
+     * @return T
+     */
+    public function repeatableRead(Closure $work): mixed
+    {
+        $this->moment = new Transaction($this->connection);
+
+        try {
+            return $this->moment->run($work, Isolation::RepeatableRead);
+        } finally {
+            $this->moment = null;
+        }
+    }
+}

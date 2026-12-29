@@ -16,7 +16,7 @@ use ReflectionNamedType;
 final readonly class ActionMethod
 {
     /** @param class-string $action */
-    private function __construct(public ReflectionMethod $method, private string $action) {}
+    private function __construct(public ReflectionMethod $method, public string $action) {}
 
     /** @param class-string $action */
     public static function of(string $action, string $method): self
@@ -29,9 +29,10 @@ final readonly class ActionMethod
     }
 
     /** @return Closure(mixed...): (View|Page<View>|null) */
-    public function start(): Closure
+    public function on(object $action): Closure
     {
-        return $this->method->getClosure(new ($this->action)());
+        // The method of an interface has no body: the one of its implementation does.
+        return new ReflectionMethod($action, $this->method->getName())->getClosure($action);
     }
 
     public function givesAPage(): bool

@@ -9,11 +9,15 @@ use LogicException;
 /** @internal */
 final readonly class Feature
 {
+    private const int MAX_LENGTH = 100;
+
     /** @param ?class-string $otherwise the action that answers while the feature is closed */
-    public function __construct(string $name, private ?string $otherwise)
+    public function __construct(public string $name, private ?string $otherwise)
     {
-        if (preg_match('/\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z/', $name) !== 1) {
-            throw new LogicException("->feature('{$name}'): write a name such as 'instant-refund' (E13).");
+        if (strlen($name) > self::MAX_LENGTH || preg_match('/\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z/', $name) !== 1) {
+            throw new LogicException(
+                "->feature('{$name}'): write a name of 100 characters at most, such as 'instant-refund' (E13).",
+            );
         }
     }
 

@@ -9,6 +9,14 @@ abstract class AggregateRoot
     /** @var list<object> */
     private array $events = [];
 
+    private int $version = 0;
+
+    /** 0 until it is stored, then one more at each change. */
+    final public function version(): int
+    {
+        return $this->version;
+    }
+
     final protected function record(object $event): void
     {
         $this->events[] = $event;

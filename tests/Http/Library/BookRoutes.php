@@ -12,5 +12,4 @@ Route::get('/v1/loans', BookQueries::class, 'listLoans')->public();
 Route::get('/v1/books/{bookId}/chapters/{chapter}', BookQueries::class, 'getBook')->public()->etag('version');
 Route::search('/v1/books', BookQueries::class, 'listBooks')->public();
 Route::delete('/v1/books/{bookId}', RemoveBook::class)->public();
-Route::patch('/v1/shelves', AddBook::class)->public();
 Route::get('/v1/secrets', BookQueries::class, 'listLoans');

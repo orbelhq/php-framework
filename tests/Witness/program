@@ -1,2 +1,8 @@
 #!/bin/sh
-exec frankenphp php-cli ../../bin/console.php "$@"
+kernel() { frankenphp php-cli vendor/orbel/framework/bin/console.php "$@"; }
+
+if [ "$1" = serve ]; then
+    kernel migrate >&2 || exit 1
+fi
+
+exec frankenphp php-cli vendor/orbel/framework/bin/console.php "$@"

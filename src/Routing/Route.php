@@ -6,6 +6,8 @@ namespace Orbel\Routing;
 
 use LogicException;
 use Orbel\Action\Paging;
+use Orbel\Persistence\Engine;
+use Orbel\Persistence\Isolation;
 
 final class Route
 {
@@ -23,6 +25,9 @@ final class Route
     public private(set) int $timeoutSeconds = 30;
 
     /** @internal */
+    public private(set) int $statementSeconds = Engine::STATEMENT_SECONDS;
+
+    /** @internal */
     public private(set) int $maxItems = Paging::MAX;
 
     /** @internal */
@@ -30,6 +35,15 @@ final class Route
 
     /** @internal */
     public private(set) ?string $etag = null;
+
+    /** @internal */
+    public private(set) Isolation $isolation = Isolation::ReadCommitted;
+
+    /** @internal */
+    public private(set) bool $readsCopy = false;
+
+    /** @internal */
+    public private(set) bool $isInTransaction;
 
     /**
      * @internal
@@ -44,14 +58,16 @@ final class Route
         public readonly string $action,
         public readonly string $actionMethod,
         public readonly int $status,
+        public readonly bool $isRead = false,
     ) {
+        $this->isInTransaction = !$isRead;
         RouteCollector::add($this);
     }
 
     /** @param class-string $action */
     public static function get(string $path, string $action, string $actionMethod = 'run'): self
     {
-        return new self('GET', $path, $action, $actionMethod, 200);
+        return new self('GET', $path, $action, $actionMethod, 200, true);
     }
 
     /** @param class-string $action */
@@ -83,7 +99,7 @@ final class Route
      */
     public static function search(string $path, string $action, string $actionMethod): self
     {
-        return new self('POST', "{$path}/search", $action, $actionMethod, 200);
+        return new self('POST', "{$path}/search", $action, $actionMethod, 200, true);
     }
 
     public function public(): self
@@ -113,6 +129,46 @@ final class Route
     public function header(string $name, string $field): self
     {
         $this->headers[$field] = $name;
+
+        return $this;
+    }
+
+    /** Two of these writes never decide on what the other one is changing. */
+    public function serializable(): self
+    {
+        $this->accept($this->isInTransaction, '->serializable() is for a write in a transaction (T14)');
+        $this->isolation = Isolation::Serializable;
+
+        return $this;
+    }
+
+    /** All that this read asks sees the same moment. */
+    public function repeatableRead(): self
+    {
+        $this->accept($this->isRead, '->repeatableRead() is for a read (T14)');
+        $this->isolation = Isolation::RepeatableRead;
+
+        return $this;
+    }
+
+    /** The copy of the database is a little late: a thing that was just created can be missing. */
+    public function fromReplica(): self
+    {
+        $this->accept($this->isRead, '->fromReplica() is for a read (D13)');
+        $this->readsCopy = true;
+
+        return $this;
+    }
+
+    /** For an action that calls a service. It stores with a `UnitOfWork`. */
+    public function outsideTransaction(): self
+    {
+        $isUsualWrite = $this->isInTransaction && $this->isolation === Isolation::ReadCommitted;
+        $this->accept(
+            $this->method === 'POST' && $isUsualWrite,
+            '->outsideTransaction() is for a POST that writes, without ->serializable() (T15)',
+        );
+        $this->isInTransaction = false;
 
         return $this;
     }
@@ -156,7 +212,15 @@ final class Route
         }
 
         $this->timeoutSeconds = $seconds;
+        $this->statementSeconds = max(Engine::STATEMENT_SECONDS, $seconds);
 
         return $this;
+    }
+
+    private function accept(bool $isRight, string $rule): void
+    {
+        if (!$isRight) {
+            throw new LogicException("{$this->path}: {$rule}.");
+        }
     }
 }

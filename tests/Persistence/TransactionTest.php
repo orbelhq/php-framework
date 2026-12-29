@@ -1,0 +1,222 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Persistence;
+
+use LogicException;
+use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Failure;
+use Orbel\Persistence\Row;
+use PDOException;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Throwable;
+use WeakReference;
+
+final class TransactionTest extends TestCase
+{
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testStoresAllOrNothing(string $server): void
+    {
+        $base = self::withNames($server);
+
+        $failure = self::failureOf(static fn() => $base->transaction->run(static function () use ($base): void {
+            self::add($base, 'Ada');
+
+            throw new RuntimeException('The action fails.');
+        }));
+
+        self::assertInstanceOf(RuntimeException::class, $failure);
+        self::assertSame([], self::names($base));
+        $base->transaction->run(static fn() => self::add($base, 'Ada'));
+        self::assertSame(['Ada'], self::names($base));
+    }
+
+    /** MySQL would store the first line. */
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testStoresNothingWhenTheCodeHidesAnError(string $server): void
+    {
+        $base = self::withNames($server);
+
+        $failure = self::failureOf(static fn() => $base->transaction->run(static function () use ($base): void {
+            self::add($base, 'Ada');
+            self::failureOf(static fn() => self::add($base, 'Ada'));
+        }));
+
+        self::assertInstanceOf(DatabaseError::class, $failure);
+        self::assertSame(Failure::Duplicate, $failure->failure);
+        self::assertSame([], self::names($base));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testSaysWhetherALineIsNew(string $server): void
+    {
+        $base = self::withNames($server);
+        $add = static fn(): bool => $base->transaction->insertOrIgnore('INSERT INTO names (name) VALUES (?)', 'Ada');
+
+        self::assertTrue($base->transaction->run($add));
+        self::assertFalse($base->transaction->run($add));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testStartsAgainWhenTheDatabaseCancelsIt(string $server): void
+    {
+        $base = self::withNames($server);
+        $tries = 0;
+        $base->transaction->run(static function () use ($base, &$tries): void {
+            self::add($base, 'Ada');
+            ++$tries;
+
+            if ($tries < 3) {
+                throw new DatabaseError(Failure::Deadlock, new PDOException('deadlock'), 'COMMIT');
+            }
+        });
+
+        self::assertSame([3, ['Ada']], [$tries, self::names($base)]);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesToWriteOutsideOfAnAction(string $server): void
+    {
+        $base = self::withNames($server);
+        $this->expectException(LogicException::class);
+
+        self::add($base, 'Ada');
+    }
+
+    public function testRefusesToSaveNothingOfAVersionThatTheCallerNames(): void
+    {
+        $base = self::withNames('sqlite:');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('This action corrects or removes a thing, and saved nothing.');
+
+        $base->transaction->run(static fn(): int => 0, expected: 1);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testWaitsForALineThatAnotherOneKeeps(string $server): void
+    {
+        $base = self::withNames($server);
+        $base->transaction->run(static fn() => self::add($base, 'Ada'));
+        $other = $base->again();
+
+        $sql = 'SELECT name FROM names WHERE name = ?';
+        $ask = static fn(TestDatabase $one): array => $one->transaction->rowsForUpdate($sql, 'Ada');
+
+        self::assertBusy($base, $other, $ask);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testWaitsForANameThatAnotherOneLocks(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+
+        self::assertBusy($base, $base->again(), static fn(TestDatabase $one) => $one->database->lock('the only van'));
+    }
+
+    public function testKeepsNothingOfAnActionThatIsOver(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $crate = Crates::labelled('Books');
+        $kept = WeakReference::create($crate);
+        Crates::save($base, $crate);
+
+        unset($crate);
+
+        self::assertNull($kept->get());
+    }
+
+    public function testGivesUpAfterThreeTries(): void
+    {
+        $base = self::withNames('sqlite:');
+        $tries = 0;
+
+        $work = static function () use (&$tries): never {
+            ++$tries;
+
+            throw new DatabaseError(Failure::Deadlock, new PDOException('deadlock'), 'COMMIT');
+        };
+
+        $failure = self::failureOf(static fn() => $base->transaction->run($work));
+
+        self::assertInstanceOf(DatabaseError::class, $failure);
+        self::assertSame(3, $tries);
+    }
+
+    public function testStartsAgainOnlyWhenTheDatabaseCancelledIt(): void
+    {
+        $base = self::withNames('sqlite:');
+        $tries = 0;
+
+        $work = static function () use (&$tries): never {
+            ++$tries;
+
+            throw new DatabaseError(Failure::Duplicate, new PDOException('duplicate'), 'INSERT');
+        };
+
+        self::failureOf(static fn() => $base->transaction->run($work));
+
+        self::assertSame(1, $tries);
+    }
+
+    public function testRefusesToChangeTwoThingsInOneAction(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('One action changes one thing');
+
+        $base->transaction->run(static function () use ($base): void {
+            $base->database->save('crates', Crates::labelled('Books'), searchable: ['label']);
+            $base->database->save('crates', Crates::labelled('Toys'), searchable: ['label']);
+        });
+    }
+
+    /** @param callable(TestDatabase): mixed $lock */
+    private static function assertBusy(TestDatabase $base, TestDatabase $other, callable $lock): void
+    {
+        $failure = $base->transaction->run(static function () use ($base, $other, $lock): ?Throwable {
+            $lock($base);
+
+            return self::failureOf(static fn(): mixed => $other->transaction->run(static fn(): mixed => $lock($other)));
+        });
+
+        self::assertInstanceOf(DatabaseError::class, $failure);
+        self::assertSame(Failure::LockTimeout, $failure->failure);
+    }
+
+    private static function withNames(string $server): TestDatabase
+    {
+        $base = TestDatabase::empty($server);
+        $base->prepare('CREATE TABLE names (name VARCHAR(40) PRIMARY KEY)');
+
+        return $base;
+    }
+
+    private static function add(TestDatabase $base, string $name): void
+    {
+        $base->transaction->execute('INSERT INTO names (name) VALUES (?)', $name);
+    }
+
+    /** @param callable(): mixed $work */
+    private static function failureOf(callable $work): ?Throwable
+    {
+        try {
+            $work();
+        } catch (Throwable $failure) {
+            return $failure;
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private static function names(TestDatabase $base): array
+    {
+        $rows = $base->reads()->rows('SELECT name FROM names');
+
+        return array_map(static fn(Row $row): string => $row->text('name'), $rows);
+    }
+}

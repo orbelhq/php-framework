@@ -6,33 +6,30 @@ namespace Orbel;
 
 use Orbel\Config\Settings;
 use Orbel\Console\Commands;
+use Orbel\Container\CompositionRoot;
 use Orbel\Container\Project;
+use Orbel\Http\Proxies;
 use Orbel\Http\Server;
 use Orbel\Observability\Log;
-use Orbel\Observability\Logger;
-use Orbel\Observability\Output;
-use Orbel\Routing\App;
-use Orbel\Routing\Router;
 
 final class Orbel
 {
     public static function serve(string $root): void
     {
         $settings = new Settings(getenv());
-        $output = Output::standard();
-        Log::start(new Logger($output, $settings->resource(), $settings->logLevel(), $settings->hiddenFields()));
+        Log::start($settings->logger());
 
-        $app = new App(new Router(new Project($root)->routes(), $settings->isLocal()));
+        $app = new CompositionRoot($settings, new Project($root))->app();
 
-        new Server($app->handle(...), $settings->isLocal())->run();
+        new Server($app->handle(...), $settings->isLocal(), Proxies::at($settings->trustedProxies()))->run();
     }
 
     /** @return int the exit code */
     public static function command(string $root): int
     {
         $arguments = $_SERVER['argv'] ?? null;
-        $word = is_array($arguments) ? $arguments[1] ?? null : null;
+        $words = is_array($arguments) ? array_values(array_filter($arguments, is_string(...))) : [];
 
-        return new Commands(new Settings(getenv()), new Project($root))->run(is_string($word) ? $word : '');
+        return new Commands(new Settings(getenv()), new Project($root))->run(array_slice($words, 1));
     }
 }

@@ -45,11 +45,16 @@
     "require": {
         "php": ">=8.5",
         "ext-bcmath": "*",
-        "ext-ctype": "*",
         "ext-filter": "*",
+        "ext-intl": "*",
         "ext-mbstring": "*",
+        "ext-openssl": "*",
         "ext-pcntl": "*",
         "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-pdo_sqlite": "*",
+        "psr/clock": "^1.0",
         "psr/log": "^3.0"
     },
     "replace": {
@@ -61,10 +66,13 @@
         "orbel/http": "self.version",
         "orbel/number": "self.version",
         "orbel/observability": "self.version",
+        "orbel/persistence": "self.version",
         "orbel/routing": "self.version",
+        "orbel/security": "self.version",
         "orbel/validation": "self.version"
     },
     "provide": {
+        "psr/clock-implementation": "1.0",
         "psr/log-implementation": "3.0"
     },
     "require-dev": {
@@ -79,6 +87,10 @@
     "autoload-dev": {
         "psr-4": {
             "Orbel\\Tests\\": "tests/",
+            "Circle\\": "tests/Witness/faults/circle/src/",
+            "Double\\": "tests/Witness/faults/double/src/",
+            "Hidden\\": "tests/Witness/faults/hidden/src/",
+            "Missing\\": "tests/Witness/faults/missing/src/",
             "Witness\\": "tests/Witness/src/"
         }
     },

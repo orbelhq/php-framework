@@ -1,0 +1,14 @@
+{
+    "name": "orbel/witness",
+    "description": "The small API that the common tests of the five cores call.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "orbel/framework": "^4.0@dev"
+    },
+    "autoload": {
+        "psr-4": {
+            "Witness\\": "src/"
+        }
+    }
+}

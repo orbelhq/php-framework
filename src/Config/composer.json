@@ -27,7 +27,6 @@
     },
     "require": {
         "php": ">=8.5",
-        "ext-ctype": "*",
         "ext-filter": "*",
         "orbel/observability": "^4.0"
     },

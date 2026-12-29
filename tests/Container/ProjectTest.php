@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Container;
 
+use Double\Labels\Application\LabelPrinter as Double;
 use LogicException;
+use Missing\Labels\Application\LabelPrinter as Missing;
 use Orbel\Container\Project;
 use Orbel\Routing\Route;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Witness\Parcels\Application\ParcelQueries;
+use Witness\Parcels\Infrastructure\SqlParcelQueries;
 
 final class ProjectTest extends TestCase
 {
@@ -28,6 +33,25 @@ final class ProjectTest extends TestCase
         mkdir("{$root}/src", recursive: true);
 
         self::assertSame([], new Project($root)->routes());
+    }
+
+    public function testFindsTheClassThatDoesWhatAnInterfaceSays(): void
+    {
+        $project = new Project((string) realpath(__DIR__ . '/../Witness'));
+
+        self::assertSame(SqlParcelQueries::class, $project->implementation(ParcelQueries::class));
+    }
+
+    /** @param class-string $contract */
+    #[TestWith(['missing', Missing::class, 'No class of src/Labels/Infrastructure implements'], 'none')]
+    #[TestWith(['double', Double::class, 'ScreenPrinter implement'], 'two')]
+    #[TestWith(['double', Missing::class, 'so the kernel does not know which class to build'], 'another project')]
+    public function testRefusesAnInterfaceWithoutOneClass(string $fault, string $contract, string $sentence): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($sentence);
+
+        new Project((string) realpath(__DIR__ . "/../Witness/faults/{$fault}"))->implementation($contract);
     }
 
     public function testRefusesAFolderThatIsNotAProject(): void

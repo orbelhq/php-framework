@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence;
+
+use InvalidArgumentException;
+
+/** @internal */
+final readonly class DatabaseUrl
+{
+    private const array SAME_MACHINE = ['127.0.0.1', 'localhost', '::1'];
+
+    private const string FORMS = 'sqlite:data/app.db, '
+        . 'mysql://user:password@host/name or postgresql://user:password@host/name';
+
+    private function __construct(
+        public string $host,
+        public int $port,
+        public string $name,
+        public Login $login,
+        public bool $isPrivate,
+    ) {}
+
+    /**
+     * @param string $setting the one that gave this address
+     * @param list<string> $allowedPrivateHosts each `machine:port` that the project reaches without encryption
+     */
+    public static function engine(string $setting, string $url, array $allowedPrivateHosts): Engine
+    {
+        if (str_starts_with($url, 'sqlite:')) {
+            return new Sqlite((string) preg_replace('#\Asqlite:(?://)?#', '', $url));
+        }
+
+        $scheme = (string) strstr($url, '://', before_needle: true);
+
+        $address = match ($scheme) {
+            'mysql' => self::read($url, 3_306, $allowedPrivateHosts),
+            'postgresql' => self::read($url, 5_432, $allowedPrivateHosts),
+            default => null,
+        } ?? throw new InvalidArgumentException("{$setting} is written as " . self::FORMS . ' (P2).');
+
+        return $scheme === 'mysql' ? new MySql($address) : new PostgreSql($address);
+    }
+
+    /** @param list<string> $allowedPrivateHosts */
+    private static function read(string $url, int $usualPort, array $allowedPrivateHosts): ?self
+    {
+        $parts = parse_url($url);
+        $host = trim($parts['host'] ?? '', '[]');
+        $port = $parts['port'] ?? $usualPort;
+        $name = ltrim($parts['path'] ?? '', '/');
+
+        if ($host === '' || $name === '' || !isset($parts['user'])) {
+            return null;
+        }
+
+        $login = new Login(rawurldecode($parts['user']), rawurldecode($parts['pass'] ?? ''));
+
+        $isPrivate = in_array($host, self::SAME_MACHINE, true)
+            || in_array("{$host}:{$port}", $allowedPrivateHosts, true);
+
+        return new self($host, $port, $name, $login, $isPrivate);
+    }
+}

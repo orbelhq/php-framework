@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Routing;
+
+use Orbel\Console\FeatureCommand;
+use Orbel\Routing\Route;
+use Orbel\Tests\Http\Library\AddBook;
+use Orbel\Tests\Http\Library\BookQueries;
+use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Persistence\TestDatabase;
+use Override;
+use PHPUnit\Framework\TestCase;
+
+final class FeaturesTest extends TestCase
+{
+    #[Override]
+    protected function setUp(): void
+    {
+        Reader::ofTheLogs();
+    }
+
+    public function testFollowsAChangeInTwoSeconds(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $site = self::site($base);
+        self::assertSame(404, self::statusOf($site));
+
+        self::change($base, 'on');
+        usleep(1_100_000);
+
+        self::assertSame(201, self::statusOf($site));
+    }
+
+    public function testDoesNotSayThatAClosedAddressExists(): void
+    {
+        $site = new Site(static fn(): array => [
+            Route::get('/v1/books', BookQueries::class, 'listBooks')->public(),
+            Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books'),
+        ], TestDatabase::withCrates('sqlite:'));
+
+        $response = $site->call('POST /v1/books', '{"title":"Dune"}')->response;
+
+        self::assertSame([405, 'GET, HEAD'], [$response->status, $response->headers['Allow'] ?? '']);
+    }
+
+    public function testOpensAnAddressToAShareOfTheVisitors(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        self::change($base, '50%');
+        $site = self::site($base);
+
+        $status = static fn(int $number): int => self::statusOf($site->from("203.0.113.{$number}"));
+        $statuses = array_map($status, range(1, 100));
+
+        self::assertEqualsWithDelta(50, count(array_keys($statuses, 201, true)), 20);
+    }
+
+    private static function site(TestDatabase $base): Site
+    {
+        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
+
+        return new Site($route, $base);
+    }
+
+    private static function statusOf(Site $site): int
+    {
+        return $site->call('POST /v1/books', '{"title":"Dune"}')->response->status;
+    }
+
+    private static function change(TestDatabase $base, string $state): void
+    {
+        new FeatureCommand($base->transaction, ['new-books'], new MovingClock())->change('new-books', $state);
+    }
+}

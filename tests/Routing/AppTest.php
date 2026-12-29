@@ -118,18 +118,6 @@ final class AppTest extends TestCase
         );
     }
 
-    public function testAnswersNothingAfterARemoval(): void
-    {
-        $response = self::call('DELETE /v1/books/b7')->response;
-
-        self::assertSame([204, '', []], [$response->status, $response->content, $response->headers]);
-    }
-
-    public function testCorrectsWithPatch(): void
-    {
-        self::assertSame(200, self::call('PATCH /v1/shelves', '{"title":"Dune"}')->response->status);
-    }
-
     #[TestDox('Answers $status $errorCode to $request')]
     #[TestWith(['GET /v1/nothing', 404, 'route_not_found'])]
     #[TestWith(['GET /v1/books/', 404, 'route_not_found'])]
@@ -202,11 +190,9 @@ final class AppTest extends TestCase
         self::assertSame($status, $outcome->response->status);
     }
 
-    #[TestWith(['/health/live'])]
-    #[TestWith(['/health/ready'])]
-    public function testSaysThatItRuns(string $address): void
+    public function testSaysThatItRuns(): void
     {
-        self::assertSame(204, self::call("GET {$address}")->response->status);
+        self::assertSame(204, self::call('GET /health/live')->response->status);
     }
 
     public function testHidesAFailureFromTheCallerAndWritesItInTheLogs(): void

@@ -25,25 +25,36 @@ final readonly class Endpoint
         public ?self $otherwise = null,
     ) {}
 
-    public static function of(Route $route): self
+    /** @param Closure(class-string): object $build gives the action of a route */
+    public static function of(Route $route, Closure $build): self
     {
         $call = ActionMethod::of($route->action, $route->actionMethod);
         RouteCheck::check($route, $call);
         $waiting = $route->feature?->otherwise();
 
-        return self::calling($route, $call, $waiting === null ? null : self::calling($route, $waiting));
+        return self::calling($route, $call, $build, $waiting === null ? null : self::calling($route, $waiting, $build));
     }
 
-    private static function calling(Route $route, ActionMethod $call, ?self $otherwise = null): self
+    /** @param Closure(class-string): object $build */
+    private static function calling(Route $route, ActionMethod $call, Closure $build, ?self $otherwise = null): self
     {
-        return new self($route, ArgumentResolver::of($route, $call), $call->start(), $otherwise);
+        return new self($route, ArgumentResolver::of($route, $call), $call->on($build($call->action)), $otherwise);
     }
 
-    /** @param list<string> $values the ones of the address */
-    public function response(Request $request, array $values, Caller $caller): Response
+    /**
+     * @param list<string> $values the ones of the address
+     * @return Closure(): Response
+     */
+    public function prepare(Request $request, array $values, Caller $caller): Closure
     {
-        $shown = ($this->action)($caller, ...$this->input->read($request, $values));
+        $arguments = $this->input->read($request, $values);
 
+        return fn(): Response => $this->response($request, ($this->action)($caller, ...$arguments));
+    }
+
+    /** @param View|Page<View>|null $shown */
+    private function response(Request $request, View|Page|null $shown): Response
+    {
         if ($shown === null) {
             return new Response(204);
         }
