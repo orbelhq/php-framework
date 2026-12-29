@@ -12,37 +12,37 @@ final readonly class MigrationFolder
 {
     private const array ENGINES = ['postgresql', 'mysql', 'sqlite'];
 
-    private function __construct(private string $path, private string $prefix) {}
+    private string $path;
 
-    public static function ofTheKernel(): self
+    /** @param list<TableModel> $needed what the project uses of the core */
+    public function __construct(string $root, private array $needed)
     {
-        return new self(dirname(__DIR__, 3) . '/migrations', 'orbel/');
-    }
-
-    public static function ofTheFeatures(): self
-    {
-        return new self(dirname(__DIR__, 3) . '/migrations/features', 'orbel/');
-    }
-
-    public static function ofTheProject(string $root): self
-    {
-        return new self("{$root}/migrations", '');
+        $this->path = "{$root}/migrations";
     }
 
     /** @return list<Migration> */
     public function read(Engine $engine): array
     {
         $name = $engine->name();
-        $migrations = [];
+        $folder = $this->pathFor($name);
+        $isForIt = static fn(string $file): bool => self::isFor($file, $name);
+        $files = array_values(array_filter(self::files($folder), $isForIt));
+        $this->refuseMissing(str_replace(".{$name}.sql", '.sql', $files));
 
-        foreach (self::files($this->pathFor($name)) as $file) {
-            if (self::isFor($file, $name)) {
-                $steps = $engine->steps((string) file_get_contents($file));
-                $migrations[] = new Migration($this->prefix . basename($file), $steps);
+        return array_map(static fn(string $file): Migration => new Migration(
+            basename($file),
+            $engine->steps((string) file_get_contents($file)),
+        ), $files);
+    }
+
+    /** @param list<string> $files */
+    private function refuseMissing(array $files): void
+    {
+        foreach ($this->needed as $model) {
+            if (!array_any($files, static fn(string $file): bool => str_ends_with($file, "_{$model->value}"))) {
+                throw new LogicException($model->advice());
             }
         }
-
-        return $migrations;
     }
 
     /** A project made for one database keeps its tables in `migrations/postgresql/`, and starts on no other one. */

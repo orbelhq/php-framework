@@ -41,7 +41,7 @@ final class Features
     {
         $openings = [];
 
-        foreach ($this->source->rows(Statement::of('SELECT name, state FROM features', [])) as $row) {
+        foreach ($this->source->rows(Statement::of('SELECT name, state FROM feature_flags', [])) as $row) {
             $openings[$row->text('name')] = FeatureState::read($row->text('state'));
         }
 

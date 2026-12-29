@@ -17,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 final class CompositionRootTest extends TestCase
 {
+    private const string LOCKS = '20261229_000000_create_transaction_locks.sql';
+
     private const string WITNESS = __DIR__ . '/Witness';
 
     private const string COUNT = '{"first":0,"second":0}';
@@ -101,15 +103,74 @@ final class CompositionRootTest extends TestCase
 
     public function testServesThePublicFolderOfTheProject(): void
     {
+        $project = self::newProject();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("{$project}/public/index.php does not exist.");
+
+        self::start('serve', self::onSqlite(), $project);
+    }
+
+    public function testDoesNotServeAFeatureWithoutItsTable(): void
+    {
+        $project = self::newProject();
+        mkdir("{$project}/src/Previews/Api", recursive: true);
+        $routes = 'src/Previews/Api/PreviewRoutes.php';
+        copy(self::WITNESS . "/{$routes}", "{$project}/{$routes}");
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Run: orbel add feature-flags ');
+
+        self::start('serve', self::onSqlite(), $project);
+    }
+
+    public function testDoesNotKeepIdempotencyKeysWithoutTheirTable(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Run: orbel add idempotency ');
+
+        self::start('serve', [...self::onSqlite(), 'IDEMPOTENCY_STORE' => 'database'], self::newProject());
+    }
+
+    public function testDoesNotServeWithoutTheTableThatEveryProjectUses(): void
+    {
+        $project = self::newProject();
+        unlink("{$project}/migrations/" . self::LOCKS);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Run: orbel update ');
+
+        self::start('serve', self::onSqlite(), $project);
+    }
+
+    /** @return array<string, string> */
+    private static function onSqlite(): array
+    {
+        return ['DATABASE_URL' => TestDatabase::empty('sqlite:')->address, 'TRUSTED_PROXIES' => 'none'];
+    }
+
+    private static function newProject(): string
+    {
         $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
         mkdir("{$root}/src", recursive: true);
         mkdir("{$root}/migrations");
+        copy(__DIR__ . '/../migrations/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
+
+        return $root;
+    }
+
+    #[TestWith(['', 400, 'idempotency_not_enabled'], 'not enabled')]
+    #[TestWith(['database', 422, 'idempotency_key_too_short'], 'enabled')]
+    public function testReadsAKeyOnlyWhenTheProjectKeepsThem(string $store, int $status, string $errorCode): void
+    {
         $address = TestDatabase::empty('sqlite:')->address;
+        $root = self::root(['DATABASE_URL' => $address, 'IDEMPOTENCY_STORE' => $store]);
+        $body = '{"trackingNumber":"AB12345678","sender":"Ada","label":"Books"}';
+        $headers = ['content-type' => 'application/json', 'idempotency-key' => 'short'];
 
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage("{$root}/public/index.php does not exist.");
+        $outcome = $root->app()->handle(new Request('POST', '/v1/parcels', $headers, static fn(): string => $body));
 
-        self::start('serve', ['DATABASE_URL' => $address, 'TRUSTED_PROXIES' => 'none'], $root);
+        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->errorCode]);
     }
 
     private static function call(CompositionRoot $root, string $address): Outcome

@@ -39,7 +39,7 @@ final class BackupFilesTest extends TestCase
 
         self::backups($new)->restore($copy);
 
-        $rows = $new->reads()->rows('SELECT name FROM features');
+        $rows = $new->reads()->rows('SELECT name FROM feature_flags');
         self::assertSame([self::TEXT], array_map(static fn(Row $row): string => $row->text('name'), $rows));
     }
 
@@ -192,7 +192,7 @@ final class BackupFilesTest extends TestCase
     private function saved(string $server): string
     {
         $base = TestDatabase::withCrates($server);
-        $sql = "INSERT INTO features (name, state, changed_at) VALUES (?, 'on', '2026-12-29 10:00:00')";
+        $sql = "INSERT INTO feature_flags (name, state, changed_at) VALUES (?, 'on', '2026-12-29 10:00:00')";
         $base->transaction->run(static fn(): int => $base->transaction->execute($sql, self::TEXT));
 
         return self::backups($base)->save($this->folder);

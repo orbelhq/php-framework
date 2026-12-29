@@ -199,7 +199,7 @@ final class DatabaseTest extends TestCase
 
     public function testRefusesToLockWithoutItsLines(): void
     {
-        $base = TestDatabase::withCrates('sqlite:')->prepare('DELETE FROM locks');
+        $base = TestDatabase::withCrates('sqlite:')->prepare('DELETE FROM transaction_locks');
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('so nothing is locked.');

@@ -39,7 +39,7 @@ final readonly class Site
             new Router($all, new Features($base->readSide, $untouched ?? FeatureState::off())),
             new Endpoints($all, static fn(string $action): object => new $action($base->database)),
             new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
-            new Readiness($base->readSide, Migrations::of($base->connection, TestDatabase::folders())),
+            new Readiness($base->readSide, Migrations::of($base->connection, TestDatabase::folder())),
             $this->clock,
         );
     }

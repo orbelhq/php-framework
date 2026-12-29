@@ -47,6 +47,12 @@ final class SettingsTest extends TestCase
         self::assertSame($expected, new Settings(['PORT' => $given])->port());
     }
 
+    public function testKeepsIdempotencyKeysOnlyWhenItIsAsked(): void
+    {
+        self::assertFalse(new Settings([])->isIdempotencyEnabled());
+        self::assertTrue(new Settings(['IDEMPOTENCY_STORE' => 'database'])->isIdempotencyEnabled());
+    }
+
     public function testHidesTheFieldsThatTheProjectAdds(): void
     {
         $hidden = new Settings(['LOG_HIDDEN_FIELDS' => 'diagnosis, birth_date'])->logger()->hidden;
@@ -70,6 +76,8 @@ final class SettingsTest extends TestCase
     #[TestWith(['TRUSTED_PROXIES', ''])]
     #[TestWith(['DATABASE_CONNECTIONS', '1001'])]
     #[TestWith(['ALLOWED_PRIVATE_HOSTS', 'db.internal'])]
+    #[TestWith(['IDEMPOTENCY_STORE', 'redis'])]
+    #[TestWith(['IDEMPOTENCY_STORE', 'memory'])]
     #[TestWith(['PORT', '0'])]
     #[TestWith(['PORT', '65536'])]
     #[TestWith(['PORT', 'web'])]

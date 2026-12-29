@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence\Migration;
 
-use LogicException;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -39,7 +39,7 @@ final class MigrationsTest extends TestCase
         $this->write(self::FIRST, 'CREATE TABLE shelves (id VARCHAR(36) PRIMARY KEY);');
         self::assertTrue($this->migrations($base)->arePending($base->connection));
 
-        self::assertSame([self::FIRST, self::SECOND], array_slice($this->apply($base), -2));
+        self::assertSame([self::FIRST, self::SECOND], $this->apply($base));
         self::assertSame([], $this->apply($base));
         self::assertFalse($this->migrations($base)->arePending($base->connection));
     }
@@ -49,56 +49,12 @@ final class MigrationsTest extends TestCase
     {
         $base = TestDatabase::empty($server);
         $this->write(self::FIRST, self::SHELVES . 'CREATE TABLE labels (id VARCHAR(36) PRIMARY;');
-
-        try {
-            $this->apply($base);
-            self::fail('The file is broken.');
-        } catch (RuntimeException $refusal) {
-            self::assertStringStartsWith(self::FIRST . ': ', $refusal->getMessage());
-        }
+        self::assertStringStartsWith(self::FIRST . ': ', $this->refusal($base));
 
         $this->write(self::FIRST, self::SHELVES . 'CREATE TABLE labels (id VARCHAR(36) PRIMARY KEY);');
 
         self::assertContains(self::FIRST, $this->apply($base));
         self::assertSame([], $base->reads()->rows('SELECT shelves.id FROM shelves, labels'));
-    }
-
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testTakesOnlyTheFilesForItsDatabase(string $server): void
-    {
-        $base = TestDatabase::empty($server);
-
-        foreach (['mysql', 'postgresql', 'sqlite'] as $name) {
-            $this->write("20990101_000000_create_{$name}.{$name}.sql", "CREATE TABLE for_{$name} (id BIGINT);");
-        }
-
-        $engine = $base->connection->engine->name();
-
-        self::assertSame(["20990101_000000_create_{$engine}.{$engine}.sql"], array_slice($this->apply($base), 3));
-    }
-
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testRefusesAProjectMadeForAnotherDatabase(string $server): void
-    {
-        $base = TestDatabase::empty($server);
-        $other = $base->connection->engine->name() === 'mysql' ? 'sqlite' : 'mysql';
-        mkdir("{$this->root}/migrations/{$other}");
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage("This project is made for {$other}");
-
-        $this->migrations($base);
-    }
-
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testRefusesAMissingFolder(string $server): void
-    {
-        rmdir("{$this->root}/migrations");
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage("The folder {$this->root}/migrations does not exist.");
-
-        $this->migrations(TestDatabase::empty($server));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -111,11 +67,88 @@ final class MigrationsTest extends TestCase
         self::assertSame([], $base->reads()->rows('SELECT shelves.id FROM shelves, labels'));
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testWritesALineOnceWhenItWasCutAfterIt(string $server): void
+    {
+        $base = TestDatabase::empty($server);
+        $line = self::SHELVES . "INSERT INTO shelves (id) VALUES ('a');\n";
+        $this->write(self::FIRST, $line . $this->cut($base) . ';');
+        self::assertNotSame('', $this->refusal($base));
+        $this->write(self::FIRST, "{$line}INSERT INTO shelves (id) VALUES ('b');");
+
+        self::assertSame([self::FIRST], $this->apply($base));
+        self::assertCount(2, $base->reads()->rows('SELECT id FROM shelves'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testKeepsNoLineWithoutTheRecordOfItsStatement(string $server): void
+    {
+        $connection = TestDatabase::empty($server)->prepare(self::SHELVES)->connection;
+        $cutBeforeTheRecord = static function () use ($connection): never {
+            $connection->script("INSERT INTO shelves (id) VALUES ('a')");
+
+            throw new RuntimeException('cut');
+        };
+
+        try {
+            $connection->migrate(static fn() => $connection->together($cutBeforeTheRecord));
+        } catch (RuntimeException $cut) {
+            self::assertSame('cut', $cut->getMessage());
+        }
+
+        self::assertSame([], $connection->rows(Statement::of('SELECT id FROM shelves', [])));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesEachTimeATableThatIsAlreadyThere(string $server): void
+    {
+        $base = TestDatabase::empty($server)->prepare(self::SHELVES);
+        $this->write(self::FIRST, self::SHELVES);
+
+        $first = $this->refusal($base);
+
+        self::assertStringContainsString('already exists', $first);
+        self::assertSame($first, $this->refusal($base));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testKeepsNoLineOfAStatementThatFails(string $server): void
+    {
+        $base = TestDatabase::empty($server);
+        $this->write(self::FIRST, self::SHELVES);
+        $this->apply($base);
+        $this->write(self::SECOND, "INSERT INTO shelves (id) VALUES ('b'), ('b');");
+
+        self::assertStringStartsWith(self::SECOND, $this->refusal($base));
+        self::assertSame([], $base->reads()->rows('SELECT id FROM shelves'));
+    }
+
     public function testHasALineForEachSlot(): void
     {
-        $rows = TestDatabase::withCrates('sqlite:')->reads()->rows('SELECT slot FROM locks ORDER BY slot');
+        $rows = TestDatabase::withCrates('sqlite:')->reads()->rows('SELECT slot FROM transaction_locks ORDER BY slot');
 
         self::assertSame(range(0, 1_023), array_map(static fn(Row $row): int => $row->integer('slot'), $rows));
+    }
+
+    /** SQLite has no connection to cut: an error undoes as much. */
+    private function cut(TestDatabase $base): string
+    {
+        return match ($base->connection->engine->name()) {
+            'mysql' => 'KILL CONNECTION_ID()',
+            'postgresql' => 'SELECT pg_terminate_backend(pg_backend_pid())',
+            default => 'SELECT an_unknown_function()',
+        };
+    }
+
+    private function refusal(TestDatabase $base): string
+    {
+        try {
+            $this->apply($base);
+        } catch (RuntimeException $refusal) {
+            return $refusal->getMessage();
+        }
+
+        self::fail('The file is accepted.');
     }
 
     private function write(string $file, string $sql): void
@@ -125,9 +158,7 @@ final class MigrationsTest extends TestCase
 
     private function migrations(TestDatabase $base): Migrations
     {
-        $folders = [MigrationFolder::ofTheKernel(), MigrationFolder::ofTheProject($this->root)];
-
-        return Migrations::of($base->connection, $folders);
+        return Migrations::of($base->connection, new MigrationFolder($this->root, []));
     }
 
     /** @return list<string> */

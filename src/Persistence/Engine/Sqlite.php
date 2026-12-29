@@ -126,6 +126,13 @@ final readonly class Sqlite implements Engine
         $pdo->exec('COMMIT');
     }
 
+    /** The migrations are already in one transaction. */
+    #[Override]
+    public function together(PDO $pdo, Closure $work): void
+    {
+        $work();
+    }
+
     #[Override]
     public function steps(string $migration): array
     {

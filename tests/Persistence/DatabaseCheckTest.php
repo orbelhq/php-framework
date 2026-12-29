@@ -39,6 +39,6 @@ final class DatabaseCheckTest extends TestCase
 
     private static function checkOf(TestDatabase $base): DatabaseCheck
     {
-        return new DatabaseCheck($base->connection, Migrations::of($base->connection, TestDatabase::folders()));
+        return new DatabaseCheck($base->connection, Migrations::of($base->connection, TestDatabase::folder()));
     }
 }

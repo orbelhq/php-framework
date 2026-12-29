@@ -1,6 +1,8 @@
 #!/bin/sh
 kernel() { frankenphp php-cli vendor/orbel/framework/bin/console.php "$@"; }
 
+export IDEMPOTENCY_STORE="${IDEMPOTENCY_STORE-database}"
+
 if [ "$1" = serve ]; then
     kernel migrate >&2 || exit 1
 fi

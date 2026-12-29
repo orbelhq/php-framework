@@ -24,13 +24,18 @@ final readonly class IdempotencyKey
         $this->encrypter = new Encrypter($key, 'orbel idempotency');
     }
 
+    public static function isIn(Request $request): bool
+    {
+        return $request->method === 'POST' && $request->header('Idempotency-Key') !== '';
+    }
+
     public static function of(Request $request): ?self
     {
-        $key = $request->header('Idempotency-Key');
-
-        if ($request->method !== 'POST' || $key === '') {
+        if (!self::isIn($request)) {
             return null;
         }
+
+        $key = $request->header('Idempotency-Key');
 
         // It decrypts the stored response, so nobody must be able to guess it.
         if (strlen($key) < 32) {

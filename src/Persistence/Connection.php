@@ -149,6 +149,12 @@ final class Connection implements Source
         }
     }
 
+    /** @param Closure(): void $work */
+    public function together(Closure $work): void
+    {
+        $this->withDatabaseErrors('the migrations', fn(PDO $pdo) => $this->engine->together($pdo, $work));
+    }
+
     /** A connection that cannot undo is closed: the database then undoes what it had begun. */
     public function rollBack(): void
     {

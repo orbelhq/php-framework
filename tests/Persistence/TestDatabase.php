@@ -10,6 +10,7 @@ use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
+use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Source;
@@ -62,19 +63,14 @@ final readonly class TestDatabase
     public static function withCrates(string $server): self
     {
         $made = self::empty($server);
-        Migrations::of($made->connection, self::folders())->run(static function (): void {});
+        Migrations::of($made->connection, self::folder())->run(static function (): void {});
 
         return $made;
     }
 
-    /** @return list<MigrationFolder> */
-    public static function folders(): array
+    public static function folder(): MigrationFolder
     {
-        return [
-            MigrationFolder::ofTheKernel(),
-            MigrationFolder::ofTheFeatures(),
-            MigrationFolder::ofTheProject(self::PROJECT),
-        ];
+        return new MigrationFolder(self::PROJECT, TableModel::cases());
     }
 
     /** @return iterable<string, array{string}> */

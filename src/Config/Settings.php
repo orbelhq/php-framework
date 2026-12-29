@@ -25,6 +25,7 @@ final readonly class Settings
         $this->allowedPrivateHosts();
         $this->database('DATABASE_URL');
         $this->trustedProxies();
+        $this->isIdempotencyEnabled();
     }
 
     /** A forgotten setting never opens anything: without `local`, it is a server. */
@@ -83,6 +84,21 @@ final readonly class Settings
         $lowest = Level::lowest($this->text('LOG_LEVEL', 'info'));
 
         return new Logger(Output::standard(), $service, $lowest, new HiddenFields($this->text('LOG_HIDDEN_FIELDS')));
+    }
+
+    public function isIdempotencyEnabled(): bool
+    {
+        return match ($this->text('IDEMPOTENCY_STORE')) {
+            '' => false,
+            'database' => true,
+            'redis' => throw new InvalidArgumentException(
+                'IDEMPOTENCY_STORE is "redis", and this version only keeps the keys in the database. '
+                    . 'Write database, or remove the line (T2).',
+            ),
+            default => throw new InvalidArgumentException(
+                'IDEMPOTENCY_STORE is database, or is not given when the API keeps no Idempotency-Key (T2).',
+            ),
+        };
     }
 
     /** @return list<string> */

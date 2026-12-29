@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence\Migration;
+
+/**
+ * The file that creates a table of the core. It is copied into the `migrations/` of a project, and never run from here.
+ *
+ * @internal
+ */
+enum TableModel: string
+{
+    case TransactionLocks = 'create_transaction_locks.sql';
+
+    case IdempotencyKeys = 'create_idempotency_keys.sql';
+
+    case FeatureFlags = 'create_feature_flags.sql';
+
+    /** @return string what a developer reads when the project does not hold it */
+    public function advice(): string
+    {
+        [$use, $command] = match ($this) {
+            self::TransactionLocks => ['can lock a name during a transaction', 'orbel update'],
+            self::IdempotencyKeys => ['keeps the Idempotency-Key of its callers', 'orbel add idempotency'],
+            self::FeatureFlags => ['has a route with ->feature(…)', 'orbel add feature-flags'],
+        };
+
+        return "This project {$use}, and its table is not in migrations/. Run: {$command} (K18)";
+    }
+}

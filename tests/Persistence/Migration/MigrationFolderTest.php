@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Persistence\Migration;
+
+use LogicException;
+use Orbel\Persistence\Migration\Migration;
+use Orbel\Persistence\Migration\MigrationFolder;
+use Orbel\Persistence\Migration\TableModel;
+use Orbel\Tests\Persistence\TestDatabase;
+use Override;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class MigrationFolderTest extends TestCase
+{
+    private string $root = '';
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->root = sys_get_temp_dir() . '/project_' . bin2hex(random_bytes(6));
+        mkdir("{$this->root}/migrations", recursive: true);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testTakesOnlyTheFilesForItsDatabase(string $server): void
+    {
+        foreach (['mysql', 'postgresql', 'sqlite'] as $name) {
+            $this->write("20990101_000000_create_{$name}.{$name}.sql", "CREATE TABLE for_{$name} (id BIGINT);");
+        }
+
+        $engine = TestDatabase::empty($server)->connection->engine->name();
+
+        $names = array_column($this->read($server), 'name');
+        self::assertSame(["20990101_000000_create_{$engine}.{$engine}.sql"], $names);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesAProjectMadeForAnotherDatabase(string $server): void
+    {
+        $other = TestDatabase::empty($server)->connection->engine->name() === 'mysql' ? 'sqlite' : 'mysql';
+        mkdir("{$this->root}/migrations/{$other}");
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("This project is made for {$other}");
+
+        $this->read($server);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesAMissingFolder(string $server): void
+    {
+        rmdir("{$this->root}/migrations");
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("The folder {$this->root}/migrations does not exist.");
+
+        $this->read($server);
+    }
+
+    #[TestWith([TableModel::TransactionLocks, 'orbel update'], 'what every project uses')]
+    #[TestWith([TableModel::IdempotencyKeys, 'orbel add idempotency'], 'the idempotency')]
+    #[TestWith([TableModel::FeatureFlags, 'orbel add feature-flags'], 'the features')]
+    public function testNamesTheCommandThatWritesAMissingFile(TableModel $model, string $command): void
+    {
+        $folder = new MigrationFolder($this->root, [$model]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("its table is not in migrations/. Run: {$command} ");
+
+        $folder->read(TestDatabase::empty('sqlite:')->connection->engine);
+    }
+
+    public function testAcceptsATableOfTheCoreWrittenForOneDatabase(): void
+    {
+        $this->write('20990101_000000_create_feature_flags.sqlite.sql', 'CREATE TABLE shelves (id BIGINT);');
+        $folder = new MigrationFolder($this->root, [TableModel::FeatureFlags]);
+
+        self::assertCount(1, $folder->read(TestDatabase::empty('sqlite:')->connection->engine));
+    }
+
+    #[TestWith(['Persistence/Warehouse'], 'the project of the tests')]
+    #[TestWith(['Witness'], 'the witness')]
+    public function testAProjectHoldsTheFilesOfTheCoreAsTheyAre(string $project): void
+    {
+        foreach (TableModel::cases() as $model) {
+            $copies = (array) glob(__DIR__ . "/../../{$project}/migrations/*_{$model->value}");
+
+            self::assertFileEquals(__DIR__ . "/../../../migrations/{$model->value}", implode('', $copies));
+        }
+    }
+
+    private function write(string $file, string $sql): void
+    {
+        file_put_contents("{$this->root}/migrations/{$file}", $sql);
+    }
+
+    /** @return list<Migration> */
+    private function read(string $server): array
+    {
+        return new MigrationFolder($this->root, [])->read(TestDatabase::empty($server)->connection->engine);
+    }
+}

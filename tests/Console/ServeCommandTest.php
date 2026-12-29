@@ -17,7 +17,7 @@ final class ServeCommandTest extends TestCase
     public function testShowsTheFileThatAProjectMisses(): void
     {
         $base = TestDatabase::empty('sqlite:');
-        $check = new DatabaseCheck($base->connection, Migrations::of($base->connection, TestDatabase::folders()));
+        $check = new DatabaseCheck($base->connection, Migrations::of($base->connection, TestDatabase::folder()));
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(
