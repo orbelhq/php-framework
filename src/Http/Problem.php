@@ -14,13 +14,13 @@ use RuntimeException;
  */
 final class Problem extends RuntimeException
 {
-    /** With the type `about:blank`, the title is the name of the status in RFC 9110. */
     /** The name of an unknown field comes from the caller, and is not always UTF-8. */
     private const int JSON = JSON_THROW_ON_ERROR
         | JSON_INVALID_UTF8_SUBSTITUTE
         | JSON_UNESCAPED_SLASHES
         | JSON_UNESCAPED_UNICODE;
 
+    /** With the type `about:blank`, the title is the name of the status in RFC 9110. */
     private const array TITLES = [
         400 => 'Bad Request',
         401 => 'Unauthorized',

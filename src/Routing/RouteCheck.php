@@ -32,11 +32,18 @@ final class RouteCheck
 
         self::checkVersion($route, $call);
         self::checkIdentifier($route, $call);
+        self::checkOtherwise($route, $call);
+    }
+
+    private static function checkOtherwise(Route $route, ActionMethod $call): void
+    {
         $otherwise = $route->feature?->otherwise();
 
-        if ($otherwise !== null && $otherwise->shape() !== $call->shape()) {
-            throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
+        if ($otherwise === null || [$otherwise->shape(), $otherwise->view()] === [$call->shape(), $call->view()]) {
+            return;
         }
+
+        throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
     }
 
     private static function checkVersion(Route $route, ActionMethod $call): void

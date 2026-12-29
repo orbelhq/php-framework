@@ -80,6 +80,12 @@ final class TypeReader
 
     private function field(ReflectionParameter|ReflectionProperty $parameter): Field
     {
+        if ($parameter instanceof ReflectionProperty && ($parameter->isStatic() || $parameter->isVirtual())) {
+            throw new LogicException(
+                self::name($parameter) . ' is static or computed: nobody can send it. Write a plain field (E6).',
+            );
+        }
+
         $isOptional = $parameter instanceof ReflectionProperty
             ? $parameter->hasDefaultValue()
             : $parameter->isDefaultValueAvailable();
@@ -98,15 +104,14 @@ final class TypeReader
     public function value(ReflectionParameter|ReflectionProperty $parameter): ValueReader
     {
         $name = self::type($parameter);
-        $length = self::attribute($parameter, Length::class);
-        $between = self::attribute($parameter, Between::class);
+        $limits = Limits::of($parameter, self::name($parameter));
 
         return match (true) {
-            $name === 'string' => self::text($parameter, $length),
-            $name === 'int' => $this->sent(new NumberReader(...array_filter([$between]))),
+            $name === 'string' => self::text($limits),
+            $name === 'int' => $this->sent(new NumberReader(...array_filter([$limits->between]))),
             $name === 'bool' => $this->sent(new BooleanReader()),
-            $name === 'array' => new ListReader($this->item($parameter), ...array_filter([$length])),
-            class_exists($name) => $this->ofClass($name),
+            $name === 'array' => new ListReader($this->item($parameter), ...array_filter([$limits->length])),
+            class_exists($name) => $this->ofClass($name, self::name($parameter)),
             default => throw new LogicException(
                 self::name($parameter) . ' has a type that a caller cannot send. '
                 . 'Write a text, an int, a bool, a list, a time, an enum or a class. '
@@ -124,28 +129,43 @@ final class TypeReader
 
     private function item(ReflectionParameter|ReflectionProperty $parameter): ValueReader
     {
-        $list = self::attribute($parameter, ListOf::class);
+        $list = ($parameter->getAttributes(ListOf::class)[0] ?? null)?->newInstance();
 
-        if ($list === null) {
+        if ($list === null || !class_exists($list->type)) {
             throw new LogicException(
-                self::name($parameter) . ' is a list. Say what it holds, such as #[ListOf(PhoneNumber::class)] (E6).',
+                self::name($parameter) . ' is a list. Say its class, such as #[ListOf(PhoneNumber::class)] (E6).',
             );
         }
 
-        return $this->ofClass($list->type);
+        if ($this->isText) {
+            throw new LogicException(self::name($parameter) . ' is a list, that only a JSON body can hold (E2).');
+        }
+
+        return $this->ofClass($list->type, self::name($parameter));
     }
 
     /** @param class-string $class */
-    private function ofClass(string $class): ValueReader
+    private function ofClass(string $class, string $field): ValueReader
     {
         return match (true) {
-            $class === DateTimeImmutable::class => new TimeReader(),
-            is_subclass_of($class, BackedEnum::class) => new ChoiceReader($class::cases()),
+            $class === DateTimeImmutable::class => new DateTimeReader(),
+            is_subclass_of($class, BackedEnum::class) => $this->choice($class::cases()),
+            new ReflectionClass($class)->isInternal() => throw new LogicException(
+                "{$field} is a {$class}, that PHP builds. Receive a DateTimeImmutable, a Number or your class (E6).",
+            ),
             $class === Number::class,
-            is_subclass_of($class, Identifier::class) => new WrappedReader(new ReflectionClass($class)),
+            is_subclass_of($class, Identifier::class) => new ValueObjectReader(new ReflectionClass($class)),
             is_subclass_of($class, ValueObject::class) => $this->valueObject($class),
             default => $this->object($class),
         };
+    }
+
+    /** @param list<BackedEnum> $cases */
+    private function choice(array $cases): ValueReader
+    {
+        $reader = new ChoiceReader($cases);
+
+        return is_int(array_first($cases)?->value) ? $this->sent($reader) : $reader;
     }
 
     /** @param class-string<ValueObject> $class */
@@ -155,7 +175,7 @@ final class TypeReader
 
         $only = count($object->fields) === 1 ? array_first($object->fields)->value : null;
 
-        return $only === null ? $object : new WrappedReader(new ReflectionClass($class), $only);
+        return $only === null ? $object : new ValueObjectReader(new ReflectionClass($class), $only);
     }
 
     private function sent(ValueReader $value): ValueReader
@@ -163,21 +183,11 @@ final class TypeReader
         return $this->isText ? new FromText($value) : $value;
     }
 
-    private static function text(ReflectionParameter|ReflectionProperty $parameter, ?Length $length): ValueReader
+    private static function text(Limits $limits): ValueReader
     {
-        $choice = self::attribute($parameter, OneOf::class);
-
-        return $choice === null ? new TextReader(...array_filter([$length])) : new ChoiceReader($choice->texts);
-    }
-
-    /**
-     * @template T of object
-     * @param class-string<T> $mark
-     * @return ?T
-     */
-    private static function attribute(ReflectionParameter|ReflectionProperty $parameter, string $mark): ?object
-    {
-        return ($parameter->getAttributes($mark)[0] ?? null)?->newInstance();
+        return $limits->choice === null
+            ? new TextReader(...array_filter([$limits->length]))
+            : new ChoiceReader($limits->choice->texts);
     }
 
     private static function name(ReflectionParameter|ReflectionProperty $parameter): string

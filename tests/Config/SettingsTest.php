@@ -6,7 +6,9 @@ namespace Orbel\Tests\Config;
 
 use InvalidArgumentException;
 use Orbel\Config\Settings;
+use Orbel\Observability\Level;
 use Orbel\Observability\ServiceResource;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -19,11 +21,36 @@ final class SettingsTest extends TestCase
         'TRUSTED_PROXIES' => '10.0.0.0/8, 2001:db8::/32,192.0.2.1',
     ];
 
+    /** @param array<string, string> $values */
     #[DoesNotPerformAssertions]
-    public function testAcceptsAServerAndTheMachineOfADeveloper(): void
+    #[DataProvider('rightSettings')]
+    public function testStartsWithRightSettings(array $values): void
     {
-        new Settings(self::SERVER)->check();
-        new Settings(['ENVIRONMENT' => 'local'])->check();
+        new Settings($values)->check();
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function rightSettings(): iterable
+    {
+        yield 'the machine of a developer' => [['ENVIRONMENT' => 'local']];
+        yield 'PostgreSQL' => [self::SERVER];
+        yield 'MySQL' => [[...self::SERVER, 'DATABASE_URL' => 'mysql://ann:secret@db/shop']];
+        yield 'SQLite' => [[...self::SERVER, 'DATABASE_URL' => 'sqlite:/data/shop.db']];
+        yield 'no proxy' => [[...self::SERVER, 'TRUSTED_PROXIES' => 'none']];
+        yield 'one address of IPv6' => [[...self::SERVER, 'TRUSTED_PROXIES' => '2001:db8::1/128']];
+    }
+
+    #[TestWith(['', 8_000])]
+    #[TestWith(['1', 1])]
+    #[TestWith(['65535', 65_535])]
+    public function testReadsThePort(string $given, int $expected): void
+    {
+        self::assertSame($expected, new Settings(['PORT' => $given])->port());
+    }
+
+    public function testWritesTheUsualLevelInTheLogs(): void
+    {
+        self::assertSame(Level::Info, new Settings([])->logLevel());
     }
 
     public function testHidesTheFieldsThatTheProjectAdds(): void
@@ -40,8 +67,8 @@ final class SettingsTest extends TestCase
     {
         $settings = new Settings(['SERVICE_NAME' => 'shop', 'SERVICE_VERSION' => '1.4.0']);
 
-        self::assertEquals(new ServiceResource('shop', '1.4.0', 'production'), $settings->program());
-        self::assertEquals(new ServiceResource('app', 'dev', 'production'), new Settings([])->program());
+        self::assertEquals(new ServiceResource('shop', '1.4.0', 'production'), $settings->resource());
+        self::assertEquals(new ServiceResource('app', 'dev', 'production'), new Settings([])->resource());
     }
 
     #[TestDox('Names $name when its value is $value')]

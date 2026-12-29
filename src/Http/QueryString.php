@@ -7,7 +7,7 @@ namespace Orbel\Http;
 use stdClass;
 
 /** @internal */
-final class Query
+final class QueryString
 {
     /** A name that is there twice becomes a list, which every field of an address refuses. */
     public static function read(string $text): stdClass

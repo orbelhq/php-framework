@@ -20,7 +20,7 @@ final class Orbel
     {
         $settings = new Settings(getenv());
         $output = Output::standard();
-        Log::start(new Logger($output, $settings->program(), $settings->level(), $settings->hiddenFields()));
+        Log::start(new Logger($output, $settings->resource(), $settings->logLevel(), $settings->hiddenFields()));
 
         $app = new App(new Router(new Project($root)->routes(), $settings->isLocal()));
 

@@ -8,10 +8,13 @@ use Closure;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
+use Throwable;
 
 /** @internal */
 final class Server
 {
+    private const int FATAL = E_ERROR | E_CORE_ERROR | E_COMPILE_ERROR;
+
     private ?Exchange $exchange = null;
 
     /** @param Closure(Request): Outcome $response */
@@ -47,20 +50,14 @@ final class Server
         $this->exchange = null;
     }
 
-    /** PHP stops a request that takes too much time or memory without an exception. The caller still gets an answer. */
+    /** Too much time or memory, or `exit`, stops a request without an exception. The caller still gets an answer. */
     private function handleFatalError(): void
     {
-        $error = error_get_last();
-
-        if ($this->exchange === null || $error === null) {
+        if ($this->exchange === null) {
             return;
         }
 
-        Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', [
-            'exception.type' => 'fatal',
-            'exception.message' => $error['message'],
-            'exception.stacktrace' => "{$error['file']}:{$error['line']}",
-        ]));
+        Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', self::fatalError()));
 
         $outcome = Outcome::refused(Problem::internal());
 
@@ -71,12 +68,29 @@ final class Server
         $this->exchange->report($outcome);
     }
 
+    /** @return array<string, string> */
+    private static function fatalError(): array
+    {
+        $error = error_get_last();
+
+        if ($error === null || ($error['type'] & self::FATAL) === 0) {
+            return ['exception.type' => 'exit', 'exception.message' => 'The code called exit() during a request.'];
+        }
+
+        return [
+            'exception.type' => 'fatal',
+            'exception.message' => $error['message'],
+            'exception.stacktrace' => "{$error['file']}:{$error['line']}",
+        ];
+    }
+
     private static function request(): Request
     {
         $headers = [];
 
         foreach (array_filter(getallheaders(), is_string(...)) as $name => $value) {
-            $headers[strtolower($name)] = $value;
+            // PHP makes a number of a name such as `123`.
+            $headers[strtolower((string) $name)] = $value;
         }
 
         $method = $_SERVER['REQUEST_METHOD'] ?? null;
@@ -86,7 +100,17 @@ final class Server
             is_string($method) ? $method : '',
             is_string($url) ? $url : '',
             $headers,
-            static fn(int $most): string => (string) file_get_contents('php://input', length: max(0, $most)),
+            self::body(...),
         );
+    }
+
+    private static function body(int $maxBytes): string
+    {
+        try {
+            return (string) file_get_contents('php://input', length: max(0, $maxBytes));
+        } catch (Throwable) {
+            // FrankenPHP refuses to read a body that the caller did not finish.
+            throw new Problem(400, 'invalid_json', 'The body stopped before its end.');
+        }
     }
 }

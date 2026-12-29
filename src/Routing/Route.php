@@ -57,6 +57,10 @@ final class Route
     /** @param class-string $action */
     public static function post(string $path, string $action, int $status = 200): self
     {
+        if ($status !== 200 && $status !== 201) {
+            throw new LogicException("{$path}: a POST succeeds with 200, or 201 when it creates (E11).");
+        }
+
         return new self('POST', $path, $action, 'run', $status);
     }
 

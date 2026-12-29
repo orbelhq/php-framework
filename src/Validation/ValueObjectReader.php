@@ -13,7 +13,7 @@ use Override;
 use ReflectionClass;
 
 /** @internal */
-final readonly class WrappedReader implements ValueReader
+final readonly class ValueObjectReader implements ValueReader
 {
     /** @param ReflectionClass<covariant Identifier|Number|ValueObject> $class */
     public function __construct(private ReflectionClass $class, private ValueReader $inside = new TextReader()) {}

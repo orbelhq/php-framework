@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http;
 
+use DateTimeImmutable;
 use LogicException;
+use Orbel\Domain\AggregateRoot;
 use Orbel\Http\Json;
 use Orbel\Number\Number;
 use Orbel\Tests\Http\Library\Price;
@@ -35,6 +37,21 @@ final class JsonTest extends TestCase
         $this->expectExceptionMessage(SealedCode::class . ' hides a field of its constructor.');
 
         self::write(['code' => new SealedCode('known')]);
+    }
+
+    public function testWritesATimeInUtc(): void
+    {
+        $time = new DateTimeImmutable('2027-01-05T10:00:00.5+01:00');
+
+        self::assertSame('{"at":"2027-01-05T09:00:00.500Z"}', self::write(['at' => $time]));
+    }
+
+    public function testRefusesAnAggregate(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('(C12)');
+
+        self::write(['aggregate' => new class extends AggregateRoot {}]);
     }
 
     /** @param array<string, mixed> $fields */

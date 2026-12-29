@@ -8,7 +8,7 @@ use LogicException;
 use Orbel\Action\Paging;
 use Orbel\Http\Body;
 use Orbel\Http\Problem;
-use Orbel\Http\Query;
+use Orbel\Http\QueryString;
 use Orbel\Http\Request;
 use Orbel\Validation\Faults;
 use Orbel\Validation\FieldPath;
@@ -68,7 +68,7 @@ final readonly class ArgumentResolver
             $arguments[] = $this->address[$name]->read($values[$position] ?? null, $path->in($name));
         }
 
-        $query = Query::read($request->query);
+        $query = QueryString::read($request->query);
         $body = Body::read($request, $this->route->maxBytes);
         [$sent, $misplaced] = self::readsQuery($this->route) ? [$query, $body] : [$body, $query];
         $this->refuseMisplaced($sent, $misplaced, $path);

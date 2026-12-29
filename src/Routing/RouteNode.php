@@ -52,9 +52,9 @@ final class RouteNode
             return $this->endpoints === [] ? [] : [new NodeMatch($this, $values)];
         }
 
-        $part = array_shift($parts);
+        $part = rawurldecode((string) array_shift($parts));
         $exact = isset($this->exact[$part]) ? $this->exact[$part]->find($parts, $values) : [];
-        $any = $part === '' ? null : $this->any?->find($parts, [...$values, rawurldecode($part)]);
+        $any = $part === '' ? null : $this->any?->find($parts, [...$values, $part]);
 
         return [...$exact, ...($any ?? [])];
     }

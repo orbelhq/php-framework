@@ -22,11 +22,21 @@ final readonly class Endpoint
         public Route $route,
         private ArgumentResolver $input,
         private Closure $action,
+        public ?self $otherwise = null,
     ) {}
 
-    public static function of(Route $route, ActionMethod $call): self
+    public static function of(Route $route): self
     {
-        return new self($route, ArgumentResolver::of($route, $call), $call->start());
+        $call = ActionMethod::of($route->action, $route->actionMethod);
+        RouteCheck::check($route, $call);
+        $waiting = $route->feature?->otherwise();
+
+        return self::calling($route, $call, $waiting === null ? null : self::calling($route, $waiting));
+    }
+
+    private static function calling(Route $route, ActionMethod $call, ?self $otherwise = null): self
+    {
+        return new self($route, ArgumentResolver::of($route, $call), $call->start(), $otherwise);
     }
 
     /** @param list<string> $values the ones of the address */

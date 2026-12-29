@@ -7,6 +7,7 @@ namespace Orbel\Tests\Http;
 use JsonException;
 use Orbel\Http\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class JsonBodyTest extends TestCase
@@ -65,6 +66,16 @@ final class JsonBodyTest extends TestCase
         JsonBody::read($text);
 
         self::assertLessThan($needed + 1_000_000, memory_get_peak_usage());
+    }
+
+    #[TestWith(['\n'], 'an escape')]
+    #[TestWith(['\"'], 'a quote')]
+    #[TestWith(['\\\\'], 'a backslash')]
+    public function testSeesAKeyTwiceAfterALongTextWithEscapes(string $escape): void
+    {
+        $this->expectException(JsonException::class);
+
+        JsonBody::read('{"a": "' . str_repeat($escape, 2_000_000) . '", "b": 1, "b": 2}');
     }
 
     private static function nested(int $levels): string

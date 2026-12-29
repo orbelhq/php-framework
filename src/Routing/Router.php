@@ -15,18 +15,12 @@ final readonly class Router
      * @param list<Route> $routes
      * @param bool $isLocal a feature that nobody opened is closed on a server, and open on the machine of a developer
      */
-    public function __construct(array $routes, bool $isLocal)
+    public function __construct(array $routes, private bool $isLocal)
     {
         $this->root = new RouteNode();
 
         foreach ($routes as $route) {
-            $call = ActionMethod::of($route->action, $route->actionMethod);
-            RouteCheck::check($route, $call);
-            $answering = $route->feature === null || $isLocal ? $call : $route->feature->otherwise();
-
-            if ($answering !== null) {
-                $this->root->add(Endpoint::of($route, $answering), explode('/', $route->path));
-            }
+            $this->root->add(Endpoint::of($route), explode('/', $route->path));
         }
     }
 
@@ -36,13 +30,13 @@ final readonly class Router
         $asked = $method === 'HEAD' ? 'GET' : $method;
 
         foreach ($this->root->find(explode('/', $path)) as $match) {
-            $endpoint = $match->node->endpoints[$asked] ?? null;
+            $open = $this->open($match->node->endpoints);
 
-            if ($endpoint !== null) {
-                return new RouteMatch($endpoint, $match->values);
+            if (isset($open[$asked])) {
+                return new RouteMatch($open[$asked], $match->values);
             }
 
-            $allowed += $match->node->endpoints;
+            $allowed += $open;
         }
 
         if ($allowed === []) {
@@ -54,5 +48,17 @@ final readonly class Router
         $headers = ['Allow' => implode(', ', $methods)];
 
         throw new Problem(405, 'method_not_allowed', 'This address does not take this method.', headers: $headers);
+    }
+
+    /**
+     * @param array<string, Endpoint> $endpoints
+     * @return array<string, Endpoint>
+     */
+    private function open(array $endpoints): array
+    {
+        return array_filter(array_map(
+            fn(Endpoint $one): ?Endpoint => $one->route->feature === null || $this->isLocal ? $one : $one->otherwise,
+            $endpoints,
+        ));
     }
 }

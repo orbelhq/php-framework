@@ -13,13 +13,13 @@ use Override;
  *
  * @internal
  */
-final readonly class TimeReader implements ValueReader
+final readonly class DateTimeReader implements ValueReader
 {
     private const string DAY = '(\d{4})-(\d\d)-(\d\d)';
 
     private const string TO_THE_MINUTE = '(?:[01]\d|2[0-3]):[0-5]\d';
 
-    private const string SECONDS = ':[0-5]\d(?:\.\d{1,6})?';
+    private const string SECONDS = ':[0-5]\d(?:\.\d+)?';
 
     private const string DISTANCE = '(?:Z|[+-]' . self::TO_THE_MINUTE . ')';
 
@@ -34,12 +34,24 @@ final readonly class TimeReader implements ValueReader
             return null;
         }
 
-        if (preg_match(self::FORM, $sent, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1])) {
-            return new DateTimeImmutable($sent)->setTimezone(new DateTimeZone('UTC'));
+        $time = self::time($sent);
+
+        if ($time === null) {
+            $path->refuse('invalid_date', 'must be a time such as 2027-01-05T09:00:00Z');
         }
 
-        $path->refuse('invalid_date', 'must be a time such as 2027-01-05T09:00:00Z');
+        return $time;
+    }
 
-        return null;
+    private static function time(string $sent): ?DateTimeImmutable
+    {
+        if (preg_match(self::FORM, $sent, $part) !== 1 || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])) {
+            return null;
+        }
+
+        $time = new DateTimeImmutable($sent)->setTimezone(new DateTimeZone('UTC'));
+
+        // Its year in UTC can be 0 or 10000, that RFC 3339 cannot write.
+        return preg_match('/\A(?!0000)\d{4}\z/', $time->format('Y')) === 1 ? $time : null;
     }
 }

@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Orbel\Validation;
 
 use Attribute;
+use LogicException;
 
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]
 final readonly class Length
 {
-    public function __construct(public int $min, public int $max) {}
+    public function __construct(public int $min, public int $max)
+    {
+        if ($min > $max) {
+            throw new LogicException("#[Length({$min}, {$max})] accepts nothing. Write the smallest first (E6).");
+        }
+    }
 
     /** @internal */
     public function check(int $size, string $unit, FieldPath $path): bool

@@ -13,19 +13,16 @@ final readonly class Project
 {
     public function __construct(public string $root) {}
 
-    /** @return non-empty-list<Route> */
+    /** @return list<Route> none in a new project */
     public function routes(): array
     {
-        $files = glob("{$this->root}/src/*/Api/*Routes.php");
-
-        if ($files === false || $files === []) {
-            throw new LogicException(
-                "{$this->root} has no file src/<Domain>/Api/<Name>Routes.php. "
-                . 'Start the program from the root of a project (E1).',
-            );
+        if (!is_dir("{$this->root}/src")) {
+            throw new LogicException("{$this->root} has no folder src. Start from the root of a project (L23).");
         }
 
-        return array_merge(...array_map(self::read(...), $files));
+        $files = glob("{$this->root}/src/*/Api/*Routes.php");
+
+        return $files === false ? [] : array_merge(...array_map(self::read(...), $files));
     }
 
     /** @return non-empty-list<Route> */

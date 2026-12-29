@@ -17,14 +17,15 @@ final class JsonBody
     /** PHP counts one level more than the brackets. */
     private const int DEEPEST = 65;
 
-    private const string TEXT = '/\G"([^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+)"/s';
-
     /** @var list<array<string, true>> the keys of each object or list that is open */
     private array $open = [];
 
-    private string $last = '';
-
     private int $position = 0;
+
+    /** Where the last text starts and ends: a copy of each one would double the memory of a large body. */
+    private int $start = 0;
+
+    private int $end = 0;
 
     private function __construct(private readonly string $text) {}
 
@@ -61,9 +62,7 @@ final class JsonBody
     private function isKnownKey(string $sign): bool
     {
         if ($sign === '"') {
-            preg_match(self::TEXT, $this->text, $part, 0, $this->position);
-            $this->last = $part[1] ?? '';
-            $this->position += strlen($this->last) + 2;
+            $this->skipText();
 
             return false;
         }
@@ -76,7 +75,20 @@ final class JsonBody
             default => null,
         };
 
-        return $sign === ':' && $this->keep($this->last);
+        return $sign === ':' && $this->keep(substr($this->text, $this->start, $this->end - $this->start));
+    }
+
+    private function skipText(): void
+    {
+        $this->start = $this->position + 1;
+        $this->end = $this->start + strcspn($this->text, '"\\', $this->start);
+
+        while ($this->text[$this->end] === '\\') {
+            $escaped = $this->end + 2;
+            $this->end = $escaped + strcspn($this->text, '"\\', $escaped);
+        }
+
+        $this->position = $this->end + 1;
     }
 
     private function keep(string $key): bool

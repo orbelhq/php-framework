@@ -126,6 +126,34 @@ final class ObjectReaderTest extends TestCase
         yield 'what an object refuses' => ['"period": {"firstHour": 9, "lastHour": 9}', 'period period_empty'];
     }
 
+    #[TestWith(['"guests": 1'], 'the smallest number')]
+    #[TestWith(['"guests": 50'], 'the largest number')]
+    #[TestWith(['"note": "é"'], 'the shortest text')]
+    #[TestWith(['"note": "éééééééééééééééééééé"'], 'the longest text')]
+    public function testAcceptsTheEndsOfALimit(string $field): void
+    {
+        self::assertSame([], self::summary(self::allFaults('{' . self::LEAST . ', ' . $field . '}')));
+    }
+
+    #[TestWith(['2027-01-05T09:00:00.1Z', '100000'], 'one decimal')]
+    #[TestWith(['2027-01-05T09:00:00.123456789Z', '123456'], 'the nanoseconds of another language')]
+    public function testReadsAFractionOfASecond(string $time, string $expected): void
+    {
+        $input = self::read('{"startsAt": "' . $time . '", "phones": ["+33612345678"]}');
+
+        self::assertSame($expected, $input->startsAt->format('u'));
+    }
+
+    public function testSaysWhatAChoiceAccepts(): void
+    {
+        $faults = self::faults('{' . self::LEAST . ', "kind": "gift", "guests": 51}');
+
+        self::assertEquals(
+            [['min' => 1, 'max' => 50], ['choices' => ['rent', 'sale']]],
+            [$faults[0]->limits ?? null, $faults[1]->limits ?? null],
+        );
+    }
+
     public function testRefusesANumberForATime(): void
     {
         $faults = self::faults('{"startsAt": 1798966800, "phones": ["+33612345678"]}');
@@ -149,6 +177,8 @@ final class ObjectReaderTest extends TestCase
         yield 'an hour that does not exist' => ['2027-01-05T24:00:00Z'];
         yield 'a space' => ['2027-01-05 09:00:00Z'];
         yield 'words' => ['tomorrow'];
+        yield 'a year after 9999 in UTC' => ['9999-12-31T23:59:59-01:00'];
+        yield 'a year before 1 in UTC' => ['0001-01-01T00:00:00+01:00'];
     }
 
     #[DataProvider('wrongLists')]
@@ -188,9 +218,18 @@ final class ObjectReaderTest extends TestCase
     /** @return list<Fault> */
     private static function faults(string $json): array
     {
+        $faults = self::allFaults($json);
+        self::assertNotSame([], $faults);
+
+        return $faults;
+    }
+
+    /** @return list<Fault> */
+    private static function allFaults(string $json): array
+    {
         $faults = new Faults();
         $input = new TypeReader()->object(PlanVisitInput::class)->read(JsonBody::read($json), new FieldPath($faults));
-        self::assertNull($input);
+        self::assertSame($faults->all === [], $input !== null);
 
         return $faults->all;
     }

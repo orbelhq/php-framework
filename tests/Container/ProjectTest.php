@@ -22,10 +22,18 @@ final class ProjectTest extends TestCase
         self::assertContains('/v1/visits', $paths);
     }
 
-    public function testRefusesAFolderWithoutRoutes(): void
+    public function testStartsWithoutAnyDomain(): void
+    {
+        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
+        mkdir("{$root}/src", recursive: true);
+
+        self::assertSame([], new Project($root)->routes());
+    }
+
+    public function testRefusesAFolderThatIsNotAProject(): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('(E1)');
+        $this->expectExceptionMessage('(L23)');
 
         new Project(__DIR__)->routes();
     }

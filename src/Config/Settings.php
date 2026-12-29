@@ -20,7 +20,7 @@ final readonly class Settings
     public function check(): void
     {
         $this->port();
-        $this->level();
+        $this->logLevel();
         $this->hiddenFields();
         $this->checkDatabase();
         $this->checkProxies();
@@ -44,7 +44,7 @@ final readonly class Settings
         return $port;
     }
 
-    public function level(): Level
+    public function logLevel(): Level
     {
         return Level::lowest($this->text('LOG_LEVEL', 'info'));
     }
@@ -54,7 +54,7 @@ final readonly class Settings
         return new HiddenFields($this->text('LOG_HIDDEN_FIELDS'));
     }
 
-    public function program(): ServiceResource
+    public function resource(): ServiceResource
     {
         return new ServiceResource(
             $this->text('SERVICE_NAME', 'app'),

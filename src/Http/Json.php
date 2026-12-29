@@ -11,9 +11,9 @@ use LogicException;
 use Orbel\Action\Page;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\Identifier;
+use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use Orbel\Number\Number;
-use ReflectionClass;
 
 /** @internal */
 final class Json
@@ -46,15 +46,7 @@ final class Json
 
     private static function valueObject(ValueObject $value): mixed
     {
-        $received = array_column(new ReflectionClass($value)->getConstructor()?->getParameters() ?? [], 'name', 'name');
-        $fields = array_intersect_key(get_object_vars($value), $received);
-
-        if (count($fields) !== count($received)) {
-            throw new LogicException(
-                $value::class . ' hides a field of its constructor. '
-                . 'Make it public, so that the kernel can write it (C27).',
-            );
-        }
+        $fields = ValueFields::of($value);
 
         return self::plain(count($fields) === 1 ? array_first($fields) : (object) $fields);
     }

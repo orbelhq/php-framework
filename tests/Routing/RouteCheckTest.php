@@ -11,6 +11,7 @@ use Orbel\Tests\Http\Library\AddBook;
 use Orbel\Tests\Http\Library\AddDraft;
 use Orbel\Tests\Http\Library\BookQueries;
 use Orbel\Tests\Http\Library\Mistakes;
+use Orbel\Tests\Http\Library\OldLoans;
 use Orbel\Tests\Http\Library\RemoveBook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -23,6 +24,7 @@ final class RouteCheckTest extends TestCase
     #[DataProvider('wrongActions')]
     #[DataProvider('wrongHeaders')]
     #[DataProvider('wrongLimits')]
+    #[DataProvider('wrongFeatures')]
     public function testRefusesAWrongRouteAtTheStart(string $rule, Closure $routes): void
     {
         $this->expectException(LogicException::class);
@@ -90,7 +92,28 @@ final class RouteCheckTest extends TestCase
         yield 'a body that is too big' => ['P22', static fn(): Route => self::addBook()->maxBody('51 MB')];
         yield 'a size that is not clear' => ['P22', static fn(): Route => self::addBook()->maxBody('5MB')];
         yield 'a time that is too long' => ['P22', static fn(): Route => self::addBook()->timeout('6 minutes')];
+        yield 'a success that is an error' => [
+            'E11',
+            static fn(): Route => Route::post('/v1/books', AddBook::class, 500),
+        ];
+    }
+
+    /** @return iterable<string, array{string, Closure(): mixed}> */
+    public static function wrongFeatures(): iterable
+    {
         yield 'a feature with a wrong name' => ['E13', static fn(): Route => self::addBook()->feature('New Books')];
+        yield 'a wrong header behind a closed feature' => [
+            'E6',
+            static fn(): Route => self::addBook()->feature('new-books')->header('X-Shop', 'shop'),
+        ];
+        yield 'an address twice behind closed features' => ['E1', static fn(): array => [
+            self::addBook()->feature('new-books'),
+            self::addBook()->feature('newer-books'),
+        ]];
+        yield 'a feature with two views' => [
+            'E13',
+            static fn(): Route => self::listLoans('/v1/loans')->feature('new-loans', OldLoans::class),
+        ];
         yield 'a feature with two shapes' => [
             'E13',
             static fn(): Route => self::addBook()->feature('new-books', RemoveBook::class),

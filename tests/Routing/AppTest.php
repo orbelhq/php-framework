@@ -86,6 +86,38 @@ final class AppTest extends TestCase
         self::assertStringEndsWith("}],\"nextCursor\":{$next}}", self::call($request)->response->content);
     }
 
+    public function testReadsAnAddressWithEncodedLetters(): void
+    {
+        $search = self::call('POST /v1/books/%73earch', '{"limit":100}')->response;
+        $book = self::call('GET /v1/books/b%2F7/chapters/3')->response;
+
+        self::assertStringStartsWith('{"items":[{"id":"100"', $search->content);
+        self::assertStringStartsWith('{"id":"b/7"', $book->content);
+    }
+
+    public function testAnswersToHeadAsToGet(): void
+    {
+        self::assertSame(200, self::call('HEAD /v1/loans')->response->status);
+    }
+
+    public function testSaysHowToSignIn(): void
+    {
+        self::assertSame('Bearer', self::call('GET /v1/secrets')->response->headers['WWW-Authenticate'] ?? '');
+    }
+
+    public function testDescribesAnErrorAsRfc9457Does(): void
+    {
+        $response = self::call('GET /v1/books?limit=501')->response;
+
+        self::assertSame('application/problem+json', $response->headers['Content-Type'] ?? '');
+        self::assertSame(
+            '{"type":"about:blank","title":"Unprocessable Content","status":422,'
+            . '"code":"invalid_input","detail":"The request is invalid.","errors":[{"field":"limit",'
+            . '"code":"out_of_range","min":1,"max":500,"message":"must be between 1 and 500"}]}',
+            $response->content,
+        );
+    }
+
     public function testAnswersNothingAfterARemoval(): void
     {
         $response = self::call('DELETE /v1/books/b7')->response;
