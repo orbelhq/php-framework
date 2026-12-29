@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Domain;
+namespace Orbel\Tests\Architecture;
 
 use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,22 +15,27 @@ final class PurityTest extends TestCase
     private const array PURE_NAMES = [
         'Domain/' => [],
         'Domain/Error/' => ['Exception'],
-        'Number/' => ['BcMath\Number', 'LogicException', 'Orbel\Domain\Error\Invalid', 'Override', 'RoundingMode'],
+        'Number/' => ['BcMath\Number', 'LogicException', 'Override', 'RoundingMode', 'RuntimeException', 'TypeError'],
     ];
 
     private const array PURE_FUNCTIONS = [
-        'array_any', 'array_map', 'array_reduce', 'array_sum', 'is_numeric', 'preg_match', 'preg_replace', 'rtrim', 'str_contains',
-        'str_starts_with', 'strlen', 'strrchr', 'strtolower', 'substr',
+        'array_any', 'array_map', 'array_reduce', 'array_sum', 'is_int', 'is_numeric', 'is_string', 'preg_match',
+        'preg_replace', 'rtrim', 'str_contains', 'str_repeat', 'str_starts_with', 'strlen', 'strrchr', 'strtolower',
+        'substr',
     ];
 
     /** An identifier starts with the time of its creation, and ends with chance. */
-    private const array FUNCTIONS_OF_UUID7 = ['bin2hex', 'dechex', 'microtime', 'random_bytes', 'random_int', 'sprintf', 'substr'];
+    private const array FUNCTIONS_OF_UUID7 = [
+        'bin2hex', 'dechex', 'microtime', 'random_bytes', 'random_int', 'sprintf', 'substr',
+    ];
 
     /** @param list<PhpToken> $tokens */
     #[DataProvider('files')]
     public function testImportsOnlyPureClasses(string $file, array $tokens): void
     {
-        self::assertSame([], array_values(array_diff(self::imports($tokens), self::PURE_NAMES[dirname($file) . '/'] ?? [])), $file);
+        $allowed = self::PURE_NAMES[dirname($file) . '/'] ?? [];
+
+        self::assertSame([], array_values(array_diff(self::imports($tokens), $allowed)), $file);
     }
 
     /** @param list<PhpToken> $tokens */
@@ -46,7 +51,8 @@ final class PurityTest extends TestCase
     #[DataProvider('files')]
     public function testNamesNothingByItsFullName(string $file, array $tokens): void
     {
-        $full = array_filter($tokens, static fn(PhpToken $token): bool => $token->is([T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE]));
+        $forms = [T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
+        $full = array_filter($tokens, static fn(PhpToken $token): bool => $token->is($forms));
 
         self::assertSame([], array_column($full, 'text'), $file);
     }
@@ -86,6 +92,11 @@ final class PurityTest extends TestCase
         $imports = [];
 
         foreach ($tokens as $place => $token) {
+            // After this word, `use` names a trait of the same folder.
+            if ($token->is([T_CLASS, T_TRAIT])) {
+                break;
+            }
+
             if ($token->is(T_USE)) {
                 $imports[] = $tokens[$place + 1]->text ?? '';
             }
@@ -113,8 +124,8 @@ final class PurityTest extends TestCase
 
     private static function isCall(PhpToken $token, ?PhpToken $before, ?PhpToken $after): bool
     {
-        $belongsToAClass = $before?->is([T_FUNCTION, T_NEW, T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR]);
+        $ofAClass = [T_FUNCTION, T_NEW, T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR];
 
-        return $token->is(T_STRING) && $after?->text === '(' && $belongsToAClass !== true;
+        return $token->is(T_STRING) && $after?->text === '(' && $before?->is($ofAClass) !== true;
     }
 }

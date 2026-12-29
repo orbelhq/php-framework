@@ -22,10 +22,10 @@ final class DomainErrorTest extends TestCase
      * @param class-string<DomainError> $refusal
      * @param class-string<DomainError> $kind
      */
-    #[TestWith([CountryCodeInvalid::class, Invalid::class, 'country_code_invalid'])]
-    #[TestWith([ParcelLost::class, Conflict::class, 'parcel_lost'])]
-    #[TestWith([ParcelNotFound::class, Missing::class, 'parcel_not_found'])]
-    #[TestWith([SMSCode2Expired::class, Conflict::class, 'sms_code2_expired'])]
+    #[TestWith([CountryCodeInvalid::class, Invalid::class, 'country_code_invalid'], 'a wrong value')]
+    #[TestWith([ParcelLost::class, Conflict::class, 'parcel_lost'], 'a conflict')]
+    #[TestWith([ParcelNotFound::class, Missing::class, 'parcel_not_found'], 'a missing thing')]
+    #[TestWith([SMSCode2Expired::class, Conflict::class, 'sms_code2_expired'], 'a name with capitals and a digit')]
     public function testHasAKindAndACodeThatFollowsItsName(string $refusal, string $kind, string $code): void
     {
         $error = new $refusal();
@@ -34,8 +34,8 @@ final class DomainErrorTest extends TestCase
         self::assertSame($code, $error->reason());
     }
 
-    #[TestWith(['CI', false])]
-    #[TestWith(['Ivory Coast', true])]
+    #[TestWith(['CI', false], 'a right code')]
+    #[TestWith(['Ivory Coast', true], 'a wrong code')]
     public function testRefusesOnlyWhenItIsWrong(string $country, bool $isRefused): void
     {
         $sentence = '';

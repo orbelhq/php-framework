@@ -6,11 +6,16 @@ namespace Orbel\Tests\Number;
 
 use Orbel\Number\InvalidNumber;
 use Orbel\Number\Number;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use RoundingMode;
+use TypeError;
 
 final class NumberTest extends TestCase
 {
+    #[TestDox('Writes $received as $written')]
     #[TestWith(['12', '12'])]
     #[TestWith(['1.250', '1.25'])]
     #[TestWith(['12.000', '12'])]
@@ -28,17 +33,28 @@ final class NumberTest extends TestCase
         self::assertSame('-9223372036854775808', new Number(PHP_INT_MIN)->value);
     }
 
-    #[TestWith([''])]
-    #[TestWith(['1,25'])]
-    #[TestWith(['1.'])]
-    #[TestWith(['.5'])]
-    #[TestWith(['01.5'])]
-    #[TestWith(['1e3'])]
-    #[TestWith(['+1'])]
-    #[TestWith(["1.25\n"])]
+    #[TestWith([0.3])]
+    #[TestWith([2.0])]
+    public function testRefusesAFloatInsteadOfCuttingItsDecimals(float $value): void
+    {
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('A float has already lost digits.');
+
+        new ReflectionClass(Number::class)->newInstance($value);
+    }
+
+    #[TestWith([''], 'nothing')]
+    #[TestWith(['1,25'], 'a comma')]
+    #[TestWith(['1.'], 'no digit after the point')]
+    #[TestWith(['.5'], 'no digit before the point')]
+    #[TestWith(['01.5'], 'a zero in front')]
+    #[TestWith(['1e3'], 'an exponent')]
+    #[TestWith(['+1'], 'a plus sign')]
+    #[TestWith(["1.25\n"], 'a line after')]
     public function testRefusesWhatIsNotANumber(string $value): void
     {
-        $this->expectExceptionObject(new InvalidNumber('A number is written as 12 or 1.5, with a point before its decimals.'));
+        $this->expectException(InvalidNumber::class);
+        $this->expectExceptionMessage('A number is written as 12 or 1.5, with a point before its decimals.');
 
         new Number($value);
     }
@@ -62,7 +78,7 @@ final class NumberTest extends TestCase
         $largest->plus(new Number('1'));
     }
 
-    public function testCompares(): void
+    public function testComparesTwoNumbers(): void
     {
         self::assertTrue(new Number('9')->isLessThan(new Number('10')));
         self::assertFalse(new Number('2')->isLessThan(new Number('2.0')));
@@ -97,5 +113,31 @@ final class NumberTest extends TestCase
     {
         self::assertTrue(new Number('-0.001')->isNegative());
         self::assertFalse(new Number('-0.000')->isNegative());
+    }
+
+    #[TestDox('Rounds 0.025 to $positive and -0.025 to $negative with $rounding')]
+    #[TestWith([RoundingMode::HalfAwayFromZero, '0.03', '-0.03'])]
+    #[TestWith([RoundingMode::HalfTowardsZero, '0.02', '-0.02'])]
+    #[TestWith([RoundingMode::HalfEven, '0.02', '-0.02'])]
+    #[TestWith([RoundingMode::HalfOdd, '0.03', '-0.03'])]
+    #[TestWith([RoundingMode::AwayFromZero, '0.03', '-0.03'])]
+    #[TestWith([RoundingMode::TowardsZero, '0.02', '-0.02'])]
+    #[TestWith([RoundingMode::PositiveInfinity, '0.03', '-0.02'])]
+    #[TestWith([RoundingMode::NegativeInfinity, '0.02', '-0.03'])]
+    public function testRoundsAsWritten(RoundingMode $rounding, string $positive, string $negative): void
+    {
+        $divisor = new Number('40');
+
+        self::assertSame($positive, new Number('0.025')->rounded(2, $rounding)->value);
+        self::assertSame($negative, new Number('-0.025')->rounded(2, $rounding)->value);
+        self::assertSame($positive, new Number('1')->dividedBy($divisor, 2, $rounding)->value);
+        self::assertSame($negative, new Number('-1')->dividedBy($divisor, 2, $rounding)->value);
+    }
+
+    public function testChangesTheSign(): void
+    {
+        self::assertSame('-1.5', new Number('1.5')->negated()->value);
+        self::assertSame('1.5', new Number('-1.5')->absolute()->value);
+        self::assertSame('0', new Number(0)->negated()->value);
     }
 }

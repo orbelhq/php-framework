@@ -37,8 +37,9 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
 - `Domain` and `Number` are what the business of a project uses. They know only PHP: no database, no HTTP, no clock, no
   chance, and nothing else of the core.
 - Each folder has its own errors. Outside `Domain`, no class extends a refusal of the business, such as `Conflict`:
-  `Number` has its own error, and depends on no other folder. A folder uses another one only when the list in the tests
-  allows it.
+  `Number` has its own error, and depends on no other folder.
+- Each folder is a package in the making: its `composer.json` names the folders and the packages that it uses, and the
+  root one replaces it. Two folders never need each other. `ComponentsTest` checks it.
 - The core knows no business, and never the skeleton.
 - The standard library first, then a well-known package, then our code. A new package is a decision: ask.
 
@@ -101,6 +102,9 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
 ## Tests
 - Write the test first, and see it fail for the right reason. A corrected bug keeps the test that shows it.
 - A test names the behavior: `testRefusesAnExpiredToken`. It checks what the caller sees, not how it is done.
+- A test has the same folder in `tests/` as its class in `src/`, and `OrderTest` checks `Order`. What concerns the whole
+  core is in `tests/Architecture`.
+- `vendor/bin/phpunit --testdox` reads as a description. A set of values has a name, or a `#[TestDox]` that shows them.
 - Test both sides of a limit, and the failure: a lost connection, a duplicate, two calls at once.
 - A test checks one thing, and needs no other test before it. Every line of the code is run by a test, and the CI
   refuses the others. A test that checks nothing only hides them.
