@@ -6,7 +6,6 @@ namespace Orbel\Persistence;
 
 use Closure;
 use LogicException;
-use Orbel\Observability\Log;
 use Override;
 
 /** @internal */
@@ -75,7 +74,9 @@ final class ReadSide implements Source
         try {
             return $work();
         } catch (DatabaseError $error) {
-            throw $error->failure === Failure::ConnectionLost ? self::unavailable($error) : $error;
+            $isCopy = $this->copy !== $this->main;
+
+            throw $isCopy && $error->failure === Failure::ConnectionLost ? self::unavailable($error) : $error;
         } finally {
             $this->connection = $this->main;
         }
@@ -89,8 +90,6 @@ final class ReadSide implements Source
     /** Nothing is read again on the main database: it would receive all the heavy reads at once (D17). */
     private static function unavailable(DatabaseError $error): ReplicaUnavailable
     {
-        Log::exception($error);
-
         return new ReplicaUnavailable('The copy of DATABASE_REPLICA_URL does not answer.', previous: $error);
     }
 

@@ -72,12 +72,10 @@ final readonly class App
     {
         $refusal = ExceptionMapper::of($error);
 
-        if ($refusal !== null) {
-            return $refusal;
+        if ($refusal === null || ExceptionMapper::isOutage($error)) {
+            Log::exception($error);
         }
 
-        Log::exception($error);
-
-        return Problem::internal();
+        return $refusal ?? Problem::internal();
     }
 }

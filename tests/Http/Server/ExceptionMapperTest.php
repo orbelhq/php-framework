@@ -44,6 +44,7 @@ final class ExceptionMapperTest extends TestCase
         yield 'a number that is too large' => [new InvalidNumber(), 422, 'invalid_number'];
         yield 'a line that another request keeps' => [self::failed(Failure::LockTimeout), 503, 'busy'];
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];
+        yield 'a database that does not answer' => [self::failed(Failure::ConnectionLost), 503, 'busy'];
         yield 'a copy that does not answer' => [new ReplicaUnavailable(), 503, 'busy'];
     }
 
@@ -57,7 +58,6 @@ final class ExceptionMapperTest extends TestCase
     public function testLeavesAnErrorThatNobodyExpected(): void
     {
         self::assertNull(ExceptionMapper::of(new RuntimeException('The disk is full.')));
-        self::assertNull(ExceptionMapper::of(self::failed(Failure::ConnectionLost)));
     }
 
     private static function failed(Failure $failure): DatabaseError
