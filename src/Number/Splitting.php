@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Number;
 
+use BcMath\Number as Exact;
 use LogicException;
 use RoundingMode;
 
@@ -18,9 +19,9 @@ trait Splitting
      */
     public function split(array $weights, int $places): array
     {
-        $total = array_sum($weights);
+        $total = array_reduce($weights, static fn(Exact $sum, int $weight): Exact => $sum->add($weight), new Exact(0));
 
-        if ($total < 1 || array_any($weights, static fn(int $weight): bool => $weight < 0)) {
+        if ($total->compare(0) <= 0 || array_any($weights, static fn(int $weight): bool => $weight < 0)) {
             throw new LogicException('A weight is 0 or more, and one of them is above 0.');
         }
 
@@ -33,9 +34,9 @@ trait Splitting
         return $this->completed($parts, $weights, $places);
     }
 
-    private function part(int $weight, int $total, int $places): self
+    private function part(int $weight, Exact $total, int $places): self
     {
-        return $this->times(new self($weight))->dividedBy(new self($total), $places, RoundingMode::TowardsZero);
+        return self::of($this->exact->mul($weight)->div($total, $places));
     }
 
     /**
@@ -45,17 +46,18 @@ trait Splitting
      */
     private function completed(array $parts, array $weights, int $places): array
     {
-        $left = $this->minus(self::sum($parts));
+        $subtract = static fn(Exact $left, self $part): Exact => $left->sub($part->exact);
+        $left = array_reduce($parts, $subtract, $this->exact);
         $smallest = self::of(self::smallest($places));
         $unit = $this->isNegative() ? $smallest->negated() : $smallest;
 
-        foreach ($parts as $place => $part) {
-            if ($left->isZero() || ($weights[$place] ?? 0) === 0) {
+        foreach ($parts as $position => $part) {
+            if ($left->compare(0) === 0 || ($weights[$position] ?? 0) === 0) {
                 continue;
             }
 
-            $parts[$place] = $part->plus($unit);
-            $left = $left->minus($unit);
+            $parts[$position] = $part->plus($unit);
+            $left = $left->sub($unit->exact);
         }
 
         return $parts;

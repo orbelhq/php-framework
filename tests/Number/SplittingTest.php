@@ -35,6 +35,28 @@ final class SplittingTest extends TestCase
         self::assertSame(['334', '333', '333'], array_column($parts, 'value'));
     }
 
+    public function testSplitsByWeightsWhoseSumIsLargerThanAnInt(): void
+    {
+        $parts = new Number(10)->split([PHP_INT_MAX, PHP_INT_MAX], places: 0);
+
+        self::assertSame(['5', '5'], array_column($parts, 'value'));
+    }
+
+    public function testSplitsTheLongestNumber(): void
+    {
+        $parts = new Number(str_repeat('9', 100))->split([70, 30], places: 0);
+
+        self::assertSame(['7' . str_repeat('0', 99), '2' . str_repeat('9', 99)], array_column($parts, 'value'));
+    }
+
+    public function testSplitsIntoTheLongestParts(): void
+    {
+        $parts = new Number(20)->split([1, 1, 1], places: 99);
+
+        $sixes = str_repeat('6', 98);
+        self::assertSame(["6.{$sixes}7", "6.{$sixes}7", "6.{$sixes}6"], array_column($parts, 'value'));
+    }
+
     /** @param list<int> $weights */
     #[TestWith([[]], 'no part')]
     #[TestWith([[0, 0]], 'only parts of nothing')]

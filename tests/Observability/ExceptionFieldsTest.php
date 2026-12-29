@@ -164,8 +164,9 @@ final class ExceptionFieldsTest extends TestCase
         try {
             self::fail('PHP reads this date: ' . new DateTimeImmutable()->modify($date)->format('c'));
         } catch (DateException $refusal) {
-            self::assertStringContainsString('modify(): Failed to parse time string [redacted]', self::message($refusal));
-            self::assertStringNotContainsString('hunter2', self::message($refusal));
+            $message = self::message($refusal);
+            self::assertStringContainsString('modify(): Failed to parse time string [redacted]', $message);
+            self::assertStringNotContainsString('hunter2', $message);
         }
     }
 
