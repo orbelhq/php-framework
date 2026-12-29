@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Witness\Visits\Domain;
 
 use Orbel\Domain\ValueObject;
+use Witness\Visits\Domain\Errors\PhoneNumberInvalid;
 
 final readonly class PhoneNumber extends ValueObject
 {

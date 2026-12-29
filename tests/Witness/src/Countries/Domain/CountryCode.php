@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Witness\Countries\Domain;
 
 use Orbel\Domain\ValueObject;
+use Witness\Countries\Domain\Errors\CountryClosed;
+use Witness\Countries\Domain\Errors\CountryCodeInvalid;
+use Witness\Countries\Domain\Errors\CountryNotFound;
 
 final readonly class CountryCode extends ValueObject
 {
