@@ -32,6 +32,7 @@ use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
+use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\SqlUnitOfWork;
@@ -85,13 +86,15 @@ final readonly class CompositionRoot
     {
         $clock = new SystemClock();
         $reads = new ReadSide($this->main, $this->replica(), $this->transaction);
+        $isIdempotent = $this->settings->isIdempotencyEnabled();
+        $idempotency = $isIdempotent ? new Idempotency($this->transaction, $clock) : null;
         $features = new Features($reads, $this->settings->isLocal() ? FeatureState::on() : FeatureState::off());
 
         return new App(
             new Router($this->routes, $features),
             new Endpoints($this->routes, $this->container($reads, $clock)->get(...)),
-            new ActionRunner($this->transaction, $reads, new Idempotency($this->transaction, $clock)),
-            new Readiness($reads, Migrations::of($this->main, $this->folders())),
+            new ActionRunner($this->transaction, $reads, $idempotency),
+            new Readiness($reads, Migrations::of($this->main, $this->folder())),
             $clock,
         );
     }
@@ -116,7 +119,7 @@ final readonly class CompositionRoot
 
     private function migrations(): Migrations
     {
-        return Migrations::of($this->connection('MIGRATE_DATABASE_URL'), $this->folders());
+        return Migrations::of($this->connection('MIGRATE_DATABASE_URL'), $this->folder());
     }
 
     private function backupFiles(): BackupFiles
@@ -126,7 +129,7 @@ final readonly class CompositionRoot
 
     private function databaseCheck(): DatabaseCheck
     {
-        return new DatabaseCheck($this->main, Migrations::of($this->main, $this->folders()));
+        return new DatabaseCheck($this->main, Migrations::of($this->main, $this->folder()));
     }
 
     /** @return list<string> */
@@ -137,12 +140,14 @@ final readonly class CompositionRoot
         return array_values(array_unique(array_filter($names, is_string(...))));
     }
 
-    /** @return list<MigrationFolder> a table that no route needs is not created (E13) */
-    private function folders(): array
+    /** The project holds the tables of the core that it uses, and no other one (K18). */
+    private function folder(): MigrationFolder
     {
-        $optional = $this->features() === [] ? [] : [MigrationFolder::ofTheFeatures()];
-
-        return [MigrationFolder::ofTheKernel(), ...$optional, MigrationFolder::ofTheProject($this->project->root)];
+        return new MigrationFolder($this->project->root, [
+            TableModel::TransactionLocks,
+            ...($this->settings->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
+            ...($this->features() === [] ? [] : [TableModel::FeatureFlags]),
+        ]);
     }
 
     private function container(ReadSide $reads, ClockInterface $clock): Container

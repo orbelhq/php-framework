@@ -95,8 +95,8 @@ final readonly class Database
     {
         $slot = crc32($name) % self::SLOTS;
 
-        if ($this->transaction->rowsForUpdate('SELECT slot FROM locks WHERE slot = ?', $slot) === []) {
-            throw new LogicException("The table locks has no line {$slot}, so nothing is locked.");
+        if ($this->transaction->rowsForUpdate('SELECT slot FROM transaction_locks WHERE slot = ?', $slot) === []) {
+            throw new LogicException("The table transaction_locks has no line {$slot}, so nothing is locked.");
         }
     }
 

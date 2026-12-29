@@ -166,6 +166,14 @@ final readonly class MySql implements Engine
         }
     }
 
+    #[Override]
+    public function together(PDO $pdo, Closure $work): void
+    {
+        $pdo->exec('START TRANSACTION');
+        $work();
+        $pdo->exec('COMMIT');
+    }
+
     /** MySQL stores each change of a table alone, so the kernel counts them. */
     #[Override]
     public function steps(string $migration): array

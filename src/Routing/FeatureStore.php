@@ -13,11 +13,11 @@ use Psr\Clock\ClockInterface;
 /** @internal */
 final readonly class FeatureStore
 {
-    private const string ALL = 'SELECT name, state, changed_at FROM features';
+    private const string ALL = 'SELECT name, state, changed_at FROM feature_flags';
 
-    private const string ADD = 'INSERT INTO features (name, state, changed_at) VALUES (?, ?, ?)';
+    private const string ADD = 'INSERT INTO feature_flags (name, state, changed_at) VALUES (?, ?, ?)';
 
-    private const string CHANGE = 'UPDATE features SET state = ?, changed_at = ? WHERE name = ? AND state <> ?';
+    private const string CHANGE = 'UPDATE feature_flags SET state = ?, changed_at = ? WHERE name = ? AND state <> ?';
 
     public function __construct(private Transaction $transaction, private ClockInterface $clock) {}
 

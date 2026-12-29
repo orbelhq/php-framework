@@ -30,12 +30,9 @@ final readonly class Migrations
     /** @param list<Migration> $files */
     private function __construct(private Connection $connection, private array $files) {}
 
-    /** @param list<MigrationFolder> $folders */
-    public static function of(Connection $connection, array $folders): self
+    public static function of(Connection $connection, MigrationFolder $folder): self
     {
-        $files = array_map(static fn(MigrationFolder $one): array => $one->read($connection->engine), $folders);
-
-        return new self($connection, array_merge(...$files));
+        return new self($connection, $folder->read($connection->engine));
     }
 
     /**
@@ -100,9 +97,8 @@ final readonly class Migrations
     private function apply(Migration $file, int $done): void
     {
         foreach (array_slice($file->steps, $done) as $step) {
-            $this->applyStep($file, $done, $step);
+            $this->connection->together(fn() => $this->applyStep($file, $done, $step));
             ++$done;
-            $this->connection->execute(Statement::of($done === 1 ? self::BEGIN : self::CONTINUE, [$done, $file->name]));
         }
     }
 
@@ -111,19 +107,19 @@ final readonly class Migrations
         try {
             $this->connection->script($step);
         } catch (DatabaseError $error) {
-            throw $error->failure === Failure::LockTimeout ? $error : self::refusal($file, $done, $error);
+            throw $error->failure === Failure::LockTimeout ? $error : self::refusal($file, $error);
         }
+
+        $this->connection->execute(Statement::of($done === 0 ? self::BEGIN : self::CONTINUE, [$done + 1, $file->name]));
     }
 
-    private static function refusal(Migration $file, int $done, DatabaseError $error): RuntimeException
+    private static function refusal(Migration $file, DatabaseError $error): RuntimeException
     {
         $cause = $error->getPrevious()?->getMessage();
-        $state = $done === 0
-            ? 'None of its statements is recorded as done.'
-            : "Its first {$done} statements stay applied: correct the next one.";
 
         return new RuntimeException(
-            "{$file->name}: {$cause}. {$state} Correct it, then start migrate again (L4).",
+            "{$file->name}: {$cause}. Correct it, or undo by hand what is already there, then start migrate again: "
+            . 'it does only what is left (L4).',
             previous: $error,
         );
     }

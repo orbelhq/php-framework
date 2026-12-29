@@ -57,6 +57,13 @@ interface Engine
     public function migrate(PDO $pdo, Closure $work): void;
 
     /**
+     * Keeps the lines that a migration writes with the record of its statement, so a cut never writes them twice.
+     *
+     * @param Closure(): void $work
+     */
+    public function together(PDO $pdo, Closure $work): void;
+
+    /**
      * One by one when a failure cannot undo them, all of it when it can.
      *
      * @return list<string>

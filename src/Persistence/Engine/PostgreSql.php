@@ -159,6 +159,13 @@ final readonly class PostgreSql implements Engine
         $pdo->exec('COMMIT');
     }
 
+    /** The migrations are already in one transaction. */
+    #[Override]
+    public function together(PDO $pdo, Closure $work): void
+    {
+        $work();
+    }
+
     /** The order of a text would depend on how the database was made: here it is the same as in the two others. */
     #[Override]
     public function steps(string $migration): array

@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Http\Message\IfMatch;
+use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
 use Orbel\Persistence\Isolation;
@@ -19,7 +20,7 @@ final readonly class ActionRunner
     public function __construct(
         private Transaction $transaction,
         private ReadSide $reads,
-        private Idempotency $idempotency,
+        private ?Idempotency $idempotency,
     ) {}
 
     /** @param Closure(): Response $action */
@@ -33,6 +34,8 @@ final readonly class ActionRunner
     /** @param Closure(): Response $action */
     private function execute(Route $route, Request $request, Closure $action): Response
     {
+        $this->refuseUnusedKey($request);
+
         if ($route->isRead) {
             return $this->read($route, $action);
         }
@@ -44,14 +47,23 @@ final readonly class ActionRunner
         $expected = IfMatch::read($request);
         $key = IdempotencyKey::of($request);
 
-        if ($key === null) {
+        if ($key === null || $this->idempotency === null) {
             return $this->transaction->run($action, $route->isolation, $expected);
         }
 
         $fingerprint = $request->fingerprint($route->maxBytes);
-        $once = fn(): Response => $this->idempotency->once($key, $fingerprint, $action);
+        $idempotency = $this->idempotency;
+        $once = static fn(): Response => $idempotency->once($key, $fingerprint, $action);
 
         return $this->transaction->run($once, $route->isolation, $expected);
+    }
+
+    /** A caller whose key is ignored would believe that it can send the request again. */
+    private function refuseUnusedKey(Request $request): void
+    {
+        if ($this->idempotency === null && IdempotencyKey::isIn($request)) {
+            throw new Problem(400, 'idempotency_not_enabled', 'This API does not accept Idempotency-Key.');
+        }
     }
 
     /** @param Closure(): Response $action */
