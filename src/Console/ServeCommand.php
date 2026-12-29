@@ -23,11 +23,7 @@ final readonly class ServeCommand implements Command
     public function run(array $words, Closure $say): never
     {
         $this->refuseMissingFile();
-        $this->database->refuseUnsafeServer();
-
-        if (!$this->settings->isLocal()) {
-            $this->database->warnAboutRights();
-        }
+        $this->database->tolerateSilence($this->checkDatabase(...));
 
         Log::stop();
 
@@ -41,6 +37,15 @@ final readonly class ServeCommand implements Command
         ]);
 
         throw new RuntimeException('The server does not start. Run this command with frankenphp php-cli (L3).');
+    }
+
+    private function checkDatabase(): void
+    {
+        $this->database->refuseUnsafeServer();
+
+        if (!$this->settings->isLocal()) {
+            $this->database->warnAboutRights();
+        }
     }
 
     private function refuseMissingFile(): void

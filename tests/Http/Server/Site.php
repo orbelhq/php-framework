@@ -12,6 +12,7 @@ use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\Readiness;
+use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
@@ -34,12 +35,13 @@ final readonly class Site
         $base = $database ?? TestDatabase::empty('sqlite:');
         $this->clock = new MovingClock();
         $this->clientIp = '203.0.113.7';
+        $migrations = Migrations::of($base->connection, TestDatabase::folder());
         $all = RouteCollector::in($routes, 'The test');
         $this->app = new App(
             new Router($all, new Features($base->readSide, $untouched ?? FeatureState::off())),
             new Endpoints($all, static fn(string $action): object => new $action($base->database)),
             new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
-            new Readiness($base->readSide, Migrations::of($base->connection, TestDatabase::folder())),
+            new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             $this->clock,
         );
     }

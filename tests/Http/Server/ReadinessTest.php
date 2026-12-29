@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Http\Server\Readiness;
+use Orbel\Persistence\Connection;
+use Orbel\Persistence\DatabaseCheck;
+use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Migration\Migrations;
 use Orbel\Routing\Route;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -34,6 +39,21 @@ final class ReadinessTest extends TestCase
 
         self::assertSame([503, 'service_unavailable'], [$outcome->response->status, $outcome->errorCode]);
         self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
+    }
+
+    public function testIsNotReadyWithADatabaseThatCanLoseAWrite(): void
+    {
+        $reader = Reader::ofTheLogs();
+        $base = TestDatabase::withCrates('sqlite:');
+        $migrations = Migrations::of($base->connection, TestDatabase::folder());
+        $engine = self::createStub(Engine::class);
+        $engine->method('unsafeReason')->willReturn('fsync is off');
+        $check = new DatabaseCheck(new Connection($engine), $migrations);
+
+        $outcome = new Readiness($base->readSide, $migrations, $check)->outcome();
+
+        self::assertSame(503, $outcome->response->status);
+        self::assertStringContainsString('fsync is off', $reader->text());
     }
 
     public function testIsNotReadyWhenTheFileOfTheDatabaseIsNotThere(): void

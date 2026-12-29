@@ -107,7 +107,7 @@ final readonly class CompositionRoot
             new Router($this->routes, $features),
             new Endpoints($this->routes, $this->container($reads, $clock)->get(...)),
             new ActionRunner($this->transaction, $reads, $idempotency),
-            new Readiness($reads, $this->migrations()),
+            new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             $clock,
         );
     }

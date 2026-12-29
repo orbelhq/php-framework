@@ -7,7 +7,9 @@ namespace Orbel\Console;
 use Closure;
 use Orbel\Observability\Log;
 use Orbel\Observability\Logger;
+use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
+use Orbel\Persistence\Failure;
 use Throwable;
 
 /** @internal */
@@ -50,10 +52,12 @@ final readonly class Commands
         return 0;
     }
 
-    /** Only here, in front of the person who starts the command, is the sentence of the database written. */
+    /** The sentence can quote what a person sent: only the person who starts the command reads it. */
     private static function explanation(Throwable $error): string
     {
-        return $error->getMessage() . self::databaseSentence($error);
+        $isSaid = $error instanceof DatabaseError && $error->failure === Failure::ConnectionLost;
+
+        return $error->getMessage() . ($isSaid ? '' : self::databaseSentence($error));
     }
 
     private static function databaseSentence(?Throwable $error): string

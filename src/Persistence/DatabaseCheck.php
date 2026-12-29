@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
+use Closure;
 use LogicException;
 use Orbel\Observability\Log;
 use Orbel\Persistence\Migration\Migrations;
@@ -12,6 +13,24 @@ use Orbel\Persistence\Migration\Migrations;
 final readonly class DatabaseCheck
 {
     public function __construct(private Connection $connection, private Migrations $migrations) {}
+
+    /**
+     * A database that does not answer stops no start, and one that refuses its address does (Y2).
+     *
+     * @param Closure(): void $checks
+     */
+    public function tolerateSilence(Closure $checks): void
+    {
+        try {
+            $checks();
+        } catch (DatabaseError $error) {
+            if (!$this->connection->engine->isTemporary($error->cause)) {
+                throw $error;
+            }
+
+            Log::exception($error);
+        }
+    }
 
     public function refuseUnsafeServer(): void
     {

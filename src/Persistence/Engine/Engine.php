@@ -70,6 +70,9 @@ interface Engine
 
     public function backup(): Backup;
 
+    /** Whether the server can answer later. Otherwise it refuses this address, and waiting changes nothing. */
+    public function isTemporary(SqlError $error): bool;
+
     public function failure(SqlError $error): Failure;
 
     public function key(OpenConnection $server, SqlError $error): string;

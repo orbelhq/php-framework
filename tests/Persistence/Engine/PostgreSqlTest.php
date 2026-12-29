@@ -27,6 +27,28 @@ final class PostgreSqlTest extends TestCase
         self::assertSame($failure, $engine->failure(new SqlError($state, 'It failed.')));
     }
 
+    #[TestDox('Can answer later after $sentence: $isTemporary')]
+    #[TestWith(['Connection refused', true])]
+    #[TestWith(['SSL SYSCALL error: Connection reset by peer', true])]
+    #[TestWith(['FATAL:  the database system is starting up', true])]
+    #[TestWith(['FATAL:  the database system is shutting down', true])]
+    #[TestWith(['FATAL:  the database system is in recovery mode', true])]
+    #[TestWith(['FATAL:  the database system is not yet accepting connections', true])]
+    #[TestWith(['FATAL:  sorry, too many clients already', true])]
+    #[TestWith(['FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute', true])]
+    #[TestWith(['FATAL:  terminating connection due to administrator command', true])]
+    #[TestWith(['could not translate host name "certificates.invalid" to address', true])]
+    #[TestWith(['SSL error: certificate verify failed', false])]
+    #[TestWith(['server certificate for "a" does not match host name "b"', false])]
+    #[TestWith(['FATAL:  password authentication failed for user "ann"', false])]
+    #[TestWith(['server does not support SSL, but SSL was required', false])]
+    public function testKnowsWhetherAServerCanAnswerLater(string $sentence, bool $isTemporary): void
+    {
+        $engine = DatabaseUrl::engine('DATABASE_URL', 'postgresql://ann@db/shop', []);
+
+        self::assertSame($isTemporary, $engine->isTemporary(new SqlError('08006', $sentence)));
+    }
+
     #[TestDox('Sorts the texts of $column as the two other databases do')]
     #[TestWith(['title VARCHAR(200)'])]
     #[TestWith(['title TEXT'])]

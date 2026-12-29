@@ -6,6 +6,7 @@ namespace Orbel\Tests\Persistence;
 
 use LogicException;
 use Orbel\Persistence\DatabaseCheck;
+use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -35,6 +36,37 @@ final class DatabaseCheckTest extends TestCase
         $this->expectExceptionMessage('Start the word migrate first');
 
         $check->refuseMissingTable();
+    }
+
+    public function testLetsTheServerStartBeforeItsDatabase(): void
+    {
+        $reader = Reader::ofTheLogs();
+        $check = self::checkOf(TestDatabase::unreachable());
+
+        $check->tolerateSilence($check->refuseUnsafeServer(...));
+
+        $messages = array_column($reader->lines(), 'exception.message', 'event.name');
+        self::assertSame(['exception'], array_keys($messages));
+        self::assertStringContainsString('Connection refused', implode('', array_filter($messages, is_string(...))));
+    }
+
+    public function testDoesNotHideAnotherErrorOfTheDatabase(): void
+    {
+        $base = TestDatabase::empty('sqlite:');
+
+        $this->expectException(DatabaseError::class);
+
+        self::checkOf($base)->tolerateSilence(static fn() => $base->connection->script('SELECT nothing'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesAnAddressThatTheDatabaseRefuses(string $server): void
+    {
+        $check = self::checkOf(TestDatabase::refused($server));
+
+        $this->expectException(DatabaseError::class);
+
+        $check->tolerateSilence($check->refuseUnsafeServer(...));
     }
 
     private static function checkOf(TestDatabase $base): DatabaseCheck

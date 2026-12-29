@@ -37,6 +37,15 @@ final class SqlError extends RuntimeException
         parent::__construct("SQL error {$state}");
     }
 
+    /**
+     * The drivers give no number to it, only a sentence, where the name of the server is between quotes.
+     * `SSL SYSCALL` tells that the network was cut.
+     */
+    public function isAboutEncryption(): bool
+    {
+        return preg_match('/ SSL\b(?! SYSCALL)| certificate /', $this->sentence) === 1;
+    }
+
     public static function of(PDOException $error): self
     {
         $number = $error->errorInfo[1] ?? 0;
