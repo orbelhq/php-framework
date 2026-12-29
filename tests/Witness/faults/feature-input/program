@@ -1,0 +1,7 @@
+#!/bin/sh
+# A project of its own, with the installed core and the migrations of the witness.
+cd "$(dirname "$0")" || exit 1
+project=$(mktemp -d)
+cp -r ../../vendor ../../migrations ../../composer.json ../../faults src "$project"
+cd "$project" || exit 1
+exec frankenphp php-cli vendor/orbel/framework/bin/console.php "$@"

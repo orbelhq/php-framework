@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Witness\Countries\Api;
+namespace Witness\Countries\EntryPoints;
 
 use Orbel\Routing\Route;
 use Witness\Countries\Application\CountryQueries;

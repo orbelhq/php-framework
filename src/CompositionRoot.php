@@ -24,6 +24,7 @@ use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
+use Orbel\Observability\PsrLogger;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\Database;
@@ -43,6 +44,7 @@ use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
 
 /** @internal */
 final readonly class CompositionRoot
@@ -158,6 +160,7 @@ final readonly class CompositionRoot
             Reads::class => new Reads($reads, $this->main->engine, $mappings),
             UnitOfWork::class => new SqlUnitOfWork($this->transaction),
             ClockInterface::class => $clock,
+            LoggerInterface::class => new PsrLogger(),
         ]);
     }
 

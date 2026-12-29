@@ -12,6 +12,8 @@ use Orbel\Routing\Route;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\ParcelQueries;
+use Witness\Parcels\Domain\ParcelCounts;
+use Witness\Parcels\Infrastructure\Counting\SqlParcelCounts;
 use Witness\Parcels\Infrastructure\SqlParcelQueries;
 
 final class ProjectFolderTest extends TestCase
@@ -24,7 +26,7 @@ final class ProjectFolderTest extends TestCase
         );
 
         self::assertContains('/v1/countries/{countryCode}', $paths);
-        self::assertContains('/v1/visits', $paths);
+        self::assertContains('/v1/visits', $paths, 'In a folder of its layer');
     }
 
     public function testStartsWithoutAnyDomain(): void
@@ -40,6 +42,13 @@ final class ProjectFolderTest extends TestCase
         $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
 
         self::assertSame(SqlParcelQueries::class, $project->implementation(ParcelQueries::class));
+    }
+
+    public function testFindsItInAFolderOfTheInfrastructure(): void
+    {
+        $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
+
+        self::assertSame(SqlParcelCounts::class, $project->implementation(ParcelCounts::class));
     }
 
     /** @param class-string $contract */

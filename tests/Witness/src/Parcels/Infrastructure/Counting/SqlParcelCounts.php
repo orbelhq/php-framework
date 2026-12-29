@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Witness\Parcels\Infrastructure;
+namespace Witness\Parcels\Infrastructure\Counting;
 
 use Orbel\Persistence\Reads;
 use Override;

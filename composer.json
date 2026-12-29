@@ -92,6 +92,8 @@
             "Orbel\\Tests\\": "tests/",
             "Circle\\": "tests/Witness/faults/circle/src/",
             "Double\\": "tests/Witness/faults/double/src/",
+            "FeatureAnswer\\": "tests/Witness/faults/feature-answer/src/",
+            "FeatureInput\\": "tests/Witness/faults/feature-input/src/",
             "Hidden\\": "tests/Witness/faults/hidden/src/",
             "Missing\\": "tests/Witness/faults/missing/src/",
             "Witness\\": "tests/Witness/src/"
