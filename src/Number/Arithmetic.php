@@ -12,7 +12,7 @@ use RoundingMode;
 trait Arithmetic
 {
     /** The digits of the exact result, before it is rounded. */
-    private const int LONGEST_POWER = 20_000;
+    private const int MAX_POWER_DIGITS = 20_000;
 
     /** @param list<self> $numbers */
     public static function sum(array $numbers): self
@@ -37,6 +37,7 @@ trait Arithmetic
 
     public function dividedBy(self $divisor, int $places, RoundingMode $rounding): self
     {
+        self::checkPlaces($places);
         $quotient = $this->exact->div($divisor->exact, $places + 1);
         $isExact = $quotient->mul($divisor->exact)->compare($this->exact) === 0;
         $complete = $isExact ? $quotient : $quotient->add($this->trace($divisor, $places + 2));
@@ -51,11 +52,13 @@ trait Arithmetic
 
     public function power(int $exponent, int $places, RoundingMode $rounding): self
     {
+        self::checkPlaces($places);
+
         if ($exponent < 0) {
             throw new LogicException('A power is 0 or more. Divide 1 by the positive power.');
         }
 
-        if (strlen($this->value) * $exponent > self::LONGEST_POWER) {
+        if (strlen($this->value) * $exponent > self::MAX_POWER_DIGITS) {
             throw new InvalidNumber('This power is too large to be calculated.');
         }
 
