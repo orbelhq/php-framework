@@ -91,17 +91,19 @@ never changes a type that PHPStan found: check the value, and refuse it when it 
 - Plain English, whole words: `quantity`, not `qty`. A boolean reads as a question: `isPaid`. The same thing has the
   same name everywhere.
 - No name is invented. Take the first word that fits: the one of a standard, then of the language, then of the business
-  (here, the words of DDD), otherwise a common word that says what the thing does. Replace a name that needs an
-  explanation. A name that a project writes or receives never changes without a decision: ask.
-- Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, nor a number that separates two versions.
+  (here, the words of DDD), otherwise a common word that says what the thing does. Replace a name that nobody
+  understands without opening the code. A name that a project writes or receives never changes without a decision: ask.
+- Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, even when a standard uses the word, nor a number that
+  separates two versions.
 - A number that means something is a constant with a name. A condition with several parts is a function with a name.
 - No parameter that is true or false and chooses what a function does: write two functions, each with its name.
 - A file reads from top to bottom: the most important first, then what it calls.
 - The code explains itself: no comment by default, in the tests too. Before you write one, look for a better name. Keep
   it only for a reason that the code cannot show, and that a reader would get wrong without it. It is one short, precise
   sentence, in plain and correct English.
-- A docblock only gives a type that PHP cannot write, such as `list<Money>`. It never presents a class or a method. No
-  documentation file that nobody asked for.
+- What a project calls has one short sentence when its name does not say what it is for: the reader sees it in the
+  editor, without opening the core. Any other docblock only gives a type that PHP cannot write, such as `list<Money>`.
+  No documentation file that nobody asked for.
 
 ## Tests
 - Write the test first, and see it fail for the right reason. A corrected bug keeps the test that shows it.
@@ -133,5 +135,7 @@ own diff before you give it:
 3. Does each principle above hold? Name the one that you doubt.
 4. What does it cost with 1,000 times more rows?
 5. Did you go around a limit instead of improving the design?
+6. Is each new name clear alone? Give the new names, without the code, to an agent that does not know your work, and ask
+   what each one does. Replace a name that it gets wrong.
 
 Then say what changed, what you ran, and what remains uncertain. Merging and publishing belong to a maintainer.

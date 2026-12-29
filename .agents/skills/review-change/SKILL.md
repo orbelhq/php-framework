@@ -24,9 +24,13 @@ and look for the rest in this order:
    a line that does several things. Give each family a trait with a clear name, and each step of a long line a name. A
    class that has two roles becomes two classes: a trait never hides that.
 7. **Cost.** Count the queries and the loops for 1,000 times more rows.
-8. **Names and comments.** Say what each class does in one sentence, without "and". Take each comment away: does a
-   reader now get something wrong? Without a yes, it stays away.
-9. **What was said.** Does each "it works" have a command and its answer? Otherwise write "not checked".
+8. **Names.** Give the new names, without the code, to an agent that does not know the change, and ask what each one
+   does. If you cannot start one, look for the names that you had to open a file to understand. Replace each name that
+   was not clear, by the order that `AGENTS.md` gives. A name that a project writes or receives is a decision: propose
+   it.
+9. **Roles and comments.** Say what each class does in one sentence, without "and". Take each comment away: does a
+   reader now get something wrong, or does a project no longer know what a method is for? Without a yes, it stays away.
+10. **What was said.** Does each "it works" have a command and its answer? Otherwise write "not checked".
 
 Give a list, the most serious first: file, line, what is wrong, how to correct it. Say "nothing to correct" when it is
 so: do not invent a fault. After step 3, `git diff` proves that each line is back.
