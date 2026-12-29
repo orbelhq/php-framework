@@ -1,6 +1,6 @@
 {
     "name": "orbel/console",
-    "description": "The words that a program accepts.",
+    "description": "The words of the terminal.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -29,8 +29,6 @@
         "php": ">=8.5",
         "ext-pcntl": "*",
         "orbel/config": "^4.0",
-        "orbel/container": "^4.0",
-        "orbel/http": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",
         "orbel/routing": "^4.0",

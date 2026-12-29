@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Console;
 
+use Orbel\CompositionRoot;
 use Orbel\Config\Settings;
 use Orbel\Console\Commands;
-use Orbel\Container\Project;
+use Orbel\Discovery\ProjectFolder;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -61,6 +62,13 @@ final class CommandsTest extends TestCase
         self::assertSame(self::UNKNOWN, $this->start());
     }
 
+    public function testNamesItsWordsBeforeTheProjectHasASetting(): void
+    {
+        $this->address = '';
+
+        self::assertSame(self::UNKNOWN, $this->start('help'));
+    }
+
     public function testRefusesADatabaseThatDoesNotAnswer(): void
     {
         $this->address = TestDatabase::unreachable()->address;
@@ -71,8 +79,9 @@ final class CommandsTest extends TestCase
     private function start(string ...$words): int
     {
         $settings = new Settings(['DATABASE_URL' => $this->address]);
-        $project = new Project((string) realpath(__DIR__ . '/../Witness'));
+        $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
+        $commands = CompositionRoot::commands($settings, $project);
 
-        return new Commands($settings, $project)->run(array_values($words));
+        return new Commands($settings->logger(...), $commands)->run(array_values($words));
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Validation;
 
 use LogicException;
-use Orbel\Http\QueryString;
+use Orbel\Http\Message\QueryString;
 use Orbel\Tests\Validation\Visits\ListPeriodsInput;
 use Orbel\Tests\Validation\Visits\ListVisitsInput;
 use Orbel\Tests\Validation\Visits\PlanVisitInput;

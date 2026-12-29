@@ -8,7 +8,7 @@ use LogicException;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\DatabaseUrl;
-use Orbel\Persistence\Engine;
+use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Observability\Reader;

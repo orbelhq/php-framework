@@ -7,6 +7,9 @@ namespace Orbel\Routing;
 /** @internal */
 final readonly class RouteMatch
 {
-    /** @param list<string> $values */
-    public function __construct(public Endpoint $endpoint, public array $values) {}
+    /**
+     * @param bool $isOpen whether its own action answers, or the other one of its feature
+     * @param list<string> $values
+     */
+    public function __construct(public Route $route, public bool $isOpen, public array $values) {}
 }

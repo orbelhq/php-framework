@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
+use Orbel\Persistence\Mapping\ListMapping;
+use Orbel\Persistence\Mapping\Mapping;
+
 /** @internal */
 final readonly class Hydrator
 {

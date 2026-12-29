@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence\Backup;
+
+use Orbel\Persistence\Engine\ScalarQuery;
+use Orbel\Persistence\Engine\Sqlite;
+use Override;
+use PDO;
+use Pdo\Sqlite as Driver;
+use PDOException;
+use RuntimeException;
+
+/** @internal */
+final readonly class SqliteBackup implements Backup
+{
+    public function __construct(private string $file) {}
+
+    #[Override]
+    public function extension(): string
+    {
+        return 'db';
+    }
+
+    #[Override]
+    public function save(string $copy): void
+    {
+        new Sqlite($this->file)->open()->prepare('VACUUM INTO ?')->execute([$copy]);
+    }
+
+    #[Override]
+    public function check(string $copy): void
+    {
+        if (!self::isWhole($copy)) {
+            throw new RuntimeException("{$copy} is damaged. Use another copy (G6).");
+        }
+    }
+
+    #[Override]
+    public function restore(string $copy): void
+    {
+        foreach ([$this->file, "{$this->file}-wal"] as $file) {
+            if (file_exists($file)) {
+                throw new RuntimeException(
+                    "{$file} is already there. Stop the program, move the database away, then start again (G6).",
+                );
+            }
+        }
+
+        // The database appears whole or not at all.
+        if (!copy($copy, "{$this->file}.part") || !rename("{$this->file}.part", $this->file)) {
+            throw new RuntimeException("{$this->file} cannot be written.");
+        }
+    }
+
+    private static function isWhole(string $copy): bool
+    {
+        try {
+            $pdo = new PDO("sqlite:{$copy}", options: [Driver::ATTR_OPEN_FLAGS => Driver::OPEN_READONLY]);
+
+            $isIntact = ScalarQuery::value($pdo, 'PRAGMA integrity_check') === 'ok';
+
+            // SQLite reads an empty file as a good database without tables.
+            return $isIntact && ScalarQuery::value($pdo, 'SELECT count(*) FROM sqlite_master') !== '0';
+        } catch (PDOException) {
+            return false;
+        }
+    }
+}

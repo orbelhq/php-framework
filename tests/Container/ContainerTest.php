@@ -7,7 +7,7 @@ namespace Orbel\Tests\Container;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Container\Container;
-use Orbel\Container\Project;
+use Orbel\Discovery\ProjectFolder;
 use Orbel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +26,6 @@ final class ContainerTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($sentence);
 
-        new Container(new Project(__DIR__), [])->get($class);
+        new Container(new ProjectFolder(__DIR__), [])->get($class);
     }
 }

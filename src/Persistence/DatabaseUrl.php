@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use InvalidArgumentException;
+use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Engine\MySql;
+use Orbel\Persistence\Engine\PostgreSql;
+use Orbel\Persistence\Engine\Sqlite;
 
 /** @internal */
 final readonly class DatabaseUrl
@@ -18,7 +22,7 @@ final readonly class DatabaseUrl
         public string $host,
         public int $port,
         public string $name,
-        public Login $login,
+        public DatabaseCredentials $credentials,
         public bool $isPrivate,
     ) {}
 
@@ -55,11 +59,11 @@ final readonly class DatabaseUrl
             return null;
         }
 
-        $login = new Login(rawurldecode($parts['user']), rawurldecode($parts['pass'] ?? ''));
+        $credentials = new DatabaseCredentials(rawurldecode($parts['user']), rawurldecode($parts['pass'] ?? ''));
 
         $isPrivate = in_array($host, self::SAME_MACHINE, true)
             || in_array("{$host}:{$port}", $allowedPrivateHosts, true);
 
-        return new self($host, $port, $name, $login, $isPrivate);
+        return new self($host, $port, $name, $credentials, $isPrivate);
     }
 }
