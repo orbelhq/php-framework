@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Parcels;
+namespace Orbel\Tests\Domain\Parcels;
 
 final readonly class ParcelShipped
 {

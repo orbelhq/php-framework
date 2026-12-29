@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Parcels;
+namespace Orbel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Domain\Error\Missing;
+use Orbel\Domain\Error\Missing;
 use Override;
 
 final class ParcelNotFound extends Missing

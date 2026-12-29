@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Parcels;
+namespace Orbel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Domain\Error\Invalid;
 use Override;
 
 final class CountryCodeInvalid extends Invalid

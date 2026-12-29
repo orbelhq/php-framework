@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Number;
+namespace Orbel\Tests\Number;
 
 use DivisionByZeroError;
 use LogicException;
-use Orbel\Kernel\Number\InvalidNumber;
-use Orbel\Kernel\Number\Number;
+use Orbel\Number\InvalidNumber;
+use Orbel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RoundingMode;

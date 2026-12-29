@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Parcels;
+namespace Orbel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Domain\Identifier;
+use Orbel\Domain\Identifier;
 
 final readonly class ParcelId extends Identifier {}

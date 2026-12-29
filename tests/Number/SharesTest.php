@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Number;
+namespace Orbel\Tests\Number;
 
 use LogicException;
-use Orbel\Kernel\Number\Number;
-use Orbel\Kernel\Number\Shares;
+use Orbel\Number\Number;
+use Orbel\Number\Shares;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

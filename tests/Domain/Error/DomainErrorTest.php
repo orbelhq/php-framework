@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Error;
+namespace Orbel\Tests\Domain\Error;
 
-use Orbel\Kernel\Domain\Error\Conflict;
-use Orbel\Kernel\Domain\Error\DomainError;
-use Orbel\Kernel\Domain\Error\Invalid;
-use Orbel\Kernel\Domain\Error\Missing;
-use Orbel\Kernel\Tests\Domain\Parcels\CountryCode;
-use Orbel\Kernel\Tests\Domain\Parcels\CountryCodeInvalid;
-use Orbel\Kernel\Tests\Domain\Parcels\ParcelLost;
-use Orbel\Kernel\Tests\Domain\Parcels\ParcelNotFound;
-use Orbel\Kernel\Tests\Domain\Parcels\SMSCode2Expired;
+use Orbel\Domain\Error\Conflict;
+use Orbel\Domain\Error\DomainError;
+use Orbel\Domain\Error\Invalid;
+use Orbel\Domain\Error\Missing;
+use Orbel\Tests\Domain\Parcels\CountryCode;
+use Orbel\Tests\Domain\Parcels\CountryCodeInvalid;
+use Orbel\Tests\Domain\Parcels\ParcelLost;
+use Orbel\Tests\Domain\Parcels\ParcelNotFound;
+use Orbel\Tests\Domain\Parcels\SMSCode2Expired;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
