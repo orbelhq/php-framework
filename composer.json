@@ -44,11 +44,18 @@
     ],
     "require": {
         "php": ">=8.5",
-        "ext-bcmath": "*"
+        "ext-bcmath": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "psr/log": "^3.0"
     },
     "replace": {
         "orbel/domain": "self.version",
-        "orbel/number": "self.version"
+        "orbel/number": "self.version",
+        "orbel/observability": "self.version"
+    },
+    "provide": {
+        "psr/log-implementation": "3.0"
     },
     "require-dev": {
         "ext-tokenizer": "*",
