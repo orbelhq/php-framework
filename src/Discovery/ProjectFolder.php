@@ -46,7 +46,7 @@ final readonly class ProjectFolder
 
         if (!str_starts_with($file, $sources)) {
             throw new LogicException(
-                "{$contract} is not in {$sources}, so the kernel does not know which class to build (I4).",
+                "{$contract} is not in {$sources}, so the core does not know which class to build (I4).",
             );
         }
 

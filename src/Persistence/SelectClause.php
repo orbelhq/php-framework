@@ -9,7 +9,7 @@ use Orbel\Persistence\Mapping\Mapping;
 /** @internal */
 final class SelectClause
 {
-    /** @param string $more columns that the kernel needs too */
+    /** @param string $more columns that the core needs too */
     public static function of(Mapping $mapping, string $sql, string ...$more): string
     {
         if (preg_match('/\A\s*FROM\b/i', $sql) !== 1) {

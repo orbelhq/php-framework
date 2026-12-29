@@ -178,7 +178,7 @@ final readonly class MySql implements Engine
         $server->run('COMMIT');
     }
 
-    /** MySQL stores each change of a table alone, so the kernel counts them. */
+    /** MySQL stores each change of a table alone, so the core counts them. */
     #[Override]
     public function steps(string $migration): array
     {

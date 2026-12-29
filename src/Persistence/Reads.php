@@ -14,7 +14,7 @@ final readonly class Reads
     public function __construct(private Source $source, private Engine $engine, private Mappings $mappings) {}
 
     /**
-     * `get(OrderView::class, 'FROM orders WHERE id = ?', $orderId)`: the kernel names the columns.
+     * `get(OrderView::class, 'FROM orders WHERE id = ?', $orderId)`: the core names the columns.
      *
      * @template T of object
      * @param class-string<T> $view
@@ -39,13 +39,17 @@ final readonly class Reads
         return new Hydrator($this->source, $mapping)->views($view, $rows);
     }
 
-    /** `page($input->page)->of(OrderView::class, 'FROM orders WHERE customer_id = ?', $caller->id)`. */
+    /** `page($input->page)->of(OrderView::class, 'FROM orders WHERE customer_id = ?', $input->customerId)`. */
     public function page(PageRequest $page): PageReader
     {
         return new PageReader($this->source, $this->engine, $this->mappings, $page);
     }
 
-    /** @return list<Row> */
+    /**
+     * For what is not a view, such as a sum.
+     *
+     * @return list<Row>
+     */
     public function rows(string $sql, mixed ...$values): array
     {
         return $this->source->rows(Statement::of($sql, array_values($values)));

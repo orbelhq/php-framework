@@ -22,7 +22,7 @@ final class ValueFields
         if ($fields === [] || count($fields) !== count($names)) {
             throw new LogicException(
                 $value::class . ' hides a field of its constructor, or has none. '
-                . 'Give it public ones, so that the kernel can write it (C27).',
+                . 'Give it public ones, so that the core can write it (C27).',
             );
         }
 

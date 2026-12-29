@@ -46,7 +46,7 @@ interface Engine
 
     public function insertOrIgnore(string $insert): string;
 
-    /** Empty when the kernel can trust this database. */
+    /** Empty when the core can trust this database. */
     public function unsafeReason(OpenConnection $server): string;
 
     public function canDropTables(OpenConnection $server): bool;

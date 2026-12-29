@@ -13,7 +13,11 @@ abstract class DomainError extends Exception
         parent::__construct($sentence === '' ? $this->message : $sentence);
     }
 
-    /** @phpstan-assert false $isRefused */
+    /**
+     * Throws this refusal when the condition is true.
+     *
+     * @phpstan-assert false $isRefused
+     */
     final public static function when(bool $isRefused): void
     {
         if ($isRefused) {

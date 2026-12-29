@@ -7,6 +7,7 @@ namespace Orbel\Number;
 use BcMath\Number as Exact;
 use TypeError;
 
+/** An exact number: a float would lose digits. */
 final readonly class Number
 {
     use Arithmetic;

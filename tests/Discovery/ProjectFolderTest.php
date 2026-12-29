@@ -81,7 +81,7 @@ final class ProjectFolderTest extends TestCase
     /** @param class-string $contract */
     #[TestWith(['missing', Missing::class, 'No class of src/Labels/Infrastructure implements'], 'none')]
     #[TestWith(['double', Double::class, 'ScreenPrinter implement'], 'two')]
-    #[TestWith(['double', Missing::class, 'so the kernel does not know which class to build'], 'another project')]
+    #[TestWith(['double', Missing::class, 'so the core does not know which class to build'], 'another project')]
     public function testRefusesAnInterfaceWithoutOneClass(string $fault, string $contract, string $sentence): void
     {
         $this->expectException(LogicException::class);

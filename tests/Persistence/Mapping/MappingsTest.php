@@ -34,8 +34,8 @@ final class MappingsTest extends TestCase
     }
 
     /** @param class-string $class */
-    #[TestWith([FloatRate::class, 'FloatRate::$rate has a type that the kernel does not store.'], 'a float')]
-    #[TestWith([Doll::class, 'Matryoshka::$inside has a type that the kernel does not store.'], 'a loop')]
+    #[TestWith([FloatRate::class, 'FloatRate::$rate has a type that the core does not store.'], 'a float')]
+    #[TestWith([Doll::class, 'Matryoshka::$inside has a type that the core does not store.'], 'a loop')]
     #[TestWith([Noted::class, 'EmptyFirst::$note is the first field of its value, so it is never empty'])]
     #[TestWith([Unlisted::class, 'Unlisted::$boxes is a list. Say what it holds'], 'a list of nobody knows what')]
     #[TestWith([Fieldless::class, 'Fieldless has no field in its constructor'], 'nothing to store')]

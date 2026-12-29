@@ -45,6 +45,7 @@ trait Arithmetic
         return self::of($complete->round($places, $rounding));
     }
 
+    /** It has the sign of the number: what remains of -7 divided by 3 is -1. */
     public function remainder(self $divisor): self
     {
         return self::of($this->exact->mod($divisor->exact));

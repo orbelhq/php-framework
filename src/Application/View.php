@@ -8,8 +8,10 @@ use LogicException;
 use Orbel\Domain\AggregateRoot;
 use ReflectionClass;
 
+/** What an answer shows: only the fields of its constructor, each with all that it holds. */
 abstract readonly class View
 {
+    /** Each field takes the public field with the same name, and `$version` takes `version()`. */
     final public static function of(AggregateRoot $aggregate): static
     {
         $view = new ReflectionClass(static::class);

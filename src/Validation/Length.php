@@ -7,6 +7,7 @@ namespace Orbel\Validation;
 use Attribute;
 use LogicException;
 
+/** The characters of a text, or the items of a list. */
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]
 final readonly class Length
 {
