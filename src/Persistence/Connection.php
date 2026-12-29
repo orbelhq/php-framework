@@ -195,18 +195,28 @@ final class Connection implements Source
      */
     private function withDatabaseErrors(string $sql, Closure $work): mixed
     {
-        try {
-            $this->server ??= $this->engine->open();
+        $server = $this->open();
 
-            return $work($this->server);
+        try {
+            return $work($server);
         } catch (SqlError $error) {
             throw $this->explain($error, $sql);
         }
     }
 
+    private function open(): OpenConnection
+    {
+        try {
+            return $this->server ??= $this->engine->open();
+        } catch (SqlError $error) {
+            // It quotes the address and never what a person sent, because nothing is sent yet.
+            throw new DatabaseError(Failure::ConnectionLost, $error, $error->sentence);
+        }
+    }
+
     private function explain(SqlError $error, string $sql): DatabaseError
     {
-        $failure = $this->server === null ? Failure::ConnectionLost : $this->engine->failure($error);
+        $failure = $this->engine->failure($error);
 
         if ($failure === Failure::ConnectionLost) {
             $this->server = null;

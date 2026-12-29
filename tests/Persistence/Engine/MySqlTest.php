@@ -32,6 +32,18 @@ final class MySqlTest extends TestCase
         self::assertSame($failure, $engine->failure(new SqlError('HY000', 'It failed.', $number)));
     }
 
+    #[TestDox('Can answer later after $sentence: $isTemporary')]
+    #[TestWith([2002, 'Connection refused', true])]
+    #[TestWith([2002, 'Cannot connect to MySQL using SSL', false])]
+    #[TestWith([1040, 'Too many connections', true])]
+    #[TestWith([1045, 'Access denied for user', false])]
+    public function testKnowsWhetherAServerCanAnswerLater(int $number, string $sentence, bool $isTemporary): void
+    {
+        $engine = DatabaseUrl::engine('DATABASE_URL', 'mysql://ann@db/shop', []);
+
+        self::assertSame($isTemporary, $engine->isTemporary(new SqlError('HY000', $sentence, $number)));
+    }
+
     public function testRefusesMariaDb(): void
     {
         $this->expectExceptionObject(

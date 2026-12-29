@@ -21,6 +21,9 @@ use RuntimeException;
 /** @internal */
 final readonly class MySql implements Engine
 {
+    /** On the server, then for this account. */
+    private const array TOO_MANY_CONNECTIONS = [1040, 1203];
+
     /** As PostgreSQL does: a statement sees what is stored when it starts, and a wrong value is refused. */
     private const string LIMITS = <<<'SQL'
         SET SESSION time_zone = '+00:00', transaction_isolation = 'READ-COMMITTED',
@@ -191,6 +194,14 @@ final readonly class MySql implements Engine
     public function backup(): Backup
     {
         return new MySqlBackup($this, $this->address);
+    }
+
+    #[Override]
+    public function isTemporary(SqlError $error): bool
+    {
+        $isLost = $this->failure($error) === Failure::ConnectionLost && !$error->isAboutEncryption();
+
+        return $isLost || in_array($error->number, self::TOO_MANY_CONNECTIONS, true);
     }
 
     #[Override]

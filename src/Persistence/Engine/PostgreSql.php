@@ -44,6 +44,9 @@ final readonly class PostgreSql implements Engine
 
     private const int OLDEST = 160_000;
 
+    private const string NOT_READY = '/starting up|shutting down|recovery mode|not yet accepting|too many'
+        . '|slots are|terminating connection/';
+
     /** They speak as PostgreSQL does, and do not keep all its promises (D11). */
     private const array OTHERS = ['CockroachDB', '-YB-'];
 
@@ -189,6 +192,15 @@ final readonly class PostgreSql implements Engine
     public function backup(): Backup
     {
         return new PostgreSqlBackup($this, $this->address);
+    }
+
+    /** `FATAL` begins what the server itself says, and PHP does not give the state of a connection that failed. */
+    #[Override]
+    public function isTemporary(SqlError $error): bool
+    {
+        $isAnswer = str_contains($error->sentence, 'FATAL:') && preg_match(self::NOT_READY, $error->sentence) !== 1;
+
+        return $this->failure($error) === Failure::ConnectionLost && !$isAnswer && !$error->isAboutEncryption();
     }
 
     #[Override]

@@ -60,6 +60,18 @@ final readonly class TestDatabase
         return new self('postgresql://ann:secret@127.0.0.1:1/shop');
     }
 
+    /** A server without this database, or a file that holds something else. */
+    public static function refused(string $server): self
+    {
+        $base = self::empty($server);
+
+        if ($server === 'sqlite:') {
+            file_put_contents(substr($base->address, strlen('sqlite:')), str_repeat('Not a database. ', 100));
+        }
+
+        return $server === 'sqlite:' ? $base : new self("{$base->address}_nowhere");
+    }
+
     public static function withCrates(string $server): self
     {
         $made = self::empty($server);

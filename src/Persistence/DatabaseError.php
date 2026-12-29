@@ -17,7 +17,7 @@ final class DatabaseError extends RuntimeException
     /** @param string $key the unique key that refused, when one did */
     public function __construct(
         public readonly Failure $failure,
-        SqlError $cause,
+        public readonly SqlError $cause,
         string $sql,
         public readonly string $key = '',
     ) {

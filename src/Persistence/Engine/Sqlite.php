@@ -144,6 +144,13 @@ final readonly class Sqlite implements Engine
         return new SqliteBackup($this->file);
     }
 
+    /** A file always answers. */
+    #[Override]
+    public function isTemporary(SqlError $error): bool
+    {
+        return false;
+    }
+
     #[Override]
     public function failure(SqlError $error): Failure
     {
