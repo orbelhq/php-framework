@@ -35,6 +35,9 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   `Console`, `Testing`. A new folder is a decision: ask.
 - `Domain` and `Number` are what the business of a project uses. They know only PHP: no database, no HTTP, no clock, no
   chance, and nothing else of the core.
+- Each folder has its own errors. Outside `Domain`, no class extends a refusal of the business, such as `Conflict`:
+  `Number` has its own error, and depends on no other folder. A folder uses another one only when the list in the tests
+  allows it.
 - The core knows no business, and never the skeleton.
 - The standard library first, then a well-known package, then our code. A new package is a decision: ask.
 
@@ -77,6 +80,8 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   such as `Order::place()`, native attributes. No getter that only returns a property.
 - No `mixed` that travels: read the unknown value at the edge, and give it a type there. No `float` for an amount.
 - SQL is a fixed text, and each value a parameter. It runs on SQLite, MySQL and PostgreSQL.
+- Methods of the same theme stay together. When a class has several families of them, each one is a trait in its own
+  file, with one theme and a clear name. A trait never hides a class that is too big: that one becomes several classes.
 - The process serves many requests: no static or shared property keeps something of one of them.
 
 ## Names and comments
