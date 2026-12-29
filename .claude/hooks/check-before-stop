@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Claude Code runs this when Claude wants to stop. The exit code 2 sends Claude back to work with this output.
+set -euo pipefail
+
+cd "$CLAUDE_PROJECT_DIR"
+
+if git diff --quiet origin/4.x -- && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+    exit 0
+fi
+
+# The same files are judged once: without it, Claude could never stop to ask about a rule that blocks.
+judged="$(git rev-parse --absolute-git-dir)/orbel-judged"
+state=$(git ls-files -z --cached --others --exclude-standard | xargs -0 sha256sum 2> /dev/null | sha256sum || true)
+
+if [ -f "$judged" ] && [ "$(cat "$judged")" = "$state" ]; then
+    exit 0
+fi
+
+echo "$state" > "$judged"
+
+if ! output=$({ ../.github/checks/php/check && vendor/bin/phpunit; } 2>&1); then
+    {
+        tail -n 60 <<< "$output"
+        echo 'The work is not finished: the checks refuse it. Correct the cause. When a rule blocks you, name it and ask.'
+    } >&2
+    exit 2
+fi
