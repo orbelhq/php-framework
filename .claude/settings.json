@@ -5,8 +5,8 @@
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-before-stop",
-                        "timeout": 300
+                        "command": "cd \"$CLAUDE_PROJECT_DIR\" && ../.github/checks/before-stop 4.x '../.github/checks/php/check && vendor/bin/phpunit'",
+                        "timeout": 600
                     }
                 ]
             }
