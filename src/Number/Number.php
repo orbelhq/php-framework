@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Number;
 
 use BcMath\Number as Exact;
+use TypeError;
 
 final readonly class Number
 {
@@ -21,9 +22,10 @@ final readonly class Number
 
     private Exact $exact;
 
-    public function __construct(int|string $value)
+    /** @param int|string $value written here, because PHP would cut the decimals of a float to make a native int */
+    public function __construct(mixed $value)
     {
-        $value = (string) $value;
+        $value = self::text($value);
 
         if (!is_numeric($value) || preg_match('/\A(-?)(0|[1-9]\d*)(?:\.(\d+))?\z/', $value, $part) !== 1) {
             throw new InvalidNumber();
@@ -38,6 +40,15 @@ final readonly class Number
         $digits = $decimals === '' ? $part[2] : "{$part[2]}.{$decimals}";
         $this->value = $digits === '0' ? $digits : $part[1] . $digits;
         $this->exact = new Exact($value);
+    }
+
+    private static function text(mixed $value): string
+    {
+        if (!is_int($value) && !is_string($value)) {
+            throw new TypeError('A number is an int or a text, such as "0.3". A float has already lost digits.');
+        }
+
+        return (string) $value;
     }
 
     private static function of(Exact $result): self

@@ -15,12 +15,13 @@ final class PurityTest extends TestCase
     private const array PURE_NAMES = [
         'Domain/' => [],
         'Domain/Error/' => ['Exception'],
-        'Number/' => ['BcMath\Number', 'LogicException', 'Override', 'RoundingMode', 'RuntimeException'],
+        'Number/' => ['BcMath\Number', 'LogicException', 'Override', 'RoundingMode', 'RuntimeException', 'TypeError'],
     ];
 
     private const array PURE_FUNCTIONS = [
-        'array_any', 'array_map', 'array_reduce', 'array_sum', 'is_numeric', 'preg_match', 'preg_replace', 'rtrim',
-        'str_contains', 'str_repeat', 'str_starts_with', 'strlen', 'strrchr', 'strtolower', 'substr',
+        'array_any', 'array_map', 'array_reduce', 'array_sum', 'is_int', 'is_numeric', 'is_string', 'preg_match',
+        'preg_replace', 'rtrim', 'str_contains', 'str_repeat', 'str_starts_with', 'strlen', 'strrchr', 'strtolower',
+        'substr',
     ];
 
     /** An identifier starts with the time of its creation, and ends with chance. */

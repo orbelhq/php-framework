@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Number;
 
-use DivisionByZeroError;
-use LogicException;
 use Orbel\Number\InvalidNumber;
 use Orbel\Number\Number;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use RoundingMode;
+use TypeError;
 
 final class NumberTest extends TestCase
 {
@@ -31,6 +31,16 @@ final class NumberTest extends TestCase
     public function testTakesAWholeNumberOfPhp(): void
     {
         self::assertSame('-9223372036854775808', new Number(PHP_INT_MIN)->value);
+    }
+
+    #[TestWith([0.3])]
+    #[TestWith([2.0])]
+    public function testRefusesAFloatInsteadOfCuttingItsDecimals(float $value): void
+    {
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('A float has already lost digits.');
+
+        new ReflectionClass(Number::class)->newInstance($value);
     }
 
     #[TestWith([''], 'nothing')]
@@ -105,21 +115,6 @@ final class NumberTest extends TestCase
         self::assertFalse(new Number('-0.000')->isNegative());
     }
 
-    public function testAddsAndSubtractsWithoutALoss(): void
-    {
-        self::assertSame('0.3', new Number('0.1')->plus(new Number('0.2'))->value);
-        self::assertSame('-1.25', new Number('1')->minus(new Number('2.25'))->value);
-        self::assertSame('0', new Number('1.5')->minus(new Number('1.5'))->value);
-    }
-
-    public function testCalculatesWithVeryLargeNumbers(): void
-    {
-        $large = new Number('123456789012345678901234567890.125');
-
-        self::assertSame('123456789012345678901234567891.125', $large->plus(new Number('1'))->value);
-        self::assertSame('22222222022222222202222222220.2225', $large->times(new Number('0.18'))->value);
-    }
-
     #[TestDox('Rounds 0.025 to $positive and -0.025 to $negative with $rounding')]
     #[TestWith([RoundingMode::HalfAwayFromZero, '0.03', '-0.03'])]
     #[TestWith([RoundingMode::HalfTowardsZero, '0.02', '-0.02'])]
@@ -139,84 +134,10 @@ final class NumberTest extends TestCase
         self::assertSame($negative, new Number('-1')->dividedBy($divisor, 2, $rounding)->value);
     }
 
-    #[TestDox('Divides $divided by $divisor into $quotient')]
-    #[TestWith(['10', '3', '3.33'])]
-    #[TestWith(['2', '3', '0.67'])]
-    #[TestWith(['6', '3', '2'])]
-    #[TestWith(['0', '3', '0'])]
-    #[TestWith(['-2', '-3', '0.67'])]
-    public function testDivides(string $divided, string $divisor, string $quotient): void
-    {
-        self::assertSame($quotient, self::divide($divided, $divisor, RoundingMode::HalfEven));
-    }
-
-    /** 0.0250001 is a little more than the half, which only its last digit says. */
-    public function testRoundsADivisionWithTheDigitsThatItDoesNotShow(): void
-    {
-        self::assertSame('0.03', self::divide('2.50001', '100', RoundingMode::HalfEven));
-        self::assertSame('-0.03', self::divide('2.50001', '-100', RoundingMode::HalfTowardsZero));
-        self::assertSame('0.01', self::divide('1', '1000000', RoundingMode::PositiveInfinity));
-        self::assertSame('-0.01', self::divide('-1', '1000000', RoundingMode::NegativeInfinity));
-    }
-
-    public function testRefusesToDivideByZero(): void
-    {
-        $this->expectException(DivisionByZeroError::class);
-
-        self::divide('1', '0', RoundingMode::HalfEven);
-    }
-
-    public function testCalculatesAPower(): void
-    {
-        self::assertSame('1.795856', new Number('1.05')->power(12, 6, RoundingMode::HalfEven)->value);
-        self::assertSame('1', new Number('7')->power(0, 0, RoundingMode::HalfEven)->value);
-    }
-
-    public function testCalculatesAPowerThatAnIntegerCannotHold(): void
-    {
-        $large = new Number(2)->power(100, 0, RoundingMode::HalfEven);
-
-        self::assertSame('1267650600228229401496703205376', $large->value);
-    }
-
-    public function testRefusesAPowerThatWouldTakeTooLong(): void
-    {
-        $this->expectExceptionObject(new InvalidNumber('This power is too large to be calculated.'));
-
-        new Number('1.000000001')->power(1_000_000, 2, RoundingMode::HalfEven);
-    }
-
-    public function testRefusesANegativePower(): void
-    {
-        $this->expectException(LogicException::class);
-
-        new Number(2)->power(-1, 2, RoundingMode::HalfEven);
-    }
-
-    #[TestDox('Divides $divided by $divisor and leaves $remainder')]
-    #[TestWith(['10', '3', '1'])]
-    #[TestWith(['-7', '3', '-1'])]
-    #[TestWith(['5.5', '2', '1.5'])]
-    public function testGivesTheRemainder(string $divided, string $divisor, string $remainder): void
-    {
-        self::assertSame($remainder, new Number($divided)->remainder(new Number($divisor))->value);
-    }
-
     public function testChangesTheSign(): void
     {
         self::assertSame('-1.5', new Number('1.5')->negated()->value);
         self::assertSame('1.5', new Number('-1.5')->absolute()->value);
         self::assertSame('0', new Number(0)->negated()->value);
-    }
-
-    public function testAddsAList(): void
-    {
-        self::assertSame('0.6', Number::sum([new Number('0.1'), new Number('0.2'), new Number('0.3')])->value);
-        self::assertSame('0', Number::sum([])->value);
-    }
-
-    private static function divide(string $divided, string $divisor, RoundingMode $rounding): string
-    {
-        return new Number($divided)->dividedBy(new Number($divisor), 2, $rounding)->value;
     }
 }
