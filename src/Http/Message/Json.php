@@ -9,11 +9,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
 use Orbel\Application\Page;
-use Orbel\Domain\AggregateRoot;
+use Orbel\Application\View;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use Orbel\Number\Number;
+use stdClass;
 
 /** @internal */
 final class Json
@@ -30,13 +31,18 @@ final class Json
             $value instanceof DateTimeImmutable => self::time($value),
             $value instanceof Page => ['items' => self::plain($value->items), 'nextCursor' => $value->nextCursor],
             $value instanceof ValueObject => self::valueObject($value),
-            $value instanceof AggregateRoot => throw new LogicException(
-                $value::class . ' is an aggregate. A view chooses each field that it shows (C12).',
+            $value instanceof View, $value instanceof stdClass => self::fields($value),
+            is_object($value) => throw new LogicException(
+                $value::class . ' is neither a view nor a value. Give it a view that chooses each field (C12).',
             ),
-            is_object($value) => (object) array_map(self::plain(...), get_object_vars($value)),
             is_array($value) => array_map(self::plain(...), $value),
             default => $value,
         };
+    }
+
+    private static function fields(object $shown): object
+    {
+        return (object) array_map(self::plain(...), get_object_vars($shown));
     }
 
     private static function time(DateTimeImmutable $time): string
