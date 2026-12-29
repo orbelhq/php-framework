@@ -23,9 +23,8 @@ final class ExceptionFields
 
     /** What PHP writes in the texts of its own exceptions around the value that it refuses. */
     private const string REFUSED_VALUE = '/\A.*(?= is not a valid backing value for enum )'
-        . '|(?<=\AUnhandled match case )(?!of type ).*/s';
-
-    private const string REFUSED_DATE = '/(?<= )\(.*\)/s';
+        . '|(?<=\AUnhandled match case )(?!of type ).*'
+        . '|(?<=time string |bad format |bad timezone )\(.*\)/s';
 
     /**
      * @return array{
@@ -39,7 +38,7 @@ final class ExceptionFields
     {
         $causes = self::causes($error);
         $chain = [$error, ...array_slice($causes, -self::MOST_CAUSES)];
-        $messages = self::messages($chain);
+        $messages = self::messages($chain, self::safeTexts([$error, ...$causes]));
         $message = self::joined($messages);
 
         return [
@@ -65,29 +64,39 @@ final class ExceptionFields
 
     /**
      * @param non-empty-list<Throwable> $chain
+     * @param array<string, string> $safeTexts
      * @return non-empty-list<string>
      */
-    private static function messages(array $chain): array
+    private static function messages(array $chain, array $safeTexts): array
     {
-        $safeTexts = array_replace(...array_map(self::safeTexts(...), $chain));
-        unset($safeTexts['']);
         $messages = [];
 
         foreach ($chain as $position => $error) {
             $type = $position === 0 ? '' : $error::class . ': ';
             $text = $error instanceof PDOException ? self::sqlError($error) : $error->getMessage();
-            $messages[] = $type . strtr($text, $safeTexts);
+            $messages[] = $type . str_replace(array_keys($safeTexts), array_values($safeTexts), $text);
         }
 
         return $messages;
     }
 
     /**
-     * An exception often repeats the text of its cause, so each text is replaced in the whole chain.
+     * An exception often repeats the text of its cause, so each text is replaced in the whole chain, the longest first.
      *
+     * @param non-empty-list<Throwable> $errors
      * @return array<string, string>
      */
-    private static function safeTexts(Throwable $error): array
+    private static function safeTexts(array $errors): array
+    {
+        $safeTexts = array_replace(...array_map(self::safeTextsOf(...), $errors));
+        unset($safeTexts['']);
+        uksort($safeTexts, static fn(int|string $a, int|string $b): int => strlen((string) $b) <=> strlen((string) $a));
+
+        return $safeTexts;
+    }
+
+    /** @return array<string, string> */
+    private static function safeTextsOf(Throwable $error): array
     {
         $text = $error->getMessage();
 
@@ -96,9 +105,8 @@ final class ExceptionFields
                 $text => self::sqlError($error),
                 self::driverText($error) => self::sqlError($error),
             ],
-            $error instanceof DateException => [$text => self::withoutValue(self::REFUSED_DATE, $text)],
-            $error instanceof ValueError, $error instanceof UnhandledMatchError => [
-                $text => self::withoutValue(self::REFUSED_VALUE, $text),
+            $error instanceof DateException, $error instanceof ValueError, $error instanceof UnhandledMatchError => [
+                $text => (string) preg_replace(self::REFUSED_VALUE, JsonLine::HIDDEN, $text),
             ],
             default => [],
         };
@@ -117,28 +125,25 @@ final class ExceptionFields
         return is_string($text) ? $text : '';
     }
 
-    private static function withoutValue(string $pattern, string $text): string
-    {
-        return (string) preg_replace($pattern, JsonLine::HIDDEN, $text);
-    }
-
     /**
-     * When all does not fit, each message has the same share, so that the first cause is never cut off.
+     * The shortest message first: what it does not use goes to the others, and the first cause always keeps a part.
      *
      * @param non-empty-list<string> $messages
      */
     private static function joined(array $messages): string
     {
-        $message = implode(self::BETWEEN_MESSAGES, $messages);
+        $left = count($messages);
+        $room = JsonLine::LONGEST_VALUE - strlen(self::BETWEEN_MESSAGES) * ($left - 1);
+        uasort($messages, static fn(string $a, string $b): int => JsonLine::size($a) <=> JsonLine::size($b));
 
-        if (JsonLine::cut($message, JsonLine::LONGEST_VALUE) === $message) {
-            return $message;
+        foreach ($messages as $position => $message) {
+            $messages[$position] = JsonLine::cut($message, intdiv($room, $left--));
+            $room -= JsonLine::size($messages[$position]);
         }
 
-        $share = intdiv(JsonLine::LONGEST_VALUE, count($messages)) - strlen(self::BETWEEN_MESSAGES);
-        $cut = static fn(string $message): string => JsonLine::cut($message, $share);
+        ksort($messages);
 
-        return implode(self::BETWEEN_MESSAGES, array_map($cut, $messages));
+        return implode(self::BETWEEN_MESSAGES, $messages);
     }
 
     /**

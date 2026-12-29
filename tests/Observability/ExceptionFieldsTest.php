@@ -49,6 +49,17 @@ final class ExceptionFieldsTest extends TestCase
         self::assertLessThanOrEqual(1_026, strlen(json_encode($message, JSON_THROW_ON_ERROR)));
     }
 
+    public function testGivesTheRoomOfTheShortMessagesToTheLongOne(): void
+    {
+        $error = new LogicException(str_repeat('x', 2_000));
+
+        for ($causes = 1; $causes < 8; $causes++) {
+            $error = new LogicException('Not saved', 0, $error);
+        }
+
+        self::assertSame(1_024, strlen(self::message($error)));
+    }
+
     public function testCutsNoMessageWhenTheChainFits(): void
     {
         $long = str_repeat('x', 700);
@@ -116,6 +127,20 @@ final class ExceptionFieldsTest extends TestCase
         self::assertSame('Not saved: SQL error 23000 < PDOException: SQL error 23000', self::message($error));
     }
 
+    public function testNeverQuotesARowWhenTheDatabaseErrorIsFarInTheChain(): void
+    {
+        $error = new LogicException('No printer');
+
+        for ($causes = 1; $causes < 9; $causes++) {
+            $error = new LogicException("Refused {$causes}", 0, $error);
+        }
+
+        $cause = new PDOException('Duplicate entry ada@example.com', 23000, $error);
+        $error = new RuntimeException("Not saved: {$cause->getMessage()}", 0, $cause);
+
+        self::assertStringStartsWith('Not saved: SQL error 23000 < ', self::message($error));
+    }
+
     public function testAcceptsACauseWithoutAMessage(): void
     {
         $error = new RuntimeException('Not saved', 0, new PDOException());
@@ -128,6 +153,7 @@ final class ExceptionFieldsTest extends TestCase
         $error = new ValueError("The field 'start' must be before 'end'");
 
         self::assertSame("The field 'start' must be before 'end'", self::message($error));
+        self::assertSame('Start (from) is late', self::message(new DateException('Start (from) is late')));
     }
 
     #[TestWith(['now hunter2'])]

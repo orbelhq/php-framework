@@ -96,18 +96,23 @@ final class JsonLine
         return self::json($kept);
     }
 
-    /** One byte received can take six in JSON, and the limit counts those that are written. */
     public static function cut(string $text, int $longest): string
     {
         $kept = mb_strcut($text, 0, $longest, 'UTF-8');
-        $size = strlen(self::json($kept)) - 2;
+        $size = self::size($kept);
 
         while ($size > $longest) {
             $kept = mb_strcut($kept, 0, intdiv(strlen($kept) * $longest, $size), 'UTF-8');
-            $size = strlen(self::json($kept)) - 2;
+            $size = self::size($kept);
         }
 
         return $kept;
+    }
+
+    /** One byte received can take six in JSON. */
+    public static function size(string $text): int
+    {
+        return strlen(self::json($text)) - strlen('""');
     }
 
     private static function json(bool|float|int|string|null $value): string

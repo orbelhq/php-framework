@@ -133,10 +133,10 @@ final class LogTest extends TestCase
     public function testNeverHidesTheFieldsOfTheKernel(): void
     {
         $reader = self::start(new HiddenFields('id,service,name,type,message'));
-        Log::withContext(['request_id' => 'demo-1'], static fn() => Log::failure(new LogicException('Broken')));
+        Log::withContext(['request_id' => 'demo-1'], static fn() => Log::exception(new LogicException('Broken')));
 
         $line = self::line($reader);
-        self::assertSame(['demo-1', 'shop', 'failure', LogicException::class, 'Broken'], [
+        self::assertSame(['demo-1', 'shop', 'exception', LogicException::class, 'Broken'], [
             $line['request_id'] ?? null,
             $line['service.name'] ?? null,
             $line['event.name'] ?? null,
@@ -148,10 +148,10 @@ final class LogTest extends TestCase
     public function testWritesAFailureAsAnError(): void
     {
         $reader = self::start();
-        Log::failure(new LogicException('Broken'));
+        Log::exception(new LogicException('Broken'));
 
         $line = self::line($reader);
-        self::assertSame(['error', 'failure', 'Broken'], [
+        self::assertSame(['error', 'exception', 'Broken'], [
             $line['level'] ?? null,
             $line['event.name'] ?? null,
             $line['exception.message'] ?? null,
@@ -161,7 +161,7 @@ final class LogTest extends TestCase
     public function testSaysThatTheMessageOfAFailureIsCut(): void
     {
         $reader = self::start();
-        Log::failure(new LogicException(str_repeat('x', 2_000)));
+        Log::exception(new LogicException(str_repeat('x', 2_000)));
 
         self::assertTrue(self::line($reader)['truncated'] ?? null);
     }

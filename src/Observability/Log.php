@@ -52,9 +52,9 @@ final class Log
     }
 
     /** @internal */
-    public static function failure(Throwable $error): void
+    public static function exception(Throwable $error): void
     {
-        self::write(new LogRecord(Level::Error, 'failure', 'Something failed', ExceptionFields::of($error)));
+        self::write(new LogRecord(Level::Error, 'exception', 'Something failed', ExceptionFields::of($error)));
     }
 
     /** @internal */
