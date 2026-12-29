@@ -71,7 +71,8 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   When a cost is not linear and cannot be, a comment gives it and says why.
 
 ## PHP
-- [PER Coding Style](https://www.php-fig.org/per/coding-style/), PSR-4, `declare(strict_types=1)`.
+- [PER Coding Style](https://www.php-fig.org/per/coding-style/), [PSR-1](https://www.php-fig.org/psr/psr-1/),
+  [PSR-4](https://www.php-fig.org/psr/psr-4/), `declare(strict_types=1)`.
 - `final readonly class` when nothing changes, promoted properties, typed enums, exhaustive `match`, named constructors
   such as `Order::place()`, native attributes. No getter that only returns a property.
 - No `mixed` that travels: read the unknown value at the edge, and give it a type there. No `float` for an amount.
