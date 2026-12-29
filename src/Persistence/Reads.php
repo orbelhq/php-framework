@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
-use Orbel\Action\Paging;
+use Orbel\Action\PageRequest;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Mapping\Mappings;
 
@@ -40,7 +40,7 @@ final readonly class Reads
     }
 
     /** `page($input->page)->of(OrderView::class, 'FROM orders WHERE customer_id = ?', $caller->id)`. */
-    public function page(Paging $page): PageReader
+    public function page(PageRequest $page): PageReader
     {
         return new PageReader($this->source, $this->engine, $this->mappings, $page);
     }

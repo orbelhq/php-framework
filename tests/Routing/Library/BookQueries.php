@@ -6,7 +6,7 @@ namespace Orbel\Tests\Routing\Library;
 
 use Orbel\Action\Caller;
 use Orbel\Action\Page;
-use Orbel\Action\Paging;
+use Orbel\Action\PageRequest;
 use Orbel\Domain\ListOf;
 
 final readonly class BookQueries
@@ -29,7 +29,7 @@ final readonly class BookQueries
 
     /** @return Page<BookView> */
     #[ListOf(BookView::class)]
-    public function listLoans(Caller $caller, Paging $page): Page
+    public function listLoans(Caller $caller, PageRequest $page): Page
     {
         return new Page([new BookView(new BookId((string) $page->limit), 'lent', $caller->now)], null);
     }

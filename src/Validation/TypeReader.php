@@ -7,7 +7,7 @@ namespace Orbel\Validation;
 use BackedEnum;
 use DateTimeImmutable;
 use LogicException;
-use Orbel\Action\Paging;
+use Orbel\Action\PageRequest;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ListOf;
@@ -30,7 +30,7 @@ final class TypeReader
      */
     public function __construct(
         private readonly bool $isText = false,
-        private readonly int $maxPage = Paging::MAX,
+        private readonly int $maxPage = PageRequest::MAX,
         private readonly array $headers = [],
     ) {}
 
@@ -53,8 +53,8 @@ final class TypeReader
         $received = $about->getConstructor()?->getParameters();
 
         foreach ($received ?? $about->getProperties(ReflectionProperty::IS_PUBLIC) as $parameter) {
-            if (self::type($parameter) === Paging::class) {
-                $parts[$parameter->getName()] = $this->paging();
+            if (self::type($parameter) === PageRequest::class) {
+                $parts[$parameter->getName()] = $this->pageRequest();
             } else {
                 $fields[$this->header($parameter) ?? $parameter->getName()] = $this->field($parameter);
             }
@@ -65,9 +65,9 @@ final class TypeReader
         return new ObjectReader($about, $fields, $parts);
     }
 
-    public function paging(): ObjectReader
+    public function pageRequest(): ObjectReader
     {
-        return new ObjectReader(new ReflectionClass(Paging::class), [
+        return new ObjectReader(new ReflectionClass(PageRequest::class), [
             'limit' => new Field('limit', $this->sent(new NumberReader(new Between(1, $this->maxPage))), false),
             'cursor' => new Field('cursor', new TextReader(), false),
         ]);

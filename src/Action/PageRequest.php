@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Action;
 
-final readonly class Paging
+final readonly class PageRequest
 {
     public const int MAX = 100;
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use Orbel\Action\Page;
-use Orbel\Action\Paging;
+use Orbel\Action\PageRequest;
 use Orbel\Action\View;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Mapping\Mapping;
@@ -18,7 +18,7 @@ final readonly class PageReader
         private Source $source,
         private Engine $engine,
         private Mappings $mappings,
-        private Paging $page,
+        private PageRequest $page,
     ) {}
 
     /**

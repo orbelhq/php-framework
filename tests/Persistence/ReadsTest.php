@@ -6,7 +6,7 @@ namespace Orbel\Tests\Persistence;
 
 use LogicException;
 use Orbel\Action\Page;
-use Orbel\Action\Paging;
+use Orbel\Action\PageRequest;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\InvalidCursor;
 use Orbel\Persistence\NotFound;
@@ -72,7 +72,7 @@ final class ReadsTest extends TestCase
     {
         $this->expectException(DatabaseError::class);
 
-        TestDatabase::withCrates($server)->reads()->page(new Paging(3, ''))->of(CrateView::class, 'FROM nowhere');
+        TestDatabase::withCrates($server)->reads()->page(new PageRequest(3, ''))->of(CrateView::class, 'FROM nowhere');
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -137,7 +137,7 @@ final class ReadsTest extends TestCase
 
         do {
             $sql = "FROM crates ORDER BY state {$direction}";
-            $page = $base->reads()->page(new Paging(3, $cursor))->of(CrateStateView::class, $sql);
+            $page = $base->reads()->page(new PageRequest(3, $cursor))->of(CrateStateView::class, $sql);
             array_push($ids, ...array_map(static fn(CrateStateView $one): string => $one->id->value, $page->items));
             $cursor = $page->nextCursor;
         } while ($cursor !== null);
@@ -163,7 +163,7 @@ final class ReadsTest extends TestCase
         $base = TestDatabase::withCrates($server);
         Crates::add($base, 'Books');
 
-        $page = $base->reads()->page(new Paging(3, ''))->of(CrateView::class, 'FROM crates -- all of them');
+        $page = $base->reads()->page(new PageRequest(3, ''))->of(CrateView::class, 'FROM crates -- all of them');
 
         self::assertCount(1, $page->items);
     }
@@ -175,7 +175,7 @@ final class ReadsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('follows price_amount, which can be empty (H5).');
 
-        $base->reads()->page(new Paging(3, ''))->of(CrateView::class, 'FROM crates ORDER BY price_amount');
+        $base->reads()->page(new PageRequest(3, ''))->of(CrateView::class, 'FROM crates ORDER BY price_amount');
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -192,6 +192,8 @@ final class ReadsTest extends TestCase
     /** @return Page<CrateView> */
     private static function page(TestDatabase $base, string $cursor): Page
     {
-        return $base->reads()->page(new Paging(3, $cursor))->of(CrateView::class, 'FROM crates ORDER BY label DESC');
+        $request = new PageRequest(3, $cursor);
+
+        return $base->reads()->page($request)->of(CrateView::class, 'FROM crates ORDER BY label DESC');
     }
 }

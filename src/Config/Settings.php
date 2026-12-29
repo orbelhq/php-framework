@@ -45,7 +45,7 @@ final readonly class Settings
         return $this->number('DATABASE_CONNECTIONS', 16, 1_000);
     }
 
-    /** `DATABASE_READ_URL` and `MIGRATE_DATABASE_URL` are the main database until they are given. */
+    /** `DATABASE_REPLICA_URL` is the main database until it is given. */
     public function database(string $name): string
     {
         $address = $this->text($name, $this->text('DATABASE_URL'));

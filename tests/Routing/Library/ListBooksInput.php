@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing\Library;
 
-use Orbel\Action\Paging;
+use Orbel\Action\PageRequest;
 
 final class ListBooksInput
 {
-    public Paging $page;
+    public PageRequest $page;
 
     public bool $isNew = false;
 }
