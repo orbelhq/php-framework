@@ -26,6 +26,12 @@ final readonly class EmbeddedMapping implements FieldMapping
     }
 
     #[Override]
+    public function isIdentifier(): bool
+    {
+        return false;
+    }
+
+    #[Override]
     public function write(mixed $value): array
     {
         return is_object($value) ? $this->mapping->write($value) : $this->mapping->writeNothing();

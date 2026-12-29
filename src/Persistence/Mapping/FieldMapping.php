@@ -14,6 +14,8 @@ interface FieldMapping
 
     public function isOptional(string $column): bool;
 
+    public function isIdentifier(): bool;
+
     /** @return array<string, bool|int|string|null> by column */
     public function write(mixed $value): array;
 

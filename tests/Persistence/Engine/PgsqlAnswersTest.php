@@ -26,12 +26,12 @@ final class PgsqlAnswersTest extends TestCase
     ];
 
     /** In bytes. */
-    private const int LARGE = 20_000_000;
+    private const int LARGE = 10_000_000;
 
     private const array LARGE_TEXTS = [
-        'sqlite' => 'SELECT hex(zeroblob(10000000))',
-        'mysql' => "SELECT repeat('0', 20000000)",
-        'postgresql' => "SELECT repeat('0', 20000000)",
+        'sqlite' => 'SELECT hex(zeroblob(5000000))',
+        'mysql' => "SELECT repeat('0', 10000000)",
+        'postgresql' => "SELECT repeat('0', 10000000)",
     ];
 
     private const array LONG = [

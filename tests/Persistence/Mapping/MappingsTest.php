@@ -8,18 +8,31 @@ use LogicException;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Tests\Persistence\Warehouse\Aisle;
 use Orbel\Tests\Persistence\Warehouse\Ambiguous;
+use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\Doll;
 use Orbel\Tests\Persistence\Warehouse\Fieldless;
 use Orbel\Tests\Persistence\Warehouse\FloatRate;
 use Orbel\Tests\Persistence\Warehouse\Noted;
+use Orbel\Tests\Persistence\Warehouse\Price;
 use Orbel\Tests\Persistence\Warehouse\Unkept;
 use Orbel\Tests\Persistence\Warehouse\Unlisted;
 use Orbel\Tests\Persistence\Warehouse\Versioned;
+use Orbel\Tests\Persistence\Warehouse\WeighedOnce;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MappingsTest extends TestCase
 {
+    public function testKnowsAnEntityByItsIdentifier(): void
+    {
+        $mappings = new Mappings();
+        $classes = [Box::class, Price::class, WeighedOnce::class];
+
+        $areEntities = array_map(static fn(string $class): bool => $mappings->of($class)->isEntity(), $classes);
+
+        self::assertSame([true, false, false], $areEntities);
+    }
+
     /** @param class-string $class */
     #[TestWith([FloatRate::class, 'FloatRate::$rate has a type that the kernel does not store.'], 'a float')]
     #[TestWith([Doll::class, 'Matryoshka::$inside has a type that the kernel does not store.'], 'a loop')]
