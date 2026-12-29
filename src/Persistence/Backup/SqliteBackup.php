@@ -29,11 +29,14 @@ final readonly class SqliteBackup implements Backup
     public function save(string $copy): void
     {
         new Sqlite($this->file)->open()->query(Statement::of('VACUUM INTO ?', [$copy]));
+        Checksum::append($copy);
     }
 
     #[Override]
     public function check(string $copy): void
     {
+        Checksum::check($copy);
+
         if (!self::isWhole($copy)) {
             throw new RuntimeException("{$copy} is damaged. Use another copy (G6).");
         }
@@ -51,7 +54,7 @@ final readonly class SqliteBackup implements Backup
         }
 
         // The database appears whole or not at all.
-        if (!copy($copy, "{$this->file}.part") || !rename("{$this->file}.part", $this->file)) {
+        if (!Checksum::copyContent($copy, "{$this->file}.part") || !rename("{$this->file}.part", $this->file)) {
             throw new RuntimeException("{$this->file} cannot be written.");
         }
     }

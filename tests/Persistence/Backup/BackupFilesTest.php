@@ -177,6 +177,18 @@ final class BackupFilesTest extends TestCase
         self::backups(self::destination($server))->restore($copy);
     }
 
+    /** SQLite finds nothing wrong in it. */
+    public function testRefusesACopyWithAnotherTextInItsLines(): void
+    {
+        $copy = $this->saved('sqlite:');
+        $content = (string) file_get_contents($copy);
+        file_put_contents($copy, str_replace(self::TEXT, strrev(self::TEXT), $content));
+
+        $this->expectExceptionObject(new RuntimeException("{$copy} is damaged. Use another copy (G6)."));
+
+        self::backups(self::destination('sqlite:'))->restore($copy);
+    }
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testSaysWhatToDoWithACopyThatTheDatabaseRefuses(string $server): void
     {
