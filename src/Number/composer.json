@@ -1,6 +1,6 @@
 {
     "name": "orbel/number",
-    "description": "Exact decimal numbers, and the shares of an amount.",
+    "description": "Exact decimal numbers.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",

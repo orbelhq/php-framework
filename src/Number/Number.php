@@ -12,6 +12,7 @@ final readonly class Number
     use Comparison;
     use Rounding;
     use Sign;
+    use Splitting;
 
     /** Without a limit, one very long number received by the API would keep the processor busy. */
     private const int DIGITS = 100;

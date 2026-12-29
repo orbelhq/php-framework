@@ -65,8 +65,14 @@ trait Arithmetic
     /** The digits that were cut off still decide: 2.5001 goes up even when 2.5 does not. */
     private function trace(self $divisor, int $places): Exact
     {
-        $trace = new Exact(10)->pow(-$places, $places);
+        $trace = self::smallest($places);
 
         return $this->isNegative() === $divisor->isNegative() ? $trace : $trace->mul(-1);
+    }
+
+    /** @return Exact such as 0.01 for 2 places */
+    private static function smallest(int $places): Exact
+    {
+        return new Exact(10)->pow(-$places, $places);
     }
 }
