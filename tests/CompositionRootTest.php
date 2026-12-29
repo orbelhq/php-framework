@@ -33,14 +33,19 @@ final class CompositionRootTest extends TestCase
         self::assertSame(self::COUNT, self::call($root, "{$address}?sender=Ada")->response->content);
     }
 
-    public function testStopsOnlyTheRoutesOfACopyThatDoesNotAnswer(): void
+    #[TestWith(['/v1/parcels/01a2bf1d-e9d1-7391-8617-055f7d613e48'], 'the main database')]
+    #[TestWith(['/v1/parcels/01a2bf1d-e9d1-7391-8617-055f7d613e48/copies'], 'the copy')]
+    public function testAsksToWaitForADatabaseThatDoesNotAnswer(string $address): void
     {
         $main = 'postgresql://ann:secret@127.0.0.1:1/shop';
         $root = self::root(['DATABASE_URL' => $main, 'DATABASE_REPLICA_URL' => "{$main}_copy"]);
 
-        $outcome = self::call($root, '/v1/parcels/01a2bf1d-e9d1-7391-8617-055f7d613e48/copies');
+        $reader = Reader::ofTheLogs();
+
+        $outcome = self::call($root, $address);
 
         self::assertSame([503, 'busy'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
     }
 
     public function testWritesWhatALibraryLogs(): void
@@ -51,6 +56,16 @@ final class CompositionRootTest extends TestCase
         self::call($root, '/v1/library-messages', 'POST');
 
         self::assertContains('library.message', array_column($logs->lines(), 'event.name'));
+    }
+
+    public function testDoesNotNameACopyThatTheProjectDoesNotHave(): void
+    {
+        $root = self::root(['DATABASE_URL' => 'postgresql://ann:secret@127.0.0.1:1/shop']);
+        $reader = Reader::ofTheLogs();
+
+        self::call($root, '/v1/parcels/01a2bf1d-e9d1-7391-8617-055f7d613e48/copies');
+
+        self::assertStringNotContainsString('DATABASE_REPLICA_URL', serialize($reader->lines()));
     }
 
     public function testRefusesACopyOfAnotherType(): void

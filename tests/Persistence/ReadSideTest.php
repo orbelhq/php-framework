@@ -7,7 +7,6 @@ namespace Orbel\Tests\Persistence;
 use LogicException;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\ReplicaUnavailable;
-use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -77,7 +76,6 @@ final class ReadSideTest extends TestCase
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testNeverReadsTheMainDatabaseInPlaceOfACopyThatDoesNotAnswer(string $server): void
     {
-        $reader = Reader::ofTheLogs();
         $base = self::withNames($server)->withCopy(TestDatabase::unreachable());
 
         try {
@@ -85,7 +83,6 @@ final class ReadSideTest extends TestCase
             self::fail('The main database answered.');
         } catch (ReplicaUnavailable) {
             self::assertSame(1, self::total($base));
-            self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
         }
     }
 

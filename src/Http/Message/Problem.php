@@ -61,7 +61,7 @@ final class Problem extends RuntimeException
     /** Another request, or the database itself, is in the way for a moment. */
     public static function busy(): self
     {
-        $detail = 'Too many requests want the same thing. Try again in a moment.';
+        $detail = 'The service cannot answer now. Try again in a moment.';
 
         return new self(503, 'busy', $detail, headers: ['Retry-After' => '1']);
     }

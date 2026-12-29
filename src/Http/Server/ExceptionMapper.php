@@ -31,6 +31,13 @@ final class ExceptionMapper
         };
     }
 
+    /** The caller only has to wait, and somebody has to look at the database. */
+    public static function isOutage(Throwable $error): bool
+    {
+        return $error instanceof ReplicaUnavailable
+            || ($error instanceof DatabaseError && $error->failure === Failure::ConnectionLost);
+    }
+
     private static function business(DomainError $error): Problem
     {
         $status = match (true) {
@@ -50,7 +57,7 @@ final class ExceptionMapper
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
-            $error instanceof ReplicaUnavailable => Problem::busy(),
+            self::isOutage($error) => Problem::busy(),
             default => null,
         };
     }
