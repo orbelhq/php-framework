@@ -100,8 +100,9 @@ never changes a type that PHPStan found: check the value, and refuse it when it 
 - The code explains itself: no comment by default, in the tests too. Before you write one, look for a better name. Keep
   it only for a reason that the code cannot show, and that a reader would get wrong without it. It is one short, precise
   sentence, in plain and correct English.
-- A docblock only gives a type that PHP cannot write, such as `list<Money>`. It never presents a class or a method. No
-  documentation file that nobody asked for.
+- What a project calls has one short sentence when its name does not say what it is for: the reader sees it in the
+  editor, without opening the core. Any other docblock only gives a type that PHP cannot write, such as `list<Money>`.
+  No documentation file that nobody asked for.
 
 ## Tests
 - Write the test first, and see it fail for the right reason. A corrected bug keeps the test that shows it.
