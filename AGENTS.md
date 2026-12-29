@@ -28,8 +28,8 @@ are refused too, by the CI or by the reader.
 A class that only carries data has no limit of fields. Blank lines and comments do not count towards the length of a
 function or a file.
 
-No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local configuration or skipped test. A `@var` never
-changes a type that PHPStan found: check the value, and refuse it when it is wrong.
+No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local configuration or skipped test. A `@var`
+never changes a type that PHPStan found: check the value, and refuse it when it is wrong.
 
 ## Where things go
 - `src/<Capability>/`, one class per file: `Domain`, `Number`, `Action`, `Routing`, `Validation`, `Http`,
