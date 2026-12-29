@@ -61,6 +61,10 @@ final class RouteCheckTest extends TestCase
             'E9',
             static fn(): Route => Route::get('/v1/books', Mistakes::class, 'anonymous'),
         ];
+        yield 'a view that nobody receives' => [
+            'H13',
+            static fn(): Route => Route::post('/v1/books', AddBook::class, 204),
+        ];
         yield 'a creation that shows no id' => [
             'E11',
             static fn(): Route => Route::post('/v1/books/{bookId}', RemoveBook::class, 201),
@@ -93,7 +97,7 @@ final class RouteCheckTest extends TestCase
         yield 'a size that is not clear' => ['P22', static fn(): Route => self::addBook()->maxBody('5MB')];
         yield 'a time that is too long' => ['P22', static fn(): Route => self::addBook()->timeout('6 minutes')];
         yield 'a success that is an error' => [
-            'E11',
+            'H13',
             static fn(): Route => Route::post('/v1/books', AddBook::class, 500),
         ];
     }
@@ -146,6 +150,13 @@ final class RouteCheckTest extends TestCase
         $response = $site->call('POST /v1/books', '{"title":"Dune"}')->response;
 
         self::assertSame($location, $response->headers['Location'] ?? '');
+    }
+
+    public function testAcceptsAGestureThatAnswersNothing(): void
+    {
+        $route = static fn(): Route => Route::post('/v1/books/{bookId}/close', RemoveBook::class, 204)->public();
+
+        self::assertSame(204, new Site($route)->call('POST /v1/books/b7/close', '{}')->response->status);
     }
 
     #[TestDox('Accepts a body of $size and a time of $duration')]

@@ -40,7 +40,10 @@ final class Server
         $this->exchange = $exchange;
 
         Log::withContext($exchange->context(), function () use ($exchange, $request): void {
+            // What the code prints would come before the answer.
+            ob_start();
             $outcome = ($this->response)($request);
+            self::discardOutput();
             $exchange->send($outcome->response);
             // The caller has its answer now, before the log is written.
             fastcgi_finish_request();
@@ -57,6 +60,8 @@ final class Server
             return;
         }
 
+        self::discardOutput();
+
         Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', self::fatalError()));
 
         $outcome = Outcome::refused(Problem::internal());
@@ -66,6 +71,13 @@ final class Server
         }
 
         $this->exchange->report($outcome);
+    }
+
+    private static function discardOutput(): void
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
     }
 
     /** @return array<string, string> */

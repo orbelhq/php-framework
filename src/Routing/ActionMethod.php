@@ -39,6 +39,11 @@ final readonly class ActionMethod
         return $this->answers() === Page::class;
     }
 
+    public function givesNothing(): bool
+    {
+        return $this->answers() === 'void';
+    }
+
     /**
      * The documentation describes what an address answers, so its class is known at the start.
      *
@@ -50,7 +55,7 @@ final readonly class ActionMethod
 
         return match (true) {
             is_subclass_of($type, View::class) => $type,
-            $type === 'void' => View::class,
+            $this->givesNothing() => View::class,
             default => throw new LogicException(
                 "{$this->name()} returns a class that extends View, a Page or void (E9).",
             ),

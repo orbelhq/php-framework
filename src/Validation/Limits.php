@@ -32,11 +32,14 @@ final readonly class Limits
             }
         }
 
-        return new self(
-            self::read($field, Between::class),
-            self::read($field, Length::class),
-            self::read($field, OneOf::class),
-        );
+        $length = self::read($field, Length::class);
+        $choice = self::read($field, OneOf::class);
+
+        if ($length !== null && $choice !== null) {
+            throw new LogicException("{$name} already says each text that it accepts. Remove its Length (E6).");
+        }
+
+        return new self(self::read($field, Between::class), $length, $choice);
     }
 
     /**

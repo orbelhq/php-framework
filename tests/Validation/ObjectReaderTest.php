@@ -144,6 +144,14 @@ final class ObjectReaderTest extends TestCase
         self::assertSame($expected, $input->startsAt->format('u'));
     }
 
+    public function testNeverRoundsUpToTheNextSecond(): void
+    {
+        $time = '2027-01-05T09:00:00.' . str_repeat('9', 20) . 'Z';
+        $input = self::read('{"startsAt": "' . $time . '", "phones": ["+33612345678"]}');
+
+        self::assertSame('00.999999', $input->startsAt->format('s.u'));
+    }
+
     public function testSaysWhatAChoiceAccepts(): void
     {
         $faults = self::faults('{' . self::LEAST . ', "kind": "gift", "guests": 51}');

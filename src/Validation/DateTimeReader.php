@@ -49,7 +49,9 @@ final readonly class DateTimeReader implements ValueReader
             return null;
         }
 
-        $time = new DateTimeImmutable($sent)->setTimezone(new DateTimeZone('UTC'));
+        // PHP keeps 6 decimals, and rounds a long fraction up to the next second.
+        $kept = (string) preg_replace('/(\.\d{6})\d+/', '$1', $sent);
+        $time = new DateTimeImmutable($kept)->setTimezone(new DateTimeZone('UTC'));
 
         // Its year in UTC can be 0 or 10000, that RFC 3339 cannot write.
         return preg_match('/\A(?!0000)\d{4}\z/', $time->format('Y')) === 1 ? $time : null;

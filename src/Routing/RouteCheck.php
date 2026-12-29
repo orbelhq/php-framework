@@ -30,6 +30,10 @@ final class RouteCheck
             throw self::refusal($route, '->maxPageSize() is for a list, that returns a Page (P22).');
         }
 
+        if ($route->status === 204 && !$call->givesNothing()) {
+            throw self::refusal($route, "204 has no content, so {$call->name()} returns void (H13).");
+        }
+
         self::checkVersion($route, $call);
         self::checkIdentifier($route, $call);
         self::checkOtherwise($route, $call);

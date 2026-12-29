@@ -34,7 +34,7 @@ final class JsonTest extends TestCase
     public function testRefusesAValueWhoseFieldCannotBeRead(): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage(SealedCode::class . ' hides a field of its constructor.');
+        $this->expectExceptionMessage(SealedCode::class . ' hides a field of its constructor, or has none.');
 
         self::write(['code' => new SealedCode('known')]);
     }

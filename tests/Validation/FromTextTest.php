@@ -6,6 +6,7 @@ namespace Orbel\Tests\Validation;
 
 use LogicException;
 use Orbel\Http\QueryString;
+use Orbel\Tests\Validation\Visits\ListPeriodsInput;
 use Orbel\Tests\Validation\Visits\ListVisitsInput;
 use Orbel\Tests\Validation\Visits\PlanVisitInput;
 use Orbel\Tests\Validation\Visits\VisitFloor;
@@ -50,6 +51,14 @@ final class FromTextTest extends TestCase
     public function testRefusesTheRest(string $query): void
     {
         self::assertNull(self::read($query));
+    }
+
+    public function testRefusesAValueWithSeveralFieldsInAnAddressAtTheStart(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ListPeriodsInput::$period');
+
+        new TypeReader(isText: true)->object(ListPeriodsInput::class);
     }
 
     public function testRefusesAListInAnAddressAtTheStart(): void

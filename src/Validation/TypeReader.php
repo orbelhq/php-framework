@@ -103,6 +103,17 @@ final class TypeReader
 
     public function value(ReflectionParameter|ReflectionProperty $parameter): ValueReader
     {
+        $value = $this->ofType($parameter);
+
+        if ($this->isText && ($value instanceof ListReader || $value instanceof ObjectReader)) {
+            throw new LogicException(self::name($parameter) . ' has several values. Only a JSON body holds them (E2).');
+        }
+
+        return $value;
+    }
+
+    private function ofType(ReflectionParameter|ReflectionProperty $parameter): ValueReader
+    {
         $name = self::type($parameter);
         $limits = Limits::of($parameter, self::name($parameter));
 
@@ -135,10 +146,6 @@ final class TypeReader
             throw new LogicException(
                 self::name($parameter) . ' is a list. Say its class, such as #[ListOf(PhoneNumber::class)] (E6).',
             );
-        }
-
-        if ($this->isText) {
-            throw new LogicException(self::name($parameter) . ' is a list, that only a JSON body can hold (E2).');
         }
 
         return $this->ofClass($list->type, self::name($parameter));
