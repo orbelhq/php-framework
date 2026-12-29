@@ -55,7 +55,7 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
 | Tell, don't ask | The object that has the data decides. Do not read its state to decide for it |
 | Command-query separation | A method changes something or answers. Never both, unless atomicity needs it: say why |
 | Composition over inheritance | One level of inheritance at most. Classes are `final`, or `abstract` |
-| Least privilege | Everything is `private` until somebody needs it. What a project can call is small, listed and documented |
+| Least privilege | Everything is `private` until somebody needs it. What a project can call is small, and listed |
 | Fail fast | A wrong setting stops the start. A wrong value is refused where it enters. No error is swallowed |
 | Least astonishment | The name says everything that the method does, side effects included |
 | Boy scout rule | Leave the code that you touch cleaner. The rest goes in another pull request |
@@ -71,7 +71,8 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   When a cost is not linear and cannot be, a comment gives it and says why.
 
 ## PHP
-- [PER Coding Style](https://www.php-fig.org/per/coding-style/), PSR-4, `declare(strict_types=1)`.
+- [PER Coding Style](https://www.php-fig.org/per/coding-style/), [PSR-1](https://www.php-fig.org/psr/psr-1/),
+  [PSR-4](https://www.php-fig.org/psr/psr-4/), `declare(strict_types=1)`.
 - `final readonly class` when nothing changes, promoted properties, typed enums, exhaustive `match`, named constructors
   such as `Order::place()`, native attributes. No getter that only returns a property.
 - No `mixed` that travels: read the unknown value at the edge, and give it a type there. No `float` for an amount.
@@ -82,10 +83,11 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
 - Plain English, whole words: `quantity`, not `qty`. A boolean reads as a question: `isPaid`. The same thing has the
   same name everywhere.
 - Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, nor a number that separates two versions.
-- The code explains itself. Before you write a comment, look for a better name. A comment says a reason that the code
-  cannot show, in one short and direct sentence.
-- A docblock only gives a type that PHP cannot write, such as `list<Money>`. No documentation file that nobody asked
-  for.
+- The code explains itself: no comment by default, in the tests too. Before you write one, look for a better name. Keep
+  it only for a reason that the code cannot show, and that a reader would get wrong without it. It is one short, precise
+  sentence, in plain and correct English.
+- A docblock only gives a type that PHP cannot write, such as `list<Money>`. It never presents a class or a method. No
+  documentation file that nobody asked for.
 
 ## Tests
 - Write the test first, and see it fail for the right reason. A corrected bug keeps the test that shows it.
@@ -106,7 +108,7 @@ vendor/bin/phpunit
 Correct the cause of the first refusal, then start again until `check: OK`. A tool cannot judge the rest, so read your
 own diff before you give it:
 
-1. Can a line, a class or a parameter go away without losing anything?
+1. Can a line, a comment, a class or a parameter go away without losing anything?
 2. Does each name, method, package and RFC really exist? Where did you see it?
 3. Does each principle above hold? Name the one that you doubt.
 4. What does it cost with 1,000 times more rows?
