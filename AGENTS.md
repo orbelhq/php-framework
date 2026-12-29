@@ -23,11 +23,13 @@ are refused too, by the CI or by the reader.
 | 2 levels of nesting | Send the abnormal case out first, or name the inner block | The same nesting hidden in closures |
 | 10 paths, cognitive complexity of 15 | A `match`, an enum, or one function for each case | A long condition moved to a variable |
 | 200 lines in a file | It has two reasons to change: the second gets its own class | A trait or a parent that only holds the rest |
+| 120 characters in a line, comments and texts included; aim for 80 | Put each argument on its own line, name a part of it, or write a shorter sentence | A name cut short |
 
-A class that only carries data has no limit of fields. Blank lines and comments are not counted.
+A class that only carries data has no limit of fields. Blank lines and comments do not count towards the length of a
+function or a file.
 
-No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local configuration or skipped test. A `@var` never
-changes a type that PHPStan found: check the value, and refuse it when it is wrong.
+No `@phpstan-ignore`, `phpcs:`, `@codeCoverageIgnore`, `@`, baseline, local configuration or skipped test. A `@var`
+never changes a type that PHPStan found: check the value, and refuse it when it is wrong.
 
 ## Where things go
 - `src/<Capability>/`, one class per file: `Domain`, `Number`, `Action`, `Routing`, `Validation`, `Http`,
@@ -35,8 +37,10 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   `Console`, `Testing`. A new folder is a decision: ask.
 - `Domain` and `Number` are what the business of a project uses. They know only PHP: no database, no HTTP, no clock, no
   chance, and nothing else of the core.
+- Each folder has its own errors. Outside `Domain`, no class extends a refusal of the business, such as `Conflict`.
 - Each folder is a package in the making: its `composer.json` names the folders and the packages that it uses, and the
-  root one replaces it. Two folders never need each other. `ComponentsTest` checks it.
+  root one replaces it. A folder uses another one only when the list in `ComponentsTest` allows it, and two folders
+  never need each other.
 - The core knows no business, and never the skeleton.
 - The standard library first, then a well-known package, then our code. A new package is a decision: ask.
 
@@ -79,11 +83,16 @@ changes a type that PHPStan found: check the value, and refuse it when it is wro
   such as `Order::place()`, native attributes. No getter that only returns a property.
 - No `mixed` that travels: read the unknown value at the edge, and give it a type there. No `float` for an amount.
 - SQL is a fixed text, and each value a parameter. It runs on SQLite, MySQL and PostgreSQL.
+- Methods of the same theme stay together. When a class has several families of them, each one is a trait in its own
+  file, with one theme and a clear name. A trait never hides a class that is too big: that one becomes several classes.
 - The process serves many requests: no static or shared property keeps something of one of them.
 
 ## Names and comments
 - Plain English, whole words: `quantity`, not `qty`. A boolean reads as a question: `isPaid`. The same thing has the
   same name everywhere.
+- No name is invented. Take the first word that fits: the one of a standard, then of the language, then of the business
+  (here, the words of DDD), otherwise a common word that says what the thing does. Replace a name that needs an
+  explanation. A name that a project writes or receives never changes without a decision: ask.
 - Never Manager, Helper, Util, Common, Misc, Data, Impl, Base, nor a number that separates two versions.
 - A number that means something is a constant with a name. A condition with several parts is a function with a name.
 - No parameter that is true or false and chooses what a function does: write two functions, each with its name.
