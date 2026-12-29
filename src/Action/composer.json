@@ -26,7 +26,8 @@
         "security": "https://github.com/orbelhq/.github/blob/main/SECURITY.md"
     },
     "require": {
-        "php": ">=8.5"
+        "php": ">=8.5",
+        "orbel/domain": "^4.0"
     },
     "autoload": {
         "psr-4": {

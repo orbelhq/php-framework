@@ -28,10 +28,13 @@ final class Problem extends RuntimeException
         405 => 'Method Not Allowed',
         406 => 'Not Acceptable',
         409 => 'Conflict',
+        412 => 'Precondition Failed',
         413 => 'Content Too Large',
         415 => 'Unsupported Media Type',
         422 => 'Unprocessable Content',
+        428 => 'Precondition Required',
         500 => 'Internal Server Error',
+        503 => 'Service Unavailable',
     ];
 
     /**
@@ -53,6 +56,14 @@ final class Problem extends RuntimeException
     public static function invalid(array $faults): self
     {
         return new self(422, 'invalid_input', 'The request is invalid.', $faults);
+    }
+
+    /** Another request, or the database itself, is in the way for a moment. */
+    public static function busy(): self
+    {
+        $detail = 'Too many requests want the same thing. Try again in a moment.';
+
+        return new self(503, 'busy', $detail, headers: ['Retry-After' => '1']);
     }
 
     public static function internal(): self

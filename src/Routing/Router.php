@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
+use Closure;
 use Orbel\Http\Problem;
+use Orbel\Http\Request;
 
 /** @internal */
 final readonly class Router
@@ -13,24 +15,24 @@ final readonly class Router
 
     /**
      * @param list<Route> $routes
-     * @param bool $isLocal a feature that nobody opened is closed on a server, and open on the machine of a developer
+     * @param Closure(class-string): object $build gives the action of a route
      */
-    public function __construct(array $routes, private bool $isLocal)
+    public function __construct(array $routes, Closure $build, private Features $features)
     {
         $this->root = new RouteNode();
 
         foreach ($routes as $route) {
-            $this->root->add(Endpoint::of($route), explode('/', $route->path));
+            $this->root->add(Endpoint::of($route, $build), explode('/', $route->path));
         }
     }
 
-    public function find(string $method, string $path): RouteMatch
+    public function find(Request $request): RouteMatch
     {
         $allowed = [];
-        $asked = $method === 'HEAD' ? 'GET' : $method;
+        $asked = $request->method === 'HEAD' ? 'GET' : $request->method;
 
-        foreach ($this->root->find(explode('/', $path)) as $match) {
-            $open = $this->open($match->node->endpoints);
+        foreach ($this->root->find(explode('/', $request->path)) as $match) {
+            $open = $this->open($match->node->endpoints, $request->clientIp);
 
             if (isset($open[$asked])) {
                 return new RouteMatch($open[$asked], $match->values);
@@ -54,11 +56,13 @@ final readonly class Router
      * @param array<string, Endpoint> $endpoints
      * @return array<string, Endpoint>
      */
-    private function open(array $endpoints): array
+    private function open(array $endpoints, string $clientIp): array
     {
-        return array_filter(array_map(
-            fn(Endpoint $one): ?Endpoint => $one->route->feature === null || $this->isLocal ? $one : $one->otherwise,
-            $endpoints,
-        ));
+        return array_filter(array_map(function (Endpoint $endpoint) use ($clientIp): ?Endpoint {
+            $feature = $endpoint->route->feature;
+            $isOpen = $feature === null || $this->features->isOpen($feature->name, $clientIp);
+
+            return $isOpen ? $endpoint : $endpoint->otherwise;
+        }, $endpoints));
     }
 }

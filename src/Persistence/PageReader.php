@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence;
+
+use Orbel\Action\Page;
+use Orbel\Action\Paging;
+use Orbel\Action\View;
+
+final readonly class PageReader
+{
+    /** @internal */
+    public function __construct(
+        private Source $source,
+        private Engine $engine,
+        private Mappings $mappings,
+        private Paging $page,
+    ) {}
+
+    /**
+     * The text begins with FROM, or with SELECT when it joins several tables. It can end with one column to sort by.
+     *
+     * @template T of View
+     * @param class-string<T> $view
+     * @return Page<T>
+     */
+    public function of(string $view, string $sql, mixed ...$values): Page
+    {
+        $mapping = $this->mappings->of($view);
+        $order = OrderByClause::in($sql);
+        $rows = $this->rows($mapping, $order, array_values($values));
+        $shown = array_slice($rows, 0, $this->page->limit);
+        $items = new Hydrator($this->source, $mapping)->views($view, $shown);
+        $last = count($rows) > count($shown) ? array_last($shown) : null;
+
+        return new Page($items, $last === null ? null : Cursor::at($last, $order)->text());
+    }
+
+    /**
+     * One line more than the page says whether another one follows.
+     *
+     * @param list<mixed> $values
+     * @return list<Row>
+     */
+    private function rows(Mapping $mapping, OrderByClause $order, array $values): array
+    {
+        $mapping->refuseEmptyOrder($order->column);
+        $cursor = $this->page->cursor === '' ? null : Cursor::read($this->page->cursor, $order);
+        $after = $cursor === null ? null : $this->engine->after($order->column, $order->side(), $cursor);
+        // The conditions of the project stay inside: an OR does not go around the page.
+        $source = SelectClause::of($mapping, $order->source, 'id', $order->column);
+        $where = $after === null ? '' : "WHERE {$after->sql} ";
+        $columns = SelectClause::columns($mapping, 'id', $order->column);
+        $sql = "SELECT {$columns} FROM ({$source}\n) page_lines {$where}ORDER BY {$order->sql()} LIMIT ?";
+
+        try {
+            $all = [...$values, ...($after->values ?? []), $this->page->limit + 1];
+
+            return $this->source->rows(Statement::of($sql, $all));
+        } catch (DatabaseError $error) {
+            throw $cursor !== null && $error->failure === Failure::WrongValue ? new InvalidCursor() : $error;
+        }
+    }
+}

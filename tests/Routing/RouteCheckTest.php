@@ -6,6 +6,7 @@ namespace Orbel\Tests\Routing;
 
 use Closure;
 use LogicException;
+use Orbel\Routing\FeatureState;
 use Orbel\Routing\Route;
 use Orbel\Tests\Http\Library\AddBook;
 use Orbel\Tests\Http\Library\AddDraft;
@@ -13,6 +14,7 @@ use Orbel\Tests\Http\Library\BookQueries;
 use Orbel\Tests\Http\Library\Mistakes;
 use Orbel\Tests\Http\Library\OldLoans;
 use Orbel\Tests\Http\Library\RemoveBook;
+use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -24,6 +26,8 @@ final class RouteCheckTest extends TestCase
     #[DataProvider('wrongActions')]
     #[DataProvider('wrongHeaders')]
     #[DataProvider('wrongLimits')]
+    #[DataProvider('wrongIsolations')]
+    #[DataProvider('writesOutsideATransaction')]
     #[DataProvider('wrongFeatures')]
     public function testRefusesAWrongRouteAtTheStart(string $rule, Closure $routes): void
     {
@@ -124,6 +128,40 @@ final class RouteCheckTest extends TestCase
         ];
     }
 
+    /** @return iterable<string, array{string, Closure(): mixed}> */
+    public static function wrongIsolations(): iterable
+    {
+        yield 'a read that is serializable' => [
+            'T14',
+            static fn(): Route => Route::get('/v1/loans', BookQueries::class, 'listLoans')->serializable(),
+        ];
+        yield 'a write that sees one moment' => [
+            'T14',
+            static fn(): Route => Route::post('/v1/books', AddBook::class)->repeatableRead(),
+        ];
+        yield 'a write from the copy' => [
+            'D13',
+            static fn(): Route => Route::post('/v1/books', AddBook::class)->fromReplica(),
+        ];
+    }
+
+    /** @return iterable<string, array{string, Closure(): mixed}> */
+    public static function writesOutsideATransaction(): iterable
+    {
+        yield 'a correction outside a transaction' => [
+            'T15',
+            static fn(): Route => Route::patch('/v1/books/{bookId}', AddBook::class)->outsideTransaction(),
+        ];
+        yield 'a search outside a transaction' => [
+            'T15',
+            static fn(): Route => Route::search('/v1/books', BookQueries::class, 'listBooks')->outsideTransaction(),
+        ];
+        yield 'an isolation outside a transaction' => [
+            'T14',
+            static fn(): Route => Route::post('/v1/books', AddBook::class)->outsideTransaction()->serializable(),
+        ];
+    }
+
     public function testRefusesARouteOutOfItsFile(): void
     {
         $this->expectException(LogicException::class);
@@ -132,20 +170,24 @@ final class RouteCheckTest extends TestCase
         Route::get('/v1/loans', BookQueries::class, 'listLoans');
     }
 
-    #[TestWith([false, 404], 'on a server')]
-    #[TestWith([true, 201], 'on the machine of a developer')]
-    public function testHidesAnAddressUntilItsFeatureIsOpen(bool $isLocal, int $status): void
+    #[TestWith(['off', 404], 'on a server')]
+    #[TestWith(['on', 201], 'on the machine of a developer')]
+    public function testHidesAnAddressUntilItsFeatureIsOpen(string $state, int $status): void
     {
-        $site = new Site(static fn(): Route => self::addBook()->feature('new-books'), $isLocal);
+        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
+        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
 
         self::assertSame($status, $site->call('POST /v1/books', '{"title":"Dune"}')->response->status);
     }
 
-    #[TestWith([false, '/v1/books/draft'], 'on a server')]
-    #[TestWith([true, '/v1/books/b%201'], 'on the machine of a developer')]
-    public function testLetsAnotherActionAnswerUntilAFeatureIsOpen(bool $isLocal, string $location): void
+    #[TestWith(['off', '/v1/books/draft'], 'on a server')]
+    #[TestWith(['on', '/v1/books/b%201'], 'on the machine of a developer')]
+    public function testLetsAnotherActionAnswerUntilAFeatureIsOpen(string $state, string $location): void
     {
-        $site = new Site(static fn(): Route => self::addBook()->feature('new-books', AddDraft::class), $isLocal);
+        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)
+            ->public()
+            ->feature('new-books', AddDraft::class);
+        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
 
         $response = $site->call('POST /v1/books', '{"title":"Dune"}')->response;
 

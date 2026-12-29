@@ -16,7 +16,7 @@ final class Logger
 
     public function __construct(
         private readonly Output $output,
-        private readonly ServiceResource $service = new ServiceResource(),
+        public readonly ServiceResource $service = new ServiceResource(),
         private readonly Level $lowest = Level::Info,
         public readonly HiddenFields $hidden = new HiddenFields(),
     ) {}

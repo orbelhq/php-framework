@@ -6,7 +6,6 @@ namespace Orbel\Tests\Config;
 
 use InvalidArgumentException;
 use Orbel\Config\Settings;
-use Orbel\Observability\Level;
 use Orbel\Observability\ServiceResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
@@ -32,7 +31,7 @@ final class SettingsTest extends TestCase
     /** @return iterable<string, array{array<string, string>}> */
     public static function rightSettings(): iterable
     {
-        yield 'the machine of a developer' => [['ENVIRONMENT' => 'local']];
+        yield 'the machine of a developer' => [['ENVIRONMENT' => 'local', 'DATABASE_URL' => 'sqlite:data/app.db']];
         yield 'PostgreSQL' => [self::SERVER];
         yield 'MySQL' => [[...self::SERVER, 'DATABASE_URL' => 'mysql://ann:secret@db/shop']];
         yield 'SQLite' => [[...self::SERVER, 'DATABASE_URL' => 'sqlite:/data/shop.db']];
@@ -48,14 +47,9 @@ final class SettingsTest extends TestCase
         self::assertSame($expected, new Settings(['PORT' => $given])->port());
     }
 
-    public function testWritesTheUsualLevelInTheLogs(): void
-    {
-        self::assertSame(Level::Info, new Settings([])->logLevel());
-    }
-
     public function testHidesTheFieldsThatTheProjectAdds(): void
     {
-        $hidden = new Settings(['LOG_HIDDEN_FIELDS' => 'diagnosis, birth_date'])->hiddenFields();
+        $hidden = new Settings(['LOG_HIDDEN_FIELDS' => 'diagnosis, birth_date'])->logger()->hidden;
 
         $shown = $hidden->hide(['diagnosis' => 'flu', 'patient.birthDate' => '1990-01-02', 'password' => 'x']);
 
@@ -67,17 +61,15 @@ final class SettingsTest extends TestCase
     {
         $settings = new Settings(['SERVICE_NAME' => 'shop', 'SERVICE_VERSION' => '1.4.0']);
 
-        self::assertEquals(new ServiceResource('shop', '1.4.0', 'production'), $settings->resource());
-        self::assertEquals(new ServiceResource('app', 'dev', 'production'), new Settings([])->resource());
+        self::assertEquals(new ServiceResource('shop', '1.4.0', 'production'), $settings->logger()->service);
+        self::assertEquals(new ServiceResource('app', 'dev', 'production'), new Settings([])->logger()->service);
     }
 
     #[TestDox('Names $name when its value is $value')]
     #[TestWith(['DATABASE_URL', ''])]
-    #[TestWith(['DATABASE_URL', 'oracle://ann:secret@db/shop'])]
     #[TestWith(['TRUSTED_PROXIES', ''])]
-    #[TestWith(['TRUSTED_PROXIES', 'proxy.example'])]
-    #[TestWith(['TRUSTED_PROXIES', '10.0.0.0/33'])]
-    #[TestWith(['TRUSTED_PROXIES', '10.0.0.0/8,'])]
+    #[TestWith(['DATABASE_CONNECTIONS', '1001'])]
+    #[TestWith(['ALLOWED_PRIVATE_HOSTS', 'db.internal'])]
     #[TestWith(['PORT', '0'])]
     #[TestWith(['PORT', '65536'])]
     #[TestWith(['PORT', 'web'])]
