@@ -136,8 +136,7 @@ final class ExceptionFieldsTest extends TestCase
     public function testHidesTheDateThatPhpRefused(string $date): void
     {
         try {
-            new DateTimeImmutable()->modify($date);
-            self::fail('PHP reads this date.');
+            self::fail('PHP reads this date: ' . new DateTimeImmutable()->modify($date)->format('c'));
         } catch (DateException $refusal) {
             self::assertStringContainsString('modify(): Failed to parse time string [redacted]', self::message($refusal));
             self::assertStringNotContainsString('hunter2', self::message($refusal));
