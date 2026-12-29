@@ -42,6 +42,12 @@ final readonly class Mapping
         }
     }
 
+    /** An entity is followed by its identifier, and a value is replaced. */
+    public function isEntity(): bool
+    {
+        return ($this->parts['id'] ?? null)?->isIdentifier() === true;
+    }
+
     public function isOptional(string $column): bool
     {
         return array_any($this->parts, static fn(FieldMapping $part): bool => $part->isOptional($column));

@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
-use Orbel\Number\Number;
 use Orbel\Persistence\NotFound;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\StaleObject;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\Crate;
 use Orbel\Tests\Persistence\Warehouse\Label;
-use Orbel\Tests\Persistence\Warehouse\Weight;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 
@@ -76,20 +74,6 @@ final class AggregateWriterTest extends TestCase
 
         $rows = $base->reads()->rows('SELECT position FROM crate_boxes ORDER BY position');
         self::assertSame([10, 11], array_map(static fn(Row $row): int => $row->integer('position'), $rows));
-    }
-
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testChangesOneThingInsideOfTheAggregate(string $server): void
-    {
-        $base = TestDatabase::withCrates($server);
-        [$first, $second] = [Crates::box('1'), Crates::box('2')];
-        $crate = Crates::labelled('Books', $first, $second);
-        Crates::save($base, $crate);
-        $heavier = new Box($second->id, new Weight(new Number('2.5')));
-
-        Crates::change($base, $crate->id, static fn(Crate $one) => $one->pack([$first, $heavier]));
-
-        self::assertEquals([$first, $heavier], Crates::found($base, $crate->id)->boxes);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

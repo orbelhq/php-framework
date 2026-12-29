@@ -44,6 +44,12 @@ final readonly class ColumnMapping implements FieldMapping
     }
 
     #[Override]
+    public function isIdentifier(): bool
+    {
+        return is_subclass_of($this->type, Identifier::class);
+    }
+
+    #[Override]
     public function write(mixed $value): array
     {
         return [$this->column => ColumnValue::plain($value)];
