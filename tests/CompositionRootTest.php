@@ -106,8 +106,8 @@ final class CompositionRootTest extends TestCase
     public function testDoesNotServeAFeatureWithoutItsTable(): void
     {
         $project = self::newProject();
-        mkdir("{$project}/src/Previews/Api", recursive: true);
-        $routes = 'src/Previews/Api/PreviewRoutes.php';
+        mkdir("{$project}/src/Previews/EntryPoints", recursive: true);
+        $routes = 'src/Previews/EntryPoints/PreviewRoutes.php';
         copy(self::WITNESS . "/{$routes}", "{$project}/{$routes}");
 
         $this->expectException(LogicException::class);

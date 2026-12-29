@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use FilesystemIterator;
 use LogicException;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use ReflectionClass;
 
 /** @internal */
@@ -21,7 +24,11 @@ final readonly class ProjectFolder
             throw new LogicException("{$this->root} has no folder src. Start from the root of a project (L23).");
         }
 
-        return array_merge(...array_map(self::read(...), self::files("{$this->root}/src/*/Api/*Routes.php")));
+        $folders = glob("{$this->root}/src/*/EntryPoints", GLOB_ONLYDIR);
+        $files = array_merge(...array_map(self::files(...), $folders === false ? [] : $folders));
+        $isRoutes = static fn(string $file): bool => str_ends_with($file, 'Routes.php');
+
+        return array_merge(...array_map(self::read(...), array_values(array_filter($files, $isRoutes))));
     }
 
     /**
@@ -44,12 +51,11 @@ final readonly class ProjectFolder
         $domain = explode('/', substr($file, strlen($sources)))[0];
         $insideOfTheDomain = substr($file, strlen("{$sources}{$domain}"), -strlen('.php'));
         $namespace = substr($contract, 0, -strlen($insideOfTheDomain));
-        $found = [];
-
-        foreach (self::files("{$sources}{$domain}/Infrastructure/*.php") as $candidate) {
-            $class = "{$namespace}\\Infrastructure\\" . basename($candidate, '.php');
-            $found = [...$found, ...(is_subclass_of($class, $contract) ? [$class] : [])];
-        }
+        $classes = self::infrastructure("{$sources}{$domain}", $namespace);
+        $found = array_values(array_filter(
+            $classes,
+            static fn(string $class): bool => is_subclass_of($class, $contract),
+        ));
 
         return match (count($found)) {
             1 => $found[0],
@@ -58,12 +64,28 @@ final readonly class ProjectFolder
         };
     }
 
-    /** @return list<string> */
-    private static function files(string $pattern): array
+    /** @return list<string> the names of its classes: a namespace follows its folder */
+    private static function infrastructure(string $domain, string $namespace): array
     {
-        $files = glob($pattern);
+        return array_map(
+            static fn(string $file): string => $namespace
+                . strtr(substr($file, strlen($domain), -strlen('.php')), '/', '\\'),
+            self::files("{$domain}/Infrastructure"),
+        );
+    }
 
-        return $files === false ? [] : $files;
+    /** @return list<string> the PHP files, also in its folders, always in the same order */
+    private static function files(string $folder): array
+    {
+        if (!is_dir($folder)) {
+            return [];
+        }
+
+        $entries = new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS);
+        $paths = array_map(strval(...), array_keys(iterator_to_array(new RecursiveIteratorIterator($entries))));
+        sort($paths);
+
+        return array_values(array_filter($paths, static fn(string $path): bool => str_ends_with($path, '.php')));
     }
 
     /** @return non-empty-list<Route> */

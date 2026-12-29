@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Witness\Trials\Api;
+namespace Witness\Trials\EntryPoints;
 
 use Orbel\Routing\Route;
 use Witness\Trials\Application\CountNote;

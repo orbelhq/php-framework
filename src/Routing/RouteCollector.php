@@ -45,7 +45,7 @@ final class RouteCollector
     {
         if (self::$open === null) {
             throw new LogicException(
-                "{$route->path}: a route is declared in src/<Domain>/Api/<Name>Routes.php, "
+                "{$route->path}: a route is declared in src/<Domain>/EntryPoints/<Name>Routes.php, "
                 . 'that the kernel reads at the start (E1).',
             );
         }
