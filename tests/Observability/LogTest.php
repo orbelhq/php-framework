@@ -10,6 +10,7 @@ use Orbel\Observability\HiddenFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\Logger;
+use Orbel\Observability\Output;
 use Orbel\Observability\ServiceResource;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -165,13 +166,17 @@ final class LogTest extends TestCase
         self::assertTrue(self::line($reader)['truncated'] ?? null);
     }
 
-    public function testStopWritesWhatWaits(): void
+    public function testStopCountsTheLinesThatNobodyTook(): void
     {
-        $reader = self::start();
+        $full = fopen('/dev/full', 'w');
+        self::assertIsResource($full);
+        $output = new Output($full);
+        Log::start(new Logger($output));
+
         Log::info('sys_shutdown', 'Stopped');
         Log::stop();
 
-        self::assertCount(1, $reader->lines());
+        self::assertSame(1, $output->dropped);
     }
 
     private static function start(HiddenFields $hidden = new HiddenFields()): Reader

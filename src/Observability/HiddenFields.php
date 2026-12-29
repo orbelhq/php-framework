@@ -21,7 +21,7 @@ final readonly class HiddenFields
     {
         $added = $more === '' ? [] : array_map(self::added(...), explode(',', $more));
 
-        $this->pattern = '/_(?:' . implode('|', [...self::ALWAYS, ...$added]) . ')_/';
+        $this->pattern = '/_(?:' . implode('|', array_map(self::pattern(...), [...self::ALWAYS, ...$added])) . ')_/';
     }
 
     /**
@@ -52,6 +52,12 @@ final readonly class HiddenFields
         }
 
         return self::words($field);
+    }
+
+    /** `passWord` is read as `pass_word`, and stays the word `password`. */
+    private static function pattern(string $words): string
+    {
+        return implode('_?', str_split($words));
     }
 
     /** `customerPhone`, `customer.phone` and `Customer-Phone` are the same words. */

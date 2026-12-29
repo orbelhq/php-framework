@@ -25,6 +25,11 @@ final class JsonLineTest extends TestCase
         self::assertSame("{$expected}\n", $line);
     }
 
+    public function testWritesNothingAsNull(): void
+    {
+        self::assertSame('{"a":null}' . "\n", JsonLine::of(['a' => null]));
+    }
+
     public function testNeverWritesAnObject(): void
     {
         $line = JsonLine::of(['key' => new ArrayObject(['s3cr3t']), 'body' => ['password' => 's3cr3t']]);

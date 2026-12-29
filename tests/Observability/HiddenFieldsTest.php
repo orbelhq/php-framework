@@ -20,6 +20,8 @@ final class HiddenFieldsTest extends TestCase
     #[TestWith(['customer/phone'])]
     #[TestWith(['customer[phone]'])]
     #[TestWith(['password$'])]
+    #[TestWith(['passWord'])]
+    #[TestWith(['customerEMail'])]
     #[TestWith(['APIKey'])]
     #[TestWith(['card_number.last'])]
     #[TestWith(['birth_date'])]

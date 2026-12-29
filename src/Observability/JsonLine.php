@@ -83,28 +83,34 @@ final class JsonLine
         return match (true) {
             is_string($value) => $this->shortened($value),
             is_float($value) && !is_finite($value) => self::json(sprintf('%f', $value)),
-            is_scalar($value) => self::json($value),
+            is_scalar($value) || $value === null => self::json($value),
             default => self::json(self::HIDDEN),
         };
     }
 
-    /** One byte received can take six in JSON. */
     private function shortened(string $value): string
     {
-        $kept = mb_strcut($value, 0, self::LONGEST_VALUE, 'UTF-8');
-        $json = self::json($kept);
+        $kept = self::cut($value, self::LONGEST_VALUE);
+        $this->isCut = $this->isCut || $kept !== $value;
 
-        while (strlen($json) - 2 > self::LONGEST_VALUE) {
-            $kept = mb_strcut($kept, 0, intdiv(strlen($kept) * self::LONGEST_VALUE, strlen($json)), 'UTF-8');
-            $json = self::json($kept);
-        }
-
-        $this->isCut = $this->isCut || strlen($kept) < strlen($value);
-
-        return $json;
+        return self::json($kept);
     }
 
-    private static function json(bool|float|int|string $value): string
+    /** One byte received can take six in JSON, and the limit counts those that are written. */
+    public static function cut(string $text, int $longest): string
+    {
+        $kept = mb_strcut($text, 0, $longest, 'UTF-8');
+        $size = strlen(self::json($kept)) - 2;
+
+        while ($size > $longest) {
+            $kept = mb_strcut($kept, 0, intdiv(strlen($kept) * $longest, $size), 'UTF-8');
+            $size = strlen(self::json($kept)) - 2;
+        }
+
+        return $kept;
+    }
+
+    private static function json(bool|float|int|string|null $value): string
     {
         return json_encode($value, self::JSON);
     }

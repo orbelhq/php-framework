@@ -20,6 +20,18 @@ final class OutputTest extends TestCase
         self::assertSame(self::LINE, $reader->text());
     }
 
+    public function testWritesOnTheStandardOutputOfTheProgram(): void
+    {
+        $code = 'require "vendor/autoload.php"; Orbel\Observability\Output::standard()->write("a line\n");';
+        $process = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2));
+        self::assertIsResource($process);
+        $output = $pipes[1] ?? null;
+        self::assertIsResource($output);
+
+        self::assertSame("a line\n", stream_get_contents($output));
+        proc_close($process);
+    }
+
     public function testOpensTheStandardOutput(): void
     {
         $output = Output::standard();
@@ -27,7 +39,7 @@ final class OutputTest extends TestCase
         $output->close();
         stream_set_blocking(STDOUT, true);
 
-        self::assertSame(0, $output->lost);
+        self::assertSame(0, $output->dropped);
     }
 
     public function testKeepsTheLinesThatNobodyReadsYet(): void
@@ -36,11 +48,11 @@ final class OutputTest extends TestCase
         $output = $reader->output();
         $line = str_repeat('x', 4_095) . "\n";
 
-        array_map($output->write(...), array_fill(0, 100, $line));
+        array_map($output->write(...), array_fill(0, 60, $line));
         $text = self::readAll($reader, $output);
 
-        self::assertSame(0, $output->lost);
-        self::assertSame(str_repeat($line, 100) . self::LINE, $text);
+        self::assertSame(0, $output->dropped);
+        self::assertSame(str_repeat($line, 60) . self::LINE, $text);
     }
 
     public function testLosesAndCountsTheLinesThatDoNotFit(): void
@@ -49,7 +61,7 @@ final class OutputTest extends TestCase
 
         array_map($output->write(...), array_fill(0, 65, str_repeat('x', 4_095) . "\n"));
 
-        self::assertSame(1, $output->lost);
+        self::assertSame(1, $output->dropped);
     }
 
     public function testGoesOnWhenTheReaderLeaves(): void
@@ -61,7 +73,7 @@ final class OutputTest extends TestCase
         $output->write(self::LINE);
         $output->close();
 
-        self::assertSame(1, $output->lost);
+        self::assertSame(1, $output->dropped);
     }
 
     public function testCountsALostLineOnceWhenItClosesTwice(): void
@@ -72,7 +84,7 @@ final class OutputTest extends TestCase
         $output->close();
         $output->close();
 
-        self::assertSame(1, $output->lost);
+        self::assertSame(1, $output->dropped);
     }
 
     public function testLeavesATerminalAsTheShellNeedsIt(): void

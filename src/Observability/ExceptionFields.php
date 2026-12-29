@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Observability;
 
+use DateException;
 use PDOException;
 use Throwable;
 use UnhandledMatchError;
@@ -16,10 +17,15 @@ use ValueError;
  */
 final class ExceptionFields
 {
+    private const int MOST_CAUSES = 7;
+
     private const string BETWEEN_MESSAGES = ' < ';
 
-    /** The texts of PHP, such as `Unhandled match case 'a'` or `7 is not a valid backing value for enum A`. */
-    private const string RECEIVED_VALUE = '/(["\']).*\1|\A-?\d+(?= is not a valid)|(?<=match case )-?\d.*/s';
+    /** What PHP writes in the texts of its own exceptions around the value that it refuses. */
+    private const string REFUSED_VALUE = '/\A.*(?= is not a valid backing value for enum )'
+        . '|(?<=\AUnhandled match case )(?!of type ).*/s';
+
+    private const string REFUSED_DATE = '/(?<= )\(.*\)/s';
 
     /**
      * @return array{
@@ -31,28 +37,30 @@ final class ExceptionFields
      */
     public static function of(Throwable $error): array
     {
-        $chain = self::chain($error);
+        $causes = self::causes($error);
+        $chain = [$error, ...array_slice($causes, -self::MOST_CAUSES)];
         $messages = self::messages($chain);
-        $shortened = self::shortened($messages);
+        $message = self::joined($messages);
 
         return [
             'exception.type' => $error::class,
-            'exception.message' => implode(self::BETWEEN_MESSAGES, $shortened),
+            'exception.message' => $message,
             'exception.stacktrace' => implode("\n", [...self::places($chain), ...self::calls($error)]),
-            JsonLine::TRUNCATED => $shortened !== $messages,
+            JsonLine::TRUNCATED => count($causes) > self::MOST_CAUSES
+                || $message !== implode(self::BETWEEN_MESSAGES, $messages),
         ];
     }
 
-    /** @return non-empty-list<Throwable> */
-    private static function chain(Throwable $error): array
+    /** @return list<Throwable> */
+    private static function causes(Throwable $error): array
     {
-        $chain = [$error];
+        $causes = [];
 
         for ($cause = $error->getPrevious(); $cause !== null; $cause = $cause->getPrevious()) {
-            $chain[] = $cause;
+            $causes[] = $cause;
         }
 
-        return $chain;
+        return $causes;
     }
 
     /**
@@ -61,12 +69,14 @@ final class ExceptionFields
      */
     private static function messages(array $chain): array
     {
-        $safeTexts = self::safeTexts($chain);
+        $safeTexts = array_replace(...array_map(self::safeTexts(...), $chain));
+        unset($safeTexts['']);
         $messages = [];
 
         foreach ($chain as $position => $error) {
             $type = $position === 0 ? '' : $error::class . ': ';
-            $messages[] = $type . strtr($error->getMessage(), $safeTexts);
+            $text = $error instanceof PDOException ? self::sqlError($error) : $error->getMessage();
+            $messages[] = $type . strtr($text, $safeTexts);
         }
 
         return $messages;
@@ -75,39 +85,60 @@ final class ExceptionFields
     /**
      * An exception often repeats the text of its cause, so each text is replaced in the whole chain.
      *
-     * @param non-empty-list<Throwable> $chain
      * @return array<string, string>
      */
-    private static function safeTexts(array $chain): array
+    private static function safeTexts(Throwable $error): array
     {
-        $texts = [];
+        $text = $error->getMessage();
 
-        foreach ($chain as $error) {
-            $text = $error->getMessage();
+        return match (true) {
+            $error instanceof PDOException => [
+                $text => self::sqlError($error),
+                self::driverText($error) => self::sqlError($error),
+            ],
+            $error instanceof DateException => [$text => self::withoutValue(self::REFUSED_DATE, $text)],
+            $error instanceof ValueError, $error instanceof UnhandledMatchError => [
+                $text => self::withoutValue(self::REFUSED_VALUE, $text),
+            ],
+            default => [],
+        };
+    }
 
-            if ($error instanceof PDOException) {
-                $texts[$text] = 'SQL error ' . $error->getCode();
-            } elseif ($error instanceof ValueError || $error instanceof UnhandledMatchError) {
-                $texts[$text] = (string) preg_replace(self::RECEIVED_VALUE, JsonLine::HIDDEN, $text);
-            }
-        }
+    private static function sqlError(PDOException $error): string
+    {
+        return 'SQL error ' . $error->getCode();
+    }
 
-        return $texts;
+    /** The same text, without the code that PDO writes before it. */
+    private static function driverText(PDOException $error): string
+    {
+        $text = $error->errorInfo[2] ?? null;
+
+        return is_string($text) ? $text : '';
+    }
+
+    private static function withoutValue(string $pattern, string $text): string
+    {
+        return (string) preg_replace($pattern, JsonLine::HIDDEN, $text);
     }
 
     /**
-     * Each message has the same share of the field, so that the first cause is never cut off.
+     * When all does not fit, each message has the same share, so that the first cause is never cut off.
      *
      * @param non-empty-list<string> $messages
-     * @return non-empty-list<string>
      */
-    private static function shortened(array $messages): array
+    private static function joined(array $messages): string
     {
+        $message = implode(self::BETWEEN_MESSAGES, $messages);
+
+        if (JsonLine::cut($message, JsonLine::LONGEST_VALUE) === $message) {
+            return $message;
+        }
+
         $share = intdiv(JsonLine::LONGEST_VALUE, count($messages)) - strlen(self::BETWEEN_MESSAGES);
+        $cut = static fn(string $message): string => JsonLine::cut($message, $share);
 
-        $cut = static fn(string $message): string => mb_strcut($message, 0, max(0, $share), 'UTF-8');
-
-        return array_map($cut, $messages);
+        return implode(self::BETWEEN_MESSAGES, array_map($cut, $messages));
     }
 
     /**

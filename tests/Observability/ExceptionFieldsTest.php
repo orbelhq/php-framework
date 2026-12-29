@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Observability;
 
 use Closure;
+use DateException;
+use DateTimeImmutable;
 use LogicException;
 use Orbel\Observability\ExceptionFields;
 use Orbel\Observability\Level;
@@ -38,16 +40,34 @@ final class ExceptionFieldsTest extends TestCase
         self::assertStringEndsWith(' < LogicException: No printer', self::message($error));
     }
 
-    public function testALongChainFitsInOneField(): void
+    public function testCountsTheQuotesOfAMessageAsTheyAreWritten(): void
+    {
+        $error = new RuntimeException(str_repeat('"', 2_000), 0, new LogicException('No printer'));
+        $message = self::message($error);
+
+        self::assertStringEndsWith(' < LogicException: No printer', $message);
+        self::assertLessThanOrEqual(1_026, strlen(json_encode($message, JSON_THROW_ON_ERROR)));
+    }
+
+    public function testCutsNoMessageWhenTheChainFits(): void
+    {
+        $long = str_repeat('x', 700);
+        $error = new RuntimeException($long, 0, new LogicException('No printer'));
+
+        self::assertSame("{$long} < LogicException: No printer", self::message($error));
+    }
+
+    public function testKeepsTheFirstCauseOfAVeryLongChain(): void
     {
         $error = new LogicException('No printer');
 
-        for ($causes = 1; $causes < 10; $causes++) {
-            $error = new LogicException(str_repeat('x', 2_000), 0, $error);
+        for ($causes = 1; $causes < 300; $causes++) {
+            $error = new LogicException("Refused {$causes}", 0, $error);
         }
 
-        self::assertLessThanOrEqual(1_024, strlen(self::message($error)));
-        self::assertStringEndsWith('LogicException: No printer', self::message($error));
+        self::assertStringStartsWith('Refused 299 < ', self::message($error));
+        self::assertStringEndsWith(' < LogicException: No printer', self::message($error));
+        self::assertTrue(ExceptionFields::of($error)['truncated']);
     }
 
     public function testSaysThatAMessageIsCut(): void
@@ -85,6 +105,43 @@ final class ExceptionFieldsTest extends TestCase
         $error = new RuntimeException("Not saved: {$cause->getMessage()}", 0, $cause);
 
         self::assertSame('Not saved: SQL error 23000 < PDOException: SQL error 23000', self::message($error));
+    }
+
+    public function testNeverQuotesARowThatAnotherMessageRepeatsInPart(): void
+    {
+        $cause = new PDOException('SQLSTATE[23000]: Duplicate entry ada@example.com', 23000);
+        $cause->errorInfo = ['23000', 1062, 'Duplicate entry ada@example.com'];
+        $error = new RuntimeException('Not saved: Duplicate entry ada@example.com', 0, $cause);
+
+        self::assertSame('Not saved: SQL error 23000 < PDOException: SQL error 23000', self::message($error));
+    }
+
+    public function testAcceptsACauseWithoutAMessage(): void
+    {
+        $error = new RuntimeException('Not saved', 0, new PDOException());
+
+        self::assertSame('Not saved < PDOException: SQL error 0', self::message($error));
+    }
+
+    public function testKeepsWhatAProjectQuotes(): void
+    {
+        $error = new ValueError("The field 'start' must be before 'end'");
+
+        self::assertSame("The field 'start' must be before 'end'", self::message($error));
+    }
+
+    #[TestWith(['now hunter2'])]
+    #[TestWith(['(hunter2)'])]
+    #[TestWith([')hunter2'])]
+    public function testHidesTheDateThatPhpRefused(string $date): void
+    {
+        try {
+            new DateTimeImmutable()->modify($date);
+            self::fail('PHP reads this date.');
+        } catch (DateException $refusal) {
+            self::assertStringContainsString('modify(): Failed to parse time string [redacted]', self::message($refusal));
+            self::assertStringNotContainsString('hunter2', self::message($refusal));
+        }
     }
 
     /** @param Closure(): mixed $refused */

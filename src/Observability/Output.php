@@ -14,7 +14,7 @@ final class Output
 
     private const int SECONDS_TO_CLOSE = 1;
 
-    public private(set) int $lost = 0;
+    public private(set) int $dropped = 0;
 
     /** @var SplQueue<string> */
     private readonly SplQueue $waiting;
@@ -41,30 +41,30 @@ final class Output
 
     public function write(string $line): void
     {
-        $this->empty();
+        $this->flush();
 
         if ($this->size + strlen($line) > self::KEPT_BYTES) {
-            $this->lost++;
+            $this->dropped++;
 
             return;
         }
 
         $this->waiting->enqueue($line);
         $this->size += strlen($line);
-        $this->empty();
+        $this->flush();
     }
 
     public function close(): void
     {
         $end = microtime(true) + self::SECONDS_TO_CLOSE;
-        $this->empty();
+        $this->flush();
 
         while (!$this->waiting->isEmpty() && microtime(true) < $end) {
             usleep(10_000);
-            $this->empty();
+            $this->flush();
         }
 
-        $this->lost += $this->waiting->count();
+        $this->dropped += $this->waiting->count();
         $this->size = 0;
 
         while (!$this->waiting->isEmpty()) {
@@ -72,7 +72,7 @@ final class Output
         }
     }
 
-    private function empty(): void
+    private function flush(): void
     {
         while (!$this->waiting->isEmpty()) {
             $line = $this->waiting->dequeue();
