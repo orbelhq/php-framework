@@ -11,7 +11,7 @@ use Psr\Log\LogLevel;
 use Stringable;
 use Throwable;
 
-final class StandardLogger extends AbstractLogger
+final class PsrLogger extends AbstractLogger
 {
     private const string EVENT = 'library.message';
 
@@ -27,7 +27,7 @@ final class StandardLogger extends AbstractLogger
             default => throw new InvalidArgumentException('PSR-3 has no such level.'),
         };
 
-        Log::write(new Fact($ours, self::EVENT, (string) $message, self::fields($context)));
+        Log::write(new LogRecord($ours, self::EVENT, (string) $message, self::fields($context)));
     }
 
     /**
@@ -37,13 +37,13 @@ final class StandardLogger extends AbstractLogger
     private static function fields(array $context): array
     {
         $exception = $context['exception'] ?? null;
-        $failure = $exception instanceof Throwable ? Failure::fields($exception) : [];
+        $failure = $exception instanceof Throwable ? ExceptionFields::of($exception) : [];
         $fields = [];
 
         foreach (array_diff_key($context, $failure === [] ? [] : ['exception' => true]) as $name => $value) {
             $fields[is_int($name) ? "context.{$name}" : $name] = $value;
         }
 
-        return [...$failure, ...Log::hide($fields)];
+        return $failure + Log::hide($fields);
     }
 }

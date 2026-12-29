@@ -9,28 +9,28 @@ use DateTimeImmutable;
 use DateTimeZone;
 
 /** @internal */
-final class Journal
+final class Logger
 {
     /** @var array<string, mixed> */
     private array $context = [];
 
     public function __construct(
         private readonly Output $output,
-        private readonly Program $program = new Program(),
+        private readonly ServiceResource $service = new ServiceResource(),
         private readonly Level $lowest = Level::Info,
         public readonly HiddenFields $hidden = new HiddenFields(),
     ) {}
 
-    public function write(Fact $fact): void
+    public function write(LogRecord $record): void
     {
-        if (!$fact->level->reaches($this->lowest)) {
+        if (!$record->level->reaches($this->lowest)) {
             return;
         }
 
         $time = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $fields = $fact->fields([...$this->program->fields(), ...$this->context]);
+        $fields = $record->fields([...$this->service->fields(), ...$this->context]);
 
-        $this->output->write(Line::of(['timestamp' => $time->format('Y-m-d\TH:i:s.v\Z'), ...$fields]));
+        $this->output->write(JsonLine::of(['timestamp' => $time->format('Y-m-d\TH:i:s.v\Z')] + $fields));
     }
 
     /**
@@ -39,7 +39,7 @@ final class Journal
      * @param Closure(): T $work
      * @return T
      */
-    public function during(array $fields, Closure $work): mixed
+    public function withContext(array $fields, Closure $work): mixed
     {
         $before = $this->context;
         $this->context = [...$before, ...$fields];

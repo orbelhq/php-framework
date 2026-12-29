@@ -9,13 +9,15 @@ namespace Orbel\Observability;
  *
  * @internal
  */
-final class Line
+final class JsonLine
 {
-    private const int LONGEST_VALUE = 1_024;
+    public const int LONGEST_VALUE = 1_024;
 
     private const int LONGEST_LINE = 4_096;
 
-    private const string CUT = '"truncated":true';
+    public const string TRUNCATED = 'truncated';
+
+    private const string CUT = '"' . self::TRUNCATED . '":true';
 
     public const string HIDDEN = '[redacted]';
 
@@ -42,7 +44,7 @@ final class Line
         $line = new self();
 
         foreach ($fields as $name => $value) {
-            $line->add($name, $value);
+            $line->add((string) $name, $value);
         }
 
         return $line->text();
@@ -50,6 +52,12 @@ final class Line
 
     private function add(string $name, mixed $value): void
     {
+        if ($name === self::TRUNCATED) {
+            $this->isCut = $this->isCut || $value === true;
+
+            return;
+        }
+
         $part = self::json($name) . ':' . $this->value($value);
         $size = strlen($part) + 1;
 

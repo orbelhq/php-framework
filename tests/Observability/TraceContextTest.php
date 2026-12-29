@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
-use Orbel\Observability\Trace;
+use Orbel\Observability\TraceContext;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class TraceTest extends TestCase
+final class TraceContextTest extends TestCase
 {
     private const string ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 
@@ -17,7 +17,7 @@ final class TraceTest extends TestCase
     #[DataProvider('validParents')]
     public function testGoesOnWithAValidTrace(string $traceparent): void
     {
-        $fields = Trace::from($traceparent)->fields();
+        $fields = TraceContext::from($traceparent)->fields();
 
         self::assertSame(self::ID, $fields['trace_id']);
         self::assertMatchesRegularExpression('/\A[0-9a-f]{16}\z/', $fields['span_id']);
@@ -35,7 +35,7 @@ final class TraceTest extends TestCase
     #[DataProvider('invalidParents')]
     public function testStartsANewTraceInsteadOfAnInvalidOne(string $traceparent): void
     {
-        $id = Trace::from($traceparent)->fields()['trace_id'];
+        $id = TraceContext::from($traceparent)->fields()['trace_id'];
 
         self::assertMatchesRegularExpression('/\A(?!0{32})[0-9a-f]{32}\z/', $id);
         self::assertNotSame(self::ID, $id);
@@ -56,7 +56,7 @@ final class TraceTest extends TestCase
 
     public function testNeverPassesOnThatTheClientAsksForARecording(): void
     {
-        $trace = Trace::from('00-' . self::ID . '-' . self::SPAN . '-01');
+        $trace = TraceContext::from('00-' . self::ID . '-' . self::SPAN . '-01');
 
         self::assertSame('00-' . self::ID . '-' . $trace->fields()['span_id'] . '-00', $trace->traceparent());
     }

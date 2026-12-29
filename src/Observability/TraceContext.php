@@ -9,7 +9,7 @@ namespace Orbel\Observability;
  *
  * @internal
  */
-final readonly class Trace
+final readonly class TraceContext
 {
     /** Version 00 stops after the flags. A later version can add parts, which are ignored. */
     private const string VERSION = '(?:00(?=.{53}\z)|(?!00|ff)[0-9a-f]{2})';

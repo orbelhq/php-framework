@@ -33,8 +33,8 @@ final readonly class HiddenFields
         $shown = [];
 
         foreach ($fields as $name => $value) {
-            $isHidden = preg_match($this->pattern, '_' . self::words($name) . '_') === 1;
-            $shown[$name] = $isHidden ? Line::HIDDEN : $value;
+            $isHidden = preg_match($this->pattern, '_' . self::words((string) $name) . '_') === 1;
+            $shown[$name] = $isHidden ? JsonLine::HIDDEN : $value;
         }
 
         return $shown;
@@ -42,16 +42,16 @@ final readonly class HiddenFields
 
     private static function added(string $name): string
     {
-        $words = self::words(trim($name));
+        $field = trim($name);
 
-        if (preg_match('/\A[a-z0-9]+(?:_[a-z0-9]+)*\z/', $words) !== 1) {
+        if (preg_match('/\A[a-z0-9]+(?:[_.-][a-z0-9]+)*\z/i', $field) !== 1) {
             throw new InvalidArgumentException(
                 "LOG_HIDDEN_FIELDS holds \"{$name}\". "
                 . 'Write names of fields with commas between them, such as birth_date,address (O29).',
             );
         }
 
-        return $words;
+        return self::words($field);
     }
 
     /** `customerPhone`, `customer.phone` and `Customer-Phone` are the same words. */
@@ -59,6 +59,6 @@ final readonly class HiddenFields
     {
         $apart = (string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $name);
 
-        return strtolower(strtr($apart, '.-', '__'));
+        return strtolower((string) preg_replace('/[^a-z0-9\x80-\xff]+/i', '_', $apart));
     }
 }

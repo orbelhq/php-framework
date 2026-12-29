@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Observability;
 
 /** @internal */
-final readonly class Fact
+final readonly class LogRecord
 {
     /** @param array<string, mixed> $fields */
     public function __construct(

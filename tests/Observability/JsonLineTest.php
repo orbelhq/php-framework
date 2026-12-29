@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Orbel\Tests\Observability;
 
 use ArrayObject;
-use Orbel\Observability\Line;
+use Orbel\Observability\JsonLine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class LineTest extends TestCase
+final class JsonLineTest extends TestCase
 {
     public function testWritesFlatJsonOnOneLine(): void
     {
-        $line = Line::of([
+        $line = JsonLine::of([
             'text' => 'Zoé /a',
             'number' => 12,
             'duration_ms' => 12.4,
@@ -27,7 +27,7 @@ final class LineTest extends TestCase
 
     public function testNeverWritesAnObject(): void
     {
-        $line = Line::of(['key' => new ArrayObject(['s3cr3t']), 'body' => ['password' => 's3cr3t']]);
+        $line = JsonLine::of(['key' => new ArrayObject(['s3cr3t']), 'body' => ['password' => 's3cr3t']]);
 
         self::assertSame('{"key":"[redacted]","body":"[redacted]"}' . "\n", $line);
     }
@@ -35,7 +35,7 @@ final class LineTest extends TestCase
     #[DataProvider('traps')]
     public function testKeepsATrapInOneValue(string $trap): void
     {
-        $line = Line::of(['path' => $trap, 'level' => 'info']);
+        $line = JsonLine::of(['path' => $trap, 'level' => 'info']);
 
         self::assertSame(1, substr_count($line, "\n"));
         self::assertSame(['path', 'level'], array_keys(self::read($line)));
@@ -53,18 +53,18 @@ final class LineTest extends TestCase
 
     public function testWritesANumberThatJsonDoesNotHave(): void
     {
-        self::assertSame('{"a":"INF","b":"NaN"}' . "\n", Line::of(['a' => INF, 'b' => NAN]));
+        self::assertSame('{"a":"INF","b":"NaN"}' . "\n", JsonLine::of(['a' => INF, 'b' => NAN]));
     }
 
     public function testKeepsAValueOfOneKibibyte(): void
     {
-        self::assertSame(['a' => str_repeat('x', 1_024)], self::read(Line::of(['a' => str_repeat('x', 1_024)])));
+        self::assertSame(['a' => str_repeat('x', 1_024)], self::read(JsonLine::of(['a' => str_repeat('x', 1_024)])));
     }
 
     #[DataProvider('longValues')]
     public function testCutsALongValueAndSaysIt(string $character): void
     {
-        $fields = self::read(Line::of(['a' => str_repeat($character, 20_000)]));
+        $fields = self::read(JsonLine::of(['a' => str_repeat($character, 20_000)]));
         $kept = $fields['a'] ?? null;
 
         self::assertIsString($kept);
@@ -82,9 +82,27 @@ final class LineTest extends TestCase
         yield 'six bytes in JSON' => ["\x01"];
     }
 
+    public function testFillsALineToItsLimitAndSaysThatItIsCut(): void
+    {
+        $names = array_map(static fn(int $number): string => "field_{$number}", range(1, 500));
+        $line = JsonLine::of(array_fill_keys($names, 'abc'));
+
+        self::assertGreaterThan(4_070, strlen($line));
+        self::assertLessThanOrEqual(4_096, strlen($line));
+        self::assertTrue(self::read($line)['truncated'] ?? null);
+    }
+
+    public function testAFieldNeverSaysThatTheLineIsWhole(): void
+    {
+        $line = JsonLine::of(['truncated' => false, 'a' => str_repeat('x', 2_000)]);
+
+        self::assertSame(1, substr_count($line, '"truncated"'));
+        self::assertTrue(self::read($line)['truncated'] ?? null);
+    }
+
     public function testNeverPassesFourKibibytes(): void
     {
-        $line = Line::of(['level' => 'info', ...array_fill_keys(range('a', 'z'), str_repeat("\"\n", 2_000))]);
+        $line = JsonLine::of(['level' => 'info', ...array_fill_keys(range('a', 'z'), str_repeat("\"\n", 2_000))]);
         $fields = self::read($line);
 
         self::assertLessThanOrEqual(4_096, strlen($line));

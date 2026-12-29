@@ -20,6 +20,16 @@ final class OutputTest extends TestCase
         self::assertSame(self::LINE, $reader->text());
     }
 
+    public function testOpensTheStandardOutput(): void
+    {
+        $output = Output::standard();
+        $output->write('');
+        $output->close();
+        stream_set_blocking(STDOUT, true);
+
+        self::assertSame(0, $output->lost);
+    }
+
     public function testKeepsTheLinesThatNobodyReadsYet(): void
     {
         $reader = Reader::open();
@@ -52,6 +62,30 @@ final class OutputTest extends TestCase
         $output->close();
 
         self::assertSame(1, $output->lost);
+    }
+
+    public function testCountsALostLineOnceWhenItClosesTwice(): void
+    {
+        $output = new Output(self::open('/dev/full'));
+
+        $output->write(self::LINE);
+        $output->close();
+        $output->close();
+
+        self::assertSame(1, $output->lost);
+    }
+
+    public function testLeavesATerminalAsTheShellNeedsIt(): void
+    {
+        $process = proc_open(['cat'], [['pty'], ['pty'], ['pty']], $pipes);
+        self::assertIsResource($process);
+        $terminal = $pipes[1] ?? null;
+        self::assertIsResource($terminal);
+
+        new Output($terminal);
+
+        self::assertTrue(stream_get_meta_data($terminal)['blocked']);
+        proc_terminate($process);
     }
 
     public function testDoesNotWaitForAReaderThatNeverComes(): void

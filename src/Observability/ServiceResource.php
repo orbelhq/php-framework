@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Observability;
 
 /** @internal */
-final readonly class Program
+final readonly class ServiceResource
 {
     public function __construct(
         private string $name = 'app',

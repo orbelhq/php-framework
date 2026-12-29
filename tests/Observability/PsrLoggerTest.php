@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
-use Orbel\Observability\Journal;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
-use Orbel\Observability\StandardLogger;
+use Orbel\Observability\Logger;
+use Orbel\Observability\PsrLogger;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +16,7 @@ use Psr\Log\LogLevel;
 use RuntimeException;
 use stdClass;
 
-final class StandardLoggerTest extends TestCase
+final class PsrLoggerTest extends TestCase
 {
     #[TestDox('Writes the level $theirs as $ours')]
     #[TestWith([LogLevel::EMERGENCY, 'error'])]
@@ -31,7 +31,7 @@ final class StandardLoggerTest extends TestCase
     {
         $reader = self::start();
 
-        new StandardLogger()->log($theirs, 'A file was sent');
+        new PsrLogger()->log($theirs, 'A file was sent');
 
         self::assertSame([$ours], array_column($reader->lines(), 'level'));
     }
@@ -41,7 +41,7 @@ final class StandardLoggerTest extends TestCase
         $reader = self::start();
 
         $context = ['file' => 'f-1', 'token' => 'abc', 3 => 'third', 'client' => new stdClass()];
-        new StandardLogger()->info('File {file} sent', $context);
+        new PsrLogger()->info('File {file} sent', $context);
 
         $line = $reader->lines()[0] ?? [];
         self::assertSame('File {file} sent', $line['message'] ?? null);
@@ -54,7 +54,7 @@ final class StandardLoggerTest extends TestCase
     {
         $reader = self::start();
 
-        new StandardLogger()->error('Not sent', ['exception' => new RuntimeException('The line is cut.')]);
+        new PsrLogger()->error('Not sent', ['exception' => new RuntimeException('The line is cut.')]);
 
         $line = $reader->lines()[0] ?? [];
         self::assertSame(RuntimeException::class, $line['exception.type'] ?? null);
@@ -62,11 +62,21 @@ final class StandardLoggerTest extends TestCase
         self::assertArrayNotHasKey('exception', $line);
     }
 
+    public function testAFieldNeverReplacesTheMessageOfTheException(): void
+    {
+        $reader = self::start();
+
+        $context = ['exception' => new RuntimeException('The line is cut.'), 'exception.message' => 'fake'];
+        new PsrLogger()->error('Not sent', $context);
+
+        self::assertSame('The line is cut.', $reader->lines()[0]['exception.message'] ?? null);
+    }
+
     public function testAcceptsAnExceptionThatIsNotOne(): void
     {
         $reader = self::start();
 
-        new StandardLogger()->error('Not sent', ['exception' => 'no answer']);
+        new PsrLogger()->error('Not sent', ['exception' => 'no answer']);
 
         self::assertSame(['no answer'], array_column($reader->lines(), 'exception'));
     }
@@ -78,13 +88,13 @@ final class StandardLoggerTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new StandardLogger()->log($level, 'A');
+        new PsrLogger()->log($level, 'A');
     }
 
     private static function start(): Reader
     {
         $reader = Reader::open();
-        Log::start(new Journal($reader->output(), lowest: Level::Debug));
+        Log::start(new Logger($reader->output(), lowest: Level::Debug));
 
         return $reader;
     }

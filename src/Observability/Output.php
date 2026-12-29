@@ -25,7 +25,6 @@ final class Output
     public function __construct(private readonly mixed $stream)
     {
         $this->waiting = new SplQueue();
-        stream_set_write_buffer($stream, 0);
 
         // A terminal is shared with the shell, which would not understand this mode after the program.
         if (!stream_isatty($stream)) {
@@ -66,6 +65,11 @@ final class Output
         }
 
         $this->lost += $this->waiting->count();
+        $this->size = 0;
+
+        while (!$this->waiting->isEmpty()) {
+            $this->waiting->dequeue();
+        }
     }
 
     private function empty(): void
