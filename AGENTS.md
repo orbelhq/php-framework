@@ -23,6 +23,7 @@ are refused too, by the CI or by the reader.
 | 2 levels of nesting | Send the abnormal case out first, or name the inner block | The same nesting hidden in closures |
 | 10 paths, cognitive complexity of 15 | A `match`, an enum, or one function for each case | A long condition moved to a variable |
 | 200 lines in a file | It has two reasons to change: the second gets its own class | A trait or a parent that only holds the rest |
+| 120 characters in a line, and aim for 80 | Put each argument on its own line, or name a part of it | A name cut short |
 
 A class that only carries data has no limit of fields. Blank lines and comments are not counted.
 
