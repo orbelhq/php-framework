@@ -17,10 +17,10 @@ jobs:
     name: Common
     permissions:
       contents: read
-    uses: orbelhq/.github/.github/workflows/common.yml@0e18a4b9b4093dc02a6931f47f3dd4a44c2127ef
+    uses: orbelhq/.github/.github/workflows/common.yml@5e899f861d4dfb0701b6ea9f1a65b94cf9a7271a
 
   php:
     name: PHP
     permissions:
       contents: read
-    uses: orbelhq/.github/.github/workflows/php.yml@0e18a4b9b4093dc02a6931f47f3dd4a44c2127ef
+    uses: orbelhq/.github/.github/workflows/php.yml@5e899f861d4dfb0701b6ea9f1a65b94cf9a7271a
