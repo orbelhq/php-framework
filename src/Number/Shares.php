@@ -22,7 +22,7 @@ final readonly class Shares
     }
 
     /**
-     * What a division leaves goes to the first shares, one smallest unit each: the sum of the shares is the number itself.
+     * What a division leaves goes to the first shares, one smallest unit each: their sum is the number itself.
      *
      * @return list<Number>
      */
@@ -32,11 +32,18 @@ final readonly class Shares
             throw new LogicException("{$whole->value} has more than {$places} decimals. Round it before it is shared.");
         }
 
-        $shares = array_map(fn(int $weight): Number => $whole->times(new Number($weight))->dividedBy(new Number($this->total), $places, RoundingMode::TowardsZero), $this->weights);
-        $unit = new Number(1)->dividedBy(new Number(10)->power($places, 0, RoundingMode::HalfEven), $places, RoundingMode::HalfEven);
+        $shares = array_map(fn(int $weight): Number => $this->share($whole, $weight, $places), $this->weights);
         $left = $whole->minus(Number::sum($shares));
+        $unit = new Number($places === 0 ? '1' : '0.' . str_repeat('0', $places - 1) . '1');
 
         return $this->completed($shares, $left, $whole->isNegative() ? $unit->negated() : $unit);
+    }
+
+    private function share(Number $whole, int $weight, int $places): Number
+    {
+        $weighted = $whole->times(new Number($weight));
+
+        return $weighted->dividedBy(new Number($this->total), $places, RoundingMode::TowardsZero);
     }
 
     /**

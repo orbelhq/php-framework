@@ -46,6 +46,10 @@
         "php": ">=8.5",
         "ext-bcmath": "*"
     },
+    "replace": {
+        "orbel/domain": "self.version",
+        "orbel/number": "self.version"
+    },
     "require-dev": {
         "ext-tokenizer": "*",
         "phpunit/phpunit": "^13.5"
@@ -64,7 +68,8 @@
     "prefer-stable": true,
     "extra": {
         "branch-alias": {
-            "dev-main": "4.0.x-dev"
+            "dev-main": "5.0.x-dev",
+            "4.x-dev": "4.0.x-dev"
         }
     },
     "config": {
