@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing\Library;
 
-use Orbel\Action\PageRequest;
+use Orbel\Application\PageRequest;
 
 final class ListBooksInput
 {

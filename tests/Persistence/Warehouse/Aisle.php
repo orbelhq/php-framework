@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence\Warehouse;
 
-use Orbel\Action\View;
+use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 
 final readonly class Aisle extends View

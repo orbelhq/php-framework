@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
-use Orbel\Action\PageRequest;
+use Orbel\Application\PageRequest;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Mapping\Mappings;
 

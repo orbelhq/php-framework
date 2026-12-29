@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Routing\Library;
 
 use DateTimeImmutable;
-use Orbel\Action\View;
+use Orbel\Application\View;
 
 final readonly class LoanView extends View
 {

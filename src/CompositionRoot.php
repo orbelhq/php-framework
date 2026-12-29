@@ -6,7 +6,7 @@ namespace Orbel;
 
 use Closure;
 use LogicException;
-use Orbel\Action\UnitOfWork;
+use Orbel\Application\UnitOfWork;
 use Orbel\Clock\SystemClock;
 use Orbel\Config\Settings;
 use Orbel\Console\BackupCommand;

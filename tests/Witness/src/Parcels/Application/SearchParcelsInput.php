@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Witness\Parcels\Application;
 
-use Orbel\Action\PageRequest;
+use Orbel\Application\PageRequest;
 
 final class SearchParcelsInput
 {

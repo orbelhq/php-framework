@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Warehouse;
 
 use DateTimeImmutable;
-use Orbel\Action\View;
+use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 
 final readonly class CrateView extends View

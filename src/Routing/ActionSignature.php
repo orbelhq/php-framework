@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Action\Caller;
-use Orbel\Action\PageRequest;
+use Orbel\Application\Caller;
+use Orbel\Application\PageRequest;
 use ReflectionNamedType;
 use ReflectionParameter;
 use stdClass;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Witness\Visits\Application;
 
-use Orbel\Action\Caller;
+use Orbel\Application\Caller;
 use Witness\Visits\Domain\VisitId;
 
 final readonly class PlanVisit

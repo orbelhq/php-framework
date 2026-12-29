@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use LogicException;
-use Orbel\Action\PageRequest;
+use Orbel\Application\PageRequest;
 use Orbel\Http\Message\Body;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\QueryString;

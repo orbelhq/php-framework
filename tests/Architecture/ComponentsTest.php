@@ -17,24 +17,24 @@ final class ComponentsTest extends TestCase
 
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
-        'Action' => ['Domain'],
+        'Application' => ['Domain'],
         'Clock' => [],
         'Config' => ['Observability'],
         'Console' => ['Config', 'Observability', 'Persistence', 'Routing'],
         'Container' => ['Discovery'],
         'Discovery' => ['Routing'],
         'Domain' => [],
-        'Http/Message' => ['Action', 'Domain', 'Number', 'Validation'],
+        'Http/Message' => ['Application', 'Domain', 'Number', 'Validation'],
         'Http/Server' => [
-            'Action', 'Domain', 'Http/Message', 'Number', 'Observability', 'Persistence', 'Routing', 'Security',
+            'Application', 'Domain', 'Http/Message', 'Number', 'Observability', 'Persistence', 'Routing', 'Security',
             'Validation',
         ],
         'Number' => [],
         'Observability' => [],
-        'Persistence' => ['Action', 'Domain', 'Number', 'Observability'],
-        'Routing' => ['Action', 'Domain', 'Http/Message', 'Observability', 'Persistence'],
+        'Persistence' => ['Application', 'Domain', 'Number', 'Observability'],
+        'Routing' => ['Application', 'Domain', 'Http/Message', 'Observability', 'Persistence'],
         'Security' => [],
-        'Validation' => ['Action', 'Domain', 'Number'],
+        'Validation' => ['Application', 'Domain', 'Number'],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void

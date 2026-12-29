@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
-use Orbel\Action\Page;
-use Orbel\Action\PageRequest;
+use Orbel\Application\Page;
+use Orbel\Application\PageRequest;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\InvalidCursor;
 use Orbel\Persistence\NotFound;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Action;
+namespace Orbel\Application;
 
 /** @template T of View */
 final readonly class Page

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Action\PageRequest;
+use Orbel\Application\PageRequest;
 use Orbel\Domain\Identifier;
 use ReflectionNamedType;
 use ReflectionProperty;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing\Library;
 
-use Orbel\Action\Caller;
-use Orbel\Action\Page;
-use Orbel\Action\View;
+use Orbel\Application\Caller;
+use Orbel\Application\Page;
+use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 use RuntimeException;
 

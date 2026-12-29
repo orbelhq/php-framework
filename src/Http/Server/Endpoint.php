@@ -6,9 +6,9 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use LogicException;
-use Orbel\Action\Caller;
-use Orbel\Action\Page;
-use Orbel\Action\View;
+use Orbel\Application\Caller;
+use Orbel\Application\Page;
+use Orbel\Application\View;
 use Orbel\Domain\Identifier;
 use Orbel\Http\Message\Json;
 use Orbel\Http\Message\Request;

@@ -58,7 +58,7 @@
         "psr/log": "^3.0"
     },
     "replace": {
-        "orbel/action": "self.version",
+        "orbel/application": "self.version",
         "orbel/clock": "self.version",
         "orbel/config": "self.version",
         "orbel/console": "self.version",

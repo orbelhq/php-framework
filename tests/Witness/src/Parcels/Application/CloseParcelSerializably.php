@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Witness\Parcels\Application;
 
-use Orbel\Action\Caller;
+use Orbel\Application\Caller;
 use Witness\Parcels\Domain\Errors\LastOpenParcel;
 use Witness\Parcels\Domain\ParcelCounts;
 use Witness\Parcels\Domain\ParcelId;

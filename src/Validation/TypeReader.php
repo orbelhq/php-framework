@@ -7,7 +7,7 @@ namespace Orbel\Validation;
 use BackedEnum;
 use DateTimeImmutable;
 use LogicException;
-use Orbel\Action\PageRequest;
+use Orbel\Application\PageRequest;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ListOf;
