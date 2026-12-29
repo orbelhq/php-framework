@@ -46,17 +46,18 @@ trait Splitting
      */
     private function completed(array $parts, array $weights, int $places): array
     {
-        $left = $this->minus(self::sum($parts));
+        $subtract = static fn(Exact $left, self $part): Exact => $left->sub($part->exact);
+        $left = array_reduce($parts, $subtract, $this->exact);
         $smallest = self::of(self::smallest($places));
         $unit = $this->isNegative() ? $smallest->negated() : $smallest;
 
         foreach ($parts as $position => $part) {
-            if ($left->isZero() || ($weights[$position] ?? 0) === 0) {
+            if ($left->compare(0) === 0 || ($weights[$position] ?? 0) === 0) {
                 continue;
             }
 
             $parts[$position] = $part->plus($unit);
-            $left = $left->minus($unit);
+            $left = $left->sub($unit->exact);
         }
 
         return $parts;

@@ -41,11 +41,11 @@ final class RoundingTest extends TestCase
     /** @return iterable<string, array{Closure(int): string}> */
     public static function calculationsThatRound(): iterable
     {
-        $one = new Number(1);
+        [$one, $even] = [new Number(1), RoundingMode::HalfEven];
 
-        yield 'rounded' => [static fn(int $places): string => $one->rounded($places, RoundingMode::HalfEven)->value];
-        yield 'dividedBy' => [static fn(int $places): string => $one->dividedBy($one, $places, RoundingMode::HalfEven)->value];
-        yield 'power' => [static fn(int $places): string => $one->power(2, $places, RoundingMode::HalfEven)->value];
+        yield 'rounded' => [static fn(int $places): string => $one->rounded($places, $even)->value];
+        yield 'dividedBy' => [static fn(int $places): string => $one->dividedBy($one, $places, $even)->value];
+        yield 'power' => [static fn(int $places): string => $one->power(2, $places, $even)->value];
         yield 'split' => [static fn(int $places): string => Number::sum($one->split([1, 1], $places))->value];
     }
 }
