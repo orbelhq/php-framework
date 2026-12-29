@@ -16,5 +16,6 @@
     <php>
         <!-- PHP then puts the values that it receives in its exceptions: none may reach a log. -->
         <ini name="zend.exception_ignore_args" value="0"/>
+        <ini name="zend.exception_string_param_max_len" value="15"/>
     </php>
 </phpunit>
