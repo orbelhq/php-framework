@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Validation;
+
+use Orbel\Domain\Error\Invalid;
+use Orbel\Number\InvalidNumber;
+use Override;
+use ReflectionClass;
+use stdClass;
+
+/** @internal */
+final readonly class ObjectReader implements ValueReader
+{
+    /**
+     * @param ReflectionClass<object> $class
+     * @param array<string, Field> $fields by the name that the caller writes
+     * @param array<string, self> $parts by property: their fields are beside the others, such as `limit` and `cursor`
+     */
+    public function __construct(private ReflectionClass $class, public array $fields, private array $parts = []) {}
+
+    #[Override]
+    public function read(mixed $sent, FieldPath $path): ?object
+    {
+        if (!$sent instanceof stdClass) {
+            $path->refuse('wrong_type', 'must be an object');
+
+            return null;
+        }
+
+        $given = get_object_vars($sent);
+        $values = $this->values($given, $path);
+
+        $ofTheParts = array_column($this->parts, 'fields');
+
+        foreach (array_keys(array_diff_key($given, $this->fields, ...$ofTheParts)) as $unknown) {
+            $path->in($unknown)->refuse('unknown_field', 'is not known');
+        }
+
+        return $path->isRefused() ? null : $this->build($values, $path);
+    }
+
+    /**
+     * @param array<mixed> $given
+     * @return array<string, mixed>
+     */
+    private function values(array $given, FieldPath $path): array
+    {
+        $values = [];
+
+        foreach ($this->fields as $name => $field) {
+            if (array_key_exists($name, $given)) {
+                $values[$field->property] = $field->value->read($given[$name], $path->in($name));
+            } elseif ($field->isRequired) {
+                $path->in($name)->refuse('required', 'is required');
+            }
+        }
+
+        foreach ($this->parts as $property => $part) {
+            $values[$property] = $part->read((object) array_intersect_key($given, $part->fields), $path);
+        }
+
+        return $values;
+    }
+
+    /** @param array<string, mixed> $values */
+    private function build(array $values, FieldPath $path): ?object
+    {
+        try {
+            return $this->class->getConstructor() === null
+                ? $this->fill($values)
+                : $this->class->newInstanceArgs($values);
+        } catch (Invalid|InvalidNumber $refusal) {
+            $path->refuse(ErrorCode::of($refusal), $refusal->getMessage());
+
+            return null;
+        }
+    }
+
+    /** @param array<string, mixed> $values */
+    private function fill(array $values): object
+    {
+        $object = $this->class->newInstance();
+
+        foreach ($values as $name => $value) {
+            $this->class->getProperty($name)->setValue($object, $value);
+        }
+
+        return $object;
+    }
+}

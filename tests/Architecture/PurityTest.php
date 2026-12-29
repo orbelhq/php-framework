@@ -13,7 +13,7 @@ final class PurityTest extends TestCase
     private const string FOLDER = __DIR__ . '/../../src/';
 
     private const array PURE_NAMES = [
-        'Domain/' => [],
+        'Domain/' => ['Attribute'],
         'Domain/Error/' => ['Exception'],
         'Number/' => ['BcMath\Number', 'LogicException', 'Override', 'RoundingMode', 'RuntimeException', 'TypeError'],
     ];
@@ -124,7 +124,9 @@ final class PurityTest extends TestCase
 
     private static function isCall(PhpToken $token, ?PhpToken $before, ?PhpToken $after): bool
     {
-        $ofAClass = [T_FUNCTION, T_NEW, T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR];
+        $ofAClass = [
+            T_ATTRIBUTE, T_FUNCTION, T_NEW, T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR,
+        ];
 
         return $token->is(T_STRING) && $after?->text === '(' && $before?->is($ofAClass) !== true;
     }

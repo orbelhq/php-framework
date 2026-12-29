@@ -133,7 +133,7 @@ final class ExceptionFields
     private static function joined(array $messages): string
     {
         $left = count($messages);
-        $room = JsonLine::LONGEST_VALUE - strlen(self::BETWEEN_MESSAGES) * ($left - 1);
+        $room = JsonLine::MAX_VALUE - strlen(self::BETWEEN_MESSAGES) * ($left - 1);
         uasort($messages, static fn(string $a, string $b): int => JsonLine::size($a) <=> JsonLine::size($b));
 
         foreach ($messages as $position => $message) {
@@ -168,9 +168,9 @@ final class ExceptionFields
         $calls = [];
 
         foreach ($error->getTrace() as $call) {
-            $place = ($call['file'] ?? 'php') . ':' . ($call['line'] ?? 0);
+            $location = ($call['file'] ?? 'php') . ':' . ($call['line'] ?? 0);
             $method = ($call['class'] ?? '') . ($call['type'] ?? '') . $call['function'];
-            $calls[] = "{$place} {$method}";
+            $calls[] = "{$location} {$method}";
         }
 
         return $calls;

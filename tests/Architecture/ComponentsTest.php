@@ -12,9 +12,16 @@ final class ComponentsTest extends TestCase
 {
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
+        'Action' => [],
+        'Config' => ['Observability'],
+        'Console' => ['Config', 'Container', 'Routing'],
+        'Container' => ['Routing'],
         'Domain' => [],
+        'Http' => ['Action', 'Domain', 'Number', 'Observability', 'Validation'],
         'Number' => [],
         'Observability' => [],
+        'Routing' => ['Action', 'Domain', 'Http', 'Observability', 'Validation'],
+        'Validation' => ['Action', 'Domain', 'Number'],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void

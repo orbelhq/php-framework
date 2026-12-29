@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Routing;
+
+use LogicException;
+use Orbel\Action\Paging;
+use Orbel\Domain\Identifier;
+use ReflectionNamedType;
+use ReflectionProperty;
+
+/** @internal */
+final class RouteCheck
+{
+    private const string FORM = '#\A/v[1-9]\d*(?:/[a-z0-9]+(?:-[a-z0-9]+)*|/\{[a-z][A-Za-z0-9]*\})+\z#';
+
+    public static function check(Route $route, ActionMethod $call): void
+    {
+        preg_match_all('/\{\w+\}/', $route->path, $values);
+
+        if (preg_match(self::FORM, $route->path) !== 1 || $values[0] !== array_unique($values[0])) {
+            throw self::refusal(
+                $route,
+                'write the version, then plural names in small letters, such as /v1/order-items/{itemId} (H1).',
+            );
+        }
+
+        if ($route->maxItems !== Paging::MAX && !$call->givesAPage()) {
+            throw self::refusal($route, '->maxPageSize() is for a list, that returns a Page (P22).');
+        }
+
+        self::checkVersion($route, $call);
+        self::checkIdentifier($route, $call);
+        $otherwise = $route->feature?->otherwise();
+
+        if ($otherwise !== null && $otherwise->shape() !== $call->shape()) {
+            throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
+        }
+    }
+
+    private static function checkVersion(Route $route, ActionMethod $call): void
+    {
+        $view = $call->view();
+
+        if ($route->etag !== null && ($call->givesAPage() || self::requiredType($view, $route->etag) !== 'int')) {
+            throw self::refusal(
+                $route,
+                "->etag('{$route->etag}') names a field of the view that is an int, such as 'version' (E11).",
+            );
+        }
+    }
+
+    private static function checkIdentifier(Route $route, ActionMethod $call): void
+    {
+        if ($route->status !== 201 && !$call->givesAPage()) {
+            return;
+        }
+
+        $view = $call->view();
+
+        if (!is_subclass_of(self::requiredType($view, 'id'), Identifier::class)) {
+            $rule = $call->givesAPage() ? 'the next page starts after it (E9)' : 'Location ends with it (E11)';
+
+            throw self::refusal($route, "{$view} shows its id, an identifier: {$rule}.");
+        }
+    }
+
+    /** @param class-string $view */
+    private static function requiredType(string $view, string $field): string
+    {
+        $type = property_exists($view, $field) ? new ReflectionProperty($view, $field)->getType() : null;
+
+        return $type instanceof ReflectionNamedType && !$type->allowsNull() ? $type->getName() : '';
+    }
+
+    private static function refusal(Route $route, string $correction): LogicException
+    {
+        return new LogicException("{$route->method} {$route->path}: {$correction}");
+    }
+}

@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Http\Library;
+
+use LogicException;
+use Orbel\Action\Caller;
+
+final readonly class RemoveBook
+{
+    public function run(Caller $caller, BookId $bookId): void
+    {
+        if ($bookId->value === '') {
+            throw new LogicException('An address always has a value.');
+        }
+    }
+}

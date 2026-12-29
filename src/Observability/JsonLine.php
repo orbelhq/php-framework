@@ -11,9 +11,9 @@ namespace Orbel\Observability;
  */
 final class JsonLine
 {
-    public const int LONGEST_VALUE = 1_024;
+    public const int MAX_VALUE = 1_024;
 
-    private const int LONGEST_LINE = 4_096;
+    private const int MAX_LINE = 4_096;
 
     public const string TRUNCATED = 'truncated';
 
@@ -61,7 +61,7 @@ final class JsonLine
         $part = self::json($name) . ':' . $this->value($value);
         $size = strlen($part) + 1;
 
-        if ($this->size + $size > self::LONGEST_LINE) {
+        if ($this->size + $size > self::MAX_LINE) {
             $this->isCut = true;
 
             return;
@@ -90,7 +90,7 @@ final class JsonLine
 
     private function shortened(string $value): string
     {
-        $kept = self::cut($value, self::LONGEST_VALUE);
+        $kept = self::cut($value, self::MAX_VALUE);
         $this->isCut = $this->isCut || $kept !== $value;
 
         return self::json($kept);
