@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Routing;
+
+use LogicException;
+use Orbel\Routing\ActionMethod;
+use Orbel\Tests\Routing\Library\BookQueries;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class ActionMethodTest extends TestCase
+{
+    /** @param class-string $action */
+    #[TestWith(['Shop\CloseShop', 'PHP does not find the class Shop\CloseShop.'], 'a class that is not there')]
+    #[TestWith([BookQueries::class, 'BookQueries has no method run() (E1).'], 'a method that is not there')]
+    public function testSaysWhatIsMissing(string $action, string $sentence): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($sentence);
+
+        ActionMethod::of($action, 'run');
+    }
+}

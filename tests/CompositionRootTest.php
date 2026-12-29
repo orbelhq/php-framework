@@ -88,6 +88,7 @@ final class CompositionRootTest extends TestCase
     #[TestWith(['feature-input', 'receives and returns the same'], 'two inputs for one address')]
     #[TestWith(['hidden', 'would keep $total from one request to the next.'], 'a parent that remembers')]
     #[TestWith(['missing', 'implements Missing'], 'no class for an interface')]
+    #[TestWith(['static-variable', 'run() would keep $total from one request to the next.'], 'a static variable')]
     public function testRefusesAProjectThatItCannotBuild(string $fault, string $sentence): void
     {
         $address = TestDatabase::empty('sqlite:')->address;
