@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Number;
+namespace Orbel\Number;
 
-use Orbel\Kernel\Domain\Error\Invalid;
+use Orbel\Domain\Error\Invalid;
 use Override;
 
 final class InvalidNumber extends Invalid

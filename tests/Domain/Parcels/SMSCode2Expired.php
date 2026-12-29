@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Parcels;
+namespace Orbel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Domain\Error\Conflict;
+use Orbel\Domain\Error\Conflict;
 use Override;
 
 final class SMSCode2Expired extends Conflict

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Number;
+namespace Orbel\Number;
 
 use BcMath\Number as Exact;
 use LogicException;

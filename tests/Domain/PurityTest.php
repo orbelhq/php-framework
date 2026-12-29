@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain;
+namespace Orbel\Tests\Domain;
 
 use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,7 +15,7 @@ final class PurityTest extends TestCase
     private const array PURE_NAMES = [
         'Domain/' => [],
         'Domain/Error/' => ['Exception'],
-        'Number/' => ['BcMath\Number', 'LogicException', 'Orbel\Kernel\Domain\Error\Invalid', 'Override', 'RoundingMode'],
+        'Number/' => ['BcMath\Number', 'LogicException', 'Orbel\Domain\Error\Invalid', 'Override', 'RoundingMode'],
     ];
 
     private const array PURE_FUNCTIONS = [

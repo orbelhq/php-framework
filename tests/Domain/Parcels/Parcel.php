@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Tests\Domain\Parcels;
+namespace Orbel\Tests\Domain\Parcels;
 
-use Orbel\Kernel\Domain\AggregateRoot;
+use Orbel\Domain\AggregateRoot;
 
 final class Parcel extends AggregateRoot
 {

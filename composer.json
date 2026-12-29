@@ -52,19 +52,19 @@
     },
     "autoload": {
         "psr-4": {
-            "Orbel\\Kernel\\": "src/"
+            "Orbel\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Orbel\\Kernel\\Tests\\": "tests/"
+            "Orbel\\Tests\\": "tests/"
         }
     },
     "minimum-stability": "stable",
     "prefer-stable": true,
     "extra": {
         "branch-alias": {
-            "4.x-dev": "4.0.x-dev"
+            "dev-main": "4.0.x-dev"
         }
     },
     "config": {

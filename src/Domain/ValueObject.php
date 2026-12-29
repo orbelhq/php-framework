@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Kernel\Domain;
+namespace Orbel\Domain;
 
 abstract readonly class ValueObject {}
