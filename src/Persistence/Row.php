@@ -60,6 +60,7 @@ final readonly class Row
             : throw self::refusal($column, 'a time');
     }
 
+    /** For a column that stores a `Number`, or for its sum. A count is an `integer()`. */
     public function number(string $column): Number
     {
         return StoredNumber::read($this->integer($column));

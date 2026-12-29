@@ -8,6 +8,8 @@ namespace Orbel\Application;
 final readonly class Page
 {
     /**
+     * `nextCursor` is null on the last page.
+     *
      * @internal
      * @param list<T> $items
      */

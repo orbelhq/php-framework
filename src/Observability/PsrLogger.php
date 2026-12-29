@@ -11,6 +11,7 @@ use Psr\Log\LogLevel;
 use Stringable;
 use Throwable;
 
+/** @internal */
 final class PsrLogger extends AbstractLogger
 {
     private const string EVENT = 'library.message';

@@ -53,7 +53,7 @@ final class StatementTest extends TestCase
     public function testRefusesAFloat(): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The kernel does not store a value of the type float.');
+        $this->expectExceptionMessage('The core does not store a value of the type float.');
 
         Statement::of('SELECT ?', [0.1]);
     }

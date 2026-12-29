@@ -27,7 +27,7 @@ final class ColumnValue
             $value instanceof DateTimeImmutable => self::time($value),
             $value instanceof ValueObject => self::only($value),
             default => throw new LogicException(
-                'The kernel does not store a value of the type ' . get_debug_type($value) . '. '
+                'The core does not store a value of the type ' . get_debug_type($value) . '. '
                 . 'A number with a point is a Number (C25).',
             ),
         };

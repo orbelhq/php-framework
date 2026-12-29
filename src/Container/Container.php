@@ -17,7 +17,7 @@ final class Container
     /** @var array<class-string, true> what is being built, in order */
     private array $open = [];
 
-    /** @param array<class-string, object> $built what the kernel gives to a project */
+    /** @param array<class-string, object> $built what the core gives to a project */
     public function __construct(private readonly ProjectFolder $project, private array $built) {}
 
     /** @param class-string $type */

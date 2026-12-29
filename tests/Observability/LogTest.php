@@ -130,7 +130,7 @@ final class LogTest extends TestCase
         self::assertArrayNotHasKey('request_id', self::line($reader));
     }
 
-    public function testNeverHidesTheFieldsOfTheKernel(): void
+    public function testNeverHidesTheFieldsOfTheCore(): void
     {
         $reader = self::start(new HiddenFields('id,service,name,type,message'));
         Log::withContext(['request_id' => 'demo-1'], static fn() => Log::exception(new LogicException('Broken')));

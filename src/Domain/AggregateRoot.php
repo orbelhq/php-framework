@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Domain;
 
+/** What is loaded, changed and stored as one, such as an order with its lines. */
 abstract class AggregateRoot
 {
     /** @var list<object> */

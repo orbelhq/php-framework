@@ -102,6 +102,7 @@ final class Route
         return new self('POST', "{$path}/search", $action, $actionMethod, 200, true);
     }
 
+    /** Anybody can call it, without signing in. */
     public function public(): self
     {
         $this->isPublic = true;
@@ -109,7 +110,11 @@ final class Route
         return $this;
     }
 
-    /** @param ?class-string $otherwise */
+    /**
+     * Only for the callers for whom this feature is open. For the others, the route does not exist.
+     *
+     * @param ?class-string $otherwise the action that answers them instead
+     */
     public function feature(string $name, ?string $otherwise = null): self
     {
         $this->feature = new Feature($name, $otherwise);

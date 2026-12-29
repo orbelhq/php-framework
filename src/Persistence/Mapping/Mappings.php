@@ -67,7 +67,7 @@ final class Mappings
     {
         if ($parts === []) {
             throw new LogicException(
-                "{$class->getName()} has no field in its constructor, so the kernel cannot store or show it (D1).",
+                "{$class->getName()} has no field in its constructor, so the core cannot store or show it (D1).",
             );
         }
 
@@ -165,7 +165,7 @@ final class Mappings
             if (!$class->hasProperty($field->getName())) {
                 throw new LogicException(
                     self::nameOf($field) . ' is not a property. '
-                    . 'Write public or private before it, so that the kernel finds it again (D1).',
+                    . 'Write public or private before it, so that the core finds it again (D1).',
                 );
             }
 
@@ -190,7 +190,7 @@ final class Mappings
     private static function refusal(ReflectionParameter $field): LogicException
     {
         return new LogicException(
-            self::nameOf($field) . ' has a type that the kernel does not store. '
+            self::nameOf($field) . ' has a type that the core does not store. '
             . 'Write a text, an int, a bool, a time, a Number, an enum, an identifier, '
             . 'or a class that extends ValueObject and holds them (D1).',
         );

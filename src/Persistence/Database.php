@@ -26,7 +26,7 @@ final readonly class Database
     }
 
     /**
-     * `get(Order::class, 'FROM orders WHERE id = ?', $id)`: the kernel names the columns, and the others wait.
+     * `get(Order::class, 'FROM orders WHERE id = ?', $id)`: the core names the columns, and the others wait.
      *
      * @template T of AggregateRoot
      * @param class-string<T> $class
@@ -90,7 +90,7 @@ final readonly class Database
         unset($this->stored[$aggregate]);
     }
 
-    /** The others wait 5 seconds at most. */
+    /** Only one action at a time holds this name, until its transaction ends. The others wait 5 seconds at most. */
     public function lock(string $name): void
     {
         $slot = crc32($name) % self::SLOTS;
