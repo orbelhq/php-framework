@@ -11,6 +11,7 @@ use Orbel\Config\Settings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Outcome;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -42,11 +43,14 @@ final class CompositionRootTest extends TestCase
         self::assertSame([503, 'busy'], [$outcome->response->status, $outcome->errorCode]);
     }
 
-    public function testGivesALoggerToAnInstalledPackage(): void
+    public function testWritesWhatALibraryLogs(): void
     {
         $root = self::migrated(TestDatabase::empty('sqlite:')->address);
+        $logs = Reader::ofTheLogs();
 
-        self::assertSame(204, self::call($root, '/v1/library-messages', 'POST')->response->status);
+        self::call($root, '/v1/library-messages', 'POST');
+
+        self::assertContains('library.message', array_column($logs->lines(), 'event.name'));
     }
 
     public function testRefusesACopyOfAnotherType(): void

@@ -15,6 +15,8 @@ use ReflectionClass;
 /** @internal */
 final readonly class ProjectFolder
 {
+    private const string PHP_FILE = '~^(/\w+)+\.php$~';
+
     public function __construct(public string $root) {}
 
     /** @return list<Route> none in a project that has just been created */
@@ -51,9 +53,8 @@ final readonly class ProjectFolder
         $domain = explode('/', substr($file, strlen($sources)))[0];
         $insideOfTheDomain = substr($file, strlen("{$sources}{$domain}"), -strlen('.php'));
         $namespace = substr($contract, 0, -strlen($insideOfTheDomain));
-        $classes = self::infrastructure("{$sources}{$domain}", $namespace);
         $found = array_values(array_filter(
-            $classes,
+            self::classesOfInfrastructure("{$sources}{$domain}", $namespace),
             static fn(string $class): bool => is_subclass_of($class, $contract),
         ));
 
@@ -64,17 +65,22 @@ final readonly class ProjectFolder
         };
     }
 
-    /** @return list<string> the names of its classes: a namespace follows its folder */
-    private static function infrastructure(string $domain, string $namespace): array
+    /** @return list<string> their names: a namespace follows its folder */
+    private static function classesOfInfrastructure(string $domain, string $namespace): array
     {
+        $files = self::files("{$domain}/Infrastructure");
+        // Another file, such as a template, would run if PHP looked for a class in it.
+        $isClass = static fn(string $file): bool => preg_match('~/[A-Z]\w*\.php$~', $file) === 1;
+        $classFiles = array_filter($files, $isClass);
+
         return array_map(
             static fn(string $file): string => $namespace
                 . strtr(substr($file, strlen($domain), -strlen('.php')), '/', '\\'),
-            self::files("{$domain}/Infrastructure"),
+            array_values($classFiles),
         );
     }
 
-    /** @return list<string> the PHP files, also in its folders, always in the same order */
+    /** @return list<string> the PHP files that no editor hides, also in its folders, always in the same order. */
     private static function files(string $folder): array
     {
         if (!is_dir($folder)) {
@@ -85,7 +91,10 @@ final readonly class ProjectFolder
         $paths = array_map(strval(...), array_keys(iterator_to_array(new RecursiveIteratorIterator($entries))));
         sort($paths);
 
-        return array_values(array_filter($paths, static fn(string $path): bool => str_ends_with($path, '.php')));
+        return array_values(array_filter(
+            $paths,
+            static fn(string $path): bool => preg_match(self::PHP_FILE, substr($path, strlen($folder))) === 1,
+        ));
     }
 
     /** @return non-empty-list<Route> */
