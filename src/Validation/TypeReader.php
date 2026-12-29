@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Validation;
+
+use BackedEnum;
+use DateTimeImmutable;
+use LogicException;
+use Orbel\Action\Paging;
+use Orbel\Domain\AggregateRoot;
+use Orbel\Domain\Identifier;
+use Orbel\Domain\ListOf;
+use Orbel\Domain\ValueObject;
+use Orbel\Number\Number;
+use ReflectionClass;
+use ReflectionNamedType;
+use ReflectionParameter;
+use ReflectionProperty;
+
+/** @internal */
+final class TypeReader
+{
+    /** @var array<class-string, true> the classes in progress, to refuse one that holds itself */
+    private array $open = [];
+
+    /**
+     * @param bool $isText whether the values come from an address, that only holds texts
+     * @param array<string, string> $headers the ones that hold a field of the input, by field
+     */
+    public function __construct(
+        private readonly bool $isText = false,
+        private readonly int $maxPage = Paging::MAX,
+        private readonly array $headers = [],
+    ) {}
+
+    /** @param class-string $class */
+    public function object(string $class): ObjectReader
+    {
+        $about = new ReflectionClass($class);
+
+        if (isset($this->open[$class]) || !$about->isInstantiable() || $about->isSubclassOf(AggregateRoot::class)) {
+            throw new LogicException(
+                "{$class} cannot be received. "
+                . 'Write a final class with its fields, that is not an aggregate and does not hold itself (E6).',
+            );
+        }
+
+        $this->open[$class] = true;
+        $fields = [];
+        $parts = [];
+
+        $received = $about->getConstructor()?->getParameters();
+
+        foreach ($received ?? $about->getProperties(ReflectionProperty::IS_PUBLIC) as $parameter) {
+            if (self::type($parameter) === Paging::class) {
+                $parts[$parameter->getName()] = $this->paging();
+            } else {
+                $fields[$this->header($parameter) ?? $parameter->getName()] = $this->field($parameter);
+            }
+        }
+
+        unset($this->open[$class]);
+
+        return new ObjectReader($about, $fields, $parts);
+    }
+
+    public function paging(): ObjectReader
+    {
+        return new ObjectReader(new ReflectionClass(Paging::class), [
+            'limit' => new Field('limit', $this->sent(new NumberReader(new Between(1, $this->maxPage))), false),
+            'cursor' => new Field('cursor', new TextReader(), false),
+        ]);
+    }
+
+    private function header(ReflectionParameter|ReflectionProperty $parameter): ?string
+    {
+        return count($this->open) === 1 ? $this->headers[$parameter->getName()] ?? null : null;
+    }
+
+    private function field(ReflectionParameter|ReflectionProperty $parameter): Field
+    {
+        if ($parameter instanceof ReflectionProperty && ($parameter->isStatic() || $parameter->isVirtual())) {
+            throw new LogicException(
+                self::name($parameter) . ' is static or computed: nobody can send it. Write a plain field (E6).',
+            );
+        }
+
+        $isOptional = $parameter instanceof ReflectionProperty
+            ? $parameter->hasDefaultValue()
+            : $parameter->isDefaultValueAvailable();
+
+        if (!$isOptional && $parameter->getType()?->allowsNull() === true) {
+            throw new LogicException(
+                self::name($parameter) . ' can be missing. Write its default, such as = null (E7).',
+            );
+        }
+
+        $reader = $this->header($parameter) === null ? $this : clone($this, ['isText' => true]);
+
+        return new Field($parameter->getName(), $reader->value($parameter), !$isOptional);
+    }
+
+    public function value(ReflectionParameter|ReflectionProperty $parameter): ValueReader
+    {
+        $value = $this->ofType($parameter);
+
+        if ($this->isText && ($value instanceof ListReader || $value instanceof ObjectReader)) {
+            throw new LogicException(self::name($parameter) . ' has several values. Only a JSON body holds them (E2).');
+        }
+
+        return $value;
+    }
+
+    private function ofType(ReflectionParameter|ReflectionProperty $parameter): ValueReader
+    {
+        $name = self::type($parameter);
+        $limits = Limits::of($parameter, self::name($parameter));
+
+        return match (true) {
+            $name === 'string' => self::text($limits),
+            $name === 'int' => $this->sent(new NumberReader(...array_filter([$limits->between]))),
+            $name === 'bool' => $this->sent(new BooleanReader()),
+            $name === 'array' => new ListReader($this->item($parameter), ...array_filter([$limits->length])),
+            class_exists($name) => $this->ofClass($name, self::name($parameter)),
+            default => throw new LogicException(
+                self::name($parameter) . ' has a type that a caller cannot send. '
+                . 'Write a text, an int, a bool, a list, a time, an enum or a class. '
+                . 'A number with a point is a Number (C25).',
+            ),
+        };
+    }
+
+    private static function type(ReflectionParameter|ReflectionProperty $parameter): string
+    {
+        $type = $parameter->getType();
+
+        return $type instanceof ReflectionNamedType ? $type->getName() : '';
+    }
+
+    private function item(ReflectionParameter|ReflectionProperty $parameter): ValueReader
+    {
+        $list = ($parameter->getAttributes(ListOf::class)[0] ?? null)?->newInstance();
+
+        if ($list === null || !class_exists($list->type)) {
+            throw new LogicException(
+                self::name($parameter) . ' is a list. Say its class, such as #[ListOf(PhoneNumber::class)] (E6).',
+            );
+        }
+
+        return $this->ofClass($list->type, self::name($parameter));
+    }
+
+    /** @param class-string $class */
+    private function ofClass(string $class, string $field): ValueReader
+    {
+        return match (true) {
+            $class === DateTimeImmutable::class => new DateTimeReader(),
+            is_subclass_of($class, BackedEnum::class) => $this->choice($class::cases()),
+            new ReflectionClass($class)->isInternal() => throw new LogicException(
+                "{$field} is a {$class}, that PHP builds. Receive a DateTimeImmutable, a Number or your class (E6).",
+            ),
+            $class === Number::class,
+            is_subclass_of($class, Identifier::class) => new ValueObjectReader(new ReflectionClass($class)),
+            is_subclass_of($class, ValueObject::class) => $this->valueObject($class),
+            default => $this->object($class),
+        };
+    }
+
+    /** @param list<BackedEnum> $cases */
+    private function choice(array $cases): ValueReader
+    {
+        $reader = new ChoiceReader($cases);
+
+        return is_int(array_first($cases)?->value) ? $this->sent($reader) : $reader;
+    }
+
+    /** @param class-string<ValueObject> $class */
+    private function valueObject(string $class): ValueReader
+    {
+        $object = $this->object($class);
+
+        $only = count($object->fields) === 1 ? array_first($object->fields)->value : null;
+
+        return $only === null ? $object : new ValueObjectReader(new ReflectionClass($class), $only);
+    }
+
+    private function sent(ValueReader $value): ValueReader
+    {
+        return $this->isText ? new FromText($value) : $value;
+    }
+
+    private static function text(Limits $limits): ValueReader
+    {
+        return $limits->choice === null
+            ? new TextReader(...array_filter([$limits->length]))
+            : new ChoiceReader($limits->choice->texts);
+    }
+
+    private static function name(ReflectionParameter|ReflectionProperty $parameter): string
+    {
+        return $parameter->getDeclaringClass()?->getName() . '::$' . $parameter->getName();
+    }
+}

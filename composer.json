@@ -45,14 +45,24 @@
     "require": {
         "php": ">=8.5",
         "ext-bcmath": "*",
+        "ext-ctype": "*",
+        "ext-filter": "*",
         "ext-mbstring": "*",
+        "ext-pcntl": "*",
         "ext-pdo": "*",
         "psr/log": "^3.0"
     },
     "replace": {
+        "orbel/action": "self.version",
+        "orbel/config": "self.version",
+        "orbel/console": "self.version",
+        "orbel/container": "self.version",
         "orbel/domain": "self.version",
+        "orbel/http": "self.version",
         "orbel/number": "self.version",
-        "orbel/observability": "self.version"
+        "orbel/observability": "self.version",
+        "orbel/routing": "self.version",
+        "orbel/validation": "self.version"
     },
     "provide": {
         "psr/log-implementation": "3.0"
@@ -68,7 +78,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Orbel\\Tests\\": "tests/"
+            "Orbel\\Tests\\": "tests/",
+            "Witness\\": "tests/Witness/src/"
         }
     },
     "minimum-stability": "stable",

@@ -22,7 +22,7 @@ abstract class DomainError extends Exception
     }
 
     /** The code that a caller receives: `OrderAlreadyShipped` is `order_already_shipped`. */
-    public function reason(): string
+    public function errorCode(): string
     {
         $name = substr((string) strrchr('\\' . static::class, '\\'), 1);
 

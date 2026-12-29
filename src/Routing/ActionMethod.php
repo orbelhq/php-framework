@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Routing;
+
+use Closure;
+use LogicException;
+use Orbel\Action\Page;
+use Orbel\Action\View;
+use Orbel\Domain\ListOf;
+use ReflectionMethod;
+use ReflectionNamedType;
+
+/** @internal */
+final readonly class ActionMethod
+{
+    /** @param class-string $action */
+    private function __construct(public ReflectionMethod $method, private string $action) {}
+
+    /** @param class-string $action */
+    public static function of(string $action, string $method): self
+    {
+        if (!method_exists($action, $method)) {
+            throw new LogicException("{$action} has no method {$method}() (E1).");
+        }
+
+        return new self(new ReflectionMethod($action, $method), $action);
+    }
+
+    /** @return Closure(mixed...): (View|Page<View>|null) */
+    public function start(): Closure
+    {
+        return $this->method->getClosure(new ($this->action)());
+    }
+
+    public function givesAPage(): bool
+    {
+        return $this->answers() === Page::class;
+    }
+
+    public function givesNothing(): bool
+    {
+        return $this->answers() === 'void';
+    }
+
+    /**
+     * The documentation describes what an address answers, so its class is known at the start.
+     *
+     * @return class-string<View>
+     */
+    public function view(): string
+    {
+        $type = $this->givesAPage() ? $this->item() : $this->answers();
+
+        return match (true) {
+            is_subclass_of($type, View::class) => $type,
+            $this->givesNothing() => View::class,
+            default => throw new LogicException(
+                "{$this->name()} returns a class that extends View, a Page or void (E9).",
+            ),
+        };
+    }
+
+    public function name(): string
+    {
+        return "{$this->action}::{$this->method->getName()}()";
+    }
+
+    public function shape(): string
+    {
+        $shapes = [];
+
+        foreach ($this->method->getParameters() as $parameter) {
+            $shapes[] = "{$parameter->getType()} \${$parameter->getName()}";
+        }
+
+        return implode(', ', $shapes) . ': ' . $this->answers();
+    }
+
+    private function item(): string
+    {
+        $attributes = $this->method->getAttributes(ListOf::class);
+
+        if ($attributes === []) {
+            throw new LogicException(
+                "{$this->name()} returns a Page. Say what it holds, such as #[ListOf(OrderView::class)] (E9).",
+            );
+        }
+
+        return $attributes[0]->newInstance()->type;
+    }
+
+    private function answers(): string
+    {
+        $type = $this->method->getReturnType();
+
+        return $type instanceof ReflectionNamedType ? $type->getName() : '';
+    }
+}

@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Validation;
+
+/** @internal */
+final readonly class Fault
+{
+    /** @param array<string, int|list<int|string>> $limits */
+    public function __construct(
+        public string $field,
+        public string $code,
+        public string $message,
+        public array $limits = [],
+    ) {}
+}

@@ -1,0 +1,46 @@
+{
+    "name": "orbel/container",
+    "description": "Reads a project and builds its classes, once, when it starts.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://orbelhq.com",
+    "authors": [
+        {
+            "name": "Hassane Dao",
+            "homepage": "https://github.com/daohassane"
+        },
+        {
+            "name": "Houssene Dao",
+            "homepage": "https://github.com/houssenedao"
+        },
+        {
+            "name": "Orbel contributors",
+            "homepage": "https://github.com/orbelhq/php-framework/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/orbelhq/php-framework/issues",
+        "source": "https://github.com/orbelhq/php-framework",
+        "docs": "https://orbelhq.com/docs",
+        "rss": "https://orbelhq.com/blog/feed.xml",
+        "security": "https://github.com/orbelhq/.github/blob/main/SECURITY.md"
+    },
+    "require": {
+        "php": ">=8.5",
+        "orbel/routing": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Orbel\\Container\\": ""
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "5.0.x-dev",
+            "4.x-dev": "4.0.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

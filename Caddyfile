@@ -1,0 +1,39 @@
+{
+	admin off
+	auto_https off
+	shutdown_delay {$SHUTDOWN_DELAY}
+	grace_period 25s
+	log {
+		output stderr
+		level ERROR
+	}
+	servers {
+		timeouts {
+			read_header 5s
+			read_body 15s
+			# PHP ends an answer after 30 seconds, or after the time that its route accepts, 5 minutes at most.
+			write 5m10s
+			idle 2m
+		}
+	}
+	frankenphp {
+		php_ini {
+			display_errors off
+			expose_php off
+			enable_post_data_reading off
+		}
+		worker {
+			file {$ORBEL_KERNEL}/public/index.php
+			num 16
+		}
+	}
+}
+
+http://:{$PORT} {
+	@leaving `{http.shutting_down} == true && {http.request.orig_uri.path} == "/health/ready"`
+	respond @leaving 503
+	root * {$ORBEL_KERNEL}/public
+	header -Server
+	rewrite * /index.php
+	php
+}

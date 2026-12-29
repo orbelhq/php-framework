@@ -31,7 +31,7 @@ final class DomainErrorTest extends TestCase
         $error = new $refusal();
 
         self::assertInstanceOf($kind, $error);
-        self::assertSame($code, $error->reason());
+        self::assertSame($code, $error->errorCode());
     }
 
     #[TestWith(['CI', false], 'a right code')]

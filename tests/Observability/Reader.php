@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
+use Orbel\Observability\Log;
+use Orbel\Observability\Logger;
 use Orbel\Observability\Output;
 use RuntimeException;
 
@@ -28,6 +30,14 @@ final readonly class Reader
         stream_set_blocking($reader, false);
 
         return new self($reader, $writer);
+    }
+
+    public static function ofTheLogs(): self
+    {
+        $reader = self::open();
+        Log::start(new Logger($reader->output()));
+
+        return $reader;
     }
 
     public function output(): Output
