@@ -7,9 +7,10 @@ namespace Orbel\Tests\Persistence\Engine;
 use LogicException;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Engine\MySql;
+use Orbel\Persistence\Engine\OpenConnection;
+use Orbel\Persistence\Engine\Result;
+use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
-use Orbel\Tests\Persistence\Refusal;
-use PDO;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class MySqlTest extends TestCase
     {
         $engine = DatabaseUrl::engine('DATABASE_URL', 'mysql://ann@db/shop', []);
 
-        self::assertSame($failure, $engine->failure(Refusal::ofMySql($number)));
+        self::assertSame($failure, $engine->failure(new SqlError('HY000', 'It failed.', $number)));
     }
 
     public function testRefusesMariaDb(): void
@@ -42,8 +43,8 @@ final class MySqlTest extends TestCase
 
     public function testDoesNotMigrateDuringAnotherMigrate(): void
     {
-        $server = self::createStub(PDO::class);
-        $server->method('query')->willReturn(new PDO('sqlite::memory:')->query("SELECT '0'"));
+        $server = self::createStub(OpenConnection::class);
+        $server->method('query')->willReturn(new Result([['0']], 1));
         $engine = DatabaseUrl::engine('DATABASE_URL', 'mysql://ann@db/shop', []);
 
         $this->expectException(RuntimeException::class);

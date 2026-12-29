@@ -15,7 +15,6 @@ use Orbel\Persistence\Statement;
 use Override;
 use PDO;
 use Pdo\Sqlite as Driver;
-use PDOException;
 
 /** @internal */
 final readonly class Sqlite implements Engine
@@ -43,7 +42,7 @@ final readonly class Sqlite implements Engine
 
     /** Creating the file here would hide a wrong address, and answer with an empty database. */
     #[Override]
-    public function open(): PDO
+    public function open(): OpenConnection
     {
         if (!is_file($this->file)) {
             throw new InvalidArgumentException(
@@ -52,15 +51,15 @@ final readonly class Sqlite implements Engine
             );
         }
 
-        $pdo = new PDO("sqlite:{$this->file}", options: [
+        $server = PdoConnection::open(fn(): PDO => new PDO("sqlite:{$this->file}", options: [
             PDO::ATTR_TIMEOUT => 5,
             Driver::ATTR_OPEN_FLAGS => Driver::OPEN_READWRITE,
-        ]);
-        $pdo->exec('PRAGMA journal_mode = WAL');
-        $pdo->exec('PRAGMA synchronous = FULL');
-        $pdo->exec('PRAGMA foreign_keys = ON');
+        ]));
+        $server->run('PRAGMA journal_mode = WAL');
+        $server->run('PRAGMA synchronous = FULL');
+        $server->run('PRAGMA foreign_keys = ON');
 
-        return $pdo;
+        return $server;
     }
 
     #[Override]
@@ -72,9 +71,9 @@ final readonly class Sqlite implements Engine
     }
 
     #[Override]
-    public function read(PDO $pdo, Closure $work): mixed
+    public function read(OpenConnection $server, Closure $work): mixed
     {
-        $pdo->exec('PRAGMA query_only = ON');
+        $server->run('PRAGMA query_only = ON');
 
         return $work();
     }
@@ -105,30 +104,30 @@ final readonly class Sqlite implements Engine
     }
 
     #[Override]
-    public function unsafeReason(PDO $pdo): string
+    public function unsafeReason(OpenConnection $server): string
     {
         return '';
     }
 
     /** A file has no accounts. */
     #[Override]
-    public function canDropTables(PDO $pdo): bool
+    public function canDropTables(OpenConnection $server): bool
     {
         return false;
     }
 
     #[Override]
-    public function migrate(PDO $pdo, Closure $work): void
+    public function migrate(OpenConnection $server, Closure $work): void
     {
-        $pdo->exec('PRAGMA query_only = OFF');
-        $pdo->exec('BEGIN IMMEDIATE');
+        $server->run('PRAGMA query_only = OFF');
+        $server->run('BEGIN IMMEDIATE');
         $work();
-        $pdo->exec('COMMIT');
+        $server->run('COMMIT');
     }
 
     /** The migrations are already in one transaction. */
     #[Override]
-    public function together(PDO $pdo, Closure $work): void
+    public function together(OpenConnection $server, Closure $work): void
     {
         $work();
     }
@@ -146,34 +145,33 @@ final readonly class Sqlite implements Engine
     }
 
     #[Override]
-    public function failure(PDOException $error): Failure
+    public function failure(SqlError $error): Failure
     {
-        if (str_contains($error->getMessage(), 'no such table')) {
+        if (str_contains($error->sentence, 'no such table')) {
             return Failure::MissingTable;
         }
 
-        return match ($error->errorInfo[1] ?? 0) {
+        return match ($error->number) {
             self::BUSY, self::LOCKED => Failure::LockTimeout,
-            self::CONSTRAINT => str_contains($error->getMessage(), 'UNIQUE') ? Failure::Duplicate : Failure::Other,
+            self::CONSTRAINT => str_contains($error->sentence, 'UNIQUE') ? Failure::Duplicate : Failure::Other,
             default => Failure::Other,
         };
     }
 
     /** SQLite names the columns, `loans.book_id, loans.day`: the key is the one that holds them. */
     #[Override]
-    public function key(PDO $pdo, PDOException $error): string
+    public function key(OpenConnection $server, SqlError $error): string
     {
-        if (preg_match("/: index '(\w+)'/", $error->getMessage(), $named) === 1) {
+        if (preg_match("/: index '(\w+)'/", $error->sentence, $named) === 1) {
             return $named[1];
         }
 
-        preg_match_all('/(\w+)\.(\w+)(?:, |$)/', $error->getMessage(), $found);
-        $find = $pdo->prepare(<<<'SQL'
+        preg_match_all('/(\w+)\.(\w+)(?:, |$)/', $error->sentence, $found);
+        $find = Statement::of(<<<'SQL'
             SELECT k.name FROM pragma_index_list(?) k
             WHERE k."unique" = 1 AND (SELECT group_concat(c.name, ',') FROM pragma_index_info(k.name) c) = ?
-            SQL);
-        $find->execute([$found[1][0] ?? '', implode(',', $found[2])]);
-        $key = $find->fetchColumn();
+            SQL, [$found[1][0] ?? '', implode(',', $found[2])]);
+        $key = $server->query($find)->firstColumn()[0] ?? '';
 
         return is_string($key) ? $key : '';
     }

@@ -80,14 +80,25 @@ final readonly class CompositionRoot
     public function server(): Server
     {
         $proxies = Proxies::at($this->settings->trustedProxies());
+        $reads = $this->reads();
+        $handle = $this->appThatReads($reads)->handle(...);
 
-        return new Server($this->app()->handle(...), $this->settings->isLocal(), $proxies);
+        return new Server($handle, $reads->stopWaiting(...), $this->settings->isLocal(), $proxies);
     }
 
     public function app(): App
     {
+        return $this->appThatReads($this->reads());
+    }
+
+    private function reads(): ReadSide
+    {
+        return new ReadSide($this->main, $this->replica(), $this->transaction);
+    }
+
+    private function appThatReads(ReadSide $reads): App
+    {
         $clock = new SystemClock();
-        $reads = new ReadSide($this->main, $this->replica(), $this->transaction);
         $isIdempotent = $this->settings->isIdempotencyEnabled();
         $idempotency = $isIdempotent ? new Idempotency($this->transaction, $clock) : null;
         $features = new Features($reads, $this->settings->isLocal() ? FeatureState::on() : FeatureState::off());

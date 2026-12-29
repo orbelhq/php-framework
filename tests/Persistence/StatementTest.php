@@ -123,4 +123,11 @@ final class StatementTest extends TestCase
 
         Statement::of('SELECT ?', ["Ada\0Bob"]);
     }
+
+    public function testNumbersItsPlacesForPostgreSql(): void
+    {
+        $statement = Statement::of("SELECT '?', tags ?? ? FROM books WHERE id = ? -- ?", ['a', 7]);
+
+        self::assertSame("SELECT '?', tags ? $1 FROM books WHERE id = $2 -- ?", $statement->withNumberedPlaces());
+    }
 }

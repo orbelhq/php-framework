@@ -99,7 +99,7 @@ final class MigrationsTest extends TestCase
 
         $first = $this->refusal($base);
 
-        self::assertStringContainsString('already exists', $first);
+        self::assertStringStartsWith(self::FIRST . ': ', $first);
         self::assertSame($first, $this->refusal($base));
     }
 

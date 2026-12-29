@@ -10,8 +10,6 @@ use Orbel\Persistence\Failure;
 use Orbel\Persistence\Isolation;
 use Orbel\Persistence\PageCursor;
 use Orbel\Persistence\Statement;
-use PDO;
-use PDOException;
 
 /** @internal */
 interface Engine
@@ -24,7 +22,7 @@ interface Engine
     public function withStatementLimit(int $seconds): self;
 
     /** This connection only writes in a transaction that begins to write, or during a migration (D2). */
-    public function open(): PDO;
+    public function open(): OpenConnection;
 
     /** @return list<string> */
     public function begin(Isolation $isolation): array;
@@ -36,7 +34,7 @@ interface Engine
      * @param Closure(): T $work
      * @return T
      */
-    public function read(PDO $pdo, Closure $work): mixed;
+    public function read(OpenConnection $server, Closure $work): mixed;
 
     /** The lines after this one, found with the index of the column. */
     public function after(string $column, string $side, PageCursor $last): Statement;
@@ -49,19 +47,19 @@ interface Engine
     public function insertOrIgnore(string $insert): string;
 
     /** Empty when the kernel can trust this database. */
-    public function unsafeReason(PDO $pdo): string;
+    public function unsafeReason(OpenConnection $server): string;
 
-    public function canDropTables(PDO $pdo): bool;
+    public function canDropTables(OpenConnection $server): bool;
 
     /** @param Closure(): void $work */
-    public function migrate(PDO $pdo, Closure $work): void;
+    public function migrate(OpenConnection $server, Closure $work): void;
 
     /**
      * Keeps the lines that a migration writes with the record of its statement, so a cut never writes them twice.
      *
      * @param Closure(): void $work
      */
-    public function together(PDO $pdo, Closure $work): void;
+    public function together(OpenConnection $server, Closure $work): void;
 
     /**
      * One by one when a failure cannot undo them, all of it when it can.
@@ -72,7 +70,7 @@ interface Engine
 
     public function backup(): Backup;
 
-    public function failure(PDOException $error): Failure;
+    public function failure(SqlError $error): Failure;
 
-    public function key(PDO $pdo, PDOException $error): string;
+    public function key(OpenConnection $server, SqlError $error): string;
 }

@@ -7,10 +7,10 @@ namespace Orbel\Persistence;
 use Closure;
 use LogicException;
 use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Engine\OpenConnection;
+use Orbel\Persistence\Engine\Result;
+use Orbel\Persistence\Engine\SqlError;
 use Override;
-use PDO;
-use PDOException;
-use PDOStatement;
 use Throwable;
 
 /** @internal */
@@ -24,7 +24,7 @@ final class Connection implements Source
 
     public private(set) Engine $engine;
 
-    private ?PDO $pdo = null;
+    private ?OpenConnection $server = null;
 
     public function __construct(private readonly Engine $usual)
     {
@@ -49,32 +49,26 @@ final class Connection implements Source
         }
 
         // MySQL takes its limit when it opens.
-        [$this->engine, $this->pdo] = [$engine, null];
+        [$this->engine, $this->server] = [$engine, null];
 
         try {
             return $work();
         } finally {
-            [$this->engine, $this->pdo] = [$this->usual, null];
+            [$this->engine, $this->server] = [$this->usual, null];
         }
     }
 
     #[Override]
     public function rows(Statement $statement): array
     {
-        $rows = [];
-
-        foreach ($this->prepared($statement)->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $rows[] = new Row((array) $row);
-        }
-
-        return $rows;
+        return array_map(static fn(array $row): Row => new Row($row), $this->result($statement)->rows);
     }
 
     /** @return list<Row> what a read finds outside of a transaction */
     public function read(Statement $statement): array
     {
         $rows = fn(): array => $this->rows($statement);
-        $read = fn(PDO $pdo): array => $this->engine->read($pdo, $rows);
+        $read = fn(OpenConnection $server): array => $this->engine->read($server, $rows);
 
         return $this->withReconnection(fn(): array => $this->withDatabaseErrors($statement->sql, $read));
     }
@@ -82,7 +76,7 @@ final class Connection implements Source
     /** @return int how many lines it found */
     public function execute(Statement $statement): int
     {
-        return $this->prepared($statement)->rowCount();
+        return $this->result($statement)->count;
     }
 
     /**
@@ -95,7 +89,7 @@ final class Connection implements Source
      */
     private function withReconnection(Closure $work): mixed
     {
-        $wasOpen = $this->pdo !== null;
+        $wasOpen = $this->server !== null;
         $start = hrtime(true);
 
         try {
@@ -114,7 +108,7 @@ final class Connection implements Source
 
     public function script(string $sql): void
     {
-        $this->timed($sql, static fn(PDO $pdo): int|false => $pdo->exec($sql));
+        $this->timed($sql, static fn(OpenConnection $server) => $server->run($sql));
     }
 
     public function refuseUnsafeServer(): void
@@ -141,7 +135,8 @@ final class Connection implements Source
     private function migrateNow(Closure $work): void
     {
         try {
-            $this->withDatabaseErrors('the migrations', fn(PDO $pdo) => $this->engine->migrate($pdo, $work));
+            $migrate = fn(OpenConnection $server) => $this->engine->migrate($server, $work);
+            $this->withDatabaseErrors('the migrations', $migrate);
         } catch (Throwable $failure) {
             $this->rollBack();
 
@@ -152,46 +147,34 @@ final class Connection implements Source
     /** @param Closure(): void $work */
     public function together(Closure $work): void
     {
-        $this->withDatabaseErrors('the migrations', fn(PDO $pdo) => $this->engine->together($pdo, $work));
+        $together = fn(OpenConnection $server) => $this->engine->together($server, $work);
+        $this->withDatabaseErrors('the migrations', $together);
     }
 
     /** A connection that cannot undo is closed: the database then undoes what it had begun. */
     public function rollBack(): void
     {
         try {
-            $this->pdo?->exec('ROLLBACK');
-        } catch (PDOException) {
-            $this->pdo = null;
+            $this->server?->run('ROLLBACK');
+        } catch (SqlError) {
+            $this->server = null;
         }
     }
 
-    private function prepared(Statement $statement): PDOStatement
+    /** For a request that stops in the middle of a statement. */
+    public function stopWaiting(): void
     {
-        return $this->timed($statement->sql, static function (PDO $pdo) use ($statement): PDOStatement {
-            $prepared = $pdo->prepare($statement->sql);
-            self::bind($prepared, $statement->values);
-            $prepared->execute();
-
-            return $prepared;
-        });
+        $this->server?->stopWaiting();
     }
 
-    /** @param list<bool|int|string|null> $values */
-    private static function bind(PDOStatement $prepared, array $values): void
+    private function result(Statement $statement): Result
     {
-        foreach ($values as $position => $value) {
-            $prepared->bindValue($position + 1, $value, match (true) {
-                is_int($value) => PDO::PARAM_INT,
-                is_bool($value) => PDO::PARAM_BOOL,
-                $value === null => PDO::PARAM_NULL,
-                default => PDO::PARAM_STR,
-            });
-        }
+        return $this->timed($statement->sql, static fn(OpenConnection $server): Result => $server->query($statement));
     }
 
     /**
      * @template T
-     * @param Closure(PDO): T $work
+     * @param Closure(OpenConnection): T $work
      * @return T
      */
     private function timed(string $sql, Closure $work): mixed
@@ -207,28 +190,31 @@ final class Connection implements Source
 
     /**
      * @template T
-     * @param Closure(PDO): T $work
+     * @param Closure(OpenConnection): T $work
      * @return T
      */
     private function withDatabaseErrors(string $sql, Closure $work): mixed
     {
         try {
-            $this->pdo ??= $this->engine->open();
+            $this->server ??= $this->engine->open();
 
-            return $work($this->pdo);
-        } catch (PDOException $error) {
+            return $work($this->server);
+        } catch (SqlError $error) {
             throw $this->explain($error, $sql);
         }
     }
 
-    private function explain(PDOException $error, string $sql): DatabaseError
+    private function explain(SqlError $error, string $sql): DatabaseError
     {
-        $failure = $this->pdo === null ? Failure::ConnectionLost : $this->engine->failure($error);
-        $key = $failure === Failure::Duplicate && $this->pdo !== null ? $this->engine->key($this->pdo, $error) : '';
+        $failure = $this->server === null ? Failure::ConnectionLost : $this->engine->failure($error);
 
         if ($failure === Failure::ConnectionLost) {
-            $this->pdo = null;
+            $this->server = null;
         }
+
+        $key = $failure === Failure::Duplicate && $this->server !== null
+            ? $this->engine->key($this->server, $error)
+            : '';
 
         return new DatabaseError($failure, $error, $sql, $key);
     }

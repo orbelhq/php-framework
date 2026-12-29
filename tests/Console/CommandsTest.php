@@ -76,6 +76,19 @@ final class CommandsTest extends TestCase
         self::assertSame(self::REFUSED, $this->start('migrate'));
     }
 
+    public function testSaysInTheTerminalWhyTheBackupFailed(): void
+    {
+        $code = 'require "vendor/autoload.php"; Orbel\Orbel::command("tests/Witness");';
+        $command = [PHP_BINARY, '-r', $code, 'backup', sys_get_temp_dir()];
+        $address = ['DATABASE_URL' => 'sqlite:' . __FILE__];
+
+        $program = proc_open($command, [2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), $address);
+
+        self::assertIsResource($program);
+        $said = (string) stream_get_contents($pipes[2] ?? self::fail('It has no output.'));
+        self::assertStringContainsString('file is not a database', $said);
+    }
+
     private function start(string ...$words): int
     {
         $settings = new Settings(['DATABASE_URL' => $this->address]);

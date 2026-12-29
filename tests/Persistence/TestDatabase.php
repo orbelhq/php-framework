@@ -48,9 +48,9 @@ final readonly class TestDatabase
             return new self("sqlite:{$file}");
         }
 
-        $pdo = DatabaseUrl::engine('DATABASES', $server, [])->open();
-        $pdo->exec(str_starts_with($server, 'mysql') ? 'SET SESSION TRANSACTION READ WRITE' : 'SELECT 1');
-        $pdo->exec("CREATE DATABASE {$name}");
+        $opened = DatabaseUrl::engine('DATABASES', $server, [])->open();
+        $opened->run(str_starts_with($server, 'mysql') ? 'SET SESSION TRANSACTION READ WRITE' : 'SELECT 1');
+        $opened->run("CREATE DATABASE {$name}");
 
         return new self(dirname($server) . "/{$name}");
     }
