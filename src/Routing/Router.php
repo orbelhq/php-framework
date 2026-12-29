@@ -4,25 +4,22 @@ declare(strict_types=1);
 
 namespace Orbel\Routing;
 
-use Closure;
-use Orbel\Http\Problem;
-use Orbel\Http\Request;
+use Orbel\Http\Message\Problem;
+use Orbel\Http\Message\Request;
 
 /** @internal */
 final readonly class Router
 {
     private RouteNode $root;
 
-    /**
-     * @param list<Route> $routes
-     * @param Closure(class-string): object $build gives the action of a route
-     */
-    public function __construct(array $routes, Closure $build, private Features $features)
+    /** @param list<Route> $routes */
+    public function __construct(array $routes, private Features $features)
     {
         $this->root = new RouteNode();
 
         foreach ($routes as $route) {
-            $this->root->add(Endpoint::of($route, $build), explode('/', $route->path));
+            RouteCheck::check($route, ActionMethod::of($route->action, $route->actionMethod));
+            $this->root->add($route, explode('/', $route->path));
         }
     }
 
@@ -32,37 +29,40 @@ final readonly class Router
         $asked = $request->method === 'HEAD' ? 'GET' : $request->method;
 
         foreach ($this->root->find(explode('/', $request->path)) as $match) {
-            $open = $this->open($match->node->endpoints, $request->clientIp);
+            $answering = $this->answering($match, $request->clientIp);
 
-            if (isset($open[$asked])) {
-                return new RouteMatch($open[$asked], $match->values);
+            if (isset($answering[$asked])) {
+                return $answering[$asked];
             }
 
-            $allowed += $open;
+            $allowed += $answering;
         }
 
-        if ($allowed === []) {
-            throw new Problem(404, 'route_not_found', 'No route matches.');
-        }
-
-        $methods = [...array_keys($allowed), ...(isset($allowed['GET']) ? ['HEAD'] : [])];
-
-        $headers = ['Allow' => implode(', ', $methods)];
-
-        throw new Problem(405, 'method_not_allowed', 'This address does not take this method.', headers: $headers);
+        throw self::refusal(array_keys($allowed));
     }
 
-    /**
-     * @param array<string, Endpoint> $endpoints
-     * @return array<string, Endpoint>
-     */
-    private function open(array $endpoints, string $clientIp): array
+    /** @param list<string> $methods the ones that this address takes */
+    private static function refusal(array $methods): Problem
     {
-        return array_filter(array_map(function (Endpoint $endpoint) use ($clientIp): ?Endpoint {
-            $feature = $endpoint->route->feature;
-            $isOpen = $feature === null || $this->features->isOpen($feature->name, $clientIp);
+        if ($methods === []) {
+            return new Problem(404, 'route_not_found', 'No route matches.');
+        }
 
-            return $isOpen ? $endpoint : $endpoint->otherwise;
-        }, $endpoints));
+        $all = in_array('GET', $methods, true) ? [...$methods, 'HEAD'] : $methods;
+        $headers = ['Allow' => implode(', ', $all)];
+
+        return new Problem(405, 'method_not_allowed', 'This address does not take this method.', headers: $headers);
+    }
+
+    /** @return array<string, RouteMatch> by method, without the closed ones that nothing else answers */
+    private function answering(NodeMatch $match, string $clientIp): array
+    {
+        return array_filter(array_map(function (Route $route) use ($match, $clientIp): ?RouteMatch {
+            $isOpen = $route->feature === null || $this->features->isOpen($route->feature->name, $clientIp);
+
+            return $isOpen || $route->feature?->isAnsweredWhenClosed()
+                ? new RouteMatch($route, $isOpen, $match->values)
+                : null;
+        }, $match->node->routes));
     }
 }

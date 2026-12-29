@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Validation;
 
-use Orbel\Http\JsonBody;
+use Orbel\Http\Message\JsonBody;
 use Orbel\Tests\Validation\Visits\EmailAddress;
 use Orbel\Tests\Validation\Visits\PhoneNumber;
 use Orbel\Tests\Validation\Visits\PlanVisitInput;

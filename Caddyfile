@@ -24,7 +24,7 @@
 			enable_post_data_reading off
 		}
 		worker {
-			file {$ORBEL_KERNEL}/public/index.php
+			file {$PUBLIC_FOLDER}/index.php
 			num {$DATABASE_CONNECTIONS}
 		}
 	}
@@ -33,7 +33,7 @@
 http://:{$PORT} {
 	@leaving `{http.shutting_down} == true && {http.request.orig_uri.path} == "/health/ready"`
 	respond @leaving 503
-	root * {$ORBEL_KERNEL}/public
+	root * {$PUBLIC_FOLDER}
 	header -Server
 	rewrite * /index.php
 	# The core reads it too, so an answer that does not come from PHP has the same one as the logs (O9).

@@ -9,8 +9,8 @@ use LogicException;
 /** @internal */
 final class RouteNode
 {
-    /** @var array<string, Endpoint> by method */
-    public private(set) array $endpoints = [];
+    /** @var array<string, Route> by method */
+    public private(set) array $routes = [];
 
     /** @var array<string, self> by exact text */
     private array $exact = [];
@@ -18,25 +18,23 @@ final class RouteNode
     private ?self $any = null;
 
     /** @param list<string> $parts */
-    public function add(Endpoint $endpoint, array $parts): void
+    public function add(Route $route, array $parts): void
     {
         if ($parts !== []) {
-            $this->next($parts[0])->add($endpoint, array_slice($parts, 1));
+            $this->next($parts[0])->add($route, array_slice($parts, 1));
 
             return;
         }
 
-        $route = $endpoint->route;
-
-        $other = $this->endpoints[$route->method] ?? null;
+        $other = $this->routes[$route->method] ?? null;
 
         if ($other !== null) {
             throw new LogicException(
-                "{$route->method} {$route->path} and {$other->route->path} are the same address. Keep one (E1).",
+                "{$route->method} {$route->path} and {$other->path} are the same address. Keep one (E1).",
             );
         }
 
-        $this->endpoints[$route->method] = $endpoint;
+        $this->routes[$route->method] = $route;
     }
 
     /**
@@ -49,7 +47,7 @@ final class RouteNode
     public function find(array $parts, array $values = []): array
     {
         if ($parts === []) {
-            return $this->endpoints === [] ? [] : [new NodeMatch($this, $values)];
+            return $this->routes === [] ? [] : [new NodeMatch($this, $values)];
         }
 
         $part = rawurldecode((string) array_shift($parts));

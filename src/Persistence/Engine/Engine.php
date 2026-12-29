@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Persistence\Engine;
+
+use Closure;
+use Orbel\Persistence\Backup\Backup;
+use Orbel\Persistence\Failure;
+use Orbel\Persistence\Isolation;
+use Orbel\Persistence\PageCursor;
+use Orbel\Persistence\Statement;
+use PDO;
+use PDOException;
+
+/** @internal */
+interface Engine
+{
+    public const int STATEMENT_SECONDS = 10;
+
+    public function name(): string;
+
+    /** The same database, for statements that need more time. */
+    public function withStatementLimit(int $seconds): self;
+
+    /** This connection only writes in a transaction that begins to write, or during a migration (D2). */
+    public function open(): PDO;
+
+    /** @return list<string> */
+    public function begin(Isolation $isolation): array;
+
+    /**
+     * Runs a read that is alone.
+     *
+     * @template T
+     * @param Closure(): T $work
+     * @return T
+     */
+    public function read(PDO $pdo, Closure $work): mixed;
+
+    /** The lines after this one, found with the index of the column. */
+    public function after(string $column, string $side, PageCursor $last): Statement;
+
+    public function forUpdate(): string;
+
+    /** Leaves the lines that another transaction holds. */
+    public function forUpdateSkipLocked(): string;
+
+    public function insertOrIgnore(string $insert): string;
+
+    /** Empty when the kernel can trust this database. */
+    public function unsafeReason(PDO $pdo): string;
+
+    public function canDropTables(PDO $pdo): bool;
+
+    /** @param Closure(): void $work */
+    public function migrate(PDO $pdo, Closure $work): void;
+
+    /**
+     * One by one when a failure cannot undo them, all of it when it can.
+     *
+     * @return list<string>
+     */
+    public function steps(string $migration): array;
+
+    public function backup(): Backup;
+
+    public function failure(PDOException $error): Failure;
+
+    public function key(PDO $pdo, PDOException $error): string;
+}

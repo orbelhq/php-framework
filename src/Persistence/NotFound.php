@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
+use Orbel\Persistence\Mapping\Mappings;
 use RuntimeException;
 
 final class NotFound extends RuntimeException

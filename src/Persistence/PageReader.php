@@ -7,6 +7,9 @@ namespace Orbel\Persistence;
 use Orbel\Action\Page;
 use Orbel\Action\Paging;
 use Orbel\Action\View;
+use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Mapping\Mapping;
+use Orbel\Persistence\Mapping\Mappings;
 
 final readonly class PageReader
 {
@@ -34,7 +37,7 @@ final readonly class PageReader
         $items = new Hydrator($this->source, $mapping)->views($view, $shown);
         $last = count($rows) > count($shown) ? array_last($shown) : null;
 
-        return new Page($items, $last === null ? null : Cursor::at($last, $order)->text());
+        return new Page($items, $last === null ? null : PageCursor::at($last, $order)->text());
     }
 
     /**
@@ -46,7 +49,7 @@ final readonly class PageReader
     private function rows(Mapping $mapping, OrderByClause $order, array $values): array
     {
         $mapping->refuseEmptyOrder($order->column);
-        $cursor = $this->page->cursor === '' ? null : Cursor::read($this->page->cursor, $order);
+        $cursor = $this->page->cursor === '' ? null : PageCursor::read($this->page->cursor, $order);
         $after = $cursor === null ? null : $this->engine->after($order->column, $order->side(), $cursor);
         // The conditions of the project stay inside: an OR does not go around the page.
         $source = SelectClause::of($mapping, $order->source, 'id', $order->column);

@@ -6,6 +6,8 @@ namespace Orbel\Persistence;
 
 use LogicException;
 use Orbel\Domain\AggregateRoot;
+use Orbel\Persistence\Mapping\Mapping;
+use Orbel\Persistence\Mapping\Mappings;
 use ReflectionProperty;
 use WeakMap;
 

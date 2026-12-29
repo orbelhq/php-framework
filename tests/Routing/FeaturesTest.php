@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing;
 
-use Orbel\Console\FeatureCommand;
+use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Route;
-use Orbel\Tests\Http\Library\AddBook;
-use Orbel\Tests\Http\Library\BookQueries;
+use Orbel\Tests\Clock\MovingClock;
+use Orbel\Tests\Http\Server\Site;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Routing\Library\AddBook;
+use Orbel\Tests\Routing\Library\BookQueries;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -71,6 +73,6 @@ final class FeaturesTest extends TestCase
 
     private static function change(TestDatabase $base, string $state): void
     {
-        new FeatureCommand($base->transaction, ['new-books'], new MovingClock())->change('new-books', $state);
+        new FeatureStore($base->transaction, new MovingClock())->change('new-books', $state);
     }
 }

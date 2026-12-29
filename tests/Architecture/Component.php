@@ -15,18 +15,27 @@ final readonly class Component
 
     private function __construct(public string $name) {}
 
-    /** @return list<self> */
+    /** @return list<self> each folder that has a `composer.json`, such as `Number` or `Http/Message` */
     public static function all(): array
     {
-        $folders = (array) glob(self::SOURCES . '*', GLOB_ONLYDIR);
-        $names = array_map(basename(...), array_filter($folders, is_string(...)));
+        $manifests = [
+            ...(array) glob(self::SOURCES . '*/composer.json'),
+            ...(array) glob(self::SOURCES . '*/*/composer.json'),
+        ];
+        $names = array_map(self::name(...), array_filter($manifests, is_string(...)));
+        sort($names);
 
-        return array_map(static fn(string $name): self => new self($name), array_values($names));
+        return array_map(static fn(string $name): self => new self($name), $names);
     }
 
     public static function package(string $name): string
     {
-        return 'orbel/' . strtolower($name);
+        return 'orbel/' . strtolower(strtr($name, '/', '-'));
+    }
+
+    private static function name(string $manifest): string
+    {
+        return substr(dirname($manifest), strlen(self::SOURCES));
     }
 
     /** @return list<string> what its `composer.json` requires */
@@ -35,20 +44,24 @@ final readonly class Component
         return Manifest::read("src/{$this->name}/composer.json")->requirements();
     }
 
-    /** @return list<string> the other folders that its code names */
+    /** @return list<string> what its code names of the core: another folder, or a class that is in none */
     public function neighbours(): array
     {
-        $names = [];
+        $contents = static fn(string $file): string => (string) file_get_contents(self::SOURCES . $file);
+        $code = implode('', array_map($contents, $this->files()));
+        preg_match_all('/\bOrbel((?:\\\\[A-Z]\w*)+)/', $code, $named);
+        $names = array_map(self::folder(...), array_unique($named[1]));
+        sort($names);
 
-        foreach ($this->files() as $file) {
-            preg_match_all('/\bOrbel\\\\(\w+)/', (string) file_get_contents(self::SOURCES . $file), $found);
-            $names = [...$names, ...$found[1]];
-        }
+        return array_values(array_diff(array_unique($names), [$this->name]));
+    }
 
-        $others = array_diff(array_unique($names), [$this->name]);
-        sort($others);
+    private static function folder(string $class): string
+    {
+        $path = substr(strtr($class, '\\', '/'), 1);
+        $holdsIt = static fn(string $name): bool => str_starts_with("{$path}/", "{$name}/");
 
-        return $others;
+        return array_find(array_column(self::all(), 'name'), $holdsIt) ?? $path;
     }
 
     /** @return list<string> */

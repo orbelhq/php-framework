@@ -6,6 +6,7 @@ namespace Orbel\Persistence;
 
 use Closure;
 use LogicException;
+use Orbel\Persistence\Engine\Engine;
 use Override;
 use PDO;
 use PDOException;

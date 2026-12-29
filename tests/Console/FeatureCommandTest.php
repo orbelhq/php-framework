@@ -6,11 +6,11 @@ namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
 use Orbel\Console\FeatureCommand;
+use Orbel\Routing\FeatureStore;
+use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
-use Orbel\Tests\Routing\MovingClock;
 use Override;
-use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -22,76 +22,62 @@ final class FeatureCommandTest extends TestCase
         Reader::ofTheLogs();
     }
 
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testShowsEachFeatureWithItsLastState(string $server): void
+    public function testShowsEachFeatureWithItsLastState(): void
+    {
+        $lines = self::said(self::command(TestDatabase::withCrates('sqlite:'), ['refund', 'quote']), 'refund', '10%');
+
+        self::assertSame(['refund: 10% since 2026-12-29', 'quote: never changed'], $lines);
+    }
+
+    #[TestWith(['on', '29 days', 'on since 2026-12-29'], 'open for 29 days')]
+    #[TestWith(['off', '30 days', 'off since 2026-12-29'], 'closed for 30 days')]
+    #[TestWith(
+        ['on', '30 days', "on since 2026-12-29. Everybody has it since 30 days: remove ->feature('refund') "
+            . 'from its route (E19).'],
+        'open for 30 days',
+    )]
+    public function testAsksToRemoveAFeatureThatEverybodyHasForAMonth(string $state, string $wait, string $line): void
     {
         $clock = new MovingClock();
-        $features = self::features(TestDatabase::withCrates($server), $clock);
+        $command = self::command(TestDatabase::withCrates('sqlite:'), ['refund'], $clock);
+        self::said($command, 'refund', $state);
+        $clock->advance($wait);
 
-        $features->change('refund', '10%');
-        $clock->advance('1 day');
-        $features->change('refund', '20%');
-
-        self::assertSame(['refund: 20% since 2026-12-30', 'quote: never changed'], $features->lines());
+        self::assertSame(["refund: {$line}"], self::said($command));
     }
 
-    public function testAsksToRemoveAFeatureThatEverybodyHasForAMonth(): void
-    {
-        $clock = new MovingClock();
-        $features = self::features(TestDatabase::withCrates('sqlite:'), $clock);
-        $features->change('refund', 'on');
-
-        $clock->advance('29 days');
-        $features->change('refund', 'on');
-        self::assertStringNotContainsString('remove', implode('', $features->lines()));
-
-        $clock->advance('1 day');
-        self::assertStringContainsString("remove ->feature('refund') from its route", implode('', $features->lines()));
-    }
-
-    public function testKeepsAFeatureThatIsClosedForAMonth(): void
-    {
-        $clock = new MovingClock();
-        $features = self::features(TestDatabase::withCrates('sqlite:'), $clock);
-        $features->change('refund', 'off');
-        $clock->advance('30 days');
-
-        self::assertStringNotContainsString('remove', implode('', $features->lines()));
-    }
-
-    public function testWritesAChangeInTheLogs(): void
-    {
-        $reader = Reader::ofTheLogs();
-
-        self::features(TestDatabase::withCrates('sqlite:'))->change('refund', '10%');
-
-        $line = $reader->lines()[0] ?? [];
-        self::assertSame(
-            ['feature.changed', 'refund', '10%'],
-            [$line['event.name'] ?? '', $line['feature.name'] ?? '', $line['feature.state'] ?? ''],
-        );
-    }
-
-    #[TestWith(['nothing', 'on', '"nothing"'], 'an unknown feature')]
-    #[TestWith(['refund', 'maybe', '"maybe"'], 'an unknown state')]
-    #[TestWith(['refund', '100%', 'Write on for everybody'], 'a share that has a word')]
-    public function testRefusesWhatDoesNotExist(string $name, string $state, string $says): void
+    public function testRefusesAFeatureThatNoRouteNames(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($says);
+        $this->expectExceptionMessage('No route has the feature "nothing". The features are: refund, quote (E15).');
 
-        self::features(TestDatabase::withCrates('sqlite:'))->change($name, $state);
+        self::said(self::command(TestDatabase::withCrates('sqlite:'), ['refund', 'quote']), 'nothing', 'on');
     }
 
     public function testNeedsNoTableInAProjectWithoutFeatures(): void
     {
-        $features = new FeatureCommand(TestDatabase::empty('sqlite:')->transaction, [], new MovingClock());
+        $command = self::command(TestDatabase::empty('sqlite:'), []);
 
-        self::assertSame(['No route has the word ->feature(…).'], $features->lines());
+        self::assertSame(['No route has the word ->feature(…).'], self::said($command));
     }
 
-    private static function features(TestDatabase $base, MovingClock $clock = new MovingClock()): FeatureCommand
+    /** @param list<string> $names */
+    private static function command(
+        TestDatabase $base,
+        array $names,
+        MovingClock $clock = new MovingClock(),
+    ): FeatureCommand {
+        return new FeatureCommand(new FeatureStore($base->transaction, $clock), $names, $clock);
+    }
+
+    /** @return list<string> */
+    private static function said(FeatureCommand $command, string ...$words): array
     {
-        return new FeatureCommand($base->transaction, ['refund', 'quote'], $clock);
+        $said = [];
+        $command->run(array_values($words), static function (string $sentence) use (&$said): void {
+            $said[] = $sentence;
+        });
+
+        return $said;
     }
 }

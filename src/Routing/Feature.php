@@ -21,6 +21,11 @@ final readonly class Feature
         }
     }
 
+    public function isAnsweredWhenClosed(): bool
+    {
+        return $this->otherwise !== null;
+    }
+
     public function otherwise(): ?ActionMethod
     {
         return $this->otherwise === null ? null : ActionMethod::of($this->otherwise, 'run');

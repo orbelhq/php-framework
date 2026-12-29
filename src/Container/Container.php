@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Container;
 
 use LogicException;
+use Orbel\Discovery\ProjectFolder;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -17,7 +18,7 @@ final class Container
     private array $open = [];
 
     /** @param array<class-string, object> $built what the kernel gives to a project */
-    public function __construct(private readonly Project $project, private array $built) {}
+    public function __construct(private readonly ProjectFolder $project, private array $built) {}
 
     /** @param class-string $type */
     public function get(string $type): object

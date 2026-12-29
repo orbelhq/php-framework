@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Console;
+
+use Closure;
+use LogicException;
+use Orbel\Config\Settings;
+use Orbel\Observability\Log;
+use Orbel\Persistence\DatabaseCheck;
+use Override;
+use RuntimeException;
+
+/** @internal */
+final readonly class ServeCommand implements Command
+{
+    /** @param string $folder the only one that the server reads */
+    public function __construct(private Settings $settings, private DatabaseCheck $database, private string $folder) {}
+
+    /** The server takes the place of this process, so that it receives the order to stop. */
+    #[Override]
+    public function run(array $words, Closure $say): never
+    {
+        $this->refuseMissingFile();
+        $this->database->refuseUnsafeServer();
+
+        if (!$this->settings->isLocal()) {
+            $this->database->warnAboutRights();
+        }
+
+        Log::stop();
+
+        // Nothing stands in front of the machine of a developer, so nobody needs a notice.
+        pcntl_exec(PHP_BINARY, ['run', '--config', dirname(__DIR__, 2) . '/Caddyfile', '--adapter', 'caddyfile'], [
+            ...getenv(),
+            'PUBLIC_FOLDER' => $this->folder,
+            'DATABASE_CONNECTIONS' => (string) $this->settings->connections(),
+            'PORT' => (string) $this->settings->port(),
+            'SHUTDOWN_DELAY' => $this->settings->isLocal() ? '0s' : '5s',
+        ]);
+
+        throw new RuntimeException('The server does not start. Run this command with frankenphp php-cli (L3).');
+    }
+
+    private function refuseMissingFile(): void
+    {
+        if (!is_file("{$this->folder}/index.php")) {
+            throw new LogicException(<<<TEXT
+                {$this->folder}/index.php does not exist. Create it with these lines:
+
+                <?php
+
+                declare(strict_types=1);
+
+                use Orbel\\Orbel;
+
+                require dirname(__DIR__) . '/vendor/autoload.php';
+
+                Orbel::serve(dirname(__DIR__));
+                TEXT);
+        }
+    }
+}

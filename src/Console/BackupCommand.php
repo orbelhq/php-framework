@@ -4,61 +4,25 @@ declare(strict_types=1);
 
 namespace Orbel\Console;
 
+use Closure;
 use InvalidArgumentException;
-use Orbel\Persistence\Backup;
-use Psr\Clock\ClockInterface;
-use RuntimeException;
+use Orbel\Persistence\Backup\BackupFiles;
+use Override;
 
 /** @internal */
-final readonly class BackupCommand
+final readonly class BackupCommand implements Command
 {
-    public function __construct(private Backup $backup, private ClockInterface $clock) {}
+    public function __construct(private BackupFiles $files) {}
 
-    /** @return string the file of the copy */
-    public function save(string $folder): string
+    #[Override]
+    public function run(array $words, Closure $say): void
     {
+        $folder = $words[0] ?? '';
+
         if ($folder === '') {
             throw new InvalidArgumentException('Say in which folder, such as: backup backups (G5).');
         }
 
-        // A copy holds everything that the database knows about people.
-        $before = umask(0o077);
-
-        try {
-            return $this->copyTo($folder);
-        } finally {
-            umask($before);
-        }
-    }
-
-    public function restore(string $copy): void
-    {
-        if (!is_file($copy)) {
-            throw new InvalidArgumentException(
-                "\"{$copy}\" is not a file. Say which copy, "
-                . "such as: restore backups/app-20270105-090000.{$this->backup->extension()} (G6).",
-            );
-        }
-
-        $this->backup->check($copy);
-        $this->backup->restore($copy);
-    }
-
-    private function copyTo(string $folder): string
-    {
-        $copy = "{$folder}/app-{$this->clock->now()->format('Ymd-His')}.{$this->backup->extension()}";
-
-        if (!is_dir($folder) && !mkdir($folder, recursive: true)) {
-            throw new RuntimeException("The folder {$folder} cannot be created.");
-        }
-
-        if (file_exists($copy)) {
-            throw new RuntimeException("{$copy} is already there.");
-        }
-
-        $this->backup->save($copy);
-        $this->backup->check($copy);
-
-        return $copy;
+        $say("{$this->files->save($folder)} is written and checked. Keep it on another machine (G9).");
     }
 }

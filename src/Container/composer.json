@@ -1,6 +1,6 @@
 {
     "name": "orbel/container",
-    "description": "Reads a project and builds its classes, once, when it starts.",
+    "description": "Builds each class from its constructor, once.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -27,12 +27,7 @@
     },
     "require": {
         "php": ">=8.5",
-        "orbel/action": "^4.0",
-        "orbel/config": "^4.0",
-        "orbel/http": "^4.0",
-        "orbel/persistence": "^4.0",
-        "orbel/routing": "^4.0",
-        "psr/clock": "^1.0"
+        "orbel/discovery": "^4.0"
     },
     "autoload": {
         "psr-4": {

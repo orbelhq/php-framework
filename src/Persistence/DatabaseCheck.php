@@ -6,6 +6,7 @@ namespace Orbel\Persistence;
 
 use LogicException;
 use Orbel\Observability\Log;
+use Orbel\Persistence\Migration\Migrations;
 
 /** @internal */
 final readonly class DatabaseCheck

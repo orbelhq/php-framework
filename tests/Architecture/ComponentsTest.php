@@ -4,24 +4,35 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Architecture;
 
+use FilesystemIterator;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Invalid;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 final class ComponentsTest extends TestCase
 {
+    private const string ROOT = __DIR__ . '/../../';
+
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
         'Action' => ['Domain'],
+        'Clock' => [],
         'Config' => ['Observability'],
-        'Console' => ['Config', 'Container', 'Http', 'Observability', 'Persistence', 'Routing'],
-        'Container' => ['Action', 'Config', 'Http', 'Persistence', 'Routing'],
+        'Console' => ['Config', 'Observability', 'Persistence', 'Routing'],
+        'Container' => ['Discovery'],
+        'Discovery' => ['Routing'],
         'Domain' => [],
-        'Http' => ['Action', 'Domain', 'Number', 'Observability', 'Persistence', 'Security', 'Validation'],
+        'Http/Message' => ['Action', 'Domain', 'Number', 'Validation'],
+        'Http/Server' => [
+            'Action', 'Domain', 'Http/Message', 'Number', 'Observability', 'Persistence', 'Routing', 'Security',
+            'Validation',
+        ],
         'Number' => [],
         'Observability' => [],
         'Persistence' => ['Action', 'Domain', 'Number', 'Observability'],
-        'Routing' => ['Action', 'Domain', 'Http', 'Observability', 'Persistence', 'Validation'],
+        'Routing' => ['Action', 'Domain', 'Http/Message', 'Observability', 'Persistence'],
         'Security' => [],
         'Validation' => ['Action', 'Domain', 'Number'],
     ];
@@ -29,6 +40,18 @@ final class ComponentsTest extends TestCase
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void
     {
         self::assertSame(self::ALLOWED, self::neighbours());
+    }
+
+    public function testOnlyTheStartOfTheCoreIsOutsideOfAFolder(): void
+    {
+        $folders = array_map(static fn(Component $one): string => "src/{$one->name}/", Component::all());
+        $outside = array_filter(self::sources(), static fn(string $file): bool => !array_any(
+            $folders,
+            static fn(string $folder): bool => str_starts_with($file, $folder),
+        ));
+        sort($outside);
+
+        self::assertSame(['src/CompositionRoot.php', 'src/Orbel.php'], $outside);
     }
 
     public function testAFolderDeclaresTheFoldersThatItUses(): void
@@ -78,6 +101,16 @@ final class ComponentsTest extends TestCase
         $outside = array_filter(array_unique($required), static fn(string $package): bool => !self::isOurs($package));
 
         self::assertEqualsCanonicalizing(Manifest::read('composer.json')->requirements(), array_values($outside));
+    }
+
+    /** @return list<string> such as `src/Number/Number.php` */
+    private static function sources(): array
+    {
+        $folder = new RecursiveDirectoryIterator(self::ROOT . 'src', FilesystemIterator::SKIP_DOTS);
+        $paths = array_filter(array_keys(iterator_to_array(new RecursiveIteratorIterator($folder))), is_string(...));
+        $files = array_filter($paths, static fn(string $path): bool => str_ends_with($path, '.php'));
+
+        return array_values(array_map(static fn(string $path): string => substr($path, strlen(self::ROOT)), $files));
     }
 
     /** @return array<string, list<string>> by folder */
