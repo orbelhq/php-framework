@@ -8,12 +8,62 @@ use LogicException;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Failure;
 use Orbel\Security\ChosenSessionStore;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\WitnessSite;
+use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 
 final class ChosenSessionStoreTest extends TestCase
 {
+    #[Override]
+    protected function setUp(): void
+    {
+        apcu_clear_cache();
+    }
+
+    /** It started while its database was silent, so nothing had been checked. */
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testOpensNoSessionInAStoreThatNobodyNoted(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->moveTo('redis');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Run: orbel migrate');
+
+        $counter->signIn('ada');
+    }
+
+    public function testStaysReadyWhenADeploymentMovesTheSessions(): void
+    {
+        $base = TestDatabase::empty('sqlite:');
+        $site = new WitnessSite('accounts', $base);
+        self::assertSame(204, $site->call('GET /health/ready')->response->status);
+
+        self::store($base, 'redis')->note();
+
+        self::assertSame(204, $site->call('GET /health/ready')->response->status);
+    }
+
+    /** It started while its database was silent, so nothing had been checked. */
+    public function testIsNeverReadyWithAStoreThatNobodyNoted(): void
+    {
+        $logs = Reader::ofTheLogs();
+        $base = TestDatabase::empty('sqlite:');
+        $site = new WitnessSite('accounts', $base);
+        self::store($base, 'redis')->note();
+
+        $statuses = array_map(
+            static fn(): int => $site->call('GET /health/ready')->response->status,
+            range(1, 2),
+        );
+
+        self::assertSame([503, 503], $statuses);
+        self::assertStringContainsString('Run: orbel migrate', $logs->text());
+    }
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testKeepsTheSessionsThatDoNotMove(string $server): void
     {

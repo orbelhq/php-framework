@@ -43,6 +43,22 @@ final readonly class ChosenSessionStore
         });
     }
 
+    /**
+     * The start did not check a database that was silent. A server that was right stays so: a deployment that moves
+     * the sessions does not stop the ones that still run.
+     */
+    public function refuseChangeOnce(): void
+    {
+        $key = "orbel:sessions-are-in:{$this->name}";
+
+        if (apcu_fetch($key) === true) {
+            return;
+        }
+
+        $this->refuseChange();
+        apcu_store($key, true);
+    }
+
     public function refuseChange(): void
     {
         if (!$this->isNotedIn($this->reads)) {

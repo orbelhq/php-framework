@@ -37,7 +37,8 @@ final readonly class SessionCounter
     {
         $stored = new SqlSessions($database->transaction, $database->readSide, 3);
         $revocations = new SessionRevocations($database->transaction, $clock);
-        $this->sessions = new Sessions($database->transaction, $stored, $revocations, 2, 'password');
+        $store = new ChosenSessionStore($database->transaction, $database->readSide, 'database');
+        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $store, 2, 'password');
         $this->callers = new CallerCheck($clock, $stored);
     }
 

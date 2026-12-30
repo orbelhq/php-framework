@@ -32,11 +32,15 @@ final readonly class ProjectSessions
         ClockInterface $clock,
     ) {
         [$transaction, $reads] = [$databases->transaction, $databases->reads];
-        $days = $settings->sessionDays();
-        $this->factory = new SessionFactory($transaction, $reads, $clock, $days, $settings->sessionsPerUser());
+        $this->factory = new SessionFactory(
+            $transaction,
+            $reads,
+            $clock,
+            $settings->sessionDays(),
+            $settings->sessionsPerUser(),
+            new ChosenSessionStore($transaction, $reads, $settings->sessionStore()),
+        );
         $this->stored = $needs->opensSessions ? $this->factory->stored : null;
-        $this->chosenStore = $needs->opensSessions
-            ? new ChosenSessionStore($transaction, $reads, $settings->sessionStore())
-            : null;
+        $this->chosenStore = $needs->opensSessions ? $this->factory->chosenStore : null;
     }
 }

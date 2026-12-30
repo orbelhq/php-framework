@@ -22,6 +22,7 @@ final readonly class SessionFactory
         ClockInterface $clock,
         private int $days,
         int $perUser,
+        public ChosenSessionStore $chosenStore,
     ) {
         $this->stored = new SqlSessions($transaction, $reads, $perUser);
         $this->revocations = new SessionRevocations($transaction, $clock);
@@ -32,7 +33,14 @@ final readonly class SessionFactory
     {
         $method = SignInMethod::of($action);
 
-        return new Sessions($this->transaction, $this->stored, $this->revocations, $this->days, $method);
+        return new Sessions(
+            $this->transaction,
+            $this->stored,
+            $this->revocations,
+            $this->chosenStore,
+            $this->days,
+            $method,
+        );
     }
 
     /** @return array<class-string, object> */

@@ -55,7 +55,7 @@ final readonly class Site
                 new Idempotency($base->transaction, $this->clock),
                 new CallTime(),
             ),
-            new Readiness($base->check()),
+            new Readiness($base->check(), null),
             new CallerCheck($this->clock, null),
             RateLimiter::inDatabase($base->transaction, $requestsPerMinute, 12),
             Origins::of(['https://shop.example.com']),

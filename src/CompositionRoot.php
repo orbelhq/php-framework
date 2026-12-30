@@ -131,7 +131,7 @@ final readonly class CompositionRoot
             new Router($this->needs->routes, $features),
             $endpoints,
             new ActionRunner($this->databases->routeTransaction(), $idempotency, $callTime),
-            new Readiness($this->databases->databaseCheck()),
+            new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore),
             new CallerCheck($this->clock, $this->sessions->stored),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
