@@ -12,8 +12,8 @@ final readonly class SignInWithBadge
 {
     public function __construct(private Sessions $sessions) {}
 
-    public function run(Caller $caller): NewSession
+    public function run(Caller $caller, SignInWithBadgeInput $input): NewSession
     {
-        return $this->sessions->start($caller, 'ada');
+        return $this->sessions->start($caller, $input->badge);
     }
 }

@@ -20,7 +20,7 @@ use RequestOrder\Checkpoints\EntryPoints\RouteMiddleware;
 Route::globalMiddleware(OuterMiddleware::class);
 Route::globalMiddleware(InnerMiddleware::class);
 
-Route::post('/v1/sessions', SignIn::class, 201)->public();
+Route::post('/v1/sessions', SignIn::class, 201)->public()->limitSignInAttempts('userId');
 Route::post('/v1/checkpoints', PassCheckpoint::class, 204)
     ->guard(FirstGuard::class)
     ->guard(SecondGuard::class)

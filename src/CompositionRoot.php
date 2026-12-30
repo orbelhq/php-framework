@@ -17,6 +17,7 @@ use Orbel\Console\RestoreCommand;
 use Orbel\Console\ServeCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectClasses;
+use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Domain\ValueFields;
@@ -31,10 +32,8 @@ use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
 use Orbel\Observability\PsrLogger;
 use Orbel\Persistence\Backup\BackupFiles;
-use Orbel\Persistence\Connection;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\DatabaseCheck;
-use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
@@ -62,14 +61,14 @@ final readonly class CompositionRoot
 {
     private Transaction $transaction;
 
-    private Connection $main;
+    private ProjectDatabases $databases;
 
     private ProjectNeeds $needs;
 
     public function __construct(private Settings $settings, private ProjectFolder $project)
     {
-        $this->main = $this->open('DATABASE_URL');
-        $this->transaction = new Transaction($this->main);
+        $this->databases = new ProjectDatabases($settings, $project);
+        $this->transaction = new Transaction($this->databases->main);
         $this->needs = new ProjectNeeds($settings, $project);
     }
 
@@ -109,7 +108,7 @@ final readonly class CompositionRoot
 
     private function reads(): ReadSide
     {
-        return new ReadSide($this->main, $this->replica(), $this->transaction);
+        return new ReadSide($this->databases->main, $this->databases->replica(), $this->transaction);
     }
 
     private function appThatReads(ReadSide $reads): App
@@ -129,9 +128,16 @@ final readonly class CompositionRoot
             new ActionRunner($this->transaction, $reads, $idempotency),
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             new CallerCheck($clock, $this->needs->opensSessions ? $sessions->stored : null),
-            RateLimiter::inDatabase($this->transaction, $this->settings->requestsPerMinute()),
+            $this->rateLimiter(),
             Middlewares::of($this->needs->globalMiddlewares, $build),
         );
+    }
+
+    private function rateLimiter(): RateLimiter
+    {
+        $settings = $this->settings;
+
+        return RateLimiter::inDatabase($this->transaction, $settings->requestsPerMinute(), $settings->signInsPerIp());
     }
 
     private function sessions(ReadSide $reads, ClockInterface $clock): SessionFactory
@@ -175,17 +181,17 @@ final readonly class CompositionRoot
 
     private function migrations(): Migrations
     {
-        return Migrations::of($this->main, $this->folder());
+        return Migrations::of($this->databases->main, $this->folder());
     }
 
     private function backupFiles(): BackupFiles
     {
-        return new BackupFiles($this->main->engine->backup(), new SystemClock());
+        return new BackupFiles($this->databases->main->engine->backup(), new SystemClock());
     }
 
     private function databaseCheck(): DatabaseCheck
     {
-        return new DatabaseCheck($this->main, $this->migrations());
+        return new DatabaseCheck($this->databases->main, $this->migrations());
     }
 
     private function folder(): MigrationFolder
@@ -196,7 +202,7 @@ final readonly class CompositionRoot
     private function container(ReadSide $source, SessionFactory $sessions, ClockInterface $clock): Container
     {
         $mappings = new Mappings($this->readClasses());
-        $reads = new Reads($source, $this->main->engine, $mappings);
+        $reads = new Reads($source, $this->databases->main->engine, $mappings);
 
         return new Container($this->project, [
             Database::class => new Database($this->transaction, $mappings),
@@ -220,23 +226,5 @@ final readonly class CompositionRoot
         ValueFields::readAtTheStart($classes);
 
         return $classes;
-    }
-
-    /** A worker never holds two connections to the same database (P17). */
-    private function replica(): Connection
-    {
-        if ($this->settings->database('DATABASE_REPLICA_URL') === $this->settings->database('DATABASE_URL')) {
-            return $this->main;
-        }
-
-        return $this->open('DATABASE_REPLICA_URL');
-    }
-
-    private function open(string $setting): Connection
-    {
-        // A worker does not start in the folder of the project.
-        $address = DatabaseUrl::inProject($this->settings->database($setting), $this->project->root);
-
-        return new Connection(DatabaseUrl::engine($setting, $address, $this->settings->allowedPrivateHosts()));
     }
 }

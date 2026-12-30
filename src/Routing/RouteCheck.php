@@ -61,7 +61,10 @@ final class RouteCheck
 
     private static function checkLimits(Route $route, ActionMethod $call): void
     {
-        $counted = array_merge(...array_map(static fn(Limit $limit): array => $limit->fieldNames(), $route->limits));
+        $counted = array_merge(
+            $route->signInField === null ? [] : [$route->signInField],
+            ...array_map(static fn(Limit $limit): array => $limit->fieldNames(), $route->limits),
+        );
         $known = $counted === [] ? [] : ActionSignature::of($call, $route->path)->namesOfOneValue();
         $unknown = array_diff($counted, $known);
 
@@ -71,15 +74,41 @@ final class RouteCheck
 
             throw self::refusal(
                 $route,
-                "no value is sent as {$refused}, so ->limit() cannot count it. Use {$names} (H20).",
+                "no value is sent as {$refused}, so the core cannot count it. Use {$names} (H20).",
             );
         }
     }
 
     private static function checkSignIn(Route $route, ActionMethod $call): void
     {
-        if ($call->view() === NewSession::class && SignInMethod::of($call->action) === '') {
+        if ($call->view() !== NewSession::class) {
+            self::refuseLimitWithoutSignIn($route, $call);
+
+            return;
+        }
+
+        if (SignInMethod::of($call->action) === '') {
             throw self::refusal($route, "{$call->action} opens a session. Name it " . SignInMethod::NAMES . ' (J15).');
+        }
+
+        if ($route->isPublic && $route->signInField === null) {
+            throw self::refusal(
+                $route,
+                "anybody can try many passwords. Add ->limitSignInAttempts('email'), "
+                . 'with the field that names the user (J5).',
+            );
+        }
+    }
+
+    /** The core remembers where a user signed in: an action that checks no password would tell it something false. */
+    private static function refuseLimitWithoutSignIn(Route $route, ActionMethod $call): void
+    {
+        if ($route->signInField !== null) {
+            throw self::refusal(
+                $route,
+                "->limitSignInAttempts() is for an action that returns NewSession, and {$call->action} does not. "
+                . 'Use ->limit() (J5).',
+            );
         }
     }
 

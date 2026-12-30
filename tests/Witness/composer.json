@@ -18,6 +18,7 @@
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
             "ScatteredMiddlewares\\": "src/",
+            "UnlimitedSignIn\\": "src/",
             "Witness\\": "src/"
         }
     }

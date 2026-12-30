@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing\Library;
 
+use Desk\Badges\Application\SignInWithBadgeInput;
 use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
 use Orbel\Security\Sessions;
@@ -12,8 +13,8 @@ final readonly class OpenShelf
 {
     public function __construct(private Sessions $sessions) {}
 
-    public function run(Caller $caller): NewSession
+    public function run(Caller $caller, SignInWithBadgeInput $input): NewSession
     {
-        return $this->sessions->start($caller, 'ada');
+        return $this->sessions->start($caller, $input->badge);
     }
 }

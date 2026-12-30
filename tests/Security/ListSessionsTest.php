@@ -45,7 +45,7 @@ final class ListSessionsTest extends TestCase
     public function testSaysWhichActionOpenedASession(): void
     {
         $site = AccountSite::withBadges();
-        $token = AccountSite::token($site->call('POST /v1/badge-sessions'));
+        $token = AccountSite::token($site->call('POST /v1/badge-sessions', '{"badge":"ada"}'));
 
         self::assertSame(['badge'], array_column($site->sessions($token), 'method'));
     }

@@ -108,6 +108,7 @@
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
             "ScatteredMiddlewares\\": "tests/Witness/faults/scattered-middlewares/src/",
             "StaticVariable\\": "tests/Witness/faults/static-variable/src/",
+            "UnlimitedSignIn\\": "tests/Witness/faults/unlimited-sign-in/src/",
             "Witness\\": "tests/Witness/src/",
             "Workshop\\": "tests/Container/Workshop/src/"
         }

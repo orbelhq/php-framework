@@ -17,6 +17,7 @@ use Orbel\Security\Servers;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Library\AddBook;
+use Orbel\Tests\Routing\Library\SignInWithCard;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -87,9 +88,31 @@ final class RateLimiterTest extends TestCase
         self::assertSame('"default";q=5;w=60', $headers['RateLimit-Policy'] ?? '');
     }
 
+    public function testRefusesEverybodyWhenAnAccountIsProtected(): void
+    {
+        $sessions = static fn(): Route
+            => Route::post('/v1/sessions', SignInWithCard::class, 201)->public()->limitSignInAttempts('card');
+        $site = new Site($sessions, TestDatabase::withCrates('sqlite:'));
+        self::assertSame(201, $site->call('POST /v1/sessions', '{"card":"ada"}')->response->status);
+
+        foreach (range(1, 100) as $number) {
+            $site->from("198.51.100.{$number}")->call('POST /v1/sessions', '{"card":"ada","code":"wrong"}');
+        }
+
+        $logs = Reader::ofTheLogs();
+        $refused = $site->from('203.0.113.8')->call('POST /v1/sessions', '{"card":"ada"}')->response;
+
+        self::assertSame(
+            [429, 'account_protected', '86400'],
+            [$refused->status, $refused->errorCode, $refused->headers['Retry-After'] ?? ''],
+        );
+        self::assertSame(['excess_rate_limit_exceeded'], array_column($logs->lines(), 'event.name'));
+        self::assertSame(201, $site->call('POST /v1/sessions', '{"card":"ada"}')->response->status);
+    }
+
     private static function limiter(TestDatabase $database, int $requestsPerMinute = 600): RateLimiter
     {
-        return RateLimiter::inDatabase($database->transaction, $requestsPerMinute);
+        return RateLimiter::inDatabase($database->transaction, $requestsPerMinute, 100);
     }
 
     private static function route(): Route
