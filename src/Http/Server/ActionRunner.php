@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Application\Caller;
+use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\IfMatch;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -17,7 +18,19 @@ use Orbel\Security\SignInMethod;
 /** @internal */
 final readonly class ActionRunner
 {
-    public function __construct(private RouteTransaction $transaction, private ?Idempotency $idempotency) {}
+    public function __construct(
+        private RouteTransaction $transaction,
+        private ?Idempotency $idempotency,
+        private CallTime $callTime,
+    ) {}
+
+    /** @param Closure(): Response $work */
+    public function inTime(Route $route, Closure $work): Response
+    {
+        set_time_limit($route->timeoutSeconds);
+
+        return $this->callTime->during($route->timeoutSeconds, $route->callSeconds, $work);
+    }
 
     /** Refuses a wrong header before anything is counted, as a wrong field. */
     public function readPreconditions(RequestScope $scope, Caller $caller): Preconditions

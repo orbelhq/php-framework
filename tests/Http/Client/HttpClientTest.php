@@ -6,6 +6,9 @@ namespace Orbel\Tests\Http\Client;
 
 use Closure;
 use LogicException;
+use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\ServiceFailed;
@@ -115,6 +118,26 @@ final class HttpClientTest extends TestCase
         ), range(1, 6));
 
         self::assertSame(6, $answers->count());
+    }
+
+    public function testDoesNotBlameAServiceForARequestThatHasNoTimeLeft(): void
+    {
+        apcu_clear_cache();
+        $time = new CallTime();
+        $request = new HttpRequest(new HttpClient(
+            [Service::address()],
+            static fn(): bool => false,
+            static fn(): string => '',
+            $time,
+            new Breaker(),
+        ));
+        $call = static fn(): HttpResponse => $request->get(Service::url());
+
+        array_map(static fn(int $number): mixed => Answers::failureOf(
+            static fn(): HttpResponse => $time->during(1, 1, $call),
+        ), range(1, 5));
+
+        self::assertSame(200, $call()->status);
     }
 
     public function testCountsAServiceThatDoesNotAnswerAsAFailure(): void

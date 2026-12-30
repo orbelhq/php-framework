@@ -59,10 +59,9 @@ final readonly class App
             return new Outcome(self::refusal($error));
         }
 
-        set_time_limit($match->route->timeoutSeconds);
-
         $limits = $this->limits->forRequest($match->route);
-        $response = $this->response(new RequestScope($request, $match, $limits, $steps));
+        $scope = new RequestScope($request, $match, $limits, $steps);
+        $response = $this->runner->inTime($match->route, fn(): Response => $this->response($scope));
 
         return new Outcome($limits->announceOn($response), $match->route->path);
     }

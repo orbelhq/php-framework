@@ -27,6 +27,7 @@ final class FaultyWitnessTest extends TestCase
     #[TestWith(['missing', 'implements Missing'], 'no class for an interface')]
     #[TestWith(['not-a-guard', 'TeamOnly is not a guard'], 'a guard that is not one')]
     #[TestWith(['scattered-middlewares', 'WindowRoutes.php write Route::globalMiddleware()'], 'an unclear order')]
+    #[TestWith(['sessions-outside-action', 'SessionOpener asks for'], 'sessions outside of an action')]
     #[TestWith(['static-variable', 'run() would keep $total from one request to the next.'], 'a static variable')]
     #[TestWith(['unlimited-sign-in', "Add ->limitSignInAttempts('email')"], 'passwords that anybody tries')]
     public function testStopsTheStart(string $fault, string $sentence): void

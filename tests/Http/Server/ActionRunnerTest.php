@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Http\Client\CallTime;
+use Orbel\Http\Message\Response;
+use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\Outcome;
 use Orbel\Routing\Route;
+use Orbel\Routing\RouteCollector;
+use Orbel\Routing\RouteTransaction;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Depot\SaveAnywhere;
 use Orbel\Tests\Routing\Library\BookQueries;
@@ -131,6 +136,24 @@ final class ActionRunnerTest extends TestCase
         self::assertAnswers(500, 'internal', $site->call('POST /v1/calls'));
         self::assertAnswers(500, 'internal', $site->call('GET /v1/calls'));
         self::assertSame([], CrateSite::labels($base));
+    }
+
+    public function testGivesACallTheTimeOfItsRoute(): void
+    {
+        $base = TestDatabase::empty('sqlite:');
+        $time = new CallTime();
+        $runner = new ActionRunner(new RouteTransaction($base->transaction, $base->readSide), null, $time);
+        $slow = static fn(): Route => Route::get('/v1/books', BookQueries::class, 'listBooks')->timeout('40 seconds');
+        $route = RouteCollector::in($slow, 'The test')->routes[0] ?? self::fail('No route.');
+        $end = 0;
+
+        $runner->inTime($route, static function () use ($time, &$end): Response {
+            $end = $time->end();
+
+            return new Response(204);
+        });
+
+        self::assertEqualsWithDelta(39, ($end - hrtime(true)) / 1e9, 0.5);
     }
 
     private static function assertAnswers(int $status, string $errorCode, Outcome $outcome): void

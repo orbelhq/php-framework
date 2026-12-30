@@ -6,6 +6,7 @@ namespace Orbel\Tests\Http\Client;
 
 use Closure;
 use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
@@ -51,6 +52,7 @@ final class Service
             [self::address(), ...$hosts],
             $isInTransaction ?? static fn(): bool => false,
             static fn(): string => $trace,
+            new CallTime(),
             new Breaker(secondsOfAPause: 1),
         );
     }

@@ -29,4 +29,20 @@ final class NewProject
 
         return $root;
     }
+
+    public static function thatCalls(string $service): string
+    {
+        return self::with('src/Shop/EntryPoints/ShopRoutes.php', <<<PHP
+            <?php
+            final class AskSilence
+            {
+                public function run(Orbel\Application\Caller \$caller): void
+                {
+                    Orbel\Http\Client\Http::get('http://{$service}');
+                }
+            }
+            Orbel\Routing\Route::post('/v1/silences', AskSilence::class, 204)
+                ->public()->outsideTransaction()->timeout('2 seconds');
+            PHP);
+    }
 }

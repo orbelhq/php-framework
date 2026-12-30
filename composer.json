@@ -110,6 +110,7 @@
             "Missing\\": "tests/Witness/faults/missing/src/",
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
             "ScatteredMiddlewares\\": "tests/Witness/faults/scattered-middlewares/src/",
+            "SessionsOutsideAction\\": "tests/Witness/faults/sessions-outside-action/src/",
             "StaticVariable\\": "tests/Witness/faults/static-variable/src/",
             "UnlimitedSignIn\\": "tests/Witness/faults/unlimited-sign-in/src/",
             "Witness\\": "tests/Witness/src/",

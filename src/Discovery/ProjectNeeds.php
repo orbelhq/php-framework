@@ -24,6 +24,9 @@ final readonly class ProjectNeeds
     /** @var list<Route> with the ones that the core adds */
     public array $routes;
 
+    /** @var list<string> the names of the feature flags that the routes ask */
+    public array $features;
+
     /** @var list<class-string> in the order of the request */
     public array $globalMiddlewares;
 
@@ -36,6 +39,7 @@ final readonly class ProjectNeeds
         $this->routes = $this->opensSessions
             ? SessionRoutes::addTo($routes)
             : SessionRoutes::refuseUnreachable($routes);
+        $this->features = Feature::namesIn($this->routes);
     }
 
     /** @return list<TableModel> the project holds the tables of the core that it uses, and no other one (K18) */
@@ -45,7 +49,7 @@ final readonly class ProjectNeeds
             TableModel::TransactionLocks,
             TableModel::RateLimits,
             ...($this->settings->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
-            ...(Feature::namesIn($this->routes) === [] ? [] : [TableModel::FeatureFlags]),
+            ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->opensSessions ? [TableModel::UserSessions, TableModel::SessionRevocations] : []),
         ];
     }

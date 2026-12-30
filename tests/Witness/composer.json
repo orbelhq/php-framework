@@ -20,6 +20,7 @@
             "NotAGuard\\": "src/",
             "RequestOrder\\": "src/",
             "ScatteredMiddlewares\\": "src/",
+            "SessionsOutsideAction\\": "src/",
             "UnlimitedSignIn\\": "src/",
             "Witness\\": "src/"
         }
