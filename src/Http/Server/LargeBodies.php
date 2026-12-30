@@ -6,8 +6,8 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Http\Message\Body;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Message\Response;
 use Orbel\Security\ConcurrencyLimit;
 
 /**
@@ -26,8 +26,8 @@ final readonly class LargeBodies
         return new self(new ConcurrencyLimit('large-body', places: 8, seconds: 3));
     }
 
-    /** @param Closure(): Response $work */
-    public function run(Request $request, int $maxBytes, Closure $work): Response
+    /** @param Closure(): OutgoingResponse $work */
+    public function run(Request $request, int $maxBytes, Closure $work): OutgoingResponse
     {
         // Received before it takes a place: a slow caller would keep it from the others.
         $isLarge = strlen(Body::text($request, $maxBytes)) > self::USUAL_BYTES;

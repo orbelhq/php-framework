@@ -17,7 +17,7 @@ final class ComponentsTest extends TestCase
 
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
-        'Application' => ['Domain', 'Number'],
+        'Application' => ['Decimal', 'Domain'],
         'Cache' => ['Application', 'Observability', 'Persistence'],
         'Clock' => [],
         'Config' => ['Observability'],
@@ -26,6 +26,7 @@ final class ComponentsTest extends TestCase
             'Validation',
         ],
         'Container' => ['Discovery'],
+        'Decimal' => [],
         'Discovery' => [
             'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Jobs', 'Lock', 'Observability',
             'Persistence', 'Routing', 'Security',
@@ -35,7 +36,7 @@ final class ComponentsTest extends TestCase
         'Http/Client' => ['Application', 'Files', 'Http/Message', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
-            'Application', 'Cache', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Number', 'Observability',
+            'Application', 'Cache', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Observability',
             'Persistence', 'Routing', 'Security', 'Validation',
         ],
         'Jobs' => [
@@ -43,12 +44,11 @@ final class ComponentsTest extends TestCase
             'Routing', 'Validation',
         ],
         'Lock' => ['Cache', 'Clock', 'Observability', 'Persistence'],
-        'Number' => [],
         'Observability' => [],
-        'Persistence' => ['Application', 'Domain', 'Number', 'Observability'],
+        'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
         'Routing' => ['Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
         'Security' => ['Application', 'Cache', 'Clock', 'Domain', 'Observability', 'Persistence'],
-        'Validation' => ['Application', 'Domain', 'Number'],
+        'Validation' => ['Application', 'Decimal', 'Domain'],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void
@@ -117,7 +117,7 @@ final class ComponentsTest extends TestCase
         self::assertEqualsCanonicalizing(Manifest::read('composer.json')->requirements(), array_values($outside));
     }
 
-    /** @return list<string> such as `src/Number/Number.php` */
+    /** @return list<string> such as `src/Decimal/Decimal.php` */
     private static function sources(): array
     {
         $folder = new RecursiveDirectoryIterator(self::ROOT . 'src', FilesystemIterator::SKIP_DOTS);

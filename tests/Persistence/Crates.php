@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use DateTimeImmutable;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\BoxId;
 use Orbel\Tests\Persistence\Warehouse\Crate;
@@ -33,7 +33,7 @@ final class Crates
         string $label,
         DateTimeImmutable $packedAt = new DateTimeImmutable('2026-12-28T10:00:00Z'),
     ): Crate {
-        $box = static fn(string $weight): Box => new Box(BoxId::new(), new Weight(new Number($weight)));
+        $box = static fn(string $weight): Box => new Box(BoxId::new(), new Weight(new Decimal($weight)));
         $boxes = array_map($box, ['1', '2.5']);
 
         return new Crate(CrateId::new(), new Label($label), $packedAt, $boxes);
@@ -48,7 +48,7 @@ final class Crates
 
     public static function box(string $kilograms, ?Price $price = null): Box
     {
-        return new Box(BoxId::new(), new Weight(new Number($kilograms)), $price);
+        return new Box(BoxId::new(), new Weight(new Decimal($kilograms)), $price);
     }
 
     public static function save(TestDatabase $base, Crate $crate): void

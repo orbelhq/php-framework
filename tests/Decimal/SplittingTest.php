@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Number;
+namespace Orbel\Tests\Decimal;
 
 use LogicException;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -22,36 +22,36 @@ final class SplittingTest extends TestCase
     #[TestWith(['0', [1, 1], ['0', '0']], 'nothing to split')]
     public function testSplitsWithoutLosingTheSmallestUnit(string $whole, array $weights, array $expected): void
     {
-        $parts = new Number($whole)->split($weights, places: 2);
+        $parts = new Decimal($whole)->split($weights, places: 2);
 
-        self::assertSame($expected, array_map(static fn(Number $part): string => $part->value, $parts));
-        self::assertSame($whole, Number::sum($parts)->value);
+        self::assertSame($expected, array_map(static fn(Decimal $part): string => $part->value, $parts));
+        self::assertSame($whole, Decimal::sum($parts)->value);
     }
 
     public function testSplitsAMoneyWithoutDecimals(): void
     {
-        $parts = new Number(1_000)->split([1, 1, 1], places: 0);
+        $parts = new Decimal(1_000)->split([1, 1, 1], places: 0);
 
         self::assertSame(['334', '333', '333'], array_column($parts, 'value'));
     }
 
     public function testSplitsByWeightsWhoseSumIsLargerThanAnInt(): void
     {
-        $parts = new Number(10)->split([PHP_INT_MAX, PHP_INT_MAX], places: 0);
+        $parts = new Decimal(10)->split([PHP_INT_MAX, PHP_INT_MAX], places: 0);
 
         self::assertSame(['5', '5'], array_column($parts, 'value'));
     }
 
     public function testSplitsTheLongestNumber(): void
     {
-        $parts = new Number(str_repeat('9', 100))->split([70, 30], places: 0);
+        $parts = new Decimal(str_repeat('9', 100))->split([70, 30], places: 0);
 
         self::assertSame(['7' . str_repeat('0', 99), '2' . str_repeat('9', 99)], array_column($parts, 'value'));
     }
 
     public function testSplitsIntoTheLongestParts(): void
     {
-        $parts = new Number(20)->split([1, 1, 1], places: 99);
+        $parts = new Decimal(20)->split([1, 1, 1], places: 99);
 
         $sixes = str_repeat('6', 98);
         self::assertSame(["6.{$sixes}7", "6.{$sixes}7", "6.{$sixes}6"], array_column($parts, 'value'));
@@ -65,7 +65,7 @@ final class SplittingTest extends TestCase
     {
         $this->expectException(LogicException::class);
 
-        new Number(1)->split($weights, places: 2);
+        new Decimal(1)->split($weights, places: 2);
     }
 
     public function testRefusesANumberThatThePartsCannotKeep(): void
@@ -73,6 +73,6 @@ final class SplittingTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('0.005 has more than 2 decimals. Round it before it is split.');
 
-        new Number('0.005')->split([1, 1], places: 2);
+        new Decimal('0.005')->split([1, 1], places: 2);
     }
 }

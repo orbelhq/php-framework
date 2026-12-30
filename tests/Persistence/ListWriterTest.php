@@ -6,7 +6,7 @@ namespace Orbel\Tests\Persistence;
 
 use DateTimeImmutable;
 use LogicException;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use Orbel\Persistence\StaleObject;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\Crate;
@@ -29,7 +29,7 @@ final class ListWriterTest extends TestCase
         [$first, $second] = [Crates::box('1'), Crates::box('2', new Price(5, new Label('EUR')))];
         $id = self::packed($base, $first, $second);
         self::seal($base, $second);
-        $heavier = new Box($second->id, new Weight(new Number('2.5')));
+        $heavier = new Box($second->id, new Weight(new Decimal('2.5')));
 
         self::pack($base, $id, $first, $heavier);
 

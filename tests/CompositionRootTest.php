@@ -8,11 +8,11 @@ use InvalidArgumentException;
 use LogicException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
+use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Outcome;
-use Orbel\Number\Number;
 use Orbel\Observability\Steps;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
@@ -108,7 +108,7 @@ final class CompositionRootTest extends TestCase
 
         new CompositionRoot(new CoreSettings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
 
-        self::assertSame(['kilograms'], array_keys(ValueFields::of(new Weight(new Number(3)))));
+        self::assertSame(['kilograms'], array_keys(ValueFields::of(new Weight(new Decimal(3)))));
     }
 
     public function testAsksForAKeyWhenTheProjectEncrypts(): void

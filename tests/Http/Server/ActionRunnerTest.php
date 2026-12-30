@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Client\CallTime;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\Outcome;
 use Orbel\Routing\Route;
@@ -147,10 +147,10 @@ final class ActionRunnerTest extends TestCase
         $route = RouteCollector::in($slow, 'The test')->routes[0] ?? self::fail('No route.');
         $end = 0;
 
-        $runner->inTime($route, static function () use ($time, &$end): Response {
+        $runner->inTime($route, static function () use ($time, &$end): OutgoingResponse {
             $end = $time->end();
 
-            return new Response(204);
+            return new OutgoingResponse(204);
         });
 
         self::assertEqualsWithDelta(39, ($end - hrtime(true)) / 1e9, 0.5);

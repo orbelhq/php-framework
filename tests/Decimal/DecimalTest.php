@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Number;
+namespace Orbel\Tests\Decimal;
 
-use Orbel\Number\InvalidNumber;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
+use Orbel\Decimal\InvalidDecimal;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -13,7 +13,7 @@ use ReflectionClass;
 use RoundingMode;
 use TypeError;
 
-final class NumberTest extends TestCase
+final class DecimalTest extends TestCase
 {
     #[TestDox('Writes $received as $written')]
     #[TestWith(['12', '12'])]
@@ -25,12 +25,12 @@ final class NumberTest extends TestCase
     #[TestWith(['-0.00', '0'])]
     public function testWritesANumberInOneWay(string $received, string $written): void
     {
-        self::assertSame($written, new Number($received)->value);
+        self::assertSame($written, new Decimal($received)->value);
     }
 
     public function testTakesAWholeNumberOfPhp(): void
     {
-        self::assertSame('-9223372036854775808', new Number(PHP_INT_MIN)->value);
+        self::assertSame('-9223372036854775808', new Decimal(PHP_INT_MIN)->value);
     }
 
     #[TestWith([0.3])]
@@ -40,7 +40,7 @@ final class NumberTest extends TestCase
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('A float has already lost digits.');
 
-        new ReflectionClass(Number::class)->newInstance($value);
+        new ReflectionClass(Decimal::class)->newInstance($value);
     }
 
     #[TestWith([''], 'nothing')]
@@ -53,66 +53,66 @@ final class NumberTest extends TestCase
     #[TestWith(["1.25\n"], 'a line after')]
     public function testRefusesWhatIsNotANumber(string $value): void
     {
-        $this->expectException(InvalidNumber::class);
+        $this->expectException(InvalidDecimal::class);
         $this->expectExceptionMessage('A number is written as 12 or 1.5, with a point before its decimals.');
 
-        new Number($value);
+        new Decimal($value);
     }
 
     public function testHasAtMostOneHundredDigits(): void
     {
         $longest = str_repeat('9', 60) . '.' . str_repeat('9', 40);
-        self::assertSame($longest, new Number($longest)->value);
+        self::assertSame($longest, new Decimal($longest)->value);
 
-        $this->expectExceptionObject(new InvalidNumber('A number has at most 100 digits.'));
+        $this->expectExceptionObject(new InvalidDecimal('A number has at most 100 digits.'));
 
-        new Number("{$longest}9");
+        new Decimal("{$longest}9");
     }
 
     public function testRefusesAResultThatIsTooLong(): void
     {
-        $largest = new Number(str_repeat('9', 100));
+        $largest = new Decimal(str_repeat('9', 100));
 
-        $this->expectExceptionObject(new InvalidNumber('A number has at most 100 digits.'));
+        $this->expectExceptionObject(new InvalidDecimal('A number has at most 100 digits.'));
 
-        $largest->plus(new Number('1'));
+        $largest->plus(new Decimal('1'));
     }
 
     public function testComparesTwoNumbers(): void
     {
-        self::assertTrue(new Number('9')->isLessThan(new Number('10')));
-        self::assertFalse(new Number('2')->isLessThan(new Number('2.0')));
-        self::assertFalse(new Number('-1')->isLessThan(new Number('-2')));
-        self::assertTrue(new Number('10')->isGreaterThan(new Number('9')));
-        self::assertFalse(new Number('2')->isGreaterThan(new Number('2.0')));
+        self::assertTrue(new Decimal('9')->isLessThan(new Decimal('10')));
+        self::assertFalse(new Decimal('2')->isLessThan(new Decimal('2.0')));
+        self::assertFalse(new Decimal('-1')->isLessThan(new Decimal('-2')));
+        self::assertTrue(new Decimal('10')->isGreaterThan(new Decimal('9')));
+        self::assertFalse(new Decimal('2')->isGreaterThan(new Decimal('2.0')));
     }
 
     public function testSortsAList(): void
     {
-        $numbers = [new Number('10'), new Number('-1'), new Number('9.5')];
-        usort($numbers, static fn(Number $one, Number $other): int => $one->compareTo($other));
+        $numbers = [new Decimal('10'), new Decimal('-1'), new Decimal('9.5')];
+        usort($numbers, static fn(Decimal $one, Decimal $other): int => $one->compareTo($other));
 
         self::assertSame(['-1', '9.5', '10'], array_column($numbers, 'value'));
     }
 
     public function testKnowsZeroAndAWholeNumber(): void
     {
-        self::assertTrue(new Number('0.00')->isZero());
-        self::assertFalse(new Number('0.01')->isZero());
-        self::assertTrue(new Number('2.0')->isWhole());
-        self::assertFalse(new Number('2.5')->isWhole());
+        self::assertTrue(new Decimal('0.00')->isZero());
+        self::assertFalse(new Decimal('0.01')->isZero());
+        self::assertTrue(new Decimal('2.0')->isWhole());
+        self::assertFalse(new Decimal('2.5')->isWhole());
     }
 
     public function testKnowsAnEqualNumberEvenWhenItIsVeryLarge(): void
     {
-        self::assertTrue(new Number('1.50')->equals(new Number('1.5')));
-        self::assertFalse(new Number('100000000000000000001')->equals(new Number('100000000000000000002')));
+        self::assertTrue(new Decimal('1.50')->equals(new Decimal('1.5')));
+        self::assertFalse(new Decimal('100000000000000000001')->equals(new Decimal('100000000000000000002')));
     }
 
     public function testKnowsWhatIsBelowZero(): void
     {
-        self::assertTrue(new Number('-0.001')->isNegative());
-        self::assertFalse(new Number('-0.000')->isNegative());
+        self::assertTrue(new Decimal('-0.001')->isNegative());
+        self::assertFalse(new Decimal('-0.000')->isNegative());
     }
 
     #[TestDox('Rounds 0.025 to $positive and -0.025 to $negative with $rounding')]
@@ -126,18 +126,18 @@ final class NumberTest extends TestCase
     #[TestWith([RoundingMode::NegativeInfinity, '0.02', '-0.03'])]
     public function testRoundsAsWritten(RoundingMode $rounding, string $positive, string $negative): void
     {
-        $divisor = new Number('40');
+        $divisor = new Decimal('40');
 
-        self::assertSame($positive, new Number('0.025')->rounded(2, $rounding)->value);
-        self::assertSame($negative, new Number('-0.025')->rounded(2, $rounding)->value);
-        self::assertSame($positive, new Number('1')->dividedBy($divisor, 2, $rounding)->value);
-        self::assertSame($negative, new Number('-1')->dividedBy($divisor, 2, $rounding)->value);
+        self::assertSame($positive, new Decimal('0.025')->rounded(2, $rounding)->value);
+        self::assertSame($negative, new Decimal('-0.025')->rounded(2, $rounding)->value);
+        self::assertSame($positive, new Decimal('1')->dividedBy($divisor, 2, $rounding)->value);
+        self::assertSame($negative, new Decimal('-1')->dividedBy($divisor, 2, $rounding)->value);
     }
 
     public function testChangesTheSign(): void
     {
-        self::assertSame('-1.5', new Number('1.5')->negated()->value);
-        self::assertSame('1.5', new Number('-1.5')->absolute()->value);
-        self::assertSame('0', new Number(0)->negated()->value);
+        self::assertSame('-1.5', new Decimal('1.5')->negated()->value);
+        self::assertSame('1.5', new Decimal('-1.5')->absolute()->value);
+        self::assertSame('0', new Decimal(0)->negated()->value);
     }
 }

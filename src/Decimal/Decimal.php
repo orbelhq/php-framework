@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Number;
+namespace Orbel\Decimal;
 
 use BcMath\Number as Exact;
 use TypeError;
 
 /** An exact number: a float would lose digits. */
-final readonly class Number
+final readonly class Decimal
 {
     use Arithmetic;
     use Comparison;
@@ -29,13 +29,13 @@ final readonly class Number
         $value = self::text($value);
 
         if (!is_numeric($value) || preg_match('/\A(-?)(0|[1-9]\d*)(?:\.(\d+))?\z/', $value, $part) !== 1) {
-            throw new InvalidNumber();
+            throw new InvalidDecimal();
         }
 
         $decimals = rtrim($part[3] ?? '', '0');
 
         if (strlen($part[2] . $decimals) > self::DIGITS) {
-            throw new InvalidNumber('A number has at most ' . self::DIGITS . ' digits.');
+            throw new InvalidDecimal('A number has at most ' . self::DIGITS . ' digits.');
         }
 
         $digits = $decimals === '' ? $part[2] : "{$part[2]}.{$decimals}";

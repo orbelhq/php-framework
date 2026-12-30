@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 
 /**
  * Does a request that comes twice only once.
@@ -15,9 +15,9 @@ use Orbel\Http\Message\Response;
 interface Idempotency
 {
     /**
-     * @param Closure(Closure(): Response): Response $transaction does a work in the transaction of the route
-     * @param Closure(): Response $action
-     * @return Response the one of the first request that had this key
+     * @param Closure(Closure(): OutgoingResponse): OutgoingResponse $transaction the one of the route
+     * @param Closure(): OutgoingResponse $action
+     * @return OutgoingResponse the one of the first request that had this key
      */
-    public function once(IdempotencyKey $key, Closure $transaction, Closure $action): Response;
+    public function once(IdempotencyKey $key, Closure $transaction, Closure $action): OutgoingResponse;
 }

@@ -9,7 +9,7 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
@@ -189,7 +189,8 @@ final class WorkerCommandTest extends TestCase
     private static function command(Workshop $workshop, TestDatabase $base, string $files = ''): WorkerCommand
     {
         $metrics = new JobMetrics($base->readSide, $base->connection->engine);
-        $health = new WorkerHealth(Service::closed(), static fn(): Response => new Response(204), $metrics);
+        $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
+        $health = new WorkerHealth(Service::closed(), $ready, $metrics);
 
         $files = $files === '' ? Workshop::folder() . '/w' : $files;
 

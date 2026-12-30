@@ -1,5 +1,5 @@
 {
-    "name": "orbel/number",
+    "name": "orbel/decimal",
     "description": "Exact decimal numbers.",
     "type": "library",
     "license": "MIT",
@@ -31,7 +31,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Orbel\\Number\\": ""
+            "Orbel\\Decimal\\": ""
         }
     },
     "extra": {

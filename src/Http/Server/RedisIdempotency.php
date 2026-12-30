@@ -7,8 +7,8 @@ namespace Orbel\Http\Server;
 use Closure;
 use Orbel\Cache\RedisClient;
 use Orbel\Cache\RedisUnavailable;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Message\Response;
 use Orbel\Lock\RedisLocks;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseError;
@@ -41,7 +41,7 @@ final readonly class RedisIdempotency implements Idempotency
     }
 
     #[Override]
-    public function once(IdempotencyKey $key, Closure $transaction, Closure $action): Response
+    public function once(IdempotencyKey $key, Closure $transaction, Closure $action): OutgoingResponse
     {
         $owner = bin2hex(random_bytes(16));
         $end = hrtime(true) + self::SECONDS_TO_WAIT * 1_000_000_000;
@@ -54,7 +54,7 @@ final readonly class RedisIdempotency implements Idempotency
             }
 
             if ($this->locks->tryTake(self::nameOf($key), $owner, $key->secondsToAnswer)) {
-                return $this->answer($key, $owner, static fn(): Response => $transaction($action));
+                return $this->answer($key, $owner, static fn(): OutgoingResponse => $transaction($action));
             }
 
             usleep(self::MICROSECONDS_BETWEEN_LOOKS);
@@ -63,8 +63,8 @@ final readonly class RedisIdempotency implements Idempotency
         throw Problem::busy();
     }
 
-    /** @param Closure(): Response $work */
-    private function answer(IdempotencyKey $key, string $owner, Closure $work): Response
+    /** @param Closure(): OutgoingResponse $work */
+    private function answer(IdempotencyKey $key, string $owner, Closure $work): OutgoingResponse
     {
         try {
             // The first request can end between the look and the lock.
@@ -143,7 +143,7 @@ final readonly class RedisIdempotency implements Idempotency
         );
     }
 
-    private function keep(IdempotencyKey $key, Response $response): bool
+    private function keep(IdempotencyKey $key, OutgoingResponse $response): bool
     {
         $stored = StoredResponse::of($key, $response);
         $text = "{$stored->requestHash} {$stored->encrypted}";

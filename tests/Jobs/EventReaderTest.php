@@ -8,9 +8,9 @@ use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Caller;
 use Orbel\Application\Json;
+use Orbel\Decimal\Decimal;
 use Orbel\Jobs\EventReader;
 use Orbel\Jobs\UnreadableEvent;
-use Orbel\Number\Number;
 use Orbel\Routing\ActionMethod;
 use Orbel\Tests\Jobs\Bakery\BreadId;
 use Orbel\Tests\Jobs\Bakery\WeighBread;
@@ -38,9 +38,9 @@ final class EventReaderTest extends TestCase
     public function testReadsWhatTheOutboxWrites(): void
     {
         $bakedAt = new DateTimeImmutable('2026-12-30T10:00:00.250Z');
-        $price = new Number('2.50');
+        $price = new Decimal('2.50');
         $action = new class {
-            public function run(Caller $caller, DateTimeImmutable $bakedAt, Number $price): void {}
+            public function run(Caller $caller, DateTimeImmutable $bakedAt, Decimal $price): void {}
         };
 
         $read = self::read($action::class, Json::write((object) ['bakedAt' => $bakedAt, 'price' => $price]));

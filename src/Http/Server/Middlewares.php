@@ -6,7 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use LogicException;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 
 /** @internal */
 final readonly class Middlewares
@@ -29,11 +29,11 @@ final readonly class Middlewares
         }, $names));
     }
 
-    /** @param Closure(): Response $inside */
-    public function around(IncomingRequest $request, Closure $inside): Response
+    /** @param Closure(): OutgoingResponse $inside */
+    public function around(IncomingRequest $request, Closure $inside): OutgoingResponse
     {
         foreach (array_reverse($this->middlewares) as $middleware) {
-            $inside = static fn(): Response => Next::around($middleware, $request, $inside);
+            $inside = static fn(): OutgoingResponse => Next::around($middleware, $request, $inside);
         }
 
         return $inside();

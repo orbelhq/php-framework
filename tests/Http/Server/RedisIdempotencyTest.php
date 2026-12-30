@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Closure;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Message\Response;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Lock\RedisLocks;
@@ -74,7 +74,7 @@ final class RedisIdempotencyTest extends TestCase
     {
         $redis = TestRedis::empty();
         self::firstRequest($redis);
-        $response = json_encode(new Response(201, 'the first'), JSON_THROW_ON_ERROR);
+        $response = json_encode(new OutgoingResponse(201, 'the first'), JSON_THROW_ON_ERROR);
         $key = KeyOfARequest::to('/v1/crates', self::KEY);
         pcntl_async_signals(true);
         pcntl_signal(SIGALRM, static fn(): mixed => TestRedis::at($redis->url)->server->set(
@@ -83,7 +83,7 @@ final class RedisIdempotencyTest extends TestCase
         ));
         pcntl_alarm(1);
 
-        $second = self::doOnce($redis, static fn(): Response => self::fail('The work is done twice.'));
+        $second = self::doOnce($redis, static fn(): OutgoingResponse => self::fail('The work is done twice.'));
 
         self::assertSame('the first', $second->content);
     }
@@ -95,7 +95,7 @@ final class RedisIdempotencyTest extends TestCase
         $start = hrtime(true);
 
         try {
-            self::doOnce($redis, static fn(): Response => self::fail('The work is done twice.'));
+            self::doOnce($redis, static fn(): OutgoingResponse => self::fail('The work is done twice.'));
             self::fail('Nobody waits for the first request.');
         } catch (Problem $refusal) {
             self::assertSame('busy', $refusal->errorCode);
@@ -107,7 +107,10 @@ final class RedisIdempotencyTest extends TestCase
     {
         $redis = TestRedis::empty();
 
-        $lives = self::doOnce($redis, static fn(): Response => new Response(200, implode(' ', $redis->lives())));
+        $lives = self::doOnce(
+            $redis,
+            static fn(): OutgoingResponse => new OutgoingResponse(200, implode(' ', $redis->lives())),
+        );
 
         self::assertEqualsWithDelta(35, (int) $lives->content, 1);
     }
@@ -152,10 +155,10 @@ final class RedisIdempotencyTest extends TestCase
     public function testRefusesTheOthersForADayWhenTheResponseIsNotStored(): void
     {
         $redis = TestRedis::empty();
-        $response = self::doOnce($redis, static function () use ($redis): Response {
+        $response = self::doOnce($redis, static function () use ($redis): OutgoingResponse {
             $redis->isFull();
 
-            return new Response(201);
+            return new OutgoingResponse(201);
         });
         $redis->hasRoom();
 
@@ -183,7 +186,7 @@ final class RedisIdempotencyTest extends TestCase
         $answer = null;
 
         try {
-            self::doOnce($redis, static fn(): Response => self::fail('The work is done twice.'));
+            self::doOnce($redis, static fn(): OutgoingResponse => self::fail('The work is done twice.'));
         } catch (Problem $refusal) {
             $answer = $refusal->response();
         }
@@ -199,10 +202,10 @@ final class RedisIdempotencyTest extends TestCase
         new RedisLocks($redis->client())->take($name, 'the first request', 60);
     }
 
-    /** @param Closure(): Response $action */
-    private static function doOnce(TestRedis $redis, Closure $action): Response
+    /** @param Closure(): OutgoingResponse $action */
+    private static function doOnce(TestRedis $redis, Closure $action): OutgoingResponse
     {
-        $inTransaction = static fn(Closure $work): Response => $work();
+        $inTransaction = static fn(Closure $work): OutgoingResponse => $work();
         $key = KeyOfARequest::to('/v1/crates', self::KEY);
 
         return new RedisIdempotency($redis->client())->once($key, $inTransaction, $action);

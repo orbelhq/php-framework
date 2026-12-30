@@ -7,8 +7,8 @@ namespace Orbel\Http\Server;
 use Closure;
 use Orbel\Application\Caller;
 use Orbel\Application\Json;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Message\Response;
 use Orbel\Routing\Route;
 use Orbel\Security\AccountProtected;
 use Orbel\Security\AccountProtection;
@@ -96,7 +96,7 @@ final class RequestLimits
         return [...$this->signIns, ...$own, ...array_diff_key($this->route->limits, $own)];
     }
 
-    public function announceOn(Response $response): Response
+    public function announceOn(OutgoingResponse $response): OutgoingResponse
     {
         return $this->everyRoute === null ? $response : $response->withHeadersOfTheCore(
             RateLimitHeaders::of($this->everyRoute, $this->thisRoute, [...$this->signIns, ...$this->route->limits]),

@@ -8,10 +8,10 @@ use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
-use Orbel\Number\Number;
 use UnexpectedValueException;
 
 /** @internal */
@@ -23,12 +23,12 @@ final class ColumnValue
             is_string($value) => self::text($value),
             $value === null, is_bool($value), is_int($value) => $value,
             $value instanceof Identifier, $value instanceof BackedEnum => $value->value,
-            $value instanceof Number => StoredNumber::write($value),
+            $value instanceof Decimal => StoredDecimal::write($value),
             $value instanceof DateTimeImmutable => self::time($value),
             $value instanceof ValueObject => self::only($value),
             default => throw new LogicException(
                 'The core does not store a value of the type ' . get_debug_type($value) . '. '
-                . 'A number with a point is a Number (C25).',
+                . 'A number with a point is a Decimal (C25).',
             ),
         };
     }

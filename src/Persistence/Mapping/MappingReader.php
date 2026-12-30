@@ -177,7 +177,7 @@ final class MappingReader
     {
         return new LogicException(
             self::nameOf($field) . ' has a type that the core does not store. '
-            . 'Write a text, an int, a bool, a time, a Number, an enum, an identifier, '
+            . 'Write a text, an int, a bool, a time, a Decimal, an enum, an identifier, '
             . 'or a class that extends ValueObject and holds them (D1).',
         );
     }

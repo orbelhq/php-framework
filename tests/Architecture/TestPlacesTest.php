@@ -23,7 +23,7 @@ final class TestPlacesTest extends TestCase
         }
     }
 
-    /** @return list<string> the class that each test names, such as `Number/Number.php` */
+    /** @return list<string> the class that each test names, such as `Decimal/Decimal.php` */
     private static function classes(): array
     {
         $folder = new RecursiveDirectoryIterator(self::TESTS, FilesystemIterator::SKIP_DOTS);

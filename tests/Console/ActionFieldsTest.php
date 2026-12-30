@@ -9,7 +9,7 @@ use LogicException;
 use Orbel\Application\Caller;
 use Orbel\Application\PageRequest;
 use Orbel\Console\ActionFields;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use Orbel\Routing\ActionMethod;
 use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\Label;
@@ -35,7 +35,7 @@ final class ActionFieldsTest extends TestCase
 
         self::assertEquals([
             new CrateId(self::CRATE),
-            new AddCrateInput(new Label('Books = toys'), true, new Number('12.50')),
+            new AddCrateInput(new Label('Books = toys'), true, new Decimal('12.50')),
         ], $received);
     }
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Number;
+namespace Orbel\Decimal;
 
 use LogicException;
 use RoundingMode;

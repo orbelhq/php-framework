@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Jobs;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use RuntimeException;
 
 /**
@@ -41,7 +41,7 @@ final class MetricsServer
     /**
      * Waits for a reader during this time.
      *
-     * @param Closure(string): Response $answer receives the path
+     * @param Closure(string): OutgoingResponse $answer receives the path
      */
     public function serve(float $seconds, Closure $answer): void
     {

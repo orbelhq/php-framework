@@ -6,7 +6,7 @@ namespace Orbel\Http\Message;
 
 use LogicException;
 
-final readonly class Response
+final readonly class OutgoingResponse
 {
     /** The ones of the core, then the ones that say how the server sends the answer. */
     private const array RESERVED = [

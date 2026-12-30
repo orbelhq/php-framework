@@ -6,8 +6,8 @@ namespace Orbel\Tests\Cache\Library;
 
 use DateTimeImmutable;
 use Orbel\Application\View;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\ListOf;
-use Orbel\Number\Number;
 use Orbel\Tests\Persistence\Warehouse\BoxId;
 use Orbel\Tests\Persistence\Warehouse\CrateState;
 use Orbel\Tests\Routing\Library\Price;
@@ -21,7 +21,7 @@ final readonly class LoanCardView extends View
         public BoxId $id,
         public Shelf $shelf,
         public Price $price,
-        public Number $weight,
+        public Decimal $weight,
         public float $rate,
         public CrateState $state,
         public DateTimeImmutable $lentAt,

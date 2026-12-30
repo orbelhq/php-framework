@@ -7,9 +7,9 @@ namespace Orbel\Http\Server;
 use Closure;
 use Orbel\Application\Caller;
 use Orbel\Http\Message\Accept;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
 use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
@@ -34,7 +34,7 @@ final readonly class App
     public function handle(Request $request, Steps $steps): Outcome
     {
         return match ($request->path) {
-            '/health/live' => new Outcome(new Response(204)),
+            '/health/live' => new Outcome(new OutgoingResponse(204)),
             '/health/ready' => new Outcome($this->readiness->answer()),
             default => $this->origins->isPreflight($request)
                 ? $this->preflight($request)
@@ -61,12 +61,12 @@ final readonly class App
 
         $limits = $this->limits->forRequest($match->route);
         $scope = new RequestScope($request, $match, $limits, $steps);
-        $response = $this->runner->inTime($match->route, fn(): Response => $this->response($scope));
+        $response = $this->runner->inTime($match->route, fn(): OutgoingResponse => $this->response($scope));
 
         return new Outcome($limits->announceOn($response), $match->route->path);
     }
 
-    private function response(RequestScope $scope): Response
+    private function response(RequestScope $scope): OutgoingResponse
     {
         try {
             $caller = $this->caller($scope);
@@ -76,7 +76,7 @@ final readonly class App
 
         $scope->steps->enter(RequestStep::Middlewares);
         $seen = new IncomingRequest($scope->match->route->path, $caller, $scope->request->header(...));
-        $answer = function () use ($scope, $seen): Response {
+        $answer = function () use ($scope, $seen): OutgoingResponse {
             $response = $this->answer($scope, $seen);
             $scope->steps->enter(RequestStep::Middlewares);
 
@@ -103,7 +103,7 @@ final readonly class App
         return $caller;
     }
 
-    private function answer(RequestScope $scope, IncomingRequest $seen): Response
+    private function answer(RequestScope $scope, IncomingRequest $seen): OutgoingResponse
     {
         try {
             return $this->serve($scope, $seen);
@@ -114,7 +114,7 @@ final readonly class App
         }
     }
 
-    private function serve(RequestScope $scope, IncomingRequest $seen): Response
+    private function serve(RequestScope $scope, IncomingRequest $seen): OutgoingResponse
     {
         [$request, $match, $caller] = [$scope->request, $scope->match, $seen->caller];
         $endpoint = $this->endpoints->of($match);
@@ -128,11 +128,11 @@ final readonly class App
         return LargeBodies::atOnce()->run(
             $request,
             $match->route->maxBytes,
-            fn(): Response => $this->serveInput($scope, $caller),
+            fn(): OutgoingResponse => $this->serveInput($scope, $caller),
         );
     }
 
-    private function serveInput(RequestScope $scope, Caller $caller): Response
+    private function serveInput(RequestScope $scope, Caller $caller): OutgoingResponse
     {
         $input = $this->endpoints->of($scope->match)->input->read($scope->request, $scope->match->values);
         $preconditions = $this->runner->readPreconditions($scope, $caller);
@@ -141,7 +141,7 @@ final readonly class App
         $scope->limits->countForThisRoute($caller, $input->fields());
 
         $action = $this->action($scope, $caller, $input);
-        $run = function () use ($scope, $preconditions, $action): Response {
+        $run = function () use ($scope, $preconditions, $action): OutgoingResponse {
             $scope->steps->enter(RequestStep::Transaction);
 
             return $this->runner->run($scope->match->route, $preconditions, $action);
@@ -150,12 +150,12 @@ final readonly class App
         return $scope->limits->protectAccount($caller, $input->fields(), $run);
     }
 
-    /** @return Closure(): Response */
+    /** @return Closure(): OutgoingResponse */
     private function action(RequestScope $scope, Caller $caller, Arguments $input): Closure
     {
         $endpoint = $this->endpoints->of($scope->match);
 
-        return static function () use ($scope, $endpoint, $caller, $input): Response {
+        return static function () use ($scope, $endpoint, $caller, $input): OutgoingResponse {
             $scope->steps->enter(RequestStep::Action);
 
             try {
@@ -184,7 +184,7 @@ final readonly class App
         }
     }
 
-    private static function refusal(Throwable $error): Response
+    private static function refusal(Throwable $error): OutgoingResponse
     {
         $problem = ExceptionMapper::of($error);
 

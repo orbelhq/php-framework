@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Number;
+namespace Orbel\Decimal;
 
 use BcMath\Number as Exact;
 use LogicException;
@@ -60,7 +60,7 @@ trait Arithmetic
         }
 
         if (strlen($this->value) * $exponent > self::MAX_POWER_DIGITS) {
-            throw new InvalidNumber('This power is too large to be calculated.');
+            throw new InvalidDecimal('This power is too large to be calculated.');
         }
 
         return self::of($this->exact->pow($exponent)->round($places, $rounding));

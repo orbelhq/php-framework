@@ -6,8 +6,8 @@ namespace Orbel\Tests\Http\Server;
 
 use DateTimeImmutable;
 use Orbel\Application\Caller;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Message\Response;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
@@ -85,7 +85,7 @@ final class RateLimiterTest extends TestCase
         $limits = self::limiter($database, 10)->forRequest(self::route());
         $limits->countForEveryRoute(self::user('ada'));
 
-        $headers = $limits->announceOn(new Response(204))->headers;
+        $headers = $limits->announceOn(new OutgoingResponse(204))->headers;
         self::assertSame('"default";q=5;w=60', $headers['RateLimit-Policy'] ?? '');
     }
 

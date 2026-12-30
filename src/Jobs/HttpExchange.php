@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Jobs;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 
 /**
  * One request to the internal port of the worker, and its answer.
@@ -34,7 +34,7 @@ final readonly class HttpExchange
     /**
      * The system ends the process when the request, then the answer, takes too long.
      *
-     * @param Closure(string): Response $answer receives the path
+     * @param Closure(string): OutgoingResponse $answer receives the path
      */
     public function run(Closure $answer): void
     {
@@ -63,7 +63,7 @@ final readonly class HttpExchange
         return (string) fgets($this->connection, self::MOST_BYTES_OF_A_LINE);
     }
 
-    private function write(Response $response): void
+    private function write(OutgoingResponse $response): void
     {
         $lines = ["HTTP/1.1 {$response->status} "];
         $headers = [

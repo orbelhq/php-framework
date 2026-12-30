@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Jobs;
 
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerGroup;
 use Orbel\Jobs\WorkerHealth;
@@ -42,12 +42,14 @@ final class WorkerHealthTest extends TestCase
     }
 
     /** No place of this worker is open. */
-    private static function ask(string $path, ?TestDatabase $database = null): Response
+    private static function ask(string $path, ?TestDatabase $database = null): OutgoingResponse
     {
         $base = $database ?? TestDatabase::withCrates('sqlite:');
         $metrics = new JobMetrics($base->readSide, $base->connection->engine);
         $group = new WorkerGroup('', 1, new WorkerSignals(), static function (): void {});
 
-        return new WorkerHealth('', static fn(): Response => new Response(204), $metrics)->answer($path, $group);
+        $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
+
+        return new WorkerHealth('', $ready, $metrics)->answer($path, $group);
     }
 }

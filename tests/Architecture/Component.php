@@ -15,7 +15,7 @@ final readonly class Component
 
     private function __construct(public string $name) {}
 
-    /** @return list<self> each folder that has a `composer.json`, such as `Number` or `Http/Message` */
+    /** @return list<self> each folder that has a `composer.json`, such as `Decimal` or `Http/Message` */
     public static function all(): array
     {
         $manifests = [

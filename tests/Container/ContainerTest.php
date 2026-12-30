@@ -8,8 +8,8 @@ use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Caller;
 use Orbel\Container\Container;
+use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Number\Number;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\RemoveParcel;
@@ -38,7 +38,7 @@ final class ContainerTest extends TestCase
     #[TestWith([ParcelId::class, 'asks for $value. A constructor only receives classes'], 'a text')]
     #[TestWith([WeighParcelInput::class, 'would keep $grams from one request to the next.'], 'a class that changes')]
     #[TestWith([DateTimeImmutable::class, 'cannot be built for a constructor'], 'a class of PHP')]
-    #[TestWith([Number::class, 'cannot be built for a constructor'], 'a class of the core')]
+    #[TestWith([Decimal::class, 'cannot be built for a constructor'], 'a class of the core')]
     public function testRefusesAClassThatCannotLiveAsLongAsTheServer(string $class, string $sentence): void
     {
         $this->expectException(LogicException::class);

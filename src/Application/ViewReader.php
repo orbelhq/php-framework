@@ -7,9 +7,9 @@ namespace Orbel\Application;
 use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ValueObject;
-use Orbel\Number\Number;
 use stdClass;
 use Throwable;
 
@@ -118,7 +118,7 @@ final class ViewReader
     private static function ofText(string $type, string $text): mixed
     {
         return match (true) {
-            $type === Number::class, is_subclass_of($type, Identifier::class) => new $type($text),
+            $type === Decimal::class, is_subclass_of($type, Identifier::class) => new $type($text),
             $type === DateTimeImmutable::class => self::time($text),
             default => null,
         };

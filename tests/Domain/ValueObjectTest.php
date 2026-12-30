@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Domain;
 
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use Orbel\Tests\Domain\Parcels\CountryCode;
 use Orbel\Tests\Domain\Parcels\CountryCodeInvalid;
 use Orbel\Tests\Domain\Parcels\Destination;
@@ -31,9 +31,9 @@ final class ValueObjectTest extends TestCase
 
     public function testHoldsANumberWithTheRuleOfTheProject(): void
     {
-        self::assertSame('1.25', new ShippingWeight(new Number('1.25'))->kilograms->value);
+        self::assertSame('1.25', new ShippingWeight(new Decimal('1.25'))->kilograms->value);
         $this->expectExceptionObject(new WeightNegative());
 
-        new ShippingWeight(new Number('1')->minus(new Number('1.001')));
+        new ShippingWeight(new Decimal('1')->minus(new Decimal('1.001')));
     }
 }

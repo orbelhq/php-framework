@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\MetricsServer;
 use Orbel\Jobs\Worker;
@@ -63,7 +63,7 @@ final readonly class WorkerCommand implements Command
     {
         $doJobs = fn(Heartbeat $heartbeat) => $metrics->closeThen(fn() => $this->worker->run($heartbeat));
         $group = new WorkerGroup($this->files, $this->places, $signals, $doJobs);
-        $answer = fn(string $path): Response => $this->health->answer($path, $group);
+        $answer = fn(string $path): OutgoingResponse => $this->health->answer($path, $group);
 
         $group->run(static function () use ($metrics, $answer, $look): void {
             $metrics->serve(self::SECONDS_BETWEEN_TWO_LOOKS, $answer);

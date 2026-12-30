@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Message\Response;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
@@ -33,7 +33,7 @@ final readonly class Exchange
         return ['request_id' => $this->id, ...TraceContext::from($this->request->header('traceparent'))->fields()];
     }
 
-    public function send(Response $response): void
+    public function send(OutgoingResponse $response): void
     {
         $this->steps->enter(RequestStep::Send);
         http_response_code($response->status);

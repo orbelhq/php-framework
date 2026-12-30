@@ -6,7 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use LogicException;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
@@ -51,12 +51,12 @@ final readonly class Endpoints
     /**
      * The global middlewares, then the ones of the route (Y5).
      *
-     * @param Closure(): Response $answer
+     * @param Closure(): OutgoingResponse $answer
      */
-    public function throughMiddlewares(RouteMatch $match, IncomingRequest $request, Closure $answer): Response
+    public function throughMiddlewares(RouteMatch $match, IncomingRequest $request, Closure $answer): OutgoingResponse
     {
         $middlewares = $this->of($match)->middlewares;
-        $insideRoute = static fn(): Response => $middlewares->around($request, $answer);
+        $insideRoute = static fn(): OutgoingResponse => $middlewares->around($request, $answer);
 
         return $this->globalMiddlewares->around($request, $insideRoute);
     }

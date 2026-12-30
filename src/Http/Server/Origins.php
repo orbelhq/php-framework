@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use InvalidArgumentException;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Message\Response;
 use Orbel\Routing\Route;
 use Uri\WhatWg\Url;
 
@@ -67,11 +67,11 @@ final readonly class Origins
     }
 
     /** @param list<Route> $routes the ones of the address */
-    public static function preflight(array $routes): Response
+    public static function preflight(array $routes): OutgoingResponse
     {
         $ofTheRoutes = array_map(array_values(...), array_column($routes, 'headers'));
 
-        return new Response(204, headers: [
+        return new OutgoingResponse(204, headers: [
             'Access-Control-Allow-Methods' => implode(', ', array_column($routes, 'method')),
             'Access-Control-Allow-Headers'
                 => implode(', ', array_unique(array_merge(self::REQUEST_HEADERS, ...$ofTheRoutes))),
@@ -105,7 +105,7 @@ final readonly class Origins
     private static function readable(array $names): string
     {
         $known = array_map(strtolower(...), self::READABLE_HEADERS);
-        $added = array_filter($names, static fn(string $name): bool => !Response::isOfTheCore($name)
+        $added = array_filter($names, static fn(string $name): bool => !OutgoingResponse::isOfTheCore($name)
             && !in_array(strtolower($name), [...$known, 'vary'], true));
 
         return implode(', ', [...self::READABLE_HEADERS, ...$added]);

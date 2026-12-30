@@ -9,7 +9,7 @@ final readonly class Manifest
     /** @param array<mixed> $content */
     private function __construct(public array $content) {}
 
-    /** @param string $file such as `src/Number/composer.json` */
+    /** @param string $file such as `src/Decimal/composer.json` */
     public static function read(string $file): self
     {
         $text = (string) file_get_contents(__DIR__ . "/../../{$file}");

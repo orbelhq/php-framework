@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Validation;
 
+use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\Invalid;
-use Orbel\Number\InvalidNumber;
 use Override;
 use ReflectionClass;
 use ReflectionProperty;
@@ -83,7 +83,7 @@ final readonly class ObjectReader implements ValueReader
             return $this->properties === null
                 ? $this->class->newInstanceArgs($values)
                 : $this->filled($this->properties, $values);
-        } catch (Invalid|InvalidNumber $refusal) {
+        } catch (Invalid|InvalidDecimal $refusal) {
             $path->refuse(ErrorCode::of($refusal), $refusal->getMessage());
 
             return null;
