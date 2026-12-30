@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "21dc87b40628cea6fa38f110deb586c0",
+    "content-hash": "671aca0999fd9edaf8fd540e370b934a",
     "packages": [
         {
             "name": "psr/clock",
@@ -1981,6 +1981,7 @@
         "ext-pdo_mysql": "*",
         "ext-pdo_sqlite": "*",
         "ext-pgsql": "*",
+        "ext-redis": "*",
         "ext-sockets": "*",
         "ext-uri": "*"
     },

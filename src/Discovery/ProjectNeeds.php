@@ -27,6 +27,8 @@ final readonly class ProjectNeeds
 
     public bool $opensSessions;
 
+    public bool $checksPasswords;
+
     /** @var list<Route> with the ones that the core adds */
     public array $routes;
 
@@ -39,6 +41,7 @@ final readonly class ProjectNeeds
     public function __construct(private Settings $settings, private ProjectFolder $project)
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
+        $this->checksPasswords = $project->calls('Security', 'Password');
         $files = $project->routeFiles();
         $routes = array_merge(...array_column($files, 'routes'));
         $this->globalMiddlewares = self::globalMiddlewares($files);
@@ -55,7 +58,7 @@ final readonly class ProjectNeeds
             TableModel::TransactionLocks,
             TableModel::RateLimits,
             TableModel::Locks,
-            ...($this->settings->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
+            ...($this->settings->stores->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->opensSessions ? self::TABLES_OF_THE_SESSIONS : []),
         ];

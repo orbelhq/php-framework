@@ -38,7 +38,7 @@ final readonly class ProjectSessions
             $clock,
             $settings->sessionDays(),
             $settings->sessionsPerUser(),
-            new ChosenSessionStore($transaction, $reads, $settings->sessionStore()),
+            new ChosenSessionStore($transaction, $reads, $settings->stores->sessions()),
         );
         $this->stored = $needs->opensSessions ? $this->factory->stored : null;
         $this->chosenStore = $needs->opensSessions ? $this->factory->chosenStore : null;

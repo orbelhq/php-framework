@@ -13,6 +13,7 @@ use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
+use Orbel\Security\Counters;
 use Orbel\Security\Servers;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -112,7 +113,12 @@ final class RateLimiterTest extends TestCase
 
     private static function limiter(TestDatabase $database, int $requestsPerMinute = 600): RateLimiter
     {
-        return RateLimiter::inDatabase($database->transaction, $requestsPerMinute, 100);
+        return new RateLimiter(
+            Counters::inDatabase($database->transaction),
+            $database->transaction,
+            $requestsPerMinute,
+            100,
+        );
     }
 
     private static function route(): Route

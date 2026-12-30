@@ -18,6 +18,7 @@
             "LimitText\\": "src/",
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
+            "Pricing\\": "src/",
             "RequestOrder\\": "src/",
             "ScatteredMiddlewares\\": "src/",
             "SessionsOutsideAction\\": "src/",
@@ -28,6 +29,7 @@
     "scripts": {
         "post-autoload-dump": [
             "cp -r vendor accounts/",
+            "cp -r vendor cache/",
             "cp -r vendor request-order/"
         ]
     }

@@ -24,6 +24,7 @@ use Orbel\Routing\RouteCollector;
 use Orbel\Routing\Router;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\CallerCheck;
+use Orbel\Security\Counters;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
 
@@ -57,7 +58,7 @@ final readonly class Site
             ),
             new Readiness($base->check(), null),
             new CallerCheck($this->clock, null),
-            RateLimiter::inDatabase($base->transaction, $requestsPerMinute, 12),
+            new RateLimiter(Counters::inDatabase($base->transaction), $base->transaction, $requestsPerMinute, 12),
             Origins::of(['https://shop.example.com']),
         );
     }

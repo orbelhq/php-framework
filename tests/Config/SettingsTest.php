@@ -76,8 +76,8 @@ final class SettingsTest extends TestCase
 
     public function testKeepsIdempotencyKeysOnlyWhenItIsAsked(): void
     {
-        self::assertFalse(new Settings([])->isIdempotencyEnabled());
-        self::assertTrue(new Settings(['IDEMPOTENCY_STORE' => 'database'])->isIdempotencyEnabled());
+        self::assertFalse(new Settings([])->stores->isIdempotencyEnabled());
+        self::assertTrue(new Settings(['IDEMPOTENCY_STORE' => 'database'])->stores->isIdempotencyEnabled());
     }
 
     public function testReadsHowLongAndHowManySessions(): void
@@ -154,7 +154,6 @@ final class SettingsTest extends TestCase
     #[TestWith(['SESSION_DAYS', '366'])]
     #[TestWith(['SESSIONS_PER_USER', '10001'])]
     #[TestWith(['SIGN_INS_PER_IP', '0'])]
-    #[TestWith(['RATE_LIMIT_STORE', 'redis'])]
     #[TestWith(['REQUESTS_PER_MINUTE', '0'])]
     #[TestWith(['PORT', '0'])]
     #[TestWith(['PORT', '65536'])]
