@@ -11,6 +11,7 @@ use Orbel\Config\Settings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
+use Orbel\Observability\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
 use PhpToken;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -85,9 +86,10 @@ final class ReflectionTest extends TestCase
 
         $body = '{"trackingNumber":"AB12345678","sender":"Ada","label":"Books"}';
         $json = ['content-type' => 'application/json'];
-        $registered = $app->handle(new Request('POST', '/v1/parcels', $json, static fn(): string => $body));
+        $request = new Request('POST', '/v1/parcels', $json, static fn(): string => $body);
+        $registered = $app->handle($request, Steps::start());
         $address = $registered->response->headers['Location'] ?? '';
-        $read = $app->handle(new Request('GET', $address, [], static fn(): string => ''));
+        $read = $app->handle(new Request('GET', $address, [], static fn(): string => ''), Steps::start());
 
         self::assertSame([201, 200], [$registered->response->status, $read->response->status]);
         self::assertArrayHasKey(ParcelView::class, $known[0]);

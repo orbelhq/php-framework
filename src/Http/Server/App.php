@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Closure;
 use Orbel\Application\Caller;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Http\Message\Accept;
@@ -11,6 +12,8 @@ use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
+use Orbel\Observability\RequestStep;
+use Orbel\Observability\Steps;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
 use Throwable;
@@ -28,16 +31,16 @@ final readonly class App
         private Middlewares $globalMiddlewares,
     ) {}
 
-    public function handle(Request $request): Outcome
+    public function handle(Request $request, Steps $steps): Outcome
     {
         return match ($request->path) {
             '/health/live' => new Outcome(new Response(204)),
             '/health/ready' => $this->readiness->outcome(),
-            default => $this->route($request),
+            default => $this->route($request, $steps),
         };
     }
 
-    private function route(Request $request): Outcome
+    private function route(Request $request, Steps $steps): Outcome
     {
         try {
             $match = $this->router->find($request);
@@ -48,7 +51,7 @@ final readonly class App
         set_time_limit($match->route->timeoutSeconds);
 
         $limits = $this->limits->forRequest($match->route);
-        $response = $this->response(new RequestScope($request, $match, $limits));
+        $response = $this->response(new RequestScope($request, $match, $limits, $steps));
 
         return new Outcome($limits->announceOn($response), $match->route->path);
     }
@@ -61,9 +64,15 @@ final readonly class App
             return self::refusal($error);
         }
 
+        $scope->steps->enter(RequestStep::Middlewares);
         $seen = new IncomingRequest($scope->match->route->path, $caller, $scope->request->header(...));
         $endpoint = $this->endpoints->of($scope->match);
-        $answer = fn(): Response => $this->answer($scope, $seen);
+        $answer = function () use ($scope, $seen): Response {
+            $response = $this->answer($scope, $seen);
+            $scope->steps->enter(RequestStep::Middlewares);
+
+            return $response;
+        };
         $insideRoute = static fn(): Response => $endpoint->middlewares->around($seen, $answer);
 
         return $this->globalMiddlewares->around($seen, $insideRoute);
@@ -72,7 +81,9 @@ final readonly class App
     private function caller(RequestScope $scope): Caller
     {
         $request = $scope->request;
+        $scope->steps->enter(RequestStep::Caller);
         $caller = $this->callers->caller($request->header('Authorization'), $request->clientIp);
+        $scope->steps->enter(RequestStep::DefaultLimit);
         $scope->limits->countForEveryRoute($caller);
 
         if ($caller->id === '' && !$scope->match->route->isPublic) {
@@ -90,20 +101,49 @@ final readonly class App
         $endpoint = $this->endpoints->of($match);
 
         try {
+            $scope->steps->enter(RequestStep::Guards);
             $endpoint->guards->check($seen);
+            $scope->steps->enter(RequestStep::Input);
             Accept::check($request->header('Accept'));
             $input = $endpoint->input->read($request, $match->values);
+            $scope->steps->enter(RequestStep::RouteLimits);
             $scope->limits->countForThisRoute($seen->caller, $input->fields());
-            $action = $endpoint->action($request, $seen->caller, $input);
+            $action = $this->action($scope, $seen->caller, $input);
 
-            $run = fn(): Response => $this->runner->run($scope, $seen->caller, $action);
-
-            return $scope->limits->protectAccount($seen->caller, $input->fields(), $run);
+            return $scope->limits->protectAccount($seen->caller, $input->fields(), $action);
         } catch (Throwable $error) {
             self::logInvalidInput($seen, $error);
 
             return self::refusal($error);
         }
+    }
+
+    /** @return Closure(): Response */
+    private function action(RequestScope $scope, Caller $caller, Arguments $input): Closure
+    {
+        $endpoint = $this->endpoints->of($scope->match);
+        $action = static function () use ($scope, $endpoint, $caller, $input): Response {
+            $scope->steps->enter(RequestStep::Action);
+
+            try {
+                $shown = $endpoint->run($caller, $input);
+            } catch (Throwable $error) {
+                // The transaction is undone, and sometimes starts again.
+                $scope->steps->enter(RequestStep::Transaction);
+
+                throw $error;
+            }
+
+            $scope->steps->enter(RequestStep::Response);
+
+            return $endpoint->response($scope->request, $shown);
+        };
+
+        return function () use ($scope, $caller, $action): Response {
+            $scope->steps->enter(RequestStep::Transaction);
+
+            return $this->runner->run($scope, $caller, $action);
+        };
     }
 
     /** The business that refuses a request is not a request that is not valid. */
