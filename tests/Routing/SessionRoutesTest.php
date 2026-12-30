@@ -23,14 +23,14 @@ final class SessionRoutesTest extends TestCase
 
     public function testAcceptsPublicRoutesWhenNobodySignsIn(): void
     {
-        $routes = RouteCollector::in(static fn() => self::removeBook()->public(), 'The test');
+        $routes = RouteCollector::in(static fn() => self::removeBook()->public(), 'The test')->routes;
 
         self::assertSame($routes, SessionRoutes::refuseUnreachable($routes));
     }
 
     public function testNamesTheRouteThatNobodyCanCall(): void
     {
-        $routes = RouteCollector::in(self::removeBook(...), 'The test');
+        $routes = RouteCollector::in(self::removeBook(...), 'The test')->routes;
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('DELETE /v1/books/{bookId} is for a signed in user');

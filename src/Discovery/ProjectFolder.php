@@ -6,8 +6,8 @@ namespace Orbel\Discovery;
 
 use FilesystemIterator;
 use LogicException;
-use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
+use Orbel\Routing\RouteFile;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
@@ -19,8 +19,8 @@ final readonly class ProjectFolder
 
     public function __construct(public string $root) {}
 
-    /** @return list<Route> none in a project that has just been created */
-    public function routes(): array
+    /** @return list<RouteFile> none in a project that has just been created */
+    public function routeFiles(): array
     {
         if (!is_dir("{$this->root}/src")) {
             throw new LogicException("{$this->root} has no folder src. Start from the root of a project (L23).");
@@ -30,7 +30,7 @@ final readonly class ProjectFolder
         $files = array_merge(...array_map(self::files(...), $folders === false ? [] : $folders));
         $isRoutes = static fn(string $file): bool => str_ends_with($file, 'Routes.php');
 
-        return array_merge(...array_map(self::read(...), array_values(array_filter($files, $isRoutes))));
+        return array_map(self::read(...), array_values(array_filter($files, $isRoutes)));
     }
 
     /**
@@ -139,8 +139,7 @@ final readonly class ProjectFolder
         ));
     }
 
-    /** @return non-empty-list<Route> */
-    private static function read(string $file): array
+    private static function read(string $file): RouteFile
     {
         return RouteCollector::in(static fn(): mixed => require $file, $file);
     }

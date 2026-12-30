@@ -25,12 +25,20 @@ final readonly class Endpoint
         private Route $route,
         private ArgumentResolver $input,
         private Closure $action,
+        public Guards $guards,
+        public Middlewares $middlewares,
     ) {}
 
-    /** @param Closure(class-string): object $build gives the action of a route */
+    /** @param Closure(class-string): object $build gives the action, the guards and the middlewares of a route */
     public static function of(Route $route, ActionMethod $call, Closure $build): self
     {
-        return new self($route, ArgumentResolver::of($route, $call), $call->on($build($call->action)));
+        return new self(
+            $route,
+            ArgumentResolver::of($route, $call),
+            $call->on($build($call->action)),
+            Guards::of($route->guards, $build),
+            Middlewares::of($route->middlewares, $build),
+        );
     }
 
     /**

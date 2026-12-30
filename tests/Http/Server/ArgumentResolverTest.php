@@ -86,7 +86,7 @@ final class ArgumentResolverTest extends TestCase
     /** @param Closure(): Route $route */
     private static function resolver(Closure $route): void
     {
-        [$added] = RouteCollector::in($route, 'The test');
+        $added = RouteCollector::in($route, 'The test')->routes[0] ?? self::fail();
         ArgumentResolver::of($added, ActionMethod::of($added->action, $added->actionMethod));
     }
 }

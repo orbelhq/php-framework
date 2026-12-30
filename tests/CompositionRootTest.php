@@ -49,7 +49,7 @@ final class CompositionRootTest extends TestCase
 
         $outcome = self::call($root, $address);
 
-        self::assertSame([503, 'busy'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([503, 'busy'], [$outcome->response->status, $outcome->response->errorCode]);
         self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
     }
 
@@ -81,6 +81,8 @@ final class CompositionRootTest extends TestCase
     #[TestWith(['feature-input', 'receives and returns the same'], 'two inputs for one address')]
     #[TestWith(['hidden', 'would keep $total from one request to the next.'], 'a parent that remembers')]
     #[TestWith(['missing', 'implements Missing'], 'no class for an interface')]
+    #[TestWith(['not-a-guard', 'TeamOnly is not a guard'], 'a guard that is not one')]
+    #[TestWith(['scattered-middlewares', 'WindowRoutes.php write Route::globalMiddleware()'], 'an unclear order')]
     #[TestWith(['static-variable', 'run() would keep $total from one request to the next.'], 'a static variable')]
     public function testRefusesAProjectThatItCannotBuild(string $fault, string $sentence): void
     {
@@ -219,7 +221,7 @@ final class CompositionRootTest extends TestCase
 
         $outcome = $root->app()->handle(new Request('POST', '/v1/parcels', $headers, static fn(): string => $body));
 
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
     }
 
     public function testRefusesAKeyOnARouteOutsideOfATransaction(): void
@@ -231,7 +233,7 @@ final class CompositionRootTest extends TestCase
 
         $outcome = $root->app()->handle(new Request('POST', $address, $headers, static fn(): string => $body));
 
-        self::assertSame('idempotency_not_enabled', $outcome->errorCode);
+        self::assertSame('idempotency_not_enabled', $outcome->response->errorCode);
     }
 
     private static function call(CompositionRoot $root, string $address, string $method = 'GET'): Outcome

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Application\Caller;
 use Orbel\Http\Message\Accept;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
+use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
@@ -23,6 +25,7 @@ final readonly class App
         private ActionRunner $runner,
         private Readiness $readiness,
         private CallerCheck $callers,
+        private Middlewares $globalMiddlewares,
     ) {}
 
     public function handle(Request $request): Outcome
@@ -39,44 +42,66 @@ final readonly class App
         try {
             $match = $this->router->find($request);
         } catch (Throwable $error) {
-            return Outcome::refused(self::problem($error));
+            return new Outcome(self::refusal($error));
         }
 
-        $route = $match->route->path;
+        set_time_limit($match->route->timeoutSeconds);
 
-        try {
-            return new Outcome($this->response($request, $match), $route);
-        } catch (Throwable $error) {
-            return Outcome::refused(self::problem($error), $route);
-        }
+        return new Outcome($this->response($request, $match), $match->route->path);
     }
 
     private function response(Request $request, RouteMatch $match): Response
     {
+        try {
+            $caller = $this->caller($request, $match->route);
+        } catch (Throwable $error) {
+            return self::refusal($error);
+        }
+
+        $seen = new IncomingRequest($match->route->path, $caller, $request->header(...));
+        $endpoint = $this->endpoints->of($match);
+        $answer = fn(): Response => $this->answer($request, $match, $seen);
+        $insideRoute = static fn(): Response => $endpoint->middlewares->around($seen, $answer);
+
+        return $this->globalMiddlewares->around($seen, $insideRoute);
+    }
+
+    private function caller(Request $request, Route $route): Caller
+    {
         $caller = $this->callers->caller($request->header('Authorization'), $request->clientIp);
 
-        if ($caller->id === '' && !$match->route->isPublic) {
+        if ($caller->id === '' && !$route->isPublic) {
             $asked = ['WWW-Authenticate' => 'Bearer'];
 
             throw new Problem(401, 'unauthenticated', 'Sign in to use this address.', headers: $asked);
         }
 
-        Accept::check($request->header('Accept'));
-        set_time_limit($match->route->timeoutSeconds);
-
-        $action = $this->endpoints->of($match)->prepare($request, $match->values, $caller);
-
-        return $this->runner->run($match->route, $request, $action);
+        return $caller;
     }
 
-    private static function problem(Throwable $error): Problem
+    private function answer(Request $request, RouteMatch $match, IncomingRequest $seen): Response
     {
-        $refusal = ExceptionMapper::of($error);
+        $endpoint = $this->endpoints->of($match);
 
-        if ($refusal === null || ExceptionMapper::isOutage($error)) {
+        try {
+            $endpoint->guards->check($seen);
+            Accept::check($request->header('Accept'));
+            $action = $endpoint->prepare($request, $match->values, $seen->caller);
+
+            return $this->runner->run($match->route, $request, $action);
+        } catch (Throwable $error) {
+            return self::refusal($error);
+        }
+    }
+
+    private static function refusal(Throwable $error): Response
+    {
+        $problem = ExceptionMapper::of($error);
+
+        if ($problem === null || ExceptionMapper::isOutage($error)) {
             Log::exception($error);
         }
 
-        return $refusal ?? Problem::internal();
+        return ($problem ?? Problem::internal())->response();
     }
 }

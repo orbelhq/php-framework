@@ -21,7 +21,7 @@ final readonly class Endpoints
 
     /**
      * @param list<Route> $routes
-     * @param Closure(class-string): object $build gives the action of a route
+     * @param Closure(class-string): object $build gives the action, the guards and the middlewares of a route
      */
     public function __construct(array $routes, Closure $build)
     {

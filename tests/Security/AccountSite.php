@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
-use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
-use Orbel\Discovery\ProjectFolder;
-use Orbel\Http\Message\Request;
-use Orbel\Http\Server\App;
 use Orbel\Http\Server\Outcome;
 use Orbel\Security\Password;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\WitnessSite;
 use RuntimeException;
 
 /** The witness that has users, with the core that a server starts. */
@@ -19,15 +15,11 @@ final readonly class AccountSite
 {
     public const string PASSWORD = 'a password of Ada';
 
-    private App $app;
+    private WitnessSite $site;
 
     private function __construct(public TestDatabase $database, string $witness)
     {
-        $settings = new Settings(['DATABASE_URL' => $database->address, 'SESSIONS_PER_USER' => '3']);
-        $project = new ProjectFolder(dirname(__DIR__) . "/Witness/{$witness}");
-        $commands = CompositionRoot::commands($settings, $project);
-        ($commands['migrate'] ?? throw new RuntimeException())()->run([], static function (): void {});
-        $this->app = new CompositionRoot($settings, $project)->app();
+        $this->site = new WitnessSite($witness, $database);
     }
 
     public static function withUsers(string $server, string ...$names): self
@@ -72,13 +64,7 @@ final readonly class AccountSite
 
     public function call(string $request, string $body = '', string $token = ''): Outcome
     {
-        $method = (string) strstr($request, ' ', before_needle: true);
-        $address = ltrim((string) strstr($request, ' '));
-        $headers = ['content-type' => 'application/json', 'authorization' => $token === '' ? '' : "Bearer {$token}"];
-
-        $content = static fn(): string => $body;
-
-        return $this->app->handle(new Request($method, $address, $headers, $content, '203.0.113.7'));
+        return $this->site->call($request, $body, $token === '' ? [] : ['authorization' => "Bearer {$token}"]);
     }
 
     public function status(string $request, string $token = ''): int

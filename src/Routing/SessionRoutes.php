@@ -15,7 +15,7 @@ final class SessionRoutes
 {
     /**
      * @param list<Route> $routes the ones of a project whose actions open sessions
-     * @return non-empty-list<Route> with the ones of the core
+     * @return list<Route> with the ones of the core
      */
     public static function addTo(array $routes): array
     {
@@ -25,7 +25,7 @@ final class SessionRoutes
                 ->header('Authorization', 'authorization')
                 ->withoutIfMatch();
             Route::delete('/v1/sessions/{sessionId}', EndSession::class)->withoutIfMatch();
-        }, self::class)];
+        }, self::class)->routes];
     }
 
     /**

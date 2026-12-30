@@ -20,7 +20,7 @@ final class EndpointsTest extends TestCase
         $routes = RouteCollector::in(static fn(): array => [
             Route::post('/v1/books', AddBook::class)->feature('sales', otherwise: AddDraft::class),
             Route::delete('/v1/books/{bookId}', RemoveBook::class),
-        ], 'The test');
+        ], 'The test')->routes;
 
         new Endpoints($routes, static function (string $action) use (&$built): object {
             $built[] = $action;

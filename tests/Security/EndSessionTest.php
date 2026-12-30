@@ -30,7 +30,7 @@ final class EndSessionTest extends TestCase
 
         $outcome = $site->call(self::requestFor('phone', $site, $phone), token: $site->signIn('tom'));
 
-        self::assertSame([404, 'session_not_found'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([404, 'session_not_found'], [$outcome->response->status, $outcome->response->errorCode]);
         self::assertSame(200, $site->status('GET /v1/sessions', $phone));
     }
 

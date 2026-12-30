@@ -119,7 +119,7 @@ final class ActionRunnerTest extends TestCase
         self::assertAnswers(412, 'conflict', $late);
         self::assertAnswers(412, 'conflict', $site->call("DELETE {$address}", headers: ['if-match' => '"1"']));
         $deletion = $site->call("DELETE {$address}", headers: ['if-match' => '"2"']);
-        self::assertSame([204, '', []], array_values((array) $deletion->response));
+        self::assertEquals(new Response(204), $deletion->response);
     }
 
     #[TestWith(['', 428, 'version_required'], 'no version')]
@@ -239,7 +239,7 @@ final class ActionRunnerTest extends TestCase
 
     private static function assertAnswers(int $status, string $errorCode, Outcome $outcome): void
     {
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
     }
 
     /** @return list<string> */

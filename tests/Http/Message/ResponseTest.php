@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Http\Message;
+
+use LogicException;
+use Orbel\Http\Message\Response;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class ResponseTest extends TestCase
+{
+    public function testReceivesAnotherHeader(): void
+    {
+        $response = new Response(200, '{}', ['Content-Type' => 'application/json'], '')->withHeader('X-Shop', 'Paris');
+
+        self::assertSame(['Content-Type' => 'application/json', 'X-Shop' => 'Paris'], $response->headers);
+    }
+
+    #[TestWith(['x-shop', 'Rome', 'the answer already has it'], 'one that another middleware added')]
+    #[TestWith(["X-Shop\r\nX-Other", 'Rome', 'is not a header'], 'two headers in a name')]
+    #[TestWith(['X-Town', "Rome\r\nX-Other: yes", 'not visible ASCII'], 'two headers in a value')]
+    public function testRefusesAWrongHeader(string $name, string $value, string $sentence): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($sentence);
+
+        new Response(200, headers: ['X-Shop' => 'Paris'])->withHeader($name, $value);
+    }
+
+    #[TestWith(['Allow'])]
+    #[TestWith(['Cache-Control'])]
+    #[TestWith(['Connection'])]
+    #[TestWith(['Content-Encoding'])]
+    #[TestWith(['Content-Length'])]
+    #[TestWith(['Content-Range'])]
+    #[TestWith(['Content-Type'])]
+    #[TestWith(['Date'])]
+    #[TestWith(['ETag'])]
+    #[TestWith(['Keep-Alive'])]
+    #[TestWith(['Location'])]
+    #[TestWith(['Retry-After'])]
+    #[TestWith(['Strict-Transport-Security'])]
+    #[TestWith(['Trailer'])]
+    #[TestWith(['Transfer-Encoding'])]
+    #[TestWith(['Upgrade'])]
+    #[TestWith(['WWW-Authenticate'])]
+    #[TestWith(['X-Content-Type-Options'])]
+    #[TestWith(['X-Request-Id'])]
+    #[TestDox('Keeps $name for the core')]
+    public function testKeepsAHeaderForTheCore(string $name): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("{$name} belongs to the core");
+
+        new Response(204)->withHeader($name, 'replaced');
+    }
+
+    public function testKeepsItsOwnContentWithTheHeadersOfAnother(): void
+    {
+        $returned = new Response(403, 'no', ['X-Shop' => 'Rome', 'X-Town' => 'Paris']);
+
+        $response = new Response(200, 'yes', ['X-Shop' => 'Paris'])->withHeadersOf($returned);
+
+        self::assertEquals(new Response(200, 'yes', ['X-Shop' => 'Paris', 'X-Town' => 'Paris']), $response);
+    }
+}

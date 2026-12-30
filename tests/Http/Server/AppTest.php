@@ -138,7 +138,7 @@ final class AppTest extends TestCase
     {
         $outcome = self::call($request);
 
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
     }
 
     #[TestDox('Answers to $request that only $allowed exist')]
@@ -176,7 +176,7 @@ final class AppTest extends TestCase
     {
         $outcome = self::call('POST /v1/books', '{"title":');
 
-        self::assertSame([400, 'invalid_json'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([400, 'invalid_json'], [$outcome->response->status, $outcome->response->errorCode]);
     }
 
     #[TestDox('Answers $status to a body announced as $type')]
@@ -214,7 +214,7 @@ final class AppTest extends TestCase
 
         $outcome = $site->call('GET /v1/books');
 
-        self::assertSame([500, 'internal'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([500, 'internal'], [$outcome->response->status, $outcome->response->errorCode]);
         self::assertSame([RuntimeException::class], array_column($reader->lines(), 'exception.type'));
     }
 
@@ -230,7 +230,7 @@ final class AppTest extends TestCase
     {
         $fault = str_replace(': ', '","code":"', $expected);
 
-        self::assertSame([422, 'invalid_input'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([422, 'invalid_input'], [$outcome->response->status, $outcome->response->errorCode]);
         self::assertStringContainsString("\"errors\":[{\"field\":\"{$fault}\"", $outcome->response->content);
     }
 }
