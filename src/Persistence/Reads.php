@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use Orbel\Application\PageRequest;
+use Orbel\Domain\Identifier;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Mapping\Mappings;
 
 final readonly class Reads
 {
+    /** @internal how many identifiers `ids()` promises. It gives one more when there are others. */
+    public const int MOST_IDENTIFIERS = 100_000;
+
     /** @internal */
     public function __construct(private Source $source, private Engine $engine, private Mappings $mappings) {}
 
@@ -43,6 +47,20 @@ final readonly class Reads
     public function page(PageRequest $page): PageReader
     {
         return new PageReader($this->source, $this->engine, $this->mappings, $page);
+    }
+
+    /**
+     * For `Schedule::…->each(…)`: `ids(ReceiptId::class, 'FROM receipts WHERE archived_at IS NULL')`, the oldest first.
+     *
+     * @template T of Identifier
+     * @param class-string<T> $identifier
+     * @return list<T>
+     */
+    public function ids(string $identifier, string $sql, mixed ...$values): array
+    {
+        $rows = $this->rows("SELECT id {$sql} ORDER BY id LIMIT " . (self::MOST_IDENTIFIERS + 1), ...$values);
+
+        return array_map(static fn(Row $row): Identifier => new $identifier($row->text('id')), $rows);
     }
 
     /**

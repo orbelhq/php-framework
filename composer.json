@@ -61,6 +61,7 @@
         "ext-redis": "*",
         "ext-sockets": "*",
         "ext-uri": "*",
+        "dragonmantank/cron-expression": "^3.6",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
         "psr/simple-cache": "^3.0"
@@ -109,6 +110,7 @@
             "Circle\\": "tests/Witness/faults/circle/src/",
             "ClosedRoute\\": "tests/Witness/faults/closed-route/src/",
             "Double\\": "tests/Witness/faults/double/src/",
+            "Energy\\": "tests/Witness/schedules/src/",
             "FeatureAnswer\\": "tests/Witness/faults/feature-answer/src/",
             "FeatureInput\\": "tests/Witness/faults/feature-input/src/",
             "Hidden\\": "tests/Witness/faults/hidden/src/",

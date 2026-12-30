@@ -38,11 +38,6 @@ final readonly class Listeners
         return new self($byEvent);
     }
 
-    public function isEmpty(): bool
-    {
-        return $this->byEvent === [];
-    }
-
     /** @return list<Listen> */
     public function all(): array
     {

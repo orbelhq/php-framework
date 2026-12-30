@@ -26,12 +26,12 @@ final readonly class JobLog
     }
 
     /** @return array<string, int|string> what each line that this job writes says about it */
-    public static function context(Listen $listener, Job $job): array
+    public static function context(DeclaredJob $declared, Job $job): array
     {
         return [
             ...TraceContext::from($job->trace)->fields(),
             'job.id' => $job->id,
-            'job.action' => $listener->name,
+            'job.action' => $declared->name,
             'job.event' => $job->event,
             'job.attempt' => $job->attempt->number,
         ];

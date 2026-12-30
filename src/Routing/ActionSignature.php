@@ -108,6 +108,16 @@ final readonly class ActionSignature
             : Json::isScalar($type);
     }
 
+    /** @return ?string the field that has this type, `null` when there is none */
+    public function nameOf(string $type): ?string
+    {
+        $properties = new ReflectionClass($this->input)->getProperties(ReflectionProperty::IS_PUBLIC);
+        $fields = [...$this->address, ...$properties];
+        $hasType = static fn(ReflectionParameter|ReflectionProperty $field): bool => self::type($field) === $type;
+
+        return array_find($fields, $hasType)?->getName();
+    }
+
     /** With an input, only the first value is a parameter: it says which aggregate changes. */
     private function receivesTheAddress(): bool
     {

@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Console;
 
+use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\Console\JobsCommand;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\Listen;
+use Orbel\Jobs\Schedule;
+use Orbel\Jobs\ScheduledJobs;
 use Orbel\Jobs\StoredJobs;
+use Orbel\Tests\Jobs\Bakery\BreadQueries;
 use Orbel\Tests\Jobs\Bakery\SellBread;
+use Orbel\Tests\Jobs\Bakery\ThrowBread;
 use Orbel\Tests\Jobs\Bakery\WrapBread;
 use Orbel\Tests\Jobs\Declared;
 use Orbel\Tests\Jobs\Workshop;
@@ -39,6 +44,24 @@ final class JobsCommandTest extends TestCase
             'SellBread after BreadSold: 1 waiting, 0 planned, 1 set aside',
             "  {$id}: breads b1, set aside",
         ], self::say($workshop, SellBread::class));
+    }
+
+    public function testNamesWhatAScheduleAsksFor(): void
+    {
+        $workshop = Workshop::selling(TestDatabase::withCrates('sqlite:'), static function (): void {});
+        $schedule = Declared::schedule(static fn(): Schedule => Schedule::daily('03:00', ThrowBread::class)
+            ->each(BreadQueries::class, 'listStaleBread'));
+        $workshop->base->transaction->run(static function () use ($workshop, $schedule): void {
+            $jobs = new ScheduledJobs($workshop->base->transaction);
+            $jobs->replace($schedule, new DateTimeImmutable());
+            $jobs->add($schedule, Schedule::ITEM, [['breadId' => 'b1'], ['breadId' => 'b2']]);
+        });
+
+        $unknown = '0 planned, 0 set aside. Nobody does it in this version (F20)';
+        $said = self::say($workshop, SellBread::class);
+
+        self::assertSame("ThrowBread at its time: 1 waiting, {$unknown}", $said[0] ?? '');
+        self::assertSame("ThrowBread for each item: 2 waiting, {$unknown}", $said[2] ?? '');
     }
 
     public function testShowsAJobThatNobodyDoesAnyMore(): void
@@ -93,7 +116,7 @@ final class JobsCommandTest extends TestCase
     public function testLeavesAJobThatAWorkerDoes(string $word, string $sentence): void
     {
         $workshop = self::workshopWithJobs(1);
-        $workshop->queue()->take($workshop->firstAction()->listener);
+        $workshop->queue()->take($workshop->firstAction()->declared);
 
         $this->expectExceptionMessage($sentence);
 

@@ -62,7 +62,7 @@ final class JobDecisionsTest extends TestCase
     {
         $workshop = Workshop::selling(TestDatabase::withCrates($server), static function (): void {});
         $workshop->record('b1');
-        $workshop->queue()->take($workshop->firstAction()->listener);
+        $workshop->queue()->take($workshop->firstAction()->declared);
         $id = $workshop->firstJob()->text('id');
 
         self::assertFalse(self::decisions($workshop)->retry($id));

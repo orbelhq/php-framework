@@ -34,15 +34,14 @@ final readonly class Worker
 
     private Turns $turns;
 
-    /** @param list<ListeningAction> $actions */
     public function __construct(
+        private Scheduler $scheduler,
         private WaitingJobs $waiting,
         private JobQueue $queue,
         private JobRunner $runner,
         private WorkerSignals $signals,
         private PlaceShare $share,
         private ClockInterface $clock,
-        private array $actions,
     ) {
         $this->turns = new Turns();
     }
@@ -79,41 +78,42 @@ final readonly class Worker
     public function workOnce(Heartbeat $heartbeat): bool
     {
         $heartbeat->promise(self::MILLISECONDS_WITHOUT_A_JOB);
+        $this->scheduler->queueDue($this->clock->now());
 
         return array_any(
-            $this->turns->order($this->waiting->ready($this->actions)),
-            fn(ListeningAction $action): bool => $this->share->during(
-                $action->listener,
+            $this->turns->order($this->waiting->ready()),
+            fn(JobAction $action): bool => $this->share->during(
+                $action->declared,
                 fn(): bool => $this->workFor($action, $heartbeat),
             ),
         );
     }
 
-    private function workFor(ListeningAction $action, Heartbeat $heartbeat): bool
+    private function workFor(JobAction $action, Heartbeat $heartbeat): bool
     {
-        $job = $this->queue->take($action->listener);
+        $job = $this->queue->take($action->declared);
 
         if ($job === null) {
             return false;
         }
 
         $this->turns->serve($action);
-        $heartbeat->promise(self::longestSilence($action->listener));
-        Log::withContext(JobLog::context($action->listener, $job), fn() => $this->attempt($action, $job));
+        $heartbeat->promise(self::longestSilence($action->declared));
+        Log::withContext(JobLog::context($action->declared, $job), fn() => $this->attempt($action, $job));
 
         return true;
     }
 
     /** After the reservation the job belongs to everyone, but a short one has the time to stop by itself. */
-    private static function longestSilence(Listen $listener): int
+    private static function longestSilence(DeclaredJob $declared): int
     {
         return max(
-            JobQueue::reservedMilliseconds($listener),
-            $listener->timeoutSeconds * 1_000 + self::MILLISECONDS_TO_STOP,
+            JobQueue::reservedMilliseconds($declared),
+            $declared->timeoutSeconds * 1_000 + self::MILLISECONDS_TO_STOP,
         );
     }
 
-    private function attempt(ListeningAction $action, Job $job): void
+    private function attempt(JobAction $action, Job $job): void
     {
         $log = new JobLog();
 

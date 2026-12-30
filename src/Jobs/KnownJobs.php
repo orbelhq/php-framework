@@ -16,14 +16,14 @@ final readonly class KnownJobs
     /** @param array<string, EventReader> $readers by action and event */
     private function __construct(private array $readers) {}
 
-    /** @param list<Listen> $listeners */
-    public static function of(array $listeners): self
+    /** @param list<DeclaredJob> $jobs */
+    public static function of(array $jobs): self
     {
         $readers = [];
 
-        foreach ($listeners as $listener) {
-            $method = ActionMethod::of($listener->action, 'run');
-            $readers[self::key($listener->name, $listener->event)] = EventReader::of($method);
+        foreach ($jobs as $job) {
+            $method = ActionMethod::of($job->action, 'run');
+            $readers[self::key($job->name, $job->event)] = EventReader::of($method);
         }
 
         return new self($readers);

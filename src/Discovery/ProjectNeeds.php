@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
-use Closure;
 use LogicException;
 use Orbel\Config\CoreSettings;
-use Orbel\Jobs\Listen;
+use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\Listeners;
-use Orbel\Jobs\ListeningAction;
+use Orbel\Jobs\Schedules;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
@@ -38,6 +37,8 @@ final readonly class ProjectNeeds
 
     public Listeners $listeners;
 
+    public Schedules $schedules;
+
     public function __construct(private CoreSettings $settings, private ProjectFolder $project)
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
@@ -51,6 +52,13 @@ final readonly class ProjectNeeds
             : SessionRoutes::refuseUnreachable($routes);
         $this->features = Feature::namesIn($this->routes);
         $this->listeners = Listeners::of($entryPoints->listeners(), $project->events());
+        $this->schedules = Schedules::of($entryPoints->schedules(), $this->listeners);
+    }
+
+    /** @return list<DeclaredJob> what the queue can hold */
+    public function jobs(): array
+    {
+        return [...$this->listeners->all(), ...$this->schedules->jobs()];
     }
 
     /** @return list<TableModel> the project holds the tables of the core that it uses, and no other one (K18) */
@@ -60,10 +68,11 @@ final readonly class ProjectNeeds
             TableModel::TransactionLocks,
             TableModel::RateLimits,
             TableModel::Locks,
+            TableModel::ScheduledTasks,
             ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
             ...($this->settings->stores->cache() === 'database' ? [TableModel::Cache] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
-            ...($this->listeners->isEmpty() ? [] : [TableModel::BackgroundJobs]),
+            ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
         ];
     }
@@ -76,18 +85,6 @@ final readonly class ProjectNeeds
             TableModel::SessionRevocations,
             TableModel::SessionStore,
         ];
-    }
-
-    /**
-     * @param Closure(class-string): object $build
-     * @return list<ListeningAction> a mistake in one of them stops the start
-     */
-    public function listeningActions(Closure $build): array
-    {
-        return array_map(
-            static fn(Listen $listener): ListeningAction => ListeningAction::of($listener, $build),
-            $this->listeners->all(),
-        );
     }
 
     /** @return list<string> the keys of `Crypt`, that a project gives as soon as it uses it */

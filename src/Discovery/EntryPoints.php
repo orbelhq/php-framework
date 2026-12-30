@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use LogicException;
+use Orbel\Jobs\DeclaredJob;
+use Orbel\Jobs\JobCollector;
 use Orbel\Jobs\Listen;
-use Orbel\Jobs\ListenerCollector;
+use Orbel\Jobs\Schedule;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteFile;
 
@@ -37,7 +39,29 @@ final readonly class EntryPoints
     /** @return list<Listen> */
     public function listeners(): array
     {
-        return array_merge(...array_map($this->listenersOf(...), $this->filesNamed('Listeners.php')));
+        return $this->jobsIn('Listeners.php', Listen::class);
+    }
+
+    /** @return list<Schedule> */
+    public function schedules(): array
+    {
+        return $this->jobsIn('Schedules.php', Schedule::class);
+    }
+
+    /**
+     * @template T of DeclaredJob
+     * @param class-string<T> $kind
+     * @return list<T>
+     */
+    private function jobsIn(string $end, string $kind): array
+    {
+        $jobs = [];
+
+        foreach ($this->filesNamed($end) as $file) {
+            array_push($jobs, ...JobCollector::only($kind, $this->jobsOf($file), $file));
+        }
+
+        return $jobs;
     }
 
     /** @return list<string> */
@@ -53,9 +77,9 @@ final readonly class EntryPoints
         return RouteCollector::in(static fn(): mixed => require $file, $file);
     }
 
-    /** @return non-empty-list<Listen> */
-    private function listenersOf(string $file): array
+    /** @return non-empty-list<DeclaredJob> */
+    private function jobsOf(string $file): array
     {
-        return ListenerCollector::in(static fn(): mixed => require $file, $file, $this->sources->domainOf($file));
+        return JobCollector::in(static fn(): mixed => require $file, $file, $this->sources->domainOf($file));
     }
 }

@@ -10,12 +10,13 @@ use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\CallTime;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
+use Orbel\Jobs\JobAction;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Listeners;
-use Orbel\Jobs\ListeningAction;
 use Orbel\Jobs\PlaceShare;
+use Orbel\Jobs\Scheduler;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
@@ -32,7 +33,7 @@ use RuntimeException;
 /** A database, the listeners of a test, and workers that do their jobs. */
 final readonly class Workshop
 {
-    /** @var list<ListeningAction> */
+    /** @var list<JobAction> */
     public array $actions;
 
     private Listeners $listeners;
@@ -53,7 +54,7 @@ final readonly class Workshop
             ? new SellBread($sale)
             : new $action();
         $this->actions = array_map(
-            static fn(Listen $listener): ListeningAction => ListeningAction::of($listener, $build),
+            static fn(Listen $listener): JobAction => JobAction::of($listener, $build),
             $listeners,
         );
     }
@@ -92,13 +93,13 @@ final readonly class Workshop
     public function worker(WorkerSignals $signals = new WorkerSignals()): Worker
     {
         return new Worker(
+            new Scheduler($this->base->readSide, $this->base->transaction, []),
             $this->waiting(),
             $this->queue(),
             $this->runner(signals: $signals),
             $signals,
             new PlaceShare(self::folder(), 2),
             new SystemClock(),
-            $this->actions,
         );
     }
 
@@ -130,15 +131,15 @@ final readonly class Workshop
 
     public function waiting(): WaitingJobs
     {
-        return new WaitingJobs($this->base->readSide, $this->base->connection->engine);
+        return new WaitingJobs($this->base->readSide, $this->base->connection->engine, $this->actions);
     }
 
     /** @return list<string> the actions that have a job to do now */
     public function ready(): array
     {
         return array_map(
-            static fn(ListeningAction $action): string => $action->listener->name,
-            $this->waiting()->ready($this->actions),
+            static fn(JobAction $action): string => $action->declared->name,
+            $this->waiting()->ready(),
         );
     }
 
@@ -150,10 +151,10 @@ final readonly class Workshop
 
     public function tryToTake(?TestDatabase $by = null): ?Job
     {
-        return new JobQueue($by->transaction ?? $this->base->transaction)->take($this->firstAction()->listener);
+        return new JobQueue($by->transaction ?? $this->base->transaction)->take($this->firstAction()->declared);
     }
 
-    public function firstAction(): ListeningAction
+    public function firstAction(): JobAction
     {
         return $this->actions[0] ?? throw new RuntimeException('Nobody listens.');
     }

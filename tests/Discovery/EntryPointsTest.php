@@ -7,6 +7,7 @@ namespace Orbel\Tests\Discovery;
 use LogicException;
 use Orbel\Discovery\EntryPoints;
 use Orbel\Routing\Route;
+use Orbel\Tests\Jobs\Bakery\CountBread;
 use Orbel\Tests\NewProject;
 use PHPUnit\Framework\TestCase;
 use RequestOrder\Checkpoints\EntryPoints\OuterMiddleware;
@@ -63,6 +64,32 @@ final class EntryPointsTest extends TestCase
             ['Archives' => 'ArchiveNote', 'Printing' => 'PrintNote', 'Statistics' => 'CountNote'],
             array_column($listeners, 'name', 'domain'),
         );
+    }
+
+    public function testReadsTheSchedulesWithTheirDomain(): void
+    {
+        $schedules = new EntryPoints(__DIR__ . '/../Witness/schedules')->schedules();
+
+        self::assertSame(
+            [
+                'RemindInvoice' => 'Invoices',
+                'ReadMeter' => 'Meters',
+                'RecordEvenHour' => 'Meters',
+                'RecordOddHour' => 'Meters',
+            ],
+            array_column($schedules, 'domain', 'name'),
+        );
+    }
+
+    public function testRefusesAScheduleAmongTheListeners(): void
+    {
+        $code = '<?php Orbel\Jobs\Schedule::daily("03:00", ' . CountBread::class . '::class);';
+        $root = NewProject::with('src/Shop/EntryPoints/ShopListeners.php', $code);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('and a schedule in <Name>Schedules.php (F1).');
+
+        new EntryPoints($root)->listeners();
     }
 
     public function testRefusesAFolderThatIsNotAProject(): void

@@ -12,6 +12,8 @@ final class NewProject
 
     public const string LIMITS = '20261229_000001_create_rate_limits.sql';
 
+    private const string TASKS = '20261229_000003_create_scheduled_tasks.sql';
+
     public static function empty(): string
     {
         $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
@@ -20,6 +22,7 @@ final class NewProject
         copy(self::STUBS . '/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
         copy(self::STUBS . '/create_rate_limits.sql', "{$root}/migrations/" . self::LIMITS);
         copy(self::STUBS . '/create_locks.sql', "{$root}/migrations/20261229_000002_create_locks.sql");
+        copy(self::STUBS . '/create_scheduled_tasks.sql', "{$root}/migrations/" . self::TASKS);
 
         return $root;
     }

@@ -24,16 +24,16 @@ final readonly class JobQueue
     public function __construct(private Transaction $transaction) {}
 
     /** @return ?Job null when the other workers took them all */
-    public function take(Listen $listener): ?Job
+    public function take(DeclaredJob $declared): ?Job
     {
-        return $this->transaction->run(fn(): ?Job => $this->isFull($listener) ? null : $this->takeFirst($listener));
+        return $this->transaction->run(fn(): ?Job => $this->isFull($declared) ? null : $this->takeFirst($declared));
     }
 
-    private function takeFirst(Listen $listener): ?Job
+    private function takeFirst(DeclaredJob $declared): ?Job
     {
         $now = $this->transaction->currentTime();
         $first = WaitingJobs::first('job.*', '?');
-        $rows = $this->transaction->rowsForUpdateSkipLocked($first, $listener->name, $listener->event, $now);
+        $rows = $this->transaction->rowsForUpdateSkipLocked($first, $declared->name, $declared->event, $now);
 
         if ($rows === []) {
             return null;
@@ -45,7 +45,7 @@ final readonly class JobQueue
             $job->attempt->number,
             $job->attempt->unfinished,
             $job->attempt->firstAt,
-            self::endOfReservation($listener, $now),
+            self::endOfReservation($declared, $now),
             $job->id,
         );
 
@@ -53,31 +53,31 @@ final readonly class JobQueue
     }
 
     /** On all the workers: they count one after the other. */
-    private function isFull(Listen $listener): bool
+    private function isFull(DeclaredJob $declared): bool
     {
-        if ($listener->mostAtOnce === null) {
+        if ($declared->mostAtOnce === null) {
             return false;
         }
 
-        $this->transaction->lock("concurrency of {$listener->name} {$listener->event}");
+        $this->transaction->lock("concurrency of {$declared->name} {$declared->event}");
         $now = $this->transaction->currentTime();
         $running = Statement::of(
             self::RUNNING,
-            [$listener->name, $listener->event, $now, self::endOfReservation($listener, $now)],
+            [$declared->name, $declared->event, $now, self::endOfReservation($declared, $now)],
         );
 
-        return (array_first($this->transaction->rows($running))?->integer('total') ?? 0) >= $listener->mostAtOnce;
+        return (array_first($this->transaction->rows($running))?->integer('total') ?? 0) >= $declared->mostAtOnce;
     }
 
     /** The attempt is over, or interrupted, before another worker can take the same job (F5). */
-    private static function endOfReservation(Listen $listener, DateTimeImmutable $now): DateTimeImmutable
+    private static function endOfReservation(DeclaredJob $declared, DateTimeImmutable $now): DateTimeImmutable
     {
-        return $now->modify('+' . self::reservedMilliseconds($listener) . ' milliseconds');
+        return $now->modify('+' . self::reservedMilliseconds($declared) . ' milliseconds');
     }
 
-    public static function reservedMilliseconds(Listen $listener): int
+    public static function reservedMilliseconds(DeclaredJob $declared): int
     {
-        return $listener->timeoutSeconds * 1_500;
+        return $declared->timeoutSeconds * 1_500;
     }
 
     /** @return bool false when another worker took this job in the meantime */

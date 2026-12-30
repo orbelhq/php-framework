@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Jobs;
 
+use Orbel\Jobs\JobAction;
 use Orbel\Jobs\Listen;
-use Orbel\Jobs\ListeningAction;
 use Orbel\Jobs\Turns;
 use Orbel\Tests\Jobs\Bakery\WeighBread;
 use Orbel\Tests\Jobs\Bakery\WrapBread;
@@ -23,7 +23,7 @@ final class TurnsTest extends TestCase
             $next = array_first($turns->order([$weigh, $wrap]));
             self::assertNotNull($next);
             $turns->serve($next);
-            $served[] = $next->listener->name;
+            $served[] = $next->declared->name;
         }
 
         self::assertSame(['WeighBread', 'WrapBread', 'WeighBread', 'WrapBread'], $served);
@@ -47,18 +47,18 @@ final class TurnsTest extends TestCase
         self::assertSame([$wrap, $weigh], $turns->order([$weigh, $wrap]));
     }
 
-    /** @return array{ListeningAction, ListeningAction} */
+    /** @return array{JobAction, JobAction} */
     private static function actions(): array
     {
         return [self::listening(WeighBread::class), self::listening(WrapBread::class)];
     }
 
     /** @param class-string $action */
-    private static function listening(string $action): ListeningAction
+    private static function listening(string $action): JobAction
     {
         $listener = array_first(Declared::by(static fn(): Listen => Listen::to('BreadBaked', $action)));
         self::assertNotNull($listener);
 
-        return ListeningAction::of($listener, static fn(string $class): object => new $class());
+        return JobAction::of($listener, static fn(string $class): object => new $class());
     }
 }
