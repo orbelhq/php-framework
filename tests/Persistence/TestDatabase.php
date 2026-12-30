@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
+use Orbel\Application\ViewFields;
+use Orbel\Domain\ValueFields;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\DatabaseUrl;
@@ -32,7 +34,7 @@ final readonly class TestDatabase
     {
         $this->connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []));
         $this->transaction = new Transaction($this->connection);
-        $this->database = new Database($this->transaction, new Mappings());
+        $this->database = new Database($this->transaction, self::mappings());
         $this->readSide = new ReadSide($this->connection, $copy->connection ?? $this->connection, $this->transaction);
     }
 
@@ -112,6 +114,19 @@ final readonly class TestDatabase
 
     public function reads(?Source $source = null): Reads
     {
-        return new Reads($source ?? $this->readSide, $this->connection->engine, new Mappings());
+        return new Reads($source ?? $this->readSide, $this->connection->engine, self::mappings());
+    }
+
+    private static function mappings(): Mappings
+    {
+        $files = glob(self::PROJECT . '/*.php');
+        $names = array_map(static fn(string $file): string => basename($file, '.php'), $files === false ? [] : $files);
+        $classes = array_map(static fn(string $name): string => __NAMESPACE__ . "\\Warehouse\\{$name}", $names);
+
+        $classes = array_values(array_filter($classes, class_exists(...)));
+        ValueFields::readAtTheStart($classes);
+        ViewFields::readAtTheStart($classes);
+
+        return new Mappings($classes);
     }
 }

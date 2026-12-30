@@ -9,10 +9,14 @@ use LogicException;
 use Orbel\CompositionRoot;
 use Orbel\Config\Settings;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Outcome;
+use Orbel\Number\Number;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Persistence\Warehouse\Weight;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -120,6 +124,20 @@ final class CompositionRootTest extends TestCase
         $this->expectExceptionMessage($name);
 
         self::start('serve', [...$settings, $name => $value]);
+    }
+
+    #[RunInSeparateProcess]
+    public function testKnowsAValueThatAProjectOnlyNames(): void
+    {
+        $project = self::newProject();
+        mkdir("{$project}/src/Shop/Domain", recursive: true);
+        $code = 'namespace Trial; interface Scales { public function weigh(): \\' . Weight::class . '; }';
+        file_put_contents("{$project}/src/Shop/Domain/Scales.php", "<?php {$code}");
+        require "{$project}/src/Shop/Domain/Scales.php";
+
+        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
+
+        self::assertSame(['kilograms'], array_keys(ValueFields::of(new Weight(new Number(3)))));
     }
 
     public function testServesThePublicFolderOfTheProject(): void

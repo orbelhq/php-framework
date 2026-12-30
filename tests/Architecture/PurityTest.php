@@ -20,7 +20,7 @@ final class PurityTest extends TestCase
 
     private const array PURE_FUNCTIONS = [
         'array_any', 'array_column', 'array_intersect_key', 'array_map', 'array_reduce', 'array_sum', 'count',
-        'get_object_vars', 'is_int', 'is_numeric', 'is_string', 'preg_match', 'preg_replace', 'rtrim',
+        'get_object_vars', 'is_int', 'is_numeric', 'is_string', 'is_subclass_of', 'preg_match', 'preg_replace', 'rtrim',
         'str_contains', 'str_repeat', 'str_starts_with', 'strlen', 'strrchr', 'strtolower', 'substr',
     ];
 

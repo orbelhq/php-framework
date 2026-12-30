@@ -16,7 +16,7 @@ final class ValueFields
     /** @return non-empty-array<string, mixed> what its constructor received, by field */
     public static function of(ValueObject $value): array
     {
-        $names = self::$names[$value::class] ??= self::names($value);
+        $names = self::$names[$value::class] ?? throw UnknownClass::named($value::class);
         $fields = array_intersect_key(get_object_vars($value), $names);
 
         if ($fields === [] || count($fields) !== count($names)) {
@@ -29,11 +29,14 @@ final class ValueFields
         return $fields;
     }
 
-    /** @return array<string, string> */
-    private static function names(ValueObject $value): array
+    /** @param list<class-string> $classes among them, the values that the requests of a project store or show */
+    public static function readAtTheStart(array $classes): void
     {
-        $received = new ReflectionClass($value)->getConstructor()?->getParameters() ?? [];
-
-        return array_column($received, 'name', 'name');
+        foreach ($classes as $class) {
+            if (is_subclass_of($class, ValueObject::class)) {
+                $received = new ReflectionClass($class)->getConstructor()?->getParameters() ?? [];
+                self::$names[$class] = array_column($received, 'name', 'name');
+            }
+        }
     }
 }

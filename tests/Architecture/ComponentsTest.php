@@ -22,7 +22,7 @@ final class ComponentsTest extends TestCase
         'Config' => ['Observability'],
         'Console' => ['Config', 'Observability', 'Persistence', 'Routing'],
         'Container' => ['Discovery'],
-        'Discovery' => ['Routing'],
+        'Discovery' => ['Application', 'Domain', 'Routing'],
         'Domain' => [],
         'Http/Message' => ['Application', 'Domain', 'Number', 'Validation'],
         'Http/Server' => [

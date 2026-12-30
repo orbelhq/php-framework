@@ -27,6 +27,8 @@
     },
     "require": {
         "php": ">=8.5",
+        "orbel/application": "^4.0",
+        "orbel/domain": "^4.0",
         "orbel/routing": "^4.0"
     },
     "autoload": {

@@ -10,6 +10,8 @@ use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Search;
 use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
 use UnexpectedValueException;
 use ValueError;
 
@@ -18,6 +20,11 @@ final readonly class Mapping
 {
     /** @var non-empty-list<string> */
     public array $columns;
+
+    private ?ReflectionMethod $constructor;
+
+    /** @var array<string, ReflectionProperty> by field */
+    private array $properties;
 
     /**
      * @param ReflectionClass<covariant object> $class
@@ -28,6 +35,8 @@ final readonly class Mapping
     {
         $columns = array_map(static fn(FieldMapping $part): array => $part->columns(), array_values($parts));
         $this->columns = array_merge(...$columns);
+        $this->constructor = $class->getConstructor();
+        $this->properties = array_column($class->getProperties(), null, 'name');
     }
 
     public function refuseColumns(string ...$kept): void
@@ -72,7 +81,7 @@ final readonly class Mapping
 
         try {
             $values = array_map(static fn(FieldMapping $part): mixed => $part->read($row), $this->parts);
-            $this->class->getConstructor()?->invokeArgs($object, [...$values, ...$lists]);
+            $this->constructor?->invokeArgs($object, [...$values, ...$lists]);
         } catch (DomainError|InvalidNumber|ValueError $refusal) {
             throw new UnexpectedValueException(
                 "The database holds a value that {$this->class->getName()} refuses.",
@@ -142,6 +151,8 @@ final readonly class Mapping
 
     private function value(object $object, string $field): mixed
     {
-        return $this->class->getProperty($field)->getValue($object);
+        $property = $this->properties[$field] ?? throw new LogicException("The core did not read the field {$field}.");
+
+        return $property->getValue($object);
     }
 }

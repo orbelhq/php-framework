@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
-use Orbel\Persistence\Mapping\Mappings;
+use Orbel\Persistence\Mapping\ColumnName;
 use RuntimeException;
 
 final class NotFound extends RuntimeException
@@ -20,7 +20,7 @@ final class NotFound extends RuntimeException
      */
     public static function of(string $class): self
     {
-        $thing = Mappings::name($class);
+        $thing = ColumnName::ofClass($class);
 
         return new self('This ' . str_replace('_', ' ', $thing) . ' does not exist.', $thing);
     }

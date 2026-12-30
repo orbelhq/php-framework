@@ -14,6 +14,7 @@ use Orbel\Tests\Persistence\Warehouse\Fieldless;
 use Orbel\Tests\Persistence\Warehouse\FloatRate;
 use Orbel\Tests\Persistence\Warehouse\Noted;
 use Orbel\Tests\Persistence\Warehouse\Price;
+use Orbel\Tests\Persistence\Warehouse\Shelving;
 use Orbel\Tests\Persistence\Warehouse\Unkept;
 use Orbel\Tests\Persistence\Warehouse\Unlisted;
 use Orbel\Tests\Persistence\Warehouse\Versioned;
@@ -25,12 +26,20 @@ final class MappingsTest extends TestCase
 {
     public function testKnowsAnEntityByItsIdentifier(): void
     {
-        $mappings = new Mappings();
         $classes = [Box::class, Price::class, WeighedOnce::class];
+        $mappings = new Mappings($classes);
 
         $areEntities = array_map(static fn(string $class): bool => $mappings->of($class)->isEntity(), $classes);
 
         self::assertSame([true, false, false], $areEntities);
+    }
+
+    public function testRefusesAListOfSomethingThatIsNotAClass(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Shelving::$cleaned is a list of DateTimeInterface, which is not a class (E6).');
+
+        new Mappings([Shelving::class])->of(Shelving::class);
     }
 
     /** @param class-string $class */
@@ -45,7 +54,7 @@ final class MappingsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($sentence);
 
-        new Mappings()->of($class);
+        new Mappings([$class])->of($class);
     }
 
     /** @param class-string $class */
@@ -57,6 +66,14 @@ final class MappingsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($sentence);
 
-        new Mappings()->of($class);
+        new Mappings([$class])->of($class);
+    }
+
+    public function testRefusesAClassThatItDidNotReadAtTheStart(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('did not read it at the start');
+
+        new Mappings([])->of(Box::class);
     }
 }

@@ -6,6 +6,7 @@ namespace Orbel\Tests\Http\Message;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Json;
 use Orbel\Number\Number;
 use Orbel\Tests\Persistence\Warehouse\Box;
@@ -16,11 +17,18 @@ use Orbel\Tests\Persistence\Warehouse\Weight;
 use Orbel\Tests\Routing\Library\Price;
 use Orbel\Tests\Routing\Library\SealedCode;
 use Orbel\Tests\Routing\Library\Shelf;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class JsonTest extends TestCase
 {
+    #[Before]
+    public static function readTheValues(): void
+    {
+        ValueFields::readAtTheStart([Shelf::class, Price::class, SealedCode::class, Weight::class]);
+    }
+
     public function testWritesAValueWithOneFieldWithoutAnObject(): void
     {
         self::assertSame('{"shelf":4,"other":null}', self::write(['shelf' => new Shelf(4), 'other' => null]));

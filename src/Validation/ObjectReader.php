@@ -8,17 +8,25 @@ use Orbel\Domain\Error\Invalid;
 use Orbel\Number\InvalidNumber;
 use Override;
 use ReflectionClass;
+use ReflectionProperty;
 use stdClass;
 
 /** @internal */
 final readonly class ObjectReader implements ValueReader
 {
+    /** @var array<string, ReflectionProperty>|null by name, for a class without a constructor */
+    private ?array $properties;
+
     /**
      * @param ReflectionClass<object> $class
      * @param array<string, Field> $fields by the name that the caller writes
      * @param array<string, self> $parts by property: their fields are beside the others, such as `limit` and `cursor`
      */
-    public function __construct(private ReflectionClass $class, public array $fields, private array $parts = []) {}
+    public function __construct(private ReflectionClass $class, public array $fields, private array $parts = [])
+    {
+        $hasConstructor = $class->getConstructor() !== null;
+        $this->properties = $hasConstructor ? null : array_column($class->getProperties(), null, 'name');
+    }
 
     #[Override]
     public function read(mixed $sent, FieldPath $path): ?object
@@ -68,9 +76,9 @@ final readonly class ObjectReader implements ValueReader
     private function build(array $values, FieldPath $path): ?object
     {
         try {
-            return $this->class->getConstructor() === null
-                ? $this->fill($values)
-                : $this->class->newInstanceArgs($values);
+            return $this->properties === null
+                ? $this->class->newInstanceArgs($values)
+                : $this->filled($this->properties, $values);
         } catch (Invalid|InvalidNumber $refusal) {
             $path->refuse(ErrorCode::of($refusal), $refusal->getMessage());
 
@@ -78,13 +86,18 @@ final readonly class ObjectReader implements ValueReader
         }
     }
 
-    /** @param array<string, mixed> $values */
-    private function fill(array $values): object
+    /**
+     * @param array<string, ReflectionProperty> $properties
+     * @param array<string, mixed> $values
+     */
+    private function filled(array $properties, array $values): object
     {
         $object = $this->class->newInstance();
 
-        foreach ($values as $name => $value) {
-            $this->class->getProperty($name)->setValue($object, $value);
+        foreach ($properties as $name => $property) {
+            if (array_key_exists($name, $values)) {
+                $property->setValue($object, $values[$name]);
+            }
         }
 
         return $object;

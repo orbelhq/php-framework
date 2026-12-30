@@ -6,6 +6,7 @@ namespace Orbel\Tests\Application;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Application\ViewFields;
 use Orbel\Number\Number;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\BoxId;
@@ -18,11 +19,29 @@ use Orbel\Tests\Persistence\Warehouse\DeliveryView;
 use Orbel\Tests\Persistence\Warehouse\FloatRate;
 use Orbel\Tests\Persistence\Warehouse\Label;
 use Orbel\Tests\Persistence\Warehouse\Price;
+use Orbel\Tests\Persistence\Warehouse\VersionTextView;
 use Orbel\Tests\Persistence\Warehouse\Weight;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 final class ViewTest extends TestCase
 {
+    #[Before]
+    public static function readTheViews(): void
+    {
+        ViewFields::readAtTheStart([
+            CrateView::class, BoxView::class, DeliveryView::class, FloatRate::class, VersionTextView::class,
+        ]);
+    }
+
+    public function testDoesNotTurnAFieldIntoAnotherType(): void
+    {
+        $this->expectException(TypeError::class);
+
+        VersionTextView::of(self::crate());
+    }
+
     public function testCopiesThePublicFieldsOfTheSameName(): void
     {
         $crate = self::crate();
