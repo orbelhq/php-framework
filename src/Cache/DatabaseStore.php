@@ -23,6 +23,11 @@ final readonly class DatabaseStore implements CacheDriver
     /** @param Connection $connection the one of this transaction: a copy would give what was just removed */
     public function __construct(private Connection $connection, private Transaction $transaction) {}
 
+    public static function oldRows(): OldRows
+    {
+        return new OldRows('cache', 'name', 'ends_at');
+    }
+
     #[Override]
     public function read(string $name): ?string
     {
@@ -43,8 +48,6 @@ final readonly class DatabaseStore implements CacheDriver
             if ($this->transaction->execute(self::REPLACE, ...$line) === 0) {
                 $this->transaction->insertOrIgnore(self::ADD, ...$line);
             }
-
-            new OldRows('cache', 'name', 'ends_at')->removeBatch($this->transaction, $now);
         });
     }
 

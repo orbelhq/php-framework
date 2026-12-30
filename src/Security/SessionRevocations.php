@@ -27,6 +27,11 @@ final class SessionRevocations
 
     public function __construct(private readonly Transaction $transaction, private readonly ClockInterface $clock) {}
 
+    public static function oldRows(): OldRows
+    {
+        return new OldRows('session_revocations', 'user_id', 'revoked_at', '1 day');
+    }
+
     /**
      * Its exact time is only known once it is stored. Until then, the time is ahead, so nobody signs in. It stays
      * ahead when the program is killed there, or when the database fails.
@@ -43,8 +48,6 @@ final class SessionRevocations
         }
 
         $this->store($userId, $now->modify(self::UNFINISHED));
-        new OldRows('session_revocations', 'user_id', 'revoked_at')
-            ->removeBatch($this->transaction, $now->modify('-1 day'));
     }
 
     /** No other sign in and no other revocation of this user goes on until the transaction ends. */

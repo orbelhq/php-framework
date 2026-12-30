@@ -7,10 +7,13 @@ namespace Orbel\Tests\Discovery;
 use InvalidArgumentException;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectStores;
+use Orbel\Http\Server\RedisIdempotency;
+use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Security\Limit;
 use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectStoresTest extends TestCase
@@ -46,6 +49,17 @@ final class ProjectStoresTest extends TestCase
         self::assertSame([], $redis->lives());
     }
 
+    /** @param array<string, string> $values */
+    #[TestWith([[], null], 'not activated')]
+    #[TestWith([['IDEMPOTENCY_STORE' => 'database'], SqlIdempotency::class], 'database')]
+    #[TestWith([['IDEMPOTENCY_STORE' => 'redis', 'REDIS_URL' => 'redis://cache'], RedisIdempotency::class], 'redis')]
+    public function testKeepsTheAnswersWhereTheProjectWants(array $values, ?string $store): void
+    {
+        $idempotency = self::stores($values)->idempotency;
+
+        self::assertSame($store, $idempotency === null ? null : $idempotency::class);
+    }
+
     public function testRefusesAWrongAddress(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -57,6 +71,8 @@ final class ProjectStoresTest extends TestCase
     /** @param array<string, string> $values */
     private static function stores(array $values): ProjectStores
     {
-        return new ProjectStores(new CoreSettings($values), TestDatabase::withCrates('sqlite:')->transaction);
+        $transaction = TestDatabase::withCrates('sqlite:')->transaction;
+
+        return new ProjectStores(new CoreSettings($values), $transaction, new MovingClock());
     }
 }

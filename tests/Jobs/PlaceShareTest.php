@@ -79,6 +79,8 @@ final class PlaceShareTest extends TestCase
         });
 
         array_map(static fn() => Children::waitForEnd(Children::start($dies)), range(1, 2));
+        // The system ends the programs an instant after the order.
+        Children::waitUntil(static fn(): bool => $places->during($sell, self::worked()));
 
         self::assertTrue($places->during($sell, self::worked()));
     }

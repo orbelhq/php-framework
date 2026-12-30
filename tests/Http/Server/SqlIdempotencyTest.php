@@ -12,7 +12,6 @@ use Orbel\Security\Encrypter;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
-use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -101,16 +100,18 @@ final class SqlIdempotencyTest extends TestCase
         self::assertAnswers(500, 'internal', self::add($site, 'Books'));
     }
 
-    #[TestDox('Takes the old keys away when a new one comes')]
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testTakesTheOldKeysAway(string $server): void
     {
         $base = TestDatabase::withCrates($server);
         $site = CrateSite::on($base);
         self::add($site, 'Books');
-        $site->clock->advance('25 hours');
-
+        $old = $base->hoursAgo(25);
+        self::changeKeys($base, "SET used_at = '{$old}'");
         $site->call('POST /v1/crates', '{"label":"Toys"}', ['idempotency-key' => strrev(self::KEY)]);
+        self::changeKeys($base, "SET used_at = '{$base->hoursAgo(23)}' WHERE used_at <> '{$old}'");
+
+        SqlIdempotency::oldRows()->removeBatch($base->transaction);
 
         self::assertCount(1, $base->reads()->rows('SELECT key_hash FROM idempotency_keys'));
     }
@@ -150,6 +151,13 @@ final class SqlIdempotencyTest extends TestCase
         $headers = ['idempotency-key' => str_repeat('k', $length)];
 
         self::assertSame($status, $site->call('POST /v1/crates', '{"label":"Books"}', $headers)->response->status);
+    }
+
+    private static function changeKeys(TestDatabase $base, string $change): void
+    {
+        $base->transaction->run(
+            static fn(): int => $base->transaction->execute("UPDATE idempotency_keys {$change}"),
+        );
     }
 
     private static function add(Site $site, string $label): Outcome

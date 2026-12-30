@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Security;
 
 use InvalidArgumentException;
+use Orbel\Security\SqlSessions;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -74,11 +75,13 @@ final class SessionsTest extends TestCase
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testTakesOldSessionsAway(string $server): void
     {
-        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $base = TestDatabase::withCrates($server);
+        $counter = SessionCounter::on($base);
         $counter->signIn('tom');
-        $counter->clock->advance('2 days');
-
+        $counter->change("UPDATE user_sessions SET expires_at = '2026-01-01 00:00:00'");
         $counter->signIn('ada');
+
+        SqlSessions::oldRows()->removeBatch($base->transaction);
 
         self::assertSame(['ada'], $counter->values('SELECT user_id AS value FROM user_sessions'));
     }

@@ -106,6 +106,14 @@ final readonly class TestDatabase
         }
     }
 
+    /** In the time of the database, as SQL writes it. */
+    public function hoursAgo(int $hours): string
+    {
+        $now = $this->transaction->run($this->transaction->currentTime(...));
+
+        return $now->modify("-{$hours} hours")->format('Y-m-d H:i:s');
+    }
+
     public function prepare(string $sql): self
     {
         $this->connection->migrate(fn() => $this->connection->script($sql));

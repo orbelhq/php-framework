@@ -61,12 +61,13 @@ final class SqlCounterTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testTakesOldCountsAway(string $server): void
+    public function testTakesACountAwayADayAfterItsEnd(string $server): void
     {
         $database = TestDatabase::withCrates($server);
-        $database->prepare("INSERT INTO rate_limits (name, total, ends_at) VALUES ('old', 1, '2026-01-01 00:00:00')");
+        $database->prepare("INSERT INTO rate_limits VALUES ('old', 1, '{$database->hoursAgo(25)}')");
+        $database->prepare("INSERT INTO rate_limits VALUES ('ada', 1, '{$database->hoursAgo(23)}')");
 
-        self::ask($database, new MovingClock());
+        SqlCounter::oldRows()->removeBatch($database->transaction);
 
         $rows = $database->readSide->rows(Statement::of('SELECT name FROM rate_limits', []));
         self::assertSame(['ada'], array_map(static fn(Row $row): string => $row->text('name'), $rows));

@@ -13,6 +13,7 @@ use Orbel\Console\RestoreCommand;
 use Orbel\Console\RunAction;
 use Orbel\Console\WorkerCommand;
 use Orbel\Http\Client\CallTime;
+use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\JobAction;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\JobQueue;
@@ -21,6 +22,7 @@ use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\QueueCheck;
 use Orbel\Jobs\Scheduler;
+use Orbel\Jobs\TimedWork;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerGroup;
@@ -42,6 +44,7 @@ final readonly class ProjectCommands
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
         private ProjectSessions $sessions,
+        private Cleaning $cleaning,
         private ClockInterface $clock,
     ) {}
 
@@ -120,11 +123,12 @@ final readonly class ProjectCommands
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
         $scheduler = new Scheduler($reads, $transaction, $this->needs->schedules->all);
+        $timedWork = new TimedWork($scheduler, $this->cleaning, $this->clock);
         $waiting = new WaitingJobs($reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($transaction);
         $signals = new WorkerSignals();
         $runner = new JobRunner($transaction, $reads, $queue, $callTime, $signals, $this->clock);
 
-        return new Worker($scheduler, $waiting, $queue, $runner, $signals, $share, $this->clock);
+        return new Worker($timedWork, $waiting, $queue, $runner, $signals, $share, $this->clock);
     }
 }

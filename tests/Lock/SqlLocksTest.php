@@ -47,8 +47,9 @@ final class SqlLocksTest extends TestCase
         $locks = new SqlLocks($base->transaction);
         $locks->take('import', 'killed', 60);
         self::end($base);
-
         $locks->take('export', 'first', 60);
+
+        SqlLocks::oldRows()->removeBatch($base->transaction);
 
         self::assertSame(['first'], self::owners($base));
     }
