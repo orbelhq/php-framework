@@ -25,6 +25,48 @@ final readonly class Settings
         );
     }
 
+    /** Written in digits, both limits accepted. */
+    public function integer(string $name, ?int $min = null, ?int $max = null): int
+    {
+        $value = $this->text($name);
+        $number = (int) $value;
+
+        return (string) $number === $value && self::isBetween($number, $min, $max)
+            ? $number
+            : throw self::refusal($name, self::wholeNumber($min, $max));
+    }
+
+    private static function isBetween(int $number, ?int $min, ?int $max): bool
+    {
+        return $number >= ($min ?? $number) && $number <= ($max ?? $number);
+    }
+
+    private static function wholeNumber(?int $min, ?int $max): string
+    {
+        return match (true) {
+            $min !== null && $max !== null => "a whole number, from {$min} to {$max}, in digits",
+            $min !== null => "a whole number, {$min} or more, in digits",
+            $max !== null => "a whole number, {$max} or less, in digits",
+            default => 'a whole number, in digits',
+        };
+    }
+
+    /** `true` or `false`, and no other word. */
+    public function boolean(string $name): bool
+    {
+        return match ($this->text($name)) {
+            'true' => true,
+            'false' => false,
+            default => throw self::refusal($name, 'true or false'),
+        };
+    }
+
+    /** Without what it received: perhaps a secret is on the wrong line. */
+    private static function refusal(string $name, string $expected): InvalidArgumentException
+    {
+        return new InvalidArgumentException("{$name} is wrong. Write {$expected} (P2).");
+    }
+
     /** @return array<string, string> never a value, which can be a secret */
     public function __debugInfo(): array
     {
