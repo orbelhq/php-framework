@@ -33,6 +33,7 @@
         "ext-sockets": "*",
         "ext-uri": "*",
         "orbel/application": "^4.0",
+        "orbel/clock": "^4.0",
         "orbel/files": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/validation": "^4.0"

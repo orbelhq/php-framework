@@ -67,6 +67,6 @@ final readonly class RetryPolicy
             || $error instanceof UnreadableEvent
             || $error instanceof DeadlyJob
             || ($error instanceof ServiceFailed
-                && in_array($error->response?->status, self::FAULTY_REQUESTS, true));
+                && ($error->isTooLarge || in_array($error->response?->status, self::FAULTY_REQUESTS, true)));
     }
 }

@@ -120,6 +120,18 @@ final class Http
         return self::request()->withBody($body, $contentType);
     }
 
+    /** `withTimeout('2 minutes')`: only in background work, and never longer than the job. */
+    public static function withTimeout(string $duration): HttpRequest
+    {
+        return self::request()->withTimeout($duration);
+    }
+
+    /** Only in background work. A larger answer sets the job aside. */
+    public static function withMaxMegabytes(int $megabytes): HttpRequest
+    {
+        return self::request()->withMaxMegabytes($megabytes);
+    }
+
     private static function request(): HttpRequest
     {
         return new HttpRequest(self::$fake ?? self::$client ?? throw new LogicException(

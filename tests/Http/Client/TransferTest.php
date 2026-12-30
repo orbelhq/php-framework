@@ -37,6 +37,24 @@ final class TransferTest extends TestCase
         self::call(Service::url('/bytes/' . self::MEGABYTE + 1));
     }
 
+    public function testAcceptsTheRoomThatACallAsks(): void
+    {
+        $response = Service::request()->withMaxMegabytes(2)->get(Service::url('/bytes/' . 2 * self::MEGABYTE));
+
+        self::assertSame(2 * self::MEGABYTE, strlen($response->body));
+    }
+
+    public function testSaysThatAnAnswerIsTooLarge(): void
+    {
+        $request = Service::request()->withMaxMegabytes(2);
+        $call = static fn(): HttpResponse => $request->get(Service::url('/bytes/' . 2 * self::MEGABYTE + 1));
+
+        $failure = Answers::failureOf($call);
+
+        self::assertStringContainsString('answered more than 2 MB.', $failure->getMessage());
+        self::assertTrue($failure instanceof ServiceFailed && $failure->isTooLarge);
+    }
+
     public function testCallsTheMachineThatWasChecked(): void
     {
         $port = substr((string) strstr(Service::address(), ':'), 1);
@@ -50,7 +68,7 @@ final class TransferTest extends TestCase
     {
         $answers = new Answers('200');
         $address = ServiceAddress::of($answers->url, [Service::address()])->lookUp();
-        $transfer = new Transfer($address, hrtime(true));
+        $transfer = new Transfer($address, hrtime(true), 1);
 
         $failure = Answers::failureOf(
             static fn(): HttpResponse => $transfer->run(new HttpRequest(Service::client(), 'POST'), ''),
@@ -132,7 +150,7 @@ final class TransferTest extends TestCase
 
     private static function send(CheckedAddress $address): HttpResponse
     {
-        $transfer = new Transfer($address, hrtime(true) + 300_000_000);
+        $transfer = new Transfer($address, hrtime(true) + 300_000_000, 1);
 
         return $transfer->run(new HttpRequest(Service::client(), 'GET'), '');
     }

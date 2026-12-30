@@ -21,9 +21,6 @@ abstract class DeclaredJob
     /** @internal */
     public private(set) int $statementSeconds = Engine::STATEMENT_SECONDS;
 
-    /** @internal the usual time of a call when there is none */
-    public private(set) ?int $callSeconds = null;
-
     /** @internal */
     public protected(set) ?int $mostAtOnce = null;
 
@@ -60,7 +57,6 @@ abstract class DeclaredJob
         }
 
         $this->timeoutSeconds = $seconds;
-        $this->callSeconds = $seconds;
         $this->statementSeconds = $seconds;
 
         return $this;

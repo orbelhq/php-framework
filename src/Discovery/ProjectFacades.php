@@ -9,6 +9,7 @@ use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Client\HttpClient;
+use Orbel\Http\Client\JobCalls;
 use Orbel\Lock\Lock;
 use Orbel\Lock\OpenTransactions;
 use Orbel\Observability\Log;
@@ -22,14 +23,21 @@ use Orbel\Security\PrivateFolder;
  */
 final readonly class ProjectFacades
 {
+    public CallTime $callTime;
+
+    public JobCalls $jobCalls;
+
     public function __construct(
         private CoreSettings $settings,
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
         private ProjectStores $stores,
-    ) {}
+    ) {
+        $this->callTime = new CallTime();
+        $this->jobCalls = new JobCalls();
+    }
 
-    public function start(CallTime $callTime): void
+    public function start(): void
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
         Crypt::start($this->needs->encryptionKeys());
@@ -38,7 +46,8 @@ final readonly class ProjectFacades
             $this->settings->allowedPrivateHosts(),
             static fn(): bool => $transaction->isOpen,
             Log::traceparent(...),
-            $callTime,
+            $this->callTime,
+            $this->jobCalls,
             new Breaker(),
         ));
 

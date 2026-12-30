@@ -10,6 +10,7 @@ use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
+use Orbel\Http\Client\JobCalls;
 use RuntimeException;
 
 /** Another service, on this machine: it answers with what it received. */
@@ -53,8 +54,23 @@ final class Service
             $isInTransaction ?? static fn(): bool => false,
             static fn(): string => $trace,
             new CallTime(),
+            new JobCalls(),
             new Breaker(secondsOfAPause: 1),
         );
+    }
+
+    public static function requestDuring(CallTime $time, JobCalls $jobCalls): HttpRequest
+    {
+        apcu_clear_cache();
+
+        return new HttpRequest(new HttpClient(
+            [self::address()],
+            static fn(): bool => false,
+            static fn(): string => '',
+            $time,
+            $jobCalls,
+            new Breaker(),
+        ));
     }
 
     public static function request(): HttpRequest
