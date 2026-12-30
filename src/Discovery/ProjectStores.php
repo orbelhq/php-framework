@@ -14,12 +14,15 @@ use Orbel\Persistence\Transaction;
 use Orbel\Security\Counters;
 
 /**
- * Where the limits and the locks live, as the settings of the project want.
+ * Where the servers share what is not the business, as the settings of the project want.
  *
  * @internal
  */
 final readonly class ProjectStores
 {
+    /** None in a project that gives no REDIS_URL. */
+    public ?RedisClient $redis;
+
     public LockStore $locks;
 
     public Counters $counters;
@@ -28,11 +31,13 @@ final readonly class ProjectStores
     {
         $stores = $settings->stores;
         $inDatabase = Counters::inDatabase($transaction);
-        $redis = $stores->redisUrl() === '' ? null : new RedisClient(RedisUrl::of($stores->redisUrl()));
+        $this->redis = $stores->redisUrl() === '' ? null : new RedisClient(RedisUrl::of($stores->redisUrl()));
 
-        $this->locks = $redis !== null && $stores->locksInRedis()
-            ? new RedisLocks($redis)
+        $this->locks = $this->redis !== null && $stores->locksInRedis()
+            ? new RedisLocks($this->redis)
             : new SqlLocks($transaction);
-        $this->counters = $redis !== null && $stores->countsInRedis() ? $inDatabase->inRedis($redis) : $inDatabase;
+        $this->counters = $this->redis !== null && $stores->countsInRedis()
+            ? $inDatabase->inRedis($this->redis)
+            : $inDatabase;
     }
 }

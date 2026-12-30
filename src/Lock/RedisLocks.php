@@ -15,7 +15,7 @@ final readonly class RedisLocks implements LockStore
     /** As long as the wait for an answer: a silent Redis can take the lock later, when nobody waits for it any more. */
     private const int SECONDS_UNTIL_THE_ANSWER = 1;
 
-    private const string KEEP = <<<'LUA'
+    private const string EXTEND = <<<'LUA'
         return redis.call('GET', KEYS[1]) == ARGV[1] and redis.call('EXPIRE', KEYS[1], ARGV[2])
         LUA;
 
@@ -29,20 +29,36 @@ final readonly class RedisLocks implements LockStore
     #[Override]
     public function take(string $name, string $owner, int $seconds): void
     {
-        $take = static fn(Redis $redis): bool
-            => $redis->set("lock:{$name}", $owner, ['nx', 'ex' => self::SECONDS_UNTIL_THE_ANSWER]) === true;
-        $keep = static fn(Redis $redis): bool
-            => $redis->eval(self::KEEP, ["lock:{$name}", $owner, $seconds], 1) === 1;
-
         try {
-            $isTaken = !$this->redis->ask($take) || !$this->redis->ask($keep);
+            $isTaken = $this->tryTake($name, $owner, $seconds);
         } catch (RedisUnavailable $error) {
             throw LockTaken::unknown($name, $error);
         }
 
-        if ($isTaken) {
+        if (!$isTaken) {
             throw LockTaken::byAnother($name);
         }
+    }
+
+    /** @throws RedisUnavailable */
+    public function tryTake(string $name, string $owner, int $seconds): bool
+    {
+        $take = static fn(Redis $redis): bool
+            => $redis->set("lock:{$name}", $owner, ['nx', 'ex' => self::SECONDS_UNTIL_THE_ANSWER]) === true;
+
+        return $this->redis->ask($take) && $this->extend($name, $owner, $seconds);
+    }
+
+    /**
+     * @return bool whether this owner still has it
+     * @throws RedisUnavailable
+     */
+    public function extend(string $name, string $owner, int $seconds): bool
+    {
+        $extend = static fn(Redis $redis): bool
+            => $redis->eval(self::EXTEND, ["lock:{$name}", $owner, $seconds], 1) === 1;
+
+        return $this->redis->ask($extend);
     }
 
     #[Override]

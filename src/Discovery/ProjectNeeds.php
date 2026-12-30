@@ -58,7 +58,7 @@ final readonly class ProjectNeeds
             TableModel::TransactionLocks,
             TableModel::RateLimits,
             TableModel::Locks,
-            ...($this->settings->stores->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
+            ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->opensSessions ? self::TABLES_OF_THE_SESSIONS : []),
         ];

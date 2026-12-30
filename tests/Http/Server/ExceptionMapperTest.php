@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Cache\RedisUnavailable;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Server\ExceptionMapper;
@@ -52,11 +53,13 @@ final class ExceptionMapperTest extends TestCase
         yield 'a password that is too short' => [new WeakPassword(), 422, 'weak_password'];
         yield 'a wrong password' => [new WrongCredentials(), 401, 'wrong_credentials'];
         yield 'sessions that somebody ends now' => [new RevocationUnfinished(), 503, 'busy'];
-        yield 'a work that another program does' => [new LockTaken('import'), 503, 'busy'];
+        yield 'a work that another program does' => [LockTaken::byAnother('import'), 503, 'busy'];
+        yield 'a Redis that does not answer' => [new RedisUnavailable(), 503, 'busy'];
         yield 'too many passwords at once' => [new ConcurrencyLimitReached(), 503, 'busy'];
         yield 'a line that another request keeps' => [self::failed(Failure::LockTimeout), 503, 'busy'];
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];
         yield 'a database that does not answer' => [self::failed(Failure::ConnectionLost), 503, 'busy'];
+        yield 'a transaction whose end is unknown' => [self::failed(Failure::CommitUnknown), 503, 'busy'];
         yield 'a copy that does not answer' => [new ReplicaUnavailable(), 503, 'busy'];
         yield 'another service that did nothing' => [new ServiceUnavailable(''), 503, 'service_unavailable'];
     }

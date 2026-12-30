@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Cache\RedisUnavailable;
 use Orbel\Domain\Error\Conflict;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Missing;
@@ -27,6 +28,8 @@ use Throwable;
 /** @internal */
 final class ExceptionMapper
 {
+    private const array LOST = [Failure::ConnectionLost, Failure::CommitUnknown];
+
     /** `null` when nobody expected this error. */
     public static function of(Throwable $error): ?Problem
     {
@@ -42,7 +45,7 @@ final class ExceptionMapper
     {
         return $error instanceof ServiceUnavailable
             || $error instanceof ReplicaUnavailable
-            || ($error instanceof DatabaseError && $error->failure === Failure::ConnectionLost);
+            || ($error instanceof DatabaseError && in_array($error->failure, self::LOST, true));
     }
 
     private static function business(DomainError $error): Problem
@@ -65,7 +68,7 @@ final class ExceptionMapper
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
             $error instanceof ServiceUnavailable => Problem::unavailable($error->retryAfter),
-            $error instanceof LockTaken => Problem::busy(),
+            $error instanceof LockTaken, $error instanceof RedisUnavailable => Problem::busy(),
             self::isOutage($error) => Problem::busy(),
             default => self::security($error),
         };

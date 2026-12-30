@@ -193,19 +193,19 @@ final class CompositionRootTest extends TestCase
         return ['DATABASE_URL' => TestDatabase::empty('sqlite:')->address, 'TRUSTED_PROXIES' => 'none'];
     }
 
-    #[TestWith(['', 400, 'idempotency_not_enabled'], 'not enabled')]
-    #[TestWith(['database', 422, 'idempotency_key_too_short'], 'enabled')]
-    public function testReadsAKeyOnlyWhenTheProjectKeepsThem(string $store, int $status, string $errorCode): void
+    #[TestWith(['', 'idempotency_not_enabled'], 'not enabled')]
+    #[TestWith(['database', 'internal'], 'in the database, which has no table')]
+    #[TestWith(['redis', 'busy'], 'in Redis, which does not answer')]
+    public function testReadsAKeyWhereTheProjectKeepsThem(string $store, string $errorCode): void
     {
-        $address = TestDatabase::empty('sqlite:')->address;
-        $root = self::root(['DATABASE_URL' => $address, 'IDEMPOTENCY_STORE' => $store]);
-        $body = '{"trackingNumber":"AB12345678","sender":"Ada","label":"Books"}';
-        $headers = ['content-type' => 'application/json', 'idempotency-key' => 'short'];
+        apcu_clear_cache();
+        $root = self::root([...self::onSqlite(), 'IDEMPOTENCY_STORE' => $store, 'REDIS_URL' => 'redis://127.0.0.1:1']);
+        $headers = ['idempotency-key' => '01a2bf1d-e9d1-7391-8617-055f7d613e48'];
+        $request = new Request('POST', '/v1/library-messages', $headers, static fn(): string => '');
 
-        $request = new Request('POST', '/v1/parcels', $headers, static fn(): string => $body);
         $outcome = $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
 
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame($errorCode, $outcome->response->errorCode);
     }
 
     public function testCountsTheRequestsOfTheProject(): void

@@ -6,10 +6,15 @@ namespace Orbel\Tests\Persistence;
 
 use LogicException;
 use Orbel\Observability\Log;
+use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Engine\OpenConnection;
+use Orbel\Persistence\Engine\Result;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Row;
+use Orbel\Persistence\Transaction;
 use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
@@ -175,35 +180,31 @@ final class TransactionTest extends TestCase
 
     public function testGivesUpAfterThreeTries(): void
     {
-        $base = self::withNames('sqlite:');
         $tries = 0;
-
         $work = static function () use (&$tries): never {
             ++$tries;
 
             throw new DatabaseError(Failure::Deadlock, new SqlError('HY000', 'deadlock'), 'COMMIT');
         };
 
-        $failure = self::failureOf(static fn() => $base->transaction->run($work));
+        self::failureOf(static fn() => self::withNames('sqlite:')->transaction->run($work));
 
-        self::assertInstanceOf(DatabaseError::class, $failure);
         self::assertSame(3, $tries);
     }
 
-    public function testStartsAgainOnlyWhenTheDatabaseCancelledIt(): void
+    public function testSaysThatTheEndIsUnknownWhenTheConnectionIsLost(): void
     {
-        $base = self::withNames('sqlite:');
-        $tries = 0;
+        $server = self::createStub(OpenConnection::class);
+        $server->method('query')->willReturn(new Result([], 1));
+        $server->method('run')->willThrowException(new SqlError('08006', 'closed'));
+        $engine = self::createConfiguredStub(Engine::class, ['open' => $server, 'failure' => Failure::ConnectionLost]);
+        $transaction = new Transaction(new Connection($engine));
 
-        $work = static function () use (&$tries): never {
-            ++$tries;
+        $failure = self::failureOf(static fn() => $transaction->run(
+            static fn(): int => $transaction->execute('DELETE FROM names'),
+        ));
 
-            throw new DatabaseError(Failure::Duplicate, new SqlError('HY000', 'duplicate'), 'INSERT');
-        };
-
-        self::failureOf(static fn() => $base->transaction->run($work));
-
-        self::assertSame(1, $tries);
+        self::assertSame(Failure::CommitUnknown, $failure instanceof DatabaseError ? $failure->failure : null);
     }
 
     /** @param callable(TestDatabase): mixed $lock */

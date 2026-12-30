@@ -47,6 +47,13 @@ final class ProjectNeedsTest extends TestCase
         );
     }
 
+    public function testAsksForNoTableOfTheKeysThatRedisHolds(): void
+    {
+        $settings = ['IDEMPOTENCY_STORE' => 'redis', 'REDIS_URL' => 'redis://cache'];
+
+        self::assertNotContains(TableModel::IdempotencyKeys, self::tables('', $settings));
+    }
+
     /**
      * @param array<string, string> $settings
      * @return list<TableModel>

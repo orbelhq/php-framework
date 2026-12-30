@@ -16,6 +16,9 @@ enum Failure
 
     case ConnectionLost;
 
+    /** The connection was lost before the answer to COMMIT: nobody knows whether everything is stored. */
+    case CommitUnknown;
+
     case WrongValue;
 
     case MissingTable;

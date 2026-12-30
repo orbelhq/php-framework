@@ -33,7 +33,9 @@ use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
+use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\Server;
+use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -122,8 +124,6 @@ final readonly class CompositionRoot
         $start->enter(StartStep::Assembly);
         $callTime = new CallTime();
         $this->facades->start($callTime);
-        $isIdempotent = $this->settings->stores->isIdempotencyEnabled();
-        $idempotency = $isIdempotent ? new Idempotency($this->databases->transaction, $this->clock) : null;
         $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
         $features = new Features($this->databases->reads, $usualState);
         $endpoints = $this->endpoints($this->container($mappings));
@@ -132,12 +132,23 @@ final readonly class CompositionRoot
         return new App(
             new Router($this->needs->routes, $features),
             $endpoints,
-            new ActionRunner($this->databases->routeTransaction(), $idempotency, $callTime),
+            new ActionRunner($this->databases->routeTransaction(), $this->idempotency(), $callTime),
             new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore),
             new CallerCheck($this->clock, $this->sessions->stored),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );
+    }
+
+    private function idempotency(): ?Idempotency
+    {
+        [$chosen, $redis] = [$this->settings->stores, $this->stores->redis];
+
+        return match (true) {
+            $chosen->keepsKeysInDatabase() => new SqlIdempotency($this->databases->transaction, $this->clock),
+            $redis !== null && $chosen->keepsKeysInRedis() => new RedisIdempotency($redis),
+            default => null,
+        };
     }
 
     private function endpoints(Container $container): Endpoints

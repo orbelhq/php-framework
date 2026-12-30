@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
-use Orbel\Application\Caller;
-use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
-use Orbel\Http\Server\Idempotency;
-use Orbel\Http\Server\IdempotencyKey;
 use Orbel\Http\Server\Outcome;
+use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Persistence\Row;
 use Orbel\Security\Encrypter;
 use Orbel\Tests\Clock\MovingClock;
@@ -19,7 +16,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
-final class IdempotencyTest extends TestCase
+final class SqlIdempotencyTest extends TestCase
 {
     private const string KEY = '01a2bf1d-e9d1-7391-8617-055f7d613e48';
 
@@ -133,17 +130,14 @@ final class IdempotencyTest extends TestCase
     public function testKeepsAKeyWhoseOldLineWentAway(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        $request = new Request('POST', '/v1/crates', ['idempotency-key' => self::KEY], static fn(): string => '');
         $act = static function () use ($base): Response {
             $base->transaction->execute('DELETE FROM idempotency_keys');
 
             return new Response(201);
         };
-        $idempotency = new Idempotency($base->transaction, new MovingClock());
-        $key = IdempotencyKey::of($request, new Caller(new MovingClock()->now())) ?? self::fail();
-        $once = static fn(): Response => $idempotency->once($key, 'hash', $act);
+        $idempotency = new SqlIdempotency($base->transaction, new MovingClock());
 
-        $base->transaction->run($once);
+        $idempotency->once(KeyOfARequest::to('/v1/crates', self::KEY), $base->transaction->run(...), $act);
 
         self::assertCount(1, $base->reads()->rows('SELECT key_hash FROM idempotency_keys'));
     }

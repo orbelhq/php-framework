@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Closure;
+use Orbel\Cache\RedisClient;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
-use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
+use Orbel\Http\Server\RedisIdempotency;
+use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
 use Orbel\Routing\Features;
@@ -42,6 +44,7 @@ final readonly class Site
         ?TestDatabase $database = null,
         ?FeatureState $untouched = null,
         int $requestsPerMinute = 1_000_000,
+        ?RedisClient $redis = null,
     ) {
         $base = $database ?? TestDatabase::empty('sqlite:');
         $this->clock = new MovingClock();
@@ -53,7 +56,9 @@ final readonly class Site
             new Endpoints($all, $build, Middlewares::of([], $build)),
             new ActionRunner(
                 new RouteTransaction($base->transaction, $base->readSide),
-                new Idempotency($base->transaction, $this->clock),
+                $redis === null
+                    ? new SqlIdempotency($base->transaction, $this->clock)
+                    : new RedisIdempotency($redis),
                 new CallTime(),
             ),
             new Readiness($base->check(), null),
