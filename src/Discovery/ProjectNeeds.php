@@ -19,12 +19,6 @@ use Orbel\Routing\SessionRoutes;
  */
 final readonly class ProjectNeeds
 {
-    private const array TABLES_OF_THE_SESSIONS = [
-        TableModel::UserSessions,
-        TableModel::SessionRevocations,
-        TableModel::SessionStore,
-    ];
-
     public bool $opensSessions;
 
     public bool $checksPasswords;
@@ -60,7 +54,17 @@ final readonly class ProjectNeeds
             TableModel::Locks,
             ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
-            ...($this->opensSessions ? self::TABLES_OF_THE_SESSIONS : []),
+            ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
+        ];
+    }
+
+    /** @return list<TableModel> */
+    private function tablesOfTheSessions(): array
+    {
+        return [
+            ...($this->settings->stores->keepsSessionsInRedis() ? [] : [TableModel::UserSessions]),
+            TableModel::SessionRevocations,
+            TableModel::SessionStore,
         ];
     }
 
