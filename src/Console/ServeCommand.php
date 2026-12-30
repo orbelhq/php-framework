@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Closure;
+use InvalidArgumentException;
 use LogicException;
 use Orbel\Config\Settings;
 use Orbel\Observability\Log;
@@ -16,21 +17,34 @@ use RuntimeException;
 /** @internal */
 final readonly class ServeCommand implements Command
 {
-    /** @param string $folder the only one that the server reads */
+    /**
+     * @param string $folder the only one that the server reads
+     * @param Closure(): WorkerCommand $worker
+     */
     public function __construct(
         private Settings $settings,
         private DatabaseCheck $database,
         private string $folder,
         private ?ChosenSessionStore $sessionStore,
+        private Closure $worker,
     ) {}
 
-    /** The server takes the place of this process, so that it receives the order to stop. */
     #[Override]
-    public function run(array $words, Closure $say): never
+    public function run(array $words, Closure $say): void
     {
+        if (!in_array($words, [[], ['--with-worker']], true)) {
+            throw new InvalidArgumentException('Write serve, or serve --with-worker (F21).');
+        }
+
         $this->refuseMissingFile();
         $this->database->tolerateSilence($this->checkDatabase(...));
 
+        $words === [] ? $this->serve() : ($this->worker)()->runWithServer($this->serve(...));
+    }
+
+    /** The server takes the place of this process, so that it receives the order to stop. */
+    private function serve(): never
+    {
         Log::stop();
 
         if (str_starts_with(basename(PHP_BINARY), 'frankenphp')) {

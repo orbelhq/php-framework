@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Console;
 
+use InvalidArgumentException;
 use LogicException;
 use Orbel\Config\Settings;
 use Orbel\Console\ServeCommand;
+use Orbel\Console\WorkerCommand;
+use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Security\ChosenSessionStore;
+use Orbel\Tests\Http\Client\Service;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -28,7 +33,7 @@ final class ServeCommandTest extends TestCase
                 . "\n\n" . trim((string) file_get_contents(__DIR__ . '/../Witness/public/index.php')),
         );
 
-        new ServeCommand(new Settings([]), $check, '/nowhere/public', null)->run([], static function (): void {});
+        self::serve($check, '/nowhere/public');
     }
 
     public function testSaysWhichProgramServes(): void
@@ -39,8 +44,7 @@ final class ServeCommandTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Run this command with frankenphp php-cli');
 
-        new ServeCommand(new Settings([]), $check, __DIR__ . '/../Witness/public', null)
-            ->run([], static function (): void {});
+        self::serve($check);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -51,8 +55,7 @@ final class ServeCommandTest extends TestCase
 
         $this->expectException(DatabaseError::class);
 
-        new ServeCommand(new Settings([]), $check, __DIR__ . '/../Witness/public', null)
-            ->run([], static function (): void {});
+        self::serve($check);
     }
 
     public function testStopsWhenTheSessionsMovedWithoutTheWordMigrate(): void
@@ -77,7 +80,45 @@ final class ServeCommandTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Run this command with frankenphp php-cli');
 
-        new ServeCommand(new Settings([]), $check, __DIR__ . '/../Witness/public', $store)
+        self::serve($check, sessionStore: $store);
+    }
+
+    public function testRefusesAnotherWord(): void
+    {
+        $this->expectExceptionObject(
+            new InvalidArgumentException('Write serve, or serve --with-worker (F21).'),
+        );
+
+        new WitnessSite('jobs', TestDatabase::empty('sqlite:'))->command('serve', '--worker');
+    }
+
+    public function testStopsWithItsWorkerWhenItDoesNotStart(): void
+    {
+        $logs = Reader::ofTheLogs();
+        $port = substr(Service::closed(), 10);
+        $site = new WitnessSite('jobs', TestDatabase::empty('sqlite:'), ['METRICS_WORKER_PORT' => $port]);
+
+        try {
+            $site->command('serve', '--with-worker');
+            self::fail('It goes on without its server.');
+        } catch (RuntimeException $error) {
+            self::assertSame('The server stopped by itself. The lines above say why.', $error->getMessage());
+        }
+
+        self::assertEqualsCanonicalizing(
+            ['sys_startup', 'exception', 'sys_shutdown'],
+            array_column($logs->lines(), 'event.name'),
+        );
+    }
+
+    private static function serve(
+        DatabaseCheck $check,
+        string $folder = __DIR__ . '/../Witness/public',
+        ?ChosenSessionStore $sessionStore = null,
+    ): void {
+        $worker = static fn(): WorkerCommand => self::fail('Nobody asked for the worker.');
+
+        new ServeCommand(new Settings([]), $check, $folder, $sessionStore, $worker)
             ->run([], static function (): void {});
     }
 }

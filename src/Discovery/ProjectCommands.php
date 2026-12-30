@@ -7,15 +7,19 @@ namespace Orbel\Discovery;
 use Closure;
 use Orbel\Console\BackupCommand;
 use Orbel\Console\FeatureCommand;
+use Orbel\Console\JobsCommand;
 use Orbel\Console\MigrateCommand;
 use Orbel\Console\RestoreCommand;
 use Orbel\Console\RunAction;
 use Orbel\Console\WorkerCommand;
 use Orbel\Http\Client\CallTime;
+use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
+use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\ListeningAction;
 use Orbel\Jobs\PlaceShare;
+use Orbel\Jobs\QueueCheck;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerGroup;
@@ -42,7 +46,20 @@ final readonly class ProjectCommands
 
     public function migrate(): MigrateCommand
     {
-        return new MigrateCommand($this->databases->migrations(), $this->sessions->chosenStore);
+        return new MigrateCommand(
+            new QueueCheck($this->databases->storedJobs(), KnownJobs::of($this->needs->listeners->all())),
+            $this->databases->migrations(),
+            $this->sessions->chosenStore,
+        );
+    }
+
+    public function jobs(): JobsCommand
+    {
+        return new JobsCommand(
+            $this->databases->storedJobs(),
+            KnownJobs::of($this->needs->listeners->all()),
+            new JobDecisions($this->databases->transaction),
+        );
     }
 
     public function backup(): BackupCommand
@@ -66,6 +83,7 @@ final readonly class ProjectCommands
     /** @param Closure(class-string): object $build gives an action */
     public function run(Closure $build): RunAction
     {
+        $this->refuseUnpreparedDatabase();
         $action = fn(string $name): object => $build($this->project->action($name));
 
         return new RunAction($action, $this->needs->routes, $this->databases->routeTransaction(), $this->clock);
@@ -74,6 +92,7 @@ final readonly class ProjectCommands
     /** @param Closure(class-string): object $build gives an action */
     public function worker(Closure $build, CallTime $callTime, WorkerHealth $health): WorkerCommand
     {
+        $this->databases->databaseCheck()->tolerateSilence($this->refuseUnpreparedDatabase(...));
         $actions = $this->needs->listeningActions($build);
         // Only one worker has this address, so the next one takes the same files.
         $files = PrivateFolder::in(sys_get_temp_dir()) . '/worker-' . hash('xxh128', $health->address);
@@ -81,7 +100,7 @@ final readonly class ProjectCommands
         $share = new PlaceShare($files, max(1, intdiv($places, 2)));
 
         return new WorkerCommand(
-            $this->jobs($actions, $callTime, $share),
+            $this->workerOf($actions, $callTime, $share),
             $health,
             $files,
             $places,
@@ -89,8 +108,14 @@ final readonly class ProjectCommands
         );
     }
 
+    private function refuseUnpreparedDatabase(): void
+    {
+        $this->databases->databaseCheck()->refuseMissingTable();
+        $this->sessions->chosenStore?->refuseChange();
+    }
+
     /** @param list<ListeningAction> $actions */
-    private function jobs(array $actions, CallTime $callTime, PlaceShare $share): Worker
+    private function workerOf(array $actions, CallTime $callTime, PlaceShare $share): Worker
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
         $waiting = new WaitingJobs($reads, $this->databases->main->engine);

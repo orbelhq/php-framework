@@ -6,6 +6,7 @@ namespace Orbel\Tests\Jobs;
 
 use Closure;
 use Orbel\Jobs\ChildProcess;
+use Orbel\Jobs\WorkerSignals;
 use RuntimeException;
 
 /** Processes that a test starts: they end at once, before PHPUnit sees the end of a test there. */
@@ -22,6 +23,14 @@ final readonly class Children
     {
         $work();
         posix_kill(posix_getpid(), SIGKILL);
+    }
+
+    /** After a test that listened to the system: the next one hears it as usual. */
+    public static function leaveTheSignals(): void
+    {
+        foreach ([...WorkerSignals::ORDERS_TO_STOP, SIGALRM] as $signal) {
+            pcntl_signal($signal, SIG_DFL);
+        }
     }
 
     public static function waitForEnd(ChildProcess $process): void

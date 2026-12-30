@@ -10,6 +10,7 @@ use Orbel\Clock\SystemClock;
 use Orbel\Config\Settings;
 use Orbel\Console\Command;
 use Orbel\Console\ServeCommand;
+use Orbel\Console\WorkerCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectCommands;
@@ -107,6 +108,7 @@ final readonly class CompositionRoot
             'migrate' => static fn(): Command => $root()->commands->migrate(),
             'backup' => static fn(): Command => $root()->commands->backup(),
             'restore' => static fn(): Command => $root()->commands->restore(),
+            'jobs' => static fn(): Command => $root()->commands->jobs(),
             'feature' => static fn(): Command => $root()->commands->feature(),
             'run' => static fn(): Command => $root()->runAction(),
         ];
@@ -191,10 +193,11 @@ final readonly class CompositionRoot
             $this->databases->databaseCheck(),
             "{$this->project->root}/public",
             $this->sessions->chosenStore,
+            $this->workerCommand(...),
         );
     }
 
-    private function workerCommand(): Command
+    private function workerCommand(): WorkerCommand
     {
         $callTime = new CallTime();
         $address = $this->settings->workerMetricsAddress();
@@ -211,8 +214,6 @@ final readonly class CompositionRoot
     /** @return Closure(class-string): object gives the actions of a program that answers no request */
     private function actions(CallTime $callTime): Closure
     {
-        $this->databases->databaseCheck()->refuseMissingTable();
-        $this->sessions->chosenStore?->refuseChange();
         $this->facades->start($callTime);
 
         return $this->container(ProjectClasses::mappingsOf($this->project))->get(...);
