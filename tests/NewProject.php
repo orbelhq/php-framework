@@ -17,6 +17,7 @@ final class NewProject
         mkdir("{$root}/migrations");
         copy(__DIR__ . '/../migrations/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
         copy(__DIR__ . '/../migrations/create_rate_limits.sql', "{$root}/migrations/" . self::LIMITS);
+        copy(__DIR__ . '/../migrations/create_locks.sql', "{$root}/migrations/20261229_000002_create_locks.sql");
 
         return $root;
     }

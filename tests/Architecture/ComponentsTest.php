@@ -31,14 +31,15 @@ final class ComponentsTest extends TestCase
         'Http/Client' => ['Files', 'Http/Message', 'Validation'],
         'Http/Message' => ['Application', 'Domain', 'Number', 'Validation'],
         'Http/Server' => [
-            'Application', 'Domain', 'Http/Client', 'Http/Message', 'Number', 'Observability', 'Persistence', 'Routing',
-            'Security', 'Validation',
+            'Application', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Number', 'Observability', 'Persistence',
+            'Routing', 'Security', 'Validation',
         ],
+        'Lock' => ['Clock', 'Observability', 'Persistence'],
         'Number' => [],
         'Observability' => [],
         'Persistence' => ['Application', 'Domain', 'Number', 'Observability'],
-        'Routing' => ['Application', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
-        'Security' => ['Application', 'Domain', 'Observability', 'Persistence'],
+        'Routing' => ['Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
+        'Security' => ['Application', 'Clock', 'Domain', 'Observability', 'Persistence'],
         'Validation' => ['Application', 'Domain', 'Number'],
     ];
 

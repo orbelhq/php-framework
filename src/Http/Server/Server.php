@@ -37,7 +37,6 @@ final class Server
     {
         ini_set('display_errors', '0');
         register_shutdown_function($this->handleFatalError(...));
-        ($this->refreshServers)();
         $start->record();
         self::sayOnce('sys_startup', 'The server is ready', $start->fields());
 

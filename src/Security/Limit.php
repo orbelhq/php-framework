@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Security;
 
 use LogicException;
+use Orbel\Clock\Duration;
 
 /**
  * How often one caller, one address or one value can ask.
@@ -17,9 +18,9 @@ final readonly class Limit
 
     public const string IP = 'ip';
 
-    private const string FORM = '/\A([1-9]\d{0,8}) per (?:([1-9]\d{0,3}) )?(second|minute|hour|day)s?\z/';
+    private const int SECONDS_IN_A_MINUTE = 60;
 
-    private const array SECONDS = ['second' => 1, 'minute' => 60, 'hour' => 3_600, 'day' => 86_400];
+    private const string FORM = '/\A([1-9]\d{0,8}) per ((\d+ )?.+)\z/';
 
     /** @param non-empty-list<string> $per what is counted: the caller, its address, or fields that it sends */
     private function __construct(
@@ -32,7 +33,10 @@ final readonly class Limit
     /** @param list<string> $per */
     public static function read(string $text, array $per): self
     {
-        if (preg_match(self::FORM, $text, $part) !== 1 || $per === []) {
+        $isRead = preg_match(self::FORM, $text, $part) === 1;
+        $seconds = $isRead ? Duration::inSeconds(isset($part[3]) ? $part[2] : "1 {$part[2]}") : null;
+
+        if ($seconds === null || $per === []) {
             throw new LogicException(
                 "\"{$text}\" is not a limit. Write it as '10 per day' or '5 per 15 minutes', "
                 . 'and name what it counts with per: (H20).',
@@ -40,7 +44,6 @@ final readonly class Limit
         }
 
         $name = $per === [self::CALLER] ? $text : "{$text} per " . implode(' and ', $per);
-        $seconds = max(1, (int) $part[2]) * self::SECONDS[$part[3]];
 
         return new self($name, (int) $part[1], $seconds, $per);
     }
@@ -48,7 +51,7 @@ final readonly class Limit
     /** The one of every route. */
     public static function perMinute(int $requests): self
     {
-        return new self('default', $requests, self::SECONDS['minute'], [self::CALLER]);
+        return new self('default', $requests, self::SECONDS_IN_A_MINUTE, [self::CALLER]);
     }
 
     /** A limit that only names fields is shared by all the callers. */

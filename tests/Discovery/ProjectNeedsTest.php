@@ -18,6 +18,7 @@ final class ProjectNeedsTest extends TestCase
             [
                 TableModel::TransactionLocks,
                 TableModel::RateLimits,
+                TableModel::Locks,
                 TableModel::UserSessions,
                 TableModel::SessionRevocations,
                 TableModel::SessionStore,
@@ -31,12 +32,14 @@ final class ProjectNeedsTest extends TestCase
         self::assertSame([
             TableModel::TransactionLocks,
             TableModel::RateLimits,
+            TableModel::Locks,
             TableModel::FeatureFlags,
         ], self::tables(''));
         self::assertSame(
             [
                 TableModel::TransactionLocks,
                 TableModel::RateLimits,
+                TableModel::Locks,
                 TableModel::IdempotencyKeys,
                 TableModel::FeatureFlags,
             ],

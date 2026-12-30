@@ -7,6 +7,7 @@ namespace Orbel\Tests\Http\Server;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Server\ExceptionMapper;
+use Orbel\Lock\LockTaken;
 use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
@@ -51,6 +52,7 @@ final class ExceptionMapperTest extends TestCase
         yield 'a password that is too short' => [new WeakPassword(), 422, 'weak_password'];
         yield 'a wrong password' => [new WrongCredentials(), 401, 'wrong_credentials'];
         yield 'sessions that somebody ends now' => [new RevocationUnfinished(), 503, 'busy'];
+        yield 'a work that another program does' => [new LockTaken('import'), 503, 'busy'];
         yield 'too many passwords at once' => [new ConcurrencyLimitReached(), 503, 'busy'];
         yield 'a line that another request keeps' => [self::failed(Failure::LockTimeout), 503, 'busy'];
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];

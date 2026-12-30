@@ -73,6 +73,7 @@
         "orbel/http-client": "self.version",
         "orbel/http-message": "self.version",
         "orbel/http-server": "self.version",
+        "orbel/lock": "self.version",
         "orbel/number": "self.version",
         "orbel/observability": "self.version",
         "orbel/persistence": "self.version",

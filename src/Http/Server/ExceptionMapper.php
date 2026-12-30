@@ -9,6 +9,7 @@ use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Missing;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Message\Problem;
+use Orbel\Lock\LockTaken;
 use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Failure;
@@ -64,6 +65,7 @@ final class ExceptionMapper
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
             $error instanceof ServiceUnavailable => Problem::unavailable($error->retryAfter),
+            $error instanceof LockTaken => Problem::busy(),
             self::isOutage($error) => Problem::busy(),
             default => self::security($error),
         };

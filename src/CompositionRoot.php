@@ -35,6 +35,8 @@ use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
+use Orbel\Lock\Lock;
+use Orbel\Lock\SqlLocks;
 use Orbel\Observability\Log;
 use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
@@ -157,6 +159,7 @@ final readonly class CompositionRoot
     private function startFacades(CallTime $callTime): void
     {
         Crypt::start($this->needs->encryptionKeys());
+        Lock::start(new SqlLocks($this->databases->transaction, $this->databases->reads));
         Http::start(new HttpClient(
             $this->settings->allowedPrivateHosts(),
             fn(): bool => $this->databases->transaction->isOpen,

@@ -34,6 +34,7 @@
         "orbel/domain": "^4.0",
         "orbel/http-client": "^4.0",
         "orbel/http-message": "^4.0",
+        "orbel/lock": "^4.0",
         "orbel/number": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",

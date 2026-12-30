@@ -1,6 +1,6 @@
 {
     "name": "orbel/clock",
-    "description": "The time of the system.",
+    "description": "The time of the system, and durations.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
