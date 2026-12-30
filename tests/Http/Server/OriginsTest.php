@@ -62,6 +62,15 @@ final class OriginsTest extends TestCase
         self::assertSame('X-Shelf, Origin', $headers['Vary'] ?? '');
     }
 
+    public function testLetsAWebsiteReadWhatAMiddlewareAdds(): void
+    {
+        $answer = ['X-Total-Pages' => '7', 'link' => '</v2>', 'Cache-Control' => 'no-store', 'Vary' => 'X-Shelf'];
+
+        $headers = Origins::of([self::SHOP])->addTo($answer, self::request(self::SHOP));
+
+        self::assertSame(self::READABLE . ', X-Total-Pages', $headers['Access-Control-Expose-Headers'] ?? '');
+    }
+
     #[DoesNotPerformAssertions]
     public function testAcceptsAMachineOfADeveloperAndAForeignName(): void
     {

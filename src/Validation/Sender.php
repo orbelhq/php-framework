@@ -19,6 +19,8 @@ enum Sender
     /** Another domain of the project: a field that this one does not read is not its concern (V8). */
     case Event;
 
+    private const int MOST_ITEMS = 1_000;
+
     /**
      * @param array<mixed> $sent
      * @param array<string, Field> $fields by name
@@ -28,21 +30,31 @@ enum Sender
     {
         return match ($this) {
             self::Caller => $sent,
-            self::Service => self::knownFieldsOf($sent, array_keys($fields)),
-            self::Event => self::filledFieldsOf($sent, $fields),
+            self::Service => self::filledFieldsOf(self::knownFieldsOf($sent, array_keys($fields))),
+            self::Event => self::filledFieldsOf(array_intersect_key($sent, $fields)),
         };
+    }
+
+    /** The size of its answer already limits what a service sends (B43). */
+    public function listLength(): Length
+    {
+        return new Length(0, $this === self::Service ? PHP_INT_MAX : self::MOST_ITEMS);
+    }
+
+    public function digits(): ValueReader
+    {
+        return $this === self::Service ? new DigitsReader() : new TextReader();
     }
 
     /**
      * A field that holds nothing takes the default value of the class that receives it.
      *
      * @param array<mixed> $sent
-     * @param array<string, Field> $fields by name
      * @return array<mixed>
      */
-    private static function filledFieldsOf(array $sent, array $fields): array
+    private static function filledFieldsOf(array $sent): array
     {
-        return array_filter(array_intersect_key($sent, $fields), static fn(mixed $value): bool => $value !== null);
+        return array_filter($sent, static fn(mixed $value): bool => $value !== null);
     }
 
     /**

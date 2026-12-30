@@ -32,9 +32,7 @@ final readonly class Response
 
     public function withHeader(string $name, string $value): self
     {
-        $isReserved = in_array(strtolower($name), self::RESERVED, true);
-
-        if ($isReserved || array_key_exists(strtolower($name), array_change_key_case($this->headers))) {
+        if (self::isOfTheCore($name) || array_key_exists(strtolower($name), array_change_key_case($this->headers))) {
             throw new LogicException(
                 "{$name} belongs to the core, or the answer already has it: a middleware only adds (E20).",
             );
@@ -45,6 +43,12 @@ final readonly class Response
         }
 
         return clone($this, ['headers' => [...$this->headers, $name => $value]]);
+    }
+
+    /** @internal */
+    public static function isOfTheCore(string $header): bool
+    {
+        return in_array(strtolower($header), self::RESERVED, true);
     }
 
     /**

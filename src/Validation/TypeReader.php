@@ -138,7 +138,10 @@ final class TypeReader
             $name === 'string' => self::text($limits),
             $name === 'int' => $this->sent(new NumberReader(...array_filter([$limits->between]))),
             $name === 'bool' => $this->sent(new BooleanReader()),
-            $name === 'array' => new ListReader($this->item($parameter), ...array_filter([$limits->length])),
+            $name === 'array' => new ListReader(
+                $this->item($parameter),
+                $limits->length ?? $this->sender->listLength(),
+            ),
             class_exists($name) => $this->ofClass($name, self::name($parameter)),
             default => throw new LogicException(
                 self::name($parameter) . ' has a type that a caller cannot send. '
@@ -177,7 +180,7 @@ final class TypeReader
             new ReflectionClass($class)->isInternal() => throw new LogicException(
                 "{$field} is a {$class}, that PHP builds. Receive a DateTimeImmutable, a Number or your class (E6).",
             ),
-            $class === Number::class,
+            $class === Number::class => new ValueObjectReader(new ReflectionClass($class), $this->sender->digits()),
             is_subclass_of($class, Identifier::class) => new ValueObjectReader(new ReflectionClass($class)),
             is_subclass_of($class, ValueObject::class) => $this->valueObject($class),
             default => $this->object($class),

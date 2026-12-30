@@ -18,7 +18,9 @@ use Redis;
 use Throwable;
 
 /**
- * Keeps the responses in Redis, outside of the transaction: a server that stops between both can do a request twice.
+ * Keeps the responses in Redis, outside of the transaction.
+ *
+ * When the server or Redis stops between both, a request can be done twice (T2).
  *
  * @internal
  */
@@ -90,7 +92,7 @@ final readonly class RedisIdempotency implements Idempotency
     /** The work is done, or can be, and nobody has its response. */
     private function refuseTheOthers(IdempotencyKey $key, string $owner): void
     {
-        self::succeeds(fn(): bool => $this->locks->extend(self::nameOf($key), $owner, self::LIFETIME));
+        self::succeeds(fn(): bool => $this->locks->turnIntoValue(self::nameOf($key), $owner, self::LIFETIME));
     }
 
     private function release(IdempotencyKey $key, string $owner): void
@@ -121,9 +123,24 @@ final readonly class RedisIdempotency implements Idempotency
     private function find(IdempotencyKey $key): ?StoredResponse
     {
         $kept = $this->redis->ask(static fn(Redis $redis): mixed => $redis->get(self::nameOf($key)));
-        $parts = is_string($kept) ? explode(' ', $kept, 2) : [];
 
-        return isset($parts[1]) ? new StoredResponse($parts[0], $parts[1]) : null;
+        if (!is_string($kept)) {
+            return null;
+        }
+
+        $parts = explode(' ', $kept, 2);
+
+        return isset($parts[1]) ? new StoredResponse($parts[0], $parts[1]) : throw self::unknownResult();
+    }
+
+    /** What was the lock of the first request has no response in it. */
+    private static function unknownResult(): Problem
+    {
+        return new Problem(
+            409,
+            'idempotency_result_unknown',
+            'Nobody knows whether the first request was done. Look at what it changes, then use a new key.',
+        );
     }
 
     private function keep(IdempotencyKey $key, Response $response): bool

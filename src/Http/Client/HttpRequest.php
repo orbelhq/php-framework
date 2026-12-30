@@ -124,8 +124,15 @@ final class HttpRequest
      */
     public function canBeRepeated(): bool
     {
-        return in_array($this->method, ['GET', 'HEAD', 'PUT', 'DELETE'], true)
+        return $this->onlyReads()
+            || in_array($this->method, ['PUT', 'DELETE'], true)
             || $this->header('Idempotency-Key') !== '';
+    }
+
+    /** @internal */
+    public function onlyReads(): bool
+    {
+        return in_array($this->method, ['GET', 'HEAD'], true);
     }
 
     /**

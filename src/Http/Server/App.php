@@ -124,7 +124,17 @@ final readonly class App
 
         $scope->steps->enter(RequestStep::Input);
         Accept::check($request->header('Accept'));
-        $input = $endpoint->input->read($request, $match->values);
+
+        return LargeBodies::atOnce()->run(
+            $request,
+            $match->route->maxBytes,
+            fn(): Response => $this->serveInput($scope, $caller),
+        );
+    }
+
+    private function serveInput(RequestScope $scope, Caller $caller): Response
+    {
+        $input = $this->endpoints->of($scope->match)->input->read($scope->request, $scope->match->values);
         $preconditions = $this->runner->readPreconditions($scope, $caller);
 
         $scope->steps->enter(RequestStep::RouteLimits);

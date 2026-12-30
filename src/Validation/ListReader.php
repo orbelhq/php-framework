@@ -9,9 +9,7 @@ use Override;
 /** @internal */
 final readonly class ListReader implements ValueReader
 {
-    private const int MAX_LENGTH = 1_000;
-
-    public function __construct(private ValueReader $item, private Length $length = new Length(0, self::MAX_LENGTH)) {}
+    public function __construct(private ValueReader $item, private Length $length) {}
 
     /** @return ?list<mixed> */
     #[Override]
