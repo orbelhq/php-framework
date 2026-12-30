@@ -28,9 +28,9 @@ final class StepsTest extends TestCase
         $steps->record();
 
         self::assertSame([
-            'orbel.step.route_ms' => 1.0,
-            'orbel.step.middlewares_ms' => 24.5,
-            'orbel.step.action_ms' => 300.0,
+            'step.route_ms' => 1.0,
+            'step.middlewares_ms' => 24.5,
+            'step.action_ms' => 300.0,
         ], $steps->fields());
         self::assertSame(325.5, $steps->milliseconds());
     }
@@ -62,7 +62,7 @@ final class StepsTest extends TestCase
         $steps->enter(StartStep::Settings);
         $steps->record();
 
-        self::assertSame(['orbel.step.logs_ms', 'orbel.step.settings_ms'], array_keys($steps->fields()));
+        self::assertSame(['step.logs_ms', 'step.settings_ms'], array_keys($steps->fields()));
     }
 
     private function steps(): Steps

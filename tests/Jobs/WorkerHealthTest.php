@@ -30,7 +30,7 @@ final class WorkerHealthTest extends TestCase
         $answer = self::ask('/metrics');
 
         self::assertSame(['Content-Type' => 'text/plain; version=0.0.4; charset=utf-8'], $answer->headers);
-        self::assertStringContainsString("orbel_events_pending 0\n", $answer->content);
+        self::assertStringContainsString("events_pending 0\n", $answer->content);
     }
 
     public function testSaysThatTheNumbersAreNotThereWithoutTheDatabase(): void
