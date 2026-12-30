@@ -6,9 +6,6 @@ namespace Orbel\Application;
 
 use LogicException;
 use Orbel\Domain\AggregateRoot;
-use Orbel\Domain\ListOf;
-use ReflectionClass;
-use ReflectionParameter;
 
 /** What an answer shows: only the fields of its constructor, each with all that it holds. */
 abstract readonly class View
@@ -29,30 +26,29 @@ abstract readonly class View
      */
     private static function filled(string $view, string $source, array $known): self
     {
-        $class = new ReflectionClass($view);
         $shown = [];
 
-        foreach ($class->getConstructor()?->getParameters() ?? [] as $field) {
-            $name = $field->getName();
-
+        foreach (ViewFields::of($view) as $name => $item) {
             if (!array_key_exists($name, $known)) {
                 throw new LogicException(
                     "{$view} shows \${$name}, that {$source} does not have as a public field (C12).",
                 );
             }
 
-            $shown[$name] = self::shown($field, $known[$name]);
+            $shown[$name] = self::shown($item, $known[$name]);
         }
 
-        return $class->newInstanceArgs($shown);
+        return new $view(...$shown);
     }
 
-    /** An entity of a list is never sent: the list of the view says which view shows it. */
-    private static function shown(ReflectionParameter $field, mixed $value): mixed
+    /**
+     * An entity of a list is never sent: the list of the view says which view shows it.
+     *
+     * @param class-string<self>|null $item
+     */
+    private static function shown(?string $item, mixed $value): mixed
     {
-        $item = ($field->getAttributes(ListOf::class)[0] ?? null)?->newInstance()->type;
-
-        if (!is_array($value) || $item === null || !is_subclass_of($item, self::class)) {
+        if (!is_array($value) || $item === null) {
             return $value;
         }
 

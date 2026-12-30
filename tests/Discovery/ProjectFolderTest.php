@@ -12,6 +12,8 @@ use Orbel\Routing\Route;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\ParcelQueries;
+use Witness\Parcels\Application\ParcelView;
+use Witness\Parcels\Domain\Parcel;
 use Witness\Parcels\Domain\ParcelCounts;
 use Witness\Parcels\Infrastructure\Counting\SqlParcelCounts;
 use Witness\Parcels\Infrastructure\SqlParcelQueries;
@@ -76,6 +78,38 @@ final class ProjectFolderTest extends TestCase
         $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
 
         self::assertSame(SqlParcelCounts::class, $project->implementation(ParcelCounts::class));
+    }
+
+    /** @param list<string> $classes */
+    #[TestWith(['Clerk', '<?php namespace Trial; final class Clerk {}', ['Trial\Clerk']], 'on one line')]
+    #[TestWith(['Desk', "<?php // namespace Old;\nnamespace  Trial; interface Desk {}", ['Trial\Desk']], 'a contract')]
+    #[TestWith(['Lamp', '<?php final class Lamp {}', ['Lamp']], 'without a namespace')]
+    #[TestWith(['Taxes', '<?php throw new LogicException("It ran.");', []], 'only functions')]
+    public function testNamesOnlyTheClassThatAFileDeclares(string $name, string $code, array $classes): void
+    {
+        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
+        mkdir("{$root}/src/Shop/Domain", recursive: true);
+        file_put_contents("{$root}/src/Shop/Domain/{$name}.php", $code);
+        $load = static function (string $class) use ($root): void {
+            require "{$root}/src/Shop/Domain/" . basename(strtr($class, '\\', '/')) . '.php';
+        };
+        spl_autoload_register($load);
+
+        try {
+            self::assertSame($classes, new ProjectFolder($root)->classes());
+        } finally {
+            spl_autoload_unregister($load);
+        }
+    }
+
+    public function testNamesTheClassesOfEachLayerThatRunsNothing(): void
+    {
+        $classes = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'))->classes();
+
+        self::assertContains(Parcel::class, $classes);
+        self::assertContains(ParcelView::class, $classes);
+        self::assertContains(SqlParcelCounts::class, $classes);
+        self::assertSame([], preg_grep('/EntryPoints/', $classes));
     }
 
     /** @param class-string $contract */

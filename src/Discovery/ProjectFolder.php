@@ -51,10 +51,8 @@ final readonly class ProjectFolder
         }
 
         $domain = explode('/', substr($file, strlen($sources)))[0];
-        $insideOfTheDomain = substr($file, strlen("{$sources}{$domain}"), -strlen('.php'));
-        $namespace = substr($contract, 0, -strlen($insideOfTheDomain));
         $found = array_values(array_filter(
-            self::classesOfInfrastructure("{$sources}{$domain}", $namespace),
+            self::classesIn("{$sources}{$domain}/Infrastructure"),
             static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
         ));
 
@@ -63,6 +61,17 @@ final readonly class ProjectFolder
             0 => throw new LogicException("No class of src/{$domain}/Infrastructure implements {$contract} (I4)."),
             default => throw new LogicException(implode(' and ', $found) . " implement {$contract}. Keep one (I4)."),
         };
+    }
+
+    /** @return list<class-string> the ones of the entry points are not here, because their files run */
+    public function classes(): array
+    {
+        $folders = array_map(
+            fn(string $layer): array|false => glob("{$this->root}/src/*/{$layer}", GLOB_ONLYDIR),
+            ['Domain', 'Application', 'Infrastructure'],
+        );
+
+        return array_merge(...array_map(self::classesIn(...), array_merge(...array_filter($folders, is_array(...)))));
     }
 
     /** @param ReflectionClass<object> $class */
@@ -76,19 +85,27 @@ final readonly class ProjectFolder
         return "{$this->root}/src/";
     }
 
-    /** @return list<string> their names: a namespace follows its folder */
-    private static function classesOfInfrastructure(string $domain, string $namespace): array
+    /** @return list<class-string> */
+    private static function classesIn(string $layer): array
     {
-        $files = self::files("{$domain}/Infrastructure");
-        // Another file, such as a template, would run if PHP looked for a class in it.
-        $isClass = static fn(string $file): bool => preg_match('~/[A-Z]\w*\.php$~', $file) === 1;
-        $classFiles = array_filter($files, $isClass);
+        return array_values(array_filter(
+            array_map(self::declaredBy(...), self::files($layer)),
+            static fn(string $name): bool => class_exists($name) || interface_exists($name, false),
+        ));
+    }
 
-        return array_map(
-            static fn(string $file): string => $namespace
-                . strtr(substr($file, strlen($domain), -strlen('.php')), '/', '\\'),
-            array_values($classFiles),
-        );
+    /** Another file, such as a template or functions, would run if PHP looked for a class in it. */
+    private static function declaredBy(string $file): string
+    {
+        $code = php_strip_whitespace($file);
+        $name = basename($file, '.php');
+        preg_match('/\bnamespace\s+([\w\\\\]+)/', $code, $namespace);
+
+        return match (true) {
+            preg_match("/\b(class|interface|enum)\s+{$name}\b/", $code) !== 1 => '',
+            $namespace === [] => $name,
+            default => "{$namespace[1]}\\{$name}",
+        };
     }
 
     /** @return list<string> the PHP files that no editor hides, also in its folders, always in the same order. */

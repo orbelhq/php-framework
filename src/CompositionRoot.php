@@ -7,6 +7,7 @@ namespace Orbel;
 use Closure;
 use LogicException;
 use Orbel\Application\UnitOfWork;
+use Orbel\Application\ViewFields;
 use Orbel\Clock\SystemClock;
 use Orbel\Config\Settings;
 use Orbel\Console\BackupCommand;
@@ -16,7 +17,9 @@ use Orbel\Console\MigrateCommand;
 use Orbel\Console\RestoreCommand;
 use Orbel\Console\ServeCommand;
 use Orbel\Container\Container;
+use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Domain\ValueFields;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
@@ -164,7 +167,7 @@ final readonly class CompositionRoot
 
     private function container(ReadSide $reads, ClockInterface $clock): Container
     {
-        $mappings = new Mappings();
+        $mappings = new Mappings($this->readClasses());
 
         return new Container($this->project, [
             Database::class => new Database($this->transaction, $mappings),
@@ -173,6 +176,20 @@ final readonly class CompositionRoot
             ClockInterface::class => $clock,
             LoggerInterface::class => new PsrLogger(),
         ]);
+    }
+
+    /**
+     * A request finds what the core knows of each class, and reads none (I5).
+     *
+     * @return list<class-string>
+     */
+    private function readClasses(): array
+    {
+        $classes = ProjectClasses::andWhatTheyName($this->project->classes());
+        ViewFields::readAtTheStart($classes);
+        ValueFields::readAtTheStart($classes);
+
+        return $classes;
     }
 
     /** A worker never holds two connections to the same database (P17). */

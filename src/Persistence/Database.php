@@ -19,10 +19,13 @@ final readonly class Database
     /** @var WeakMap<AggregateRoot, Snapshot> what the database holds of each one, for as long as the action keeps it */
     private WeakMap $stored;
 
+    private ReflectionProperty $version;
+
     /** @internal */
     public function __construct(private Transaction $transaction, private Mappings $mappings)
     {
         $this->stored = new WeakMap();
+        $this->version = new ReflectionProperty(AggregateRoot::class, 'version');
     }
 
     /**
@@ -117,7 +120,7 @@ final readonly class Database
 
         $this->transaction->onRollback(function () use ($aggregate, $before, $version): void {
             unset($this->stored[$aggregate]);
-            self::setVersion($aggregate, $version);
+            $this->version->setValue($aggregate, $version);
 
             if ($before !== null) {
                 $this->stored[$aggregate] = $before;
@@ -128,12 +131,7 @@ final readonly class Database
     private function remember(AggregateRoot $aggregate, Snapshot $stored, int $version): void
     {
         $this->stored[$aggregate] = $stored;
-        self::setVersion($aggregate, $version);
-    }
-
-    private static function setVersion(AggregateRoot $aggregate, int $version): void
-    {
-        new ReflectionProperty(AggregateRoot::class, 'version')->setValue($aggregate, $version);
+        $this->version->setValue($aggregate, $version);
     }
 
     private static function written(Mapping $mapping, AggregateRoot $aggregate): Snapshot

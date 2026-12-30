@@ -6,12 +6,14 @@ namespace Orbel\Tests\Persistence;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Domain\ValueFields;
 use Orbel\Number\Number;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\CrateState;
 use Orbel\Tests\Persistence\Warehouse\Label;
 use Orbel\Tests\Persistence\Warehouse\Price;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +22,12 @@ use UnexpectedValueException;
 final class StatementTest extends TestCase
 {
     private const string ID = '01a2bf1d-e9d1-7391-8617-055f7d613e48';
+
+    #[Before]
+    public static function readTheValues(): void
+    {
+        ValueFields::readAtTheStart([Label::class, Price::class]);
+    }
 
     #[DataProvider('values')]
     public function testWritesEachKindOfValueAsTheDatabasesReadIt(mixed $value, bool|int|string|null $written): void
