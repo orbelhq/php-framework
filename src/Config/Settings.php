@@ -122,6 +122,11 @@ final readonly class Settings
         return $this->number('REQUESTS_PER_MINUTE', 600, 1_000_000);
     }
 
+    public function signInsPerIp(): int
+    {
+        return $this->number('SIGN_INS_PER_IP', 100, 1_000_000);
+    }
+
     public function checkSessionStore(): void
     {
         $this->refuseOtherStore('SESSION_STORE', 'keeps the sessions', 'J12');

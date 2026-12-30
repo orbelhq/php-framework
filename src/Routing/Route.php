@@ -49,6 +49,12 @@ final class Route
      */
     public private(set) array $limits = [];
 
+    /**
+     * @internal
+     * @var ?string the field that names the user
+     */
+    public private(set) ?string $signInField = null;
+
     /** @internal */
     public private(set) ?Feature $feature = null;
 
@@ -170,6 +176,14 @@ final class Route
     public function limit(string $limit, array|string $per = Limit::CALLER): self
     {
         $this->limits[] = Limit::read($limit, (array) $per);
+
+        return $this;
+    }
+
+    /** `->limitSignInAttempts('email')`: a stranger cannot try many passwords on the user that this field names. */
+    public function limitSignInAttempts(string $field): self
+    {
+        $this->signInField = $field;
 
         return $this;
     }

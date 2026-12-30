@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Discovery;
+
+use Orbel\Config\Settings;
+use Orbel\Persistence\Connection;
+use Orbel\Persistence\DatabaseUrl;
+
+/** @internal */
+final readonly class ProjectDatabases
+{
+    public Connection $main;
+
+    public function __construct(private Settings $settings, private ProjectFolder $project)
+    {
+        $this->main = $this->open('DATABASE_URL');
+    }
+
+    /** A worker never holds two connections to the same database (P17). */
+    public function replica(): Connection
+    {
+        if ($this->settings->database('DATABASE_REPLICA_URL') === $this->settings->database('DATABASE_URL')) {
+            return $this->main;
+        }
+
+        return $this->open('DATABASE_REPLICA_URL');
+    }
+
+    private function open(string $setting): Connection
+    {
+        // A worker does not start in the folder of the project.
+        $address = DatabaseUrl::inProject($this->settings->database($setting), $this->project->root);
+
+        return new Connection(DatabaseUrl::engine($setting, $address, $this->settings->allowedPrivateHosts()));
+    }
+}

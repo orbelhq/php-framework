@@ -41,6 +41,20 @@ final readonly class SqlCounter implements Counter
         });
     }
 
+    /**
+     * Inside of a transaction. A window that began after this moment never counted it.
+     *
+     * @param DateTimeImmutable $now the one that `count()` received
+     */
+    public function takeBack(Limit $limit, string $key, DateTimeImmutable $now): void
+    {
+        $this->transaction->execute(
+            'UPDATE rate_limits SET total = total - 1 WHERE name = ? AND ends_at <= ?',
+            $key,
+            $now->modify("+{$limit->seconds} seconds"),
+        );
+    }
+
     private function add(string $key, DateTimeImmutable $now, DateTimeImmutable $end): void
     {
         $count = [$now, $now, $end, $key];

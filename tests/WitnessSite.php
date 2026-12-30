@@ -24,6 +24,7 @@ final readonly class WitnessSite
             'DATABASE_URL' => $database->address,
             'SESSIONS_PER_USER' => '3',
             'REQUESTS_PER_MINUTE' => '1000000',
+            'SIGN_INS_PER_IP' => '7000',
         ]);
         $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
         $commands = CompositionRoot::commands($settings, $project);

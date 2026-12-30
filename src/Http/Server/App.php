@@ -95,7 +95,9 @@ final readonly class App
             $scope->limits->countForThisRoute($seen->caller, $input->fields());
             $action = $endpoint->action($request, $seen->caller, $input);
 
-            return $this->runner->run($match->route, $request, $action);
+            $run = fn(): Response => $this->runner->run($match->route, $request, $action);
+
+            return $scope->limits->protectAccount($seen->caller, $input->fields(), $run);
         } catch (Throwable $error) {
             return self::refusal($error);
         }

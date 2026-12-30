@@ -51,7 +51,7 @@ final readonly class Site
             new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             new CallerCheck($this->clock, null),
-            RateLimiter::inDatabase($base->transaction, $requestsPerMinute),
+            RateLimiter::inDatabase($base->transaction, $requestsPerMinute, 12),
             Middlewares::of([], $build),
         );
     }

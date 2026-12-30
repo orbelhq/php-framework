@@ -70,6 +70,12 @@ final class SettingsTest extends TestCase
         self::assertSame(600, new Settings([])->requestsPerMinute());
     }
 
+    public function testReadsHowManyPasswordsAnAddressCanTry(): void
+    {
+        self::assertSame(20, new Settings(['SIGN_INS_PER_IP' => '20'])->signInsPerIp());
+        self::assertSame(100, new Settings([])->signInsPerIp());
+    }
+
     public function testReadsTheNewKeyThenTheOldOne(): void
     {
         [$new, $old] = [str_repeat('b', 32), str_repeat('a', 32)];
