@@ -22,8 +22,8 @@ final class Transfer
     /** @var array<string, string> by name, in lower case */
     private array $headers = [];
 
-    /** @param int $milliseconds for the whole call */
-    public function __construct(private readonly ServiceAddress $address, private readonly int $milliseconds) {}
+    /** @param int $end as `hrtime()` says it */
+    public function __construct(private readonly CheckedAddress $address, private readonly int $end) {}
 
     public function run(HttpRequest $request, string $traceparent): HttpResponse
     {
@@ -35,23 +35,32 @@ final class Transfer
             throw $this->failure($curl);
         }
 
-        return new HttpResponse(curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $this->body, $this->headers);
+        return new HttpResponse(self::status($curl), $this->body, $this->headers);
     }
 
     /** @return array<int, mixed> */
     private function networkOptions(): array
     {
         return [
-            CURLOPT_RESOLVE => $this->address->resolution(),
+            CURLOPT_RESOLVE => $this->address->resolution,
             // The settings of the system would send the call through another machine.
             CURLOPT_PROXY => '',
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_NOSIGNAL => true,
             CURLOPT_CONNECTTIMEOUT => self::SECONDS_TO_CONNECT,
-            CURLOPT_TIMEOUT_MS => $this->milliseconds,
+            CURLOPT_TIMEOUT_MS => $this->millisecondsLeft(),
             CURLOPT_HEADERFUNCTION => fn(CurlHandle $curl, string $line): int => $this->readHeader($line),
             CURLOPT_WRITEFUNCTION => fn(CurlHandle $curl, string $part): int => $this->readBody($part),
         ];
+    }
+
+    private function millisecondsLeft(): int
+    {
+        $left = intdiv($this->end - hrtime(true), 1_000_000);
+
+        return $left > 0
+            ? $left
+            : throw new ServiceUnavailable("No time is left to call {$this->address->hostAndPort}.");
     }
 
     /** @return array<int, mixed> */
@@ -91,15 +100,17 @@ final class Transfer
     {
         $this->body .= $part;
 
-        return strlen($this->body) > self::MAX_BYTES ? 0 : strlen($part);
+        return $this->isTooLong() ? 0 : strlen($part);
     }
 
     private function failure(CurlHandle $curl): ServiceFailed|ServiceUnavailable
     {
         $name = $this->address->hostAndPort;
 
-        if (strlen($this->body) > self::MAX_BYTES) {
-            return new ServiceFailed("{$name} answered more than 1 MB.");
+        if ($this->isTooLong()) {
+            $withoutItsBody = new HttpResponse(self::status($curl), headers: $this->headers);
+
+            return new ServiceFailed("{$name} answered more than 1 MB.", $withoutItsBody);
         }
 
         $says = "The call to {$name} failed: " . curl_error($curl);
@@ -108,5 +119,15 @@ final class Transfer
         return curl_getinfo($curl, CURLINFO_PRETRANSFER_TIME_T) === 0
             ? new ServiceUnavailable($says)
             : new ServiceFailed($says);
+    }
+
+    private function isTooLong(): bool
+    {
+        return strlen($this->body) > self::MAX_BYTES;
+    }
+
+    private static function status(CurlHandle $curl): int
+    {
+        return curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
     }
 }

@@ -71,11 +71,11 @@ final class Problem extends RuntimeException
     }
 
     /** Another service does not work, and nothing was done. */
-    public static function unavailable(): self
+    public static function unavailable(int $retryAfter): self
     {
         $detail = 'Another service does not answer now. Try again later.';
 
-        return new self(503, 'service_unavailable', $detail, headers: ['Retry-After' => '30']);
+        return new self(503, 'service_unavailable', $detail, headers: ['Retry-After' => (string) $retryAfter]);
     }
 
     public static function internal(): self

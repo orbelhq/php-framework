@@ -9,11 +9,18 @@ if (preg_match('#\A/status/(\d+)#', $path, $status) === 1) {
     http_response_code((int) $status[1]);
 }
 
+if (preg_match('#\A/answers/(\w+)/([\d-]+)#', $path, $answers) === 1) {
+    $calls = sys_get_temp_dir() . "/orbel-calls-{$answers[1]}";
+    file_put_contents($calls, 'x', FILE_APPEND);
+    $statuses = explode('-', $answers[2]);
+    http_response_code((int) ($statuses[(int) filesize($calls) - 1] ?? array_last($statuses)));
+}
+
 if (str_starts_with($path, '/moved')) {
     header('Location: /status/204', response_code: 307);
 }
 
-if (preg_match('#\A/bytes/(\d+)#', $path, $length) === 1) {
+if (preg_match('#/bytes/(\d+)#', $path, $length) === 1) {
     echo str_repeat('a', (int) $length[1]);
 
     return;

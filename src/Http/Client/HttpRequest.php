@@ -100,6 +100,17 @@ final class HttpRequest
     }
 
     /**
+     * RFC 9110 says that these methods do the same thing once or several times.
+     *
+     * @internal
+     */
+    public function canBeRepeated(): bool
+    {
+        return in_array($this->method, ['GET', 'HEAD', 'PUT', 'DELETE'], true)
+            || $this->header('Idempotency-Key') !== '';
+    }
+
+    /**
      * @internal
      * @return list<string>
      */

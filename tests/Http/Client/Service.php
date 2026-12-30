@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Client;
 
 use Closure;
+use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
@@ -44,10 +45,13 @@ final class Service
     /** @param list<string> $hosts */
     public static function client(array $hosts = [], ?Closure $isInTransaction = null, string $trace = ''): HttpClient
     {
+        apcu_clear_cache();
+
         return new HttpClient(
             [self::address(), ...$hosts],
             $isInTransaction ?? static fn(): bool => false,
             static fn(): string => $trace,
+            new Breaker(secondsOfAPause: 1),
         );
     }
 
