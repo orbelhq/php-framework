@@ -27,7 +27,7 @@ abstract class DomainError extends Exception
     }
 
     /** The code that a caller receives: `OrderAlreadyShipped` is `order_already_shipped`. */
-    public function errorCode(): string
+    final public function errorCode(): string
     {
         return SnakeCase::of(substr((string) strrchr('\\' . static::class, '\\'), 1));
     }

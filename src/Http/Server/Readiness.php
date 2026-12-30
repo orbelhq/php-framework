@@ -25,9 +25,7 @@ final readonly class Readiness
     {
         try {
             if ($this->migrations->arePending($this->source)) {
-                return Outcome::refused(
-                    new Problem(503, 'migration_pending', 'The database waits for the word migrate.'),
-                );
+                return self::refused('migration_pending', 'The database waits for the word migrate.');
             }
 
             // The start did not check a database that was silent.
@@ -37,7 +35,12 @@ final readonly class Readiness
         } catch (Throwable $error) {
             Log::exception($error);
 
-            return Outcome::refused(new Problem(503, 'service_unavailable', 'The database is not ready.'));
+            return self::refused('service_unavailable', 'The database is not ready.');
         }
+    }
+
+    private static function refused(string $code, string $detail): Outcome
+    {
+        return new Outcome(new Problem(503, $code, $detail)->response());
     }
 }

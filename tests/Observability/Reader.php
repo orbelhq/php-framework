@@ -58,12 +58,12 @@ final readonly class Reader
     /** @return list<array<mixed>> */
     public function lines(): array
     {
-        $lines = [];
+        $lines = explode("\n", $this->text());
+        array_pop($lines);
 
-        foreach (explode("\n", rtrim($this->text(), "\n")) as $line) {
-            $lines[] = (array) json_decode($line, true, 512, JSON_THROW_ON_ERROR);
-        }
-
-        return $lines;
+        return array_map(
+            static fn(string $line): array => (array) json_decode($line, true, 512, JSON_THROW_ON_ERROR),
+            $lines,
+        );
     }
 }

@@ -30,6 +30,18 @@ final class Route
     /** @internal */
     public private(set) int $maxItems = PageRequest::MAX;
 
+    /**
+     * @internal
+     * @var list<class-string>
+     */
+    public private(set) array $guards = [];
+
+    /**
+     * @internal
+     * @var list<class-string>
+     */
+    public private(set) array $middlewares = [];
+
     /** @internal */
     public private(set) ?Feature $feature = null;
 
@@ -105,10 +117,40 @@ final class Route
         return new self('POST', "{$path}/search", $action, $actionMethod, 200, true);
     }
 
+    /**
+     * Puts a middleware around every route, before the ones of the route. Write them all in the same file.
+     *
+     * @param class-string $middleware
+     */
+    public static function globalMiddleware(string $middleware): void
+    {
+        RouteCollector::addGlobalMiddleware($middleware);
+    }
+
     /** Anybody can call it, without signing in. */
     public function public(): self
     {
         $this->isPublic = true;
+
+        return $this;
+    }
+
+    /**
+     * Only for the callers that this class allows. With several guards, all must say yes.
+     *
+     * @param class-string $guard
+     */
+    public function guard(string $guard): self
+    {
+        $this->guards[] = $guard;
+
+        return $this;
+    }
+
+    /** @param class-string $middleware what measures, notes, or adds a header around this route */
+    public function middleware(string $middleware): self
+    {
+        $this->middlewares[] = $middleware;
 
         return $this;
     }

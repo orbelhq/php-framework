@@ -61,7 +61,7 @@ final readonly class Exchange
             'http.response.status_code' => $status,
             'duration_ms' => round((hrtime(true) - $this->start) / 1e6, 1),
             'http.route' => $outcome->route,
-            'error.type' => $outcome->errorCode,
+            'error.type' => $outcome->response->errorCode,
         ];
 
         $known = array_filter($fields, static fn(float|int|string $value): bool => $value !== '');

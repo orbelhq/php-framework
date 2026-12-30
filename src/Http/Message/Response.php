@@ -4,9 +4,59 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Message;
 
-/** @internal */
+use LogicException;
+
 final readonly class Response
 {
-    /** @param array<string, string> $headers */
-    public function __construct(public int $status, public string $content = '', public array $headers = []) {}
+    /** The ones of the core, then the ones that say how the server sends the answer. */
+    private const array RESERVED = [
+        'allow', 'cache-control', 'content-type', 'etag', 'location', 'retry-after', 'strict-transport-security',
+        'www-authenticate', 'x-content-type-options', 'x-request-id',
+        'connection', 'content-encoding', 'content-length', 'content-range', 'date', 'keep-alive', 'trailer',
+        'transfer-encoding', 'upgrade',
+    ];
+
+    /**
+     * @internal
+     * @param array<string, string> $headers
+     * @param string $errorCode the code of the error, when there is one
+     */
+    public function __construct(
+        public int $status,
+        public string $content = '',
+        public array $headers = [],
+        public string $errorCode = '',
+    ) {}
+
+    public function withHeader(string $name, string $value): self
+    {
+        $isReserved = in_array(strtolower($name), self::RESERVED, true);
+
+        if ($isReserved || array_key_exists(strtolower($name), array_change_key_case($this->headers))) {
+            throw new LogicException(
+                "{$name} belongs to the core, or the answer already has it: a middleware only adds (E20).",
+            );
+        }
+
+        if (preg_match('/\A[a-z][a-z0-9-]*\z/i', $name) !== 1 || preg_match('/[^\x20-\x7e]/', $value) === 1) {
+            throw new LogicException("{$name} is not a header, or its value is not visible ASCII (E20).");
+        }
+
+        return clone($this, ['headers' => [...$this->headers, $name => $value]]);
+    }
+
+    /**
+     * @internal
+     * @param self $other the same answer, with more headers
+     */
+    public function withHeadersOf(self $other): self
+    {
+        $response = $this;
+
+        foreach (array_diff_key($other->headers, $this->headers) as $name => $value) {
+            $response = $response->withHeader($name, $value);
+        }
+
+        return $response;
+    }
 }

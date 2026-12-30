@@ -77,7 +77,7 @@ final class Server
         $fields = FatalErrorFields::of(error_get_last());
         Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', $fields));
 
-        $outcome = Outcome::refused(Problem::internal());
+        $outcome = new Outcome(Problem::internal()->response());
 
         if (!headers_sent()) {
             $exchange->send($outcome->response);

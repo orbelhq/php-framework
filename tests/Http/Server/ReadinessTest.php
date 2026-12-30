@@ -37,7 +37,7 @@ final class ReadinessTest extends TestCase
 
         $outcome = new Site($route, TestDatabase::unreachable())->call('GET /health/ready');
 
-        self::assertSame([503, 'service_unavailable'], [$outcome->response->status, $outcome->errorCode]);
+        self::assertSame([503, 'service_unavailable'], [$outcome->response->status, $outcome->response->errorCode]);
         self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
     }
 

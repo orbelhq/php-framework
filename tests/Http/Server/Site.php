@@ -10,6 +10,7 @@ use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
+use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\Readiness;
 use Orbel\Persistence\DatabaseCheck;
@@ -37,13 +38,15 @@ final readonly class Site
         $this->clock = new MovingClock();
         $this->clientIp = '203.0.113.7';
         $migrations = Migrations::of($base->connection, TestDatabase::folder());
-        $all = RouteCollector::in($routes, 'The test');
+        $all = RouteCollector::in($routes, 'The test')->routes;
+        $build = static fn(string $class): object => new $class($base->database);
         $this->app = new App(
             new Router($all, new Features($base->readSide, $untouched ?? FeatureState::off())),
-            new Endpoints($all, static fn(string $action): object => new $action($base->database)),
+            new Endpoints($all, $build),
             new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             new CallerCheck($this->clock, null),
+            Middlewares::of([], $build),
         );
     }
 

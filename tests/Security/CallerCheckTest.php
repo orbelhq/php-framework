@@ -67,7 +67,7 @@ final class CallerCheckTest extends TestCase
 
         $outcome = $site->call('POST /v1/password-changes', (string) $same, $token);
 
-        self::assertSame('password_unchanged', $outcome->errorCode);
+        self::assertSame('password_unchanged', $outcome->response->errorCode);
         self::assertSame(200, $site->status('GET /v1/sessions', $token));
     }
 }

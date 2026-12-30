@@ -24,6 +24,7 @@ final class Problem extends RuntimeException
     private const array TITLES = [
         400 => 'Bad Request',
         401 => 'Unauthorized',
+        403 => 'Forbidden',
         404 => 'Not Found',
         405 => 'Method Not Allowed',
         406 => 'Not Acceptable',
@@ -87,7 +88,9 @@ final class Problem extends RuntimeException
 
         $body = json_encode($content, self::JSON);
 
-        return new Response($this->status, $body, ['Content-Type' => 'application/problem+json', ...$this->headers]);
+        $headers = ['Content-Type' => 'application/problem+json', ...$this->headers];
+
+        return new Response($this->status, $body, $headers, $this->errorCode);
     }
 
     /** @return array<string, int|string|list<int|string>> */

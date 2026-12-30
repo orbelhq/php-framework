@@ -12,6 +12,7 @@ use Orbel\Routing\Route;
 use Orbel\Tests\NewProject;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RequestOrder\Checkpoints\EntryPoints\OuterMiddleware;
 use Witness\Parcels\Application\ParcelQueries;
 use Witness\Parcels\Application\ParcelView;
 use Witness\Parcels\Domain\Parcel;
@@ -23,10 +24,7 @@ final class ProjectFolderTest extends TestCase
 {
     public function testReadsTheRoutesOfEachDomain(): void
     {
-        $paths = array_map(
-            static fn(Route $route): string => $route->path,
-            new ProjectFolder(__DIR__ . '/../Witness')->routes(),
-        );
+        $paths = self::paths(__DIR__ . '/../Witness');
 
         self::assertContains('/v1/countries/{countryCode}', $paths);
         self::assertContains('/v1/visits', $paths, 'In a folder of its layer');
@@ -37,7 +35,7 @@ final class ProjectFolderTest extends TestCase
         $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
         mkdir("{$root}/src", recursive: true);
 
-        self::assertSame([], new ProjectFolder($root)->routes());
+        self::assertSame([], new ProjectFolder($root)->routeFiles());
     }
 
     public function testReadsTheFilesOfRoutesInTheSameOrderAndNoOther(): void
@@ -52,9 +50,17 @@ final class ProjectFolderTest extends TestCase
             file_put_contents($path, '<?php ' . sprintf($route, ParcelQueries::class));
         }
 
-        $routes = new ProjectFolder($root)->routes();
+        self::assertSame(['/v1/1', '/v1/0'], self::paths($root));
+    }
 
-        self::assertSame(['/v1/1', '/v1/0'], array_map(static fn(Route $route): string => $route->path, $routes));
+    public function testReadsAFileThatOnlyHasAGlobalMiddleware(): void
+    {
+        $code = '<?php Orbel\Routing\Route::globalMiddleware(' . OuterMiddleware::class . '::class);';
+        $root = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', $code);
+
+        $files = new ProjectFolder($root)->routeFiles();
+
+        self::assertSame([[OuterMiddleware::class]], array_column($files, 'globalMiddlewares'));
     }
 
     public function testRunsNoFileOfTheInfrastructureThatIsNotAClass(): void
@@ -146,6 +152,14 @@ final class ProjectFolderTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('(L23)');
 
-        new ProjectFolder(__DIR__)->routes();
+        new ProjectFolder(__DIR__)->routeFiles();
+    }
+
+    /** @return list<string> */
+    private static function paths(string $root): array
+    {
+        $routes = array_merge(...array_column(new ProjectFolder($root)->routeFiles(), 'routes'));
+
+        return array_map(static fn(Route $route): string => $route->path, $routes);
     }
 }

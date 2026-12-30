@@ -25,6 +25,7 @@ use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
+use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
@@ -109,23 +110,32 @@ final readonly class CompositionRoot
         $this->startCrypt();
         $this->checkPasswords();
         $clock = new SystemClock();
-        $sessions = new SessionFactory(
-            $this->transaction,
-            $reads,
-            $clock,
-            $this->settings->sessionDays(),
-            $this->settings->sessionsPerUser(),
-        );
+        $sessions = $this->sessions($reads, $clock);
         $isIdempotent = $this->settings->isIdempotencyEnabled();
         $idempotency = $isIdempotent ? new Idempotency($this->transaction, $clock) : null;
         $features = new Features($reads, $this->settings->isLocal() ? FeatureState::on() : FeatureState::off());
+        $build = $this->container($reads, $sessions, $clock)->get(...);
 
         return new App(
             new Router($this->needs->routes, $features),
-            new Endpoints($this->needs->routes, $this->container($reads, $sessions, $clock)->get(...)),
+            new Endpoints($this->needs->routes, $build),
             new ActionRunner($this->transaction, $reads, $idempotency),
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             new CallerCheck($clock, $this->needs->opensSessions ? $sessions->stored : null),
+            Middlewares::of($this->needs->globalMiddlewares, $build),
+        );
+    }
+
+    private function sessions(ReadSide $reads, ClockInterface $clock): SessionFactory
+    {
+        $settings = $this->settings;
+
+        return new SessionFactory(
+            $this->transaction,
+            $reads,
+            $clock,
+            $settings->sessionDays(),
+            $settings->sessionsPerUser(),
         );
     }
 
