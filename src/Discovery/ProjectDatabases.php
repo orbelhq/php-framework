@@ -6,11 +6,13 @@ namespace Orbel\Discovery;
 
 use Orbel\Config\SettingName;
 use Orbel\Config\Settings;
+use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
+use Psr\Clock\ClockInterface;
 
 /** @internal */
 final readonly class ProjectDatabases
@@ -43,6 +45,11 @@ final readonly class ProjectDatabases
     public function databaseCheck(): DatabaseCheck
     {
         return new DatabaseCheck($this->main, $this->migrations());
+    }
+
+    public function backupFiles(ClockInterface $clock): BackupFiles
+    {
+        return new BackupFiles($this->main->engine->backup(), $clock);
     }
 
     private function open(SettingName $setting, string $url): Connection

@@ -82,6 +82,12 @@ final class Log
     }
 
     /** @internal */
+    public static function traceparent(): string
+    {
+        return self::logger()->traceparent();
+    }
+
+    /** @internal */
     public static function stop(): void
     {
         self::logger()->close();

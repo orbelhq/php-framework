@@ -20,6 +20,8 @@ use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Http\Client\Http;
+use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
@@ -30,10 +32,10 @@ use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
+use Orbel\Observability\Log;
 use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
-use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Reads;
@@ -95,8 +97,8 @@ final readonly class CompositionRoot
         return [
             'serve' => static fn(): Command => $root()->serveCommand(),
             'migrate' => static fn(): Command => new MigrateCommand($root()->databases->migrations()),
-            'backup' => static fn(): Command => new BackupCommand($root()->backupFiles()),
-            'restore' => static fn(): Command => new RestoreCommand($root()->backupFiles()),
+            'backup' => static fn(): Command => new BackupCommand($root()->databases->backupFiles(new SystemClock())),
+            'restore' => static fn(): Command => new RestoreCommand($root()->databases->backupFiles(new SystemClock())),
             'feature' => static fn(): Command => $root()->featureCommand(),
             'run' => static fn(): Command => $root()->runAction(),
         ];
@@ -118,7 +120,7 @@ final readonly class CompositionRoot
     {
         $mappings = $this->mappings();
         $start->enter(StartStep::Assembly);
-        $this->startSecurity();
+        $this->startFacades();
         $clock = new SystemClock();
         $sessions = $this->sessions($clock);
         $isIdempotent = $this->settings->isIdempotencyEnabled();
@@ -165,9 +167,14 @@ final readonly class CompositionRoot
         );
     }
 
-    private function startSecurity(): void
+    private function startFacades(): void
     {
         Crypt::start($this->needs->encryptionKeys());
+        Http::start(new HttpClient(
+            $this->settings->allowedPrivateHosts(),
+            fn(): bool => $this->transaction->isOpen,
+            Log::traceparent(...),
+        ));
 
         if ($this->project->calls('Security', 'Password')) {
             PrivateFolder::in(sys_get_temp_dir());
@@ -196,18 +203,13 @@ final readonly class CompositionRoot
     private function runAction(): RunAction
     {
         $this->databases->databaseCheck()->refuseMissingTable();
-        $this->startSecurity();
+        $this->startFacades();
         $clock = new SystemClock();
         $container = $this->container($this->mappings(), $this->sessions($clock), $clock);
         $action = fn(string $name): object => $container->get($this->project->action($name));
         $transaction = new RouteTransaction($this->transaction, $this->reads);
 
         return new RunAction($action, $this->needs->routes, $transaction, $clock);
-    }
-
-    private function backupFiles(): BackupFiles
-    {
-        return new BackupFiles($this->databases->main->engine->backup(), new SystemClock());
     }
 
     private function mappings(): Mappings

@@ -7,6 +7,7 @@ namespace Orbel\Http\Server;
 use Orbel\Domain\Error\Conflict;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Missing;
+use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Message\Problem;
 use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
@@ -35,10 +36,11 @@ final class ExceptionMapper
         };
     }
 
-    /** The caller only has to wait, and somebody has to look at the database. */
+    /** The caller only has to wait, and somebody has to look at the database or at the service. */
     public static function isOutage(Throwable $error): bool
     {
-        return $error instanceof ReplicaUnavailable
+        return $error instanceof ServiceUnavailable
+            || $error instanceof ReplicaUnavailable
             || ($error instanceof DatabaseError && $error->failure === Failure::ConnectionLost);
     }
 
@@ -61,6 +63,7 @@ final class ExceptionMapper
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
+            $error instanceof ServiceUnavailable => Problem::unavailable(),
             self::isOutage($error) => Problem::busy(),
             default => self::security($error),
         };

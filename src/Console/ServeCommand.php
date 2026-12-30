@@ -39,6 +39,8 @@ final readonly class ServeCommand implements Command
     {
         // Nothing stands in front of the machine of a developer, so nobody needs a notice.
         pcntl_exec(PHP_BINARY, ['run', '--config', dirname(__DIR__, 2) . '/Caddyfile', '--adapter', 'caddyfile'], [
+            // A silent name server would keep a request 20 seconds: the system asks it twice, for 5 seconds each time.
+            'RES_OPTIONS' => 'timeout:1 attempts:1',
             ...getenv(),
             'PUBLIC_FOLDER' => $this->folder,
             'DATABASE_CONNECTIONS' => (string) $this->settings->connections(),

@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Http\Client;
+
+use Closure;
+use Orbel\Http\Client\HttpClient;
+use Orbel\Http\Client\HttpRequest;
+use Orbel\Http\Client\HttpResponse;
+use RuntimeException;
+
+/** Another service, on this machine: it answers with what it received. */
+final class Service
+{
+    /** @var ?resource */
+    private static mixed $program = null;
+
+    private static string $address = '';
+
+    /** @return string such as `127.0.0.1:41873` */
+    public static function address(): string
+    {
+        if (self::$program === null) {
+            self::$address = self::closed();
+            $command = [PHP_BINARY, '-S', self::$address, __DIR__ . '/echo.php'];
+            $program = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+            self::$program = $program === false ? throw new RuntimeException('No service.') : $program;
+            self::wait();
+        }
+
+        return self::$address;
+    }
+
+    /** @return string of a port where nobody answers */
+    public static function closed(): string
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $address = $socket === false ? false : stream_socket_get_name($socket, remote: false);
+
+        return $address === false ? throw new RuntimeException('No port.') : $address;
+    }
+
+    /** @param list<string> $hosts */
+    public static function client(array $hosts = [], ?Closure $isInTransaction = null, string $trace = ''): HttpClient
+    {
+        return new HttpClient(
+            [self::address(), ...$hosts],
+            $isInTransaction ?? static fn(): bool => false,
+            static fn(): string => $trace,
+        );
+    }
+
+    public static function request(): HttpRequest
+    {
+        return new HttpRequest(self::client());
+    }
+
+    public static function url(string $path = '/orders'): string
+    {
+        return 'http://' . self::address() . $path;
+    }
+
+    /** @return array<string, string> what the service received */
+    public static function headers(HttpResponse $response): array
+    {
+        $headers = [];
+
+        foreach ((array) ($response->json()['headers'] ?? []) as $name => $value) {
+            $headers[(string) $name] = is_string($value) ? $value : '';
+        }
+
+        return $headers;
+    }
+
+    private static function wait(): void
+    {
+        for ($try = 0; $try < 200; ++$try) {
+            set_error_handler(static fn(): bool => true);
+            $connection = stream_socket_client('tcp://' . self::$address);
+            restore_error_handler();
+
+            if ($connection !== false) {
+                return;
+            }
+
+            usleep(10_000);
+        }
+
+        throw new RuntimeException('The service does not start.');
+    }
+}

@@ -32,9 +32,9 @@ final readonly class TraceContext
     }
 
     /** The flag asks for no recording: only the server decides it. */
-    public function traceparent(): string
+    public static function write(string $trace, string $span): string
     {
-        return "00-{$this->id}-{$this->span}-00";
+        return "00-{$trace}-{$span}-00";
     }
 
     /** @return array{trace_id: string, span_id: string} */
