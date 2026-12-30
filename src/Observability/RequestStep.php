@@ -11,6 +11,8 @@ namespace Orbel\Observability;
  */
 enum RequestStep: string
 {
+    /** Before a busy server takes the request. */
+    case Queue = 'queue';
     case Route = 'route';
     case Caller = 'caller';
     case DefaultLimit = 'default_limit';

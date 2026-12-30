@@ -54,6 +54,37 @@ final class WorkerGroupTest extends TestCase
         self::assertSame($places, WorkerGroup::places(DatabaseUrl::engine('DATABASE_URL', $address, [])));
     }
 
+    public function testNamesItsProcesses(): void
+    {
+        Reader::ofTheLogs();
+        $signals = new WorkerSignals();
+        $group = self::group($signals, self::waitForTheOrder(...));
+        $processes = [];
+
+        $group->run(static function () use ($group, $signals, &$processes): void {
+            usleep(5_000);
+            $processes = $signals->isStopping ? $processes : $group->processes();
+            self::stopWhen(self::started() >= 4, $signals);
+        }, MemoryLimit::of('256MB'));
+
+        self::assertSame(posix_getpid(), array_first($processes));
+        self::assertCount(5, array_unique($processes));
+    }
+
+    /** An answer of the health check takes a part of the memory that they share. */
+    public function testCountsTheProcessThatAsks(): void
+    {
+        $group = new WorkerGroup('', 1, new WorkerSignals(), static function (): void {});
+        $file = (string) tempnam(sys_get_temp_dir(), 'processes-');
+
+        Children::waitForEnd(Children::start(static function () use ($group, $file): void {
+            file_put_contents($file, posix_getpid() . ' ' . implode(' ', $group->processes()));
+        }));
+
+        $ids = explode(' ', (string) file_get_contents($file));
+        self::assertSame([(string) posix_getpid(), $ids[0]], array_slice($ids, 1));
+    }
+
     public function testReplacesAPlaceThatDied(): void
     {
         $start = hrtime(true);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Metric;
 use Orbel\Observability\Metrics;
@@ -24,13 +25,13 @@ final readonly class RequestMetrics
 
     public function __construct(private Metrics $metrics) {}
 
-    public function count(Request $request, Outcome $outcome, Steps $steps): void
+    public function count(Request $request, OutgoingResponse $response, Steps $steps): void
     {
         $method = in_array($request->method, self::METHODS, true) ? $request->method : '_OTHER';
-        $labels = [$method, $outcome->route, (string) $outcome->response->status];
+        $labels = [$method, $steps->route, (string) $response->status];
 
         $this->metrics->observe(Metric::RequestDuration, $steps->seconds(), $labels);
-        $steps->addTo($this->metrics, $outcome->route);
+        $steps->addTo($this->metrics);
     }
 
     /**

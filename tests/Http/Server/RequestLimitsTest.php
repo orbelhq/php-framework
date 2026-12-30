@@ -83,7 +83,7 @@ final class RequestLimitsTest extends TestCase
     {
         $site = self::site(static fn(Route $route): Route => $route->limit('3 per hour'));
 
-        $refused = $site->call('POST /v1/books', '{}')->response;
+        $refused = $site->call('POST /v1/books', '{}');
 
         self::assertSame([422, '"default";a=4;w=60'], [$refused->status, $refused->headers['RateLimit'] ?? '']);
     }
@@ -127,7 +127,7 @@ final class RequestLimitsTest extends TestCase
             Route::get('/v1/books', BookQueries::class, 'listLoans')->public()->limit('1 per hour'),
             Route::post('/v1/old-books', AddBook::class, 201)->public()->limit('1 per hour'),
         ], TestDatabase::withCrates('sqlite:'));
-        $status = static fn(string $request, string $body = ''): int => $site->call($request, $body)->response->status;
+        $status = static fn(string $request, string $body = ''): int => $site->call($request, $body)->status;
 
         self::assertSame([201, 200, 201], [
             $status('POST /v1/books', '{"title":"Dune"}'),
@@ -169,7 +169,7 @@ final class RequestLimitsTest extends TestCase
             TestDatabase::withCrates('sqlite:'),
         );
         $mark = static fn(string $address): int
-            => $site->call("POST /v1/books/{$address}/mark", '{"note":"Sand"}')->response->status;
+            => $site->call("POST /v1/books/{$address}/mark", '{"note":"Sand"}')->status;
 
         self::assertSame([200, 429, 200], [
             $mark('b7/chapters/3'),
@@ -216,7 +216,7 @@ final class RequestLimitsTest extends TestCase
 
     private static function add(Site $site, string $title): OutgoingResponse
     {
-        return $site->call('POST /v1/books', json_encode(['title' => $title], JSON_THROW_ON_ERROR))->response;
+        return $site->call('POST /v1/books', json_encode(['title' => $title], JSON_THROW_ON_ERROR));
     }
 
     /** @return list<int> */

@@ -61,7 +61,7 @@ final class RedisSessionListTest extends TestCase
     public function testRefusesACursorOfAnotherList(string $cursor): void
     {
         $site = self::site();
-        $answer = $site->call("GET /v1/sessions?cursor={$cursor}", token: self::signIn($site, 'ada'))->response;
+        $answer = $site->call("GET /v1/sessions?cursor={$cursor}", token: self::signIn($site, 'ada'));
 
         self::assertSame([422, 'invalid_cursor'], [$answer->status, $answer->errorCode]);
     }

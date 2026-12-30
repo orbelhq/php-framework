@@ -56,6 +56,15 @@ final class StepsTest extends TestCase
         self::assertGreaterThanOrEqual(2.0, $steps->milliseconds());
     }
 
+    public function testCountsTheWaitBeforeAThreadTookTheRequest(): void
+    {
+        $steps = Steps::ofARequest(waiting: 3_000_000_000);
+        $steps->record();
+
+        self::assertSame(3_000.0, $steps->fields()['step.queue_ms'] ?? null);
+        self::assertGreaterThanOrEqual(3.0, $steps->seconds());
+    }
+
     public function testStartsWithTheLogs(): void
     {
         $steps = Steps::ofAStart();

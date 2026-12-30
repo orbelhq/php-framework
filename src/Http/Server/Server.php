@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Closure;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\FatalErrorFields;
@@ -26,7 +27,7 @@ final class Server
     private ?Exchange $exchange = null;
 
     /**
-     * @param Closure(Request, Steps): Outcome $response
+     * @param Closure(Request, Steps): OutgoingResponse $response
      * @param Closure(): void $workAfterAnAnswer nobody waits for it
      * @param Closure(): void $stopWaiting what frees the worker from a database that does not answer
      */
@@ -92,12 +93,12 @@ final class Server
         Log::withContext($exchange->context(), function () use ($exchange): void {
             // What the code prints would come before the answer.
             ob_start();
-            $outcome = ($this->response)($exchange->request, $exchange->steps);
+            $response = ($this->response)($exchange->request, $exchange->steps);
             self::discardOutput();
-            $exchange->send($outcome->response);
+            $exchange->send($response);
             // The caller has its answer now, before the log is written.
             fastcgi_finish_request();
-            $exchange->report($outcome);
+            $exchange->report($response);
         });
 
         $this->exchange = null;
@@ -126,13 +127,13 @@ final class Server
 
     private static function answerAFailure(Exchange $exchange): void
     {
-        $outcome = new Outcome(Problem::internal()->response());
+        $response = Problem::internal()->response();
 
         if (!headers_sent()) {
-            $exchange->send($outcome->response);
+            $exchange->send($response);
         }
 
-        $exchange->report($outcome);
+        $exchange->report($response);
     }
 
     private static function discardOutput(): void

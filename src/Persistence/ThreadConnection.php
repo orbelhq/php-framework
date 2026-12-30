@@ -17,7 +17,7 @@ use Orbel\Persistence\Engine\OpenConnection;
  */
 final class ThreadConnection
 {
-    private const string PLACES = 'orbel:connection:';
+    private const string KEYS = 'orbel:connection:';
 
     private const string IDLE = 'idle';
 
@@ -25,16 +25,16 @@ final class ThreadConnection
 
     public private(set) ?OpenConnection $server = null;
 
-    private readonly string $place;
-
     /** A read can hold several statements. */
     private int $users = 0;
 
     private bool $isInTransaction = false;
 
+    private readonly string $name;
+
     public function __construct(private readonly Metrics $metrics)
     {
-        $this->place = self::PLACES . bin2hex(random_bytes(8));
+        $this->name = bin2hex(random_bytes(8));
     }
 
     /** @param Closure(): OpenConnection $open */
@@ -79,8 +79,9 @@ final class ThreadConnection
 
     public static function measure(Metrics $metrics): void
     {
-        $places = array_keys(iterator_to_array(new APCUIterator('/\A' . self::PLACES . '/', APC_ITER_KEY)));
-        $states = (array) apcu_fetch($places);
+        $keys = array_keys(iterator_to_array(new APCUIterator('/\A' . self::KEYS . '/', APC_ITER_KEY)));
+        apcu_delete(array_values(array_filter($keys, self::isOfAProcessThatEnded(...))));
+        $states = (array) apcu_fetch($keys);
 
         foreach ([self::IDLE, self::USED] as $state) {
             $metrics->set(Metric::ConnectionCount, count(array_keys($states, $state, true)), [$state]);
@@ -94,8 +95,17 @@ final class ThreadConnection
 
     private function show(): void
     {
+        // The processes of a worker are copies of the same one.
+        $key = self::KEYS . posix_getpid() . ':' . $this->name;
+
         $this->server === null
-            ? apcu_delete($this->place)
-            : apcu_store($this->place, $this->isUsed() ? self::USED : self::IDLE);
+            ? apcu_delete($key)
+            : apcu_store($key, $this->isUsed() ? self::USED : self::IDLE);
+    }
+
+    /** A process of the worker that was killed did not say that its connection is gone. */
+    private static function isOfAProcessThatEnded(string $key): bool
+    {
+        return !posix_kill((int) substr($key, strlen(self::KEYS)), 0);
     }
 }

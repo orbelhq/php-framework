@@ -20,6 +20,9 @@ final class Steps
 
     private int $enteredAt;
 
+    /** The address as its route writes it, once one is found: it stays when the request stops in the middle. */
+    public private(set) string $route = '';
+
     /** @param Closure(): int $nanoseconds a clock that never goes back */
     public function __construct(
         private RequestStep|StartStep $current,
@@ -28,14 +31,23 @@ final class Steps
         $this->enteredAt = $nanoseconds();
     }
 
-    public static function ofARequest(): self
+    /** @param int $waiting in nanoseconds, before a thread took this request */
+    public static function ofARequest(int $waiting = 0): self
     {
-        return new self(RequestStep::Route, self::now(...));
+        $steps = new self(RequestStep::Route, self::now(...));
+        $steps->durations[RequestStep::Queue->value] = $waiting;
+
+        return $steps;
     }
 
     public static function ofAStart(): self
     {
         return new self(StartStep::Logs, self::now(...));
+    }
+
+    public function nameRoute(string $route): void
+    {
+        $this->route = $route;
     }
 
     /** It ends the step before. A step that comes back adds up its times. */
@@ -69,11 +81,11 @@ final class Steps
         return array_sum($this->durations) / 1e9;
     }
 
-    public function addTo(Metrics $metrics, string $route): void
+    public function addTo(Metrics $metrics): void
     {
         foreach ($this->durations as $step => $duration) {
-            $metrics->add(Metric::StepSeconds, [$route, $step], $duration / 1e9);
-            $metrics->add(Metric::StepCount, [$route, $step]);
+            $metrics->add(Metric::StepSeconds, [$this->route, $step], $duration / 1e9);
+            $metrics->add(Metric::StepCount, [$this->route, $step]);
         }
     }
 

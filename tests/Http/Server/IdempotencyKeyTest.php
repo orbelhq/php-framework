@@ -23,17 +23,17 @@ final class IdempotencyKeyTest extends TestCase
         $adas = $site->writeNote($site->signIn('ada'), self::KEY);
         $bobs = $site->writeNote($site->signIn('bob'), self::KEY);
 
-        self::assertStringContainsString('"ownerId":"ada"', $adas->response->content);
-        self::assertStringContainsString('"ownerId":"bob"', $bobs->response->content);
+        self::assertStringContainsString('"ownerId":"ada"', $adas->content);
+        self::assertStringContainsString('"ownerId":"bob"', $bobs->content);
     }
 
     public function testRecognizesAUserWhoSignedInAgain(): void
     {
         $site = AccountSite::withUsers('sqlite:', 'ada');
 
-        $first = $site->writeNote($site->signIn('ada'), self::KEY)->response->content;
+        $first = $site->writeNote($site->signIn('ada'), self::KEY)->content;
 
-        self::assertSame($first, $site->writeNote($site->signIn('ada'), self::KEY)->response->content);
+        self::assertSame($first, $site->writeNote($site->signIn('ada'), self::KEY)->content);
     }
 
     public function testHidesTheBodyThatItRecognizes(): void

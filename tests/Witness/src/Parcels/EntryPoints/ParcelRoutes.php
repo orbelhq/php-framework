@@ -9,6 +9,7 @@ use Witness\Parcels\Application\CallCarrierInside;
 use Witness\Parcels\Application\CloseParcel;
 use Witness\Parcels\Application\CloseParcelSerializably;
 use Witness\Parcels\Application\CorrectParcel;
+use Witness\Parcels\Application\ExhaustMemory;
 use Witness\Parcels\Application\PairParcels;
 use Witness\Parcels\Application\ParcelQueries;
 use Witness\Parcels\Application\RegisterParcel;
@@ -28,6 +29,7 @@ Route::post('/v1/parcels/{parcelId}/weighings', WeighParcel::class)->public()->e
 Route::post('/v1/parcels/{parcelId}/repack', RepackParcel::class)->public()->etag('version');
 Route::post('/v1/parcels/{parcelId}/closings', CloseParcel::class)->public()->etag('version');
 Route::post('/v1/parcels/{parcelId}/breakages', BreakParcel::class, 204)->public();
+Route::post('/v1/parcels/{parcelId}/memory-exhaustions', ExhaustMemory::class, 204)->public();
 Route::post('/v1/parcels/{parcelId}/pairs', PairParcels::class, 204)->public();
 Route::get('/v1/parcels/{parcelId}/changing-reads', ParcelQueries::class, 'getParcelThatChanges')
     ->public()

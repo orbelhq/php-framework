@@ -94,21 +94,21 @@ final class RateLimiterTest extends TestCase
         $sessions = static fn(): Route
             => Route::post('/v1/sessions', SignInWithCard::class, 201)->public()->limitSignInAttempts('card');
         $site = new Site($sessions, TestDatabase::withCrates('sqlite:'));
-        self::assertSame(201, $site->call('POST /v1/sessions', '{"card":"ada"}')->response->status);
+        self::assertSame(201, $site->call('POST /v1/sessions', '{"card":"ada"}')->status);
 
         foreach (range(1, 100) as $number) {
             $site->from("198.51.100.{$number}")->call('POST /v1/sessions', '{"card":"ada","code":"wrong"}');
         }
 
         $logs = Reader::ofTheLogs();
-        $refused = $site->from('203.0.113.8')->call('POST /v1/sessions', '{"card":"ada"}')->response;
+        $refused = $site->from('203.0.113.8')->call('POST /v1/sessions', '{"card":"ada"}');
 
         self::assertSame(
             [429, 'account_protected', '86400'],
             [$refused->status, $refused->errorCode, $refused->headers['Retry-After'] ?? ''],
         );
         self::assertSame(['excess_rate_limit_exceeded'], array_column($logs->lines(), 'event.name'));
-        self::assertSame(201, $site->call('POST /v1/sessions', '{"card":"ada"}')->response->status);
+        self::assertSame(201, $site->call('POST /v1/sessions', '{"card":"ada"}')->status);
     }
 
     private static function limiter(TestDatabase $database, int $requestsPerMinute = 600): RateLimiter

@@ -6,12 +6,13 @@ namespace Orbel\Discovery;
 
 use Closure;
 use Orbel\Config\CoreSettings;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Exchanges;
 use Orbel\Http\Server\Origins;
-use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\Server;
+use Orbel\Jobs\WorkerHealth;
 use Orbel\Observability\Steps;
 
 /**
@@ -24,11 +25,12 @@ final readonly class ProjectServers
     public function __construct(
         private CoreSettings $settings,
         private ProjectDatabases $databases,
+        private ProjectRequests $requests,
         private ProjectMetrics $metrics,
     ) {}
 
     /**
-     * @param Closure(Request, Steps): Outcome $response
+     * @param Closure(Request, Steps): OutgoingResponse $response
      * @param Closure(): void $workAfterAnAnswer
      */
     public function ofTheApi(Closure $response, Closure $workAfterAnAnswer): Server
@@ -53,5 +55,29 @@ final readonly class ProjectServers
     public function ofTheMetrics(): Server
     {
         return $this->ofTheApi($this->metrics->answer(...), static function (): void {});
+    }
+
+    public function ofTheRequestsThatWaitedTooLong(): Server
+    {
+        return $this->ofTheApi($this->requests->busyServer()->refuse(...), static function (): void {});
+    }
+
+    public function healthOfTheWorker(): WorkerHealth
+    {
+        return new WorkerHealth(
+            $this->settings->workerMetricsAddress(),
+            $this->readinessOfTheWorker(...),
+            $this->metrics->ofTheWorker(...),
+        );
+    }
+
+    /** The process that answers ends just after, and would not say that its connection is gone. */
+    private function readinessOfTheWorker(): OutgoingResponse
+    {
+        try {
+            return $this->requests->readiness()->answer();
+        } finally {
+            $this->databases->reads->close();
+        }
     }
 }

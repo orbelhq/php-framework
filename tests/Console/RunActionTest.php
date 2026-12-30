@@ -219,6 +219,6 @@ final class RunActionTest extends TestCase
 
     private static function notes(WitnessSite $site): string
     {
-        return $site->call('GET /v1/note-counts?ownerId=system')->response->content;
+        return $site->call('GET /v1/note-counts?ownerId=system')->content;
     }
 }

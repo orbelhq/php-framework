@@ -30,6 +30,8 @@ final class WorkerGroup
     /** The time of `hrtime()` when it is dead, unless a place moves before. */
     private int $aliveUntil = 0;
 
+    private readonly int $id;
+
     /**
      * @param string $files how the names of the files of this worker begin
      * @param Closure(Heartbeat): void $work what a place does
@@ -41,7 +43,9 @@ final class WorkerGroup
         private readonly Closure $work,
         private readonly int $secondsToStop = 25,
         private readonly int $secondsOfSilence = 60,
-    ) {}
+    ) {
+        $this->id = posix_getpid();
+    }
 
     /** Where jobs cannot write together, a second one would only wait, then fail. */
     public static function places(Engine $engine): int
@@ -74,6 +78,14 @@ final class WorkerGroup
     public function isAlive(): bool
     {
         return hrtime(true) < $this->aliveUntil;
+    }
+
+    /** @return list<int> with the one that asks: an answer of the health check has its own process */
+    public function processes(): array
+    {
+        $places = array_map(static fn(Place $place): int => $place->processId(), $this->places);
+
+        return array_values(array_unique([$this->id, posix_getpid(), ...$places]));
     }
 
     private function stayAlive(): void

@@ -142,7 +142,7 @@ final class OriginsTest extends TestCase
     #[TestWith([['origin' => 'null', 'access-control-request-method' => 'GET']], 'another website')]
     public function testAnswersToAnotherQuestionAsToAnyMethodThatDoesNotExist(array $headers): void
     {
-        self::assertSame(405, self::library()->call('OPTIONS /v1/books', headers: $headers)->response->status);
+        self::assertSame(405, self::library()->call('OPTIONS /v1/books', headers: $headers)->status);
     }
 
     /**
@@ -163,7 +163,7 @@ final class OriginsTest extends TestCase
     {
         $headers = ['origin' => self::SHOP, 'access-control-request-method' => 'GET'];
 
-        return ($site ?? self::library())->call("OPTIONS {$address}", headers: $headers)->response;
+        return ($site ?? self::library())->call("OPTIONS {$address}", headers: $headers);
     }
 
     private static function library(): Site

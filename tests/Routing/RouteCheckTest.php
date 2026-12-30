@@ -187,7 +187,7 @@ final class RouteCheckTest extends TestCase
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
         $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
 
-        self::assertSame($status, $site->call('POST /v1/books', '{"title":"Dune"}')->response->status);
+        self::assertSame($status, $site->call('POST /v1/books', '{"title":"Dune"}')->status);
     }
 
     #[TestWith(['off', '/v1/books/draft'], 'on a server')]
@@ -199,7 +199,7 @@ final class RouteCheckTest extends TestCase
             ->feature('new-books', AddDraft::class);
         $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
 
-        $response = $site->call('POST /v1/books', '{"title":"Dune"}')->response;
+        $response = $site->call('POST /v1/books', '{"title":"Dune"}');
 
         self::assertSame($location, $response->headers['Location'] ?? '');
     }
@@ -208,7 +208,7 @@ final class RouteCheckTest extends TestCase
     {
         $route = static fn(): Route => Route::post('/v1/books/{bookId}/close', RemoveBook::class, 204)->public();
 
-        self::assertSame(204, new Site($route)->call('POST /v1/books/b7/close', '{}')->response->status);
+        self::assertSame(204, new Site($route)->call('POST /v1/books/b7/close', '{}')->status);
     }
 
     #[TestDox('Accepts a body of $size and a time of $duration')]
@@ -218,7 +218,7 @@ final class RouteCheckTest extends TestCase
     {
         $site = new Site(static fn(): Route => self::addBook()->maxBody($size)->timeout($duration));
 
-        self::assertSame(201, $site->call('POST /v1/books', '{"title":"Dune"}')->response->status);
+        self::assertSame(201, $site->call('POST /v1/books', '{"title":"Dune"}')->status);
     }
 
     private static function addBook(): Route

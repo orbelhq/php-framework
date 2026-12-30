@@ -42,7 +42,7 @@ final class FeaturesTest extends TestCase
             Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books'),
         ], TestDatabase::withCrates('sqlite:'));
 
-        $response = $site->call('POST /v1/books', '{"title":"Dune"}')->response;
+        $response = $site->call('POST /v1/books', '{"title":"Dune"}');
 
         self::assertSame([405, 'GET, HEAD'], [$response->status, $response->headers['Allow'] ?? '']);
     }
@@ -68,7 +68,7 @@ final class FeaturesTest extends TestCase
 
     private static function statusOf(Site $site): int
     {
-        return $site->call('POST /v1/books', '{"title":"Dune"}')->response->status;
+        return $site->call('POST /v1/books', '{"title":"Dune"}')->status;
     }
 
     private static function change(TestDatabase $base, string $state): void

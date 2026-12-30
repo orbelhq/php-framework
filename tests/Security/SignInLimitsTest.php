@@ -72,7 +72,7 @@ final class SignInLimitsTest extends TestCase
 
     public function testAreSaidExceptWhatRemainsForOneUser(): void
     {
-        $headers = self::site()->call('POST /v1/sessions', '{"card":"ada"}')->response->headers;
+        $headers = self::site()->call('POST /v1/sessions', '{"card":"ada"}')->headers;
 
         self::assertStringEndsWith(
             '"10 per 15 minutes per card and ip";q=10;w=900, "12 per 15 minutes per ip";q=12;w=900',
@@ -83,7 +83,7 @@ final class SignInLimitsTest extends TestCase
 
     public function testAcceptWhatTheProjectSets(): void
     {
-        $headers = AccountSite::withBadges()->call('POST /v1/badge-sessions', '{"badge":"ada"}')->response->headers;
+        $headers = AccountSite::withBadges()->call('POST /v1/badge-sessions', '{"badge":"ada"}')->headers;
 
         self::assertStringContainsString('"7000 per 15 minutes per ip"', $headers['RateLimit-Policy'] ?? '');
     }
@@ -99,6 +99,6 @@ final class SignInLimitsTest extends TestCase
 
     private static function signIn(Site $site, string $user, string $path = '/v1/sessions'): int
     {
-        return $site->call("POST {$path}", "{\"card\":\"{$user}\"}")->response->status;
+        return $site->call("POST {$path}", "{\"card\":\"{$user}\"}")->status;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
+use APCUIterator;
 use Closure;
 use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
@@ -12,6 +13,7 @@ use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Isolation;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\ThreadConnection;
+use Orbel\Tests\Jobs\Children;
 use Orbel\Tests\Observability\ProgramPage;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -84,6 +86,32 @@ final class ThreadConnectionTest extends TestCase
         $connection->read(Statement::of('SELECT 1', []));
 
         self::assertSame(['idle' => 1, 'used' => 0], self::counts());
+    }
+
+    public function testLeavesWithTheProcessThatWasKilled(): void
+    {
+        $killed = Children::start(static function (): void {
+            self::connection()->read(Statement::of('SELECT 1', []));
+        });
+        Children::waitForEnd($killed);
+
+        self::assertSame(['idle' => 0, 'used' => 0], self::counts());
+        self::assertSame(0, new APCUIterator('/orbel:connection:/')->getTotalCount());
+    }
+
+    public function testCountsEachProcessThatCopiesTheSameConnection(): void
+    {
+        $connection = self::connection();
+        $other = Children::start(static function () use ($connection): void {
+            $connection->read(Statement::of('SELECT 1', []));
+            usleep(600_000);
+        });
+        $connection->read(Statement::of('SELECT 1', []));
+        usleep(300_000);
+        $counts = self::counts();
+        Children::waitForEnd($other);
+
+        self::assertSame(['idle' => 2, 'used' => 0], $counts);
     }
 
     public function testMeasuresOneWaitForATransactionAndForEachReadOutsideOfIt(): void

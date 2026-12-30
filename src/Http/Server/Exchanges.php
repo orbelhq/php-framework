@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
+use Orbel\Observability\Steps;
 use Throwable;
 
 /**
@@ -24,7 +25,13 @@ final readonly class Exchanges
 
     public function open(): Exchange
     {
-        return new Exchange($this->request(), $this->isLocal, $this->origins, $this->metrics);
+        return new Exchange(
+            $this->request(),
+            Steps::ofARequest(self::waiting()),
+            $this->isLocal,
+            $this->origins,
+            $this->metrics,
+        );
     }
 
     private function request(): Request
@@ -47,6 +54,16 @@ final readonly class Exchanges
             self::body(...),
             $this->proxies->clientIp(is_string($connected) ? $connected : '', $headers['x-forwarded-for'] ?? ''),
         );
+    }
+
+    /** @return int in nanoseconds, since Caddy received the request: the Caddyfile gives this time, never the caller */
+    private static function waiting(): int
+    {
+        $arrival = $_SERVER['ARRIVED_AT_MS'] ?? null;
+        $milliseconds = is_numeric($arrival) ? floor(microtime(true) * 1_000) - (float) $arrival : 0;
+
+        // The clock of the machine can go back.
+        return max(0, (int) ($milliseconds * 1_000_000));
     }
 
     private static function body(int $maxBytes): string

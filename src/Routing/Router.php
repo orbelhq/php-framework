@@ -26,7 +26,7 @@ final readonly class Router
     public function find(Request $request): RouteMatch
     {
         $allowed = [];
-        $asked = $request->method === 'HEAD' ? 'GET' : $request->method;
+        $asked = self::methodOf($request);
 
         foreach ($this->root->find(explode('/', $request->path)) as $match) {
             $answering = $this->answering($match, $request->clientIp);
@@ -41,6 +41,20 @@ final readonly class Router
         throw self::refusal(array_keys($allowed));
     }
 
+    /** @return string the address as its route writes it, even a closed one, without reading the database */
+    public function pathOf(Request $request): string
+    {
+        foreach ($this->root->find(explode('/', $request->path)) as $match) {
+            $route = $match->node->routes[self::methodOf($request)] ?? null;
+
+            if ($route !== null) {
+                return $route->path;
+            }
+        }
+
+        return '';
+    }
+
     /** @return list<Route> without the closed ones that nothing else answers */
     public function routesAt(Request $request): array
     {
@@ -52,6 +66,11 @@ final readonly class Router
         }
 
         return $routes === [] ? throw self::refusal([]) : array_values($routes);
+    }
+
+    private static function methodOf(Request $request): string
+    {
+        return $request->method === 'HEAD' ? 'GET' : $request->method;
     }
 
     /** @param list<string> $methods the ones that this address takes */

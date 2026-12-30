@@ -179,7 +179,7 @@ final class RedisSessionsTest extends TestCase
         $token = $site->signIn('ada');
         $redis->isFull();
 
-        $status = $site->trySignIn('ada', AccountSite::PASSWORD)->response->status;
+        $status = $site->trySignIn('ada', AccountSite::PASSWORD)->status;
 
         self::assertSame([503, 200], [$status, $site->status('GET /v1/sessions', $token)]);
     }

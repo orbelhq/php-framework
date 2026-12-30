@@ -165,7 +165,7 @@ final class JobsCommandTest extends TestCase
 
     private static function orderOf(WitnessSite $site): string
     {
-        $order = json_decode($site->call('POST /v1/orders', '{}')->response->content);
+        $order = json_decode($site->call('POST /v1/orders', '{}')->content);
 
         return is_object($order) && isset($order->id) && is_string($order->id) ? $order->id : '';
     }

@@ -36,6 +36,11 @@ final class Place
         return new self($file, ChildProcess::start(static fn() => $work($heartbeat)));
     }
 
+    public function processId(): int
+    {
+        return $this->process->id;
+    }
+
     public function look(): void
     {
         $this->process->look();

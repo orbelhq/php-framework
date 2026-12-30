@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
-use Orbel\Http\Server\Outcome;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Routing\Route;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Routing\Library\AddBook;
@@ -18,7 +18,7 @@ final class AppTest extends TestCase
 {
     public function testCreatesAndSaysWhere(): void
     {
-        $response = self::call('POST /v1/books', '{"title":"Dune"}', ['x-shelf' => '4'])->response;
+        $response = self::call('POST /v1/books', '{"title":"Dune"}', ['x-shelf' => '4']);
 
         self::assertSame(201, $response->status);
         self::assertSame('application/json', $response->headers['Content-Type'] ?? '');
@@ -29,7 +29,7 @@ final class AppTest extends TestCase
 
     public function testShowsTheVersionInTheHeaderToo(): void
     {
-        $response = self::call('GET /v1/books/b7/chapters/3')->response;
+        $response = self::call('GET /v1/books/b7/chapters/3');
 
         self::assertSame('"7"', $response->headers['ETag'] ?? '');
         self::assertStringEndsWith('"version":7}', $response->content);
@@ -37,7 +37,7 @@ final class AppTest extends TestCase
 
     public function testShowsATimeInUtcWithItsMilliseconds(): void
     {
-        $response = self::call('GET /v1/books/b7/chapters/3')->response;
+        $response = self::call('GET /v1/books/b7/chapters/3');
 
         self::assertMatchesRegularExpression('/"readAt":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/', $response->content);
     }
@@ -45,7 +45,7 @@ final class AppTest extends TestCase
     public function testGivesTheSecondValueOfTheAddressToTheInput(): void
     {
         $body = '{"note":"Sand","bookmark":{"chapter":5}}';
-        $response = self::call('POST /v1/books/b7/chapters/3/mark', $body)->response;
+        $response = self::call('POST /v1/books/b7/chapters/3/mark', $body);
 
         self::assertStringContainsString('"id":"b7","title":"Sand in 3, then 5"', $response->content);
     }
@@ -72,9 +72,9 @@ final class AppTest extends TestCase
 
     public function testNamesAWrongHeader(): void
     {
-        $outcome = self::call('POST /v1/books', '{"title":"Dune"}', ['x-shelf' => 'top']);
+        $response = self::call('POST /v1/books', '{"title":"Dune"}', ['x-shelf' => 'top']);
 
-        self::assertRefuses('X-Shelf: wrong_type', $outcome);
+        self::assertRefuses('X-Shelf: wrong_type', $response);
     }
 
     #[TestWith(['GET /v1/books', '20', 'old'], 'the usual size')]
@@ -84,7 +84,7 @@ final class AppTest extends TestCase
     public function testShowsTheItemsOfAPage(string $request, string $id, string $title): void
     {
         $body = str_starts_with($request, 'POST') ? '{"limit":100,"isNew":true}' : '';
-        $response = self::call($request, $body)->response;
+        $response = self::call($request, $body);
 
         self::assertStringStartsWith("{\"items\":[{\"id\":\"{$id}\",\"title\":\"{$title}\",", $response->content);
         self::assertSame(['Content-Type', 'RateLimit-Policy', 'RateLimit'], array_keys($response->headers));
@@ -95,13 +95,13 @@ final class AppTest extends TestCase
     #[TestWith(['GET /v1/loans', 'null'], 'the last one')]
     public function testSaysWhereTheNextPageStarts(string $request, string $next): void
     {
-        self::assertStringEndsWith("}],\"nextCursor\":{$next}}", self::call($request)->response->content);
+        self::assertStringEndsWith("}],\"nextCursor\":{$next}}", self::call($request)->content);
     }
 
     public function testReadsAnAddressWithEncodedLetters(): void
     {
-        $search = self::call('POST /v1/books/%73earch', '{"limit":100}')->response;
-        $book = self::call('GET /v1/books/b%2F7/chapters/3')->response;
+        $search = self::call('POST /v1/books/%73earch', '{"limit":100}');
+        $book = self::call('GET /v1/books/b%2F7/chapters/3');
 
         self::assertStringStartsWith('{"items":[{"id":"100"', $search->content);
         self::assertStringStartsWith('{"id":"b/7"', $book->content);
@@ -109,17 +109,17 @@ final class AppTest extends TestCase
 
     public function testAnswersToHeadAsToGet(): void
     {
-        self::assertSame(200, self::call('HEAD /v1/loans')->response->status);
+        self::assertSame(200, self::call('HEAD /v1/loans')->status);
     }
 
     public function testSaysHowToSignIn(): void
     {
-        self::assertSame('Bearer', self::call('GET /v1/secrets')->response->headers['WWW-Authenticate'] ?? '');
+        self::assertSame('Bearer', self::call('GET /v1/secrets')->headers['WWW-Authenticate'] ?? '');
     }
 
     public function testDescribesAnErrorAsRfc9457Does(): void
     {
-        $response = self::call('GET /v1/books?limit=501')->response;
+        $response = self::call('GET /v1/books?limit=501');
 
         self::assertSame('application/problem+json', $response->headers['Content-Type'] ?? '');
         self::assertSame(
@@ -136,9 +136,9 @@ final class AppTest extends TestCase
     #[TestWith(['GET /v1/secrets', 401, 'unauthenticated'])]
     public function testRefusesAnAddress(string $request, int $status, string $errorCode): void
     {
-        $outcome = self::call($request);
+        $response = self::call($request);
 
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([$status, $errorCode], [$response->status, $response->errorCode]);
     }
 
     #[TestDox('Answers to $request that only $allowed exist')]
@@ -146,7 +146,7 @@ final class AppTest extends TestCase
     #[TestWith(['PUT /v1/books', 'POST, GET, HEAD'])]
     public function testNamesTheMethodsOfAnAddress(string $request, string $allowed): void
     {
-        $response = self::call($request)->response;
+        $response = self::call($request);
 
         self::assertSame([405, $allowed], [$response->status, $response->headers['Allow'] ?? '']);
     }
@@ -158,7 +158,7 @@ final class AppTest extends TestCase
     #[TestWith(['text/html', 406])]
     public function testAnswersOnlyInJson(string $accept, int $status): void
     {
-        self::assertSame($status, self::call('GET /v1/loans', headers: ['accept' => $accept])->response->status);
+        self::assertSame($status, self::call('GET /v1/loans', headers: ['accept' => $accept])->status);
     }
 
     #[TestDox('Answers $status to a body announced with $length bytes')]
@@ -167,16 +167,16 @@ final class AppTest extends TestCase
     #[TestWith(['16', 201])]
     public function testRefusesABodyFromItsAnnouncedSize(string $length, int $status): void
     {
-        $outcome = self::call('POST /v1/books', '{"title":"Dune"}', ['content-length' => $length]);
+        $response = self::call('POST /v1/books', '{"title":"Dune"}', ['content-length' => $length]);
 
-        self::assertSame($status, $outcome->response->status);
+        self::assertSame($status, $response->status);
     }
 
     public function testRefusesABodyThatIsNotOneObject(): void
     {
-        $outcome = self::call('POST /v1/books', '{"title":');
+        $response = self::call('POST /v1/books', '{"title":');
 
-        self::assertSame([400, 'invalid_json'], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([400, 'invalid_json'], [$response->status, $response->errorCode]);
     }
 
     #[TestDox('Answers $status to a body announced as $type')]
@@ -185,9 +185,9 @@ final class AppTest extends TestCase
     #[TestWith(['text/plain', 415])]
     public function testReadsOnlyJson(string $type, int $status): void
     {
-        $outcome = self::call('POST /v1/books', '{"title":"Dune"}', ['content-type' => $type]);
+        $response = self::call('POST /v1/books', '{"title":"Dune"}', ['content-type' => $type]);
 
-        self::assertSame($status, $outcome->response->status);
+        self::assertSame($status, $response->status);
     }
 
     #[TestDox('Answers $status to a body of $bytes bytes when the limit is 1 KB')]
@@ -197,14 +197,24 @@ final class AppTest extends TestCase
     {
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->maxBody('1 KB');
 
-        $outcome = new Site($route)->call('POST /v1/books', str_pad('{"title":"Dune"}', $bytes));
+        $response = new Site($route)->call('POST /v1/books', str_pad('{"title":"Dune"}', $bytes));
 
-        self::assertSame($status, $outcome->response->status);
+        self::assertSame($status, $response->status);
     }
 
     public function testSaysThatItRuns(): void
     {
-        self::assertSame(204, self::call('GET /health/live')->response->status);
+        self::assertSame(204, self::call('GET /health/live')->status);
+    }
+
+    #[TestWith(['GET /v1/books/b7/chapters/3', '/v1/books/{bookId}/chapters/{chapter}'])]
+    #[TestWith(['GET /v1/nowhere', ''])]
+    #[TestWith(['GET /health/live', ''])]
+    public function testNamesTheRouteAndNeverTheRealAddress(string $request, string $route): void
+    {
+        $site = new Site(static fn(): mixed => require __DIR__ . '/../../Routing/Library/BookRoutes.php');
+
+        self::assertSame($route, $site->route($request));
     }
 
     public function testHidesAFailureFromTheCallerAndWritesItInTheLogs(): void
@@ -212,25 +222,25 @@ final class AppTest extends TestCase
         $reader = Reader::ofTheLogs();
         $site = new Site(static fn(): Route => Route::get('/v1/books', Mistakes::class, 'broken')->public());
 
-        $outcome = $site->call('GET /v1/books');
+        $response = $site->call('GET /v1/books');
 
-        self::assertSame([500, 'internal'], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([500, 'internal'], [$response->status, $response->errorCode]);
         self::assertSame([RuntimeException::class], array_column($reader->lines(), 'exception.type'));
     }
 
     /** @param array<string, string> $headers */
-    private static function call(string $request, string $body = '', array $headers = []): Outcome
+    private static function call(string $request, string $body = '', array $headers = []): OutgoingResponse
     {
         $site = new Site(static fn(): mixed => require __DIR__ . '/../../Routing/Library/BookRoutes.php');
 
         return $site->call($request, $body, $headers);
     }
 
-    private static function assertRefuses(string $expected, Outcome $outcome): void
+    private static function assertRefuses(string $expected, OutgoingResponse $response): void
     {
         $fault = str_replace(': ', '","code":"', $expected);
 
-        self::assertSame([422, 'invalid_input'], [$outcome->response->status, $outcome->response->errorCode]);
-        self::assertStringContainsString("\"errors\":[{\"field\":\"{$fault}\"", $outcome->response->content);
+        self::assertSame([422, 'invalid_input'], [$response->status, $response->errorCode]);
+        self::assertStringContainsString("\"errors\":[{\"field\":\"{$fault}\"", $response->content);
     }
 }

@@ -6,7 +6,6 @@ namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RequestMetrics;
 use Orbel\Observability\Metrics;
 use Orbel\Observability\MetricsPage;
@@ -66,11 +65,12 @@ final class RequestMetricsTest extends TestCase
         $steps = new Steps(RequestStep::Route, static function () use (&$times): int {
             return array_shift($times) ?? 0;
         });
+        $steps->nameRoute(self::ROUTE);
         $steps->enter(RequestStep::Action);
         $steps->record();
         $request = new Request($method, '/v1/orders/7', [], static fn(): string => '', '203.0.113.7');
 
-        new RequestMetrics($metrics)->count($request, new Outcome(new OutgoingResponse(200), self::ROUTE), $steps);
+        new RequestMetrics($metrics)->count($request, new OutgoingResponse(200), $steps);
     }
 
     private static function text(Metrics $metrics): string

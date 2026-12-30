@@ -28,7 +28,7 @@ final class ReadinessTest extends TestCase
         $base = $isMigrated ? TestDatabase::withCrates('sqlite:') : TestDatabase::empty('sqlite:');
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201);
 
-        self::assertSame($status, new Site($route, $base)->call('GET /health/ready')->response->status);
+        self::assertSame($status, new Site($route, $base)->call('GET /health/ready')->status);
     }
 
     public function testIsNotReadyWhenTheDatabaseDoesNotAnswer(): void
@@ -36,9 +36,9 @@ final class ReadinessTest extends TestCase
         $reader = Reader::ofTheLogs();
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201);
 
-        $outcome = new Site($route, TestDatabase::unreachable())->call('GET /health/ready');
+        $response = new Site($route, TestDatabase::unreachable())->call('GET /health/ready');
 
-        self::assertSame([503, 'service_unavailable'], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([503, 'service_unavailable'], [$response->status, $response->errorCode]);
         self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
     }
 
@@ -64,6 +64,6 @@ final class ReadinessTest extends TestCase
         unlink(substr($base->address, strlen('sqlite:')));
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201);
 
-        self::assertSame(503, new Site($route, $base)->call('GET /health/ready')->response->status);
+        self::assertSame(503, new Site($route, $base)->call('GET /health/ready')->status);
     }
 }

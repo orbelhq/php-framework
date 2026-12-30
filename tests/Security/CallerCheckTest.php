@@ -16,7 +16,7 @@ final class CallerCheckTest extends TestCase
     {
         $site = AccountSite::withUsers('sqlite:', 'ada');
 
-        $note = $site->call('POST /v1/notes', '{"text":"Call Tom"}', $site->signIn('ada'))->response;
+        $note = $site->call('POST /v1/notes', '{"text":"Call Tom"}', $site->signIn('ada'));
 
         self::assertStringContainsString('"ownerId":"ada"', $note->content);
     }
@@ -30,7 +30,7 @@ final class CallerCheckTest extends TestCase
 
     public function testShowsATokenAndWhereItsSessionIs(): void
     {
-        $response = AccountSite::withUsers('sqlite:', 'ada')->trySignIn('ada', AccountSite::PASSWORD)->response;
+        $response = AccountSite::withUsers('sqlite:', 'ada')->trySignIn('ada', AccountSite::PASSWORD);
 
         self::assertSame([201, '/v1/sessions/current'], [$response->status, $response->headers['Location'] ?? '']);
         self::assertStringStartsWith('{"token":"', $response->content);
@@ -43,8 +43,8 @@ final class CallerCheckTest extends TestCase
         $known = $site->trySignIn('ada', 'another password');
         $unknown = $site->trySignIn('tom', 'another password');
 
-        self::assertSame(401, $known->response->status);
-        self::assertSame($known->response->content, $unknown->response->content);
+        self::assertSame(401, $known->status);
+        self::assertSame($known->content, $unknown->content);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -54,11 +54,11 @@ final class CallerCheckTest extends TestCase
         $token = $site->signIn('ada');
         $body = json_encode(['currentPassword' => AccountSite::PASSWORD, 'newPassword' => 'the next one of Ada']);
 
-        self::assertSame(204, $site->call('POST /v1/password-changes', (string) $body, $token)->response->status);
+        self::assertSame(204, $site->call('POST /v1/password-changes', (string) $body, $token)->status);
 
         self::assertSame(401, $site->status('GET /v1/sessions', $token));
-        self::assertSame(401, $site->trySignIn('ada', AccountSite::PASSWORD)->response->status);
-        self::assertSame(201, $site->trySignIn('ada', 'the next one of Ada')->response->status);
+        self::assertSame(401, $site->trySignIn('ada', AccountSite::PASSWORD)->status);
+        self::assertSame(201, $site->trySignIn('ada', 'the next one of Ada')->status);
     }
 
     public function testKeepsTheSessionsWhenTheActionRefuses(): void
@@ -67,9 +67,9 @@ final class CallerCheckTest extends TestCase
         $token = $site->signIn('ada');
         $same = json_encode(['currentPassword' => AccountSite::PASSWORD, 'newPassword' => AccountSite::PASSWORD]);
 
-        $outcome = $site->call('POST /v1/password-changes', (string) $same, $token);
+        $response = $site->call('POST /v1/password-changes', (string) $same, $token);
 
-        self::assertSame('password_unchanged', $outcome->response->errorCode);
+        self::assertSame('password_unchanged', $response->errorCode);
         self::assertSame(200, $site->status('GET /v1/sessions', $token));
     }
 
@@ -80,7 +80,7 @@ final class CallerCheckTest extends TestCase
         $token = $site->signIn('ada');
         $redis->isFrozen(1.5);
 
-        $refused = $site->call('GET /v1/sessions', token: $token)->response;
+        $refused = $site->call('GET /v1/sessions', token: $token);
 
         self::assertSame([503, 'service_unavailable'], [$refused->status, $refused->errorCode]);
         self::assertSame('5', $refused->headers['Retry-After'] ?? null);

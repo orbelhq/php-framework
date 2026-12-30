@@ -9,9 +9,9 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\App;
-use Orbel\Http\Server\Outcome;
 use Orbel\Observability\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
 use RuntimeException;
@@ -55,7 +55,7 @@ final readonly class WitnessSite
     }
 
     /** @param array<string, string> $headers the names are in lower case */
-    public function call(string $request, string $body = '', array $headers = []): Outcome
+    public function call(string $request, string $body = '', array $headers = []): OutgoingResponse
     {
         return $this->app->handle(new Request(
             (string) strstr($request, ' ', before_needle: true),

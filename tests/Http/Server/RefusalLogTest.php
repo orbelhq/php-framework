@@ -63,7 +63,7 @@ final class RefusalLogTest extends TestCase
         $logs = Reader::ofTheLogs();
         $site = new Site(static fn(): Route => Route::post('/v1/refused-books', RefuseBook::class, 204)->public());
 
-        self::assertSame(422, $site->call('POST /v1/refused-books')->response->status);
+        self::assertSame(422, $site->call('POST /v1/refused-books')->status);
         self::assertSame([], $logs->lines());
     }
 
@@ -73,7 +73,7 @@ final class RefusalLogTest extends TestCase
         $token = $site->signIn('ada');
         $logs = Reader::ofTheLogs();
 
-        self::assertSame(422, $site->call('GET /v1/sessions?cursor=nonsense', token: $token)->response->status);
+        self::assertSame(422, $site->call('GET /v1/sessions?cursor=nonsense', token: $token)->status);
         $lines = $logs->lines();
         self::assertSame(['input_validation_fail'], array_column($lines, 'event.name'));
         self::assertSame(['cursor'], array_column($lines, 'fields'));
@@ -84,7 +84,7 @@ final class RefusalLogTest extends TestCase
         $logs = Reader::ofTheLogs();
         $site = new Site(static fn(): Route => Route::post('/v1/weighings', WeighBook::class, 204)->public());
 
-        self::assertSame(422, $site->call('POST /v1/weighings')->response->status);
+        self::assertSame(422, $site->call('POST /v1/weighings')->status);
         self::assertSame([], $logs->lines());
     }
 

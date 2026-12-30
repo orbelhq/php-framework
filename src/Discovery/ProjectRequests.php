@@ -9,6 +9,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
+use Orbel\Http\Server\BusyServer;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
@@ -41,13 +42,11 @@ final readonly class ProjectRequests
     /** @param Closure(class-string): object $build */
     public function app(Closure $build, Steps $start): App
     {
-        $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
-        $features = new Features($this->databases->reads, $usualState);
         $endpoints = $this->endpoints($build);
         $start->enter(StartStep::Checks);
 
         return new App(
-            new Router($this->needs->routes, $features),
+            $this->router(),
             $endpoints,
             new ActionRunner($this->databases->routeTransaction(), $this->stores->idempotency, $this->callTime),
             $this->readiness(),
@@ -55,6 +54,18 @@ final readonly class ProjectRequests
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );
+    }
+
+    public function busyServer(): BusyServer
+    {
+        return new BusyServer($this->router());
+    }
+
+    private function router(): Router
+    {
+        $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
+
+        return new Router($this->needs->routes, new Features($this->databases->reads, $usualState));
     }
 
     public function readiness(): Readiness

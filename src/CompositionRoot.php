@@ -10,6 +10,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
 use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
+use Orbel\Console\SharedMemory;
 use Orbel\Console\WorkerCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectCache;
@@ -35,7 +36,6 @@ use Orbel\Http\Server\Server;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\Worker;
-use Orbel\Jobs\WorkerHealth;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\Mapping\Mappings;
@@ -80,7 +80,6 @@ final readonly class CompositionRoot
         $this->needs = new ProjectNeeds($settings, $project);
         $this->databases = new ProjectDatabases($settings, $project, $this->needs, $substitutes);
         $this->metrics = new ProjectMetrics($this->needs, $this->databases);
-        $this->servers = new ProjectServers($settings, $this->databases, $this->metrics);
         $this->stores = new ProjectStores($settings, $this->databases->transaction, $clock);
         $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->stores, $substitutes);
         $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $clock);
@@ -88,6 +87,7 @@ final readonly class CompositionRoot
         $this->cleaning = new ProjectCleaning($this->needs, $this->databases)->cleaning();
         $this->commands = $this->withoutRequests();
         $this->requests = $this->withRequests();
+        $this->servers = new ProjectServers($settings, $this->databases, $this->requests, $this->metrics);
     }
 
     private function withoutRequests(): ProjectCommands
@@ -133,9 +133,15 @@ final readonly class CompositionRoot
             return new self($settings, $project);
         };
 
+        $rootWithSharedMemory = static function () use ($root): self {
+            SharedMemory::open();
+
+            return $root();
+        };
+
         return [
-            'serve' => static fn(): Command => $root()->serveCommand(),
-            'worker' => static fn(): Command => $root()->workerCommand(),
+            'serve' => static fn(): Command => $rootWithSharedMemory()->serveCommand(),
+            'worker' => static fn(): Command => $rootWithSharedMemory()->workerCommand(),
             'migrate' => static fn(): Command => $root()->commands->migrate(),
             'backup' => static fn(): Command => $root()->commands->backup(),
             'restore' => static fn(): Command => $root()->commands->restore(),
@@ -183,8 +189,7 @@ final readonly class CompositionRoot
 
     private function workerCommand(): WorkerCommand
     {
-        $address = $this->settings->workerMetricsAddress();
-        $health = new WorkerHealth($address, $this->requests->readiness()->answer(...), $this->metrics->ofTheWorker());
+        $health = $this->servers->healthOfTheWorker();
 
         return $this->commands->worker($this->actions(), $health, $this->settings->memoryLimit());
     }

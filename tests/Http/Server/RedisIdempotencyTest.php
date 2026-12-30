@@ -7,7 +7,6 @@ namespace Orbel\Tests\Http\Server;
 use Closure;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Lock\RedisLocks;
 use Orbel\Persistence\DatabaseError;
@@ -31,8 +30,8 @@ final class RedisIdempotencyTest extends TestCase
         $first = self::add($site, 'Books');
         $second = self::add($site, 'Books');
 
-        self::assertSame([201, 201], [$first->response->status, $second->response->status]);
-        self::assertSame($first->response->content, $second->response->content);
+        self::assertSame([201, 201], [$first->status, $second->status]);
+        self::assertSame($first->content, $second->content);
         self::assertSame(['Books'], CrateSite::labels($base));
     }
 
@@ -67,7 +66,7 @@ final class RedisIdempotencyTest extends TestCase
         $site = CrateSite::on(TestDatabase::withCrates('sqlite:'), TestRedis::empty()->client());
         $site->call('POST /v1/crates', '{"label":"Books","fails":true}', ['idempotency-key' => self::KEY]);
 
-        self::assertSame(201, self::add($site, 'Toys')->response->status);
+        self::assertSame(201, self::add($site, 'Toys')->status);
     }
 
     public function testWaitsForTheResponseOfTheFirstRequest(): void
@@ -149,7 +148,7 @@ final class RedisIdempotencyTest extends TestCase
         $new = $site->call('POST /v1/crates', '{"label":"Toys"}', ['idempotency-key' => strrev(self::KEY)]);
         $redis->hasRoom();
 
-        self::assertSame([201, 503], [$known->response->status, $new->response->status]);
+        self::assertSame([201, 503], [$known->status, $new->status]);
     }
 
     public function testRefusesTheOthersForADayWhenTheResponseIsNotStored(): void
@@ -211,13 +210,13 @@ final class RedisIdempotencyTest extends TestCase
         return new RedisIdempotency($redis->client())->once($key, $inTransaction, $action);
     }
 
-    private static function add(Site $site, string $label): Outcome
+    private static function add(Site $site, string $label): OutgoingResponse
     {
         return $site->call('POST /v1/crates', "{\"label\":\"{$label}\"}", ['idempotency-key' => self::KEY]);
     }
 
-    private static function assertAnswers(int $status, string $errorCode, Outcome $outcome): void
+    private static function assertAnswers(int $status, string $errorCode, OutgoingResponse $response): void
     {
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([$status, $errorCode], [$response->status, $response->errorCode]);
     }
 }

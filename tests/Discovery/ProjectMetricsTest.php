@@ -75,21 +75,23 @@ final class ProjectMetricsTest extends TestCase
         $metrics = self::project('request-order');
         new Breaker()->noteAnswer('shop.example:443');
 
-        $page = $metrics->answer(new Request('GET', '/metrics', [], static fn(): string => ''))->response;
+        $page = $metrics->answer(new Request('GET', '/metrics', [], static fn(): string => ''));
 
         self::assertStringContainsString($line, $page->content);
     }
 
     public function testShowsTheJobsOfTheWorker(): void
     {
-        self::assertStringContainsString("events_pending 0\n", self::project('jobs')->ofTheWorker()->text());
+        $page = self::project('jobs')->ofTheWorker([posix_getpid()]);
+
+        self::assertStringContainsString("events_pending 0\n", $page->text());
     }
 
     private static function ask(string $witness, string $path = '/metrics'): OutgoingResponse
     {
         $request = new Request('GET', $path, [], static fn(): string => '');
 
-        return self::project($witness)->answer($request)->response;
+        return self::project($witness)->answer($request);
     }
 
     private static function project(string $witness): ProjectMetrics
