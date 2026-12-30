@@ -28,7 +28,7 @@ final readonly class App
         private Readiness $readiness,
         private CallerCheck $callers,
         private RateLimiter $limits,
-        private Middlewares $globalMiddlewares,
+        private Origins $origins,
     ) {}
 
     public function handle(Request $request, Steps $steps): Outcome
@@ -36,8 +36,19 @@ final readonly class App
         return match ($request->path) {
             '/health/live' => new Outcome(new Response(204)),
             '/health/ready' => $this->readiness->outcome(),
-            default => $this->route($request, $steps),
+            default => $this->origins->isPreflight($request)
+                ? $this->preflight($request)
+                : $this->route($request, $steps),
         };
+    }
+
+    private function preflight(Request $request): Outcome
+    {
+        try {
+            return new Outcome(Origins::preflight($this->router->routesAt($request)));
+        } catch (Throwable $error) {
+            return new Outcome(self::refusal($error));
+        }
     }
 
     private function route(Request $request, Steps $steps): Outcome
@@ -66,16 +77,14 @@ final readonly class App
 
         $scope->steps->enter(RequestStep::Middlewares);
         $seen = new IncomingRequest($scope->match->route->path, $caller, $scope->request->header(...));
-        $endpoint = $this->endpoints->of($scope->match);
         $answer = function () use ($scope, $seen): Response {
             $response = $this->answer($scope, $seen);
             $scope->steps->enter(RequestStep::Middlewares);
 
             return $response;
         };
-        $insideRoute = static fn(): Response => $endpoint->middlewares->around($seen, $answer);
 
-        return $this->globalMiddlewares->around($seen, $insideRoute);
+        return $this->endpoints->throughMiddlewares($scope->match, $seen, $answer);
     }
 
     private function caller(RequestScope $scope): Caller

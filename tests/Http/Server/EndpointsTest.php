@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Server\Endpoints;
+use Orbel\Http\Server\Middlewares;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Tests\Routing\Library\AddBook;
@@ -22,11 +23,13 @@ final class EndpointsTest extends TestCase
             Route::delete('/v1/books/{bookId}', RemoveBook::class),
         ], 'The test')->routes;
 
-        new Endpoints($routes, static function (string $action) use (&$built): object {
+        $build = static function (string $action) use (&$built): object {
             $built[] = $action;
 
             return new $action();
-        });
+        };
+
+        new Endpoints($routes, $build, Middlewares::of([], $build));
 
         self::assertSame([AddBook::class, AddDraft::class, RemoveBook::class], $built);
     }

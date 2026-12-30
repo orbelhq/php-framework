@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Orbel\Application\View;
+use Orbel\Application\ViewFields;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\ListOf;
+use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -17,6 +19,17 @@ use ReflectionProperty;
 /** @internal */
 final class ProjectClasses
 {
+    /**
+     * A request finds what the core knows of each class, and reads none (I5).
+     *
+     * @param list<class-string> $classes
+     */
+    public static function readAtTheStart(array $classes): void
+    {
+        ViewFields::readAtTheStart($classes);
+        ValueFields::readAtTheStart($classes);
+    }
+
     /**
      * The classes of a project, with what they name to store or to show, such as a value of a library.
      *

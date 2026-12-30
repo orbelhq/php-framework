@@ -78,6 +78,15 @@ final class SettingsTest extends TestCase
         }
     }
 
+    public function testReadsTheWebsitesThatCanCallTheApi(): void
+    {
+        self::assertSame([], new Settings([])->allowedOrigins());
+        self::assertSame(
+            ['https://shop.example.com', 'http://localhost:5173'],
+            new Settings(['ALLOWED_ORIGINS' => 'https://shop.example.com, http://localhost:5173'])->allowedOrigins(),
+        );
+    }
+
     public function testKeepsIdempotencyKeysOnlyWhenItIsAsked(): void
     {
         self::assertFalse(new Settings([])->isIdempotencyEnabled());

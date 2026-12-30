@@ -21,7 +21,7 @@ final readonly class Exchange
 
     private string $id;
 
-    public function __construct(private Request $request, private bool $isLocal)
+    public function __construct(private Request $request, private bool $isLocal, private Origins $origins)
     {
         $this->steps = Steps::start();
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
@@ -37,11 +37,14 @@ final readonly class Exchange
     {
         $this->steps->enter(RequestStep::Send);
         http_response_code($response->status);
-        header_remove('X-Powered-By');
+        // Only the core and the middlewares write headers (Y8).
+        header_remove();
         // PHP adds a type to an answer that has no content.
         ini_set('default_mimetype', '');
 
-        foreach ([...$response->headers, ...$this->headers()] as $name => $value) {
+        $headers = [...$response->headers, ...$this->headers()];
+
+        foreach ($this->origins->addTo($headers, $this->request) as $name => $value) {
             header("{$name}: {$value}");
         }
 

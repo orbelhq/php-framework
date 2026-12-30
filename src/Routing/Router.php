@@ -41,6 +41,19 @@ final readonly class Router
         throw self::refusal(array_keys($allowed));
     }
 
+    /** @return list<Route> without the closed ones that nothing else answers */
+    public function routesAt(Request $request): array
+    {
+        $routes = [];
+
+        foreach ($this->root->find(explode('/', $request->path)) as $match) {
+            $answering = $this->answering($match, $request->clientIp);
+            $routes += array_map(static fn(RouteMatch $one): Route => $one->route, $answering);
+        }
+
+        return $routes === [] ? throw self::refusal([]) : array_values($routes);
+    }
+
     /** @param list<string> $methods the ones that this address takes */
     private static function refusal(array $methods): Problem
     {

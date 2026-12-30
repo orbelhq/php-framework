@@ -70,11 +70,16 @@ final readonly class Settings
         return $this->text(SettingName::DatabaseReplicaUrl, $this->databaseUrl());
     }
 
+    /** @return list<string> the websites that can call the API from a browser */
+    public function allowedOrigins(): array
+    {
+        return self::separated($this->text(SettingName::AllowedOrigins));
+    }
+
     /** @return list<string> each `machine:port` of your network */
     public function allowedPrivateHosts(): array
     {
-        $given = $this->text(SettingName::AllowedPrivateHosts);
-        $hosts = $given === '' ? [] : array_map(trim(...), explode(',', $given));
+        $hosts = self::separated($this->text(SettingName::AllowedPrivateHosts));
 
         foreach ($hosts as $host) {
             if (preg_match('/\A[^\s:\/]+:\d{1,5}\z/', $host) !== 1) {
@@ -186,16 +191,15 @@ final readonly class Settings
             );
         }
 
-        return $given === 'none' ? [] : array_map(trim(...), explode(',', $given));
+        return $given === 'none' ? [] : self::separated($given);
     }
 
     /** @return list<string> the keys of `Crypt`, the new one first, and none when it is not given */
     public function encryptionKeys(): array
     {
-        $given = $this->text(SettingName::EncryptionKey);
         $keys = array_map(
-            static fn(string $key): string => (string) base64_decode(trim($key), true),
-            $given === '' ? [] : explode(',', $given),
+            static fn(string $key): string => (string) base64_decode($key, true),
+            self::separated($this->text(SettingName::EncryptionKey)),
         );
 
         if (array_any($keys, static fn(string $key): bool => strlen($key) !== 32)) {
@@ -225,6 +229,12 @@ final readonly class Settings
         }
 
         return $number;
+    }
+
+    /** @return list<string> what is between the commas */
+    private static function separated(string $given): array
+    {
+        return $given === '' ? [] : array_map(trim(...), explode(',', $given));
     }
 
     private function text(SettingName $name, string $usual = ''): string
