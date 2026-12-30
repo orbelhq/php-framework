@@ -56,5 +56,13 @@ http://:{$PORT} {
 			respond `{"type":"about:blank","title":"Service Unavailable","status":503,"code":"busy","detail":"Too many requests are waiting. Try again."}` 503
 		}
 	}
+	# Nobody passes here. The server asks itself, so that it counts the other servers even without a caller (H18).
+	@nobody expression false
+	reverse_proxy @nobody 127.0.0.1:{$PORT} {
+		health_uri /health/live
+		health_interval 1s
+		# Longer than max_wait_time: FrankenPHP writes an error when a caller leaves while it waits.
+		health_timeout 10s
+	}
 	php
 }

@@ -16,7 +16,8 @@ use Throwable;
  */
 final readonly class Servers
 {
-    private const int SECONDS_BETWEEN_COUNTS = 10;
+    /** APCu can add a second, and the server asks itself each second: a count comes every 10 seconds at most. */
+    private const int SECONDS_BETWEEN_COUNTS = 8;
 
     /** A server that misses three counts does not run any more. */
     private const int SECONDS_TO_LIVE = 30;
@@ -62,7 +63,7 @@ final readonly class Servers
         $names = 'SELECT name FROM rate_limits WHERE name >= ? AND ends_at > ?';
         $running = count($this->transaction->rows(Statement::of($names, [self::NAMES, $now])));
 
-        // When nobody asked for a while, the others are not counted yet either.
+        // After a database that did not answer for a while, the others are not counted yet either.
         return $wasRunning ? $running : max($running, self::known());
     }
 

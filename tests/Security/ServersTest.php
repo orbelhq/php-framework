@@ -57,7 +57,7 @@ final class ServersTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testRememberTheOthersWhenNobodyAskedForAWhile(string $server): void
+    public function testRememberTheOthersWhenTheDatabaseDidNotAnswerForAWhile(string $server): void
     {
         $database = TestDatabase::withCrates($server);
         self::countAsAnotherServer($database);
@@ -72,13 +72,13 @@ final class ServersTest extends TestCase
         self::assertSame([300, 600], [$afterTheWait, $servers->shareOf(600)]);
     }
 
-    public function testAreCountedAgainAfterTenSeconds(): void
+    public function testAreCountedAgainAfterEightSeconds(): void
     {
         new Servers(TestDatabase::withCrates('sqlite:')->transaction)->refresh();
 
         $entries = iterator_to_array(new APCUIterator('/are-counted/', APC_ITER_TTL), preserve_keys: false);
 
-        self::assertSame([['ttl' => 10]], $entries);
+        self::assertSame([['ttl' => 8]], $entries);
     }
 
     public function testCountAServerForThirtySeconds(): void
@@ -104,7 +104,7 @@ final class ServersTest extends TestCase
         self::assertSame(600, new Servers($database->transaction)->shareOf(600));
     }
 
-    public function testAreCountedOnceForAllTheRequestsOfTenSeconds(): void
+    public function testAreCountedOnceForAllTheRequestsOfEightSeconds(): void
     {
         $database = TestDatabase::withCrates('sqlite:');
         new Servers($database->transaction)->refresh();
