@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Backup\Checksum;
 use Orbel\Persistence\DatabaseUrl;
-use Orbel\Persistence\Engine\Sqlite;
 use Orbel\Persistence\Row;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -37,7 +36,7 @@ final class BackupFilesTest extends TestCase
         $copy = $this->saved($server);
         $new = self::destination($server);
 
-        self::backups($new)->restore($copy);
+        $this->backups($new)->restore(basename($copy));
 
         $rows = $new->reads()->rows('SELECT name FROM feature_flags');
         self::assertSame([self::TEXT], array_map(static fn(Row $row): string => $row->text('name'), $rows));
@@ -51,7 +50,7 @@ final class BackupFilesTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('already');
 
-        self::backups(TestDatabase::withCrates($server))->restore($copy);
+        $this->backups(TestDatabase::withCrates($server))->restore(basename($copy));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -63,7 +62,7 @@ final class BackupFilesTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('(G6)');
 
-        self::backups(self::destination($server))->restore($copy);
+        $this->backups(self::destination($server))->restore(basename($copy));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -75,16 +74,7 @@ final class BackupFilesTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('(G6)');
 
-        self::backups(self::destination($server))->restore($copy);
-    }
-
-    public function testRefusesAFileThatIsNotADatabase(): void
-    {
-        file_put_contents($this->folder, str_repeat('a holiday photo ', 100));
-
-        $this->expectExceptionObject(new RuntimeException("{$this->folder} is damaged. Use another copy (G6)."));
-
-        self::backups(self::destination('sqlite:'))->restore($this->folder);
+        $this->backups(self::destination($server))->restore(basename($copy));
     }
 
     public function testLetsNobodyElseReadACopy(): void
@@ -92,35 +82,47 @@ final class BackupFilesTest extends TestCase
         self::assertSame(0o600, fileperms($this->saved('sqlite:')) & 0o777);
     }
 
-    public function testRefusesACopyThatIsNotThere(): void
+    #[TestWith(['nowhere.db'], 'no such file')]
+    #[TestWith(['../outside.db'], 'a file of another folder')]
+    #[TestWith(['app-20261229-100000.sql'], 'a copy of MySQL')]
+    public function testRefusesACopyThatItDoesNotShow(string $name): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('"nowhere.db" is not a file.');
+        $this->added('app-20261229-100000.sql', 'for MySQL');
+        file_put_contents(dirname($this->folder) . '/outside.db', 'outside');
 
-        self::backups(self::destination('sqlite:'))->restore('nowhere.db');
+        $this->expectExceptionObject(new InvalidArgumentException(
+            "{$this->folder} has no copy \"{$name}\". The word restore alone shows those that it has (G6).",
+        ));
+
+        $this->backups(self::destination('sqlite:'))->restore($name);
+    }
+
+    public function testShowsTheCopiesOfItsDatabaseFromTheLastOne(): void
+    {
+        $names = ['app-20261228-100000.db', 'app-20261229-100000.db', 'app-20261229-100000.sql', 'notesdb'];
+
+        foreach ($names as $name) {
+            $this->added($name, 'a copy');
+        }
+
+        $shown = $this->backups(TestDatabase::empty('sqlite:'))->names();
+
+        self::assertSame(['app-20261229-100000.db', 'app-20261228-100000.db'], $shown);
+    }
+
+    public function testShowsNoCopyBeforeTheFirstBackup(): void
+    {
+        self::assertSame([], $this->backups(TestDatabase::empty('sqlite:'))->names());
     }
 
     public function testSaysThatItCannotCreateTheFolder(): void
     {
         file_put_contents($this->folder, 'a file, not a folder');
         set_error_handler(static fn(): bool => true, E_WARNING);
-        $this->expectExceptionObject(new RuntimeException("The folder {$this->folder}/week cannot be created."));
+        $this->expectExceptionObject(new RuntimeException("The folder {$this->folder} cannot be created."));
 
         try {
-            self::backups(TestDatabase::withCrates('sqlite:'))->save("{$this->folder}/week");
-        } finally {
-            restore_error_handler();
-        }
-    }
-
-    public function testSaysThatItCannotWriteTheDatabase(): void
-    {
-        $copy = $this->saved('sqlite:');
-        set_error_handler(static fn(): bool => true, E_WARNING);
-        $this->expectExceptionObject(new RuntimeException('/nowhere/app.db cannot be written.'));
-
-        try {
-            new BackupFiles(new Sqlite('/nowhere/app.db')->backup(), new MovingClock())->restore($copy);
+            $this->backups(TestDatabase::withCrates('sqlite:'))->save();
         } finally {
             restore_error_handler();
         }
@@ -133,7 +135,7 @@ final class BackupFilesTest extends TestCase
         $engine = DatabaseUrl::engine('DATABASE_URL', $address, []);
 
         try {
-            new BackupFiles($engine->backup(), new MovingClock())->save($this->folder);
+            new BackupFiles($engine->backup(), $this->folder, new MovingClock())->save();
             self::fail('This machine does not exist.');
         } catch (RuntimeException $refusal) {
             self::assertStringNotContainsString('secret', $refusal->getMessage());
@@ -143,25 +145,52 @@ final class BackupFilesTest extends TestCase
     public function testNeverWritesOverACopy(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        self::backups($base)->save($this->folder);
+        $this->backups($base)->save();
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('app-20261229-100000.db is already there');
 
-        self::backups($base)->save($this->folder);
+        $this->backups($base)->save();
     }
 
-    public function testRefusesADatabaseThatLeftItsJournal(): void
+    public function testLeavesNothingOfACopyThatIsRefused(): void
     {
-        $copy = $this->saved('sqlite:');
-        $new = self::destination('sqlite:');
-        $journal = substr($new->address, strlen('sqlite:')) . '-wal';
-        file_put_contents($journal, 'the last changes');
+        $refuse = static fn() => throw new RuntimeException('The copy is damaged.');
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("{$journal} is already there.");
+        try {
+            new BackupFiles(new WrittenBackup($refuse), $this->folder, new MovingClock())->save();
+            self::fail('The copy is not refused.');
+        } catch (RuntimeException $refusal) {
+            self::assertSame('The copy is damaged.', $refusal->getMessage());
+            self::assertSame([], glob("{$this->folder}/*"));
+        }
+    }
 
-        self::backups($new)->restore($copy);
+    public function testDoesNotShowACopyBeforeItIsChecked(): void
+    {
+        $shown = [];
+        $look = function () use (&$shown): void {
+            $shown = $this->backups(TestDatabase::empty('sqlite:'))->names();
+        };
+        $files = new BackupFiles(new WrittenBackup($look), $this->folder, new MovingClock());
+
+        $files->save();
+
+        self::assertSame([[], ['app-20261229-100000.db']], [$shown, $files->names()]);
+    }
+
+    public function testRefusesACopyThatDisappeared(): void
+    {
+        $files = new BackupFiles(new WrittenBackup(unlink(...)), $this->folder, new MovingClock());
+        set_error_handler(static fn(): bool => true, E_WARNING);
+        $copy = "{$this->folder}/app-20261229-100000.db";
+        $this->expectExceptionObject(new RuntimeException("{$copy} cannot be written."));
+
+        try {
+            $files->save();
+        } finally {
+            restore_error_handler();
+        }
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -174,31 +203,33 @@ final class BackupFilesTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('(G6)');
 
-        self::backups(self::destination($server))->restore($copy);
-    }
-
-    /** SQLite finds nothing wrong in it. */
-    public function testRefusesACopyWithAnotherTextInItsLines(): void
-    {
-        $copy = $this->saved('sqlite:');
-        $content = (string) file_get_contents($copy);
-        file_put_contents($copy, str_replace(self::TEXT, strrev(self::TEXT), $content));
-
-        $this->expectExceptionObject(new RuntimeException("{$copy} is damaged. Use another copy (G6)."));
-
-        self::backups(self::destination('sqlite:'))->restore($copy);
+        $this->backups(self::destination($server))->restore(basename($copy));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testSaysWhatToDoWithACopyThatTheDatabaseRefuses(string $server): void
     {
-        file_put_contents($this->folder, "CREATE TABLE half (id BIGINT);\nCREATE TABLE;\n");
-        Checksum::append($this->folder);
+        $destination = self::destination($server);
+        $name = "half.{$destination->connection->engine->backup()->extension()}";
+        Checksum::append($this->added($name, "CREATE TABLE half (id BIGINT);\nCREATE TABLE;\n"));
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('(G6)');
 
-        self::backups(self::destination($server))->restore($this->folder);
+        $this->backups($destination)->restore($name);
+    }
+
+    private function added(string $name, string $content): string
+    {
+        $file = "{$this->folder}/{$name}";
+
+        if (!is_dir($this->folder)) {
+            mkdir($this->folder);
+        }
+
+        file_put_contents($file, $content);
+
+        return $file;
     }
 
     private function saved(string $server): string
@@ -207,7 +238,7 @@ final class BackupFilesTest extends TestCase
         $sql = "INSERT INTO feature_flags (name, state, changed_at) VALUES (?, 'on', '2026-12-29 10:00:00')";
         $base->transaction->run(static fn(): int => $base->transaction->execute($sql, self::TEXT));
 
-        return self::backups($base)->save($this->folder);
+        return $this->backups($base)->save();
     }
 
     private static function destination(string $server): TestDatabase
@@ -222,8 +253,8 @@ final class BackupFilesTest extends TestCase
         return $made;
     }
 
-    private static function backups(TestDatabase $base): BackupFiles
+    private function backups(TestDatabase $base): BackupFiles
     {
-        return new BackupFiles($base->connection->engine->backup(), new MovingClock());
+        return new BackupFiles($base->connection->engine->backup(), $this->folder, new MovingClock());
     }
 }

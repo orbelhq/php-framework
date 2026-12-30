@@ -130,7 +130,7 @@ git clone https://github.com/orbelhq/.github ../.github
 git clone https://github.com/orbelhq/conformance ../conformance
 composer install
 ../.github/checks/php/check --fix
-../.github/checks/php/conformance/run ../conformance 4 . /tmp/coverage
+../.github/checks/php/conformance/run ../conformance 6 . /tmp/coverage
 ../.github/checks/coverage php . /tmp/coverage
 ```
 

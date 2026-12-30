@@ -8,18 +8,59 @@ use InvalidArgumentException;
 use Orbel\Console\BackupCommand;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Tests\Clock\MovingClock;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class BackupCommandTest extends TestCase
 {
-    public function testAsksInWhichFolder(): void
+    public function testSaysInTheLogsAndToThePersonThatTheCopyIsMade(): void
     {
-        $backup = TestDatabase::empty('sqlite:')->connection->engine->backup();
+        $folder = sys_get_temp_dir() . '/copies_' . bin2hex(random_bytes(6));
+        $logs = Reader::ofTheLogs();
+        $said = [];
 
+        self::backup($folder)->run([], static function (string $line) use (&$said): void {
+            $said[] = $line;
+        });
+
+        $copy = "{$folder}/app-20261229-100000.db";
+        self::assertSame(["{$copy} is written and checked. Keep it on another machine (G9)."], $said);
+        self::assertSame(['backup.done'], array_column($logs->lines(), 'event.name'));
+    }
+
+    public function testSaysInTheLogsThatTheSecondCopyOfTheSameSecondFailed(): void
+    {
+        $command = self::backup(sys_get_temp_dir() . '/copies_' . bin2hex(random_bytes(6)));
+        $logs = Reader::ofTheLogs();
+        $command->run([], static function (): void {});
+
+        try {
+            $command->run([], static function (): void {});
+            self::fail('Nothing is refused.');
+        } catch (RuntimeException $refusal) {
+            $line = $logs->lines()[1] ?? [];
+            self::assertSame(['error', 'backup.failed', $refusal->getMessage()], [
+                $line['level'] ?? null,
+                $line['event.name'] ?? null,
+                $line['exception.message'] ?? null,
+            ]);
+        }
+    }
+
+    public function testRefusesAWordThatItDoesNotKnow(): void
+    {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('(G5)');
+        $this->expectExceptionMessage('Write backup alone');
 
-        new BackupCommand(new BackupFiles($backup, new MovingClock()))->run([], static function (): void {});
+        self::backup('/nowhere')->run(['/mnt/other'], static function (): void {});
+    }
+
+    private static function backup(string $folder): BackupCommand
+    {
+        $backup = TestDatabase::withCrates('sqlite:')->connection->engine->backup();
+
+        return new BackupCommand(new BackupFiles($backup, $folder, new MovingClock()));
     }
 }

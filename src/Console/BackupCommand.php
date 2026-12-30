@@ -6,8 +6,13 @@ namespace Orbel\Console;
 
 use Closure;
 use InvalidArgumentException;
+use Orbel\Observability\ExceptionFields;
+use Orbel\Observability\Level;
+use Orbel\Observability\Log;
+use Orbel\Observability\LogRecord;
 use Orbel\Persistence\Backup\BackupFiles;
 use Override;
+use Throwable;
 
 /** @internal */
 final readonly class BackupCommand implements Command
@@ -17,12 +22,19 @@ final readonly class BackupCommand implements Command
     #[Override]
     public function run(array $words, Closure $say): void
     {
-        $folder = $words[0] ?? '';
-
-        if ($folder === '') {
-            throw new InvalidArgumentException('Say in which folder, such as: backup backups (G5).');
+        if ($words !== []) {
+            throw new InvalidArgumentException('Write backup alone: the copy goes in the folder backups (G5).');
         }
 
-        $say("{$this->files->save($folder)} is written and checked. Keep it on another machine (G9).");
+        try {
+            $copy = $this->files->save();
+        } catch (Throwable $error) {
+            Log::write(new LogRecord(Level::Error, 'backup.failed', 'The backup failed', ExceptionFields::of($error)));
+
+            throw $error;
+        }
+
+        Log::info('backup.done', 'The database is copied, and the copy is checked');
+        $say("{$copy} is written and checked. Keep it on another machine (G9).");
     }
 }

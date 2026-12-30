@@ -9,6 +9,7 @@ use Orbel\CompositionRoot;
 use Orbel\Config\Settings;
 use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Tests\NewProject;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
@@ -27,6 +28,8 @@ final class CommandsTest extends TestCase
     private string $address = '';
 
     private string $sessionDays = '1';
+
+    private string $project = __DIR__ . '/../Witness';
 
     #[Override]
     protected function setUp(): void
@@ -61,14 +64,16 @@ final class CommandsTest extends TestCase
 
     public function testSavesTheDatabaseThenBringsItBack(): void
     {
-        $folder = sys_get_temp_dir() . '/copies_' . bin2hex(random_bytes(6));
-        $this->expectOutputRegex('/is written and checked\..*The database is back\./s');
+        $this->project = NewProject::empty();
+        $isBack = 'The database is back. Start the word migrate next.';
+        $this->expectOutputRegex("/ is written and checked\\..*{$isBack}\nThe tables are up to date\\.\n\\z/s");
         $this->start('migrate');
 
-        self::assertSame(self::DONE, $this->start('backup', $folder));
+        self::assertSame(self::DONE, $this->start('backup'));
         unlink(substr($this->address, strlen('sqlite:')));
-        self::assertSame(self::DONE, $this->start('restore', implode('', (array) glob("{$folder}/*.db"))));
-        self::assertSame(self::DONE, $this->start('feature'));
+        $copy = basename(implode('', (array) glob("{$this->project}/backups/*.db")));
+        self::assertSame(self::DONE, $this->start('restore', $copy));
+        self::assertSame(self::DONE, $this->start('migrate'));
     }
 
     #[TestWith(['migrate'])]
@@ -136,8 +141,8 @@ final class CommandsTest extends TestCase
 
     public function testSaysInTheTerminalWhyTheBackupFailed(): void
     {
-        $code = 'require "vendor/autoload.php"; Orbel\Orbel::command("tests/Witness");';
-        $command = [PHP_BINARY, '-r', $code, 'backup', sys_get_temp_dir()];
+        $code = 'require "vendor/autoload.php"; Orbel\Orbel::command("' . NewProject::empty() . '");';
+        $command = [PHP_BINARY, '-r', $code, 'backup'];
         $address = ['DATABASE_URL' => 'sqlite:' . __FILE__, 'TRUSTED_PROXIES' => 'none'];
 
         $program = proc_open($command, [2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), $address);
@@ -154,7 +159,7 @@ final class CommandsTest extends TestCase
             'TRUSTED_PROXIES' => 'none',
             'SESSION_DAYS' => $this->sessionDays,
         ]);
-        $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
+        $project = new ProjectFolder((string) realpath($this->project));
         $commands = CompositionRoot::commands($settings, $project);
 
         return new Commands($settings->logger(...), $commands)->run(array_values($words));
