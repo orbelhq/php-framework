@@ -156,6 +156,7 @@ final class CoreSettingsTest extends TestCase
     #[TestWith(['SESSIONS_PER_USER', '10001'])]
     #[TestWith(['SIGN_INS_PER_IP', '0'])]
     #[TestWith(['REQUESTS_PER_MINUTE', '0'])]
+    #[TestWith(['MEMORY_LIMIT', '256Mo'])]
     #[TestWith(['PORT', '0'])]
     #[TestWith(['PORT', '65536'])]
     #[TestWith(['PORT', 'web'])]

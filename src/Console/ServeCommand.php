@@ -61,6 +61,8 @@ final readonly class ServeCommand implements Command
         pcntl_exec(PHP_BINARY, ['run', '--config', dirname(__DIR__, 2) . '/Caddyfile', '--adapter', 'caddyfile'], [
             // A silent name server would keep a request 20 seconds: the system asks it twice, for 5 seconds each time.
             'RES_OPTIONS' => 'timeout:1 attempts:1',
+            // Without it, glibc keeps the 19 MB of each password for its thread, and 16 threads fill 256 MB (M10).
+            'MALLOC_MMAP_THRESHOLD_' => '131072',
             ...getenv(),
             'PUBLIC_FOLDER' => $this->folder,
             'DATABASE_CONNECTIONS' => (string) $this->settings->connections(),

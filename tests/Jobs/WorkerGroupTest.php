@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\WorkerGroup;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Tests\Observability\Reader;
 use Override;
@@ -126,9 +127,16 @@ final class WorkerGroupTest extends TestCase
             usleep(5_000);
             $looks->enqueue($group->isAlive());
             self::stopWhen(hrtime(true) > $end, $signals);
-        });
+        }, MemoryLimit::of('256MB'));
 
         return array_values(iterator_to_array($looks));
+    }
+
+    public function testSaysItsMemoryLimit(): void
+    {
+        $lines = self::linesUntil(1, self::waitForTheOrder(...));
+
+        self::assertSame(268_435_456, $lines[0]['memory_limit_bytes'] ?? null);
     }
 
     /**
@@ -137,15 +145,24 @@ final class WorkerGroupTest extends TestCase
      */
     private static function runUntil(int $starts, Closure $work): array
     {
+        return array_column(self::linesUntil($starts, $work), 'event.name');
+    }
+
+    /**
+     * @param Closure(Heartbeat): void $work
+     * @return list<array<mixed>> the logs
+     */
+    private static function linesUntil(int $starts, Closure $work): array
+    {
         $logs = Reader::ofTheLogs();
         $signals = new WorkerSignals();
 
         self::group($signals, $work)->run(static function () use ($starts, $signals): void {
             usleep(5_000);
             self::stopWhen(self::started() >= $starts, $signals);
-        });
+        }, MemoryLimit::of('256MB'));
 
-        return array_column($logs->lines(), 'event.name');
+        return $logs->lines();
     }
 
     private static function stopWhen(bool $isTime, WorkerSignals $signals): void

@@ -28,6 +28,7 @@ use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerGroup;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Routing\FeatureStore;
 use Orbel\Security\PrivateFolder;
 use Psr\Clock\ClockInterface;
@@ -100,7 +101,7 @@ final readonly class ProjectCommands
     }
 
     /** @param Closure(class-string): object $build gives an action */
-    public function worker(Closure $build, WorkerHealth $health): WorkerCommand
+    public function worker(Closure $build, WorkerHealth $health, MemoryLimit $memory): WorkerCommand
     {
         $this->databases->databaseCheck()->tolerateSilence($this->refuseUnpreparedDatabase(...));
         $actions = new ProjectJobs($this->needs, $this->databases)->actions($build);
@@ -115,6 +116,7 @@ final readonly class ProjectCommands
             $files,
             $places,
             $this->databases->reads,
+            $memory,
         );
     }
 

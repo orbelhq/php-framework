@@ -12,6 +12,7 @@ use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerGroup;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Persistence\ReadSide;
 use Override;
 
@@ -27,6 +28,7 @@ final readonly class WorkerCommand implements Command
         private string $files,
         private int $places,
         private ReadSide $database,
+        private MemoryLimit $memory,
     ) {}
 
     #[Override]
@@ -61,6 +63,7 @@ final readonly class WorkerCommand implements Command
     /** @param Closure(): void $look at what lives next to the worker */
     private function work(WorkerSignals $signals, MetricsServer $metrics, Closure $look): void
     {
+        $this->memory->apply();
         $doJobs = fn(Heartbeat $heartbeat) => $metrics->closeThen(fn() => $this->worker->run($heartbeat));
         $group = new WorkerGroup($this->files, $this->places, $signals, $doJobs);
         $answer = fn(string $path): OutgoingResponse => $this->health->answer($path, $group);
@@ -68,6 +71,6 @@ final readonly class WorkerCommand implements Command
         $group->run(static function () use ($metrics, $answer, $look): void {
             $metrics->serve(self::SECONDS_BETWEEN_TWO_LOOKS, $answer);
             $look();
-        });
+        }, $this->memory);
     }
 }

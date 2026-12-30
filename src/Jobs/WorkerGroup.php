@@ -6,6 +6,7 @@ namespace Orbel\Jobs;
 
 use Closure;
 use Orbel\Observability\Log;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Persistence\Engine\Engine;
 
 /**
@@ -53,11 +54,11 @@ final class WorkerGroup
      *
      * @param Closure(): void $wait a short pause between two looks at the places
      */
-    public function run(Closure $wait): void
+    public function run(Closure $wait, MemoryLimit $memory): void
     {
         $this->signals->listen();
         $this->stayAlive();
-        Log::info('sys_startup', 'The worker is ready');
+        Log::info('sys_startup', 'The worker is ready', $memory->fields());
 
         while (!$this->signals->isStopping) {
             $this->openPlaces();
