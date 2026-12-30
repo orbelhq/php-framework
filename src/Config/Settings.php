@@ -26,6 +26,7 @@ final readonly class Settings
         $this->database('DATABASE_URL');
         $this->trustedProxies();
         $this->isIdempotencyEnabled();
+        $this->encryptionKeys();
     }
 
     /** A forgotten setting never opens anything: without `local`, it is a server. */
@@ -111,6 +112,25 @@ final readonly class Settings
         }
 
         return $given === 'none' ? [] : array_map(trim(...), explode(',', $given));
+    }
+
+    /** @return list<string> the keys of `Crypt`, the new one first, and none when it is not given */
+    public function encryptionKeys(): array
+    {
+        $given = $this->text('ENCRYPTION_KEY');
+        $keys = array_map(
+            static fn(string $key): string => (string) base64_decode(trim($key), true),
+            $given === '' ? [] : explode(',', $given),
+        );
+
+        if (array_any($keys, static fn(string $key): bool => strlen($key) !== 32)) {
+            throw new InvalidArgumentException(
+                'ENCRYPTION_KEY holds a key that is not 32 bytes in base64. Make one with: openssl rand -base64 32. '
+                . 'To change it, write the new one, a comma, then the old one (J56).',
+            );
+        }
+
+        return $keys;
     }
 
     private static function missing(string $name, string $meaning): InvalidArgumentException

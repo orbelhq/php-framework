@@ -15,6 +15,8 @@ use Orbel\Persistence\InvalidCursor;
 use Orbel\Persistence\NotFound;
 use Orbel\Persistence\ReplicaUnavailable;
 use Orbel\Persistence\StaleObject;
+use Orbel\Security\ConcurrencyLimitReached;
+use Orbel\Security\WeakPassword;
 use Orbel\Validation\ErrorCode;
 use Throwable;
 
@@ -54,6 +56,8 @@ final class ExceptionMapper
         return match (true) {
             $error instanceof NotFound => new Problem(404, "{$error->thing}_not_found", $error->getMessage()),
             $error instanceof InvalidNumber => new Problem(422, ErrorCode::of($error), $error->getMessage()),
+            $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
+            $error instanceof ConcurrencyLimitReached => Problem::busy(),
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),

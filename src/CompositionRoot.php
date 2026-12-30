@@ -46,6 +46,8 @@ use Orbel\Routing\FeatureState;
 use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Route;
 use Orbel\Routing\Router;
+use Orbel\Security\Crypt;
+use Orbel\Security\PrivateFolder;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -101,6 +103,8 @@ final readonly class CompositionRoot
 
     private function appThatReads(ReadSide $reads): App
     {
+        $this->startCrypt();
+        $this->checkPasswords();
         $clock = new SystemClock();
         $isIdempotent = $this->settings->isIdempotencyEnabled();
         $idempotency = $isIdempotent ? new Idempotency($this->transaction, $clock) : null;
@@ -113,6 +117,27 @@ final readonly class CompositionRoot
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             $clock,
         );
+    }
+
+    private function startCrypt(): void
+    {
+        $keys = $this->settings->encryptionKeys();
+
+        if ($keys === [] && $this->project->calls('Security', 'Crypt')) {
+            throw new LogicException(
+                'This project uses Crypt, and ENCRYPTION_KEY is missing. '
+                . 'Give 32 bytes in base64, such as the ones of: openssl rand -base64 32 (J56).',
+            );
+        }
+
+        Crypt::start($keys);
+    }
+
+    private function checkPasswords(): void
+    {
+        if ($this->project->calls('Security', 'Password')) {
+            PrivateFolder::in(sys_get_temp_dir());
+        }
     }
 
     /** A mistake of the project is seen now: the server would show it at each request. */
@@ -199,16 +224,7 @@ final readonly class CompositionRoot
             return $this->main;
         }
 
-        $replica = $this->open('DATABASE_REPLICA_URL');
-        $names = [$replica->engine->name(), $this->main->engine->name()];
-
-        if ($names[0] !== $names[1]) {
-            throw new LogicException(
-                "DATABASE_REPLICA_URL is {$names[0]} and DATABASE_URL is {$names[1]}. A copy has the same type (D17).",
-            );
-        }
-
-        return $replica;
+        return $this->open('DATABASE_REPLICA_URL');
     }
 
     private function open(string $setting): Connection

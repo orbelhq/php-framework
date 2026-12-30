@@ -13,6 +13,8 @@ use Orbel\Persistence\InvalidCursor;
 use Orbel\Persistence\NotFound;
 use Orbel\Persistence\ReplicaUnavailable;
 use Orbel\Persistence\StaleObject;
+use Orbel\Security\ConcurrencyLimitReached;
+use Orbel\Security\WeakPassword;
 use Orbel\Tests\Domain\Parcels\CountryCodeInvalid;
 use Orbel\Tests\Domain\Parcels\ParcelLost;
 use Orbel\Tests\Domain\Parcels\ParcelNotFound;
@@ -42,6 +44,8 @@ final class ExceptionMapperTest extends TestCase
         yield 'a version that changed' => [new StaleObject('It has the version 2.', false), 409, 'conflict'];
         yield 'an old version' => [new StaleObject('It has the version 2.', true), 412, 'conflict'];
         yield 'a number that is too large' => [new InvalidNumber(), 422, 'invalid_number'];
+        yield 'a password that is too short' => [new WeakPassword(), 422, 'weak_password'];
+        yield 'too many passwords at once' => [new ConcurrencyLimitReached(), 503, 'busy'];
         yield 'a line that another request keeps' => [self::failed(Failure::LockTimeout), 503, 'busy'];
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];
         yield 'a database that does not answer' => [self::failed(Failure::ConnectionLost), 503, 'busy'];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use Closure;
+use InvalidArgumentException;
 use LogicException;
 use Override;
 
@@ -28,6 +29,14 @@ final class ReadSide implements Source
         private readonly Connection $copy,
         private readonly Transaction $action,
     ) {
+        [$copyType, $mainType] = [$copy->engine->name(), $main->engine->name()];
+
+        if ($copyType !== $mainType) {
+            throw new InvalidArgumentException(
+                "DATABASE_REPLICA_URL is {$copyType} and DATABASE_URL is {$mainType}. A copy has the same type (D17).",
+            );
+        }
+
         $this->connection = $main;
     }
 
