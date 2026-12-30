@@ -63,7 +63,7 @@ final readonly class ProjectDatabases
 
     public function backupFiles(ClockInterface $clock): BackupFiles
     {
-        return new BackupFiles($this->main->engine->backup(), $clock);
+        return new BackupFiles($this->main->engine->backup(), "{$this->project->root}/backups", $clock);
     }
 
     private function open(SettingName $setting, string $url): Connection
