@@ -32,7 +32,13 @@ final class TypeReader
         private readonly bool $isText = false,
         private readonly int $maxPage = PageRequest::MAX,
         private readonly array $elsewhere = [],
+        private readonly Sender $sender = Sender::Caller,
     ) {}
+
+    public static function ofAService(): self
+    {
+        return new self(sender: Sender::Service);
+    }
 
     /** @param class-string $class of the last parameter of an action */
     public function input(string $class): ObjectReader
@@ -68,7 +74,7 @@ final class TypeReader
 
         unset($this->open[$class]);
 
-        return new ObjectReader($about, $fields, $parts);
+        return new ObjectReader($about, $fields, $parts, $this->sender);
     }
 
     private function pageRequest(): ObjectReader

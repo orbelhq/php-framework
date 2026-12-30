@@ -32,7 +32,8 @@
         "ext-filter": "*",
         "ext-sockets": "*",
         "ext-uri": "*",
-        "orbel/http-message": "^4.0"
+        "orbel/http-message": "^4.0",
+        "orbel/validation": "^4.0"
     },
     "autoload": {
         "psr-4": {
