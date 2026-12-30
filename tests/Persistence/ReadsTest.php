@@ -12,6 +12,7 @@ use Orbel\Persistence\InvalidCursor;
 use Orbel\Persistence\NotFound;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Search;
+use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\CrateStateView;
 use Orbel\Tests\Persistence\Warehouse\CrateView;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -176,6 +177,23 @@ final class ReadsTest extends TestCase
         $this->expectExceptionMessage('follows price_amount, which can be empty (H5).');
 
         $base->reads()->page(new PageRequest(3, ''))->of(CrateView::class, 'FROM crates ORDER BY price_amount');
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testListsTheOldestIdentifiersFirstWithOneQuestion(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        Crates::fill($base, 0, 1_000);
+        $source = new CountedSource($base->connection);
+
+        $identifiers = $base->reads($source)->ids(CrateId::class, 'FROM crates WHERE label <> ?', 'crate 0000');
+
+        $values = array_column($identifiers, 'value');
+        $sorted = $values;
+        sort($sorted);
+        self::assertCount(999, $values);
+        self::assertSame($sorted, $values);
+        self::assertSame(1, $source->statements);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

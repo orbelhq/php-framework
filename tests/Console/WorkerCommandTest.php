@@ -13,7 +13,6 @@ use Orbel\Http\Message\Response;
 use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
-use Orbel\Persistence\Statement;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\Children;
@@ -212,20 +211,6 @@ final class WorkerCommandTest extends TestCase
     /** @return int the process that waits for it */
     private static function stopWhenNoJobIsLeft(TestDatabase $database): int
     {
-        $process = pcntl_fork();
-
-        if ($process === 0) {
-            $jobs = Statement::of('SELECT id FROM background_jobs LIMIT 1', []);
-            $own = $database->again()->connection;
-
-            for ($look = 0; $look < 1_000 && $own->rows($jobs) !== []; ++$look) {
-                usleep(10_000);
-            }
-
-            posix_kill(posix_getppid(), SIGTERM);
-            posix_kill(posix_getpid(), SIGKILL);
-        }
-
-        return $process;
+        return Children::stopWhenEmpty($database, 'SELECT id FROM background_jobs LIMIT 1');
     }
 }

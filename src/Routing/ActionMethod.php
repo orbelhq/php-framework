@@ -88,15 +88,15 @@ final readonly class ActionMethod
 
     private function item(): string
     {
-        $attributes = $this->method->getAttributes(ListOf::class);
+        return $this->listed() ?? throw new LogicException(
+            "{$this->name()} returns a Page. Say what it holds, such as #[ListOf(OrderView::class)] (E9).",
+        );
+    }
 
-        if ($attributes === []) {
-            throw new LogicException(
-                "{$this->name()} returns a Page. Say what it holds, such as #[ListOf(OrderView::class)] (E9).",
-            );
-        }
-
-        return $attributes[0]->newInstance()->type;
+    /** @return ?string the class that `ListOf` names */
+    public function listed(): ?string
+    {
+        return ($this->method->getAttributes(ListOf::class)[0] ?? null)?->newInstance()->type;
     }
 
     private function answers(): string

@@ -25,36 +25,36 @@ final readonly class WaitingJobs
             )) ORDER BY available_at LIMIT 1
         SQL;
 
-    public function __construct(private Source $database, private Engine $engine) {}
+    /** @param list<JobAction> $actions */
+    public function __construct(private Source $database, private Engine $engine, private array $actions) {}
 
     /**
      * Nothing is locked, so a worker that has nothing to do disturbs nobody.
      *
-     * @param list<ListeningAction> $actions
-     * @return list<ListeningAction> the ones that have a job to do now
+     * @return list<JobAction> the ones that have a job to do now
      */
-    public function ready(array $actions): array
+    public function ready(): array
     {
-        if ($actions === []) {
+        if ($this->actions === []) {
             return [];
         }
 
         $now = $this->engine->currentTime();
         [$parts, $values] = [[], []];
 
-        foreach ($actions as $rank => $action) {
-            $first = self::first("{$rank} AS listener", $now);
+        foreach ($this->actions as $rank => $action) {
+            $first = self::first("{$rank} AS declared", $now);
             $parts[] = "SELECT * FROM ({$first}) ready_{$rank}";
-            array_push($values, $action->listener->name, $action->listener->event);
+            array_push($values, $action->declared->name, $action->declared->event);
         }
 
         $rows = $this->database->rows(Statement::of(implode("\nUNION ALL\n", $parts), $values));
-        $ranks = array_map(static fn(Row $row): int => $row->integer('listener'), $rows);
+        $ranks = array_map(static fn(Row $row): int => $row->integer('declared'), $rows);
 
-        return array_values(array_intersect_key($actions, array_flip($ranks)));
+        return array_values(array_intersect_key($this->actions, array_flip($ranks)));
     }
 
-    /** @return string the first job of a listener, that takes the name of its action and the one of its event */
+    /** @return string the first job of an action, that takes its name and the one of its event */
     public static function first(string $columns, string $now): string
     {
         return sprintf(self::FIRST, $columns, $now);

@@ -101,7 +101,7 @@ final class MigrationFolderTest extends TestCase
     /** @return iterable<string, array{string, list<TableModel>}> */
     public static function projects(): iterable
     {
-        $always = [TableModel::TransactionLocks, TableModel::RateLimits, TableModel::Locks];
+        $always = [TableModel::TransactionLocks, TableModel::RateLimits, TableModel::Locks, TableModel::ScheduledTasks];
         $withSessions = [
             ...$always,
             TableModel::UserSessions,
@@ -115,6 +115,7 @@ final class MigrationFolderTest extends TestCase
         yield 'the witness with badges' => ['Witness/badges', $withSessions];
         yield 'the witness of the order' => ['Witness/request-order', $withSessions];
         yield 'the witness with background work' => ['Witness/jobs', [...$always, TableModel::BackgroundJobs]];
+        yield 'the witness with schedules' => ['Witness/schedules', [...$always, TableModel::BackgroundJobs]];
     }
 
     private function write(string $file, string $sql): void

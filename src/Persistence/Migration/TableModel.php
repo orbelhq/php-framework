@@ -18,6 +18,8 @@ enum TableModel: string
 
     case Locks = 'create_locks.sql';
 
+    case ScheduledTasks = 'create_scheduled_tasks.sql';
+
     case IdempotencyKeys = 'create_idempotency_keys.sql';
 
     case Cache = 'create_cache.sql';
@@ -39,6 +41,7 @@ enum TableModel: string
             self::TransactionLocks => ['can lock a name during a transaction', 'orbel update'],
             self::RateLimits => ['counts the requests of its callers', 'orbel update'],
             self::Locks => ['can use Lock', 'orbel update'],
+            self::ScheduledTasks => ['can work at fixed times', 'orbel update'],
             self::IdempotencyKeys => ['keeps the Idempotency-Key of its callers', 'orbel add idempotency'],
             self::Cache => ['keeps its cache in the database', 'orbel add cache'],
             self::FeatureFlags => ['has a route with ->feature(…)', 'orbel add feature-flags'],

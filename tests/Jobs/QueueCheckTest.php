@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Jobs;
 
+use DateTimeImmutable;
 use LogicException;
 use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\QueueCheck;
+use Orbel\Jobs\Schedule;
+use Orbel\Jobs\ScheduledJobs;
 use Orbel\Jobs\StoredJobs;
+use Orbel\Tests\Jobs\Bakery\CountBread;
 use Orbel\Tests\Jobs\Bakery\SellBread;
 use Orbel\Tests\Jobs\Bakery\WrapBread;
 use Orbel\Tests\Persistence\CountedSource;
@@ -57,6 +61,20 @@ final class QueueCheckTest extends TestCase
     public function testAcceptsADatabaseWithoutTheTable(): void
     {
         self::check(TestDatabase::empty('sqlite:'), SellBread::class);
+    }
+
+    public function testRefusesToForgetTheJobOfASchedule(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $schedule = Declared::schedule(static fn(): Schedule => Schedule::daily('03:00', CountBread::class));
+        $base->transaction->run(
+            static fn() => new ScheduledJobs($base->transaction)->replace($schedule, new DateTimeImmutable()),
+        );
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('CountBread does not have this schedule any more, and its job');
+
+        self::check($base, SellBread::class);
     }
 
     public function testReadsTheJobsFiveHundredAtATime(): void

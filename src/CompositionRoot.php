@@ -17,6 +17,7 @@ use Orbel\Discovery\ProjectCommands;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFacades;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectJobs;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\ProjectObjects;
 use Orbel\Discovery\ProjectSessions;
@@ -134,7 +135,7 @@ final readonly class CompositionRoot
         $features = new Features($this->databases->reads, $usualState);
         $container = $this->container($mappings);
         $endpoints = $this->endpoints($container);
-        $this->needs->listeningActions($container->get(...));
+        new ProjectJobs($this->needs, $this->databases)->actions($container->get(...));
         $start->enter(StartStep::Checks);
 
         return new App(

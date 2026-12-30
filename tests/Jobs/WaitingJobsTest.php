@@ -40,7 +40,7 @@ final class WaitingJobsTest extends TestCase
     {
         $base = TestDatabase::unreachable();
 
-        self::assertSame([], new WaitingJobs($base->readSide, $base->connection->engine)->ready([]));
+        self::assertSame([], new WaitingJobs($base->readSide, $base->connection->engine, [])->ready());
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -98,7 +98,7 @@ final class WaitingJobsTest extends TestCase
         $workshop->record('b1', [$sold, ...array_fill(0, $jobs - 1, $sold)]);
         $source = new CountedSource($workshop->base->readSide);
 
-        new WaitingJobs($source, $workshop->base->connection->engine)->ready($workshop->actions);
+        new WaitingJobs($source, $workshop->base->connection->engine, $workshop->actions)->ready();
 
         return $source->statements;
     }

@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\JobGroup;
 use Orbel\Jobs\KnownJobs;
+use Orbel\Jobs\Schedule;
 use Orbel\Jobs\StoredJob;
 use Orbel\Jobs\StoredJobs;
 use Override;
@@ -50,7 +51,7 @@ final readonly class JobsCommand implements Command
         $job = $this->job($id);
 
         if (!$this->isKnown($job)) {
-            throw new InvalidArgumentException("The job {$id} is {$job->action} after {$job->event}. " . self::UNKNOWN);
+            throw new InvalidArgumentException("The job {$id} is " . self::nameOf($job) . '. ' . self::UNKNOWN);
         }
 
         return $this->decisions->retry($id) ? "The job {$id} is tried again." : throw new InvalidArgumentException(
@@ -86,7 +87,7 @@ final readonly class JobsCommand implements Command
         foreach ($groups as $group) {
             $counts = "{$group->waiting} waiting, {$group->planned} planned, {$group->setAside} set aside";
             $advice = $this->isKnown($group) ? '' : '. ' . self::UNKNOWN;
-            $say("{$group->action} after {$group->event}: {$counts}{$advice}");
+            $say(self::nameOf($group) . ": {$counts}{$advice}");
             $this->showThoseThatNeedSomeone($group, $say);
         }
     }
@@ -106,6 +107,15 @@ final readonly class JobsCommand implements Command
         if (count($jobs) > self::MOST_SHOWN) {
             $say('  and others');
         }
+    }
+
+    private static function nameOf(JobGroup|StoredJob $jobs): string
+    {
+        return $jobs->action . match ($jobs->event) {
+            Schedule::TIME => ' at its time',
+            Schedule::ITEM => ' for each item',
+            default => " after {$jobs->event}",
+        };
     }
 
     private function isKnown(JobGroup|StoredJob $jobs): bool

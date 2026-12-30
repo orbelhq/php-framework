@@ -13,13 +13,14 @@ use Orbel\Console\RestoreCommand;
 use Orbel\Console\RunAction;
 use Orbel\Console\WorkerCommand;
 use Orbel\Http\Client\CallTime;
+use Orbel\Jobs\JobAction;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
 use Orbel\Jobs\KnownJobs;
-use Orbel\Jobs\ListeningAction;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\QueueCheck;
+use Orbel\Jobs\Scheduler;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerGroup;
@@ -47,7 +48,7 @@ final readonly class ProjectCommands
     public function migrate(): MigrateCommand
     {
         return new MigrateCommand(
-            new QueueCheck($this->databases->storedJobs(), KnownJobs::of($this->needs->listeners->all())),
+            new QueueCheck($this->databases->storedJobs(), KnownJobs::of($this->needs->jobs())),
             $this->databases->migrations(),
             $this->sessions->chosenStore,
         );
@@ -57,7 +58,7 @@ final readonly class ProjectCommands
     {
         return new JobsCommand(
             $this->databases->storedJobs(),
-            KnownJobs::of($this->needs->listeners->all()),
+            KnownJobs::of($this->needs->jobs()),
             new JobDecisions($this->databases->transaction),
         );
     }
@@ -93,7 +94,7 @@ final readonly class ProjectCommands
     public function worker(Closure $build, CallTime $callTime, WorkerHealth $health): WorkerCommand
     {
         $this->databases->databaseCheck()->tolerateSilence($this->refuseUnpreparedDatabase(...));
-        $actions = $this->needs->listeningActions($build);
+        $actions = new ProjectJobs($this->needs, $this->databases)->actions($build);
         // Only one worker has this address, so the next one takes the same files.
         $files = PrivateFolder::in(sys_get_temp_dir()) . '/worker-' . hash('xxh128', $health->address);
         $places = WorkerGroup::places($this->databases->main->engine);
@@ -114,15 +115,16 @@ final readonly class ProjectCommands
         $this->sessions->chosenStore?->refuseChange();
     }
 
-    /** @param list<ListeningAction> $actions */
+    /** @param list<JobAction> $actions */
     private function workerOf(array $actions, CallTime $callTime, PlaceShare $share): Worker
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
-        $waiting = new WaitingJobs($reads, $this->databases->main->engine);
+        $scheduler = new Scheduler($reads, $transaction, $this->needs->schedules->all);
+        $waiting = new WaitingJobs($reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($transaction);
         $signals = new WorkerSignals();
         $runner = new JobRunner($transaction, $reads, $queue, $callTime, $signals, $this->clock);
 
-        return new Worker($waiting, $queue, $runner, $signals, $share, $this->clock, $actions);
+        return new Worker($scheduler, $waiting, $queue, $runner, $signals, $share, $this->clock);
     }
 }

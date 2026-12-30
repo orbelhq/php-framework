@@ -37,10 +37,17 @@ final readonly class QueueCheck
     {
         foreach ($this->jobs->of($group, 1) as $job) {
             throw new LogicException(
-                "{$job->action} does not listen to {$job->event} any more, and its job {$job->id} is not done. "
+                "{$job->action} " . self::whatIsLost($job) . " any more, and its job {$job->id} is not done. "
                 . self::adviceFor($job),
             );
         }
+    }
+
+    private static function whatIsLost(StoredJob $job): string
+    {
+        return in_array($job->event, [Schedule::TIME, Schedule::ITEM], true)
+            ? 'does not have this schedule'
+            : "does not listen to {$job->event}";
     }
 
     private function refuseUnreadableJob(): void

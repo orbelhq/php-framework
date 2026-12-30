@@ -162,7 +162,7 @@ final class WorkerTest extends TestCase
         );
         $workshop->record('b1');
         $workshop->record('b2');
-        $workshop->queue()->take($workshop->firstAction()->listener);
+        $workshop->queue()->take($workshop->firstAction()->declared);
 
         self::assertFalse($workshop->work());
     }
@@ -182,7 +182,7 @@ final class WorkerTest extends TestCase
         $workshop = Workshop::selling(TestDatabase::withCrates('sqlite:'), static fn() => self::fail('It began.'));
         $workshop->record('b1');
         $share = new PlaceShare(Workshop::folder(), 2);
-        $listener = $workshop->firstAction()->listener;
+        $listener = $workshop->firstAction()->declared;
         $work = static fn(): bool => $workshop->work();
 
         $share->during($listener, static fn(): bool => $share->during($listener, $work));

@@ -7,6 +7,8 @@ namespace Orbel\Tests\Jobs;
 use Closure;
 use Orbel\Jobs\ChildProcess;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Persistence\Statement;
+use Orbel\Tests\Persistence\TestDatabase;
 use RuntimeException;
 
 /** Processes that a test starts: they end at once, before PHPUnit sees the end of a test there. */
@@ -31,6 +33,26 @@ final readonly class Children
         foreach ([...WorkerSignals::ORDERS_TO_STOP, SIGALRM] as $signal) {
             pcntl_signal($signal, SIG_DFL);
         }
+    }
+
+    /** @return int the process that stops this program once this query finds nothing */
+    public static function stopWhenEmpty(TestDatabase $database, string $sql): int
+    {
+        $process = pcntl_fork();
+
+        if ($process === 0) {
+            $rows = Statement::of($sql, []);
+            $own = $database->again()->connection;
+
+            for ($look = 0; $look < 1_000 && $own->rows($rows) !== []; ++$look) {
+                usleep(10_000);
+            }
+
+            posix_kill(posix_getppid(), SIGTERM);
+            posix_kill(posix_getpid(), SIGKILL);
+        }
+
+        return $process;
     }
 
     public static function waitForEnd(ChildProcess $process): void

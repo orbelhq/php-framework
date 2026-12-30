@@ -1,0 +1,4 @@
+CREATE TABLE readings (
+  id VARCHAR(36) PRIMARY KEY, meter VARCHAR(20) NOT NULL, scheduled_for TIMESTAMPTZ(3) NOT NULL,
+  caller_id VARCHAR(255) NOT NULL, version BIGINT NOT NULL
+);

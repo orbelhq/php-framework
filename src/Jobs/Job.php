@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use Orbel\Persistence\Row;
 
 /**
- * What one listener has to do for one event.
+ * What one action has to do once.
  *
  * @internal
  */

@@ -10,7 +10,7 @@ use Orbel\Tests\Jobs\Bakery\WeighBread;
 use Orbel\Tests\Jobs\Bakery\WrapBread;
 use PHPUnit\Framework\TestCase;
 
-final class ListenerCollectorTest extends TestCase
+final class JobCollectorTest extends TestCase
 {
     public function testReadsTheListenersOfAFileInTheirOrder(): void
     {
@@ -25,7 +25,7 @@ final class ListenerCollectorTest extends TestCase
     public function testRefusesAFileWithoutAnyListener(): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('ShippingListeners.php declares no listener.');
+        $this->expectExceptionMessage('ShippingListeners.php declares nothing.');
 
         Declared::by(static function (): void {});
     }

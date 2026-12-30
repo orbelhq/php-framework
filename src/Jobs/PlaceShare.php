@@ -8,7 +8,7 @@ use Closure;
 use SplFileObject;
 
 /**
- * Lets one listener have half of the places at most, and at least one (F18). The system frees the share of a process
+ * Lets one kind of job have half of the places at most, and at least one (F18). The system frees the share of a process
  * that dies.
  *
  * @internal
@@ -20,11 +20,11 @@ final readonly class PlaceShare
 
     /**
      * @param Closure(): bool $work
-     * @return bool false also when the listener has its share already
+     * @return bool false also when these jobs have their share already
      */
-    public function during(Listen $listener, Closure $work): bool
+    public function during(DeclaredJob $declared, Closure $work): bool
     {
-        $name = hash('xxh128', "{$listener->name} {$listener->event}");
+        $name = hash('xxh128', "{$declared->name} {$declared->event}");
 
         for ($number = 1; $number <= $this->most; ++$number) {
             $file = new SplFileObject("{$this->files}-{$name}-{$number}", 'c');
