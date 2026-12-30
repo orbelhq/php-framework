@@ -6,7 +6,6 @@ namespace Pricing\Prices\Infrastructure;
 
 use Orbel\Application\Caller;
 use Orbel\Cache\Cache;
-use Orbel\Persistence\Reads;
 use Override;
 use Pricing\Prices\Application\DescribedPriceView;
 use Pricing\Prices\Application\PriceQueries;
@@ -17,15 +16,15 @@ final readonly class SqlPriceQueries implements PriceQueries
 {
     private const int HOUR = 3_600;
 
-    private const int MONTH = 31 * 86_400;
+    private const int YEAR = 365 * 86_400;
 
-    public function __construct(private Reads $reads, private Cache $cache) {}
+    public function __construct(private PriceReader $prices, private Cache $cache) {}
 
     #[Override]
     public function getPrice(Caller $caller, PriceId $priceId): PriceView
     {
         return $this->cache
-            ->remember("price:{$priceId->value}", self::HOUR, fn() => $this->read($priceId))
+            ->remember("price:{$priceId->value}", self::HOUR, fn() => $this->prices->read($priceId))
             ->get(PriceView::class);
     }
 
@@ -33,7 +32,7 @@ final readonly class SqlPriceQueries implements PriceQueries
     public function getBriefReading(Caller $caller, PriceId $priceId): PriceView
     {
         return $this->cache
-            ->remember("brief-reading:{$priceId->value}", 1, fn() => $this->read($priceId))
+            ->remember("brief-reading:{$priceId->value}", 1, fn() => $this->prices->read($priceId))
             ->get(PriceView::class);
     }
 
@@ -41,7 +40,7 @@ final readonly class SqlPriceQueries implements PriceQueries
     public function getLongReading(Caller $caller, PriceId $priceId): PriceView
     {
         return $this->cache
-            ->remember("long-reading:{$priceId->value}", self::MONTH, fn() => $this->read($priceId))
+            ->remember("long-reading:{$priceId->value}", self::YEAR, fn() => $this->prices->read($priceId))
             ->get(PriceView::class);
     }
 
@@ -69,34 +68,20 @@ final readonly class SqlPriceQueries implements PriceQueries
             ->get(DescribedPriceView::class);
     }
 
-    private function read(PriceId $priceId): PriceView
-    {
-        $price = array_first($this->reads->rows('SELECT amount FROM prices WHERE id = ?', $priceId));
-
-        return new PriceView($priceId, $price?->integer('amount') ?? 0, bin2hex(random_bytes(8)));
-    }
-
     private function readSlowly(PriceId $priceId): PriceView
     {
         sleep(1);
 
-        return $this->read($priceId);
+        return $this->prices->read($priceId);
     }
 
     private function readLarge(PriceId $priceId): DescribedPriceView
     {
-        return $this->describe($priceId, str_repeat('é', 100_000));
+        return $this->prices->describe($priceId, str_repeat('é', 100_000));
     }
 
     private function readOversized(PriceId $priceId): DescribedPriceView
     {
-        return $this->describe($priceId, bin2hex(random_bytes(1_500_000)));
-    }
-
-    private function describe(PriceId $priceId, string $description): DescribedPriceView
-    {
-        $price = $this->read($priceId);
-
-        return new DescribedPriceView($priceId, $price->amount, $price->reading, $description);
+        return $this->prices->describe($priceId, bin2hex(random_bytes(1_500_000)));
     }
 }

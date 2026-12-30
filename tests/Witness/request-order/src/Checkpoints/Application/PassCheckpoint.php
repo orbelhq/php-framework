@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RequestOrder\Checkpoints\Application;
 
 use Orbel\Application\Caller;
+use Orbel\Observability\Log;
 use RequestOrder\Checkpoints\Domain\Errors\CheckpointRefused;
 use RuntimeException;
 
@@ -15,6 +16,7 @@ final readonly class PassCheckpoint
     public function run(Caller $caller, PassCheckpointInput $input): void
     {
         Checkpoint::pass('action');
+        Log::debug('door.passed', 'Door passed', ['door.length' => mb_strlen($input->door)]);
 
         match ($input->outcome) {
             Outcome::Done => null,

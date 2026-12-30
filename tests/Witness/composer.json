@@ -11,10 +11,12 @@
             "Accounts\\": "src/",
             "Circle\\": "src/",
             "ClosedRoute\\": "src/",
+            "Courier\\": "src/",
             "Double\\": "src/",
             "Energy\\": "src/",
             "FeatureAnswer\\": "src/",
             "FeatureInput\\": "src/",
+            "KeptText\\": "src/",
             "LimitName\\": "src/",
             "LimitText\\": "src/",
             "Missing\\": "src/",
@@ -33,13 +35,13 @@
         "post-autoload-dump": [
             "cp -r vendor accounts/",
             "cp -r vendor cache/",
+            "cp -r vendor cache/faults/kept-text/",
+            "cp -r vendor empty/",
             "cp -r vendor jobs/",
+            "cp -r vendor project-settings/",
             "cp -r vendor request-order/",
             "cp -r vendor schedules/",
-            "rm -rf jobs/without-statistics",
-            "cp -r jobs without-statistics",
-            "rm -r without-statistics/src/Statistics",
-            "mv without-statistics jobs/"
+            "sh write-versions.sh"
         ]
     }
 }

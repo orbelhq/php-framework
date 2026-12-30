@@ -9,5 +9,5 @@ use Printshop\Orders\Domain\OrderId;
 
 final readonly class OrderView extends View
 {
-    public function __construct(public OrderId $id) {}
+    public function __construct(public OrderId $id, public int $noteCount) {}
 }
