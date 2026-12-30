@@ -8,6 +8,8 @@ use Closure;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Tests\Http\Client\Parcels\ParcelResponse;
+use Orbel\Tests\Http\Client\Parcels\Quote;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -103,6 +105,51 @@ final class AnswerReaderTest extends TestCase
         );
 
         self::assertSame('The answer of the service is not JSON.', $error->getMessage());
+    }
+
+    #[TestDox('Reads $sent as $value')]
+    #[TestWith(['12.50', '12.5'])]
+    #[TestWith(['0.1234567890123456789', '0.1234567890123456789'])]
+    #[TestWith(['7', '7'])]
+    #[TestWith(['"12.50"', '12.5'])]
+    public function testKeepsAllTheDigitsOfANumber(string $sent, string $value): void
+    {
+        $prices = new HttpResponse(200, "{\"prices\":[{$sent}]}")->read(Quote::class)->prices;
+
+        self::assertSame([$value], array_column($prices, 'value'));
+    }
+
+    public function testReadsTheNumberOfAnObjectOfTheProject(): void
+    {
+        $quote = new HttpResponse(200, '{"prices":[],"weight":0.75}')->read(Quote::class);
+
+        self::assertSame('0.75', $quote->weight?->kilograms->value);
+    }
+
+    public function testReadsAListOfAnySize(): void
+    {
+        $prices = json_encode(range(1, 1_001), JSON_THROW_ON_ERROR);
+
+        self::assertCount(1_001, new HttpResponse(200, "{\"prices\":{$prices}}")->read(Quote::class)->prices);
+    }
+
+    public function testGivesTheDefaultOfAnOptionalFieldThatIsNull(): void
+    {
+        $quote = new HttpResponse(200, '{"prices":[],"days":null,"label":null}')->read(Quote::class);
+
+        self::assertSame([1, 'standard'], [$quote->days, $quote->label]);
+    }
+
+    #[TestWith(['{"prices":null}', 'prices required'], 'nothing in a required field')]
+    #[TestWith(['{"prices":[1e3]}', 'prices.0 invalid_number'], 'a power')]
+    #[TestWith(['{"prices":[true]}', 'prices.0 wrong_type'], 'not a number')]
+    #[TestWith(['{"prices":[],"days":1.0}', 'days wrong_type'], 'a point in a whole number')]
+    #[TestWith(['{"prices":[],"label":1.5}', 'label wrong_type'], 'a number in a text')]
+    public function testRefusesAValueOfAnotherType(string $body, string $wrong): void
+    {
+        $error = self::failureOf(static fn(): object => new HttpResponse(200, $body)->read(Quote::class));
+
+        self::assertStringEndsWith(": {$wrong}.", $error->getMessage());
     }
 
     /** @param Closure(): mixed $read */

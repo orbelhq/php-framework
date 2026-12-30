@@ -7,6 +7,7 @@ namespace Orbel\Tests\Lock;
 use Orbel\Lock\LockTaken;
 use Orbel\Lock\RedisLocks;
 use Orbel\Tests\Cache\TestRedis;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RedisLocksTest extends TestCase
@@ -51,6 +52,26 @@ final class RedisLocksTest extends TestCase
         $locks->release('import', 'first');
 
         self::assertSame('second', $redis->server->get('lock:import'));
+    }
+
+    /** @param array<string, string> $expected */
+    #[TestWith(['first', ['import' => 'first']], 'the lock becomes a value')]
+    #[TestWith(['second', ['lock:import' => 'first']], 'another owner changes nothing')]
+    #[TestWith(['first', ['import' => 'an answer'], 'an answer'], 'a value stays')]
+    public function testTurnsOnlyItsLockIntoAValue(string $owner, array $expected, string $kept = ''): void
+    {
+        $redis = TestRedis::empty();
+        $locks = new RedisLocks($redis->client());
+        $locks->take('import', 'first', 60);
+
+        if ($kept !== '') {
+            $redis->server->set('import', $kept);
+        }
+
+        $locks->turnIntoValue('import', $owner, 90);
+
+        $names = array_keys($redis->lives());
+        self::assertSame($expected, array_combine($names, array_map($redis->server->get(...), $names)));
     }
 
     public function testLeavesNoLockThatRedisTakesLater(): void

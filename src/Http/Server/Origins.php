@@ -97,8 +97,18 @@ final readonly class Origins
         return $this->allows($request) ? [
             ...$named,
             'Access-Control-Allow-Origin' => $request->header('Origin'),
-            'Access-Control-Expose-Headers' => implode(', ', self::READABLE_HEADERS),
+            'Access-Control-Expose-Headers' => self::readable(array_keys($headers)),
         ] : $named;
+    }
+
+    /** @param list<string> $names the headers of the answer, with the ones that a middleware adds */
+    private static function readable(array $names): string
+    {
+        $known = array_map(strtolower(...), self::READABLE_HEADERS);
+        $added = array_filter($names, static fn(string $name): bool => !Response::isOfTheCore($name)
+            && !in_array(strtolower($name), [...$known, 'vary'], true));
+
+        return implode(', ', [...self::READABLE_HEADERS, ...$added]);
     }
 
     private function allows(Request $request): bool

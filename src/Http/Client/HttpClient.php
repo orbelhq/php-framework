@@ -42,7 +42,7 @@ final readonly class HttpClient implements Client
         $call = fn(): HttpResponse => $this->call($machine, $request, $end);
 
         return $request->canBeRepeated()
-            ? new Retries(fn(): bool => $this->breaker->isOpen($service), $end)->run($call)
+            ? new Retries(fn(): bool => $this->breaker->isOpen($service), $end)->run($request, $call)
             : $call();
     }
 

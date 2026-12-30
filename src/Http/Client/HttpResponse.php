@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use JsonException;
 use Orbel\Files\FileContent;
+use Orbel\Http\Message\ExactJson;
 
 /** What another service answered. */
 final readonly class HttpResponse
@@ -53,9 +54,9 @@ final readonly class HttpResponse
      */
     public function json(): array
     {
-        $read = $this->decoded(JSON_OBJECT_AS_ARRAY);
+        $read = json_decode($this->body, associative: true);
 
-        return is_array($read) ? $read : throw new ServiceFailed('The answer of the service is not JSON.', $this);
+        return is_array($read) ? $read : throw $this->isNotJson();
     }
 
     /**
@@ -68,7 +69,7 @@ final readonly class HttpResponse
      */
     public function read(string $type): object
     {
-        return new AnswerReader($this, $type)->one($this->decoded());
+        return new AnswerReader($this, $type)->one($this->exactJson());
     }
 
     /**
@@ -81,7 +82,7 @@ final readonly class HttpResponse
      */
     public function readList(string $type): array
     {
-        return new AnswerReader($this, $type)->all($this->decoded());
+        return new AnswerReader($this, $type)->all($this->exactJson());
     }
 
     /** The whole answer as a file. The project gives the name: the one of the service can be anything. */
@@ -113,12 +114,17 @@ final readonly class HttpResponse
         return ['status' => $this->status];
     }
 
-    private function decoded(int $flags = 0): mixed
+    private function exactJson(): mixed
     {
         try {
-            return json_decode($this->body, flags: $flags | JSON_THROW_ON_ERROR);
+            return ExactJson::read($this->body);
         } catch (JsonException) {
-            throw new ServiceFailed('The answer of the service is not JSON.', $this);
+            throw $this->isNotJson();
         }
+    }
+
+    private function isNotJson(): ServiceFailed
+    {
+        return new ServiceFailed('The answer of the service is not JSON.', $this);
     }
 }

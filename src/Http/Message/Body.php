@@ -12,6 +12,22 @@ final class Body
 {
     public static function read(Request $request, int $maxBytes): stdClass
     {
+        $text = self::text($request, $maxBytes);
+
+        if ($text === '') {
+            return new stdClass();
+        }
+
+        if (preg_match('#\Aapplication/json\s*(?:;|\z)#i', $request->header('Content-Type')) !== 1) {
+            throw new Problem(415, 'unsupported_media_type', 'The body must be application/json.');
+        }
+
+        return self::json($text);
+    }
+
+    /** @throws Problem when it is too large, or when the caller did not finish it */
+    public static function text(Request $request, int $maxBytes): string
+    {
         $announced = $request->header('Content-Length');
 
         // The caller is told before it sends everything.
@@ -21,19 +37,7 @@ final class Body
 
         $text = ($request->body)($maxBytes + 1);
 
-        if ($text === '') {
-            return new stdClass();
-        }
-
-        if (strlen($text) > $maxBytes) {
-            throw self::tooLarge();
-        }
-
-        if (preg_match('#\Aapplication/json\s*(?:;|\z)#i', $request->header('Content-Type')) !== 1) {
-            throw new Problem(415, 'unsupported_media_type', 'The body must be application/json.');
-        }
-
-        return self::json($text);
+        return strlen($text) > $maxBytes ? throw self::tooLarge() : $text;
     }
 
     private static function json(string $text): stdClass

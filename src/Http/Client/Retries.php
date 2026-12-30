@@ -18,7 +18,7 @@ final readonly class Retries
     private const array WORTH_ANOTHER_CALL = [429, 502, 503, 504];
 
     /** The next call needs this time to be useful. */
-    private const int SHORTEST_CALL_IN_NANOSECONDS = 1_000_000_000;
+    private const int SHORTEST_CALL_IN_MICROSECONDS = 1_000_000;
 
     private const int SHORTEST_WAIT_IN_MICROSECONDS = 50_000;
 
@@ -31,7 +31,7 @@ final readonly class Retries
     public function __construct(private Closure $isBreakerOpen, private int $end) {}
 
     /** @param Closure(): HttpResponse $call */
-    public function run(Closure $call): HttpResponse
+    public function run(HttpRequest $request, Closure $call): HttpResponse
     {
         $uncertain = null;
 
@@ -42,10 +42,10 @@ final readonly class Retries
                 return $result;
             }
 
-            // Nobody knows what this call did, and no later answer tells it.
-            $uncertain ??= $result instanceof ServiceFailed ? $result : null;
+            // Nobody knows what this call changed, and no later refusal tells it.
+            $uncertain ??= $result instanceof ServiceFailed && !$request->onlyReads() ? $result : null;
 
-            if ($left === 0 || !self::isWorthAnotherCall($result) || !$this->wait()) {
+            if ($left === 0 || !self::isWorthAnotherCall($result) || !$this->wait($result->response)) {
                 throw $uncertain ?? $result;
             }
         }
@@ -68,18 +68,46 @@ final readonly class Retries
             : in_array($error->response->status, self::WORTH_ANOTHER_CALL, true);
     }
 
-    /** By chance, so that all the callers do not come back together. */
-    private function wait(): bool
+    /** @return bool false when another call would not help */
+    private function wait(?HttpResponse $response): bool
     {
-        $microseconds = random_int(self::SHORTEST_WAIT_IN_MICROSECONDS, self::LONGEST_WAIT_IN_MICROSECONDS);
-        $isInTime = hrtime(true) + $microseconds * 1_000 + self::SHORTEST_CALL_IN_NANOSECONDS < $this->end;
+        $microseconds = self::pause($response);
 
-        if (!$isInTime || ($this->isBreakerOpen)()) {
+        if (!$this->isInTime($microseconds) || ($this->isBreakerOpen)()) {
             return false;
         }
 
-        usleep($microseconds);
+        self::sleep(hrtime(true) + $microseconds * 1_000);
 
-        return true;
+        return $this->isStillCalled();
+    }
+
+    /** @param int $end as `hrtime()` says it: a signal cuts a pause short */
+    private static function sleep(int $end): void
+    {
+        for ($left = $end - hrtime(true); $left > 0; $left = $end - hrtime(true)) {
+            time_nanosleep(intdiv($left, 1_000_000_000), $left % 1_000_000_000);
+        }
+    }
+
+    private function isInTime(int $microseconds): bool
+    {
+        return $microseconds + self::SHORTEST_CALL_IN_MICROSECONDS < intdiv($this->end - hrtime(true), 1_000);
+    }
+
+    /** Another caller can find that the service does not work during a long wait. */
+    private function isStillCalled(): bool
+    {
+        return !($this->isBreakerOpen)();
+    }
+
+    /** By chance when the service asks for nothing, so that all the callers do not come back together. */
+    private static function pause(?HttpResponse $response): int
+    {
+        $seconds = $response?->retryAfter();
+
+        return $seconds === null
+            ? random_int(self::SHORTEST_WAIT_IN_MICROSECONDS, self::LONGEST_WAIT_IN_MICROSECONDS)
+            : $seconds * 1_000_000;
     }
 }

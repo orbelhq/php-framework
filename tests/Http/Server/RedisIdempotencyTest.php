@@ -123,6 +123,8 @@ final class RedisIdempotencyTest extends TestCase
         } catch (DatabaseError) {
             self::assertEqualsWithDelta(86_400, (int) implode(' ', $redis->lives()), 2);
         }
+
+        self::assertRefusesTheResultAsUnknown($redis);
     }
 
     public function testDoesNothingWithoutRedis(): void
@@ -159,7 +161,7 @@ final class RedisIdempotencyTest extends TestCase
 
         self::assertSame(201, $response->status);
         self::assertEqualsWithDelta(86_400, (int) implode(' ', $redis->lives()), 2);
-        self::assertStringStartsWith('lock:', implode(' ', array_keys($redis->lives())));
+        self::assertRefusesTheResultAsUnknown($redis);
     }
 
     public function testSaysWhyTheWorkFailedWhenRedisIsLostToo(): void
@@ -174,6 +176,21 @@ final class RedisIdempotencyTest extends TestCase
 
             throw new RuntimeException('The work fails.');
         });
+    }
+
+    private static function assertRefusesTheResultAsUnknown(TestRedis $redis): void
+    {
+        $answer = null;
+
+        try {
+            self::doOnce($redis, static fn(): Response => self::fail('The work is done twice.'));
+        } catch (Problem $refusal) {
+            $answer = $refusal->response();
+        }
+
+        self::assertSame([409, 'idempotency_result_unknown'], [$answer?->status, $answer?->errorCode]);
+        self::assertArrayNotHasKey('Retry-After', $answer->headers ?? []);
+        self::assertCount(1, $redis->lives());
     }
 
     private static function firstRequest(TestRedis $redis): void
