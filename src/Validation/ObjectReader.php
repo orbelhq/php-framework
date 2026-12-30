@@ -22,8 +22,12 @@ final readonly class ObjectReader implements ValueReader
      * @param array<string, Field> $fields by the name that the caller writes
      * @param array<string, self> $parts by property: their fields are beside the others, such as `limit` and `cursor`
      */
-    public function __construct(private ReflectionClass $class, public array $fields, private array $parts = [])
-    {
+    public function __construct(
+        private ReflectionClass $class,
+        public array $fields,
+        private array $parts = [],
+        private Sender $sender = Sender::Caller,
+    ) {
         $hasConstructor = $class->getConstructor() !== null;
         $this->properties = $hasConstructor ? null : array_column($class->getProperties(), null, 'name');
     }
@@ -37,7 +41,7 @@ final readonly class ObjectReader implements ValueReader
             return null;
         }
 
-        $given = get_object_vars($sent);
+        $given = $this->sender->fieldsOf(get_object_vars($sent), $this->fields);
         $values = $this->values($given, $path);
 
         $ofTheParts = array_column($this->parts, 'fields');

@@ -26,18 +26,49 @@ final readonly class HttpResponse
      */
     public function json(): array
     {
-        try {
-            $read = json_decode($this->body, true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            $read = null;
-        }
+        $read = $this->decoded(JSON_OBJECT_AS_ARRAY);
 
         return is_array($read) ? $read : throw new ServiceFailed('The answer of the service is not JSON.', $this);
+    }
+
+    /**
+     * Checks the answer as an input. A field `$trackingNumber` also reads `tracking_number`.
+     *
+     * @template T of object
+     * @param class-string<T> $type
+     * @return T
+     * @throws ServiceFailed when a field is missing or wrong
+     */
+    public function read(string $type): object
+    {
+        return new AnswerReader($this, $type)->one($this->decoded());
+    }
+
+    /**
+     * Checks each object of a list, as `read()` does for one.
+     *
+     * @template T of object
+     * @param class-string<T> $type
+     * @return list<T>
+     * @throws ServiceFailed when a field is missing or wrong
+     */
+    public function readList(string $type): array
+    {
+        return new AnswerReader($this, $type)->all($this->decoded());
     }
 
     /** @return array{status: int} never what a service says about a person (B46) */
     public function __debugInfo(): array
     {
         return ['status' => $this->status];
+    }
+
+    private function decoded(int $flags = 0): mixed
+    {
+        try {
+            return json_decode($this->body, flags: $flags | JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new ServiceFailed('The answer of the service is not JSON.', $this);
+        }
     }
 }
