@@ -15,10 +15,11 @@ use stdClass;
 final readonly class ActionSignature
 {
     /**
-     * @param array<string, ReflectionParameter> $address by name, in the order of the address
+     * @param list<string> $addressNames in their order
+     * @param array<string, ReflectionParameter> $address the ones that are parameters, by name
      * @param class-string $input `stdClass` when the action receives nothing else
      */
-    private function __construct(public array $address, public string $input) {}
+    private function __construct(public array $addressNames, public array $address, public string $input) {}
 
     public static function of(ActionMethod $call, string $path): self
     {
@@ -32,16 +33,39 @@ final readonly class ActionSignature
             throw new LogicException("{$call->name()} begins with (Caller \$caller) (E6).");
         }
 
-        preg_match_all('/\{(\w+)\}/', $path, $names);
-        $address = array_intersect_key($parameters, array_flip($names[1]));
+        preg_match_all('/\{(\w+)\}/', $path, $found);
+        $names = $found[1];
+        $address = array_intersect_key($parameters, array_flip($names));
+        $input = self::input($call, array_values(array_diff_key($parameters, $address)));
+        $signature = new self($names, $address, $input);
 
-        if (array_keys($address) !== $names[1]) {
-            throw new LogicException(
-                "{$call->name()} receives each value of {$path} by its name, in the same order (E2).",
-            );
+        if (!$signature->receivesTheAddress()) {
+            throw self::refusal($call, $path);
         }
 
-        return new self($address, self::input($call, array_values(array_diff_key($parameters, $address))));
+        return $signature;
+    }
+
+    public static function refusal(ActionMethod $call, string $path): LogicException
+    {
+        return new LogicException(
+            "{$call->name()} receives each value of {$path} by its name, once and in the same order. When it also "
+            . 'receives other fields, the first value is a parameter, and the second one a field of its input (E2).',
+        );
+    }
+
+    /** @return list<string> the values of the address that are fields of the input */
+    public function namesInInput(): array
+    {
+        return array_slice($this->addressNames, count($this->address));
+    }
+
+    /** With an input, only the first value is a parameter: it says which aggregate changes. */
+    private function receivesTheAddress(): bool
+    {
+        $parameters = $this->hasInput() ? array_slice($this->addressNames, 0, 1) : $this->addressNames;
+
+        return array_keys($this->address) === $parameters;
     }
 
     public function hasInput(): bool

@@ -18,13 +18,19 @@ final class Parcel extends AggregateRoot
         public readonly ?Money $insurance,
         public readonly ?Floor $floor,
         #[ListOf(ParcelLine::class)]
-        public readonly array $lines,
+        public private(set) array $lines,
     ) {}
 
     public function correct(?string $label, ?int $priority): void
     {
         $this->label = $label ?? $this->label;
         $this->handling = $this->handling->prioritized($priority ?? $this->handling->priority);
+    }
+
+    /** @param list<ParcelLine> $lines */
+    public function repack(array $lines): void
+    {
+        $this->lines = $lines;
     }
 
     public function weigh(int $grams): void
