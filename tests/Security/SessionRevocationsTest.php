@@ -35,11 +35,25 @@ final class SessionRevocationsTest extends TestCase
         $counter = SessionCounter::on(TestDatabase::withCrates($server));
         [$caller, $start] = [$counter->caller(), 0];
         $counter->onAnotherServer()->endAll('ada', static function () use (&$start): void {
-            usleep(20_000);
+            usleep(100_000);
             $start = hrtime(true);
-            usleep(20_000);
+            usleep(100_000);
         });
         $counter->clock->advance(intdiv(hrtime(true) - $start, 1_000) . ' microseconds');
+
+        $this->expectException(WrongCredentials::class);
+
+        $counter->signIn('ada', $caller);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testOpensNothingForAnEarlierRequestOnABusyServer(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $caller = $counter->caller();
+        $counter->onAnotherServer()->endAll('ada');
+        $counter->clock->advance('50 milliseconds');
+        $counter->clock->stopAroundNextRead(200);
 
         $this->expectException(WrongCredentials::class);
 
@@ -104,6 +118,17 @@ final class SessionRevocationsTest extends TestCase
             $counter->endAll('ada');
             self::assertSame('ada', $counter->holder($counter->signIn('ada')->token), "Time {$time}");
         }
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testOpensASessionRightAfterTheEndOfAllOnABusyServer(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->endAll('ada');
+        $caller = $counter->caller();
+        $counter->clock->stopAroundNextRead(50);
+
+        self::assertSame('ada', $counter->holder($counter->signIn('ada', $caller)->token));
     }
 
     /** Another server only knows what is stored. */
