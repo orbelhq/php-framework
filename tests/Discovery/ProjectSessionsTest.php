@@ -17,6 +17,7 @@ use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\ProjectSessions;
 use Orbel\Discovery\ProjectStores;
 use Orbel\Discovery\Substitutes;
+use Orbel\Observability\Tracer;
 use Orbel\Security\NewSession;
 use Orbel\Security\SessionStart;
 use Orbel\Tests\NewProject;
@@ -72,7 +73,7 @@ final class ProjectSessionsTest extends TestCase
         $project = new ProjectFolder(self::projectWith('Members'));
         $needs = new ProjectNeeds($settings, $project);
         $real = Substitutes::none(new SystemClock());
-        $databases = new ProjectDatabases($settings, $project, $needs, $real);
+        $databases = new ProjectDatabases($settings, $project, $needs, $real, new Tracer());
         $stores = new ProjectStores($settings, $databases->transaction, new SystemClock());
         $sessions = new ProjectSessions($settings, $needs, $databases, $stores, $real);
         $sessions->factory->chosenStore->note();

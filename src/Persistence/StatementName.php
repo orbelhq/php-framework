@@ -12,7 +12,8 @@ namespace Orbel\Persistence;
 final class StatementName
 {
     private const array KNOWN = [
-        'SELECT', 'WITH', 'INSERT', 'UPDATE', 'DELETE', 'BEGIN', 'START', 'SET', 'COMMIT', 'CREATE', 'ALTER', 'DROP',
+        'SELECT', 'WITH', 'INSERT', 'UPDATE', 'DELETE', 'BEGIN', 'START', 'SET', 'COMMIT', 'ROLLBACK',
+        'CREATE', 'ALTER', 'DROP', 'PRAGMA',
     ];
 
     public static function of(string $sql): string

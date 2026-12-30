@@ -4,20 +4,26 @@ declare(strict_types=1);
 
 namespace Orbel\Observability;
 
+use Override;
+
 /**
  * The failures that wait for a service that reads the envelopes of Sentry (O23):
  * https://develop.sentry.dev/sdk/foundations/envelopes/
  *
  * @internal
  */
-final readonly class FailureExport
+final readonly class FailureExport implements Export
 {
     private const string TYPE = 'application/x-sentry-envelope';
 
     private SendingQueue $waiting;
 
-    public function __construct(public SentryAddress $address)
+    #[Override]
+    public string $url;
+
+    public function __construct(private SentryAddress $address)
     {
+        $this->url = $address->url;
         $this->waiting = new SendingQueue('failures');
     }
 
@@ -27,24 +33,26 @@ final readonly class FailureExport
         $this->waiting->add($report);
     }
 
+    #[Override]
     public function isEmpty(): bool
     {
         return $this->waiting->isEmpty();
     }
 
+    #[Override]
     public function next(): ?ExportMessage
     {
         $report = $this->waiting->take();
 
         return $report === null ? null : new ExportMessage(
-            $this->address->url,
+            $this->url,
             $this->address->headers(),
             self::TYPE,
             self::envelope($report),
         );
     }
 
-    /** @param string $errorType the status that the service answered, or the class of the error */
+    #[Override]
     public function logLoss(string $errorType): void
     {
         Log::warn('sentry.failed', 'SENTRY_DSN did not receive a failure', ['error.type' => $errorType]);

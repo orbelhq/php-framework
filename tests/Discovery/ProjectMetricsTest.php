@@ -14,6 +14,7 @@ use Orbel\Discovery\Substitutes;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
+use Orbel\Observability\Tracer;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
 use Override;
@@ -102,7 +103,8 @@ final class ProjectMetricsTest extends TestCase
         $settings = new CoreSettings(['DATABASE_URL' => $base->address]);
         $project = new ProjectFolder(__DIR__ . "/../Witness/{$witness}");
         $needs = new ProjectNeeds($settings, $project);
-        $databases = new ProjectDatabases($settings, $project, $needs, Substitutes::none(new SystemClock()));
+        $real = Substitutes::none(new SystemClock());
+        $databases = new ProjectDatabases($settings, $project, $needs, $real, new Tracer());
 
         return new ProjectMetrics($needs, $databases);
     }

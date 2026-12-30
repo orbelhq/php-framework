@@ -15,8 +15,8 @@ final class Steps
 {
     private const int SLOW_IN_MILLISECONDS = 500;
 
-    /** @var array<string, int> in nanoseconds, by step */
-    private array $durations = [];
+    /** @var list<StepTime> one after the other */
+    public private(set) array $times = [];
 
     private int $enteredAt;
 
@@ -35,7 +35,8 @@ final class Steps
     public static function ofARequest(int $waiting = 0): self
     {
         $steps = new self(RequestStep::Route, self::now(...));
-        $steps->durations[RequestStep::Queue->value] = $waiting;
+        $arrival = $steps->enteredAt - $waiting;
+        $steps->times[] = new StepTime(RequestStep::Queue->value, $arrival, $steps->enteredAt);
 
         return $steps;
     }
@@ -66,24 +67,23 @@ final class Steps
     public function record(): void
     {
         $now = ($this->nanoseconds)();
-        $before = $this->durations[$this->current->value] ?? 0;
-        $this->durations[$this->current->value] = $before + $now - $this->enteredAt;
+        $this->times[] = new StepTime($this->current->value, $this->enteredAt, $now);
         $this->enteredAt = $now;
     }
 
     public function milliseconds(): float
     {
-        return self::inMilliseconds(array_sum($this->durations));
+        return self::inMilliseconds(array_sum($this->durations()));
     }
 
     public function seconds(): float
     {
-        return array_sum($this->durations) / 1e9;
+        return array_sum($this->durations()) / 1e9;
     }
 
     public function addTo(Metrics $metrics): void
     {
-        foreach ($this->durations as $step => $duration) {
+        foreach ($this->durations() as $step => $duration) {
             $metrics->add(Metric::StepSeconds, [$this->route, $step], $duration / 1e9);
             $metrics->add(Metric::StepCount, [$this->route, $step]);
         }
@@ -100,11 +100,23 @@ final class Steps
     {
         $fields = [];
 
-        foreach ($this->durations as $step => $duration) {
+        foreach ($this->durations() as $step => $duration) {
             $fields["step.{$step}_ms"] = self::inMilliseconds($duration);
         }
 
         return $fields;
+    }
+
+    /** @return array<string, int> in nanoseconds, by step */
+    private function durations(): array
+    {
+        $durations = [];
+
+        foreach ($this->times as $time) {
+            $durations[$time->step] = ($durations[$time->step] ?? 0) + $time->end - $time->start;
+        }
+
+        return $durations;
     }
 
     private static function now(): int

@@ -12,6 +12,8 @@ use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\JobCalls;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
+use Orbel\Observability\TraceContext;
+use Orbel\Observability\Tracer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -19,8 +21,6 @@ use PHPUnit\Framework\TestCase;
 
 final class HttpClientTest extends TestCase
 {
-    private const string TRACE = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00';
-
     #[TestDox('Says that a service that answers $status did nothing')]
     #[TestWith([401])]
     #[TestWith([402])]
@@ -202,9 +202,13 @@ final class HttpClientTest extends TestCase
 
     public function testPassesTheTraceOn(): void
     {
-        $response = new HttpRequest(Service::client(trace: self::TRACE))->get(Service::url());
+        $trace = TraceContext::from('');
+        $tracer = new Tracer();
+        $tracer->begin($trace);
 
-        self::assertSame(self::TRACE, Service::headers($response)['traceparent'] ?? '');
+        $response = new HttpRequest(Service::client(tracer: $tracer))->get(Service::url());
+
+        self::assertSame($trace->traceparent(), Service::headers($response)['traceparent'] ?? '');
         self::assertArrayNotHasKey('traceparent', Service::headers(Service::request()->get(Service::url())));
     }
 }

@@ -8,8 +8,8 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
-use Orbel\Observability\Metric;
 use Orbel\Observability\Metrics;
+use Orbel\Observability\Tracer;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;
@@ -31,8 +31,11 @@ final class Connection implements Source
 
     private readonly ThreadConnection $held;
 
-    public function __construct(private readonly Engine $usual, private readonly Metrics $metrics)
-    {
+    public function __construct(
+        private readonly Engine $usual,
+        private readonly Metrics $metrics,
+        private readonly Tracer $tracer = new Tracer(),
+    ) {
         $this->engine = $usual;
         $this->held = new ThreadConnection($metrics);
     }
@@ -118,7 +121,7 @@ final class Connection implements Source
         $sql = "SELECT {$this->engine->currentTime()}";
         $read = static fn(OpenConnection $server): string => ScalarQuery::value($server, $sql);
 
-        return new DateTimeImmutable($this->timed($sql, $read), new DateTimeZone('UTC'));
+        return new DateTimeImmutable($this->withDatabaseErrors($sql, $read), new DateTimeZone('UTC'));
     }
 
     public function begin(Isolation $isolation): void
@@ -138,7 +141,7 @@ final class Connection implements Source
 
     public function script(string $sql): void
     {
-        $this->timed($sql, static fn(OpenConnection $server) => $server->run($sql));
+        $this->withDatabaseErrors($sql, static fn(OpenConnection $server) => $server->run($sql));
     }
 
     public function refuseUnsafeServer(): void
@@ -208,32 +211,9 @@ final class Connection implements Source
 
     private function result(Statement $statement): Result
     {
-        return $this->timed($statement->sql, static fn(OpenConnection $server): Result => $server->query($statement));
-    }
+        $query = static fn(OpenConnection $server): Result => $server->query($statement);
 
-    /**
-     * @template T
-     * @param Closure(OpenConnection): T $work
-     * @return T
-     */
-    private function timed(string $sql, Closure $work): mixed
-    {
-        return $this->withDatabaseErrors($sql, function (OpenConnection $server) use ($sql, $work): mixed {
-            $start = hrtime(true);
-
-            try {
-                return $work($server);
-            } finally {
-                $this->measure($sql, $start);
-            }
-        });
-    }
-
-    private function measure(string $sql, int $start): void
-    {
-        $labels = [$this->engine->name(), StatementName::of($sql)];
-        $this->metrics->observe(Metric::StatementDuration, (hrtime(true) - $start) / 1e9, $labels);
-        SlowStatement::notice($sql, $start);
+        return $this->withDatabaseErrors($statement->sql, $query);
     }
 
     /**
@@ -257,7 +237,9 @@ final class Connection implements Source
     private function open(): OpenConnection
     {
         try {
-            return $this->engine->open();
+            $server = $this->engine->open();
+
+            return new MeasuredConnection($server, $this->engine->name(), $this->metrics, $this->tracer);
         } catch (SqlError $error) {
             // It quotes the address and never what a person sent, because nothing is sent yet.
             throw new DatabaseError(Failure::ConnectionLost, $error, $error->sentence);

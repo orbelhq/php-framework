@@ -12,6 +12,7 @@ use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\Substitutes;
 use Orbel\Jobs\Cleaning;
+use Orbel\Observability\Tracer;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -85,7 +86,8 @@ final class ProjectCleaningTest extends TestCase
         $project = new ProjectFolder(self::folder($witness));
         $needs = new ProjectNeeds($settings, $project);
 
-        $databases = new ProjectDatabases($settings, $project, $needs, Substitutes::none(new SystemClock()));
+        $real = Substitutes::none(new SystemClock());
+        $databases = new ProjectDatabases($settings, $project, $needs, $real, new Tracer());
 
         return new ProjectCleaning($needs, $databases)->cleaning();
     }

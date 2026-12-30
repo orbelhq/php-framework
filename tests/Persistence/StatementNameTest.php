@@ -15,6 +15,8 @@ final class StatementNameTest extends TestCase
     #[TestWith(['SELECT 1', 'SELECT'])]
     #[TestWith(["insert\ninto orders", 'INSERT'])]
     #[TestWith(['COMMIT', 'COMMIT'])]
+    #[TestWith(['ROLLBACK', 'ROLLBACK'])]
+    #[TestWith(['PRAGMA query_only = ON', 'PRAGMA'])]
     #[TestWith(['EXPLAIN SELECT 1', '_OTHER'])]
     public function testGivesOneWordOfAShortList(string $sql, string $name): void
     {

@@ -14,12 +14,11 @@ final readonly class HttpClient implements Client
     /**
      * @param list<string> $privateHosts each `machine:port` of the network of the project
      * @param Closure(): bool $isInTransaction
-     * @param Closure(): string $traceparent of the request that calls, empty when there is none
      */
     public function __construct(
         private array $privateHosts,
         private Closure $isInTransaction,
-        private Closure $traceparent,
+        private CallTrace $trace,
         private CallTime $time,
         private JobCalls $jobCalls,
         private Breaker $breaker,
@@ -60,7 +59,11 @@ final readonly class HttpClient implements Client
         $service = $address->hostAndPort;
         $transfer = new Transfer($address, $end, $request->limits->megabytes);
         $start = hrtime(true);
-        $response = $this->watched($service, fn() => $transfer->run($request, ($this->traceparent)()));
+        $response = $this->watched($service, fn(): HttpResponse => $this->trace->around(
+            $service,
+            $request->method,
+            static fn(string $traceparent): HttpResponse => $transfer->run($request, $traceparent),
+        ));
         $this->note($service, $start, $response);
 
         return $response->orThrow("{$service} answered {$response->status}.");

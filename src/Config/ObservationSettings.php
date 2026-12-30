@@ -11,6 +11,7 @@ use Orbel\Observability\Logger;
 use Orbel\Observability\Output;
 use Orbel\Observability\SentryAddress;
 use Orbel\Observability\ServiceResource;
+use Orbel\Observability\TraceExport;
 
 /**
  * What the program tells about itself.
@@ -23,15 +24,10 @@ final readonly class ObservationSettings
 
     public function logger(): Logger
     {
-        $service = new ServiceResource(
-            $this->values->text(SettingName::ServiceName, 'app'),
-            $this->values->text(SettingName::ServiceVersion, 'dev'),
-            $this->values->text(SettingName::Environment, 'production'),
-        );
         $lowest = Level::lowest($this->values->text(SettingName::LogLevel, 'info'));
         $hidden = new HiddenFields($this->values->text(SettingName::LogHiddenFields));
 
-        return new Logger(Output::standard(), $service, $lowest, $hidden, $this->failures());
+        return new Logger(Output::standard(), $this->service(), $lowest, $hidden, $this->failures());
     }
 
     /** @return ?FailureExport null when the failures stay in the logs */
@@ -40,5 +36,22 @@ final readonly class ObservationSettings
         $address = $this->values->text(SettingName::SentryDsn);
 
         return $address === '' ? null : new FailureExport(SentryAddress::of($address));
+    }
+
+    /** @return ?TraceExport null when nobody receives the traces */
+    public function traces(): ?TraceExport
+    {
+        $endpoint = $this->values->text(SettingName::OtlpEndpoint);
+
+        return $endpoint === '' ? null : TraceExport::to($endpoint, $this->service());
+    }
+
+    private function service(): ServiceResource
+    {
+        return new ServiceResource(
+            $this->values->text(SettingName::ServiceName, 'app'),
+            $this->values->text(SettingName::ServiceVersion, 'dev'),
+            $this->values->text(SettingName::Environment, 'production'),
+        );
     }
 }

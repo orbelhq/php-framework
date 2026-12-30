@@ -50,6 +50,7 @@ final readonly class CoreSettings
         $this->refuseOpenMetrics();
         $this->workerMetricsAddress();
         $this->observation->logger();
+        $this->observation->traces();
         $this->connections();
         $this->memoryLimit();
         $this->allowedPrivateHosts();

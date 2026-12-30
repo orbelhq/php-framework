@@ -5,10 +5,25 @@ declare(strict_types=1);
 namespace Orbel\Tests\Discovery;
 
 use LogicException;
+use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectExports;
+use Orbel\Discovery\ProjectFolder;
+use Orbel\Http\Message\Request;
+use Orbel\Jobs\PlaceShare;
 use Orbel\Observability\Metrics;
+use Orbel\Observability\Span;
+use Orbel\Observability\SpanKind;
+use Orbel\Observability\Steps;
+use Orbel\Observability\TraceContext;
 use Orbel\Tests\Http\Client\Service;
+use Orbel\Tests\Jobs\Workshop;
+use Orbel\Tests\NewProject;
+use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Observability\SentTrace;
+use Orbel\Tests\Observability\Traces;
+use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\WitnessSite;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
@@ -38,6 +53,53 @@ final class ProjectExportsTest extends TestCase
         self::with($given)->sender->send();
 
         self::assertSame('x', file_get_contents(sys_get_temp_dir() . "/orbel-calls-{$name}"));
+    }
+
+    public function testShowsTheCallsOfARequest(): void
+    {
+        [$service, $context] = [Service::address(), TraceContext::from('')];
+        $settings = self::tracing(TestDatabase::empty('sqlite:'), $service);
+        $root = new CompositionRoot($settings, new ProjectFolder(NewProject::thatCalls($service)));
+        $app = $root->app(Steps::ofAStart());
+        apcu_clear_cache();
+        $root->exports->tracer->begin($context);
+
+        $app->handle(new Request('POST', '/v1/silences', [], static fn(): string => ''), Steps::ofARequest());
+
+        $root->exports->tracer->end(new Span($context, 'request', SpanKind::Server, 0, 1));
+        self::assertSame(['request', 'GET'], self::sentBy($settings)->names());
+    }
+
+    public function testShowsTheStatementsOfAJob(): void
+    {
+        Reader::ofTheLogs();
+        $base = TestDatabase::empty('sqlite:');
+        $site = new WitnessSite('jobs', $base);
+        $order = json_decode($site->call('POST /v1/orders', '{}')->content, associative: true);
+        $id = is_array($order) && is_string($order['id'] ?? null) ? $order['id'] : self::fail('No order.');
+        $site->call("POST /v1/orders/{$id}/notes", '{"text":"first"}');
+        $settings = self::tracing($base, '10.0.0.7:80');
+        $root = new CompositionRoot($settings, new ProjectFolder(dirname(__DIR__) . '/Witness/jobs'));
+        apcu_clear_cache();
+
+        $root->workerSharing(new PlaceShare(Workshop::folder(), 2))->workOnce(Workshop::heartbeat());
+
+        self::assertContains('COMMIT', self::sentBy($settings)->names());
+    }
+
+    private static function tracing(TestDatabase $base, string $service): CoreSettings
+    {
+        return new CoreSettings([
+            'DATABASE_URL' => $base->address,
+            'TRUSTED_PROXIES' => 'none',
+            'OTEL_EXPORTER_OTLP_ENDPOINT' => 'https://otlp.example.com',
+            'ALLOWED_PRIVATE_HOSTS' => $service,
+        ]);
+    }
+
+    private static function sentBy(CoreSettings $settings): SentTrace
+    {
+        return Traces::of($settings->observation->traces() ?? self::fail('Nothing is sent.'))->sent();
     }
 
     /** @param array<string, string> $given */

@@ -12,7 +12,6 @@ use Orbel\Observability\LogRecord;
 use Orbel\Observability\RequestId;
 use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
-use Orbel\Observability\TraceContext;
 
 /** @internal */
 final readonly class Exchange
@@ -25,6 +24,7 @@ final readonly class Exchange
         private bool $isLocal,
         private Origins $origins,
         private RequestMetrics $metrics,
+        private RequestTrace $trace,
     ) {
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
     }
@@ -32,7 +32,7 @@ final readonly class Exchange
     /** @return array{request_id: string, trace_id: string, span_id: string} */
     public function context(): array
     {
-        return ['request_id' => $this->id, ...TraceContext::from($this->request->header('traceparent'))->fields()];
+        return ['request_id' => $this->id, ...$this->trace->fields()];
     }
 
     public function send(OutgoingResponse $response): void
@@ -58,11 +58,14 @@ final readonly class Exchange
     public function report(OutgoingResponse $response): void
     {
         if ($this->isOnlyALook($response)) {
+            $this->trace->forget();
+
             return;
         }
 
         $this->steps->record();
         $this->metrics->count($this->request, $response, $this->steps);
+        $this->trace->end($this->request, $response, $this->steps);
         $this->log($response);
     }
 

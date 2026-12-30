@@ -35,6 +35,7 @@ use Orbel\Http\Server\Server;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\Worker;
+use Orbel\Observability\Metrics;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\Mapping\Mappings;
@@ -80,7 +81,9 @@ final readonly class CompositionRoot
         $this->substitutes = $substitutes;
         $clock = $substitutes->clock;
         $this->needs = new ProjectNeeds($settings, $project);
-        $this->databases = new ProjectDatabases($settings, $project, $this->needs, $substitutes);
+        $this->exports = new ProjectExports($settings, Metrics::ofTheProgram());
+        $tracer = $this->exports->tracer;
+        $this->databases = new ProjectDatabases($settings, $project, $this->needs, $substitutes, $tracer);
         $this->metrics = new ProjectMetrics($this->needs, $this->databases);
         $this->stores = new ProjectStores($settings, $this->databases->transaction, $clock);
         $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->stores, $substitutes);
@@ -88,7 +91,6 @@ final readonly class CompositionRoot
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores, $substitutes);
         $this->cleaning = new ProjectCleaning($this->needs, $this->databases)->cleaning();
         $this->commands = new ProjectCommands($project, $this->needs, $this->databases, $this->sessions, $clock);
-        $this->exports = new ProjectExports($settings, $this->databases->metrics);
         $this->worker = $this->inTheBackground();
         $this->requests = $this->withRequests();
         $this->servers = $this->listening();
