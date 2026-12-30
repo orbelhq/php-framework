@@ -64,6 +64,12 @@ final class SettingsTest extends TestCase
         self::assertSame([1, 100], [new Settings([])->sessionDays(), new Settings([])->sessionsPerUser()]);
     }
 
+    public function testReadsHowManyRequestsACallerCanSend(): void
+    {
+        self::assertSame(20, new Settings(['REQUESTS_PER_MINUTE' => '20'])->requestsPerMinute());
+        self::assertSame(600, new Settings([])->requestsPerMinute());
+    }
+
     public function testReadsTheNewKeyThenTheOldOne(): void
     {
         [$new, $old] = [str_repeat('b', 32), str_repeat('a', 32)];
@@ -117,6 +123,8 @@ final class SettingsTest extends TestCase
     #[TestWith(['SESSION_STORE', 'redis'])]
     #[TestWith(['SESSION_DAYS', '366'])]
     #[TestWith(['SESSIONS_PER_USER', '10001'])]
+    #[TestWith(['RATE_LIMIT_STORE', 'redis'])]
+    #[TestWith(['REQUESTS_PER_MINUTE', '0'])]
     #[TestWith(['PORT', '0'])]
     #[TestWith(['PORT', '65536'])]
     #[TestWith(['PORT', 'web'])]

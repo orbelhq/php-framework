@@ -87,7 +87,7 @@ final class AppTest extends TestCase
         $response = self::call($request, $body)->response;
 
         self::assertStringStartsWith("{\"items\":[{\"id\":\"{$id}\",\"title\":\"{$title}\",", $response->content);
-        self::assertSame(['Content-Type' => 'application/json'], $response->headers);
+        self::assertSame(['Content-Type', 'RateLimit-Policy', 'RateLimit'], array_keys($response->headers));
     }
 
     #[TestWith(['GET /v1/books', '"z"'], 'the first page')]

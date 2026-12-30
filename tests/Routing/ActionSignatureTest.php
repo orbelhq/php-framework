@@ -12,6 +12,7 @@ use Orbel\Tests\Routing\Library\AddBook;
 use Orbel\Tests\Routing\Library\BookInput;
 use Orbel\Tests\Routing\Library\BookQueries;
 use Orbel\Tests\Routing\Library\MarkChapter;
+use Orbel\Tests\Routing\Library\PriceBook;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -59,5 +60,21 @@ final class ActionSignatureTest extends TestCase
         $call = ActionMethod::of(MarkChapter::class, 'run');
 
         self::assertSame(['chapter'], ActionSignature::of($call, '/v1/{bookId}/{chapter}')->namesInInput());
+    }
+
+    public function testNamesTheFieldsThatHoldOneValue(): void
+    {
+        $call = ActionMethod::of(MarkChapter::class, 'run');
+
+        $names = ActionSignature::of($call, '/v1/{bookId}/{chapter}')->namesOfOneValue();
+
+        self::assertSame(['bookId', 'chapter', 'note'], $names);
+    }
+
+    public function testNamesAValueOnlyWhenItHasOneField(): void
+    {
+        $call = ActionMethod::of(PriceBook::class, 'run');
+
+        self::assertSame(['shelf'], ActionSignature::of($call, '/v1/books')->namesOfOneValue());
     }
 }

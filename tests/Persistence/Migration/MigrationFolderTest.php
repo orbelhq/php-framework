@@ -63,6 +63,7 @@ final class MigrationFolderTest extends TestCase
     }
 
     #[TestWith([TableModel::TransactionLocks, 'orbel update'], 'what every project uses')]
+    #[TestWith([TableModel::RateLimits, 'orbel update'], 'the limits')]
     #[TestWith([TableModel::IdempotencyKeys, 'orbel add idempotency'], 'the idempotency')]
     #[TestWith([TableModel::FeatureFlags, 'orbel add feature-flags'], 'the features')]
     #[TestWith([TableModel::UserSessions, 'orbel add auth'], 'the sessions')]
@@ -98,19 +99,14 @@ final class MigrationFolderTest extends TestCase
     /** @return iterable<string, array{string, list<TableModel>}> */
     public static function projects(): iterable
     {
+        $always = [TableModel::TransactionLocks, TableModel::RateLimits];
+        $withSessions = [...$always, TableModel::UserSessions, TableModel::SessionRevocations];
+
         yield 'the project of the tests' => ['Persistence/Warehouse', TableModel::cases()];
-        yield 'the witness' => [
-            'Witness',
-            [TableModel::TransactionLocks, TableModel::IdempotencyKeys, TableModel::FeatureFlags],
-        ];
-        yield 'the witness with users' => [
-            'Witness/accounts',
-            [TableModel::TransactionLocks, TableModel::UserSessions, TableModel::SessionRevocations],
-        ];
-        yield 'the witness with badges' => [
-            'Witness/badges',
-            [TableModel::TransactionLocks, TableModel::UserSessions, TableModel::SessionRevocations],
-        ];
+        yield 'the witness' => ['Witness', [...$always, TableModel::IdempotencyKeys, TableModel::FeatureFlags]];
+        yield 'the witness with users' => ['Witness/accounts', $withSessions];
+        yield 'the witness with badges' => ['Witness/badges', $withSessions];
+        yield 'the witness of the order' => ['Witness/request-order', $withSessions];
     }
 
     private function write(string $file, string $sql): void

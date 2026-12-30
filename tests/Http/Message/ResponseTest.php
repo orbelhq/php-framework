@@ -41,6 +41,8 @@ final class ResponseTest extends TestCase
     #[TestWith(['ETag'])]
     #[TestWith(['Keep-Alive'])]
     #[TestWith(['Location'])]
+    #[TestWith(['RateLimit'])]
+    #[TestWith(['RateLimit-Policy'])]
     #[TestWith(['Retry-After'])]
     #[TestWith(['Strict-Transport-Security'])]
     #[TestWith(['Trailer'])]

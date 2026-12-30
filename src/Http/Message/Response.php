@@ -10,8 +10,8 @@ final readonly class Response
 {
     /** The ones of the core, then the ones that say how the server sends the answer. */
     private const array RESERVED = [
-        'allow', 'cache-control', 'content-type', 'etag', 'location', 'retry-after', 'strict-transport-security',
-        'www-authenticate', 'x-content-type-options', 'x-request-id',
+        'allow', 'cache-control', 'content-type', 'etag', 'location', 'ratelimit', 'ratelimit-policy', 'retry-after',
+        'strict-transport-security', 'www-authenticate', 'x-content-type-options', 'x-request-id',
         'connection', 'content-encoding', 'content-length', 'content-range', 'date', 'keep-alive', 'trailer',
         'transfer-encoding', 'upgrade',
     ];
@@ -43,6 +43,15 @@ final readonly class Response
         }
 
         return clone($this, ['headers' => [...$this->headers, $name => $value]]);
+    }
+
+    /**
+     * @internal
+     * @param array<string, string> $headers
+     */
+    public function withHeadersOfTheCore(array $headers): self
+    {
+        return clone($this, ['headers' => [...$this->headers, ...$headers]]);
     }
 
     /**

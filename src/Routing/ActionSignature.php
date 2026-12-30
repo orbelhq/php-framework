@@ -7,8 +7,12 @@ namespace Orbel\Routing;
 use LogicException;
 use Orbel\Application\Caller;
 use Orbel\Application\PageRequest;
+use Orbel\Domain\ValueObject;
+use Orbel\Http\Message\Json;
+use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionProperty;
 use stdClass;
 
 /** @internal */
@@ -60,6 +64,24 @@ final readonly class ActionSignature
         return array_slice($this->addressNames, count($this->address));
     }
 
+    /** @return list<string> all that the caller sends, except the lists and the groups of fields */
+    public function namesOfOneValue(): array
+    {
+        $properties = new ReflectionClass($this->input)->getProperties(ReflectionProperty::IS_PUBLIC);
+        $values = array_column(array_filter($properties, self::holdsOneValue(...)), 'name');
+
+        return array_values(array_unique([...$this->addressNames, ...$values]));
+    }
+
+    private static function holdsOneValue(ReflectionProperty $property): bool
+    {
+        $type = self::type($property);
+
+        return is_subclass_of($type, ValueObject::class)
+            ? new ReflectionClass($type)->getConstructor()?->getNumberOfParameters() === 1
+            : Json::isScalar($type);
+    }
+
     /** With an input, only the first value is a parameter: it says which aggregate changes. */
     private function receivesTheAddress(): bool
     {
@@ -92,7 +114,7 @@ final readonly class ActionSignature
         return $type;
     }
 
-    private static function type(?ReflectionParameter $parameter): string
+    private static function type(ReflectionParameter|ReflectionProperty|null $parameter): string
     {
         $type = $parameter?->getType();
 

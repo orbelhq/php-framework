@@ -11,9 +11,12 @@ use Orbel\Http\Message\Json;
 use Orbel\Number\Number;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\BoxId;
+use Orbel\Tests\Persistence\Warehouse\CrateState;
 use Orbel\Tests\Persistence\Warehouse\Tariff;
 use Orbel\Tests\Persistence\Warehouse\TariffId;
 use Orbel\Tests\Persistence\Warehouse\Weight;
+use Orbel\Tests\Routing\Library\BookId;
+use Orbel\Tests\Routing\Library\BookInput;
 use Orbel\Tests\Routing\Library\Price;
 use Orbel\Tests\Routing\Library\SealedCode;
 use Orbel\Tests\Routing\Library\Shelf;
@@ -73,5 +76,26 @@ final class JsonTest extends TestCase
     private static function write(array $fields): string
     {
         return Json::write((object) $fields);
+    }
+
+    /** @param string $type of a field */
+    #[TestWith(['string'])]
+    #[TestWith(['int'])]
+    #[TestWith(['bool'])]
+    #[TestWith([BookId::class])]
+    #[TestWith([Number::class])]
+    #[TestWith([CrateState::class])]
+    #[TestWith([DateTimeImmutable::class])]
+    public function testKnowsATypeOfOneValue(string $type): void
+    {
+        self::assertTrue(Json::isScalar($type));
+    }
+
+    #[TestWith(['array'], 'a list')]
+    #[TestWith([Price::class], 'a value of the project')]
+    #[TestWith([BookInput::class], 'an input')]
+    public function testKnowsATypeOfSeveralValues(string $type): void
+    {
+        self::assertFalse(Json::isScalar($type));
     }
 }

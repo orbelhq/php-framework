@@ -81,9 +81,8 @@ final readonly class ArgumentResolver
 
     /**
      * @param list<string> $values the ones of the address
-     * @return list<mixed> the arguments that follow the caller
      */
-    public function read(Request $request, array $values): array
+    public function read(Request $request, array $values): Arguments
     {
         $faults = new Faults();
         $path = new FieldPath($faults);
@@ -91,7 +90,7 @@ final readonly class ArgumentResolver
         $arguments = [];
 
         foreach ($this->address as $name => $reader) {
-            $arguments[] = $reader->read($address[$name] ?? null, $path->in($name));
+            $arguments[$name] = $reader->read($address[$name] ?? null, $path->in($name));
         }
 
         $query = QueryString::read($request->query);
@@ -105,7 +104,7 @@ final readonly class ArgumentResolver
             throw Problem::invalid($faults->all);
         }
 
-        return $this->signature->hasInput() ? [...$arguments, $input] : $arguments;
+        return new Arguments($arguments, $this->signature->hasInput() ? $input : null);
     }
 
     private function refuseMisplaced(stdClass $sent, stdClass $misplaced, FieldPath $path): void

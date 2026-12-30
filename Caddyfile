@@ -20,6 +20,9 @@
 		max_wait_time 5s
 		php_ini {
 			display_errors off
+			apc.enabled 1
+			# It counts about 300 000 callers in the same minute. When it is full, they all start again.
+			apc.shm_size 64M
 			expose_php off
 			enable_post_data_reading off
 		}

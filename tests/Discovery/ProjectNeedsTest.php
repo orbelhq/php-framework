@@ -15,16 +15,30 @@ final class ProjectNeedsTest extends TestCase
     public function testAsksForTheTablesOfTheSessionsWhenAnActionOpensOne(): void
     {
         self::assertSame(
-            [TableModel::TransactionLocks, TableModel::UserSessions, TableModel::SessionRevocations],
+            [
+                TableModel::TransactionLocks,
+                TableModel::RateLimits,
+                TableModel::UserSessions,
+                TableModel::SessionRevocations,
+            ],
             self::tables('/accounts'),
         );
     }
 
     public function testAsksOnlyForTheTablesThatTheProjectUses(): void
     {
-        self::assertSame([TableModel::TransactionLocks, TableModel::FeatureFlags], self::tables(''));
+        self::assertSame([
+            TableModel::TransactionLocks,
+            TableModel::RateLimits,
+            TableModel::FeatureFlags,
+        ], self::tables(''));
         self::assertSame(
-            [TableModel::TransactionLocks, TableModel::IdempotencyKeys, TableModel::FeatureFlags],
+            [
+                TableModel::TransactionLocks,
+                TableModel::RateLimits,
+                TableModel::IdempotencyKeys,
+                TableModel::FeatureFlags,
+            ],
             self::tables('', ['IDEMPOTENCY_STORE' => 'database']),
         );
     }

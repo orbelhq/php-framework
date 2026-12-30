@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Architecture;
+
+use LogicException;
+use Orbel\CompositionRoot;
+use Orbel\Config\Settings;
+use Orbel\Discovery\ProjectFolder;
+use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class FaultyWitnessTest extends TestCase
+{
+    /** @param string $sentence what the developer reads */
+    #[TestWith(['closed-route', 'POST /v1/secrets is for a signed in user'], 'a route that nobody can open')]
+    #[TestWith(['circle', 'These classes need each other'], 'a circle')]
+    #[TestWith(['double', 'Keep one (I4)'], 'two classes for an interface')]
+    #[TestWith(['feature-answer', 'returns the same'], 'two answers for one address')]
+    #[TestWith(['feature-input', 'receives and returns the same'], 'two inputs for one address')]
+    #[TestWith(['hidden', 'would keep $total from one request to the next.'], 'a parent that remembers')]
+    #[TestWith(['limit-name', 'no value is sent as colour'], 'a limit on an unknown field')]
+    #[TestWith(['limit-text', '"ten per hour" is not a limit'], 'a limit that is not well written')]
+    #[TestWith(['missing', 'implements Missing'], 'no class for an interface')]
+    #[TestWith(['not-a-guard', 'TeamOnly is not a guard'], 'a guard that is not one')]
+    #[TestWith(['scattered-middlewares', 'WindowRoutes.php write Route::globalMiddleware()'], 'an unclear order')]
+    #[TestWith(['static-variable', 'run() would keep $total from one request to the next.'], 'a static variable')]
+    public function testStopsTheStart(string $fault, string $sentence): void
+    {
+        $settings = new Settings(['DATABASE_URL' => TestDatabase::empty('sqlite:')->address]);
+        $project = new ProjectFolder((string) realpath(__DIR__ . "/../Witness/faults/{$fault}"));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($sentence);
+
+        new CompositionRoot($settings, $project)->app();
+    }
+}
