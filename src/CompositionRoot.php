@@ -13,6 +13,7 @@ use Orbel\Console\WorkerCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectCache;
 use Orbel\Discovery\ProjectClasses;
+use Orbel\Discovery\ProjectCleaning;
 use Orbel\Discovery\ProjectCommands;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFacades;
@@ -26,15 +27,13 @@ use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
-use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
-use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\Server;
-use Orbel\Http\Server\SqlIdempotency;
+use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -62,6 +61,8 @@ final readonly class CompositionRoot
 
     private ProjectFacades $facades;
 
+    private Cleaning $cleaning;
+
     private ProjectCommands $commands;
 
     private ClockInterface $clock;
@@ -71,17 +72,19 @@ final readonly class CompositionRoot
         $this->clock = new SystemClock();
         $this->needs = new ProjectNeeds($settings, $project);
         $this->databases = new ProjectDatabases($settings, $project, $this->needs);
-        $this->stores = new ProjectStores($settings, $this->databases->transaction);
-        $this->sessions = new ProjectSessions(
-            $settings,
-            $this->needs,
-            $this->databases,
-            $this->clock,
-            $this->stores,
-        );
+        $this->stores = new ProjectStores($settings, $this->databases->transaction, $this->clock);
+        $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->clock, $this->stores);
         $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $this->clock);
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores);
-        $this->commands = new ProjectCommands($project, $this->needs, $this->databases, $this->sessions, $this->clock);
+        $this->cleaning = new ProjectCleaning($this->needs, $this->databases)->cleaning();
+        $this->commands = new ProjectCommands(
+            $project,
+            $this->needs,
+            $this->databases,
+            $this->sessions,
+            $this->cleaning,
+            $this->clock,
+        );
     }
 
     public static function checkSettings(CoreSettings $settings): void
@@ -117,12 +120,18 @@ final readonly class CompositionRoot
     {
         return new Server(
             $this->app($start)->handle(...),
-            new Servers($this->databases->transaction)->refresh(...),
+            $this->workAfterAnAnswer(...),
             $this->databases->reads->stopWaiting(...),
             $this->settings->isLocal(),
             Proxies::at($this->settings->trustedProxies()),
             Origins::of($this->settings->allowedOrigins()),
         );
+    }
+
+    private function workAfterAnAnswer(): void
+    {
+        new Servers($this->databases->transaction)->refresh();
+        $this->cleaning->runAfterAnAnswer();
     }
 
     public function app(Steps $start): App
@@ -141,7 +150,7 @@ final readonly class CompositionRoot
         return new App(
             new Router($this->needs->routes, $features),
             $endpoints,
-            new ActionRunner($this->databases->routeTransaction(), $this->idempotency(), $callTime),
+            new ActionRunner($this->databases->routeTransaction(), $this->stores->idempotency, $callTime),
             $this->readiness(),
             new CallerCheck($this->clock, $this->sessions->stored),
             $this->rateLimiter(),
@@ -152,17 +161,6 @@ final readonly class CompositionRoot
     private function readiness(): Readiness
     {
         return new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore);
-    }
-
-    private function idempotency(): ?Idempotency
-    {
-        [$chosen, $redis] = [$this->settings->stores, $this->stores->redis];
-
-        return match (true) {
-            $chosen->keepsKeysInDatabase() => new SqlIdempotency($this->databases->transaction, $this->clock),
-            $redis !== null && $chosen->keepsKeysInRedis() => new RedisIdempotency($redis),
-            default => null,
-        };
     }
 
     private function endpoints(Container $container): Endpoints

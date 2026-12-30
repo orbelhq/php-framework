@@ -4,33 +4,46 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
-use DateTimeImmutable;
-
 /**
- * Each new line of a table takes several old ones away, so the table never grows for ever (P21).
+ * The lines of a table of the core that nobody needs any more (P21).
  *
  * @internal
  */
 final readonly class OldRows
 {
-    private const int AT_ONCE = 10;
+    private const int AT_ONCE = 1_000;
 
-    /** @param string $time the column that says when a line is old */
-    public function __construct(private string $table, private string $key, private string $time) {}
+    /**
+     * @param string $time the column that says when a line ends
+     * @param string $kept how long it stays after its end
+     */
+    public function __construct(
+        private string $table,
+        private string $key,
+        private string $time,
+        private string $kept = '0 seconds',
+    ) {}
 
-    public function removeBatch(Transaction $transaction, DateTimeImmutable $before): void
+    /** @return bool true when others may be left */
+    public function removeBatch(Transaction $transaction): bool
+    {
+        return $transaction->run(fn(): int => $this->remove($transaction)) === self::AT_ONCE;
+    }
+
+    private function remove(Transaction $transaction): int
     {
         $rows = $transaction->rowsForUpdateSkipLocked(
             "SELECT {$this->key} FROM {$this->table} WHERE {$this->time} <= ? ORDER BY {$this->time} LIMIT "
                 . self::AT_ONCE,
-            $before,
+            $transaction->currentTime()->modify("-{$this->kept}"),
         );
 
         if ($rows === []) {
-            return;
+            return 0;
         }
 
         $keys = array_map(fn(Row $row): string => $row->text($this->key), $rows);
-        $transaction->execute("DELETE FROM {$this->table} WHERE {$this->key} IN (?)", $keys);
+
+        return $transaction->execute("DELETE FROM {$this->table} WHERE {$this->key} IN (?)", $keys);
     }
 }

@@ -19,8 +19,9 @@ final class DatabaseStoreTest extends TestCase
         $store = new DatabaseStore($base->connection, $base->transaction);
         $store->write('old', 'text', 60);
         $base->prepare("UPDATE cache SET ends_at = '2026-01-01 00:00:00'");
-
         $store->write('new', 'text', 60);
+
+        DatabaseStore::oldRows()->removeBatch($base->transaction);
 
         $rows = $base->reads()->rows('SELECT name FROM cache');
         self::assertSame(['new'], array_map(static fn($row): string => $row->text('name'), $rows));

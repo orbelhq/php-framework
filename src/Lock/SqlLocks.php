@@ -17,6 +17,11 @@ final readonly class SqlLocks implements LockStore
 
     public function __construct(private Transaction $transaction) {}
 
+    public static function oldRows(): OldRows
+    {
+        return new OldRows('locks', 'name', 'ends_at');
+    }
+
     #[Override]
     public function take(string $name, string $owner, int $seconds): void
     {
@@ -29,8 +34,6 @@ final readonly class SqlLocks implements LockStore
             if ($isTaken) {
                 throw LockTaken::byAnother($name);
             }
-
-            new OldRows('locks', 'name', 'ends_at')->removeBatch($this->transaction, $now);
         });
     }
 

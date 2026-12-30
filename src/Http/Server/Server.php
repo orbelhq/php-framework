@@ -17,16 +17,22 @@ use Throwable;
 /** @internal */
 final class Server
 {
+    /** Not the limit of the route, whose caller already has its answer. */
+    private const int MOST_SECONDS_AFTER_AN_ANSWER = 10;
+
+    private bool $isWorking = false;
+
+    /** None once it has its answer. */
     private ?Exchange $exchange = null;
 
     /**
      * @param Closure(Request, Steps): Outcome $response
-     * @param Closure(): void $refreshServers what follows each answer, so that nobody waits for it
+     * @param Closure(): void $workAfterAnAnswer nobody waits for it
      * @param Closure(): void $stopWaiting what frees the worker from a database that does not answer
      */
     public function __construct(
         private readonly Closure $response,
-        private readonly Closure $refreshServers,
+        private readonly Closure $workAfterAnAnswer,
         private readonly Closure $stopWaiting,
         private readonly bool $isLocal,
         private readonly Proxies $proxies,
@@ -66,6 +72,7 @@ final class Server
         $request = $this->request();
         $exchange = new Exchange($request, $this->isLocal, $this->origins);
         $this->exchange = $exchange;
+        $this->isWorking = true;
 
         Log::withContext($exchange->context(), function () use ($exchange, $request): void {
             // What the code prints would come before the answer.
@@ -76,18 +83,18 @@ final class Server
             // The caller has its answer now, before the log is written.
             fastcgi_finish_request();
             $exchange->report($outcome);
-            ($this->refreshServers)();
         });
 
         $this->exchange = null;
+        set_time_limit(self::MOST_SECONDS_AFTER_AN_ANSWER);
+        ($this->workAfterAnAnswer)();
+        $this->isWorking = false;
     }
 
     /** Too much time or memory, or `exit`, stops a request without an exception. The caller still gets an answer. */
     private function handleFatalError(): void
     {
-        $exchange = $this->exchange;
-
-        if ($exchange === null) {
+        if (!$this->isWorking) {
             return;
         }
 
@@ -97,6 +104,13 @@ final class Server
         $fields = FatalErrorFields::of(error_get_last());
         Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', $fields));
 
+        if ($this->exchange !== null) {
+            self::answerAFailure($this->exchange);
+        }
+    }
+
+    private static function answerAFailure(Exchange $exchange): void
+    {
         $outcome = new Outcome(Problem::internal()->response());
 
         if (!headers_sent()) {

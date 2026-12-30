@@ -35,7 +35,7 @@ final readonly class Worker
     private Turns $turns;
 
     public function __construct(
-        private Scheduler $scheduler,
+        private TimedWork $timedWork,
         private WaitingJobs $waiting,
         private JobQueue $queue,
         private JobRunner $runner,
@@ -78,7 +78,7 @@ final readonly class Worker
     public function workOnce(Heartbeat $heartbeat): bool
     {
         $heartbeat->promise(self::MILLISECONDS_WITHOUT_A_JOB);
-        $this->scheduler->queueDue($this->clock->now());
+        $this->timedWork->runWhenDue();
 
         return array_any(
             $this->turns->order($this->waiting->ready()),

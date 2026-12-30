@@ -28,8 +28,8 @@ final class ComponentsTest extends TestCase
         'Container' => ['Discovery'],
         'Decimal' => [],
         'Discovery' => [
-            'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Jobs', 'Lock', 'Observability',
-            'Persistence', 'Routing', 'Security',
+            'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Server', 'Jobs', 'Lock',
+            'Observability', 'Persistence', 'Routing', 'Security',
         ],
         'Domain' => [],
         'Files' => [],

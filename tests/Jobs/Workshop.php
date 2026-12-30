@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Application\Caller;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\CallTime;
+use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
 use Orbel\Jobs\JobAction;
@@ -18,6 +19,7 @@ use Orbel\Jobs\Listeners;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\Scheduler;
 use Orbel\Jobs\SqlOutbox;
+use Orbel\Jobs\TimedWork;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerSignals;
@@ -93,12 +95,23 @@ final readonly class Workshop
     public function worker(WorkerSignals $signals = new WorkerSignals()): Worker
     {
         return new Worker(
-            new Scheduler($this->base->readSide, $this->base->transaction, []),
+            $this->timedWork(),
             $this->waiting(),
             $this->queue(),
             $this->runner(signals: $signals),
             $signals,
             new PlaceShare(self::folder(), 2),
+            new SystemClock(),
+        );
+    }
+
+    private function timedWork(): TimedWork
+    {
+        [$database, $transaction] = [$this->base->readSide, $this->base->transaction];
+
+        return new TimedWork(
+            new Scheduler($database, $transaction, []),
+            new Cleaning($database, $this->base->connection->engine, $transaction, []),
             new SystemClock(),
         );
     }

@@ -32,6 +32,11 @@ final readonly class SqlSessions implements SessionStore
     /** @param Source $reads for a request that is not in a transaction yet */
     public function __construct(private Transaction $transaction, private Source $reads, private int $perUser) {}
 
+    public static function oldRows(): OldRows
+    {
+        return new OldRows('user_sessions', 'token_hash', 'expires_at');
+    }
+
     #[Override]
     public function add(string $tokenHash, Session $session): void
     {
@@ -48,8 +53,6 @@ final readonly class SqlSessions implements SessionStore
             $session->expiresAt,
         );
         $this->removeOldest($session->userId, $id);
-        new OldRows('user_sessions', 'token_hash', 'expires_at')
-            ->removeBatch($this->transaction, $session->requestedAt);
     }
 
     #[Override]

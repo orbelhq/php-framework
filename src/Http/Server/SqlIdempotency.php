@@ -32,6 +32,11 @@ final readonly class SqlIdempotency implements Idempotency
 
     public function __construct(private Transaction $transaction, private ClockInterface $clock) {}
 
+    public static function oldRows(): OldRows
+    {
+        return new OldRows('idempotency_keys', 'key_hash', 'used_at', self::LIFETIME);
+    }
+
     #[Override]
     public function once(IdempotencyKey $key, Closure $transaction, Closure $action): OutgoingResponse
     {
@@ -52,12 +57,10 @@ final readonly class SqlIdempotency implements Idempotency
         $response = $action();
         $kept = StoredResponse::of($key, $response);
 
-        // Another request can take away an old line of this key before this one holds it.
+        // The cleaning can take away an old line of this key before this request holds it.
         if ($this->transaction->execute(self::FILL, $kept->requestHash, $kept->encrypted, $now, $key->hash) === 0) {
             $this->transaction->execute(self::KEEP, $key->hash, $kept->requestHash, $kept->encrypted, $now);
         }
-
-        new OldRows('idempotency_keys', 'key_hash', 'used_at')->removeBatch($this->transaction, $this->oldest());
 
         return $response;
     }

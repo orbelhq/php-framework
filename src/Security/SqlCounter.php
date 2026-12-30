@@ -28,6 +28,11 @@ final readonly class SqlCounter implements Counter
 
     public function __construct(private Transaction $transaction) {}
 
+    public static function oldRows(): OldRows
+    {
+        return new OldRows('rate_limits', 'name', 'ends_at', '24 hours');
+    }
+
     #[Override]
     public function count(Limit $limit, string $key, DateTimeImmutable $now): Quota
     {
@@ -65,6 +70,5 @@ final readonly class SqlCounter implements Counter
 
         $this->transaction->insertOrIgnore(self::ADD, $key, $end);
         $this->transaction->execute(self::COUNT, ...$count);
-        new OldRows('rate_limits', 'name', 'ends_at')->removeBatch($this->transaction, $now);
     }
 }

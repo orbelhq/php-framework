@@ -6,6 +6,7 @@ namespace Orbel\Tests\Security;
 
 use DateTimeImmutable;
 use Orbel\Security\RevocationUnfinished;
+use Orbel\Security\SessionRevocations;
 use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -85,12 +86,14 @@ final class SessionRevocationsTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testTakesOldRevocationsAway(string $server): void
+    public function testTakesARevocationAwayADayAfterIt(string $server): void
     {
-        $counter = SessionCounter::on(TestDatabase::withCrates($server));
-        $counter->change("INSERT INTO session_revocations (user_id, revoked_at) VALUES ('tom', '2026-01-01 00:00:00')");
+        $base = TestDatabase::withCrates($server);
+        $counter = SessionCounter::on($base);
+        $counter->change("INSERT INTO session_revocations VALUES ('tom', '{$base->hoursAgo(25)}')");
+        $counter->change("INSERT INTO session_revocations VALUES ('ada', '{$base->hoursAgo(23)}')");
 
-        $counter->endAll('ada');
+        SessionRevocations::oldRows()->removeBatch($base->transaction);
 
         self::assertSame(['ada'], $counter->values('SELECT user_id AS value FROM session_revocations'));
     }

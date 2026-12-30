@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Discovery;
+
+use Orbel\Config\CoreSettings;
+use Orbel\Discovery\ProjectCleaning;
+use Orbel\Discovery\ProjectDatabases;
+use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectNeeds;
+use Orbel\Jobs\Cleaning;
+use Orbel\Persistence\Migration\MigrationFolder;
+use Orbel\Persistence\Migration\Migrations;
+use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\TestCase;
+
+final class ProjectCleaningTest extends TestCase
+{
+    private const string OLD = '2026-01-01 00:00:00';
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEmptiesTheTablesOfAProjectWithSessions(string $server): void
+    {
+        $lines = [
+            'rate_limits' => "('ada', 1, '" . self::OLD . "')",
+            'locks' => "('import', 'first', '" . self::OLD . "')",
+            'idempotency_keys' => "('key', 'request', '{}', '" . self::OLD . "')",
+            'user_sessions' => "('token', '1', 'ada', 'password', NULL, '" . self::OLD . "', '" . self::OLD . "')",
+            'session_revocations' => "('ada', '" . self::OLD . "')",
+        ];
+        $base = self::baseWith($lines, 'accounts', $server);
+
+        self::cleaning('accounts', ['DATABASE_URL' => $base->address, 'IDEMPOTENCY_STORE' => 'database'])->runWhenDue();
+
+        self::assertSame([], self::tablesWithALine($base, array_keys($lines)));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEmptiesTheCacheThatTheDatabaseKeeps(string $server): void
+    {
+        $base = self::baseWith(['cache' => "('price', '12', '" . self::OLD . "')"], 'cache', $server);
+
+        self::cleaning('cache', ['DATABASE_URL' => $base->address, 'CACHE_STORE' => 'database'])->runWhenDue();
+
+        self::assertSame([], self::tablesWithALine($base, ['cache']));
+    }
+
+    public function testLeavesTheTablesThatTheProjectNoLongerActivates(): void
+    {
+        $line = "('key', 'request', '{}', '" . self::OLD . "')";
+        $base = self::baseWith(['idempotency_keys' => $line], 'accounts', 'sqlite:');
+
+        self::cleaning('accounts', ['DATABASE_URL' => $base->address])->runWhenDue();
+
+        self::assertSame(['idempotency_keys'], self::tablesWithALine($base, ['idempotency_keys']));
+    }
+
+    /** @param array<string, string> $lines one for each table */
+    private static function baseWith(array $lines, string $witness, string $server): TestDatabase
+    {
+        $base = TestDatabase::empty($server);
+        $folder = new MigrationFolder(self::folder($witness), []);
+        Migrations::of($base->connection, $folder)->run(static function (): void {});
+
+        foreach ($lines as $table => $line) {
+            $base->prepare("INSERT INTO {$table} VALUES {$line}");
+        }
+
+        return $base;
+    }
+
+    private static function folder(string $witness): string
+    {
+        return dirname(__DIR__) . "/Witness/{$witness}";
+    }
+
+    /** @param array<string, string> $values */
+    private static function cleaning(string $witness, array $values): Cleaning
+    {
+        $settings = new CoreSettings($values);
+        $project = new ProjectFolder(self::folder($witness));
+        $needs = new ProjectNeeds($settings, $project);
+
+        return new ProjectCleaning($needs, new ProjectDatabases($settings, $project, $needs))->cleaning();
+    }
+
+    /**
+     * @param list<string> $tables
+     * @return list<string>
+     */
+    private static function tablesWithALine(TestDatabase $base, array $tables): array
+    {
+        return array_values(array_filter(
+            $tables,
+            static fn(string $table): bool => $base->reads()->rows("SELECT 1 FROM {$table}") !== [],
+        ));
+    }
+}
