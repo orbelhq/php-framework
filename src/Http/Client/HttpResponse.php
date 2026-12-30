@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use JsonException;
+use Orbel\Files\FileContent;
 
 /** What another service answered. */
 final readonly class HttpResponse
 {
+    /** The service answers that it did nothing. */
+    private const array NOTHING_DONE = [401, 402, 403, 429, 503];
+
     /**
      * @internal
      * @param array<string, string> $headers by name, in lower case
@@ -55,6 +59,29 @@ final readonly class HttpResponse
     public function readList(string $type): array
     {
         return new AnswerReader($this, $type)->all($this->decoded());
+    }
+
+    /** The whole answer as a file. The project gives the name: the one of the service can be anything. */
+    public function file(string $name): FileContent
+    {
+        $type = $this->header('Content-Type');
+
+        return new FileContent($name, $type === '' ? 'application/octet-stream' : $type, $this->body);
+    }
+
+    /**
+     * @internal
+     * @throws ServiceFailed|ServiceUnavailable when it is not a success
+     */
+    public function orThrow(string $says): self
+    {
+        if ($this->status >= 200 && $this->status < 300) {
+            return $this;
+        }
+
+        throw in_array($this->status, self::NOTHING_DONE, true)
+            ? new ServiceUnavailable($says, $this)
+            : new ServiceFailed($says, $this);
     }
 
     /** @return array{status: int} never what a service says about a person (B46) */

@@ -34,6 +34,16 @@ final class HttpResponseTest extends TestCase
         }
     }
 
+    /** @param array<string, string> $headers */
+    #[TestWith([[], 'application/octet-stream'], 'a type that the service does not say')]
+    #[TestWith([['content-type' => 'application/pdf'], 'application/pdf'], 'a type that it says')]
+    public function testGivesItsBodyAsAFile(array $headers, string $type): void
+    {
+        $file = new HttpResponse(200, '%PDF', $headers)->file('invoice.pdf');
+
+        self::assertSame(['invoice.pdf', $type, '%PDF'], [$file->name, $file->type, $file->content]);
+    }
+
     public function testNeverShowsWhatTheServiceSaysAboutAPerson(): void
     {
         $response = new HttpResponse(200, '{"email":"ada@example.com"}', ['x-owner' => 'ada@example.com']);

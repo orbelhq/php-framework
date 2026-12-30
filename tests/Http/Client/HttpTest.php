@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Client;
 
 use Closure;
+use Orbel\Files\FileContent;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Client\HttpResponse;
 use Override;
@@ -35,6 +36,9 @@ final class HttpTest extends TestCase
         yield 'patch' => [static fn(string $url): HttpResponse => Http::patch($url, ['id' => 7]), 'PATCH'];
         yield 'delete' => [Http::delete(...), 'DELETE'];
         yield 'a form' => [static fn(string $url): HttpResponse => Http::withForm(['id' => 7])->post($url), 'POST'];
+        $file = new FileContent('a.csv', 'text/csv', 'id');
+
+        yield 'a file' => [static fn(string $url): HttpResponse => Http::withFile('csv', $file)->post($url), 'POST'];
         yield 'a text' => [static fn(string $url): HttpResponse => Http::withBody('7', 'text/csv')->put($url), 'PUT'];
     }
 

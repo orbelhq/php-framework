@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use LogicException;
+use Orbel\Files\FileContent;
+use Orbel\Http\Message\Json;
 use SensitiveParameter;
 
 /** Calls another service. An answer that is not a success is thrown. */
@@ -13,10 +15,31 @@ final class Http
     /** A static call, because the client keeps nothing of a request. */
     private static ?HttpClient $client = null;
 
+    /** It stays when the application starts, because a test never calls a real service. */
+    private static ?FakeClient $fake = null;
+
     /** @internal */
     public static function start(HttpClient $client): void
     {
         self::$client = $client;
+    }
+
+    /**
+     * In a test: every call receives this answer, and nothing leaves. `sent()` starts again from zero.
+     *
+     * @param array<mixed>|string $body an array is written in JSON
+     * @param array<string, string> $headers
+     */
+    public static function fake(int $status = 200, array|string $body = '', array $headers = []): void
+    {
+        $text = is_array($body) ? Json::text($body) : $body;
+        self::$fake = new FakeClient(new HttpResponse($status, $text, array_change_key_case($headers)));
+    }
+
+    /** @return list<HttpRequest> what left since `fake()`, in order */
+    public static function sent(): array
+    {
+        return self::$fake->sent ?? throw new LogicException('Write Http::fake() first: it keeps the calls (B4).');
     }
 
     public static function get(string $url): HttpResponse
@@ -85,6 +108,12 @@ final class Http
         return self::request()->withForm($form);
     }
 
+    /** Sent as `multipart/form-data`, with the fields of `withForm()` and the other files. */
+    public static function withFile(string $field, FileContent $file): HttpRequest
+    {
+        return self::request()->withFile($field, $file);
+    }
+
     /** For a body that is neither JSON nor a form, such as `text/csv`. */
     public static function withBody(#[SensitiveParameter] string $body, string $contentType): HttpRequest
     {
@@ -93,6 +122,8 @@ final class Http
 
     private static function request(): HttpRequest
     {
-        return new HttpRequest(self::$client ?? throw new LogicException('Nothing can be called before the start.'));
+        return new HttpRequest(self::$fake ?? self::$client ?? throw new LogicException(
+            'Nothing is called before the start of the server. In a test, write Http::fake() first (B4).',
+        ));
     }
 }

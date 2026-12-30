@@ -152,6 +152,10 @@ final class HttpRequestTest extends TestCase
             'A call with HEAD has no body.',
         ];
         yield 'a form and JSON' => [static fn(HttpRequest $form): mixed => $form->post($url, []), 'already has a body'];
+        yield 'two forms' => [
+            static fn(HttpRequest $form): mixed => $form->withForm(['b' => 'c']),
+            'already has a body',
+        ];
         yield 'a form and a text' => [
             static fn(HttpRequest $form): mixed => $form->withBody('a', 'text/plain'),
             'already has a body',
