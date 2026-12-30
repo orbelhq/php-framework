@@ -10,6 +10,7 @@ use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class CommandsTest extends TestCase
@@ -21,6 +22,8 @@ final class CommandsTest extends TestCase
     private const int UNKNOWN = 2;
 
     private string $address = '';
+
+    private string $sessionDays = '1';
 
     #[Override]
     protected function setUp(): void
@@ -44,6 +47,15 @@ final class CommandsTest extends TestCase
         self::assertSame(self::DONE, $this->start('feature', 'preview', 'off'));
     }
 
+    public function testRunsAnActionOnceTheTablesAreThere(): void
+    {
+        $this->expectOutputRegex('/\A((?!new).)*up to date\.\n\{"version":"new"}\n\z/s');
+
+        self::assertSame(self::REFUSED, $this->start('run', 'GetNewVersion'));
+        $this->start('migrate');
+        self::assertSame(self::DONE, $this->start('run', 'GetNewVersion'));
+    }
+
     public function testSavesTheDatabaseThenBringsItBack(): void
     {
         $folder = sys_get_temp_dir() . '/copies_' . bin2hex(random_bytes(6));
@@ -54,6 +66,18 @@ final class CommandsTest extends TestCase
         unlink(substr($this->address, strlen('sqlite:')));
         self::assertSame(self::DONE, $this->start('restore', implode('', (array) glob("{$folder}/*.db"))));
         self::assertSame(self::DONE, $this->start('feature'));
+    }
+
+    #[TestWith(['migrate'])]
+    #[TestWith(['feature'])]
+    #[TestWith(['run', 'GetNewVersion'])]
+    public function testStartsNothingWithAWrongSetting(string ...$words): void
+    {
+        $this->expectOutputRegex('/up to date/');
+        $this->start('migrate');
+        $this->sessionDays = '0';
+
+        self::assertSame(self::REFUSED, $this->start(...$words));
     }
 
     public function testRefusesAWordThatItDoesNotKnow(): void
@@ -80,7 +104,7 @@ final class CommandsTest extends TestCase
     {
         $code = 'require "vendor/autoload.php"; Orbel\Orbel::command("tests/Witness");';
         $command = [PHP_BINARY, '-r', $code, 'backup', sys_get_temp_dir()];
-        $address = ['DATABASE_URL' => 'sqlite:' . __FILE__];
+        $address = ['DATABASE_URL' => 'sqlite:' . __FILE__, 'TRUSTED_PROXIES' => 'none'];
 
         $program = proc_open($command, [2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), $address);
 
@@ -91,7 +115,11 @@ final class CommandsTest extends TestCase
 
     private function start(string ...$words): int
     {
-        $settings = new Settings(['DATABASE_URL' => $this->address]);
+        $settings = new Settings([
+            'DATABASE_URL' => $this->address,
+            'TRUSTED_PROXIES' => 'none',
+            'SESSION_DAYS' => $this->sessionDays,
+        ]);
         $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness'));
         $commands = CompositionRoot::commands($settings, $project);
 

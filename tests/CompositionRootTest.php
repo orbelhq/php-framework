@@ -232,7 +232,8 @@ final class CompositionRootTest extends TestCase
     /** @param array<string, string> $settings */
     private static function start(string $command, array $settings, string $folder = self::WITNESS): void
     {
-        $commands = CompositionRoot::commands(new Settings($settings), new ProjectFolder($folder));
+        $given = new Settings(['TRUSTED_PROXIES' => 'none', ...$settings]);
+        $commands = CompositionRoot::commands($given, new ProjectFolder($folder));
         ($commands[$command] ?? self::fail($command))()->run([], static function (): void {});
     }
 

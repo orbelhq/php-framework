@@ -73,7 +73,10 @@ final class ReflectionTest extends TestCase
     #[RunInSeparateProcess]
     public function testKnowsTheClassesOfAProjectBeforeItsFirstRequest(): void
     {
-        $settings = new Settings(['DATABASE_URL' => TestDatabase::empty('sqlite:')->address]);
+        $settings = new Settings([
+            'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
+            'TRUSTED_PROXIES' => 'none',
+        ]);
         $project = new ProjectFolder(dirname(__DIR__) . '/Witness');
         $migrate = CompositionRoot::commands($settings, $project)['migrate'] ?? self::fail();
         $migrate()->run([], static function (): void {});

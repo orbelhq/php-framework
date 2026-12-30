@@ -12,6 +12,7 @@ final class User extends AggregateRoot
         public readonly UserId $id,
         public readonly EmailAddress $email,
         public private(set) string $passwordHash,
+        public readonly Role $role,
     ) {}
 
     public function changePassword(string $passwordHash): void

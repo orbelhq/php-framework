@@ -19,4 +19,14 @@ final readonly class Caller
         public string $id = '',
         public string $address = '',
     ) {}
+
+    /**
+     * For an action that no user asked.
+     *
+     * @internal
+     */
+    public static function system(DateTimeImmutable $now): self
+    {
+        return new self($now, 'system');
+    }
 }

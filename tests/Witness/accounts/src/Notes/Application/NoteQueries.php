@@ -10,4 +10,6 @@ use Orbel\Application\Caller;
 interface NoteQueries
 {
     public function getNote(Caller $caller, NoteId $noteId): NoteView;
+
+    public function countNotes(Caller $caller, CountNotesInput $input): NoteCountView;
 }

@@ -47,6 +47,14 @@ final class ActionSignatureTest extends TestCase
         ActionSignature::of(ActionMethod::of($action, 'run'), '/v1/books/{bookId}/chapters/{chapter}');
     }
 
+    public function testNamesTheValuesAndTheInputOfAnActionWithoutAnAddress(): void
+    {
+        $signature = ActionSignature::withoutAddress(ActionMethod::of(MarkChapter::class, 'run'));
+
+        self::assertSame(['bookId'], array_keys($signature->address));
+        self::assertTrue($signature->hasInput());
+    }
+
     public function testRefusesAParameterThatIsNotInTheAddress(): void
     {
         $this->expectException(LogicException::class);

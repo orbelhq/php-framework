@@ -40,8 +40,7 @@ final readonly class ArgumentResolver
         $elsewhere = $route->headers + self::byName($signature->namesInInput());
         $texts = new TypeReader(true, $route->maxItems, $elsewhere);
         $types = self::readsQuery($route) ? $texts : new TypeReader(false, $route->maxItems, $elsewhere);
-        $isPage = $signature->input === PageRequest::class;
-        $input = $isPage ? $types->pageRequest() : $types->object($signature->input);
+        $input = $types->input($signature->input);
 
         if (!self::receivesTheAddress($input, $signature)) {
             throw ActionSignature::refusal($call, $route->path);

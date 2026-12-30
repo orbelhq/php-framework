@@ -32,6 +32,7 @@ final readonly class Settings
         $this->sessionsPerUser();
         $this->checkRateLimitStore();
         $this->requestsPerMinute();
+        $this->signInsPerIp();
     }
 
     /** A forgotten setting never opens anything: without `local`, it is a server. */

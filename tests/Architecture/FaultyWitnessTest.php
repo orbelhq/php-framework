@@ -30,7 +30,10 @@ final class FaultyWitnessTest extends TestCase
     #[TestWith(['unlimited-sign-in', "Add ->limitSignInAttempts('email')"], 'passwords that anybody tries')]
     public function testStopsTheStart(string $fault, string $sentence): void
     {
-        $settings = new Settings(['DATABASE_URL' => TestDatabase::empty('sqlite:')->address]);
+        $settings = new Settings([
+            'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
+            'TRUSTED_PROXIES' => 'none',
+        ]);
         $project = new ProjectFolder((string) realpath(__DIR__ . "/../Witness/faults/{$fault}"));
 
         $this->expectException(LogicException::class);

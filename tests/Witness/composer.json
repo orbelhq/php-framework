@@ -8,6 +8,7 @@
     },
     "autoload": {
         "psr-4": {
+            "Accounts\\": "src/",
             "Circle\\": "src/",
             "ClosedRoute\\": "src/",
             "Double\\": "src/",
@@ -17,9 +18,16 @@
             "LimitText\\": "src/",
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
+            "RequestOrder\\": "src/",
             "ScatteredMiddlewares\\": "src/",
             "UnlimitedSignIn\\": "src/",
             "Witness\\": "src/"
         }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "cp -r vendor accounts/",
+            "cp -r vendor request-order/"
+        ]
     }
 }

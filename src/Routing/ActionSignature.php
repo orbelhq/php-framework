@@ -27,6 +27,31 @@ final readonly class ActionSignature
 
     public static function of(ActionMethod $call, string $path): self
     {
+        preg_match_all('/\{(\w+)\}/', $path, $found);
+        $signature = self::receiving($call, self::afterTheCaller($call), $found[1]);
+
+        if (!$signature->receivesTheAddress()) {
+            throw self::refusal($call, $path);
+        }
+
+        return $signature;
+    }
+
+    /** For an action that runs from the terminal: each value has its name, and no address gives an order. */
+    public static function withoutAddress(ActionMethod $call): self
+    {
+        $parameters = self::afterTheCaller($call);
+        $values = array_filter(
+            $parameters,
+            static fn(ReflectionParameter $parameter): bool => !self::isInput(self::type($parameter)),
+        );
+
+        return self::receiving($call, $parameters, array_keys($values));
+    }
+
+    /** @return array<string, ReflectionParameter> by name */
+    private static function afterTheCaller(ActionMethod $call): array
+    {
         $parameters = [];
 
         foreach ($call->method->getParameters() as $parameter) {
@@ -37,17 +62,18 @@ final readonly class ActionSignature
             throw new LogicException("{$call->name()} begins with (Caller \$caller) (E6).");
         }
 
-        preg_match_all('/\{(\w+)\}/', $path, $found);
-        $names = $found[1];
+        return $parameters;
+    }
+
+    /**
+     * @param array<string, ReflectionParameter> $parameters
+     * @param list<string> $names the ones that are not the input
+     */
+    private static function receiving(ActionMethod $call, array $parameters, array $names): self
+    {
         $address = array_intersect_key($parameters, array_flip($names));
-        $input = self::input($call, array_values(array_diff_key($parameters, $address)));
-        $signature = new self($names, $address, $input);
 
-        if (!$signature->receivesTheAddress()) {
-            throw self::refusal($call, $path);
-        }
-
-        return $signature;
+        return new self($names, $address, self::input($call, array_values(array_diff_key($parameters, $address))));
     }
 
     public static function refusal(ActionMethod $call, string $path): LogicException
@@ -102,9 +128,8 @@ final readonly class ActionSignature
     private static function input(ActionMethod $call, array $rest): string
     {
         $type = $rest === [] ? stdClass::class : self::type($rest[0]);
-        $isInput = in_array($type, [stdClass::class, PageRequest::class], true) || str_ends_with($type, 'Input');
 
-        if (count($rest) > 1 || !$isInput || !class_exists($type)) {
+        if (count($rest) > 1 || !self::isInput($type) || !class_exists($type)) {
             throw new LogicException(
                 "{$call->name()} receives the caller, the values of its address, "
                 . 'then one class whose name ends with Input (E6).',
@@ -112,6 +137,11 @@ final readonly class ActionSignature
         }
 
         return $type;
+    }
+
+    private static function isInput(string $type): bool
+    {
+        return in_array($type, [stdClass::class, PageRequest::class], true) || str_ends_with($type, 'Input');
     }
 
     private static function type(ReflectionParameter|ReflectionProperty|null $parameter): string
