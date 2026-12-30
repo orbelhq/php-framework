@@ -32,6 +32,7 @@ final readonly class ProjectCache
         private ProjectFolder $project,
         private ProjectDatabases $databases,
         private ProjectStores $stores,
+        private Substitutes $substitutes,
     ) {
         $this->added = $this->placesOfTheProject();
     }
@@ -59,7 +60,7 @@ final readonly class ProjectCache
         $word = $this->settings->cache();
 
         if (isset($this->added[$word])) {
-            return self::added($build($this->added[$word]));
+            return self::added($this->substitutes->objects[CacheStore::class] ?? $build($this->added[$word]));
         }
 
         return match (true) {

@@ -45,7 +45,7 @@ final class WorkerTest extends TestCase
         ));
         [$worker, $heartbeat] = [$workshop->worker(), Workshop::heartbeat()];
 
-        $worked = array_map(static fn(): bool => $worker->workOnce($heartbeat), range(1, 4));
+        $worked = array_map(static fn(): bool => $worker->workOnce($heartbeat) !== null, range(1, 4));
 
         self::assertSame(['system first', 'system second', 'system third'], $done);
         self::assertSame([true, true, true, false], $worked);
@@ -112,7 +112,7 @@ final class WorkerTest extends TestCase
         array_map($workshop->record(...), ['b1', 'b2']);
         [$worker, $heartbeat] = [$workshop->worker(), Workshop::heartbeat()];
 
-        array_map(static fn(): bool => $worker->workOnce($heartbeat), range(1, 4));
+        array_map(static fn(): bool => $worker->workOnce($heartbeat) !== null, range(1, 4));
 
         self::assertSame(
             ['SellBread', 'WrapBread', 'SellBread', 'WrapBread'],
@@ -185,7 +185,7 @@ final class WorkerTest extends TestCase
         $listener = $workshop->firstAction()->declared;
         $work = static fn(): bool => $workshop->work();
 
-        $share->during($listener, static fn(): bool => $share->during($listener, $work));
+        $share->during($listener, static fn(): ?bool => $share->during($listener, $work));
 
         self::assertSame(0, $workshop->firstJob()->integer('attempts'));
     }

@@ -90,7 +90,7 @@ final readonly class Workshop
     /** Its worker does a job, when there is one. */
     public function work(WorkerSignals $signals = new WorkerSignals()): bool
     {
-        return $this->worker($signals)->workOnce(self::heartbeat());
+        return $this->worker($signals)->workOnce(self::heartbeat()) !== null;
     }
 
     public function worker(WorkerSignals $signals = new WorkerSignals()): Worker

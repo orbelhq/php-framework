@@ -14,8 +14,11 @@ final readonly class MigrationFolder
 
     private string $path;
 
-    /** @param list<TableModel> $needed what the project uses of the core */
-    public function __construct(string $root, private array $needed)
+    /**
+     * @param list<TableModel> $needed what the project uses of the core
+     * @param list<TableModel> $lent the ones that the core creates itself when the project does not hold them
+     */
+    public function __construct(string $root, private array $needed, private array $lent)
     {
         $this->path = "{$root}/migrations";
     }
@@ -27,22 +30,28 @@ final readonly class MigrationFolder
         $folder = $this->pathFor($name);
         $isForIt = static fn(string $file): bool => self::isFor($file, $name);
         $files = array_values(array_filter(self::files($folder), $isForIt));
-        $this->refuseMissing(str_replace(".{$name}.sql", '.sql', $files));
+        $lent = $this->lend(str_replace(".{$name}.sql", '.sql', $files));
 
         return array_map(static fn(string $file): Migration => new Migration(
             basename($file),
             $engine->steps((string) file_get_contents($file)),
-        ), $files);
+        ), [...$lent, ...$files]);
     }
 
-    /** @param list<string> $files */
-    private function refuseMissing(array $files): void
+    /**
+     * @param list<string> $files
+     * @return list<string> the files of the tables that the core lends
+     */
+    private function lend(array $files): array
     {
-        foreach ($this->needed as $model) {
-            if (!array_any($files, static fn(string $file): bool => str_ends_with($file, "_{$model->value}"))) {
-                throw new LogicException($model->advice());
-            }
-        }
+        $isMissing = static fn(TableModel $model): bool
+            => !array_any($files, static fn(string $file): bool => str_ends_with($file, "_{$model->value}"));
+        $missing = array_filter($this->needed, $isMissing);
+        $refused = array_find($missing, fn(TableModel $model): bool => !in_array($model, $this->lent, true));
+
+        return $refused === null
+            ? array_values(array_map(static fn(TableModel $model): string => $model->file(), $missing))
+            : throw new LogicException($refused->advice());
     }
 
     /** A project made for one database keeps its tables in `migrations/postgresql/`, and starts on no other one. */

@@ -101,6 +101,8 @@ final class ActionFieldsTest extends TestCase
      */
     private static function read(string $action, string ...$words): array
     {
-        return ActionFields::of(ActionMethod::of($action, 'run'), maxPage: 50)->read(array_values($words));
+        $sent = ActionFields::sent(array_values($words));
+
+        return ActionFields::of(ActionMethod::of($action, 'run'), maxPage: 50)->read($sent);
     }
 }

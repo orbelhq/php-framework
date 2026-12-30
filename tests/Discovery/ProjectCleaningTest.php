@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Discovery;
 
+use Orbel\Clock\SystemClock;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectCleaning;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Discovery\Substitutes;
 use Orbel\Jobs\Cleaning;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
@@ -61,7 +63,7 @@ final class ProjectCleaningTest extends TestCase
     private static function baseWith(array $lines, string $witness, string $server): TestDatabase
     {
         $base = TestDatabase::empty($server);
-        $folder = new MigrationFolder(self::folder($witness), []);
+        $folder = new MigrationFolder(self::folder($witness), [], []);
         Migrations::of($base->connection, $folder)->run(static function (): void {});
 
         foreach ($lines as $table => $line) {
@@ -83,7 +85,9 @@ final class ProjectCleaningTest extends TestCase
         $project = new ProjectFolder(self::folder($witness));
         $needs = new ProjectNeeds($settings, $project);
 
-        return new ProjectCleaning($needs, new ProjectDatabases($settings, $project, $needs))->cleaning();
+        $databases = new ProjectDatabases($settings, $project, $needs, Substitutes::none(new SystemClock()));
+
+        return new ProjectCleaning($needs, $databases)->cleaning();
     }
 
     /**

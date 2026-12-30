@@ -88,7 +88,7 @@ final readonly class TestDatabase
 
     public static function folder(): MigrationFolder
     {
-        return new MigrationFolder(self::PROJECT, TableModel::cases());
+        return new MigrationFolder(self::PROJECT, TableModel::cases(), []);
     }
 
     public function check(): DatabaseCheck

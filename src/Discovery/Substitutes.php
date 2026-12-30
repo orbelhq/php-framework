@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Discovery;
+
+use Closure;
+use Orbel\Http\Client\Client;
+use Orbel\Http\Client\HttpClient;
+use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Migration\TableModel;
+use Orbel\Security\SignedInUsers;
+use Psr\Clock\ClockInterface;
+
+/**
+ * What a test puts in the place of the real thing.
+ *
+ * @internal
+ */
+final readonly class Substitutes
+{
+    /**
+     * @param Closure(Engine): Engine $engine
+     * @param Closure(HttpClient): Client $calls
+     * @param ?SignedInUsers $users the sessions of the project when there are none
+     * @param list<TableModel> $tables what the core creates when the project does not hold them
+     * @param array<class-string, object> $objects by contract
+     */
+    public function __construct(
+        public ClockInterface $clock,
+        public Closure $engine,
+        public Closure $calls,
+        public ?SignedInUsers $users,
+        public array $tables,
+        public array $objects,
+    ) {}
+
+    public static function none(ClockInterface $clock): self
+    {
+        return new self(
+            $clock,
+            static fn(Engine $engine): Engine => $engine,
+            static fn(HttpClient $client): HttpClient => $client,
+            null,
+            [],
+            [],
+        );
+    }
+}

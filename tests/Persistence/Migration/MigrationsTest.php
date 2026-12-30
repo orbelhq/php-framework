@@ -150,7 +150,7 @@ final class MigrationsTest extends TestCase
 
     private function migrations(TestDatabase $base): Migrations
     {
-        return Migrations::of($base->connection, new MigrationFolder($this->root, []));
+        return Migrations::of($base->connection, new MigrationFolder($this->root, [], []));
     }
 
     /** @return list<string> */

@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Clock\SystemClock;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
+use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\WorkerCommand;
 use Orbel\Container\Container;
@@ -21,29 +22,23 @@ use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectJobs;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\ProjectObjects;
+use Orbel\Discovery\ProjectRequests;
 use Orbel\Discovery\ProjectSessions;
 use Orbel\Discovery\ProjectStores;
-use Orbel\Http\Server\ActionRunner;
+use Orbel\Discovery\Substitutes;
 use Orbel\Http\Server\App;
-use Orbel\Http\Server\Endpoints;
-use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Proxies;
-use Orbel\Http\Server\RateLimiter;
-use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
 use Orbel\Jobs\Cleaning;
+use Orbel\Jobs\PlaceShare;
+use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\Mapping\Mappings;
-use Orbel\Routing\Features;
-use Orbel\Routing\FeatureState;
-use Orbel\Routing\Router;
-use Orbel\Security\CallerCheck;
 use Orbel\Security\Servers;
 use Orbel\Security\Sessions;
-use Psr\Clock\ClockInterface;
 
 /** @internal */
 final readonly class CompositionRoot
@@ -62,28 +57,54 @@ final readonly class CompositionRoot
 
     private Cleaning $cleaning;
 
-    private ProjectCommands $commands;
+    public ProjectCommands $commands;
 
-    private ClockInterface $clock;
+    private ProjectRequests $requests;
 
-    public function __construct(private CoreSettings $settings, private ProjectFolder $project)
-    {
-        $this->clock = new SystemClock();
+    private Substitutes $substitutes;
+
+    public function __construct(
+        private CoreSettings $settings,
+        private ProjectFolder $project,
+        ?Substitutes $substitutes = null,
+    ) {
+        $substitutes ??= Substitutes::none(new SystemClock());
+        $this->substitutes = $substitutes;
+        $clock = $substitutes->clock;
         $this->needs = new ProjectNeeds($settings, $project);
-        $this->databases = new ProjectDatabases($settings, $project, $this->needs);
-        $this->stores = new ProjectStores($settings, $this->databases->transaction, $this->clock);
-        $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->clock, $this->stores);
-        $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $this->clock);
-        $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores);
+        $this->databases = new ProjectDatabases($settings, $project, $this->needs, $substitutes);
+        $this->stores = new ProjectStores($settings, $this->databases->transaction, $clock);
+        $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->stores, $substitutes);
+        $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $clock);
+        $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores, $substitutes);
         $this->cleaning = new ProjectCleaning($this->needs, $this->databases)->cleaning();
-        $this->commands = new ProjectCommands(
-            $project,
+        $this->commands = $this->withoutRequests();
+        $this->requests = $this->withRequests();
+    }
+
+    private function withoutRequests(): ProjectCommands
+    {
+        return new ProjectCommands(
+            $this->project,
             $this->needs,
             $this->databases,
             $this->sessions,
             $this->cleaning,
             $this->facades,
-            $this->clock,
+            $this->substitutes->clock,
+        );
+    }
+
+    private function withRequests(): ProjectRequests
+    {
+        return new ProjectRequests(
+            $this->settings,
+            $this->needs,
+            $this->databases,
+            $this->stores,
+            $this->sessions,
+            $this->facades->callTime,
+            $this->substitutes,
         );
     }
 
@@ -139,45 +160,10 @@ final readonly class CompositionRoot
         $mappings = ProjectClasses::mappingsOf($this->project);
         $start->enter(StartStep::Assembly);
         $this->facades->start();
-        $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
-        $features = new Features($this->databases->reads, $usualState);
-        $container = $this->container($mappings);
-        $endpoints = $this->endpoints($container);
-        new ProjectJobs($this->needs, $this->databases)->actions($container->get(...));
-        $callTime = $this->facades->callTime;
-        $start->enter(StartStep::Checks);
+        $build = $this->container($mappings)->get(...);
+        new ProjectJobs($this->needs, $this->databases)->actions($build);
 
-        return new App(
-            new Router($this->needs->routes, $features),
-            $endpoints,
-            new ActionRunner($this->databases->routeTransaction(), $this->stores->idempotency, $callTime),
-            $this->readiness(),
-            new CallerCheck($this->clock, $this->sessions->stored),
-            $this->rateLimiter(),
-            Origins::of($this->settings->allowedOrigins()),
-        );
-    }
-
-    private function readiness(): Readiness
-    {
-        return new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore);
-    }
-
-    private function endpoints(Container $container): Endpoints
-    {
-        $globalMiddlewares = Middlewares::of($this->needs->globalMiddlewares, $container->get(...));
-
-        return new Endpoints($this->needs->routes, $container->get(...), $globalMiddlewares);
-    }
-
-    private function rateLimiter(): RateLimiter
-    {
-        return new RateLimiter(
-            $this->stores->counters,
-            $this->databases->transaction,
-            $this->settings->requestsPerMinute(),
-            $this->settings->signInsPerIp(),
-        );
+        return $this->requests->app($build, $start);
     }
 
     /** A mistake of the project is seen now: the server would show it at each request. */
@@ -197,14 +183,22 @@ final readonly class CompositionRoot
     private function workerCommand(): WorkerCommand
     {
         $address = $this->settings->workerMetricsAddress();
-        $health = new WorkerHealth($address, $this->readiness()->answer(...), $this->databases->jobMetrics());
+        $health = new WorkerHealth($address, $this->requests->readiness()->answer(...), $this->databases->jobMetrics());
 
         return $this->commands->worker($this->actions(), $health);
     }
 
-    private function runAction(): Command
+    public function runAction(): RunAction
     {
         return $this->commands->run($this->actions());
+    }
+
+    /** A worker in the process that asks for it. */
+    public function worker(PlaceShare $share): Worker
+    {
+        $actions = new ProjectJobs($this->needs, $this->databases)->actions($this->actions());
+
+        return $this->commands->workerOf($actions, $share);
     }
 
     /** @return Closure(class-string): object gives the actions of a program that answers no request */
@@ -217,9 +211,15 @@ final readonly class CompositionRoot
 
     private function container(Mappings $mappings): Container
     {
-        $objects = $this->objects->by($mappings);
+        $objects = [...$this->objects->by($mappings), ...$this->substitutes->objects];
         $build = new Container($this->project, $objects)->get(...);
-        $cache = new ProjectCache($this->settings->stores, $this->project, $this->databases, $this->stores);
+        $cache = new ProjectCache(
+            $this->settings->stores,
+            $this->project,
+            $this->databases,
+            $this->stores,
+            $this->substitutes,
+        );
 
         return new Container(
             $this->project,
