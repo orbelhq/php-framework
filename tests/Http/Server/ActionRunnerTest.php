@@ -9,6 +9,7 @@ use Orbel\Routing\Route;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Depot\SaveAnywhere;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -49,6 +50,37 @@ final class ActionRunnerTest extends TestCase
 
         $outcome = $site->call('DELETE /v1/crates/c1', headers: ['if-match' => $version]);
         self::assertAnswers($status, $errorCode, $outcome);
+    }
+
+    /** @param array<string, string> $headers */
+    #[TestDox('Counts nothing for $_dataName')]
+    #[TestWith(['DELETE', [], 428], 'a missing If-Match')]
+    #[TestWith(['DELETE', ['if-match' => '3'], 422], 'a wrong If-Match')]
+    #[TestWith(['POST', ['idempotency-key' => 'short'], 422], 'a wrong Idempotency-Key')]
+    public function testRefusesAWrongHeaderBeforeTheLimitsOfTheRoute(string $method, array $headers, int $status): void
+    {
+        apcu_clear_cache();
+        $site = new Site(static fn(): array => [
+            Route::delete('/v1/calls', SaveAnywhere::class)->public()->limit('1 per hour'),
+            Route::post('/v1/calls', SaveAnywhere::class)->public()->limit('1 per hour'),
+        ], database: TestDatabase::withCrates('sqlite:'));
+
+        $first = $site->call("{$method} /v1/calls", headers: $headers);
+        $second = $site->call("{$method} /v1/calls", headers: $headers);
+
+        self::assertSame([$status, $status], [$first->response->status, $second->response->status]);
+    }
+
+    public function testCountsNothingForAKeyThatTheProjectDoesNotKeep(): void
+    {
+        apcu_clear_cache();
+        $site = new CheckpointSite();
+        $headers = ['idempotency-key' => str_repeat('k', 32)];
+
+        $first = $site->post('/v1/limited-checkpoints', headers: $headers);
+        $second = $site->post('/v1/limited-checkpoints', headers: $headers);
+
+        self::assertSame([400, 400], [$first->status, $second->status]);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

@@ -97,20 +97,8 @@ final readonly class App
 
     private function answer(RequestScope $scope, IncomingRequest $seen): Response
     {
-        [$request, $match] = [$scope->request, $scope->match];
-        $endpoint = $this->endpoints->of($match);
-
         try {
-            $scope->steps->enter(RequestStep::Guards);
-            $endpoint->guards->check($seen);
-            $scope->steps->enter(RequestStep::Input);
-            Accept::check($request->header('Accept'));
-            $input = $endpoint->input->read($request, $match->values);
-            $scope->steps->enter(RequestStep::RouteLimits);
-            $scope->limits->countForThisRoute($seen->caller, $input->fields());
-            $action = $this->action($scope, $seen->caller, $input);
-
-            return $scope->limits->protectAccount($seen->caller, $input->fields(), $action);
+            return $this->serve($scope, $seen);
         } catch (Throwable $error) {
             self::logInvalidInput($seen, $error);
 
@@ -118,11 +106,38 @@ final readonly class App
         }
     }
 
+    private function serve(RequestScope $scope, IncomingRequest $seen): Response
+    {
+        [$request, $match, $caller] = [$scope->request, $scope->match, $seen->caller];
+        $endpoint = $this->endpoints->of($match);
+
+        $scope->steps->enter(RequestStep::Guards);
+        $endpoint->guards->check($seen);
+
+        $scope->steps->enter(RequestStep::Input);
+        Accept::check($request->header('Accept'));
+        $input = $endpoint->input->read($request, $match->values);
+        $preconditions = $this->runner->readPreconditions($scope, $caller);
+
+        $scope->steps->enter(RequestStep::RouteLimits);
+        $scope->limits->countForThisRoute($caller, $input->fields());
+
+        $action = $this->action($scope, $caller, $input);
+        $run = function () use ($scope, $preconditions, $action): Response {
+            $scope->steps->enter(RequestStep::Transaction);
+
+            return $this->runner->run($scope->match->route, $preconditions, $action);
+        };
+
+        return $scope->limits->protectAccount($caller, $input->fields(), $run);
+    }
+
     /** @return Closure(): Response */
     private function action(RequestScope $scope, Caller $caller, Arguments $input): Closure
     {
         $endpoint = $this->endpoints->of($scope->match);
-        $action = static function () use ($scope, $endpoint, $caller, $input): Response {
+
+        return static function () use ($scope, $endpoint, $caller, $input): Response {
             $scope->steps->enter(RequestStep::Action);
 
             try {
@@ -137,12 +152,6 @@ final readonly class App
             $scope->steps->enter(RequestStep::Response);
 
             return $endpoint->response($scope->request, $shown);
-        };
-
-        return function () use ($scope, $caller, $action): Response {
-            $scope->steps->enter(RequestStep::Transaction);
-
-            return $this->runner->run($scope, $caller, $action);
         };
     }
 

@@ -10,6 +10,7 @@ use Orbel\Http\Message\IfMatch;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
+use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\SignInMethod;
 
@@ -18,19 +19,27 @@ final readonly class ActionRunner
 {
     public function __construct(private RouteTransaction $transaction, private ?Idempotency $idempotency) {}
 
-    /** @param Closure(): Response $action */
-    public function run(RequestScope $scope, Caller $caller, Closure $action): Response
+    /** Refuses a wrong header before anything is counted, as a wrong field. */
+    public function readPreconditions(RequestScope $scope, Caller $caller): Preconditions
     {
-        $this->refuseUnusedKey($scope->request);
-        $route = $scope->match->route;
+        [$route, $request] = [$scope->match->route, $scope->request];
+        $this->refuseUnusedKey($request);
 
         if (!$route->isInTransaction) {
-            return $this->transaction->run($route, $action);
+            return new Preconditions();
         }
 
-        $expected = $route->checksIfMatch ? IfMatch::read($scope->request) : null;
+        $version = $route->checksIfMatch ? IfMatch::read($request) : null;
+        $opensASession = SignInMethod::of($route->action) !== '';
+        $key = $opensASession ? null : IdempotencyKey::of($request, $caller);
 
-        return $this->transaction->run($route, $this->once($scope, $caller, $action), $expected);
+        return new Preconditions($version, $key, (string) $key?->requestHash($request, $route->maxBytes));
+    }
+
+    /** @param Closure(): Response $action */
+    public function run(Route $route, Preconditions $preconditions, Closure $action): Response
+    {
+        return $this->transaction->run($route, $this->once($preconditions, $action), $preconditions->version);
     }
 
     /** A caller whose key is ignored would believe that it can send the request again. */
@@ -45,19 +54,12 @@ final readonly class ActionRunner
      * @param Closure(): Response $action
      * @return Closure(): Response
      */
-    private function once(RequestScope $scope, Caller $caller, Closure $action): Closure
+    private function once(Preconditions $preconditions, Closure $action): Closure
     {
-        [$route, $request] = [$scope->match->route, $scope->request];
-        $opensASession = SignInMethod::of($route->action) !== '';
-        $key = $opensASession ? null : IdempotencyKey::of($request, $caller);
+        [$idempotency, $key] = [$this->idempotency, $preconditions->key];
 
-        if ($key === null || $this->idempotency === null) {
-            return $action;
-        }
-
-        $requestHash = $key->requestHash($request, $route->maxBytes);
-        $idempotency = $this->idempotency;
-
-        return static fn(): Response => $idempotency->once($key, $requestHash, $action);
+        return $key === null || $idempotency === null
+            ? $action
+            : static fn(): Response => $idempotency->once($key, $preconditions->requestHash, $action);
     }
 }
