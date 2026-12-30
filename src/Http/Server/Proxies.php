@@ -8,14 +8,12 @@ use InvalidArgumentException;
 use Orbel\Observability\Log;
 
 /** @internal */
-final class Proxies
+final readonly class Proxies
 {
-    private const int NANOSECONDS_BETWEEN_NOTICES = 60_000_000_000;
-
-    private ?int $noticedAt = null;
+    private const int SECONDS_BETWEEN_NOTICES = 60;
 
     /** @param list<AddressRange> $trusted */
-    private function __construct(private readonly array $trusted) {}
+    private function __construct(private array $trusted) {}
 
     /** @param list<string> $addresses each address, or range, of a proxy of the project */
     public static function at(array $addresses): self
@@ -67,14 +65,12 @@ final class Proxies
         return array_any($this->trusted, static fn(AddressRange $range): bool => $range->contains($address));
     }
 
-    /** Behind a proxy that nobody declared, every visitor counts as one. */
+    /** Behind a proxy that nobody declared, every visitor counts as one. One thread says it for the whole server. */
     private function notice(string $connected): void
     {
-        if ($this->noticedAt !== null && hrtime(true) - $this->noticedAt < self::NANOSECONDS_BETWEEN_NOTICES) {
-            return;
+        if (apcu_add('orbel:proxy-is-not-declared', true, self::SECONDS_BETWEEN_NOTICES)) {
+            $fields = ['network.peer.address' => $connected];
+            Log::warn('proxy.not_declared', 'A proxy is not in TRUSTED_PROXIES', $fields);
         }
-
-        $this->noticedAt = hrtime(true);
-        Log::warn('proxy.not_declared', 'A proxy is not in TRUSTED_PROXIES', ['network.peer.address' => $connected]);
     }
 }

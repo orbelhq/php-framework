@@ -13,6 +13,7 @@ use Orbel\Http\Message\Request;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\ActionSignature;
 use Orbel\Routing\Route;
+use Orbel\Validation\Fault;
 use Orbel\Validation\Faults;
 use Orbel\Validation\FieldPath;
 use Orbel\Validation\ObjectReader;
@@ -111,7 +112,7 @@ final readonly class ArgumentResolver
         $wronglySent = array_diff_key(get_object_vars($sent), $this->rightlySent($sent));
 
         foreach (array_keys(get_object_vars($misplaced) + $wronglySent) as $name) {
-            $path->in($name)->refuse('unknown_field', 'is not known here');
+            $path->in($name)->refuse(Fault::UNKNOWN_FIELD, 'is not known here');
         }
     }
 

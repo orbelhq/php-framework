@@ -7,6 +7,8 @@ namespace Orbel\Validation;
 /** @internal */
 final readonly class Fault
 {
+    public const string UNKNOWN_FIELD = 'unknown_field';
+
     /** @param array<string, int|list<int|string>> $limits */
     public function __construct(
         public string $field,
@@ -14,4 +16,9 @@ final readonly class Fault
         public string $message,
         public array $limits = [],
     ) {}
+
+    public function isUnknownField(): bool
+    {
+        return $this->code === self::UNKNOWN_FIELD;
+    }
 }

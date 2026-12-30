@@ -7,7 +7,6 @@ namespace Orbel\Http\Server;
 use Closure;
 use LogicException;
 use Orbel\Http\Message\Problem;
-use Orbel\Observability\Log;
 use Orbel\Security\Guard;
 
 /** @internal */
@@ -40,11 +39,7 @@ final readonly class Guards
             return;
         }
 
-        Log::warn('authz_fail', 'A guard refused a caller', [
-            'user.id' => $caller->id,
-            'client.address' => $caller->address,
-            'http.route' => $request->route,
-        ]);
+        RefusalLog::forbidden($caller, $request->route);
 
         throw new Problem(403, 'forbidden', 'You are not allowed to do this.');
     }

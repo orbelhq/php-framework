@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use Orbel\Config\SettingName;
 use Orbel\Config\Settings;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseUrl;
@@ -18,17 +19,17 @@ final readonly class ProjectDatabases
 
     public function __construct(private Settings $settings, private ProjectFolder $project)
     {
-        $this->main = $this->open('DATABASE_URL');
+        $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
     }
 
     /** A worker never holds two connections to the same database (P17). */
     public function replica(): Connection
     {
-        if ($this->settings->database('DATABASE_REPLICA_URL') === $this->settings->database('DATABASE_URL')) {
+        if ($this->settings->replicaUrl() === $this->settings->databaseUrl()) {
             return $this->main;
         }
 
-        return $this->open('DATABASE_REPLICA_URL');
+        return $this->open(SettingName::DatabaseReplicaUrl, $this->settings->replicaUrl());
     }
 
     /** @param list<TableModel> $tables the ones of the core that this project uses */
@@ -37,11 +38,11 @@ final readonly class ProjectDatabases
         return Migrations::of($this->main, new MigrationFolder($this->project->root, $tables));
     }
 
-    private function open(string $setting): Connection
+    private function open(SettingName $setting, string $url): Connection
     {
         // A worker does not start in the folder of the project.
-        $address = DatabaseUrl::inProject($this->settings->database($setting), $this->project->root);
+        $address = DatabaseUrl::inProject($url, $this->project->root);
 
-        return new Connection(DatabaseUrl::engine($setting, $address, $this->settings->allowedPrivateHosts()));
+        return new Connection(DatabaseUrl::engine($setting->value, $address, $this->settings->allowedPrivateHosts()));
     }
 }

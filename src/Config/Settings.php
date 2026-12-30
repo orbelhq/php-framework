@@ -7,6 +7,7 @@ namespace Orbel\Config;
 use InvalidArgumentException;
 use Orbel\Observability\HiddenFields;
 use Orbel\Observability\Level;
+use Orbel\Observability\Log;
 use Orbel\Observability\Logger;
 use Orbel\Observability\Output;
 use Orbel\Observability\ServiceResource;
@@ -14,16 +15,17 @@ use Orbel\Observability\ServiceResource;
 /** @internal */
 final readonly class Settings
 {
-    /** @param array<string, string> $values */
+    /** @param array<string> $values */
     public function __construct(private array $values) {}
 
     public function check(): void
     {
+        $this->warnAboutMisspelledNames();
         $this->port();
         $this->logger();
         $this->connections();
         $this->allowedPrivateHosts();
-        $this->database('DATABASE_URL');
+        $this->databaseUrl();
         $this->trustedProxies();
         $this->isIdempotencyEnabled();
         $this->encryptionKeys();
@@ -38,36 +40,40 @@ final readonly class Settings
     /** A forgotten setting never opens anything: without `local`, it is a server. */
     public function isLocal(): bool
     {
-        return $this->text('ENVIRONMENT') === 'local';
+        return $this->text(SettingName::Environment) === 'local';
     }
 
     public function port(): int
     {
-        return $this->number('PORT', 8_000, 65_535);
+        return $this->number(SettingName::Port, 8_000, 65_535);
     }
 
     /** @return int how many requests use the database at once */
     public function connections(): int
     {
-        return $this->number('DATABASE_CONNECTIONS', 16, 1_000);
+        return $this->number(SettingName::DatabaseConnections, 16, 1_000);
     }
 
-    /** `DATABASE_REPLICA_URL` is the main database until it is given. */
-    public function database(string $name): string
+    public function databaseUrl(): string
     {
-        $address = $this->text($name, $this->text('DATABASE_URL'));
+        $address = $this->text(SettingName::DatabaseUrl);
 
-        if ($address === '') {
-            throw self::missing('DATABASE_URL', 'the address of the database, such as sqlite:data/app.db');
-        }
+        return $address !== '' ? $address : throw self::missing(
+            SettingName::DatabaseUrl,
+            'the address of the database, such as sqlite:data/app.db',
+        );
+    }
 
-        return $address;
+    /** The main database until another one is given. */
+    public function replicaUrl(): string
+    {
+        return $this->text(SettingName::DatabaseReplicaUrl, $this->databaseUrl());
     }
 
     /** @return list<string> each `machine:port` of your network */
     public function allowedPrivateHosts(): array
     {
-        $given = $this->text('ALLOWED_PRIVATE_HOSTS');
+        $given = $this->text(SettingName::AllowedPrivateHosts);
         $hosts = $given === '' ? [] : array_map(trim(...), explode(',', $given));
 
         foreach ($hosts as $host) {
@@ -84,18 +90,20 @@ final readonly class Settings
     public function logger(): Logger
     {
         $service = new ServiceResource(
-            $this->text('SERVICE_NAME', 'app'),
-            $this->text('SERVICE_VERSION', 'dev'),
-            $this->text('ENVIRONMENT', 'production'),
+            $this->text(SettingName::ServiceName, 'app'),
+            $this->text(SettingName::ServiceVersion, 'dev'),
+            $this->text(SettingName::Environment, 'production'),
         );
-        $lowest = Level::lowest($this->text('LOG_LEVEL', 'info'));
+        $lowest = Level::lowest($this->text(SettingName::LogLevel, 'info'));
 
-        return new Logger(Output::standard(), $service, $lowest, new HiddenFields($this->text('LOG_HIDDEN_FIELDS')));
+        $hidden = new HiddenFields($this->text(SettingName::LogHiddenFields));
+
+        return new Logger(Output::standard(), $service, $lowest, $hidden);
     }
 
     public function isIdempotencyEnabled(): bool
     {
-        return match ($this->text('IDEMPOTENCY_STORE')) {
+        return match ($this->text(SettingName::IdempotencyStore)) {
             '' => false,
             'database' => true,
             'redis' => throw new InvalidArgumentException(
@@ -110,41 +118,57 @@ final readonly class Settings
 
     public function sessionDays(): int
     {
-        return $this->number('SESSION_DAYS', 1, 365);
+        return $this->number(SettingName::SessionDays, 1, 365);
     }
 
     public function sessionsPerUser(): int
     {
-        return $this->number('SESSIONS_PER_USER', 100, 10_000);
+        return $this->number(SettingName::SessionsPerUser, 100, 10_000);
     }
 
     public function requestsPerMinute(): int
     {
-        return $this->number('REQUESTS_PER_MINUTE', 600, 1_000_000);
+        return $this->number(SettingName::RequestsPerMinute, 600, 1_000_000);
     }
 
     public function signInsPerIp(): int
     {
-        return $this->number('SIGN_INS_PER_IP', 100, 1_000_000);
+        return $this->number(SettingName::SignInsPerIp, 100, 1_000_000);
     }
 
     public function checkSessionStore(): void
     {
-        $this->refuseOtherStore('SESSION_STORE', 'keeps the sessions', 'J12');
+        $this->refuseOtherStore(SettingName::SessionStore, 'keeps the sessions', 'J12');
     }
 
     public function checkRateLimitStore(): void
     {
-        $this->refuseOtherStore('RATE_LIMIT_STORE', 'counts the requests', 'H19');
+        $this->refuseOtherStore(SettingName::RateLimitStore, 'counts the requests', 'H19');
     }
 
-    private function refuseOtherStore(string $name, string $work, string $rule): void
+    /** Without a word, the usual value would stay in silence (L9). */
+    private function warnAboutMisspelledNames(): void
+    {
+        foreach (array_keys($this->values) as $given) {
+            // PHP makes a number of a name such as `123`.
+            $meant = SettingName::meantBy((string) $given);
+
+            if ($meant === null) {
+                continue;
+            }
+
+            $fields = ['setting.given' => $given, 'setting.expected' => $meant->value];
+            Log::warn('settings.unknown', 'The name of a setting is almost right', $fields);
+        }
+    }
+
+    private function refuseOtherStore(SettingName $name, string $work, string $rule): void
     {
         $store = $this->text($name, 'database');
 
         if ($store !== 'database') {
             throw new InvalidArgumentException(
-                "{$name} is \"{$store}\", and this version only {$work} in the database. "
+                "{$name->value} is \"{$store}\", and this version only {$work} in the database. "
                 . "Write database, or remove the line ({$rule}).",
             );
         }
@@ -153,10 +177,13 @@ final readonly class Settings
     /** @return list<string> */
     public function trustedProxies(): array
     {
-        $given = $this->text('TRUSTED_PROXIES', $this->isLocal() ? 'none' : '');
+        $given = $this->text(SettingName::TrustedProxies, $this->isLocal() ? 'none' : '');
 
         if ($given === '') {
-            throw self::missing('TRUSTED_PROXIES', 'the addresses of your proxies, such as 10.0.0.0/8, or none');
+            throw self::missing(
+                SettingName::TrustedProxies,
+                'the addresses of your proxies, such as 10.0.0.0/8, or none',
+            );
         }
 
         return $given === 'none' ? [] : array_map(trim(...), explode(',', $given));
@@ -165,7 +192,7 @@ final readonly class Settings
     /** @return list<string> the keys of `Crypt`, the new one first, and none when it is not given */
     public function encryptionKeys(): array
     {
-        $given = $this->text('ENCRYPTION_KEY');
+        $given = $this->text(SettingName::EncryptionKey);
         $keys = array_map(
             static fn(string $key): string => (string) base64_decode(trim($key), true),
             $given === '' ? [] : explode(',', $given),
@@ -181,26 +208,28 @@ final readonly class Settings
         return $keys;
     }
 
-    private static function missing(string $name, string $meaning): InvalidArgumentException
+    private static function missing(SettingName $name, string $meaning): InvalidArgumentException
     {
-        return new InvalidArgumentException("{$name} is missing. Give {$meaning} in an environment variable (P2).");
+        return new InvalidArgumentException(
+            "{$name->value} is missing. Give {$meaning} in an environment variable (P2).",
+        );
     }
 
-    private function number(string $name, int $usual, int $max): int
+    private function number(SettingName $name, int $usual, int $max): int
     {
         $given = $this->text($name, (string) $usual);
         $number = filter_var($given, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
 
         if (!is_int($number)) {
-            throw new InvalidArgumentException("{$name} is a number from 1 to {$max}, not \"{$given}\" (P2).");
+            throw new InvalidArgumentException("{$name->value} is a number from 1 to {$max}, not \"{$given}\" (P2).");
         }
 
         return $number;
     }
 
-    private function text(string $name, string $usual = ''): string
+    private function text(SettingName $name, string $usual = ''): string
     {
-        $value = $this->values[$name] ?? '';
+        $value = $this->values[$name->value] ?? '';
 
         return $value === '' ? $usual : $value;
     }
