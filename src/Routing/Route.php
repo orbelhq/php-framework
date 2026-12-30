@@ -25,6 +25,9 @@ final class Route
     /** @internal */
     public private(set) int $timeoutSeconds = 30;
 
+    /** @internal the usual time of a call when there is none */
+    public private(set) ?int $callSeconds = null;
+
     /** @internal */
     public private(set) int $statementSeconds = Engine::STATEMENT_SECONDS;
 
@@ -307,6 +310,7 @@ final class Route
         }
 
         $this->timeoutSeconds = $seconds;
+        $this->callSeconds = $seconds;
         $this->statementSeconds = max(Engine::STATEMENT_SECONDS, $seconds);
 
         return $this;

@@ -10,8 +10,6 @@ use LogicException;
 /** @internal */
 final readonly class HttpClient
 {
-    private const int SECONDS = 10;
-
     /** The service answers that it did nothing. */
     private const array NOTHING_DONE = [401, 402, 403, 429, 503];
 
@@ -24,6 +22,7 @@ final readonly class HttpClient
         private array $privateHosts,
         private Closure $isInTransaction,
         private Closure $traceparent,
+        private CallTime $time,
         private Breaker $breaker,
     ) {}
 
@@ -36,7 +35,7 @@ final readonly class HttpClient
             );
         }
 
-        $end = hrtime(true) + self::SECONDS * 1_000_000_000;
+        $end = $this->time->end();
         $address = ServiceAddress::of($request->url, $this->privateHosts);
         $service = $address->hostAndPort;
         $this->breaker->letThrough($service);

@@ -217,6 +217,22 @@ final class CompositionRootTest extends TestCase
         self::assertSame(429, self::call($root, '/v1/parcels')->response->status);
     }
 
+    public function testStopsTheCallOfAnActionBeforeTheRequestOfItsRoute(): void
+    {
+        $silent = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertNotFalse($silent);
+        $service = (string) stream_socket_get_name($silent, false);
+        $settings = new Settings([...self::onSqlite(), 'ALLOWED_PRIVATE_HOSTS' => $service]);
+        $root = new CompositionRoot($settings, new ProjectFolder(NewProject::thatCalls($service)));
+        Reader::ofTheLogs();
+        $start = hrtime(true);
+
+        $outcome = self::call($root, '/v1/silences', 'POST');
+
+        self::assertSame(500, $outcome->response->status);
+        self::assertEqualsWithDelta(1, (hrtime(true) - $start) / 1e9, 0.8);
+    }
+
     private static function call(CompositionRoot $root, string $address, string $method = 'GET'): Outcome
     {
         $request = new Request($method, $address, [], static fn(): string => '');

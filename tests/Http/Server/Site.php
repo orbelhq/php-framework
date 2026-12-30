@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Closure;
+use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
@@ -55,6 +56,7 @@ final readonly class Site
             new ActionRunner(
                 new RouteTransaction($base->transaction, $base->readSide),
                 new Idempotency($base->transaction, $this->clock),
+                new CallTime(),
             ),
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             new CallerCheck($this->clock, null),
