@@ -22,7 +22,10 @@ final readonly class Breaker
     /** The memory of the server has a fixed size, so it forgets a service that nobody calls any more. */
     private const int SECONDS_TO_REMEMBER = 3_600;
 
-    public function __construct(private int $secondsOfAPause = 30) {}
+    public function __construct(
+        private int $secondsOfAPause = 30,
+        private ServiceNames $names = new ServiceNames(),
+    ) {}
 
     /** After a pause, one call goes through to try: in the same step, it starts the next pause for the others. */
     public function letThrough(string $service): void
@@ -43,7 +46,7 @@ final readonly class Breaker
 
     public function isOpen(string $service): bool
     {
-        // APCu is off in a terminal, where an action runs alone.
+        // APCu is off in a terminal where an action runs alone.
         $failures = apcu_fetch(self::FAILURES_OF . $service);
 
         return is_int($failures) && $failures >= self::FAILURES;
@@ -72,12 +75,14 @@ final readonly class Breaker
     public function measure(Metrics $metrics): void
     {
         $keys = array_keys(iterator_to_array(new APCUIterator('/\A' . self::FAILURES_OF . '/', APC_ITER_KEY)));
+        $services = array_map(static fn(string $key): string => substr($key, strlen(self::FAILURES_OF)), $keys);
+        $states = array_combine($services, array_map($this->isOpen(...), $services));
+        // Several services can have the same name (O19). The last one stays: a paused one is enough to show it.
+        asort($states);
 
-        foreach ($keys as $key) {
-            $service = substr($key, strlen(self::FAILURES_OF));
-            $labels = [ServiceAddress::hostOf($service), ServiceAddress::portOf($service)];
-
-            $metrics->set(Metric::BreakerOpen, $this->isOpen($service) ? 1 : 0, $labels);
+        foreach ($states as $service => $isOpen) {
+            $labels = [$this->names->hostOf($service), $this->names->portOf($service)];
+            $metrics->set(Metric::BreakerOpen, (int) $isOpen, $labels);
         }
     }
 

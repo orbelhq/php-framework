@@ -74,8 +74,9 @@ final class ProcessUsageTest extends TestCase
     private static function seconds(): float
     {
         $usage = array_filter((array) getrusage(), is_int(...));
+        $seconds = ($usage['ru_utime.tv_sec'] ?? 0) + ($usage['ru_stime.tv_sec'] ?? 0);
 
-        return ($usage['ru_utime.tv_sec'] ?? 0) + ($usage['ru_utime.tv_usec'] ?? 0) / 1e6;
+        return $seconds + (($usage['ru_utime.tv_usec'] ?? 0) + ($usage['ru_stime.tv_usec'] ?? 0)) / 1e6;
     }
 
     private static function number(string $name, int ...$others): float

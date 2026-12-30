@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Client;
 
 use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\ServiceNames;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Tests\Observability\ProgramPage;
 use Override;
@@ -131,6 +132,20 @@ final class BreakerTest extends TestCase
         $shown = 'http_client_breaker_open{server_address=';
         self::assertStringContainsString("{$shown}\"shop.example.com\",server_port=\"443\"} 1\n", $text);
         self::assertStringContainsString("{$shown}\"2001:db8::1\",server_port=\"8443\"} 0\n", $text);
+    }
+
+    public function testShowsTogetherTheServicesWithoutAName(): void
+    {
+        $breaker = new Breaker(names: new ServiceNames(most: 1));
+        array_map($breaker->noteAnswer(...), ['a.example:443', 'b.example:443', 'z.example:443']);
+        self::after(5, $breaker);
+        array_map($breaker->noteAnswer(...), ['c.example:443', 'y.example:443']);
+        new ServiceNames(most: 1)->hostOf('a.example:443');
+
+        $text = ProgramPage::text($breaker->measure(...));
+
+        self::assertStringContainsString("{server_address=\"a.example\",server_port=\"443\"} 0\n", $text);
+        self::assertStringContainsString("{server_address=\"_OTHER\",server_port=\"\"} 1\n", $text);
     }
 
     private static function after(int $failures, Breaker $breaker = new Breaker()): Breaker

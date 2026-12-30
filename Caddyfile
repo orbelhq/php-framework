@@ -50,6 +50,8 @@ http://:{$METRICS_PORT} {
 
 http://:{$PORT} {
 	@leaving `{http.shutting_down} == true && {http.request.orig_uri.path} == "/health/ready"`
+	# A type, so that nobody reads this answer as the one of a server that has no free thread.
+	header @leaving Content-Type text/plain
 	respond @leaving 503
 	root * {$PUBLIC_FOLDER}
 	header -Server
@@ -57,18 +59,24 @@ http://:{$PORT} {
 	# The core reads it too, so an answer that does not come from PHP has the same one as the logs (O9).
 	@unnamed not header_regexp X-Request-Id ^[A-Za-z0-9._-]{1,64}$
 	request_header @unnamed X-Request-Id {http.request.uuid}
-	# Each answer of the core has a type. FrankenPHP gives none to the one that says that no worker is free.
+	# Where the waiting of a request starts (Y12).
+	vars arrived_at {time.now.unix_ms}
+	# When no thread is free, FrankenPHP answers alone, without a type. A thread that does nothing else then answers in
+	# its place, so that this request is in the logs and in the metrics like the others (O3).
 	intercept {
 		@busy {
 			status 503
 			header !Content-Type
 		}
 		handle_response @busy {
-			header Content-Type application/problem+json
-			header Cache-Control no-store
-			header Retry-After 1
-			header X-Request-Id {http.request.header.X-Request-Id}
-			respond `{"type":"about:blank","title":"Service Unavailable","status":503,"code":"busy","detail":"Too many requests are waiting. Try again."}` 503
+			php {
+				env ARRIVED_AT_MS {vars.arrived_at}
+				worker {
+					file {$PUBLIC_FOLDER}/index.php
+					num 1
+					env THREAD busy
+				}
+			}
 		}
 	}
 	# Nobody passes here. The server asks itself, so that it counts the other servers even without a caller (H18).
@@ -79,5 +87,7 @@ http://:{$PORT} {
 		# Longer than max_wait_time: FrankenPHP writes an error when a caller leaves while it waits.
 		health_timeout 10s
 	}
-	php
+	php {
+		env ARRIVED_AT_MS {vars.arrived_at}
+	}
 }

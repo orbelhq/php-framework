@@ -93,10 +93,10 @@ final class ReflectionTest extends TestCase
         $json = ['content-type' => 'application/json'];
         $request = new Request('POST', '/v1/parcels', $json, static fn(): string => $body);
         $registered = $app->handle($request, Steps::ofARequest());
-        $address = $registered->response->headers['Location'] ?? '';
+        $address = $registered->headers['Location'] ?? '';
         $read = $app->handle(new Request('GET', $address, [], static fn(): string => ''), Steps::ofARequest());
 
-        self::assertSame([201, 200], [$registered->response->status, $read->response->status]);
+        self::assertSame([201, 200], [$registered->status, $read->status]);
         self::assertArrayHasKey(ParcelView::class, $known[0]);
         self::assertSame($known, self::known());
     }

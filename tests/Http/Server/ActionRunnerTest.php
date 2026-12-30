@@ -7,7 +7,6 @@ namespace Orbel\Tests\Http\Server;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Server\ActionRunner;
-use Orbel\Http\Server\Outcome;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteTransaction;
@@ -29,8 +28,8 @@ final class ActionRunnerTest extends TestCase
     {
         $base = TestDatabase::withCrates($server);
 
-        $outcome = CrateSite::on($base)->call('POST /v1/crates', '{"label":"Books","fails":true}');
-        self::assertAnswers(500, 'internal', $outcome);
+        $response = CrateSite::on($base)->call('POST /v1/crates', '{"label":"Books","fails":true}');
+        self::assertAnswers(500, 'internal', $response);
         self::assertSame([], CrateSite::labels($base));
     }
 
@@ -38,16 +37,16 @@ final class ActionRunnerTest extends TestCase
     public function testChangesTheVersionThatTheCallerRead(string $server): void
     {
         $site = CrateSite::on(TestDatabase::withCrates($server));
-        $address = $site->call('POST /v1/crates', '{"label":"Books"}')->response->headers['Location'] ?? '';
+        $address = $site->call('POST /v1/crates', '{"label":"Books"}')->headers['Location'] ?? '';
 
         $changed = $site->call("PATCH {$address}", '{"label":"Toys"}', ['if-match' => '"1"']);
 
-        self::assertSame([200, '"2"'], [$changed->response->status, $changed->response->headers['ETag'] ?? '']);
+        self::assertSame([200, '"2"'], [$changed->status, $changed->headers['ETag'] ?? '']);
         $late = $site->call("PATCH {$address}", '{"label":"Tools"}', ['if-match' => '"1"']);
         self::assertAnswers(412, 'conflict', $late);
         self::assertAnswers(412, 'conflict', $site->call("DELETE {$address}", headers: ['if-match' => '"1"']));
         $deletion = $site->call("DELETE {$address}", headers: ['if-match' => '"2"']);
-        self::assertSame([204, ''], [$deletion->response->status, $deletion->response->content]);
+        self::assertSame([204, ''], [$deletion->status, $deletion->content]);
     }
 
     #[TestWith(['', 428, 'version_required'], 'no version')]
@@ -57,8 +56,8 @@ final class ActionRunnerTest extends TestCase
     {
         $site = CrateSite::on(TestDatabase::withCrates('sqlite:'));
 
-        $outcome = $site->call('DELETE /v1/crates/c1', headers: ['if-match' => $version]);
-        self::assertAnswers($status, $errorCode, $outcome);
+        $response = $site->call('DELETE /v1/crates/c1', headers: ['if-match' => $version]);
+        self::assertAnswers($status, $errorCode, $response);
     }
 
     /** @param array<string, string> $headers */
@@ -77,7 +76,7 @@ final class ActionRunnerTest extends TestCase
         $first = $site->call("{$method} /v1/calls", headers: $headers);
         $second = $site->call("{$method} /v1/calls", headers: $headers);
 
-        self::assertSame([$status, $status], [$first->response->status, $second->response->status]);
+        self::assertSame([$status, $status], [$first->status, $second->status]);
     }
 
     public function testCountsNothingForAKeyThatTheProjectDoesNotKeep(): void
@@ -118,11 +117,11 @@ final class ActionRunnerTest extends TestCase
     {
         $site = CrateSite::on(TestDatabase::withCrates($server));
         $crate = $site->call('POST /v1/crates', '{"label":"Books","kilograms":"999999999999.999999"}');
-        $address = $crate->response->headers['Location'] ?? '';
+        $address = $crate->headers['Location'] ?? '';
 
         $read = $site->call("PATCH {$address}", '{"label":"Toys"}', ['if-match' => '"1"']);
 
-        self::assertStringContainsString('"weight":"999999999999.999999"', $read->response->content);
+        self::assertStringContainsString('"weight":"999999999999.999999"', $read->content);
     }
 
     public function testRefusesToSaveOutsideATransactionAndDuringARead(): void
@@ -156,8 +155,8 @@ final class ActionRunnerTest extends TestCase
         self::assertEqualsWithDelta(39, ($end - hrtime(true)) / 1e9, 0.5);
     }
 
-    private static function assertAnswers(int $status, string $errorCode, Outcome $outcome): void
+    private static function assertAnswers(int $status, string $errorCode, OutgoingResponse $response): void
     {
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([$status, $errorCode], [$response->status, $response->errorCode]);
     }
 }

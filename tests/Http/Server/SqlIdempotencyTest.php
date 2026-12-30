@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Persistence\Row;
 use Orbel\Security\Encrypter;
@@ -28,7 +27,7 @@ final class SqlIdempotencyTest extends TestCase
         $first = self::add($site, 'Books');
         $second = self::add($site, 'Books');
 
-        self::assertSame(201, $first->response->status);
+        self::assertSame(201, $first->status);
         self::assertEquals(self::stored($first), self::stored($second));
         self::assertSame(['Books'], CrateSite::labels($base));
     }
@@ -75,7 +74,7 @@ final class SqlIdempotencyTest extends TestCase
         $site = CrateSite::on($base);
         $site->call('POST /v1/crates', '{"label":"Books","fails":true}', ['idempotency-key' => self::KEY]);
 
-        self::assertSame(201, self::add($site, 'Toys')->response->status);
+        self::assertSame(201, self::add($site, 'Toys')->status);
     }
 
     #[TestWith(['1234567890123456789012345678901', 'idempotency_key_too_short'], 'one character too few')]
@@ -84,8 +83,8 @@ final class SqlIdempotencyTest extends TestCase
     {
         $site = CrateSite::on(TestDatabase::withCrates('sqlite:'));
 
-        $outcome = $site->call('POST /v1/crates', '{"label":"Books"}', ['idempotency-key' => $key]);
-        self::assertAnswers(422, $errorCode, $outcome);
+        $response = $site->call('POST /v1/crates', '{"label":"Books"}', ['idempotency-key' => $key]);
+        self::assertAnswers(422, $errorCode, $response);
     }
 
     public function testRefusesAStoredAnswerThatItCannotRead(): void
@@ -150,7 +149,7 @@ final class SqlIdempotencyTest extends TestCase
         $site = CrateSite::on(TestDatabase::withCrates('sqlite:'));
         $headers = ['idempotency-key' => str_repeat('k', $length)];
 
-        self::assertSame($status, $site->call('POST /v1/crates', '{"label":"Books"}', $headers)->response->status);
+        self::assertSame($status, $site->call('POST /v1/crates', '{"label":"Books"}', $headers)->status);
     }
 
     private static function changeKeys(TestDatabase $base, string $change): void
@@ -160,16 +159,15 @@ final class SqlIdempotencyTest extends TestCase
         );
     }
 
-    private static function add(Site $site, string $label): Outcome
+    private static function add(Site $site, string $label): OutgoingResponse
     {
         return $site->call('POST /v1/crates', "{\"label\":\"{$label}\"}", ['idempotency-key' => self::KEY]);
     }
 
     /** Each request has its own limits. */
-    private static function stored(Outcome $outcome): OutgoingResponse
+    private static function stored(OutgoingResponse $response): OutgoingResponse
     {
         $limits = ['RateLimit-Policy' => '', 'RateLimit' => ''];
-        $response = $outcome->response;
 
         return new OutgoingResponse(
             $response->status,
@@ -179,8 +177,8 @@ final class SqlIdempotencyTest extends TestCase
         );
     }
 
-    private static function assertAnswers(int $status, string $errorCode, Outcome $outcome): void
+    private static function assertAnswers(int $status, string $errorCode, OutgoingResponse $response): void
     {
-        self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([$status, $errorCode], [$response->status, $response->errorCode]);
     }
 }

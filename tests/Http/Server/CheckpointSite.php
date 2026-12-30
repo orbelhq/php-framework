@@ -20,7 +20,7 @@ final readonly class CheckpointSite
     public function __construct()
     {
         $this->site = new WitnessSite('request-order', TestDatabase::empty('sqlite:'));
-        $content = $this->site->call('POST /v1/sessions', '{"userId":"ada"}')->response->content;
+        $content = $this->site->call('POST /v1/sessions', '{"userId":"ada"}')->content;
         $token = ((array) json_decode($content, true, 512, JSON_THROW_ON_ERROR))['token'] ?? null;
         $this->token = is_string($token) ? $token : throw new RuntimeException($content);
     }
@@ -34,7 +34,7 @@ final readonly class CheckpointSite
     /** @param array<string, string> $headers */
     public function call(string $request, string $body, array $headers = []): OutgoingResponse
     {
-        return $this->site->call($request, $body, $headers)->response;
+        return $this->site->call($request, $body, $headers);
     }
 
     /** @return list<mixed> the checkpoints of this request, in order */

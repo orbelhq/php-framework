@@ -29,9 +29,9 @@ final class EndSessionTest extends TestCase
         $site = AccountSite::withUsers('sqlite:', 'ada', 'tom');
         $phone = $site->signIn('ada', 'phone');
 
-        $outcome = $site->call(self::requestFor('phone', $site, $phone), token: $site->signIn('tom'));
+        $response = $site->call(self::requestFor('phone', $site, $phone), token: $site->signIn('tom'));
 
-        self::assertSame([404, 'session_not_found'], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([404, 'session_not_found'], [$response->status, $response->errorCode]);
         self::assertSame(200, $site->status('GET /v1/sessions', $phone));
     }
 

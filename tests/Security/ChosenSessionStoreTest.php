@@ -41,11 +41,11 @@ final class ChosenSessionStoreTest extends TestCase
     {
         $base = TestDatabase::empty('sqlite:');
         $site = new WitnessSite('accounts', $base);
-        self::assertSame(204, $site->call('GET /health/ready')->response->status);
+        self::assertSame(204, $site->call('GET /health/ready')->status);
 
         self::store($base, 'redis')->note();
 
-        self::assertSame(204, $site->call('GET /health/ready')->response->status);
+        self::assertSame(204, $site->call('GET /health/ready')->status);
     }
 
     /** It started while its database was silent, so nothing had been checked. */
@@ -57,7 +57,7 @@ final class ChosenSessionStoreTest extends TestCase
         self::store($base, 'redis')->note();
 
         $statuses = array_map(
-            static fn(): int => $site->call('GET /health/ready')->response->status,
+            static fn(): int => $site->call('GET /health/ready')->status,
             range(1, 2),
         );
 

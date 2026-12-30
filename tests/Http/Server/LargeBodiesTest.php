@@ -29,7 +29,7 @@ final class LargeBodiesTest extends TestCase
         $start = hrtime(true);
 
         $response = self::serveInside(8, self::USUAL + 1, static fn(): OutgoingResponse
-            => $site->call('POST /v1/books', $body)->response);
+            => $site->call('POST /v1/books', $body));
 
         self::assertSame([503, '1'], [$response->status, $response->headers['Retry-After'] ?? '']);
         self::assertEqualsWithDelta(3, (hrtime(true) - $start) / 1e9, 0.5);

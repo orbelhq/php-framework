@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use Closure;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RequestMetrics;
 use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\JobMetrics;
@@ -35,34 +35,46 @@ final readonly class ProjectMetrics
         $this->requests = new RequestMetrics($databases->metrics);
     }
 
-    public function answer(Request $request): Outcome
+    public function answer(Request $request): OutgoingResponse
     {
-        return new Outcome(match ($request->path) {
+        return match ($request->path) {
             '/metrics' => new OutgoingResponse(200, $this->ofTheServer()->text(), ['Content-Type' => Metrics::TYPE]),
             default => new OutgoingResponse(404),
-        });
-    }
-
-    public function ofTheWorker(): MetricsPage
-    {
-        return new MetricsPage($this->databases->metrics, [$this->measureJobs(...)]);
+        };
     }
 
     private function ofTheServer(): MetricsPage
     {
+        $routes = array_column($this->needs->routes, 'path');
+
+        return $this->page([posix_getpid()], fn() => $this->requests->announce($routes));
+    }
+
+    /** @param list<int> $processes */
+    public function ofTheWorker(array $processes): MetricsPage
+    {
+        return $this->page($processes);
+    }
+
+    /**
+     * @param list<int> $processes
+     * @param Closure(Metrics): void $more
+     */
+    private function page(array $processes, Closure ...$more): MetricsPage
+    {
         return new MetricsPage($this->databases->metrics, [
+            ...array_values($more),
             $this->announce(...),
             $this->measureJobs(...),
             ThreadConnection::measure(...),
             new Breaker()->measure(...),
-            new ProcessUsage([posix_getpid()])->measure(...),
+            new ProcessUsage($processes)->measure(...),
         ]);
     }
 
     /** Shows zero before the first time. APCu forgets everything when it is full, so each look says it again. */
     private function announce(): void
     {
-        $this->requests->announce(array_column($this->needs->routes, 'path'));
         new EventMetrics($this->databases->metrics)->announce($this->needs->listeners->events());
 
         foreach (Level::cases() as $level) {

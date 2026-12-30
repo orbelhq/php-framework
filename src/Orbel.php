@@ -25,13 +25,16 @@ final class Orbel
         $start->enter(StartStep::Discovery);
         $project = new CompositionRoot($settings, new ProjectFolder($root));
 
-        // The Caddyfile gives this name to the only thread that shows the metrics.
-        if (($_SERVER['THREAD'] ?? '') === 'metrics') {
-            $project->servers->ofTheMetrics()->runInSilence();
+        // The Caddyfile gives a name to each thread that does not answer for the API.
+        match ($_SERVER['THREAD'] ?? '') {
+            'metrics' => $project->servers->ofTheMetrics()->runInSilence(),
+            'busy' => $project->servers->ofTheRequestsThatWaitedTooLong()->runInSilence(),
+            default => self::serveTheApi($project, $start),
+        };
+    }
 
-            return;
-        }
-
+    private static function serveTheApi(CompositionRoot $project, Steps $start): void
+    {
         $server = $project->server($start);
 
         $start->enter(StartStep::Listen);

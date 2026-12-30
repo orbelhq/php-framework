@@ -148,7 +148,7 @@ final class ProjectCacheTest extends TestCase
 
     private static function shown(WitnessSite $site, string $request, string $body = ''): stdClass
     {
-        $shown = json_decode($site->call($request, $body)->response->content);
+        $shown = json_decode($site->call($request, $body)->content);
 
         return $shown instanceof stdClass ? $shown : self::fail('This is not a price.');
     }

@@ -17,17 +17,15 @@ use Orbel\Observability\TraceContext;
 /** @internal */
 final readonly class Exchange
 {
-    public Steps $steps;
-
     private string $id;
 
     public function __construct(
         public Request $request,
+        public Steps $steps,
         private bool $isLocal,
         private Origins $origins,
         private RequestMetrics $metrics,
     ) {
-        $this->steps = Steps::ofARequest();
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
     }
 
@@ -57,34 +55,34 @@ final readonly class Exchange
         }
     }
 
-    public function report(Outcome $outcome): void
+    public function report(OutgoingResponse $response): void
     {
-        if ($this->isOnlyALook($outcome)) {
+        if ($this->isOnlyALook($response)) {
             return;
         }
 
         $this->steps->record();
-        $this->metrics->count($this->request, $outcome, $this->steps);
-        $this->log($outcome);
+        $this->metrics->count($this->request, $response, $this->steps);
+        $this->log($response);
     }
 
     /** A program that watches the server comes back all the time (O3). */
-    private function isOnlyALook(Outcome $outcome): bool
+    private function isOnlyALook(OutgoingResponse $response): bool
     {
-        return $outcome->response->status < 400
+        return $response->status < 400
             && ($this->request->path === '/metrics' || str_starts_with($this->request->path, '/health/'));
     }
 
-    private function log(Outcome $outcome): void
+    private function log(OutgoingResponse $response): void
     {
-        $status = $outcome->response->status;
+        $status = $response->status;
         $fields = [
             'http.request.method' => $this->request->method,
             'url.path' => $this->request->path,
             'http.response.status_code' => $status,
             'duration_ms' => $this->steps->milliseconds(),
-            'http.route' => $outcome->route,
-            'error.type' => $outcome->response->errorCode,
+            'http.route' => $this->steps->route,
+            'error.type' => $response->errorCode,
             ...$this->steps->slowFields(),
         ];
 

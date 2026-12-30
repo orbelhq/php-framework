@@ -13,6 +13,7 @@ use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
 use Orbel\Observability\MemoryLimit;
+use Orbel\Observability\MetricsPage;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\Children;
@@ -55,9 +56,9 @@ final class WorkerCommandTest extends TestCase
         $site->command('worker');
         pcntl_waitpid($stop, $status);
 
-        $page = $site->call("GET /v1/printed-pages/{$order}")->response->content;
+        $page = $site->call("GET /v1/printed-pages/{$order}")->content;
         self::assertSame('{"texts":"first,second","callerId":"system"}', $page);
-        self::assertSame('{"total":2}', $site->call("GET /v1/note-counts/{$order}")->response->content);
+        self::assertSame('{"total":2}', $site->call("GET /v1/note-counts/{$order}")->content);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -195,7 +196,7 @@ final class WorkerCommandTest extends TestCase
     private static function command(Workshop $workshop, TestDatabase $base, string $files = ''): WorkerCommand
     {
         $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
-        $health = new WorkerHealth(Service::closed(), $ready, JobsPage::of($base));
+        $health = new WorkerHealth(Service::closed(), $ready, static fn(): MetricsPage => JobsPage::of($base));
 
         $files = $files === '' ? Workshop::folder() . '/w' : $files;
 
@@ -225,7 +226,7 @@ final class WorkerCommandTest extends TestCase
 
     private static function placeOrder(WitnessSite $site, string ...$notes): string
     {
-        $placed = json_decode($site->call('POST /v1/orders', '{}')->response->content);
+        $placed = json_decode($site->call('POST /v1/orders', '{}')->content);
         $order = is_object($placed) && isset($placed->id) && is_string($placed->id) ? $placed->id : '';
 
         foreach ($notes as $note) {

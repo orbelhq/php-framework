@@ -11,8 +11,8 @@ use Orbel\Config\CoreSettings;
 use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Server\Outcome;
 use Orbel\Observability\Steps;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
@@ -36,7 +36,7 @@ final class CompositionRootTest extends TestCase
     {
         $root = self::migrated(TestDatabase::empty('sqlite:')->address);
 
-        self::assertSame(self::COUNT, self::call($root, "{$address}?sender=Ada")->response->content);
+        self::assertSame(self::COUNT, self::call($root, "{$address}?sender=Ada")->content);
     }
 
     #[TestWith(['/v1/parcels/01a2bf1d-e9d1-7391-8617-055f7d613e48'], 'the main database')]
@@ -48,9 +48,9 @@ final class CompositionRootTest extends TestCase
 
         $reader = Reader::ofTheLogs();
 
-        $outcome = self::call($root, $address);
+        $response = self::call($root, $address);
 
-        self::assertSame([503, 'busy'], [$outcome->response->status, $outcome->response->errorCode]);
+        self::assertSame([503, 'busy'], [$response->status, $response->errorCode]);
         self::assertSame(['exception'], array_column($reader->lines(), 'event.name'));
     }
 
@@ -203,9 +203,9 @@ final class CompositionRootTest extends TestCase
         $headers = ['idempotency-key' => '01a2bf1d-e9d1-7391-8617-055f7d613e48'];
         $request = new Request('POST', '/v1/library-messages', $headers, static fn(): string => '');
 
-        $outcome = $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
+        $response = $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
 
-        self::assertSame($errorCode, $outcome->response->errorCode);
+        self::assertSame($errorCode, $response->errorCode);
     }
 
     public function testCountsTheRequestsOfTheProject(): void
@@ -214,7 +214,7 @@ final class CompositionRootTest extends TestCase
         $root = self::root([...self::onSqlite(), 'REQUESTS_PER_MINUTE' => '1']);
         self::call($root, '/v1/parcels');
 
-        self::assertSame(429, self::call($root, '/v1/parcels')->response->status);
+        self::assertSame(429, self::call($root, '/v1/parcels')->status);
     }
 
     public function testStopsTheCallOfAnActionBeforeTheRequestOfItsRoute(): void
@@ -227,13 +227,13 @@ final class CompositionRootTest extends TestCase
         Reader::ofTheLogs();
         $start = hrtime(true);
 
-        $outcome = self::call($root, '/v1/silences', 'POST');
+        $response = self::call($root, '/v1/silences', 'POST');
 
-        self::assertSame(500, $outcome->response->status);
+        self::assertSame(500, $response->status);
         self::assertEqualsWithDelta(1, (hrtime(true) - $start) / 1e9, 0.8);
     }
 
-    private static function call(CompositionRoot $root, string $address, string $method = 'GET'): Outcome
+    private static function call(CompositionRoot $root, string $address, string $method = 'GET'): OutgoingResponse
     {
         $request = new Request($method, $address, [], static fn(): string => '');
 

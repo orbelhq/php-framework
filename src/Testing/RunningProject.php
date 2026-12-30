@@ -32,7 +32,7 @@ final readonly class RunningProject
     public function answer(Request $request): OutgoingResponse
     {
         $handle = fn(): OutgoingResponse
-            => $this->composition->app()->handle($request, Steps::ofARequest())->response;
+            => $this->composition->app()->handle($request, Steps::ofARequest());
         $usual = (int) ini_get('max_execution_time');
 
         try {

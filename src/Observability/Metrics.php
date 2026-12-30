@@ -22,7 +22,7 @@ final readonly class Metrics
         $this->registry = new CollectorRegistry($storage, registerDefaultMetrics: false);
     }
 
-    /** All the threads of a server add to the same numbers (O20). APCu is off in a terminal, where one runs alone. */
+    /** All the threads of a server add to the same numbers (O20). APCu is off in a terminal where one runs alone. */
     public static function ofTheProgram(): self
     {
         return new self(apcu_enabled() ? new APC('orbel-metrics') : new InMemory());

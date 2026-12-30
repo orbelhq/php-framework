@@ -7,13 +7,13 @@ namespace Orbel\Tests\Http\Server;
 use Closure;
 use Orbel\Cache\RedisClient;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
-use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\RedisIdempotency;
@@ -74,9 +74,18 @@ final readonly class Site
     }
 
     /** @param array<string, string> $headers the names are in lower case */
-    public function call(string $request, string $body = '', array $headers = []): Outcome
+    public function call(string $request, string $body = '', array $headers = []): OutgoingResponse
     {
         return $this->app->handle($this->request($request, $body, $headers), Steps::ofARequest());
+    }
+
+    /** What the logs and the metrics call this address. */
+    public function route(string $request): string
+    {
+        $steps = Steps::ofARequest();
+        $this->app->handle($this->request($request, '', []), $steps);
+
+        return $steps->route;
     }
 
     /** @return array<string, float> how many times this request went through each step, in order */

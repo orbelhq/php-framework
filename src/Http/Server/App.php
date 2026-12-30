@@ -31,39 +31,40 @@ final readonly class App
         private Origins $origins,
     ) {}
 
-    public function handle(Request $request, Steps $steps): Outcome
+    public function handle(Request $request, Steps $steps): OutgoingResponse
     {
         return match ($request->path) {
-            '/health/live' => new Outcome(new OutgoingResponse(204)),
-            '/health/ready' => new Outcome($this->readiness->answer()),
+            '/health/live' => new OutgoingResponse(204),
+            '/health/ready' => $this->readiness->answer(),
             default => $this->origins->isPreflight($request)
                 ? $this->preflight($request)
                 : $this->route($request, $steps),
         };
     }
 
-    private function preflight(Request $request): Outcome
+    private function preflight(Request $request): OutgoingResponse
     {
         try {
-            return new Outcome(Origins::preflight($this->router->routesAt($request)));
+            return Origins::preflight($this->router->routesAt($request));
         } catch (Throwable $error) {
-            return new Outcome(self::refusal($error));
+            return self::refusal($error);
         }
     }
 
-    private function route(Request $request, Steps $steps): Outcome
+    private function route(Request $request, Steps $steps): OutgoingResponse
     {
         try {
             $match = $this->router->find($request);
         } catch (Throwable $error) {
-            return new Outcome(self::refusal($error));
+            return self::refusal($error);
         }
 
+        $steps->nameRoute($match->route->path);
         $limits = $this->limits->forRequest($match->route);
         $scope = new RequestScope($request, $match, $limits, $steps);
         $response = $this->runner->inTime($match->route, fn(): OutgoingResponse => $this->response($scope));
 
-        return new Outcome($limits->announceOn($response), $match->route->path);
+        return $limits->announceOn($response);
     }
 
     private function response(RequestScope $scope): OutgoingResponse

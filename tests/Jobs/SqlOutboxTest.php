@@ -131,13 +131,13 @@ final class SqlOutboxTest extends TestCase
     {
         $base = TestDatabase::empty($server);
         $site = new WitnessSite('jobs', $base);
-        $order = json_decode($site->call('POST /v1/orders')->response->content);
+        $order = json_decode($site->call('POST /v1/orders')->content);
         self::assertInstanceOf(stdClass::class, $order);
         self::assertIsString($order->id);
         $address = "POST /v1/orders/{$order->id}/notes";
 
-        $kept = $site->call($address, '{"text":"first"}')->response->status;
-        $refused = $site->call($address, '{"text":"second","isRefused":true}')->response->status;
+        $kept = $site->call($address, '{"text":"first"}')->status;
+        $refused = $site->call($address, '{"text":"second","isRefused":true}')->status;
 
         self::assertSame([204, 409], [$kept, $refused]);
         self::assertSame(

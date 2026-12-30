@@ -8,10 +8,12 @@ use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\WorkerGroup;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Observability\MetricsPage;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use SplQueue;
 
 final class WorkerHealthTest extends TestCase
 {
@@ -43,6 +45,23 @@ final class WorkerHealthTest extends TestCase
         self::assertSame(['exception'], array_column($logs->lines(), 'event.name'));
     }
 
+    public function testGivesTheProcessesOfTheWorkerToItsNumbers(): void
+    {
+        $asked = new SplQueue();
+        $page = JobsPage::of(TestDatabase::withCrates('sqlite:'));
+        $health = new WorkerHealth('', static fn(): OutgoingResponse => new OutgoingResponse(204), static function (
+            array $processes,
+        ) use ($asked, $page): MetricsPage {
+            $asked->enqueue($processes);
+
+            return $page;
+        });
+
+        $health->answer('/metrics', new WorkerGroup('', 1, new WorkerSignals(), static function (): void {}));
+
+        self::assertSame([[posix_getpid()]], iterator_to_array($asked));
+    }
+
     /** No place of this worker is open. */
     private static function ask(string $path, ?TestDatabase $database = null): OutgoingResponse
     {
@@ -51,6 +70,6 @@ final class WorkerHealthTest extends TestCase
 
         $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
 
-        return new WorkerHealth('', $ready, JobsPage::of($base))->answer($path, $group);
+        return new WorkerHealth('', $ready, static fn(): MetricsPage => JobsPage::of($base))->answer($path, $group);
     }
 }
