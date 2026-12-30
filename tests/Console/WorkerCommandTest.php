@@ -13,6 +13,7 @@ use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\Children;
@@ -27,9 +28,18 @@ use RuntimeException;
 
 final class WorkerCommandTest extends TestCase
 {
+    private string $usualMemory = '';
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->usualMemory = (string) ini_get('memory_limit');
+    }
+
     #[Override]
     protected function tearDown(): void
     {
+        ini_set('memory_limit', $this->usualMemory);
         Children::leaveTheSignals();
     }
 
@@ -150,23 +160,19 @@ final class WorkerCommandTest extends TestCase
     public function testStartsWhileTheDatabaseIsSilent(): void
     {
         $logs = Reader::ofTheLogs();
-        $settings = new CoreSettings([
-            'DATABASE_URL' => TestDatabase::unreachable()->address,
-            'TRUSTED_PROXIES' => 'none',
-            'METRICS_WORKER_PORT' => substr(Service::closed(), 10),
-        ]);
-        $commands = CompositionRoot::commands($settings, new ProjectFolder(dirname(__DIR__) . '/Witness/jobs'));
-        $worker = ($commands['worker'] ?? self::fail('The word is missing.'))();
-        $parent = posix_getpid();
-        $stop = Children::start(static function () use ($parent): void {
-            usleep(1_000_000);
-            posix_kill($parent, SIGTERM);
-        });
 
-        $worker->run([], static function (): void {});
-        Children::waitForEnd($stop);
+        self::startAndStop();
 
         self::assertContains('sys_startup', array_column($logs->lines(), 'event.name'));
+    }
+
+    public function testGivesHalfOfItsMemoryToAJobAtMost(): void
+    {
+        Reader::ofTheLogs();
+
+        self::startAndStop(['MEMORY_LIMIT' => '2GB']);
+
+        self::assertSame('1073741824', ini_get('memory_limit'));
     }
 
     public function testRefusesToStartWhenAnotherProgramHasItsPort(): void
@@ -194,7 +200,28 @@ final class WorkerCommandTest extends TestCase
 
         $files = $files === '' ? Workshop::folder() . '/w' : $files;
 
-        return new WorkerCommand($workshop->worker(), $health, $files, 1, $base->readSide);
+        return new WorkerCommand($workshop->worker(), $health, $files, 1, $base->readSide, MemoryLimit::of(''));
+    }
+
+    /** @param array<string> $given more settings, by name */
+    private static function startAndStop(array $given = []): void
+    {
+        $settings = new CoreSettings([
+            'DATABASE_URL' => TestDatabase::unreachable()->address,
+            'TRUSTED_PROXIES' => 'none',
+            'METRICS_WORKER_PORT' => substr(Service::closed(), 10),
+            ...$given,
+        ]);
+        $commands = CompositionRoot::commands($settings, new ProjectFolder(dirname(__DIR__) . '/Witness/jobs'));
+        $worker = ($commands['worker'] ?? self::fail('The word is missing.'))();
+        $parent = posix_getpid();
+        $stop = Children::start(static function () use ($parent): void {
+            usleep(1_000_000);
+            posix_kill($parent, SIGTERM);
+        });
+
+        $worker->run([], static function (): void {});
+        Children::waitForEnd($stop);
     }
 
     private static function placeOrder(WitnessSite $site, string ...$notes): string

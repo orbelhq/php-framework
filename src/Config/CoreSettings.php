@@ -9,6 +9,7 @@ use Orbel\Observability\HiddenFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\Logger;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Observability\Output;
 use Orbel\Observability\ServiceResource;
 
@@ -52,6 +53,7 @@ final readonly class CoreSettings
         $this->workerMetricsAddress();
         $this->logger();
         $this->connections();
+        $this->memoryLimit();
         $this->allowedPrivateHosts();
         $this->databaseUrl();
         $this->trustedProxies();
@@ -86,6 +88,11 @@ final readonly class CoreSettings
     public function connections(): int
     {
         return $this->number(SettingName::DatabaseConnections, 16, 1_000);
+    }
+
+    public function memoryLimit(): MemoryLimit
+    {
+        return MemoryLimit::of($this->values->text(SettingName::MemoryLimit));
     }
 
     public function databaseUrl(): string

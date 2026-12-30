@@ -146,6 +146,7 @@ final readonly class CompositionRoot
             $this->settings->isLocal(),
             Proxies::at($this->settings->trustedProxies()),
             Origins::of($this->settings->allowedOrigins()),
+            $this->settings->memoryLimit(),
         );
     }
 
@@ -185,7 +186,7 @@ final readonly class CompositionRoot
         $address = $this->settings->workerMetricsAddress();
         $health = new WorkerHealth($address, $this->requests->readiness()->answer(...), $this->databases->jobMetrics());
 
-        return $this->commands->worker($this->actions(), $health);
+        return $this->commands->worker($this->actions(), $health, $this->settings->memoryLimit());
     }
 
     public function runAction(): RunAction

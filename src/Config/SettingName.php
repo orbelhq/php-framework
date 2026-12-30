@@ -25,6 +25,7 @@ enum SettingName: string
     case LogHiddenFields = 'LOG_HIDDEN_FIELDS';
     case LogLevel = 'LOG_LEVEL';
     case MemcachedUrl = 'MEMCACHED_URL';
+    case MemoryLimit = 'MEMORY_LIMIT';
     case MetricsHost = 'METRICS_HOST';
     case MetricsWorkerPort = 'METRICS_WORKER_PORT';
     case Port = 'PORT';

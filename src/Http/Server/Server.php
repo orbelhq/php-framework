@@ -11,6 +11,7 @@ use Orbel\Observability\FatalErrorFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
+use Orbel\Observability\MemoryLimit;
 use Orbel\Observability\Steps;
 use Throwable;
 
@@ -37,14 +38,16 @@ final class Server
         private readonly bool $isLocal,
         private readonly Proxies $proxies,
         private readonly Origins $origins,
+        private readonly MemoryLimit $memory,
     ) {}
 
     public function run(Steps $start): void
     {
         ini_set('display_errors', '0');
+        $this->memory->apply();
         register_shutdown_function($this->handleFatalError(...));
         $start->record();
-        self::sayOnce('sys_startup', 'The server is ready', $start->fields());
+        self::sayOnce('sys_startup', 'The server is ready', [...$start->fields(), ...$this->memory->fields()]);
 
         while (frankenphp_handle_request($this->serve(...))) {
             // The time limit of a request does not count while nobody asks.
@@ -58,7 +61,7 @@ final class Server
     /**
      * All the threads start and stop together: the first one says it.
      *
-     * @param array<string, float> $fields
+     * @param array<string, float|int> $fields
      */
     private static function sayOnce(string $event, string $message, array $fields = []): void
     {
