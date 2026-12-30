@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Migration;
 
 /**
- * The file that creates a table of the core. It is copied into the `migrations/` of a project, and never run from here.
+ * The stub that creates a table of the core. `orbel` copies it into the `migrations/` of a project, and nothing runs it
+ * from `stubs/`.
  *
  * @internal
  */

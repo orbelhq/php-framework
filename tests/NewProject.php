@@ -6,6 +6,8 @@ namespace Orbel\Tests;
 
 final class NewProject
 {
+    private const string STUBS = __DIR__ . '/../src/Persistence/Migration/stubs';
+
     public const string LOCKS = '20261229_000000_create_transaction_locks.sql';
 
     public const string LIMITS = '20261229_000001_create_rate_limits.sql';
@@ -15,9 +17,9 @@ final class NewProject
         $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
         mkdir("{$root}/src", recursive: true);
         mkdir("{$root}/migrations");
-        copy(__DIR__ . '/../migrations/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
-        copy(__DIR__ . '/../migrations/create_rate_limits.sql', "{$root}/migrations/" . self::LIMITS);
-        copy(__DIR__ . '/../migrations/create_locks.sql', "{$root}/migrations/20261229_000002_create_locks.sql");
+        copy(self::STUBS . '/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
+        copy(self::STUBS . '/create_rate_limits.sql', "{$root}/migrations/" . self::LIMITS);
+        copy(self::STUBS . '/create_locks.sql', "{$root}/migrations/20261229_000002_create_locks.sql");
 
         return $root;
     }
