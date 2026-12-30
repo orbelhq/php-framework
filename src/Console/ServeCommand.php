@@ -27,6 +27,16 @@ final readonly class ServeCommand implements Command
 
         Log::stop();
 
+        if (str_starts_with(basename(PHP_BINARY), 'frankenphp')) {
+            $this->becomeServer();
+        }
+
+        throw new RuntimeException('The server does not start. Run this command with frankenphp php-cli (L3).');
+    }
+
+    /** It only comes back when the system refuses. */
+    private function becomeServer(): void
+    {
         // Nothing stands in front of the machine of a developer, so nobody needs a notice.
         pcntl_exec(PHP_BINARY, ['run', '--config', dirname(__DIR__, 2) . '/Caddyfile', '--adapter', 'caddyfile'], [
             ...getenv(),
@@ -35,8 +45,6 @@ final readonly class ServeCommand implements Command
             'PORT' => (string) $this->settings->port(),
             'SHUTDOWN_DELAY' => $this->settings->isLocal() ? '0s' : '5s',
         ]);
-
-        throw new RuntimeException('The server does not start. Run this command with frankenphp php-cli (L3).');
     }
 
     private function checkDatabase(): void
