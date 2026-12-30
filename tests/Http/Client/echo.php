@@ -16,6 +16,10 @@ if (preg_match('#\A/answers/(\w+)/([\d-]+)#', $path, $answers) === 1) {
     http_response_code((int) ($statuses[(int) filesize($calls) - 1] ?? array_last($statuses)));
 }
 
+if (str_starts_with($path, '/slow')) {
+    sleep(3);
+}
+
 if (str_starts_with($path, '/moved')) {
     header('Location: /status/204', response_code: 307);
 }

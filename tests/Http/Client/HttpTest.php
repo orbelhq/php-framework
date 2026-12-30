@@ -42,6 +42,13 @@ final class HttpTest extends TestCase
         yield 'a text' => [static fn(string $url): HttpResponse => Http::withBody('7', 'text/csv')->put($url), 'PUT'];
     }
 
+    public function testGivesACallTheTimeAndTheRoomThatItAsks(): void
+    {
+        $limits = [Http::withTimeout('1 minute')->limits, Http::withMaxMegabytes(5)->limits];
+
+        self::assertSame([60, 5], [$limits[0]->seconds, $limits[1]->megabytes]);
+    }
+
     public function testAsksOnlyForTheHeaders(): void
     {
         self::assertSame(['', 'application/json'], [

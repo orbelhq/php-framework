@@ -6,11 +6,10 @@ namespace Orbel\Tests\Http\Client;
 
 use Closure;
 use LogicException;
-use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallTime;
-use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
+use Orbel\Http\Client\JobCalls;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -122,15 +121,8 @@ final class HttpClientTest extends TestCase
 
     public function testDoesNotBlameAServiceForARequestThatHasNoTimeLeft(): void
     {
-        apcu_clear_cache();
         $time = new CallTime();
-        $request = new HttpRequest(new HttpClient(
-            [Service::address()],
-            static fn(): bool => false,
-            static fn(): string => '',
-            $time,
-            new Breaker(),
-        ));
+        $request = Service::requestDuring($time, new JobCalls());
         $call = static fn(): HttpResponse => $request->get(Service::url());
 
         array_map(static fn(int $number): mixed => Answers::failureOf(

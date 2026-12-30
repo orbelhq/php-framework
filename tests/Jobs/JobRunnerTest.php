@@ -7,9 +7,12 @@ namespace Orbel\Tests\Jobs;
 use Closure;
 use Fiber;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\HttpRequest;
+use Orbel\Http\Client\JobCalls;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\WorkerSignals;
 use Orbel\Persistence\Statement;
+use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -81,7 +84,7 @@ final class JobRunnerTest extends TestCase
         self::assertCount(1, $workshop->jobs());
     }
 
-    public function testGivesItsTimeToTheCallsOfTheAction(): void
+    public function testLimitsTheCallsOfTheActionToItsOwnTime(): void
     {
         $callTime = new CallTime();
         $left = 0;
@@ -89,7 +92,7 @@ final class JobRunnerTest extends TestCase
             TestDatabase::withCrates('sqlite:'),
             static fn(Listen $listener): Listen => $listener->timeout('5 minutes'),
             static function () use ($callTime, &$left): void {
-                $left = intdiv($callTime->end() - hrtime(true), 1_000_000_000);
+                $left = intdiv($callTime->end(900) - hrtime(true), 1_000_000_000);
             },
         );
         $workshop->record('b1');
@@ -97,6 +100,26 @@ final class JobRunnerTest extends TestCase
         $workshop->runner($callTime)->run($workshop->firstAction(), $workshop->take());
 
         self::assertEqualsWithDelta(299, $left, 1);
+    }
+
+    public function testNumbersTheCallsOfTheActionAfterItsJob(): void
+    {
+        $calls = new JobCalls();
+        $post = new HttpRequest(Service::client(), 'POST');
+        $number = static fn(): string => $calls->numbered($post, 'pay:443')->header('Idempotency-Key');
+        $given = '';
+        $workshop = Workshop::selling(
+            TestDatabase::withCrates('sqlite:'),
+            static function () use ($number, &$given): void {
+                $given = $number();
+            },
+        );
+        $workshop->record('b1');
+        $job = $workshop->take();
+
+        $workshop->runner(jobCalls: $calls)->run($workshop->firstAction(), $job);
+
+        self::assertSame($calls->during($job->id, $number), $given);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

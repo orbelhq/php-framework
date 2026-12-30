@@ -33,7 +33,7 @@ final class ComponentsTest extends TestCase
         ],
         'Domain' => [],
         'Files' => [],
-        'Http/Client' => ['Application', 'Files', 'Http/Message', 'Validation'],
+        'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
             'Application', 'Cache', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Observability',

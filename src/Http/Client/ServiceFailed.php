@@ -10,8 +10,12 @@ use RuntimeException;
 final class ServiceFailed extends RuntimeException
 {
     /** @internal */
-    public function __construct(string $message, public readonly ?HttpResponse $response = null)
-    {
+    public function __construct(
+        string $message,
+        public readonly ?HttpResponse $response = null,
+        /** @internal another call would receive the same answer (B40) */
+        public readonly bool $isTooLarge = false,
+    ) {
         parent::__construct($message);
     }
 }

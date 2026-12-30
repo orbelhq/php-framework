@@ -22,6 +22,10 @@ final class CallTime
 
     private int $endOfTheRequest = PHP_INT_MAX;
 
+    public bool $isLimited {
+        get => $this->endOfTheRequest !== PHP_INT_MAX;
+    }
+
     /**
      * @template T
      * @param Closure(): T $work
@@ -40,15 +44,19 @@ final class CallTime
         }
     }
 
-    /** @return int as `hrtime()` says it */
-    public function end(): int
+    /**
+     * @param ?int $asked the seconds that this call asks for
+     * @return int as `hrtime()` says it
+     */
+    public function end(?int $asked = null): int
     {
         $now = hrtime(true);
 
         return $this->endOfTheRequest > $now
-            ? min($now + $this->seconds * 1_000_000_000, $this->endOfTheRequest)
+            ? min($now + ($asked ?? $this->seconds) * 1_000_000_000, $this->endOfTheRequest)
             : throw new ServiceUnavailable(
-                'The request has no time left to call a service. Give its route more, with ->timeout(…) (P22).',
+                'No time is left to call a service. Give more to the route or the background work, '
+                . 'with ->timeout(…) (P22, F12).',
             );
     }
 }

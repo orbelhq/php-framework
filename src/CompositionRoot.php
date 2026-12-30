@@ -23,7 +23,6 @@ use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\ProjectObjects;
 use Orbel\Discovery\ProjectSessions;
 use Orbel\Discovery\ProjectStores;
-use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
@@ -83,6 +82,7 @@ final readonly class CompositionRoot
             $this->databases,
             $this->sessions,
             $this->cleaning,
+            $this->facades,
             $this->clock,
         );
     }
@@ -138,13 +138,13 @@ final readonly class CompositionRoot
     {
         $mappings = ProjectClasses::mappingsOf($this->project);
         $start->enter(StartStep::Assembly);
-        $callTime = new CallTime();
-        $this->facades->start($callTime);
+        $this->facades->start();
         $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
         $features = new Features($this->databases->reads, $usualState);
         $container = $this->container($mappings);
         $endpoints = $this->endpoints($container);
         new ProjectJobs($this->needs, $this->databases)->actions($container->get(...));
+        $callTime = $this->facades->callTime;
         $start->enter(StartStep::Checks);
 
         return new App(
@@ -196,22 +196,21 @@ final readonly class CompositionRoot
 
     private function workerCommand(): WorkerCommand
     {
-        $callTime = new CallTime();
         $address = $this->settings->workerMetricsAddress();
         $health = new WorkerHealth($address, $this->readiness()->answer(...), $this->databases->jobMetrics());
 
-        return $this->commands->worker($this->actions($callTime), $callTime, $health);
+        return $this->commands->worker($this->actions(), $health);
     }
 
     private function runAction(): Command
     {
-        return $this->commands->run($this->actions(new CallTime()));
+        return $this->commands->run($this->actions());
     }
 
     /** @return Closure(class-string): object gives the actions of a program that answers no request */
-    private function actions(CallTime $callTime): Closure
+    private function actions(): Closure
     {
-        $this->facades->start($callTime);
+        $this->facades->start();
 
         return $this->container(ProjectClasses::mappingsOf($this->project))->get(...);
     }

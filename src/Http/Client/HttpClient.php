@@ -21,6 +21,7 @@ final readonly class HttpClient implements Client
         private Closure $isInTransaction,
         private Closure $traceparent,
         private CallTime $time,
+        private JobCalls $jobCalls,
         private Breaker $breaker,
     ) {}
 
@@ -34,14 +35,20 @@ final readonly class HttpClient implements Client
             );
         }
 
-        $end = $this->time->end();
+        if ($this->time->isLimited && !$this->jobCalls->isInAJob) {
+            $request->limits->refuseMoreThanUsual();
+        }
+
+        $end = $this->time->end($request->limits->seconds);
         $address = ServiceAddress::of($request->url, $this->privateHosts);
         $service = $address->hostAndPort;
+        $request = $this->jobCalls->numbered($request, $service);
         $this->breaker->letThrough($service);
         $machine = $this->watched($service, $address->lookUp(...));
         $call = fn(): HttpResponse => $this->call($machine, $request, $end);
 
-        return $request->canBeRepeated()
+        // The queue tries again: two levels would multiply the calls.
+        return $request->canBeRepeated() && !$this->jobCalls->isInAJob
             ? new Retries(fn(): bool => $this->breaker->isOpen($service), $end)->run($request, $call)
             : $call();
     }
@@ -50,7 +57,7 @@ final readonly class HttpClient implements Client
     private function call(CheckedAddress $address, HttpRequest $request, int $end): HttpResponse
     {
         $service = $address->hostAndPort;
-        $transfer = new Transfer($address, $end);
+        $transfer = new Transfer($address, $end, $request->limits->megabytes);
         $response = $this->watched($service, fn(): HttpResponse => $transfer->run($request, ($this->traceparent)()));
         $this->note($service, $response);
 

@@ -34,6 +34,8 @@ final class HttpRequest
         private readonly RequestHeaders $headers = new RequestHeaders(),
         private readonly string $query = '',
         private readonly ?RequestBody $content = null,
+        /** @internal */
+        public readonly CallLimits $limits = new CallLimits(),
     ) {}
 
     public function get(string $url): HttpResponse
@@ -110,6 +112,18 @@ final class HttpRequest
     public function withBody(#[SensitiveParameter] string $body, string $contentType): self
     {
         return $this->withHeaders(['Content-Type' => $contentType])->carrying(RequestBody::text($body, $contentType));
+    }
+
+    /** `withTimeout('2 minutes')`: only in background work, and never longer than the job. */
+    public function withTimeout(string $duration): self
+    {
+        return clone($this, ['limits' => $this->limits->withTimeout($duration)]);
+    }
+
+    /** Only in background work. A larger answer sets the job aside. */
+    public function withMaxMegabytes(int $megabytes): self
+    {
+        return clone($this, ['limits' => $this->limits->withMaxMegabytes($megabytes)]);
     }
 
     public function header(string $name): string

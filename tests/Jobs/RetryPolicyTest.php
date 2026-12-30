@@ -98,6 +98,7 @@ final class RetryPolicyTest extends TestCase
         yield 'an event that cannot be read' => [new UnreadableEvent()];
         yield 'a job that stops the worker each time' => [new DeadlyJob()];
         yield 'a wrong request to a service' => [new ServiceFailed('', new HttpResponse(400))];
+        yield 'an answer that is too large' => [new ServiceFailed('', new HttpResponse(200), isTooLarge: true)];
         yield 'a request that a service refuses' => [new ServiceFailed('', new HttpResponse(422))];
     }
 

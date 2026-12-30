@@ -32,6 +32,17 @@ final class CallTimeTest extends TestCase
         self::assertEqualsWithDelta($expected, $left, 0.1);
     }
 
+    #[TestWith([120, 60, 59], 'less than the job has')]
+    #[TestWith([30, 60, 29], 'more than the job has')]
+    public function testGivesTheTimeThatACallAsks(int $jobSeconds, int $asked, int $expected): void
+    {
+        $time = new CallTime();
+
+        $left = $time->during($jobSeconds, null, static fn(): float => ($time->end($asked) - hrtime(true)) / 1e9);
+
+        self::assertEqualsWithDelta($expected, $left, 1);
+    }
+
     #[TestWith([40], 'a longer time')]
     #[TestWith([5], 'a shorter time')]
     public function testGivesTheUsualTimeBackAfterAnError(int $seconds): void
@@ -50,7 +61,7 @@ final class CallTimeTest extends TestCase
         $time = new CallTime();
 
         $this->expectException(ServiceUnavailable::class);
-        $this->expectExceptionMessage('Give its route more, with ->timeout(…) (P22).');
+        $this->expectExceptionMessage('Give more to the route or the background work, with ->timeout(…)');
 
         $time->during(1, 1, $time->end(...));
     }

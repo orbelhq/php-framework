@@ -61,11 +61,10 @@ final class ListenTest extends TestCase
         [$listener] = Declared::by(static fn(): Listen => Listen::to('BreadBaked', WrapBread::class));
 
         self::assertSame(
-            [60, 10, null, null, true, Isolation::ReadCommitted],
+            [60, 10, null, true, Isolation::ReadCommitted],
             [
                 $listener->timeoutSeconds,
                 $listener->statementSeconds,
-                $listener->callSeconds,
                 $listener->mostAtOnce,
                 $listener->isInTransaction,
                 $listener->isolation,
@@ -74,15 +73,15 @@ final class ListenTest extends TestCase
     }
 
     /** @param list<int> $seconds */
-    #[TestWith(['5 seconds', [5, 5, 5]])]
-    #[TestWith(['15 minutes', [900, 900, 900]])]
-    public function testGivesItsTimeToItsStatementsAndItsCalls(string $duration, array $seconds): void
+    #[TestWith(['5 seconds', [5, 5]])]
+    #[TestWith(['15 minutes', [900, 900]])]
+    public function testGivesItsTimeToItsStatements(string $duration, array $seconds): void
     {
         [$listener] = Declared::by(
             static fn(): Listen => Listen::to('BreadBaked', WrapBread::class)->timeout($duration),
         );
 
-        self::assertSame($seconds, [$listener->timeoutSeconds, $listener->statementSeconds, $listener->callSeconds]);
+        self::assertSame($seconds, [$listener->timeoutSeconds, $listener->statementSeconds]);
     }
 
     #[TestWith(['16 minutes'])]

@@ -6,6 +6,7 @@ namespace Orbel\Jobs;
 
 use Orbel\Application\Caller;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\JobCalls;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Transaction;
 use Psr\Clock\ClockInterface;
@@ -22,6 +23,7 @@ final readonly class JobRunner
         private ReadSide $reads,
         private JobQueue $queue,
         private CallTime $callTime,
+        private JobCalls $jobCalls,
         private WorkerSignals $signals,
         private ClockInterface $clock,
     ) {}
@@ -74,10 +76,10 @@ final readonly class JobRunner
         $caller = Caller::system($this->clock->now());
         $run = static fn() => $action->run($caller, $job->payload);
 
-        $this->callTime->during(
+        $this->jobCalls->during($job->id, fn() => $this->callTime->during(
             $action->declared->timeoutSeconds,
-            $action->declared->callSeconds,
+            null,
             fn() => $this->signals->interruptible($run),
-        );
+        ));
     }
 }

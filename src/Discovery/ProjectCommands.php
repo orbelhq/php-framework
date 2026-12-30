@@ -12,7 +12,6 @@ use Orbel\Console\MigrateCommand;
 use Orbel\Console\RestoreCommand;
 use Orbel\Console\RunAction;
 use Orbel\Console\WorkerCommand;
-use Orbel\Http\Client\CallTime;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\JobAction;
 use Orbel\Jobs\JobDecisions;
@@ -46,6 +45,7 @@ final readonly class ProjectCommands
         private ProjectDatabases $databases,
         private ProjectSessions $sessions,
         private Cleaning $cleaning,
+        private ProjectFacades $facades,
         private ClockInterface $clock,
     ) {}
 
@@ -100,7 +100,7 @@ final readonly class ProjectCommands
     }
 
     /** @param Closure(class-string): object $build gives an action */
-    public function worker(Closure $build, CallTime $callTime, WorkerHealth $health): WorkerCommand
+    public function worker(Closure $build, WorkerHealth $health): WorkerCommand
     {
         $this->databases->databaseCheck()->tolerateSilence($this->refuseUnpreparedDatabase(...));
         $actions = new ProjectJobs($this->needs, $this->databases)->actions($build);
@@ -110,7 +110,7 @@ final readonly class ProjectCommands
         $share = new PlaceShare($files, max(1, intdiv($places, 2)));
 
         return new WorkerCommand(
-            $this->workerOf($actions, $callTime, $share),
+            $this->workerOf($actions, $share),
             $health,
             $files,
             $places,
@@ -125,7 +125,7 @@ final readonly class ProjectCommands
     }
 
     /** @param list<JobAction> $actions */
-    private function workerOf(array $actions, CallTime $callTime, PlaceShare $share): Worker
+    private function workerOf(array $actions, PlaceShare $share): Worker
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
         $scheduler = new Scheduler($reads, $transaction, $this->needs->schedules->all);
@@ -133,7 +133,15 @@ final readonly class ProjectCommands
         $waiting = new WaitingJobs($reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($transaction);
         $signals = new WorkerSignals();
-        $runner = new JobRunner($transaction, $reads, $queue, $callTime, $signals, $this->clock);
+        $runner = new JobRunner(
+            $transaction,
+            $reads,
+            $queue,
+            $this->facades->callTime,
+            $this->facades->jobCalls,
+            $signals,
+            $this->clock,
+        );
 
         return new Worker($timedWork, $waiting, $queue, $runner, $signals, $share, $this->clock);
     }

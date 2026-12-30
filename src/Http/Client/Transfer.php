@@ -13,7 +13,7 @@ use CurlHandle;
  */
 final class Transfer
 {
-    private const int MAX_BYTES = 1_048_576;
+    private const int BYTES_OF_A_MEGABYTE = 1_048_576;
 
     private const int SECONDS_TO_CONNECT = 3;
 
@@ -23,7 +23,11 @@ final class Transfer
     private array $headers = [];
 
     /** @param int $end as `hrtime()` says it */
-    public function __construct(private readonly CheckedAddress $address, private readonly int $end) {}
+    public function __construct(
+        private readonly CheckedAddress $address,
+        private readonly int $end,
+        private readonly int $maxMegabytes,
+    ) {}
 
     public function run(HttpRequest $request, string $traceparent): HttpResponse
     {
@@ -112,7 +116,11 @@ final class Transfer
         if ($this->isTooLong()) {
             $withoutItsBody = new HttpResponse(self::status($curl), headers: $this->headers);
 
-            return new ServiceFailed("{$name} answered more than 1 MB.", $withoutItsBody);
+            return new ServiceFailed(
+                "{$name} answered more than {$this->maxMegabytes} MB.",
+                $withoutItsBody,
+                isTooLarge: true,
+            );
         }
 
         $says = "The call to {$name} failed: " . curl_error($curl);
@@ -125,7 +133,7 @@ final class Transfer
 
     private function isTooLong(): bool
     {
-        return strlen($this->body) > self::MAX_BYTES;
+        return strlen($this->body) > $this->maxMegabytes * self::BYTES_OF_A_MEGABYTE;
     }
 
     private static function status(CurlHandle $curl): int

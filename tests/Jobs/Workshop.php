@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Application\Caller;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\JobCalls;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
@@ -135,11 +136,20 @@ final readonly class Workshop
 
     public function runner(
         CallTime $callTime = new CallTime(),
+        JobCalls $jobCalls = new JobCalls(),
         WorkerSignals $signals = new WorkerSignals(),
     ): JobRunner {
         [$transaction, $reads] = [$this->base->transaction, $this->base->readSide];
 
-        return new JobRunner($transaction, $reads, $this->queue(), $callTime, $signals, new SystemClock());
+        return new JobRunner(
+            $transaction,
+            $reads,
+            $this->queue(),
+            $callTime,
+            $jobCalls,
+            $signals,
+            new SystemClock(),
+        );
     }
 
     public function waiting(): WaitingJobs
