@@ -51,14 +51,24 @@ final class SessionsTest extends TestCase
         $other = $counter->signIn('tom')->token;
         $tokens = [];
 
-        foreach (range(1, 4) as $minute) {
-            $counter->clock->advance('1 minute');
-            $tokens[$minute] = $counter->signIn('ada')->token;
+        foreach (range(1, 4) as $number) {
+            usleep(2_000);
+            $tokens[$number] = $counter->signIn('ada')->token;
         }
 
         $holders = array_map($counter->holder(...), [...$tokens, $other]);
 
         self::assertSame(['', 'ada', 'ada', 'ada', 'tom'], $holders);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testKeepsTheNewSessionWhateverTheTimeOfTheOthers(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->fill(3);
+        $counter->change("UPDATE user_sessions SET created_at = '2099-12-29 09:00:00'");
+
+        self::assertSame('ada', $counter->holder($counter->signIn('ada')->token));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

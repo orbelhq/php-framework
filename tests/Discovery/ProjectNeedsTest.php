@@ -20,6 +20,7 @@ final class ProjectNeedsTest extends TestCase
                 TableModel::RateLimits,
                 TableModel::UserSessions,
                 TableModel::SessionRevocations,
+                TableModel::SessionStore,
             ],
             self::tables('/accounts'),
         );

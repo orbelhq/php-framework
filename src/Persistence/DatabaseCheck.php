@@ -12,7 +12,11 @@ use Orbel\Persistence\Migration\Migrations;
 /** @internal */
 final readonly class DatabaseCheck
 {
-    public function __construct(private Connection $connection, private Migrations $migrations) {}
+    public function __construct(
+        private Connection $connection,
+        private Source $reads,
+        private Migrations $migrations,
+    ) {}
 
     /**
      * A database that does not answer stops no start, and one that refuses its address does (Y2).
@@ -37,9 +41,15 @@ final readonly class DatabaseCheck
         $this->connection->refuseUnsafeServer();
     }
 
+    /** A server starts without them, and says that it is not ready. */
+    public function hasPendingMigrations(): bool
+    {
+        return $this->migrations->arePending($this->reads);
+    }
+
     public function refuseMissingTable(): void
     {
-        if ($this->migrations->arePending($this->connection)) {
+        if ($this->hasPendingMigrations()) {
             throw new LogicException('The database misses a table. Start the word migrate first (L4).');
         }
     }

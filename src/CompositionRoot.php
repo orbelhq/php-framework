@@ -20,6 +20,7 @@ use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Discovery\ProjectSessions;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\Http;
@@ -41,19 +42,15 @@ use Orbel\Observability\Steps;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Reads;
-use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\SqlUnitOfWork;
-use Orbel\Persistence\Transaction;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Router;
-use Orbel\Routing\RouteTransaction;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
 use Orbel\Security\Servers;
-use Orbel\Security\SessionFactory;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionView;
 use Psr\Clock\ClockInterface;
@@ -62,13 +59,11 @@ use Psr\Log\LoggerInterface;
 /** @internal */
 final readonly class CompositionRoot
 {
-    private Transaction $transaction;
-
     private ProjectDatabases $databases;
 
-    private ReadSide $reads;
-
     private ProjectNeeds $needs;
+
+    private ProjectSessions $sessions;
 
     private ClockInterface $clock;
 
@@ -77,8 +72,7 @@ final readonly class CompositionRoot
         $this->clock = new SystemClock();
         $this->needs = new ProjectNeeds($settings, $project);
         $this->databases = new ProjectDatabases($settings, $project, $this->needs);
-        $this->transaction = new Transaction($this->databases->main);
-        $this->reads = new ReadSide($this->databases->main, $this->databases->replica(), $this->transaction);
+        $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->clock);
     }
 
     public static function checkSettings(Settings $settings): void
@@ -100,7 +94,7 @@ final readonly class CompositionRoot
 
         return [
             'serve' => static fn(): Command => $root()->serveCommand(),
-            'migrate' => static fn(): Command => new MigrateCommand($root()->databases->migrations()),
+            'migrate' => static fn(): Command => $root()->migrateCommand(),
             'backup' => static fn(): Command => new BackupCommand($root()->databases->backupFiles(new SystemClock())),
             'restore' => static fn(): Command => new RestoreCommand($root()->databases->backupFiles(new SystemClock())),
             'feature' => static fn(): Command => $root()->featureCommand(),
@@ -112,8 +106,8 @@ final readonly class CompositionRoot
     {
         return new Server(
             $this->app($start)->handle(...),
-            new Servers($this->transaction)->refresh(...),
-            $this->reads->stopWaiting(...),
+            new Servers($this->databases->transaction)->refresh(...),
+            $this->databases->reads->stopWaiting(...),
             $this->settings->isLocal(),
             Proxies::at($this->settings->trustedProxies()),
             Origins::of($this->settings->allowedOrigins()),
@@ -126,19 +120,19 @@ final readonly class CompositionRoot
         $start->enter(StartStep::Assembly);
         $callTime = new CallTime();
         $this->startFacades($callTime);
-        $sessions = $this->sessions();
         $isIdempotent = $this->settings->isIdempotencyEnabled();
-        $idempotency = $isIdempotent ? new Idempotency($this->transaction, $this->clock) : null;
-        $features = new Features($this->reads, $this->settings->isLocal() ? FeatureState::on() : FeatureState::off());
-        $endpoints = $this->endpoints($this->container($mappings, $sessions));
+        $idempotency = $isIdempotent ? new Idempotency($this->databases->transaction, $this->clock) : null;
+        $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
+        $features = new Features($this->databases->reads, $usualState);
+        $endpoints = $this->endpoints($this->container($mappings));
         $start->enter(StartStep::Checks);
 
         return new App(
             new Router($this->needs->routes, $features),
             $endpoints,
-            new ActionRunner(new RouteTransaction($this->transaction, $this->reads), $idempotency, $callTime),
-            new Readiness($this->reads, $this->databases->migrations(), $this->databases->databaseCheck()),
-            new CallerCheck($this->clock, $this->needs->opensSessions ? $sessions->stored : null),
+            new ActionRunner($this->databases->routeTransaction(), $idempotency, $callTime),
+            new Readiness($this->databases->databaseCheck()),
+            new CallerCheck($this->clock, $this->sessions->stored),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );
@@ -153,19 +147,10 @@ final readonly class CompositionRoot
 
     private function rateLimiter(): RateLimiter
     {
-        $settings = $this->settings;
-
-        return RateLimiter::inDatabase($this->transaction, $settings->requestsPerMinute(), $settings->signInsPerIp());
-    }
-
-    private function sessions(): SessionFactory
-    {
-        return new SessionFactory(
-            $this->transaction,
-            $this->reads,
-            $this->clock,
-            $this->settings->sessionDays(),
-            $this->settings->sessionsPerUser(),
+        return RateLimiter::inDatabase(
+            $this->databases->transaction,
+            $this->settings->requestsPerMinute(),
+            $this->settings->signInsPerIp(),
         );
     }
 
@@ -174,7 +159,7 @@ final readonly class CompositionRoot
         Crypt::start($this->needs->encryptionKeys());
         Http::start(new HttpClient(
             $this->settings->allowedPrivateHosts(),
-            fn(): bool => $this->transaction->isOpen,
+            fn(): bool => $this->databases->transaction->isOpen,
             Log::traceparent(...),
             $callTime,
             new Breaker(),
@@ -190,13 +175,23 @@ final readonly class CompositionRoot
     {
         $this->server(Steps::ofAStart());
 
-        return new ServeCommand($this->settings, $this->databases->databaseCheck(), "{$this->project->root}/public");
+        return new ServeCommand(
+            $this->settings,
+            $this->databases->databaseCheck(),
+            "{$this->project->root}/public",
+            $this->sessions->chosenStore,
+        );
+    }
+
+    private function migrateCommand(): MigrateCommand
+    {
+        return new MigrateCommand($this->databases->migrations(), $this->sessions->chosenStore);
     }
 
     private function featureCommand(): FeatureCommand
     {
         $this->databases->databaseCheck()->refuseMissingTable();
-        $store = new FeatureStore($this->transaction, $this->clock);
+        $store = new FeatureStore($this->databases->transaction, $this->clock);
 
         return new FeatureCommand($store, $this->needs->features, $this->clock);
     }
@@ -204,12 +199,12 @@ final readonly class CompositionRoot
     private function runAction(): RunAction
     {
         $this->databases->databaseCheck()->refuseMissingTable();
+        $this->sessions->chosenStore?->refuseChange();
         $this->startFacades(new CallTime());
-        $container = $this->container($this->mappings(), $this->sessions());
+        $container = $this->container($this->mappings());
         $action = fn(string $name): object => $container->get($this->project->action($name));
-        $transaction = new RouteTransaction($this->transaction, $this->reads);
 
-        return new RunAction($action, $this->needs->routes, $transaction, $this->clock);
+        return new RunAction($action, $this->needs->routes, $this->databases->routeTransaction(), $this->clock);
     }
 
     private function mappings(): Mappings
@@ -220,17 +215,17 @@ final readonly class CompositionRoot
         return new Mappings($classes);
     }
 
-    private function container(Mappings $mappings, SessionFactory $sessions): Container
+    private function container(Mappings $mappings): Container
     {
-        $reads = new Reads($this->reads, $this->databases->main->engine, $mappings);
+        $reads = new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
 
         return new Container($this->project, [
-            Database::class => new Database($this->transaction, $mappings),
+            Database::class => new Database($this->databases->transaction, $mappings),
             Reads::class => $reads,
-            UnitOfWork::class => new SqlUnitOfWork($this->transaction),
+            UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
             ClockInterface::class => $this->clock,
             LoggerInterface::class => new PsrLogger(),
-            ...$sessions->coreActions($reads),
-        ], [Sessions::class => $sessions->sessionsFor(...)]);
+            ...$this->sessions->factory->coreActions($reads),
+        ], [Sessions::class => $this->sessions->factory->sessionsFor(...)]);
     }
 }

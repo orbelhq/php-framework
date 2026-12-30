@@ -13,7 +13,7 @@ final readonly class Session
         public string $userId,
         public string $method,
         public string $deviceName,
-        public DateTimeImmutable $createdAt,
+        public DateTimeImmutable $requestedAt,
         public DateTimeImmutable $expiresAt,
     ) {}
 }

@@ -42,6 +42,29 @@ final class ListSessionsTest extends TestCase
         self::assertSame([1, 1, ''], [count($first), count($second), $end]);
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testHidesTheSessionsThatMovedAwayThenCameBack(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->fill(1);
+
+        $counter->moveTo('redis');
+        $counter->moveTo('database');
+
+        self::assertSame([0, 1], $counter->countList());
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testShowsASessionOpenedAtTheMomentOfTheMove(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->fill(1);
+
+        $counter->change("UPDATE session_store SET since = '2026-12-29 09:00:00'");
+
+        self::assertSame([1, 1], $counter->countList());
+    }
+
     public function testSaysWhichActionOpenedASession(): void
     {
         $site = AccountSite::withBadges();

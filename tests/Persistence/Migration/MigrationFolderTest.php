@@ -100,7 +100,12 @@ final class MigrationFolderTest extends TestCase
     public static function projects(): iterable
     {
         $always = [TableModel::TransactionLocks, TableModel::RateLimits];
-        $withSessions = [...$always, TableModel::UserSessions, TableModel::SessionRevocations];
+        $withSessions = [
+            ...$always,
+            TableModel::UserSessions,
+            TableModel::SessionRevocations,
+            TableModel::SessionStore,
+        ];
 
         yield 'the project of the tests' => ['Persistence/Warehouse', TableModel::cases()];
         yield 'the witness' => ['Witness', [...$always, TableModel::IdempotencyKeys, TableModel::FeatureFlags]];

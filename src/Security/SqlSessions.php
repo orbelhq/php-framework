@@ -13,15 +13,19 @@ use Orbel\Persistence\Transaction;
 /** @internal */
 final readonly class SqlSessions
 {
+    /** The sessions opened before they moved here are over (J12). */
+    public const string IS_OPEN = 'expires_at > ? '
+        . "AND created_at >= (SELECT since FROM session_store WHERE name = 'database')";
+
     private const string ADD = 'INSERT INTO user_sessions '
         . '(token_hash, id, user_id, method, device_name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)';
 
-    private const string HOLDER = 'SELECT user_id FROM user_sessions WHERE token_hash = ? AND expires_at > ?';
+    private const string HOLDER = 'SELECT user_id FROM user_sessions WHERE token_hash = ? AND ' . self::IS_OPEN;
 
-    private const string FIRST_TOO_MANY = 'SELECT id, created_at FROM user_sessions WHERE user_id = ? '
+    private const string FIRST_TOO_MANY = 'SELECT id, created_at FROM user_sessions WHERE user_id = ? AND id <> ? '
         . 'ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET ?';
 
-    private const string REMOVE_FROM = 'DELETE FROM user_sessions WHERE user_id = ? '
+    private const string REMOVE_FROM = 'DELETE FROM user_sessions WHERE user_id = ? AND id <> ? '
         . 'AND (created_at < ? OR (created_at = ? AND id <= ?))';
 
     /** @param Source $reads for a request that is not in a transaction yet */
@@ -30,18 +34,21 @@ final readonly class SqlSessions
     /** It also ends the oldest one of a user who has too many. */
     public function add(string $tokenHash, Session $session): void
     {
+        $id = SessionId::new();
         $this->transaction->execute(
             self::ADD,
             $tokenHash,
-            SessionId::new(),
+            $id,
             $session->userId,
             $session->method,
             $session->deviceName === '' ? null : $session->deviceName,
-            $session->createdAt,
+            // Two servers may not have the same time, and session_store has the one of the database.
+            $this->transaction->currentTime(),
             $session->expiresAt,
         );
-        $this->removeOldest($session->userId);
-        new OldRows('user_sessions', 'token_hash', 'expires_at')->removeBatch($this->transaction, $session->createdAt);
+        $this->removeOldest($session->userId, $id);
+        new OldRows('user_sessions', 'token_hash', 'expires_at')
+            ->removeBatch($this->transaction, $session->requestedAt);
     }
 
     /** @return string the identifier of the user, empty when this session is over */
@@ -68,13 +75,14 @@ final readonly class SqlSessions
         $this->transaction->execute('DELETE FROM user_sessions WHERE user_id = ?', $userId);
     }
 
-    private function removeOldest(string $userId): void
+    /** @param SessionId $new it stays, even when another one has the same time */
+    private function removeOldest(string $userId, SessionId $new): void
     {
-        $statement = Statement::of(self::FIRST_TOO_MANY, [$userId, $this->perUser]);
+        $statement = Statement::of(self::FIRST_TOO_MANY, [$userId, $new, $this->perUser - 1]);
 
         foreach ($this->transaction->rows($statement) as $row) {
             [$time, $id] = [$row->time('created_at'), $row->text('id')];
-            $this->transaction->execute(self::REMOVE_FROM, $userId, $time, $time, $id);
+            $this->transaction->execute(self::REMOVE_FROM, $userId, $new, $time, $time, $id);
         }
     }
 }

@@ -8,23 +8,17 @@ use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseCheck;
-use Orbel\Persistence\Migration\Migrations;
-use Orbel\Persistence\Source;
 use Throwable;
 
 /** @internal */
 final readonly class Readiness
 {
-    public function __construct(
-        private Source $source,
-        private Migrations $migrations,
-        private DatabaseCheck $database,
-    ) {}
+    public function __construct(private DatabaseCheck $database) {}
 
     public function outcome(): Outcome
     {
         try {
-            if ($this->migrations->arePending($this->source)) {
+            if ($this->database->hasPendingMigrations()) {
                 return self::refused('migration_pending', 'The database waits for the word migrate.');
             }
 

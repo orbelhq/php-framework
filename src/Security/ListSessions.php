@@ -14,7 +14,7 @@ final readonly class ListSessions
 {
     private const string OPEN = 'SELECT id, device_name, method, created_at, expires_at, '
         . 'CASE WHEN token_hash = ? THEN 1 ELSE 0 END AS is_current '
-        . 'FROM user_sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC';
+        . 'FROM user_sessions WHERE user_id = ? AND ' . SqlSessions::IS_OPEN . ' ORDER BY created_at DESC';
 
     public function __construct(private Reads $reads) {}
 

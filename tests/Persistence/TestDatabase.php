@@ -8,6 +8,7 @@ use Orbel\Application\ViewFields;
 use Orbel\Domain\ValueFields;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\Database;
+use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Migration\MigrationFolder;
@@ -85,6 +86,13 @@ final readonly class TestDatabase
     public static function folder(): MigrationFolder
     {
         return new MigrationFolder(self::PROJECT, TableModel::cases());
+    }
+
+    public function check(): DatabaseCheck
+    {
+        $migrations = Migrations::of($this->connection, self::folder());
+
+        return new DatabaseCheck($this->connection, $this->readSide, $migrations);
     }
 
     /** @return iterable<string, array{string}> */

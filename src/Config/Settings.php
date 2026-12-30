@@ -44,7 +44,7 @@ final readonly class Settings
         $this->trustedProxies();
         $this->isIdempotencyEnabled();
         $this->encryptionKeys();
-        $this->checkSessionStore();
+        $this->sessionStore();
         $this->sessionDays();
         $this->sessionsPerUser();
         $this->checkRateLimitStore();
@@ -156,17 +156,17 @@ final readonly class Settings
         return $this->number(SettingName::SignInsPerIp, 100, 1_000_000);
     }
 
-    public function checkSessionStore(): void
+    public function sessionStore(): string
     {
-        $this->refuseOtherStore(SettingName::SessionStore, 'keeps the sessions', 'J12');
+        return $this->acceptedStore(SettingName::SessionStore, 'keeps the sessions', 'J12');
     }
 
     public function checkRateLimitStore(): void
     {
-        $this->refuseOtherStore(SettingName::RateLimitStore, 'counts the requests', 'H19');
+        $this->acceptedStore(SettingName::RateLimitStore, 'counts the requests', 'H19');
     }
 
-    private function refuseOtherStore(SettingName $name, string $work, string $rule): void
+    private function acceptedStore(SettingName $name, string $work, string $rule): string
     {
         $store = $this->text($name, 'database');
 
@@ -176,6 +176,8 @@ final readonly class Settings
                 . "Write database, or remove the line ({$rule}).",
             );
         }
+
+        return $store;
     }
 
     /** @return list<string> */
