@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Message;
+namespace Orbel\Tests\Application;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Application\Json;
 use Orbel\Domain\ValueFields;
-use Orbel\Http\Message\Json;
 use Orbel\Number\Number;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\BoxId;

@@ -6,7 +6,7 @@ namespace Orbel\Discovery;
 
 use Closure;
 use LogicException;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Listeners;
 use Orbel\Jobs\ListeningAction;
@@ -38,7 +38,7 @@ final readonly class ProjectNeeds
 
     public Listeners $listeners;
 
-    public function __construct(private Settings $settings, private ProjectFolder $project)
+    public function __construct(private CoreSettings $settings, private ProjectFolder $project)
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
         $this->checksPasswords = $project->calls('Security', 'Password');
@@ -61,6 +61,7 @@ final readonly class ProjectNeeds
             TableModel::RateLimits,
             TableModel::Locks,
             ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
+            ...($this->settings->stores->cache() === 'database' ? [TableModel::Cache] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->listeners->isEmpty() ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),

@@ -6,7 +6,7 @@ namespace Orbel\Discovery;
 
 use Orbel\Cache\RedisClient;
 use Orbel\Cache\RedisUrl;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Lock\LockStore;
 use Orbel\Lock\RedisLocks;
 use Orbel\Lock\SqlLocks;
@@ -27,7 +27,7 @@ final readonly class ProjectStores
 
     public Counters $counters;
 
-    public function __construct(Settings $settings, Transaction $transaction)
+    public function __construct(CoreSettings $settings, Transaction $transaction)
     {
         $stores = $settings->stores;
         $inDatabase = Counters::inDatabase($transaction);

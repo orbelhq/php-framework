@@ -7,7 +7,7 @@ namespace Orbel\Tests\Jobs;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Caller;
-use Orbel\Http\Message\Json;
+use Orbel\Application\Json;
 use Orbel\Jobs\EventReader;
 use Orbel\Jobs\UnreadableEvent;
 use Orbel\Number\Number;

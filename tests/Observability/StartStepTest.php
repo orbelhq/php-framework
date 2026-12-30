@@ -6,7 +6,7 @@ namespace Orbel\Tests\Observability;
 
 use LogicException;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -37,7 +37,7 @@ final class StartStepTest extends TestCase
     /** @return list<string> */
     private static function steps(string $project, string $refusal = ''): array
     {
-        $settings = new Settings([
+        $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
             'TRUSTED_PROXIES' => 'none',
         ]);

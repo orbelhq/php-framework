@@ -6,7 +6,7 @@ namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
 use LogicException;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\WorkerCommand;
 use Orbel\Persistence\DatabaseCheck;
@@ -118,7 +118,7 @@ final class ServeCommandTest extends TestCase
     ): void {
         $worker = static fn(): WorkerCommand => self::fail('Nobody asked for the worker.');
 
-        new ServeCommand(new Settings([]), $check, $folder, $sessionStore, $worker)
+        new ServeCommand(new CoreSettings([]), $check, $folder, $sessionStore, $worker)
             ->run([], static function (): void {});
     }
 }

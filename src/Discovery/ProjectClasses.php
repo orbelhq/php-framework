@@ -6,6 +6,7 @@ namespace Orbel\Discovery;
 
 use Orbel\Application\View;
 use Orbel\Application\ViewFields;
+use Orbel\Application\ViewReader;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\ListOf;
 use Orbel\Domain\ValueFields;
@@ -38,6 +39,7 @@ final class ProjectClasses
     {
         ViewFields::readAtTheStart($classes);
         ValueFields::readAtTheStart($classes);
+        ViewReader::readAtTheStart($classes);
     }
 
     /**

@@ -17,8 +17,8 @@ final class ComponentsTest extends TestCase
 
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
-        'Application' => ['Domain'],
-        'Cache' => ['Observability'],
+        'Application' => ['Domain', 'Number'],
+        'Cache' => ['Application', 'Observability', 'Persistence'],
         'Clock' => [],
         'Config' => ['Observability'],
         'Console' => [
@@ -32,8 +32,8 @@ final class ComponentsTest extends TestCase
         ],
         'Domain' => [],
         'Files' => [],
-        'Http/Client' => ['Files', 'Http/Message', 'Validation'],
-        'Http/Message' => ['Application', 'Domain', 'Number', 'Validation'],
+        'Http/Client' => ['Application', 'Files', 'Http/Message', 'Validation'],
+        'Http/Message' => ['Validation'],
         'Http/Server' => [
             'Application', 'Cache', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Number', 'Observability',
             'Persistence', 'Routing', 'Security', 'Validation',

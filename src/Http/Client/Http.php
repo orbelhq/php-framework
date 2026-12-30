@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use LogicException;
+use Orbel\Application\Json;
 use Orbel\Files\FileContent;
-use Orbel\Http\Message\Json;
 use SensitiveParameter;
 
 /** Calls another service. An answer that is not a success is thrown. */

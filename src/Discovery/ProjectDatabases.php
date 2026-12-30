@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
-use Orbel\Config\Settings;
 use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\StoredJobs;
 use Orbel\Persistence\Backup\BackupFiles;
@@ -29,7 +29,7 @@ final readonly class ProjectDatabases
     public ReadSide $reads;
 
     public function __construct(
-        private Settings $settings,
+        private CoreSettings $settings,
         private ProjectFolder $project,
         private ProjectNeeds $needs,
     ) {

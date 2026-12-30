@@ -115,6 +115,11 @@ final class ReadSide implements Source
         return new ReplicaUnavailable('The copy of DATABASE_REPLICA_URL does not answer.', previous: $error);
     }
 
+    public function isOfTheCopy(): bool
+    {
+        return $this->connection !== $this->main;
+    }
+
     public function isOfOneMoment(): bool
     {
         return $this->moment !== null;

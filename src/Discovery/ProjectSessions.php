@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\SessionFactory;
 use Orbel\Security\SessionStore;
@@ -26,7 +26,7 @@ final readonly class ProjectSessions
     public ?ChosenSessionStore $chosenStore;
 
     public function __construct(
-        Settings $settings,
+        CoreSettings $settings,
         ProjectNeeds $needs,
         ProjectDatabases $databases,
         ClockInterface $clock,

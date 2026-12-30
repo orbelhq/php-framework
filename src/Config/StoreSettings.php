@@ -13,6 +13,9 @@ use InvalidArgumentException;
  */
 final readonly class StoreSettings
 {
+    /** The words that the core knows for the cache. A project can add its own (K19). */
+    public const array OF_THE_CACHE = ['database', 'redis', 'memcached'];
+
     private const array WORDS = ['database', 'redis'];
 
     public function __construct(private SettingValues $values) {}
@@ -23,6 +26,7 @@ final readonly class StoreSettings
         $this->keepsSessionsInRedis();
         $this->countsInRedis();
         $this->locksInRedis();
+        $this->refuseWithoutAddress(SettingName::CacheStore, $this->cache());
     }
 
     /** Without this setting, the API keeps no Idempotency-Key. */
@@ -51,6 +55,18 @@ final readonly class StoreSettings
         return $this->isRedis(SettingName::LockStore);
     }
 
+    /** @return string empty when the project has no cache (R4) */
+    public function cache(): string
+    {
+        return $this->values->text(SettingName::CacheStore);
+    }
+
+    /** Alone, it chooses nothing (R7). */
+    public function memcachedUrl(): string
+    {
+        return $this->values->text(SettingName::MemcachedUrl);
+    }
+
     /** Alone, it chooses nothing (R1). */
     public function redisUrl(): string
     {
@@ -67,13 +83,23 @@ final readonly class StoreSettings
             );
         }
 
-        if ($store === 'redis' && $this->redisUrl() === '') {
-            throw new InvalidArgumentException(
-                "{$name->value} is \"redis\", so REDIS_URL is needed. "
-                . 'Write it in .env, such as redis://host:6379 (R1).',
-            );
-        }
+        $this->refuseWithoutAddress($name, $store);
 
         return $store === 'redis';
+    }
+
+    private function refuseWithoutAddress(SettingName $name, string $store): void
+    {
+        [$address, $example] = match ($store) {
+            'redis' => [SettingName::RedisUrl, 'redis://host:6379 (R1)'],
+            'memcached' => [SettingName::MemcachedUrl, 'memcached://host:11211 (R7)'],
+            default => [null, ''],
+        };
+
+        if ($address !== null && $this->values->text($address) === '') {
+            throw new InvalidArgumentException(
+                "{$name->value} is \"{$store}\", so {$address->value} is needed. Write it in .env, such as {$example}.",
+            );
+        }
     }
 }

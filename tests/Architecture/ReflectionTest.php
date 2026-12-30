@@ -7,7 +7,7 @@ namespace Orbel\Tests\Architecture;
 use FilesystemIterator;
 use Orbel\Application\ViewFields;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
@@ -30,6 +30,8 @@ final class ReflectionTest extends TestCase
 
     /** No request comes here: the start does all their work. */
     private const array FILES_OF_THE_START = [
+        'Application/ViewConstructor.php',
+        'Application/ViewField.php',
         'Container/Container.php',
         'Container/StateCheck.php',
         'Discovery/ProjectClasses.php',
@@ -77,7 +79,7 @@ final class ReflectionTest extends TestCase
     #[RunInSeparateProcess]
     public function testKnowsTheClassesOfAProjectBeforeItsFirstRequest(): void
     {
-        $settings = new Settings([
+        $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
             'TRUSTED_PROXIES' => 'none',
         ]);

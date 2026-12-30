@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\Http;
@@ -23,7 +23,7 @@ use Orbel\Security\PrivateFolder;
 final readonly class ProjectFacades
 {
     public function __construct(
-        private Settings $settings,
+        private CoreSettings $settings,
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
         private ProjectStores $stores,

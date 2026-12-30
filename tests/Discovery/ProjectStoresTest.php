@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Discovery;
 
 use InvalidArgumentException;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectStores;
 use Orbel\Security\Limit;
 use Orbel\Tests\Cache\TestRedis;
@@ -57,6 +57,6 @@ final class ProjectStoresTest extends TestCase
     /** @param array<string, string> $values */
     private static function stores(array $values): ProjectStores
     {
-        return new ProjectStores(new Settings($values), TestDatabase::withCrates('sqlite:')->transaction);
+        return new ProjectStores(new CoreSettings($values), TestDatabase::withCrates('sqlite:')->transaction);
     }
 }

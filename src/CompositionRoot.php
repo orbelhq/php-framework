@@ -5,19 +5,20 @@ declare(strict_types=1);
 namespace Orbel;
 
 use Closure;
-use Orbel\Application\UnitOfWork;
 use Orbel\Clock\SystemClock;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\WorkerCommand;
 use Orbel\Container\Container;
+use Orbel\Discovery\ProjectCache;
 use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectCommands;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFacades;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Discovery\ProjectObjects;
 use Orbel\Discovery\ProjectSessions;
 use Orbel\Discovery\ProjectStores;
 use Orbel\Http\Client\CallTime;
@@ -33,15 +34,10 @@ use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\Server;
 use Orbel\Http\Server\SqlIdempotency;
-use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\WorkerHealth;
-use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
-use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
-use Orbel\Persistence\Reads;
-use Orbel\Persistence\SqlUnitOfWork;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Router;
@@ -49,7 +45,6 @@ use Orbel\Security\CallerCheck;
 use Orbel\Security\Servers;
 use Orbel\Security\Sessions;
 use Psr\Clock\ClockInterface;
-use Psr\Log\LoggerInterface;
 
 /** @internal */
 final readonly class CompositionRoot
@@ -62,13 +57,15 @@ final readonly class CompositionRoot
 
     private ProjectStores $stores;
 
+    private ProjectObjects $objects;
+
     private ProjectFacades $facades;
 
     private ProjectCommands $commands;
 
     private ClockInterface $clock;
 
-    public function __construct(private Settings $settings, private ProjectFolder $project)
+    public function __construct(private CoreSettings $settings, private ProjectFolder $project)
     {
         $this->clock = new SystemClock();
         $this->needs = new ProjectNeeds($settings, $project);
@@ -81,11 +78,12 @@ final readonly class CompositionRoot
             $this->clock,
             $this->stores,
         );
+        $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $this->clock);
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores);
         $this->commands = new ProjectCommands($project, $this->needs, $this->databases, $this->sessions, $this->clock);
     }
 
-    public static function checkSettings(Settings $settings): void
+    public static function checkSettings(CoreSettings $settings): void
     {
         $settings->check();
         Proxies::at($settings->trustedProxies());
@@ -93,7 +91,7 @@ final readonly class CompositionRoot
     }
 
     /** @return array<string, Closure(): Command> by name: only the one that is asked reads the settings */
-    public static function commands(Settings $settings, ProjectFolder $project): array
+    public static function commands(CoreSettings $settings, ProjectFolder $project): array
     {
         $root = static function () use ($settings, $project): self {
             $settings->warnAboutMisspelledNames();
@@ -221,16 +219,14 @@ final readonly class CompositionRoot
 
     private function container(Mappings $mappings): Container
     {
-        $reads = new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
-        $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners);
+        $objects = $this->objects->by($mappings);
+        $build = new Container($this->project, $objects)->get(...);
+        $cache = new ProjectCache($this->settings->stores, $this->project, $this->databases, $this->stores);
 
-        return new Container($this->project, [
-            Database::class => new Database($this->databases->transaction, $mappings, $outbox),
-            Reads::class => $reads,
-            UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
-            ClockInterface::class => $this->clock,
-            LoggerInterface::class => new PsrLogger(),
-            ...$this->sessions->factory->coreActions($reads),
-        ], [Sessions::class => $this->sessions->factory->sessionsFor(...)]);
+        return new Container(
+            $this->project,
+            [...$objects, ...$cache->objects($build)],
+            [Sessions::class => $this->sessions->factory->sessionsFor(...)],
+        );
     }
 }

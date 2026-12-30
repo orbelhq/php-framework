@@ -6,9 +6,9 @@ namespace Orbel\Jobs;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Application\Json;
 use Orbel\Domain\ShortName;
 use Orbel\Domain\Uuid7;
-use Orbel\Http\Message\Json;
 use Orbel\Observability\Log;
 use Orbel\Persistence\ColumnValue;
 use Orbel\Persistence\Outbox;

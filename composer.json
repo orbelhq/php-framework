@@ -50,6 +50,7 @@
         "ext-filter": "*",
         "ext-intl": "*",
         "ext-mbstring": "*",
+        "ext-memcached": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",
         "ext-pdo": "*",
@@ -61,7 +62,8 @@
         "ext-sockets": "*",
         "ext-uri": "*",
         "psr/clock": "^1.0",
-        "psr/log": "^3.0"
+        "psr/log": "^3.0",
+        "psr/simple-cache": "^3.0"
     },
     "replace": {
         "orbel/application": "self.version",
