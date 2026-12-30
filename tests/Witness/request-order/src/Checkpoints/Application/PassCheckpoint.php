@@ -10,6 +10,8 @@ use RuntimeException;
 
 final readonly class PassCheckpoint
 {
+    private const int LONG_WORK = 600_000;
+
     public function run(Caller $caller, PassCheckpointInput $input): void
     {
         Checkpoint::pass('action');
@@ -18,6 +20,7 @@ final readonly class PassCheckpoint
             Outcome::Done => null,
             Outcome::Refused => throw new CheckpointRefused(),
             Outcome::Failed => throw new RuntimeException('The checkpoint is broken.'),
+            Outcome::Slow => usleep(self::LONG_WORK),
         };
     }
 }

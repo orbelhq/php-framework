@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Discovery;
 
+use Accounts\Notes\Application\WriteNote;
 use Double\Labels\Application\LabelPrinter as Double;
 use LogicException;
 use Missing\Labels\Application\LabelPrinter as Missing;
@@ -61,6 +62,42 @@ final class ProjectFolderTest extends TestCase
         $files = new ProjectFolder($root)->routeFiles();
 
         self::assertSame([[OuterMiddleware::class]], array_column($files, 'globalMiddlewares'));
+    }
+
+    public function testFindsAnActionByItsName(): void
+    {
+        self::assertSame(WriteNote::class, self::accounts()->action('WriteNote'));
+    }
+
+    public function testRefusesAnActionThatNoDomainHas(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('No domain has an action PaintNote in its folder Application (L26).');
+
+        self::accounts()->action('PaintNote');
+    }
+
+    public function testKnowsThatAViewIsNotAnAction(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('No domain has an action NoteView');
+
+        self::accounts()->action('NoteView');
+    }
+
+    public function testRefusesTheNameThatTwoDomainsGaveToAnAction(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            'Accounts\Notes\Application\Greet and Accounts\Users\Application\Greet have the same name.',
+        );
+
+        self::accounts()->action('Greet');
+    }
+
+    private static function accounts(): ProjectFolder
+    {
+        return new ProjectFolder((string) realpath(__DIR__ . '/../Witness/accounts'));
     }
 
     public function testRunsNoFileOfTheInfrastructureThatIsNotAClass(): void

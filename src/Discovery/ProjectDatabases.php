@@ -7,6 +7,9 @@ namespace Orbel\Discovery;
 use Orbel\Config\Settings;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Migration\MigrationFolder;
+use Orbel\Persistence\Migration\Migrations;
+use Orbel\Persistence\Migration\TableModel;
 
 /** @internal */
 final readonly class ProjectDatabases
@@ -26,6 +29,12 @@ final readonly class ProjectDatabases
         }
 
         return $this->open('DATABASE_REPLICA_URL');
+    }
+
+    /** @param list<TableModel> $tables the ones of the core that this project uses */
+    public function migrations(array $tables): Migrations
+    {
+        return Migrations::of($this->main, new MigrationFolder($this->project->root, $tables));
     }
 
     private function open(string $setting): Connection

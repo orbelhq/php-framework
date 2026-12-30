@@ -63,15 +63,36 @@ final readonly class ProjectFolder
         };
     }
 
+    /**
+     * The class of the application, in any domain, that has this short name.
+     *
+     * @return class-string
+     */
+    public function action(string $name): string
+    {
+        $isIt = static fn(string $class): bool
+            => basename(strtr($class, '\\', '/')) === $name && method_exists($class, 'run');
+        $found = array_values(array_filter($this->classesOf('Application'), $isIt));
+
+        return match (count($found)) {
+            1 => $found[0],
+            0 => throw new LogicException("No domain has an action {$name} in its folder Application (L26)."),
+            default => throw new LogicException(implode(' and ', $found) . ' have the same name. Rename one (L26).'),
+        };
+    }
+
     /** @return list<class-string> the ones of the entry points are not here, because their files run */
     public function classes(): array
     {
-        $folders = array_map(
-            fn(string $layer): array|false => glob("{$this->root}/src/*/{$layer}", GLOB_ONLYDIR),
-            ['Domain', 'Application', 'Infrastructure'],
-        );
+        return array_merge(...array_map($this->classesOf(...), ['Domain', 'Application', 'Infrastructure']));
+    }
 
-        return array_merge(...array_map(self::classesIn(...), array_merge(...array_filter($folders, is_array(...)))));
+    /** @return list<class-string> */
+    private function classesOf(string $layer): array
+    {
+        $folders = glob("{$this->root}/src/*/{$layer}", GLOB_ONLYDIR);
+
+        return array_merge(...array_map(self::classesIn(...), $folders === false ? [] : $folders));
     }
 
     /** Whether a file names this class of the core, in one of the forms of `use` or by its full name. */

@@ -34,6 +34,12 @@ final class TypeReader
         private readonly array $elsewhere = [],
     ) {}
 
+    /** @param class-string $class of the last parameter of an action */
+    public function input(string $class): ObjectReader
+    {
+        return $class === PageRequest::class ? $this->pageRequest() : $this->object($class);
+    }
+
     /** @param class-string $class */
     public function object(string $class): ObjectReader
     {
@@ -65,7 +71,7 @@ final class TypeReader
         return new ObjectReader($about, $fields, $parts);
     }
 
-    public function pageRequest(): ObjectReader
+    private function pageRequest(): ObjectReader
     {
         return new ObjectReader(new ReflectionClass(PageRequest::class), [
             'limit' => new Field('limit', $this->sent(new NumberReader(new Between(1, $this->maxPage))), false),

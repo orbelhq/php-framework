@@ -20,6 +20,7 @@ use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\Router;
+use Orbel\Routing\RouteTransaction;
 use Orbel\Security\CallerCheck;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -48,7 +49,10 @@ final readonly class Site
         $this->app = new App(
             new Router($all, new Features($base->readSide, $untouched ?? FeatureState::off())),
             new Endpoints($all, $build),
-            new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
+            new ActionRunner(
+                new RouteTransaction($base->transaction, $base->readSide),
+                new Idempotency($base->transaction, $this->clock),
+            ),
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             new CallerCheck($this->clock, null),
             RateLimiter::inDatabase($base->transaction, $requestsPerMinute, 12),

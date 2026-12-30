@@ -29,10 +29,10 @@ final readonly class AccountSite
     {
         $site = new self(TestDatabase::empty($server), 'accounts', ['IDEMPOTENCY_STORE' => 'database']);
         $hash = Password::hash(self::PASSWORD);
-        $columns = '(id, email, password_hash, version)';
+        $columns = '(id, email, password_hash, role, version)';
 
         foreach ($names as $name) {
-            $values = "('{$name}', '{$name}@example.com', '{$hash}', 1)";
+            $values = "('{$name}', '{$name}@example.com', '{$hash}', 'member', 1)";
             $site->database->prepare("INSERT INTO users {$columns} VALUES {$values}");
         }
 

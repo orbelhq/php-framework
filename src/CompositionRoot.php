@@ -14,6 +14,7 @@ use Orbel\Console\Command;
 use Orbel\Console\FeatureCommand;
 use Orbel\Console\MigrateCommand;
 use Orbel\Console\RestoreCommand;
+use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectClasses;
@@ -35,7 +36,6 @@ use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\Mapping\Mappings;
-use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\ReadSide;
@@ -46,6 +46,7 @@ use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Router;
+use Orbel\Routing\RouteTransaction;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
@@ -72,10 +73,15 @@ final readonly class CompositionRoot
         $this->needs = new ProjectNeeds($settings, $project);
     }
 
-    /** @return array<string, Closure(): Command> by name: a wrong setting only stops the one that is asked */
+    /** @return array<string, Closure(): Command> by name: only the one that is asked reads the settings */
     public static function commands(Settings $settings, ProjectFolder $project): array
     {
-        $root = static fn(): self => new self($settings, $project);
+        $root = static function () use ($settings, $project): self {
+            $settings->check();
+            Proxies::at($settings->trustedProxies());
+
+            return new self($settings, $project);
+        };
 
         return [
             'serve' => static fn(): Command => $root()->serveCommand(),
@@ -83,6 +89,7 @@ final readonly class CompositionRoot
             'backup' => static fn(): Command => new BackupCommand($root()->backupFiles()),
             'restore' => static fn(): Command => new RestoreCommand($root()->backupFiles()),
             'feature' => static fn(): Command => $root()->featureCommand(),
+            'run' => static fn(): Command => $root()->runAction(),
         ];
     }
 
@@ -113,8 +120,7 @@ final readonly class CompositionRoot
 
     private function appThatReads(ReadSide $reads): App
     {
-        Crypt::start($this->needs->encryptionKeys());
-        $this->checkPasswords();
+        $this->startSecurity();
         $clock = new SystemClock();
         $sessions = $this->sessions($reads, $clock);
         $isIdempotent = $this->settings->isIdempotencyEnabled();
@@ -125,7 +131,7 @@ final readonly class CompositionRoot
         return new App(
             new Router($this->needs->routes, $features),
             new Endpoints($this->needs->routes, $build),
-            new ActionRunner($this->transaction, $reads, $idempotency),
+            new ActionRunner(new RouteTransaction($this->transaction, $reads), $idempotency),
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             new CallerCheck($clock, $this->needs->opensSessions ? $sessions->stored : null),
             $this->rateLimiter(),
@@ -153,8 +159,10 @@ final readonly class CompositionRoot
         );
     }
 
-    private function checkPasswords(): void
+    private function startSecurity(): void
     {
+        Crypt::start($this->needs->encryptionKeys());
+
         if ($this->project->calls('Security', 'Password')) {
             PrivateFolder::in(sys_get_temp_dir());
         }
@@ -163,7 +171,6 @@ final readonly class CompositionRoot
     /** A mistake of the project is seen now: the server would show it at each request. */
     private function serveCommand(): ServeCommand
     {
-        $this->settings->check();
         $this->server();
 
         return new ServeCommand($this->settings, $this->databaseCheck(), "{$this->project->root}/public");
@@ -179,9 +186,21 @@ final readonly class CompositionRoot
         return new FeatureCommand($store, Feature::namesIn($this->needs->routes), $clock);
     }
 
+    private function runAction(): RunAction
+    {
+        $this->databaseCheck()->refuseMissingTable();
+        $this->startSecurity();
+        $reads = $this->reads();
+        $clock = new SystemClock();
+        $container = $this->container($reads, $this->sessions($reads, $clock), $clock);
+        $action = fn(string $name): object => $container->get($this->project->action($name));
+
+        return new RunAction($action, $this->needs->routes, new RouteTransaction($this->transaction, $reads), $clock);
+    }
+
     private function migrations(): Migrations
     {
-        return Migrations::of($this->databases->main, $this->folder());
+        return $this->databases->migrations($this->needs->tables());
     }
 
     private function backupFiles(): BackupFiles
@@ -192,11 +211,6 @@ final readonly class CompositionRoot
     private function databaseCheck(): DatabaseCheck
     {
         return new DatabaseCheck($this->databases->main, $this->migrations());
-    }
-
-    private function folder(): MigrationFolder
-    {
-        return new MigrationFolder($this->project->root, $this->needs->tables());
     }
 
     private function container(ReadSide $source, SessionFactory $sessions, ClockInterface $clock): Container
