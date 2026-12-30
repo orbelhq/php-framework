@@ -12,6 +12,7 @@ enum SettingName: string
 
     private const int MOST_WRONG_LETTERS = 2;
 
+    case AllowedOrigins = 'ALLOWED_ORIGINS';
     case AllowedPrivateHosts = 'ALLOWED_PRIVATE_HOSTS';
     case DatabaseConnections = 'DATABASE_CONNECTIONS';
     case DatabaseReplicaUrl = 'DATABASE_REPLICA_URL';

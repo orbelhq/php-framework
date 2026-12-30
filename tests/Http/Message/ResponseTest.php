@@ -30,6 +30,12 @@ final class ResponseTest extends TestCase
         new Response(200, headers: ['X-Shop' => 'Paris'])->withHeader($name, $value);
     }
 
+    #[TestWith(['Access-Control-Allow-Credentials'])]
+    #[TestWith(['Access-Control-Allow-Headers'])]
+    #[TestWith(['Access-Control-Allow-Methods'])]
+    #[TestWith(['Access-Control-Allow-Origin'])]
+    #[TestWith(['Access-Control-Expose-Headers'])]
+    #[TestWith(['Access-Control-Max-Age'])]
     #[TestWith(['Allow'])]
     #[TestWith(['Cache-Control'])]
     #[TestWith(['Connection'])]

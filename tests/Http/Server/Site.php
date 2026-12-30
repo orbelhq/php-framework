@@ -11,6 +11,7 @@ use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Middlewares;
+use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
@@ -49,7 +50,7 @@ final readonly class Site
         $build = static fn(string $class): object => new $class($base->database);
         $this->app = new App(
             new Router($all, new Features($base->readSide, $untouched ?? FeatureState::off())),
-            new Endpoints($all, $build),
+            new Endpoints($all, $build, Middlewares::of([], $build)),
             new ActionRunner(
                 new RouteTransaction($base->transaction, $base->readSide),
                 new Idempotency($base->transaction, $this->clock),
@@ -57,7 +58,7 @@ final readonly class Site
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             new CallerCheck($this->clock, null),
             RateLimiter::inDatabase($base->transaction, $requestsPerMinute, 12),
-            Middlewares::of([], $build),
+            Origins::of(['https://shop.example.com']),
         );
     }
 

@@ -6,7 +6,6 @@ namespace Orbel;
 
 use Closure;
 use Orbel\Application\UnitOfWork;
-use Orbel\Application\ViewFields;
 use Orbel\Clock\SystemClock;
 use Orbel\Config\Settings;
 use Orbel\Console\BackupCommand;
@@ -21,12 +20,12 @@ use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
-use Orbel\Domain\ValueFields;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Middlewares;
+use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
@@ -79,6 +78,7 @@ final readonly class CompositionRoot
         $root = static function () use ($settings, $project): self {
             $settings->check();
             Proxies::at($settings->trustedProxies());
+            Origins::of($settings->allowedOrigins());
 
             return new self($settings, $project);
         };
@@ -105,6 +105,7 @@ final readonly class CompositionRoot
             $reads->stopWaiting(...),
             $this->settings->isLocal(),
             $proxies,
+            Origins::of($this->settings->allowedOrigins()),
         );
     }
 
@@ -130,12 +131,12 @@ final readonly class CompositionRoot
 
         return new App(
             new Router($this->needs->routes, $features),
-            new Endpoints($this->needs->routes, $build),
+            new Endpoints($this->needs->routes, $build, Middlewares::of($this->needs->globalMiddlewares, $build)),
             new ActionRunner(new RouteTransaction($this->transaction, $reads), $idempotency),
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             new CallerCheck($clock, $this->needs->opensSessions ? $sessions->stored : null),
             $this->rateLimiter(),
-            Middlewares::of($this->needs->globalMiddlewares, $build),
+            Origins::of($this->settings->allowedOrigins()),
         );
     }
 
@@ -215,7 +216,9 @@ final readonly class CompositionRoot
 
     private function container(ReadSide $source, SessionFactory $sessions, ClockInterface $clock): Container
     {
-        $mappings = new Mappings($this->readClasses());
+        $classes = ProjectClasses::andWhatTheyName([...$this->project->classes(), SessionView::class]);
+        ProjectClasses::readAtTheStart($classes);
+        $mappings = new Mappings($classes);
         $reads = new Reads($source, $this->databases->main->engine, $mappings);
 
         return new Container($this->project, [
@@ -226,19 +229,5 @@ final readonly class CompositionRoot
             LoggerInterface::class => new PsrLogger(),
             ...$sessions->coreActions($reads),
         ], [Sessions::class => $sessions->sessionsFor(...)]);
-    }
-
-    /**
-     * A request finds what the core knows of each class, and reads none (I5).
-     *
-     * @return list<class-string>
-     */
-    private function readClasses(): array
-    {
-        $classes = ProjectClasses::andWhatTheyName([...$this->project->classes(), SessionView::class]);
-        ViewFields::readAtTheStart($classes);
-        ValueFields::readAtTheStart($classes);
-
-        return $classes;
     }
 }

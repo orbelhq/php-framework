@@ -30,6 +30,7 @@ final class Server
         private readonly Closure $stopWaiting,
         private readonly bool $isLocal,
         private readonly Proxies $proxies,
+        private readonly Origins $origins,
     ) {}
 
     public function run(): void
@@ -59,7 +60,7 @@ final class Server
     private function serve(): void
     {
         $request = $this->request();
-        $exchange = new Exchange($request, $this->isLocal);
+        $exchange = new Exchange($request, $this->isLocal, $this->origins);
         $this->exchange = $exchange;
 
         Log::withContext($exchange->context(), function () use ($exchange, $request): void {

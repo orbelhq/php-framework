@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use LogicException;
+use Orbel\Http\Message\Response;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteMatch;
@@ -23,7 +24,7 @@ final readonly class Endpoints
      * @param list<Route> $routes
      * @param Closure(class-string): object $build gives the action, the guards and the middlewares of a route
      */
-    public function __construct(array $routes, Closure $build)
+    public function __construct(array $routes, Closure $build, private Middlewares $globalMiddlewares)
     {
         [$open, $closed] = [[], []];
 
@@ -45,6 +46,19 @@ final readonly class Endpoints
         $endpoints = $match->isOpen ? $this->open : $this->closed;
 
         return $endpoints[self::name($match->route)] ?? throw new LogicException('This route has no action.');
+    }
+
+    /**
+     * The global middlewares, then the ones of the route (Y5).
+     *
+     * @param Closure(): Response $answer
+     */
+    public function throughMiddlewares(RouteMatch $match, IncomingRequest $request, Closure $answer): Response
+    {
+        $middlewares = $this->of($match)->middlewares;
+        $insideRoute = static fn(): Response => $middlewares->around($request, $answer);
+
+        return $this->globalMiddlewares->around($request, $insideRoute);
     }
 
     private static function name(Route $route): string

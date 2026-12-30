@@ -86,6 +86,7 @@ final class CompositionRootTest extends TestCase
     #[TestWith(['DATABASE_REPLICA_URL', 'nowhere'], 'the address of the copy')]
     #[TestWith(['DATABASE_REPLICA_URL', 'mysql://ann:secret@127.0.0.1/shop'], 'a copy of another type')]
     #[TestWith(['TRUSTED_PROXIES', 'nowhere'], 'the proxies')]
+    #[TestWith(['ALLOWED_ORIGINS', '*'], 'the websites')]
     #[TestWith(['PORT', 'web'], 'the port')]
     #[TestWith(['DATABASE_CONNECTIONS', '5000'], 'the number of connections')]
     public function testDoesNotServeWithAWrongSetting(string $name, string $value): void

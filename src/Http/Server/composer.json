@@ -29,6 +29,7 @@
         "php": ">=8.5",
         "ext-apcu": "*",
         "ext-filter": "*",
+        "ext-uri": "*",
         "orbel/application": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/http-message": "^4.0",
