@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
+use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -36,5 +37,24 @@ final class SignOutTest extends TestCase
             ['authn_token_revoked', 'ada', '203.0.113.7'],
             [$line['event.name'] ?? '', $line['user.id'] ?? '', $line['client.address'] ?? ''],
         );
+    }
+
+    public function testMakesRoomWhenAUserSignsOut(): void
+    {
+        $redis = TestRedis::empty();
+        $site = AccountSite::inRedis($redis, 'ada');
+        $tokens = [$site->signIn('ada'), $site->signIn('ada'), $site->signIn('ada')];
+
+        $statuses = [
+            $site->status('DELETE /v1/sessions/current', $tokens[2]),
+            $site->status('DELETE /v1/sessions/current', $tokens[1]),
+        ];
+        $site->signIn('ada');
+        $site->signIn('ada');
+
+        self::assertSame([204, 204], $statuses);
+        self::assertSame(200, $site->status('GET /v1/sessions', $tokens[0]));
+        self::assertSame(401, $site->status('GET /v1/sessions', $tokens[1]));
+        self::assertCount(4, $redis->lives());
     }
 }

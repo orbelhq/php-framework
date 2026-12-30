@@ -17,10 +17,14 @@ use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\ListSessions;
 use Orbel\Security\ListSessionsInput;
 use Orbel\Security\NewSession;
+use Orbel\Security\RedisSessions;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStore;
 use Orbel\Security\SessionView;
+use Orbel\Security\SqlSessionList;
 use Orbel\Security\SqlSessions;
+use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\CountedSource;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -33,11 +37,13 @@ final readonly class SessionCounter
 
     private CallerCheck $callers;
 
-    private function __construct(private TestDatabase $database, public MovingClock $clock)
-    {
-        $stored = new SqlSessions($database->transaction, $database->readSide, 3);
+    private function __construct(
+        private TestDatabase $database,
+        public MovingClock $clock,
+        SessionStore $stored,
+        ChosenSessionStore $store,
+    ) {
         $revocations = new SessionRevocations($database->transaction, $clock);
-        $store = new ChosenSessionStore($database->transaction, $database->readSide, 'database');
         $this->sessions = new Sessions($database->transaction, $stored, $revocations, $store, 2, 'password');
         $this->callers = new CallerCheck($clock, $stored);
     }
@@ -48,19 +54,38 @@ final readonly class SessionCounter
             $database->transaction->execute("INSERT INTO session_store VALUES ('database', '2026-12-29 00:00:00')");
         });
 
-        return new self($database, new MovingClock());
+        return self::inDatabase($database);
     }
 
+    public static function inRedis(TestDatabase $database, TestRedis $redis): self
+    {
+        $store = new ChosenSessionStore($database->transaction, $database->readSide, 'redis');
+        $store->note();
+        $stored = new RedisSessions($redis->client(), $database->transaction, $store, 3);
+
+        return new self($database, new MovingClock(), $stored, $store);
+    }
+
+    private static function inDatabase(TestDatabase $database): self
+    {
+        $stored = new SqlSessions($database->transaction, $database->readSide, 3);
+        $store = new ChosenSessionStore($database->transaction, $database->readSide, 'database');
+
+        return new self($database, new MovingClock(), $stored, $store);
+    }
+
+    /** The servers start again with it. */
     public function moveTo(string $store): void
     {
         // The database keeps the milliseconds only, and a session can open in the same one.
         usleep(2_000);
         new ChosenSessionStore($this->database->transaction, $this->database->readSide, $store)->note();
+        apcu_clear_cache();
     }
 
     public function onAnotherServer(): self
     {
-        return new self($this->database->again(), new MovingClock());
+        return self::inDatabase($this->database->again());
     }
 
     public function caller(): Caller
@@ -152,7 +177,7 @@ final readonly class SessionCounter
         $input->authorization = '';
         $caller = new Caller($this->clock->now(), 'ada');
 
-        return [count(new ListSessions($reads)->run($caller, $input)->items), $source->statements];
+        return [count(new ListSessions(new SqlSessionList($reads))->run($caller, $input)->items), $source->statements];
     }
 
     /** @return list<string> the column `value` of each line */

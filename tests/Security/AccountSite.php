@@ -6,6 +6,7 @@ namespace Orbel\Tests\Security;
 
 use Orbel\Http\Server\Outcome;
 use Orbel\Security\Password;
+use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
 use RuntimeException;
@@ -28,13 +29,16 @@ final readonly class AccountSite
     public static function withUsers(string $server, string ...$names): self
     {
         $site = new self(TestDatabase::empty($server), 'accounts', ['IDEMPOTENCY_STORE' => 'database']);
-        $hash = Password::hash(self::PASSWORD);
-        $columns = '(id, email, password_hash, role, version)';
+        $site->add(...$names);
 
-        foreach ($names as $name) {
-            $values = "('{$name}', '{$name}@example.com', '{$hash}', 'member', 1)";
-            $site->database->prepare("INSERT INTO users {$columns} VALUES {$values}");
-        }
+        return $site;
+    }
+
+    public static function inRedis(TestRedis $redis, string ...$names): self
+    {
+        $settings = ['SESSION_STORE' => 'redis', 'REDIS_URL' => $redis->url];
+        $site = new self(TestDatabase::empty('sqlite:'), 'accounts', $settings);
+        $site->add(...$names);
 
         return $site;
     }
@@ -99,5 +103,16 @@ final readonly class AccountSite
             array_values(array_filter((array) ($page['items'] ?? []), is_array(...))),
             is_string($cursor) ? $cursor : '',
         ];
+    }
+
+    private function add(string ...$names): void
+    {
+        $hash = Password::hash(self::PASSWORD);
+        $columns = '(id, email, password_hash, role, version)';
+
+        foreach ($names as $name) {
+            $values = "('{$name}', '{$name}@example.com', '{$hash}', 'member', 1)";
+            $this->database->prepare("INSERT INTO users {$columns} VALUES {$values}");
+        }
     }
 }

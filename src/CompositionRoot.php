@@ -74,8 +74,14 @@ final readonly class CompositionRoot
         $this->clock = new SystemClock();
         $this->needs = new ProjectNeeds($settings, $project);
         $this->databases = new ProjectDatabases($settings, $project, $this->needs);
-        $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->clock);
         $this->stores = new ProjectStores($settings, $this->databases->transaction);
+        $this->sessions = new ProjectSessions(
+            $settings,
+            $this->needs,
+            $this->databases,
+            $this->clock,
+            $this->stores,
+        );
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores);
     }
 

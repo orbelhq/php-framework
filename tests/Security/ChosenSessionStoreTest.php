@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Failure;
 use Orbel\Security\ChosenSessionStore;
+use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
@@ -144,6 +145,38 @@ final class ChosenSessionStoreTest extends TestCase
         });
 
         self::assertSame(Failure::LockTimeout, $failure);
+    }
+
+    /** It did not start again. */
+    public function testTellsAServerThatRunsThatTheSessionsCameBack(): void
+    {
+        $redis = TestRedis::empty();
+        $database = TestDatabase::withCrates('sqlite:');
+        $counter = SessionCounter::inRedis($database, $redis);
+        $token = $counter->signIn('ada')->token;
+        self::assertSame('ada', $counter->holder($token));
+
+        foreach (['database', 'redis'] as $store) {
+            usleep(2_000);
+            self::store($database, $store)->note();
+        }
+
+        sleep(3);
+        self::assertSame('', $counter->holder($token));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEndsTheSessionsThatMovedAwayThenCameBackToRedis(string $server): void
+    {
+        $redis = TestRedis::empty();
+        $counter = SessionCounter::inRedis(TestDatabase::withCrates($server), $redis);
+        $token = $counter->signIn('ada')->token;
+
+        $counter->moveTo('database');
+        $counter->moveTo('redis');
+
+        self::assertSame('', $counter->holder($token));
+        self::assertSame('ada', $counter->holder($counter->signIn('ada')->token));
     }
 
     private static function store(TestDatabase $database, string $name): ChosenSessionStore

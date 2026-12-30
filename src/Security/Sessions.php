@@ -17,7 +17,7 @@ final readonly class Sessions
     /** @internal */
     public function __construct(
         private Transaction $transaction,
-        private SqlSessions $stored,
+        private SessionStore $stored,
         private SessionRevocations $revocations,
         private ChosenSessionStore $store,
         private int $days,

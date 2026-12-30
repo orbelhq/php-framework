@@ -43,7 +43,7 @@ final class SessionFactoryTest extends TestCase
         [$transaction, $reads] = [$base->transaction, $base->readSide];
         $store = new ChosenSessionStore($transaction, $reads, 'database');
         $store->note();
-        $sessions = new SessionFactory($transaction, $reads, $clock, 2, 3, $store)->sessionsFor($action);
+        $sessions = new SessionFactory($transaction, $reads, $clock, 2, 3, $store, null)->sessionsFor($action);
         $base->transaction->run(static fn() => $sessions->start(new Caller($clock->now()), 'ada'));
     }
 }

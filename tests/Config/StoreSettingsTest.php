@@ -54,12 +54,12 @@ final class StoreSettingsTest extends TestCase
         self::stores([$name => 'redis'])->check();
     }
 
-    public function testRefusesTheSessionsInRedis(): void
+    public function testKeepsTheSessionsInTheDatabaseUntilTheProjectWantsRedis(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('SESSION_STORE is "redis", and this version only keeps');
+        $address = ['REDIS_URL' => self::REDIS];
 
-        self::stores(['REDIS_URL' => self::REDIS, 'SESSION_STORE' => 'redis'])->check();
+        self::assertFalse(self::stores($address)->keepsSessionsInRedis());
+        self::assertTrue(self::stores([...$address, 'SESSION_STORE' => 'redis'])->keepsSessionsInRedis());
     }
 
     /** @param list<bool> $expected */

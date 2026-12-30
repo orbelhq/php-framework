@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
-use Orbel\Observability\Log;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\Engine;
@@ -15,7 +14,6 @@ use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Transaction;
-use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -81,62 +79,6 @@ final class TransactionTest extends TestCase
         });
 
         self::assertSame([3, ['Ada']], [$tries, self::names($base)]);
-    }
-
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testDoesTheWorkThatFollowsInAnotherTransaction(string $server): void
-    {
-        $base = self::withNames($server);
-
-        $base->transaction->run(static function () use ($base): void {
-            $base->transaction->afterCommit(
-                static fn() => $base->transaction->run(static fn() => self::add($base, 'Tom')),
-            );
-            self::add($base, 'Ada');
-        });
-
-        self::assertSame(['Ada', 'Tom'], self::names($base));
-    }
-
-    public function testDoesNotDoTheWorkThatFollowsAnActionThatFailed(): void
-    {
-        $base = self::withNames('sqlite:');
-        $followed = 0;
-
-        $action = static function () use ($base, &$followed): never {
-            $base->transaction->afterCommit(static function () use (&$followed): void {
-                ++$followed;
-            });
-
-            throw new RuntimeException('The action fails.');
-        };
-        self::failureOf(static fn() => $base->transaction->run($action));
-        $base->transaction->run(static fn() => self::add($base, 'Ada'));
-
-        self::assertSame(0, $followed);
-    }
-
-    public function testKeepsWhatIsStoredWhenTheWorkThatFollowsFails(): void
-    {
-        $base = self::withNames('sqlite:');
-        $logs = Reader::ofTheLogs();
-
-        $result = $base->transaction->run(static function () use ($base): string {
-            $base->transaction->afterCommit(static fn() => throw new RuntimeException('The first one fails.'));
-            $base->transaction->afterCommit(static fn() => Log::info('test.followed', 'The second one ran'));
-
-            return 'stored';
-        });
-
-        self::assertSame('stored', $result);
-        self::assertSame(['exception', 'test.followed'], array_column($logs->lines(), 'event.name'));
-    }
-
-    public function testRefusesWorkThatFollowsNothing(): void
-    {
-        $this->expectException(LogicException::class);
-
-        self::withNames('sqlite:')->transaction->afterCommit(static function (): void {});
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

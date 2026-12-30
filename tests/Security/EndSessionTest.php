@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
+use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -44,6 +45,20 @@ final class EndSessionTest extends TestCase
         $site->call($request, token: $token);
 
         self::assertSame(['authn_token_revoked'], array_column($logs->lines(), 'event.name'));
+    }
+
+    public function testEndsOneSessionOfTheCallerAndNoneOfSomebodyElseInRedis(): void
+    {
+        $redis = TestRedis::empty();
+        $site = AccountSite::inRedis($redis, 'ada', 'tom');
+        [$phone, $tablet] = [$site->signIn('ada', 'phone'), $site->signIn('tom', 'tablet')];
+        $id = $site->sessions($phone)[0]['id'] ?? null;
+        $request = 'DELETE /v1/sessions/' . (is_string($id) ? $id : '');
+
+        self::assertSame(404, $site->status($request, $tablet));
+        self::assertSame(200, $site->status('GET /v1/sessions', $phone));
+        self::assertSame(204, $site->status($request, $phone));
+        self::assertSame(401, $site->status('GET /v1/sessions', $phone));
     }
 
     private static function requestFor(string $device, AccountSite $site, string $token): string

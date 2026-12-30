@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
+use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class CallerCheckTest extends TestCase
@@ -69,5 +71,36 @@ final class CallerCheckTest extends TestCase
 
         self::assertSame('password_unchanged', $outcome->response->errorCode);
         self::assertSame(200, $site->status('GET /v1/sessions', $token));
+    }
+
+    public function testSignsNobodyOutWhileRedisIsFrozen(): void
+    {
+        $redis = TestRedis::empty();
+        $site = AccountSite::inRedis($redis, 'ada');
+        $token = $site->signIn('ada');
+        $redis->isFrozen(1.5);
+
+        $refused = $site->call('GET /v1/sessions', token: $token)->response;
+
+        self::assertSame([503, 'service_unavailable'], [$refused->status, $refused->errorCode]);
+        self::assertSame('5', $refused->headers['Retry-After'] ?? null);
+        self::assertSame(204, $site->status('GET /health/ready'));
+        sleep(1);
+        apcu_clear_cache();
+        self::assertSame(200, $site->status('GET /v1/sessions', $token));
+    }
+
+    /** A key that comes back from an old copy opens nothing. */
+    #[TestWith(['session:'])]
+    #[TestWith(['sessions-of:'])]
+    public function testEndsASessionWhenRedisLosesOneOfItsKeys(string $lost): void
+    {
+        $redis = TestRedis::empty();
+        $counter = SessionCounter::inRedis(TestDatabase::withCrates('sqlite:'), $redis);
+        $token = $counter->signIn('ada')->token;
+
+        $redis->server->del($redis->server->keys("{$lost}*"));
+
+        self::assertSame('', $counter->holder($token));
     }
 }

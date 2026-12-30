@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
+use Orbel\Cache\RedisClient;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Transaction;
@@ -12,10 +13,13 @@ use Psr\Clock\ClockInterface;
 /** @internal */
 final readonly class SessionFactory
 {
-    public SqlSessions $stored;
+    public SessionStore $stored;
+
+    private ?RedisSessions $inRedis;
 
     private SessionRevocations $revocations;
 
+    /** @param ?RedisClient $redis null when the database keeps the sessions */
     public function __construct(
         private Transaction $transaction,
         ReadSide $reads,
@@ -23,8 +27,10 @@ final readonly class SessionFactory
         private int $days,
         int $perUser,
         public ChosenSessionStore $chosenStore,
+        ?RedisClient $redis,
     ) {
-        $this->stored = new SqlSessions($transaction, $reads, $perUser);
+        $this->inRedis = $redis === null ? null : new RedisSessions($redis, $transaction, $chosenStore, $perUser);
+        $this->stored = $this->inRedis ?? new SqlSessions($transaction, $reads, $perUser);
         $this->revocations = new SessionRevocations($transaction, $clock);
     }
 
@@ -46,8 +52,10 @@ final readonly class SessionFactory
     /** @return array<class-string, object> */
     public function coreActions(Reads $reads): array
     {
+        $list = $this->inRedis === null ? new SqlSessionList($reads) : new RedisSessionList($this->inRedis);
+
         return [
-            ListSessions::class => new ListSessions($reads),
+            ListSessions::class => new ListSessions($list),
             SignOut::class => new SignOut($this->stored, $this->transaction),
             EndSession::class => new EndSession($this->stored, $this->transaction),
         ];
