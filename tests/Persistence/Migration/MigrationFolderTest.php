@@ -99,7 +99,7 @@ final class MigrationFolderTest extends TestCase
     /** @return iterable<string, array{string, list<TableModel>}> */
     public static function projects(): iterable
     {
-        $always = [TableModel::TransactionLocks, TableModel::RateLimits];
+        $always = [TableModel::TransactionLocks, TableModel::RateLimits, TableModel::Locks];
         $withSessions = [
             ...$always,
             TableModel::UserSessions,

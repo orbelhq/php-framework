@@ -109,6 +109,11 @@ final class ReadSide implements Source
         return new ReplicaUnavailable('The copy of DATABASE_REPLICA_URL does not answer.', previous: $error);
     }
 
+    public function isOfOneMoment(): bool
+    {
+        return $this->moment !== null;
+    }
+
     /**
      * @template T
      * @param Closure(): T $work

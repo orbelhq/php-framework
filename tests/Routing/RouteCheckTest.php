@@ -109,7 +109,7 @@ final class RouteCheckTest extends TestCase
         ];
         yield 'a body that is too big' => ['P22', static fn(): Route => self::addBook()->maxBody('51 MB')];
         yield 'a size that is not clear' => ['P22', static fn(): Route => self::addBook()->maxBody('5MB')];
-        yield 'a time that is too long' => ['P22', static fn(): Route => self::addBook()->timeout('6 minutes')];
+        yield 'a time that is too long' => ['P22', static fn(): Route => self::addBook()->timeout('301 seconds')];
         yield 'a success that is an error' => [
             'H13',
             static fn(): Route => Route::post('/v1/books', AddBook::class, 500),

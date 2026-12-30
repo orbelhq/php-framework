@@ -31,6 +31,7 @@
         "ext-mbstring": "*",
         "ext-openssl": "*",
         "orbel/application": "^4.0",
+        "orbel/clock": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",

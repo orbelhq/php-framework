@@ -6,6 +6,7 @@ namespace Orbel\Routing;
 
 use LogicException;
 use Orbel\Application\PageRequest;
+use Orbel\Clock\Duration;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Isolation;
 use Orbel\Security\Limit;
@@ -14,7 +15,7 @@ final class Route
 {
     private const array BYTES = ['KB' => 1 << 10, 'MB' => 1 << 20];
 
-    private const array SECONDS = ['second' => 1, 'minute' => 60];
+    private const int LONGEST_TIMEOUT = 300;
 
     /** @internal */
     public private(set) bool $isPublic = false;
@@ -300,10 +301,9 @@ final class Route
     /** `->timeout('2 minutes')`: 5 minutes at most. */
     public function timeout(string $duration): self
     {
-        $isRead = preg_match('/\A([1-9]\d{0,2}) (second|minute)s?\z/', $duration, $part) === 1;
-        $seconds = $isRead ? (int) $part[1] * self::SECONDS[$part[2]] : 0;
+        $seconds = Duration::inSeconds($duration);
 
-        if ($seconds === 0 || $seconds > 5 * self::SECONDS['minute']) {
+        if ($seconds === null || $seconds > self::LONGEST_TIMEOUT) {
             throw new LogicException(
                 "{$this->path}: write timeout() as '40 seconds' or '2 minutes', 5 minutes at most (P22).",
             );
