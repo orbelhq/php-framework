@@ -13,9 +13,6 @@ use WeakMap;
 
 final readonly class Database
 {
-    /** Two names can share a slot: they wait for each other. */
-    private const int SLOTS = 1_024;
-
     /** @var WeakMap<AggregateRoot, Snapshot> what the database holds of each one, for as long as the action keeps it */
     private WeakMap $stored;
 
@@ -96,11 +93,7 @@ final readonly class Database
     /** Only one action at a time holds this name, until its transaction ends. The others wait 5 seconds at most. */
     public function lock(string $name): void
     {
-        $slot = crc32($name) % self::SLOTS;
-
-        if ($this->transaction->rowsForUpdate('SELECT slot FROM transaction_locks WHERE slot = ?', $slot) === []) {
-            throw new LogicException("The table transaction_locks has no line {$slot}, so nothing is locked.");
-        }
+        $this->transaction->lock($name);
     }
 
     /** An event that nobody would receive is refused, rather than lost in silence. */

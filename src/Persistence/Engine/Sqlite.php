@@ -115,6 +115,12 @@ final readonly class Sqlite implements Engine
         return $last->comparison($column, $side);
     }
 
+    #[Override]
+    public function currentTime(): string
+    {
+        return "strftime('%Y-%m-%d %H:%M:%f', 'now')";
+    }
+
     /** A transaction that writes is already alone. */
     #[Override]
     public function forUpdate(): string

@@ -9,6 +9,7 @@
     "autoload": {
         "psr-4": {
             "Circle\\": "src/",
+            "ClosedRoute\\": "src/",
             "Double\\": "src/",
             "FeatureAnswer\\": "src/",
             "FeatureInput\\": "src/",

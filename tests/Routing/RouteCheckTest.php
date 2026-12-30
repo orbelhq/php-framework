@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Routing;
 
 use Closure;
+use Desk\Badges\Application\SignInWithBadge;
 use LogicException;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Route;
@@ -15,6 +16,7 @@ use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\BookQueries;
 use Orbel\Tests\Routing\Library\Mistakes;
 use Orbel\Tests\Routing\Library\OldLoans;
+use Orbel\Tests\Routing\Library\OpenShelf;
 use Orbel\Tests\Routing\Library\RemoveBook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -25,6 +27,7 @@ final class RouteCheckTest extends TestCase
 {
     #[DataProvider('wrongAddresses')]
     #[DataProvider('wrongActions')]
+    #[DataProvider('wrongSignIns')]
     #[DataProvider('wrongHeaders')]
     #[DataProvider('wrongLimits')]
     #[DataProvider('wrongIsolations')]
@@ -72,6 +75,20 @@ final class RouteCheckTest extends TestCase
             static fn(): Route => Route::post('/v1/books/{bookId}', RemoveBook::class, 201),
         ];
         yield 'an unknown page' => ['E9', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'unlisted')];
+    }
+
+    /** @return iterable<string, array{string, Closure(): mixed}> */
+    public static function wrongSignIns(): iterable
+    {
+        yield 'a sign in with another name' => [
+            'J15',
+            static fn(): Route => Route::get('/v1/books', Mistakes::class, 'opensASession'),
+        ];
+        yield 'a sign in with another name while a feature is closed' => [
+            'J15',
+            static fn(): Route => Route::post('/v1/badge-sessions', SignInWithBadge::class, 201)
+                ->feature('new-badges', OpenShelf::class),
+        ];
     }
 
     /** @return iterable<string, array{string, Closure(): mixed}> */

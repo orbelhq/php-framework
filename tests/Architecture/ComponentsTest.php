@@ -22,7 +22,7 @@ final class ComponentsTest extends TestCase
         'Config' => ['Observability'],
         'Console' => ['Config', 'Observability', 'Persistence', 'Routing'],
         'Container' => ['Discovery'],
-        'Discovery' => ['Application', 'Domain', 'Routing'],
+        'Discovery' => ['Application', 'Config', 'Domain', 'Persistence', 'Routing'],
         'Domain' => [],
         'Http/Message' => ['Application', 'Domain', 'Number', 'Validation'],
         'Http/Server' => [
@@ -32,8 +32,8 @@ final class ComponentsTest extends TestCase
         'Number' => [],
         'Observability' => [],
         'Persistence' => ['Application', 'Domain', 'Number', 'Observability'],
-        'Routing' => ['Application', 'Domain', 'Http/Message', 'Observability', 'Persistence'],
-        'Security' => [],
+        'Routing' => ['Application', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
+        'Security' => ['Application', 'Domain', 'Observability', 'Persistence'],
         'Validation' => ['Application', 'Domain', 'Number'],
     ];
 

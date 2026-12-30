@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use WeakReference;
 
 final class DatabaseTest extends TestCase
 {
@@ -205,5 +206,30 @@ final class DatabaseTest extends TestCase
         $this->expectExceptionMessage('so nothing is locked.');
 
         $base->transaction->run(static fn() => $base->database->lock('the only van'));
+    }
+
+    public function testKeepsNothingOfAnActionThatIsOver(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $crate = Crates::labelled('Books');
+        $kept = WeakReference::create($crate);
+        Crates::save($base, $crate);
+
+        unset($crate);
+
+        self::assertNull($kept->get());
+    }
+
+    public function testRefusesToChangeTwoThingsInOneAction(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('One action changes one thing');
+
+        $base->transaction->run(static function () use ($base): void {
+            $base->database->save('crates', Crates::labelled('Books'), searchable: ['label']);
+            $base->database->save('crates', Crates::labelled('Toys'), searchable: ['label']);
+        });
     }
 }

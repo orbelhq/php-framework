@@ -17,6 +17,10 @@ enum TableModel: string
 
     case FeatureFlags = 'create_feature_flags.sql';
 
+    case UserSessions = 'create_user_sessions.sql';
+
+    case SessionRevocations = 'create_session_revocations.sql';
+
     /** @return string what a developer reads when the project does not hold it */
     public function advice(): string
     {
@@ -24,6 +28,7 @@ enum TableModel: string
             self::TransactionLocks => ['can lock a name during a transaction', 'orbel update'],
             self::IdempotencyKeys => ['keeps the Idempotency-Key of its callers', 'orbel add idempotency'],
             self::FeatureFlags => ['has a route with ->feature(…)', 'orbel add feature-flags'],
+            self::UserSessions, self::SessionRevocations => ['opens sessions', 'orbel add auth'],
         };
 
         return "This project {$use}, and its table is not in migrations/. Run: {$command} (K18)";

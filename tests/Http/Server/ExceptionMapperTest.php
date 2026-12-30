@@ -14,7 +14,9 @@ use Orbel\Persistence\NotFound;
 use Orbel\Persistence\ReplicaUnavailable;
 use Orbel\Persistence\StaleObject;
 use Orbel\Security\ConcurrencyLimitReached;
+use Orbel\Security\RevocationUnfinished;
 use Orbel\Security\WeakPassword;
+use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Domain\Parcels\CountryCodeInvalid;
 use Orbel\Tests\Domain\Parcels\ParcelLost;
 use Orbel\Tests\Domain\Parcels\ParcelNotFound;
@@ -45,6 +47,8 @@ final class ExceptionMapperTest extends TestCase
         yield 'an old version' => [new StaleObject('It has the version 2.', true), 412, 'conflict'];
         yield 'a number that is too large' => [new InvalidNumber(), 422, 'invalid_number'];
         yield 'a password that is too short' => [new WeakPassword(), 422, 'weak_password'];
+        yield 'a wrong password' => [new WrongCredentials(), 401, 'wrong_credentials'];
+        yield 'sessions that somebody ends now' => [new RevocationUnfinished(), 503, 'busy'];
         yield 'too many passwords at once' => [new ConcurrencyLimitReached(), 503, 'busy'];
         yield 'a line that another request keeps' => [self::failed(Failure::LockTimeout), 503, 'busy'];
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];
@@ -57,6 +61,13 @@ final class ExceptionMapperTest extends TestCase
         $problem = ExceptionMapper::of(self::failed(Failure::LockTimeout));
 
         self::assertSame('1', $problem?->response()->headers['Retry-After'] ?? '');
+    }
+
+    public function testSaysHowToSignInAfterAWrongPassword(): void
+    {
+        $problem = ExceptionMapper::of(new WrongCredentials());
+
+        self::assertSame('Bearer', $problem?->response()->headers['WWW-Authenticate'] ?? '');
     }
 
     public function testLeavesAnErrorThatNobodyExpected(): void

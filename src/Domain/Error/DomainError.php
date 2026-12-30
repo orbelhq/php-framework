@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Domain\Error;
 
 use Exception;
+use Orbel\Domain\SnakeCase;
 
 abstract class DomainError extends Exception
 {
@@ -28,8 +29,6 @@ abstract class DomainError extends Exception
     /** The code that a caller receives: `OrderAlreadyShipped` is `order_already_shipped`. */
     public function errorCode(): string
     {
-        $name = substr((string) strrchr('\\' . static::class, '\\'), 1);
-
-        return strtolower((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $name));
+        return SnakeCase::of(substr((string) strrchr('\\' . static::class, '\\'), 1));
     }
 }

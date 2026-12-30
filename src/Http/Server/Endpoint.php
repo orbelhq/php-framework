@@ -15,6 +15,7 @@ use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
+use Orbel\Security\NewSession;
 
 /** @internal */
 final readonly class Endpoint
@@ -57,7 +58,9 @@ final readonly class Endpoint
         }
 
         if ($this->route->status === 201) {
-            $headers['Location'] = $request->path . '/' . rawurlencode(self::id($shown));
+            $headers['Location'] = $shown instanceof NewSession
+                ? NewSession::LOCATION
+                : $request->path . '/' . rawurlencode(self::id($shown));
         }
 
         return new Response($this->route->status, Json::write($shown), $headers);

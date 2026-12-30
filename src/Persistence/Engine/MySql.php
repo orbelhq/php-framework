@@ -110,6 +110,12 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
+    public function currentTime(): string
+    {
+        return 'UTC_TIMESTAMP(3)';
+    }
+
+    #[Override]
     public function forUpdate(): string
     {
         return ' FOR UPDATE';

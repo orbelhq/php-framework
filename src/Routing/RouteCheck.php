@@ -7,6 +7,8 @@ namespace Orbel\Routing;
 use LogicException;
 use Orbel\Application\PageRequest;
 use Orbel\Domain\Identifier;
+use Orbel\Security\NewSession;
+use Orbel\Security\SignInMethod;
 use ReflectionNamedType;
 use ReflectionProperty;
 
@@ -34,6 +36,7 @@ final class RouteCheck
             throw self::refusal($route, "204 has no content, so {$call->name()} returns void (H13).");
         }
 
+        self::checkSignIn($route, $call);
         self::checkVersion($route, $call);
         self::checkIdentifier($route, $call);
         self::checkOtherwise($route, $call);
@@ -43,11 +46,22 @@ final class RouteCheck
     {
         $otherwise = $route->feature?->otherwise();
 
-        if ($otherwise === null || [$otherwise->shape(), $otherwise->view()] === [$call->shape(), $call->view()]) {
+        if ($otherwise === null) {
             return;
         }
 
-        throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
+        if ([$otherwise->shape(), $otherwise->view()] !== [$call->shape(), $call->view()]) {
+            throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
+        }
+
+        self::checkSignIn($route, $otherwise);
+    }
+
+    private static function checkSignIn(Route $route, ActionMethod $call): void
+    {
+        if ($call->view() === NewSession::class && SignInMethod::of($call->action) === '') {
+            throw self::refusal($route, "{$call->action} opens a session. Name it " . SignInMethod::NAMES . ' (J15).');
+        }
     }
 
     private static function checkVersion(Route $route, ActionMethod $call): void
@@ -64,7 +78,7 @@ final class RouteCheck
 
     private static function checkIdentifier(Route $route, ActionMethod $call): void
     {
-        if ($route->status !== 201 && !$call->givesAPage()) {
+        if (($route->status !== 201 && !$call->givesAPage()) || $call->view() === NewSession::class) {
             return;
         }
 

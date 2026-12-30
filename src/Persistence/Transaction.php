@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use Closure;
+use DateTimeImmutable;
 use LogicException;
+use Orbel\Observability\Log;
 use Override;
 use Throwable;
 
@@ -15,6 +17,9 @@ final class Transaction implements Source
     private const int TRIES = 3;
 
     private const int MAX_WAIT = 50_000;
+
+    /** Two names can share a slot: they wait for each other. */
+    private const int SLOTS = 1_024;
 
     public private(set) bool $isOpen = false;
 
@@ -31,6 +36,9 @@ final class Transaction implements Source
 
     /** @var list<Closure(): void> */
     private array $undoings = [];
+
+    /** @var list<Closure(): void> */
+    private array $following = [];
 
     public function __construct(private readonly Connection $connection) {}
 
@@ -50,13 +58,46 @@ final class Transaction implements Source
 
         [$this->isolation, $this->expected] = [$isolation, $expected];
 
-        return new Retry(Failure::Deadlock, self::TRIES, self::MAX_WAIT)->run(fn(): mixed => $this->once($work));
+        $result = new Retry(Failure::Deadlock, self::TRIES, self::MAX_WAIT)->run(fn(): mixed => $this->once($work));
+        [$following, $this->following] = [$this->following, []];
+        array_map(self::follow(...), $following);
+
+        return $result;
+    }
+
+    /**
+     * Everything is stored, so the caller never receives this error.
+     *
+     * @param Closure(): void $work
+     */
+    private static function follow(Closure $work): void
+    {
+        try {
+            $work();
+        } catch (Throwable $error) {
+            Log::exception($error);
+        }
     }
 
     #[Override]
     public function rows(Statement $statement): array
     {
         return $this->guarded(fn(): array => $this->connection->rows($statement));
+    }
+
+    public function currentTime(): DateTimeImmutable
+    {
+        return $this->guarded($this->connection->currentTime(...));
+    }
+
+    public function lock(string $name): void
+    {
+        $slot = crc32($name) % self::SLOTS;
+
+        // PostgreSQL only sees a change: one that reads an older moment then starts again.
+        if ($this->execute('UPDATE transaction_locks SET slot = slot WHERE slot = ?', $slot) === 0) {
+            throw new LogicException("The table transaction_locks has no line {$slot}, so nothing is locked.");
+        }
     }
 
     /** @return list<Row> */
@@ -90,6 +131,16 @@ final class Transaction implements Source
     public function onRollback(Closure $undo): void
     {
         $this->undoings[] = $undo;
+    }
+
+    /** @param Closure(): void $work it runs once everything is stored, and can open a new transaction */
+    public function afterCommit(Closure $work): void
+    {
+        if (!$this->isOpen) {
+            throw new LogicException('Nothing is being stored, so nothing follows it.');
+        }
+
+        $this->following[] = $work;
     }
 
     public function registerChange(string $thing, int $version): void
@@ -151,6 +202,7 @@ final class Transaction implements Source
             return $result;
         } catch (Throwable $failure) {
             $this->rollBack();
+            $this->following = [];
 
             throw $failure;
         } finally {

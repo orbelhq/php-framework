@@ -74,6 +74,7 @@ final class CompositionRootTest extends TestCase
     }
 
     /** @param string $sentence what the developer reads */
+    #[TestWith(['closed-route', 'POST /v1/secrets is for a signed in user'], 'a route that nobody can open')]
     #[TestWith(['circle', 'These classes need each other'], 'a circle')]
     #[TestWith(['double', 'Keep one (I4)'], 'two classes for an interface')]
     #[TestWith(['feature-answer', 'returns the same'], 'two answers for one address')]

@@ -47,6 +47,12 @@ final readonly class DatabaseUrl
         return $scheme === 'mysql' ? new MySql($address) : new PostgreSql($address);
     }
 
+    /** @return string this address, where the file of SQLite follows the folder of the project */
+    public static function inProject(string $url, string $folder): string
+    {
+        return (string) preg_replace('#\Asqlite:(?://(?!/))?(?!/)#', "sqlite:{$folder}/", $url);
+    }
+
     /** @param list<string> $allowedPrivateHosts */
     private static function read(string $url, int $usualPort, array $allowedPrivateHosts): ?self
     {

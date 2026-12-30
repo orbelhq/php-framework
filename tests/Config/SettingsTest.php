@@ -56,6 +56,14 @@ final class SettingsTest extends TestCase
         self::assertTrue(new Settings(['IDEMPOTENCY_STORE' => 'database'])->isIdempotencyEnabled());
     }
 
+    public function testReadsHowLongAndHowManySessions(): void
+    {
+        $given = new Settings(['SESSION_DAYS' => '365', 'SESSIONS_PER_USER' => '10000']);
+
+        self::assertSame([365, 10_000], [$given->sessionDays(), $given->sessionsPerUser()]);
+        self::assertSame([1, 100], [new Settings([])->sessionDays(), new Settings([])->sessionsPerUser()]);
+    }
+
     public function testReadsTheNewKeyThenTheOldOne(): void
     {
         [$new, $old] = [str_repeat('b', 32), str_repeat('a', 32)];
@@ -106,6 +114,9 @@ final class SettingsTest extends TestCase
     #[TestWith(['ALLOWED_PRIVATE_HOSTS', 'db.internal'])]
     #[TestWith(['IDEMPOTENCY_STORE', 'redis'])]
     #[TestWith(['IDEMPOTENCY_STORE', 'memory'])]
+    #[TestWith(['SESSION_STORE', 'redis'])]
+    #[TestWith(['SESSION_DAYS', '366'])]
+    #[TestWith(['SESSIONS_PER_USER', '10001'])]
     #[TestWith(['PORT', '0'])]
     #[TestWith(['PORT', '65536'])]
     #[TestWith(['PORT', 'web'])]

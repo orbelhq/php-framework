@@ -10,6 +10,7 @@ use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -64,6 +65,7 @@ final class MigrationFolderTest extends TestCase
     #[TestWith([TableModel::TransactionLocks, 'orbel update'], 'what every project uses')]
     #[TestWith([TableModel::IdempotencyKeys, 'orbel add idempotency'], 'the idempotency')]
     #[TestWith([TableModel::FeatureFlags, 'orbel add feature-flags'], 'the features')]
+    #[TestWith([TableModel::UserSessions, 'orbel add auth'], 'the sessions')]
     public function testNamesTheCommandThatWritesAMissingFile(TableModel $model, string $command): void
     {
         $folder = new MigrationFolder($this->root, [$model]);
@@ -82,15 +84,33 @@ final class MigrationFolderTest extends TestCase
         self::assertCount(1, $folder->read(TestDatabase::empty('sqlite:')->connection->engine));
     }
 
-    #[TestWith(['Persistence/Warehouse'], 'the project of the tests')]
-    #[TestWith(['Witness'], 'the witness')]
-    public function testAProjectHoldsTheFilesOfTheCoreAsTheyAre(string $project): void
+    /** @param list<TableModel> $used */
+    #[DataProvider('projects')]
+    public function testAProjectHoldsTheFilesOfTheCoreAsTheyAre(string $project, array $used): void
     {
-        foreach (TableModel::cases() as $model) {
+        foreach ($used as $model) {
             $copies = (array) glob(__DIR__ . "/../../{$project}/migrations/*_{$model->value}");
 
             self::assertFileEquals(__DIR__ . "/../../../migrations/{$model->value}", implode('', $copies));
         }
+    }
+
+    /** @return iterable<string, array{string, list<TableModel>}> */
+    public static function projects(): iterable
+    {
+        yield 'the project of the tests' => ['Persistence/Warehouse', TableModel::cases()];
+        yield 'the witness' => [
+            'Witness',
+            [TableModel::TransactionLocks, TableModel::IdempotencyKeys, TableModel::FeatureFlags],
+        ];
+        yield 'the witness with users' => [
+            'Witness/accounts',
+            [TableModel::TransactionLocks, TableModel::UserSessions, TableModel::SessionRevocations],
+        ];
+        yield 'the witness with badges' => [
+            'Witness/badges',
+            [TableModel::TransactionLocks, TableModel::UserSessions, TableModel::SessionRevocations],
+        ];
     }
 
     private function write(string $file, string $sql): void

@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
+use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Row;
+use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
-use WeakReference;
 
 final class TransactionTest extends TestCase
 {
@@ -78,6 +79,62 @@ final class TransactionTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testDoesTheWorkThatFollowsInAnotherTransaction(string $server): void
+    {
+        $base = self::withNames($server);
+
+        $base->transaction->run(static function () use ($base): void {
+            $base->transaction->afterCommit(
+                static fn() => $base->transaction->run(static fn() => self::add($base, 'Tom')),
+            );
+            self::add($base, 'Ada');
+        });
+
+        self::assertSame(['Ada', 'Tom'], self::names($base));
+    }
+
+    public function testDoesNotDoTheWorkThatFollowsAnActionThatFailed(): void
+    {
+        $base = self::withNames('sqlite:');
+        $followed = 0;
+
+        $action = static function () use ($base, &$followed): never {
+            $base->transaction->afterCommit(static function () use (&$followed): void {
+                ++$followed;
+            });
+
+            throw new RuntimeException('The action fails.');
+        };
+        self::failureOf(static fn() => $base->transaction->run($action));
+        $base->transaction->run(static fn() => self::add($base, 'Ada'));
+
+        self::assertSame(0, $followed);
+    }
+
+    public function testKeepsWhatIsStoredWhenTheWorkThatFollowsFails(): void
+    {
+        $base = self::withNames('sqlite:');
+        $logs = Reader::ofTheLogs();
+
+        $result = $base->transaction->run(static function () use ($base): string {
+            $base->transaction->afterCommit(static fn() => throw new RuntimeException('The first one fails.'));
+            $base->transaction->afterCommit(static fn() => Log::info('test.followed', 'The second one ran'));
+
+            return 'stored';
+        });
+
+        self::assertSame('stored', $result);
+        self::assertSame(['exception', 'test.followed'], array_column($logs->lines(), 'event.name'));
+    }
+
+    public function testRefusesWorkThatFollowsNothing(): void
+    {
+        $this->expectException(LogicException::class);
+
+        self::withNames('sqlite:')->transaction->afterCommit(static function (): void {});
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testRefusesToWriteOutsideOfAnAction(string $server): void
     {
         $base = self::withNames($server);
@@ -116,18 +173,6 @@ final class TransactionTest extends TestCase
         self::assertBusy($base, $base->again(), static fn(TestDatabase $one) => $one->database->lock('the only van'));
     }
 
-    public function testKeepsNothingOfAnActionThatIsOver(): void
-    {
-        $base = TestDatabase::withCrates('sqlite:');
-        $crate = Crates::labelled('Books');
-        $kept = WeakReference::create($crate);
-        Crates::save($base, $crate);
-
-        unset($crate);
-
-        self::assertNull($kept->get());
-    }
-
     public function testGivesUpAfterThreeTries(): void
     {
         $base = self::withNames('sqlite:');
@@ -159,19 +204,6 @@ final class TransactionTest extends TestCase
         self::failureOf(static fn() => $base->transaction->run($work));
 
         self::assertSame(1, $tries);
-    }
-
-    public function testRefusesToChangeTwoThingsInOneAction(): void
-    {
-        $base = TestDatabase::withCrates('sqlite:');
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('One action changes one thing');
-
-        $base->transaction->run(static function () use ($base): void {
-            $base->database->save('crates', Crates::labelled('Books'), searchable: ['label']);
-            $base->database->save('crates', Crates::labelled('Toys'), searchable: ['label']);
-        });
     }
 
     /** @param callable(TestDatabase): mixed $lock */

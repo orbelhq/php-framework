@@ -25,6 +25,7 @@ use Workshop\Tools\Application\CordlessDrill;
 use Workshop\Tools\Application\Counter;
 use Workshop\Tools\Application\Hammer;
 use Workshop\Tools\Application\HandSaw;
+use Workshop\Tools\Application\Joiner;
 use Workshop\Tools\Application\Ruler;
 use Workshop\Tools\Application\Scale;
 use Workshop\Tools\Application\Screwdriver;
@@ -76,6 +77,32 @@ final class ContainerTest extends TestCase
         $carpenter = $container->get(Carpenter::class);
 
         self::assertSame($counter, $carpenter instanceof Carpenter ? $carpenter->hammer : null);
+    }
+
+    public function testGivesAnActionItsOwnObject(): void
+    {
+        $asked = [];
+        $container = new Container(new ProjectFolder(__DIR__ . '/Workshop'), [], [
+            Hammer::class => static function (string $receiver) use (&$asked): Counter {
+                $asked[] = $receiver;
+
+                return new Counter();
+            },
+        ]);
+
+        self::assertInstanceOf(Counter::class, $container->get(Carpenter::class)->hammer ?? null);
+        self::assertSame([Carpenter::class], $asked);
+    }
+
+    public function testRefusesToGiveItToAClassThatAnActionReceives(): void
+    {
+        $own = [Hammer::class => static fn(): Counter => new Counter()];
+        $container = new Container(new ProjectFolder(__DIR__ . '/Workshop'), [], $own);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Hammer, that only an action receives.');
+
+        $container->get(Joiner::class)->carpenter ?? null;
     }
 
     public function testNamesTheClassThatPhpDoesNotFind(): void

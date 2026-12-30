@@ -18,6 +18,7 @@ use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\Router;
+use Orbel\Security\CallerCheck;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
 
@@ -42,7 +43,7 @@ final readonly class Site
             new Endpoints($all, static fn(string $action): object => new $action($base->database)),
             new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
-            $this->clock,
+            new CallerCheck($this->clock, null),
         );
     }
 
