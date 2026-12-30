@@ -29,21 +29,43 @@ final readonly class JobMetrics
         FROM background_jobs
         SQL;
 
+    /**
+     * A job is blocked from the first attempt of the one that failed, or from its own event when it came later. Only
+     * the first job of a queue is tried, so each blocked job is read once for each listener that failed.
+     */
+    private const string BLOCKED = <<<'SQL'
+        SELECT %s AS now, MIN(
+            CASE WHEN failed.first_attempt_at > job.occurred_at THEN failed.first_attempt_at ELSE job.occurred_at END
+        ) AS oldest
+        FROM background_jobs failed JOIN background_jobs job
+            ON job.aggregate = failed.aggregate AND job.domain = failed.domain AND job.position > failed.position
+        WHERE failed.failures > 0
+        SQL;
+
     public function __construct(private Source $database, private Engine $engine) {}
 
     /** @return string in the text format of Prometheus */
     public function text(): string
     {
-        $count = Statement::of(sprintf(self::COUNT, $this->engine->currentTime()), []);
         $text = '';
 
-        foreach ($this->database->rows($count) as $row) {
+        foreach ($this->rows(self::COUNT) as $row) {
             $text .= self::gauge('orbel_events_pending', (string) $row->integer('pending'))
                 . self::gauge('orbel_events_oldest_pending_seconds', self::age($row))
                 . self::gauge('orbel_events_dead', (string) $row->integer('dead'));
         }
 
+        foreach ($this->rows(self::BLOCKED) as $row) {
+            $text .= self::gauge('events_blocked_seconds', self::age($row));
+        }
+
         return $text;
+    }
+
+    /** @return list<Row> */
+    private function rows(string $sql): array
+    {
+        return $this->database->rows(Statement::of(sprintf($sql, $this->engine->currentTime()), []));
     }
 
     private static function gauge(string $name, string $value): string
