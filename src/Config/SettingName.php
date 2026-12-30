@@ -14,6 +14,7 @@ enum SettingName: string
 
     case AllowedOrigins = 'ALLOWED_ORIGINS';
     case AllowedPrivateHosts = 'ALLOWED_PRIVATE_HOSTS';
+    case CacheStore = 'CACHE_STORE';
     case DatabaseConnections = 'DATABASE_CONNECTIONS';
     case DatabaseReplicaUrl = 'DATABASE_REPLICA_URL';
     case DatabaseUrl = 'DATABASE_URL';
@@ -23,6 +24,7 @@ enum SettingName: string
     case LockStore = 'LOCK_STORE';
     case LogHiddenFields = 'LOG_HIDDEN_FIELDS';
     case LogLevel = 'LOG_LEVEL';
+    case MemcachedUrl = 'MEMCACHED_URL';
     case MetricsHost = 'METRICS_HOST';
     case MetricsWorkerPort = 'METRICS_WORKER_PORT';
     case Port = 'PORT';

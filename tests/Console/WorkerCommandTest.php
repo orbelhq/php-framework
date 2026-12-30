@@ -6,7 +6,7 @@ namespace Orbel\Tests\Console;
 
 use ErrorException;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\Response;
@@ -151,7 +151,7 @@ final class WorkerCommandTest extends TestCase
     public function testStartsWhileTheDatabaseIsSilent(): void
     {
         $logs = Reader::ofTheLogs();
-        $settings = new Settings([
+        $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::unreachable()->address,
             'TRUSTED_PROXIES' => 'none',
             'METRICS_WORKER_PORT' => substr(Service::closed(), 10),

@@ -7,7 +7,7 @@ namespace Orbel\Tests;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
@@ -106,7 +106,7 @@ final class CompositionRootTest extends TestCase
         $project = NewProject::with('src/Shop/Domain/Scales.php', "<?php {$code}");
         require "{$project}/src/Shop/Domain/Scales.php";
 
-        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
+        new CompositionRoot(new CoreSettings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
 
         self::assertSame(['kilograms'], array_keys(ValueFields::of(new Weight(new Number(3)))));
     }
@@ -118,7 +118,7 @@ final class CompositionRootTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('ENCRYPTION_KEY is missing');
 
-        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
+        new CompositionRoot(new CoreSettings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
     }
 
     public function testEncryptsWithTheKeyOfTheProject(): void
@@ -144,7 +144,7 @@ final class CompositionRootTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('is not a private folder');
 
-        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
+        new CompositionRoot(new CoreSettings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
     }
 
     public function testServesThePublicFolderOfTheProject(): void
@@ -222,7 +222,7 @@ final class CompositionRootTest extends TestCase
         $silent = stream_socket_server('tcp://127.0.0.1:0');
         self::assertNotFalse($silent);
         $service = (string) stream_socket_get_name($silent, false);
-        $settings = new Settings([...self::onSqlite(), 'ALLOWED_PRIVATE_HOSTS' => $service]);
+        $settings = new CoreSettings([...self::onSqlite(), 'ALLOWED_PRIVATE_HOSTS' => $service]);
         $root = new CompositionRoot($settings, new ProjectFolder(NewProject::thatCalls($service)));
         Reader::ofTheLogs();
         $start = hrtime(true);
@@ -243,7 +243,7 @@ final class CompositionRootTest extends TestCase
     /** @param array<string, string> $settings */
     private static function start(string $command, array $settings, string $folder = self::WITNESS): void
     {
-        $given = new Settings(['TRUSTED_PROXIES' => 'none', ...$settings]);
+        $given = new CoreSettings(['TRUSTED_PROXIES' => 'none', ...$settings]);
         $commands = CompositionRoot::commands($given, new ProjectFolder($folder));
         ($commands[$command] ?? self::fail($command))()->run([], static function (): void {});
     }
@@ -259,7 +259,7 @@ final class CompositionRootTest extends TestCase
     private static function root(array $settings, string $folder = ''): CompositionRoot
     {
         return new CompositionRoot(
-            new Settings($settings),
+            new CoreSettings($settings),
             new ProjectFolder(self::WITNESS . $folder),
         );
     }

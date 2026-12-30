@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Discovery;
 
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Persistence\Migration\TableModel;
@@ -67,6 +67,12 @@ final class ProjectNeedsTest extends TestCase
         self::assertContains(TableModel::BackgroundJobs, self::tables('/jobs'));
     }
 
+    public function testAsksForTheTableOfTheCacheOnlyWhenTheDatabaseKeepsIt(): void
+    {
+        self::assertContains(TableModel::Cache, self::tables('/cache', ['CACHE_STORE' => 'database']));
+        self::assertNotContains(TableModel::Cache, self::tables('/cache', ['CACHE_STORE' => 'redis']));
+    }
+
     /**
      * @param array<string, string> $settings
      * @return list<TableModel>
@@ -75,6 +81,6 @@ final class ProjectNeedsTest extends TestCase
     {
         $project = new ProjectFolder(dirname(__DIR__) . "/Witness{$witness}");
 
-        return new ProjectNeeds(new Settings($settings), $project)->tables();
+        return new ProjectNeeds(new CoreSettings($settings), $project)->tables();
     }
 }

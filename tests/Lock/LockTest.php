@@ -7,7 +7,7 @@ namespace Orbel\Tests\Lock;
 use InvalidArgumentException;
 use LogicException;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Lock\Lock;
 use Orbel\Lock\LockTaken;
@@ -157,7 +157,7 @@ final class LockTest extends TestCase
     public function testUsesTheDatabaseOfTheProject(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        $settings = new Settings(['DATABASE_URL' => $base->address, 'TRUSTED_PROXIES' => 'none']);
+        $settings = new CoreSettings(['DATABASE_URL' => $base->address, 'TRUSTED_PROXIES' => 'none']);
         new CompositionRoot($settings, new ProjectFolder(NewProject::empty()))->app(Steps::ofAStart());
 
         $owner = Lock::alone('import', '30 seconds', static fn(): string => self::row($base)->text('owner'));

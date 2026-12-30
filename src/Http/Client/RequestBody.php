@@ -6,8 +6,8 @@ namespace Orbel\Http\Client;
 
 use CURLStringFile;
 use LogicException;
+use Orbel\Application\Json;
 use Orbel\Files\FileContent;
-use Orbel\Http\Message\Json;
 use SensitiveParameter;
 
 /** @internal */

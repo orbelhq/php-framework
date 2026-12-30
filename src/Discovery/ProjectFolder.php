@@ -71,6 +71,19 @@ final readonly class ProjectFolder
         };
     }
 
+    /**
+     * @template T of object
+     * @param class-string<T> $contract of the core
+     * @return list<class-string<T>>
+     */
+    public function infrastructureOf(string $contract): array
+    {
+        return array_values(array_filter(
+            $this->classesOf('Infrastructure'),
+            static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
+        ));
+    }
+
     /** @return list<class-string> the ones of the entry points are not here, because their files run */
     public function classes(): array
     {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel;
 
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\Log;
@@ -16,7 +16,7 @@ final class Orbel
     public static function serve(string $root): void
     {
         $start = Steps::ofAStart();
-        $settings = new Settings(getenv());
+        $settings = new CoreSettings(getenv());
         Log::start($settings->logger());
 
         $start->enter(StartStep::Settings);
@@ -36,7 +36,7 @@ final class Orbel
         $arguments = $_SERVER['argv'] ?? null;
         $words = is_array($arguments) ? array_values(array_filter($arguments, is_string(...))) : [];
 
-        $settings = new Settings(getenv());
+        $settings = new CoreSettings(getenv());
         $commands = CompositionRoot::commands($settings, new ProjectFolder($root));
 
         return new Commands($settings->logger(...), $commands)->run(array_slice($words, 1));

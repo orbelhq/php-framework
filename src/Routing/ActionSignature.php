@@ -6,9 +6,9 @@ namespace Orbel\Routing;
 
 use LogicException;
 use Orbel\Application\Caller;
+use Orbel\Application\Json;
 use Orbel\Application\PageRequest;
 use Orbel\Domain\ValueObject;
-use Orbel\Http\Message\Json;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;

@@ -6,7 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Application\Caller;
-use Orbel\Http\Message\Json;
+use Orbel\Application\Json;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Response;
 use Orbel\Routing\Route;

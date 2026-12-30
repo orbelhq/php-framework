@@ -6,7 +6,7 @@ namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Tests\NewProject;
@@ -95,7 +95,7 @@ final class CommandsTest extends TestCase
     public function testRefusesEachWrongSetting(string $name, string $value): void
     {
         $given = ['DATABASE_URL' => $this->address, 'TRUSTED_PROXIES' => 'none', $name => $value];
-        $commands = CompositionRoot::commands(new Settings($given), new ProjectFolder(__DIR__ . '/../Witness'));
+        $commands = CompositionRoot::commands(new CoreSettings($given), new ProjectFolder(__DIR__ . '/../Witness'));
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($name);
@@ -106,7 +106,7 @@ final class CommandsTest extends TestCase
     public function testSaysAMisspelledNameBeforeItRefusesWhatIsMissing(): void
     {
         $logs = Reader::ofTheLogs();
-        $settings = new Settings(['DATABSE_URL' => 'sqlite:data/app.db']);
+        $settings = new CoreSettings(['DATABSE_URL' => 'sqlite:data/app.db']);
         $commands = CompositionRoot::commands($settings, new ProjectFolder(__DIR__ . '/../Witness'));
 
         try {
@@ -154,7 +154,7 @@ final class CommandsTest extends TestCase
 
     private function start(string ...$words): int
     {
-        $settings = new Settings([
+        $settings = new CoreSettings([
             'DATABASE_URL' => $this->address,
             'TRUSTED_PROXIES' => 'none',
             'SESSION_DAYS' => $this->sessionDays,

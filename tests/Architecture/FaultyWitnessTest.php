@@ -6,7 +6,7 @@ namespace Orbel\Tests\Architecture;
 
 use LogicException;
 use Orbel\CompositionRoot;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -33,7 +33,7 @@ final class FaultyWitnessTest extends TestCase
     #[TestWith(['unlimited-sign-in', "Add ->limitSignInAttempts('email')"], 'passwords that anybody tries')]
     public function testStopsTheStart(string $fault, string $sentence): void
     {
-        $settings = new Settings([
+        $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
             'TRUSTED_PROXIES' => 'none',
         ]);

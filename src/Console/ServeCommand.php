@@ -7,7 +7,7 @@ namespace Orbel\Console;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
-use Orbel\Config\Settings;
+use Orbel\Config\CoreSettings;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Security\ChosenSessionStore;
@@ -22,7 +22,7 @@ final readonly class ServeCommand implements Command
      * @param Closure(): WorkerCommand $worker
      */
     public function __construct(
-        private Settings $settings,
+        private CoreSettings $settings,
         private DatabaseCheck $database,
         private string $folder,
         private ?ChosenSessionStore $sessionStore,

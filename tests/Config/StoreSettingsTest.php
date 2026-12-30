@@ -54,6 +54,16 @@ final class StoreSettingsTest extends TestCase
         self::stores([$name => 'redis'])->check();
     }
 
+    #[TestWith(['redis', 'REDIS_URL'])]
+    #[TestWith(['memcached', 'MEMCACHED_URL'])]
+    public function testRefusesACacheWithoutItsAddress(string $store, string $address): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("CACHE_STORE is \"{$store}\", so {$address} is needed.");
+
+        self::stores(['CACHE_STORE' => $store])->check();
+    }
+
     public function testKeepsTheSessionsInTheDatabaseUntilTheProjectWantsRedis(): void
     {
         $address = ['REDIS_URL' => self::REDIS];

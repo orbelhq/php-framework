@@ -2,23 +2,28 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http\Message;
+namespace Orbel\Application;
 
 use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
-use Orbel\Application\Page;
-use Orbel\Application\View;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use Orbel\Number\Number;
 use stdClass;
 
-/** @internal */
+/**
+ * What an answer shows, as JSON (C12).
+ *
+ * @internal
+ */
 final class Json
 {
+    /** Always in UTC. */
+    public const string TIME = 'Y-m-d\TH:i:s.v\Z';
+
     public static function write(object $shown): string
     {
         return json_encode(self::plain($shown), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -64,7 +69,7 @@ final class Json
 
     private static function time(DateTimeImmutable $time): string
     {
-        return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
+        return $time->setTimezone(new DateTimeZone('UTC'))->format(self::TIME);
     }
 
     private static function valueObject(ValueObject $value): mixed
