@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Container;
 
+use Closure;
 use LogicException;
 use Orbel\Discovery\ProjectFolder;
 use ReflectionClass;
@@ -18,9 +19,15 @@ final class Container
 
     private readonly StateCheck $state;
 
-    /** @param array<class-string, object> $built what the core gives to a project */
-    public function __construct(private readonly ProjectFolder $project, private array $built)
-    {
+    /**
+     * @param array<class-string, object> $built what the core gives to a project
+     * @param array<class-string, Closure(class-string): object> $own what each action receives for itself
+     */
+    public function __construct(
+        private readonly ProjectFolder $project,
+        private array $built,
+        private readonly array $own = [],
+    ) {
         $this->state = new StateCheck($project);
     }
 
@@ -61,6 +68,10 @@ final class Container
         $type = $parameter->getType();
         $name = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : '';
 
+        if (isset($this->own[$name])) {
+            return $this->own[$name]($this->action($name));
+        }
+
         if (class_exists($name) || interface_exists($name)) {
             return $this->get($name);
         }
@@ -70,6 +81,24 @@ final class Container
                 '' => 'A constructor only receives classes and interfaces (I1).',
                 default => "PHP does not find {$name} (I2).",
             },
+        );
+    }
+
+    /**
+     * @param string $asked what only an action receives
+     * @return class-string
+     */
+    private function action(string $asked): string
+    {
+        $receiver = array_key_last($this->open);
+        $action = array_key_first($this->open);
+
+        if ($receiver !== null && $action !== null && is_a($receiver, $action, true)) {
+            return $action;
+        }
+
+        throw new LogicException(
+            "{$receiver} asks for {$asked}, that only an action receives. {$action} takes it instead (J15).",
         );
     }
 

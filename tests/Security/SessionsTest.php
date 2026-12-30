@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Security;
+
+use InvalidArgumentException;
+use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class SessionsTest extends TestCase
+{
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testOpensASessionThatEnds(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+
+        $session = $counter->signIn('ada');
+
+        self::assertSame('ada', $counter->holder($session->token));
+        self::assertEquals($counter->clock->now()->modify('+2 days'), $session->expiresAt);
+        $counter->clock->advance('2 days');
+        self::assertSame('', $counter->holder($session->token));
+    }
+
+    public function testDrawsATokenOf256Bits(): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
+        [$one, $other] = [$counter->signIn('ada')->token, $counter->signIn('ada')->token];
+
+        self::assertSame(32, strlen((string) base64_decode(strtr($one, '-_', '+/'), true)));
+        self::assertNotSame($one, $other);
+    }
+
+    public function testStoresOnlyTheHashOfAToken(): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
+        $token = $counter->signIn('ada')->token;
+
+        self::assertSame([hash('sha256', $token)], $counter->values('SELECT token_hash AS value FROM user_sessions'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEndsTheOldestSessionBeyondTheLimit(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $other = $counter->signIn('tom')->token;
+        $tokens = [];
+
+        foreach (range(1, 4) as $minute) {
+            $counter->clock->advance('1 minute');
+            $tokens[$minute] = $counter->signIn('ada')->token;
+        }
+
+        $holders = array_map($counter->holder(...), [...$tokens, $other]);
+
+        self::assertSame(['', 'ada', 'ada', 'ada', 'tom'], $holders);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testTakesOldSessionsAway(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->signIn('tom');
+        $counter->clock->advance('2 days');
+
+        $counter->signIn('ada');
+
+        self::assertSame(['ada'], $counter->values('SELECT user_id AS value FROM user_sessions'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEndsAllTheSessionsOfAUser(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $tokens = [$counter->signIn('ada')->token, $counter->signIn('ada')->token, $counter->signIn('tom')->token];
+
+        $counter->endAll('ada');
+
+        self::assertSame(['', '', 'tom'], array_map($counter->holder(...), $tokens));
+        $counter->clock->advance('1 second');
+        self::assertSame('ada', $counter->holder($counter->signIn('ada')->token));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEndsNothingWhenTheActionFails(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $token = $counter->signIn('ada')->token;
+
+        try {
+            $counter->endAll('ada', static fn() => throw new RuntimeException('The action fails.'));
+        } catch (RuntimeException) {
+            self::assertSame('ada', $counter->holder($token));
+        }
+
+        self::assertSame('ada', $counter->holder($counter->signIn('ada')->token));
+    }
+
+    public function testSaysInTheLogsWhatWasStored(): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
+        $logs = Reader::ofTheLogs();
+
+        $counter->signIn('ada');
+        $counter->endAll('ada');
+
+        self::assertSame(
+            ['authn_login_success', 'authn_token_created', 'authn_token_revoked'],
+            array_column($logs->lines(), 'event.name'),
+        );
+    }
+
+    #[TestWith(['', 'phone', 'the identifier of its user'], 'nobody')]
+    #[TestWith(['ada', 101, '100 characters at most'], 'a long device name')]
+    public function testRefusesAWrongUseByTheProject(string $userId, int|string $device, string $sentence): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($sentence);
+
+        $counter->sessions->start($counter->caller(), $userId, is_int($device) ? str_repeat('é', $device) : $device);
+    }
+}

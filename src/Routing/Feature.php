@@ -21,6 +21,17 @@ final readonly class Feature
         }
     }
 
+    /**
+     * @param list<Route> $routes
+     * @return list<string>
+     */
+    public static function namesIn(array $routes): array
+    {
+        $names = array_map(static fn(Route $route): ?string => $route->feature?->name, $routes);
+
+        return array_values(array_unique(array_filter($names, is_string(...))));
+    }
+
     public function isAnsweredWhenClosed(): bool
     {
         return $this->otherwise !== null;

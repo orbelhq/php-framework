@@ -16,7 +16,9 @@ use Orbel\Persistence\NotFound;
 use Orbel\Persistence\ReplicaUnavailable;
 use Orbel\Persistence\StaleObject;
 use Orbel\Security\ConcurrencyLimitReached;
+use Orbel\Security\RevocationUnfinished;
 use Orbel\Security\WeakPassword;
+use Orbel\Security\WrongCredentials;
 use Orbel\Validation\ErrorCode;
 use Throwable;
 
@@ -56,14 +58,29 @@ final class ExceptionMapper
         return match (true) {
             $error instanceof NotFound => new Problem(404, "{$error->thing}_not_found", $error->getMessage()),
             $error instanceof InvalidNumber => new Problem(422, ErrorCode::of($error), $error->getMessage()),
-            $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
-            $error instanceof ConcurrencyLimitReached => Problem::busy(),
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
             self::isOutage($error) => Problem::busy(),
+            default => self::security($error),
+        };
+    }
+
+    private static function security(Throwable $error): ?Problem
+    {
+        return match (true) {
+            $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
+            $error instanceof WrongCredentials => self::unauthorized($error),
+            $error instanceof ConcurrencyLimitReached, $error instanceof RevocationUnfinished => Problem::busy(),
             default => null,
         };
+    }
+
+    private static function unauthorized(WrongCredentials $error): Problem
+    {
+        $asked = ['WWW-Authenticate' => 'Bearer'];
+
+        return new Problem(401, 'wrong_credentials', $error->getMessage(), headers: $asked);
     }
 
     private static function stale(StaleObject $error): Problem

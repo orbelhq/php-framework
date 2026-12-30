@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Response;
+use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Transaction;
 use Psr\Clock\ClockInterface;
@@ -25,8 +26,6 @@ final readonly class Idempotency
         . 'SET request_hash = ?, response = ?, used_at = ? WHERE key_hash = ?';
 
     private const string FIND = 'SELECT request_hash, response, used_at FROM idempotency_keys WHERE key_hash = ?';
-
-    private const string OLD = 'SELECT key_hash FROM idempotency_keys WHERE used_at <= ? ORDER BY used_at LIMIT 10';
 
     public function __construct(private Transaction $transaction, private ClockInterface $clock) {}
 
@@ -46,7 +45,7 @@ final readonly class Idempotency
                 $this->transaction->execute(self::KEEP, $key->hash, $requestHash, $kept, $now);
             }
 
-            $this->forgetSomeOldKeys();
+            new OldRows('idempotency_keys', 'key_hash', 'used_at')->removeBatch($this->transaction, $this->oldest());
 
             return $response;
         }
@@ -56,19 +55,6 @@ final readonly class Idempotency
         }
 
         return self::read($key->encrypter->decrypt($first->text('response')));
-    }
-
-    /** Each new key takes several old ones away, so the table never grows for ever (P21). */
-    private function forgetSomeOldKeys(): void
-    {
-        $rows = $this->transaction->rowsForUpdateSkipLocked(self::OLD, $this->oldest());
-
-        if ($rows === []) {
-            return;
-        }
-
-        $hashes = array_map(static fn(Row $row): string => $row->text('key_hash'), $rows);
-        $this->transaction->execute('DELETE FROM idempotency_keys WHERE key_hash IN (?)', $hashes);
     }
 
     private function oldest(): DateTimeImmutable

@@ -114,6 +114,12 @@ final readonly class PostgreSql implements Engine
         return $last->comparison($column, $side);
     }
 
+    #[Override]
+    public function currentTime(): string
+    {
+        return 'clock_timestamp()';
+    }
+
     /** `NO KEY`: a line of another table can still point to this one. */
     #[Override]
     public function forUpdate(): string

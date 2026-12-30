@@ -27,6 +27,9 @@ final readonly class Settings
         $this->trustedProxies();
         $this->isIdempotencyEnabled();
         $this->encryptionKeys();
+        $this->checkSessionStore();
+        $this->sessionDays();
+        $this->sessionsPerUser();
     }
 
     /** A forgotten setting never opens anything: without `local`, it is a server. */
@@ -100,6 +103,28 @@ final readonly class Settings
                 'IDEMPOTENCY_STORE is database, or is not given when the API keeps no Idempotency-Key (T2).',
             ),
         };
+    }
+
+    public function sessionDays(): int
+    {
+        return $this->number('SESSION_DAYS', 1, 365);
+    }
+
+    public function sessionsPerUser(): int
+    {
+        return $this->number('SESSIONS_PER_USER', 100, 10_000);
+    }
+
+    public function checkSessionStore(): void
+    {
+        $store = $this->text('SESSION_STORE', 'database');
+
+        if ($store !== 'database') {
+            throw new InvalidArgumentException(
+                "SESSION_STORE is \"{$store}\", and this version only keeps the sessions in the database. "
+                . 'Write database, or remove the line (J12).',
+            );
+        }
     }
 
     /** @return list<string> */

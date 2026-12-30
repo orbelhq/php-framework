@@ -45,6 +45,9 @@ final class Route
     /** @internal */
     public private(set) bool $isInTransaction;
 
+    /** @internal */
+    public private(set) bool $checksIfMatch = true;
+
     /**
      * @internal
      * @var array<string, string> the names, by field
@@ -174,6 +177,18 @@ final class Route
             '->outsideTransaction() is for a POST that writes, without ->serializable() (T15)',
         );
         $this->isInTransaction = false;
+
+        return $this;
+    }
+
+    /**
+     * For the addresses of the core, where nothing is written over.
+     *
+     * @internal
+     */
+    public function withoutIfMatch(): self
+    {
+        $this->checksIfMatch = false;
 
         return $this;
     }

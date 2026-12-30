@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Security;
+
+use Closure;
+use Orbel\Application\Caller;
+use Orbel\Application\PageRequest;
+use Orbel\Persistence\Isolation;
+use Orbel\Persistence\Mapping\Mappings;
+use Orbel\Persistence\Reads;
+use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement;
+use Orbel\Security\CallerCheck;
+use Orbel\Security\ListSessions;
+use Orbel\Security\ListSessionsInput;
+use Orbel\Security\NewSession;
+use Orbel\Security\SessionRevocations;
+use Orbel\Security\Sessions;
+use Orbel\Security\SessionView;
+use Orbel\Security\SqlSessions;
+use Orbel\Tests\Clock\MovingClock;
+use Orbel\Tests\Persistence\CountedSource;
+use Orbel\Tests\Persistence\TestDatabase;
+use RuntimeException;
+
+/** Two days for a session, and three sessions for each user. */
+final readonly class SessionCounter
+{
+    public Sessions $sessions;
+
+    private CallerCheck $callers;
+
+    private function __construct(private TestDatabase $database, public MovingClock $clock)
+    {
+        $stored = new SqlSessions($database->transaction, $database->readSide, 3);
+        $revocations = new SessionRevocations($database->transaction, $clock);
+        $this->sessions = new Sessions($database->transaction, $stored, $revocations, 2, 'password');
+        $this->callers = new CallerCheck($clock, $stored);
+    }
+
+    public static function on(TestDatabase $database): self
+    {
+        return new self($database, new MovingClock());
+    }
+
+    public function onAnotherServer(): self
+    {
+        return self::on($this->database->again());
+    }
+
+    public function caller(): Caller
+    {
+        return $this->callers->caller('', '203.0.113.7');
+    }
+
+    public function signIn(string $userId, ?Caller $caller = null): NewSession
+    {
+        $asks = $caller ?? $this->caller();
+
+        return $this->database->transaction->run(fn(): NewSession => $this->sessions->start($asks, $userId));
+    }
+
+    /** @param Closure(): void $then what the action does after */
+    public function endAll(string $userId, ?Closure $then = null): void
+    {
+        $this->database->transaction->run(function () use ($userId, $then): void {
+            $this->sessions->endAll($userId);
+
+            if ($then !== null) {
+                $then();
+            }
+        });
+    }
+
+    /** @param Closure(): void $work */
+    public function serializably(Closure $work): void
+    {
+        $this->database->transaction->run($work, Isolation::Serializable);
+    }
+
+    /** The transaction then keeps the moment of this read. MySQL would lock the sessions, so it reads another table. */
+    public function read(): void
+    {
+        $this->database->transaction->rows(Statement::of('SELECT id FROM crates', []));
+    }
+
+    public function endAllInAProgramThatIsKilled(string $userId): void
+    {
+        $child = pcntl_fork();
+
+        if ($child === 0) {
+            $this->onAnotherServer()->endAllThenDie($userId);
+        }
+
+        pcntl_waitpid($child, $status);
+
+        if (!is_int($status) || !pcntl_wifsignaled($status)) {
+            throw new RuntimeException('The program was not killed.');
+        }
+    }
+
+    private function endAllThenDie(string $userId): void
+    {
+        $this->database->transaction->run(function () use ($userId): void {
+            $this->database->transaction->afterCommit(static function (): void {
+                posix_kill(posix_getpid(), SIGKILL);
+            });
+            $this->sessions->endAll($userId);
+        });
+    }
+
+    public function holder(string $token): string
+    {
+        return $this->callers->caller("bearer {$token}", '203.0.113.7')->id;
+    }
+
+    /** @param int $total how many sessions this user has afterwards */
+    public function fill(int $total): void
+    {
+        $columns = '(token_hash, id, user_id, method, created_at, expires_at)';
+        $times = "'2026-12-29 09:00:00', '2027-12-29 09:00:00'";
+        $this->change('DELETE FROM user_sessions');
+        $values = implode(', ', array_map(
+            static fn(int $number): string => "('{$number}', '{$number}', 'ada', 'password', {$times})",
+            range(1, $total),
+        ));
+        $this->change("INSERT INTO user_sessions {$columns} VALUES {$values}");
+    }
+
+    /** @return array{int, int} the sessions of a full page, then the statements that it took */
+    public function countList(): array
+    {
+        $source = new CountedSource($this->database->readSide);
+        $reads = new Reads($source, $this->database->connection->engine, new Mappings([SessionView::class]));
+        $input = new ListSessionsInput();
+        $input->page = new PageRequest(PageRequest::MAX);
+        $input->authorization = '';
+        $caller = new Caller($this->clock->now(), 'ada');
+
+        return [count(new ListSessions($reads)->run($caller, $input)->items), $source->statements];
+    }
+
+    /** @return list<string> the column `value` of each line */
+    public function values(string $sql): array
+    {
+        $rows = $this->database->readSide->rows(Statement::of($sql, []));
+
+        return array_map(static fn(Row $row): string => $row->text('value'), $rows);
+    }
+
+    public function change(string $sql): void
+    {
+        $this->database->prepare($sql);
+    }
+}

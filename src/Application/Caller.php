@@ -9,6 +9,14 @@ use DateTimeImmutable;
 /** Use `$now` rather than a clock: all that the action stores then has the same moment. */
 final readonly class Caller
 {
-    /** @internal */
-    public function __construct(public DateTimeImmutable $now) {}
+    /**
+     * @internal
+     * @param string $id empty when nobody is signed in, on a public route
+     * @param string $address the IP address of the machine that calls
+     */
+    public function __construct(
+        public DateTimeImmutable $now,
+        public string $id = '',
+        public string $address = '',
+    ) {}
 }

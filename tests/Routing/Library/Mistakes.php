@@ -9,6 +9,7 @@ use Orbel\Application\Page;
 use Orbel\Application\PageRequest;
 use Orbel\Application\View;
 use Orbel\Domain\ListOf;
+use Orbel\Security\NewSession;
 use RuntimeException;
 
 final readonly class Mistakes
@@ -21,6 +22,11 @@ final readonly class Mistakes
     public function loose(Caller $caller, string $title): void
     {
         $this->use($caller, $title);
+    }
+
+    public function opensASession(Caller $caller): NewSession
+    {
+        throw new RuntimeException($caller->now->format('Y'));
     }
 
     /** @return list<string> */

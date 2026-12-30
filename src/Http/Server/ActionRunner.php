@@ -44,7 +44,7 @@ final readonly class ActionRunner
             return $action();
         }
 
-        $expected = IfMatch::read($request);
+        $expected = $route->checksIfMatch ? IfMatch::read($request) : null;
         $key = IdempotencyKey::of($request);
 
         if ($key === null || $this->idempotency === null) {

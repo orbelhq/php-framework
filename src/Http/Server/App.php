@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Orbel\Application\Caller;
 use Orbel\Http\Message\Accept;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -12,7 +11,7 @@ use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
 use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
-use Psr\Clock\ClockInterface;
+use Orbel\Security\CallerCheck;
 use Throwable;
 
 /** @internal */
@@ -23,7 +22,7 @@ final readonly class App
         private Endpoints $endpoints,
         private ActionRunner $runner,
         private Readiness $readiness,
-        private ClockInterface $clock,
+        private CallerCheck $callers,
     ) {}
 
     public function handle(Request $request): Outcome
@@ -54,7 +53,9 @@ final readonly class App
 
     private function response(Request $request, RouteMatch $match): Response
     {
-        if (!$match->route->isPublic) {
+        $caller = $this->callers->caller($request->header('Authorization'), $request->clientIp);
+
+        if ($caller->id === '' && !$match->route->isPublic) {
             $asked = ['WWW-Authenticate' => 'Bearer'];
 
             throw new Problem(401, 'unauthenticated', 'Sign in to use this address.', headers: $asked);
@@ -63,7 +64,7 @@ final readonly class App
         Accept::check($request->header('Accept'));
         set_time_limit($match->route->timeoutSeconds);
 
-        $action = $this->endpoints->of($match)->prepare($request, $match->values, new Caller($this->clock->now()));
+        $action = $this->endpoints->of($match)->prepare($request, $match->values, $caller);
 
         return $this->runner->run($match->route, $request, $action);
     }

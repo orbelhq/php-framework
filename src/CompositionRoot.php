@@ -19,6 +19,7 @@ use Orbel\Console\ServeCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectNeeds;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
@@ -36,18 +37,21 @@ use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
-use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\SqlUnitOfWork;
 use Orbel\Persistence\Transaction;
+use Orbel\Routing\Feature;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\FeatureStore;
-use Orbel\Routing\Route;
 use Orbel\Routing\Router;
+use Orbel\Security\CallerCheck;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
+use Orbel\Security\SessionFactory;
+use Orbel\Security\Sessions;
+use Orbel\Security\SessionView;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -58,14 +62,13 @@ final readonly class CompositionRoot
 
     private Connection $main;
 
-    /** @var list<Route> */
-    private array $routes;
+    private ProjectNeeds $needs;
 
     public function __construct(private Settings $settings, private ProjectFolder $project)
     {
         $this->main = $this->open('DATABASE_URL');
         $this->transaction = new Transaction($this->main);
-        $this->routes = $project->routes();
+        $this->needs = new ProjectNeeds($settings, $project);
     }
 
     /** @return array<string, Closure(): Command> by name: a wrong setting only stops the one that is asked */
@@ -106,16 +109,23 @@ final readonly class CompositionRoot
         $this->startCrypt();
         $this->checkPasswords();
         $clock = new SystemClock();
+        $sessions = new SessionFactory(
+            $this->transaction,
+            $reads,
+            $clock,
+            $this->settings->sessionDays(),
+            $this->settings->sessionsPerUser(),
+        );
         $isIdempotent = $this->settings->isIdempotencyEnabled();
         $idempotency = $isIdempotent ? new Idempotency($this->transaction, $clock) : null;
         $features = new Features($reads, $this->settings->isLocal() ? FeatureState::on() : FeatureState::off());
 
         return new App(
-            new Router($this->routes, $features),
-            new Endpoints($this->routes, $this->container($reads, $clock)->get(...)),
+            new Router($this->needs->routes, $features),
+            new Endpoints($this->needs->routes, $this->container($reads, $sessions, $clock)->get(...)),
             new ActionRunner($this->transaction, $reads, $idempotency),
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
-            $clock,
+            new CallerCheck($clock, $this->needs->opensSessions ? $sessions->stored : null),
         );
     }
 
@@ -154,7 +164,9 @@ final readonly class CompositionRoot
         $this->databaseCheck()->refuseMissingTable();
         $clock = new SystemClock();
 
-        return new FeatureCommand(new FeatureStore($this->transaction, $clock), $this->features(), $clock);
+        $store = new FeatureStore($this->transaction, $clock);
+
+        return new FeatureCommand($store, Feature::namesIn($this->needs->routes), $clock);
     }
 
     private function migrations(): Migrations
@@ -172,35 +184,24 @@ final readonly class CompositionRoot
         return new DatabaseCheck($this->main, $this->migrations());
     }
 
-    /** @return list<string> */
-    private function features(): array
-    {
-        $names = array_map(static fn(Route $route): ?string => $route->feature?->name, $this->routes);
-
-        return array_values(array_unique(array_filter($names, is_string(...))));
-    }
-
-    /** The project holds the tables of the core that it uses, and no other one (K18). */
     private function folder(): MigrationFolder
     {
-        return new MigrationFolder($this->project->root, [
-            TableModel::TransactionLocks,
-            ...($this->settings->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
-            ...($this->features() === [] ? [] : [TableModel::FeatureFlags]),
-        ]);
+        return new MigrationFolder($this->project->root, $this->needs->tables());
     }
 
-    private function container(ReadSide $reads, ClockInterface $clock): Container
+    private function container(ReadSide $source, SessionFactory $sessions, ClockInterface $clock): Container
     {
         $mappings = new Mappings($this->readClasses());
+        $reads = new Reads($source, $this->main->engine, $mappings);
 
         return new Container($this->project, [
             Database::class => new Database($this->transaction, $mappings),
-            Reads::class => new Reads($reads, $this->main->engine, $mappings),
+            Reads::class => $reads,
             UnitOfWork::class => new SqlUnitOfWork($this->transaction),
             ClockInterface::class => $clock,
             LoggerInterface::class => new PsrLogger(),
-        ]);
+            ...$sessions->coreActions($reads),
+        ], [Sessions::class => $sessions->sessionsFor(...)]);
     }
 
     /**
@@ -210,7 +211,7 @@ final readonly class CompositionRoot
      */
     private function readClasses(): array
     {
-        $classes = ProjectClasses::andWhatTheyName($this->project->classes());
+        $classes = ProjectClasses::andWhatTheyName([...$this->project->classes(), SessionView::class]);
         ViewFields::readAtTheStart($classes);
         ValueFields::readAtTheStart($classes);
 
@@ -230,8 +231,7 @@ final readonly class CompositionRoot
     private function open(string $setting): Connection
     {
         // A worker does not start in the folder of the project.
-        $start = "sqlite:{$this->project->root}/";
-        $address = (string) preg_replace('#\Asqlite:(?://(?!/))?(?!/)#', $start, $this->settings->database($setting));
+        $address = DatabaseUrl::inProject($this->settings->database($setting), $this->project->root);
 
         return new Connection(DatabaseUrl::engine($setting, $address, $this->settings->allowedPrivateHosts()));
     }

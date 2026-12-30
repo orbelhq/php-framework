@@ -39,6 +39,9 @@ interface Engine
     /** The lines after this one, found with the index of the column. */
     public function after(string $column, string $side, PageCursor $last): Statement;
 
+    /** The clock that all the servers of a project share, in UTC. */
+    public function currentTime(): string;
+
     public function forUpdate(): string;
 
     /** Leaves the lines that another transaction holds. */

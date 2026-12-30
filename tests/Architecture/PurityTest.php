@@ -14,7 +14,7 @@ final class PurityTest extends TestCase
 
     private const array PURE_NAMES = [
         'Domain/' => ['Attribute', 'LogicException', 'ReflectionClass'],
-        'Domain/Error/' => ['Exception'],
+        'Domain/Error/' => ['Exception', 'Orbel\Domain\SnakeCase'],
         'Number/' => ['BcMath\Number', 'LogicException', 'Override', 'RoundingMode', 'RuntimeException', 'TypeError'],
     ];
 

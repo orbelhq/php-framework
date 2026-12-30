@@ -92,7 +92,10 @@
     "autoload-dev": {
         "psr-4": {
             "Orbel\\Tests\\": "tests/",
+            "Accounts\\": "tests/Witness/accounts/src/",
+            "Desk\\Badges\\": "tests/Witness/badges/src/Badges/",
             "Circle\\": "tests/Witness/faults/circle/src/",
+            "ClosedRoute\\": "tests/Witness/faults/closed-route/src/",
             "Double\\": "tests/Witness/faults/double/src/",
             "FeatureAnswer\\": "tests/Witness/faults/feature-answer/src/",
             "FeatureInput\\": "tests/Witness/faults/feature-input/src/",

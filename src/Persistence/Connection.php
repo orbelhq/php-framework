@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Persistence;
 
 use Closure;
+use DateTimeImmutable;
+use DateTimeZone;
 use LogicException;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;
+use Orbel\Persistence\Engine\ScalarQuery;
 use Orbel\Persistence\Engine\SqlError;
 use Override;
 use Throwable;
@@ -99,6 +102,14 @@ final class Connection implements Source
 
             return $wasClosed && hrtime(true) - $start < self::AT_ONCE ? $work() : throw $error;
         }
+    }
+
+    public function currentTime(): DateTimeImmutable
+    {
+        $sql = "SELECT {$this->engine->currentTime()}";
+        $read = static fn(OpenConnection $server): string => ScalarQuery::value($server, $sql);
+
+        return new DateTimeImmutable($this->timed($sql, $read), new DateTimeZone('UTC'));
     }
 
     public function begin(Isolation $isolation): void
