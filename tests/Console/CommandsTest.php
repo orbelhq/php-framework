@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Console;
 
+use InvalidArgumentException;
 use Orbel\CompositionRoot;
 use Orbel\Config\Settings;
 use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -78,6 +81,37 @@ final class CommandsTest extends TestCase
         $this->sessionDays = '0';
 
         self::assertSame(self::REFUSED, $this->start(...$words));
+    }
+
+    #[TestDox('Migrate refuses a wrong $name')]
+    #[TestWith(['ALLOWED_ORIGINS', '*'])]
+    #[TestWith(['DATABASE_REPLICA_URL', 'nowhere'])]
+    #[TestWith(['TRUSTED_PROXIES', 'nowhere'])]
+    public function testRefusesEachWrongSetting(string $name, string $value): void
+    {
+        $given = ['DATABASE_URL' => $this->address, 'TRUSTED_PROXIES' => 'none', $name => $value];
+        $commands = CompositionRoot::commands(new Settings($given), new ProjectFolder(__DIR__ . '/../Witness'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($name);
+
+        ($commands['migrate'] ?? self::fail('No command.'))();
+    }
+
+    public function testSaysAMisspelledNameBeforeItRefusesWhatIsMissing(): void
+    {
+        $logs = Reader::ofTheLogs();
+        $settings = new Settings(['DATABSE_URL' => 'sqlite:data/app.db']);
+        $commands = CompositionRoot::commands($settings, new ProjectFolder(__DIR__ . '/../Witness'));
+
+        try {
+            ($commands['migrate'] ?? self::fail('No command.'))();
+            self::fail('Nothing is refused.');
+        } catch (InvalidArgumentException $refusal) {
+            self::assertStringStartsWith('DATABASE_URL is missing', $refusal->getMessage());
+        }
+
+        self::assertSame(['DATABASE_URL'], array_column($logs->lines(), 'setting.expected'));
     }
 
     public function testRefusesAWordThatItDoesNotKnow(): void

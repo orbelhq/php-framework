@@ -18,9 +18,24 @@ final readonly class Settings
     /** @param array<string> $values */
     public function __construct(private array $values) {}
 
+    /** Without a word, the usual value would stay in silence (L9). */
+    public function warnAboutMisspelledNames(): void
+    {
+        foreach (array_keys($this->values) as $given) {
+            // PHP makes a number of a name such as `123`.
+            $meant = SettingName::meantBy((string) $given);
+
+            if ($meant === null) {
+                continue;
+            }
+
+            $fields = ['setting.given' => $given, 'setting.expected' => $meant->value];
+            Log::warn('settings.unknown', 'The name of a setting is almost right', $fields);
+        }
+    }
+
     public function check(): void
     {
-        $this->warnAboutMisspelledNames();
         $this->port();
         $this->logger();
         $this->connections();
@@ -149,22 +164,6 @@ final readonly class Settings
     public function checkRateLimitStore(): void
     {
         $this->refuseOtherStore(SettingName::RateLimitStore, 'counts the requests', 'H19');
-    }
-
-    /** Without a word, the usual value would stay in silence (L9). */
-    private function warnAboutMisspelledNames(): void
-    {
-        foreach (array_keys($this->values) as $given) {
-            // PHP makes a number of a name such as `123`.
-            $meant = SettingName::meantBy((string) $given);
-
-            if ($meant === null) {
-                continue;
-            }
-
-            $fields = ['setting.given' => $given, 'setting.expected' => $meant->value];
-            Log::warn('settings.unknown', 'The name of a setting is almost right', $fields);
-        }
     }
 
     private function refuseOtherStore(SettingName $name, string $work, string $rule): void

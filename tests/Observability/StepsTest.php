@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Observability;
 
 use Orbel\Observability\RequestStep;
+use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -48,16 +49,25 @@ final class StepsTest extends TestCase
 
     public function testFollowsTheRealTime(): void
     {
-        $steps = Steps::start();
+        $steps = Steps::ofARequest();
         usleep(2_000);
         $steps->record();
 
         self::assertGreaterThanOrEqual(2.0, $steps->milliseconds());
     }
 
+    public function testStartsWithTheLogs(): void
+    {
+        $steps = Steps::ofAStart();
+        $steps->enter(StartStep::Settings);
+        $steps->record();
+
+        self::assertSame(['orbel.step.logs_ms', 'orbel.step.settings_ms'], array_keys($steps->fields()));
+    }
+
     private function steps(): Steps
     {
-        return new Steps(fn(): int => $this->now);
+        return new Steps(RequestStep::Route, fn(): int => $this->now);
     }
 
     private function wait(float $milliseconds): void

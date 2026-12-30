@@ -39,7 +39,7 @@ final readonly class WitnessSite
         $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
         $this->commands = CompositionRoot::commands($settings, $project);
         $this->command('migrate');
-        $this->app = new CompositionRoot($settings, $project)->app();
+        $this->app = new CompositionRoot($settings, $project)->app(Steps::ofAStart());
     }
 
     /** @return list<string> what it says */
@@ -63,6 +63,6 @@ final readonly class WitnessSite
             ['content-type' => 'application/json', ...$headers],
             static fn(): string => $body,
             '203.0.113.7',
-        ), Steps::start());
+        ), Steps::ofARequest());
     }
 }
