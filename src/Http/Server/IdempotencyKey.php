@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Application\Caller;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Security\Encrypter;
@@ -18,9 +19,9 @@ final readonly class IdempotencyKey
 
     public Encrypter $encrypter;
 
-    private function __construct(#[SensitiveParameter] string $key)
+    private function __construct(#[SensitiveParameter] private string $key, Caller $caller)
     {
-        $this->hash = hash('sha256', $key);
+        $this->hash = hash('sha256', "{$key}\n{$caller->id}");
         $this->encrypter = new Encrypter($key, 'orbel idempotency');
     }
 
@@ -29,7 +30,7 @@ final readonly class IdempotencyKey
         return $request->method === 'POST' && $request->header('Idempotency-Key') !== '';
     }
 
-    public static function of(Request $request): ?self
+    public static function of(Request $request, Caller $caller): ?self
     {
         if (!self::isIn($request)) {
             return null;
@@ -52,6 +53,12 @@ final readonly class IdempotencyKey
             throw Problem::invalid([$fault]);
         }
 
-        return new self($key);
+        return new self($key, $caller);
+    }
+
+    /** The body can hold a password. Without the key, nobody can guess it from what the database holds. */
+    public function requestHash(Request $request, int $maxBytes): string
+    {
+        return hash_hmac('sha256', $request->fingerprint($maxBytes), $this->key);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Application\Caller;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
 use Orbel\Http\Server\Idempotency;
@@ -132,14 +133,15 @@ final class IdempotencyTest extends TestCase
     public function testKeepsAKeyWhoseOldLineWentAway(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        $key = new Request('POST', '/v1/crates', ['idempotency-key' => self::KEY], static fn(): string => '');
+        $request = new Request('POST', '/v1/crates', ['idempotency-key' => self::KEY], static fn(): string => '');
         $act = static function () use ($base): Response {
             $base->transaction->execute('DELETE FROM idempotency_keys');
 
             return new Response(201);
         };
         $idempotency = new Idempotency($base->transaction, new MovingClock());
-        $once = static fn(): Response => $idempotency->once(IdempotencyKey::of($key) ?? self::fail(), 'hash', $act);
+        $key = IdempotencyKey::of($request, new Caller(new MovingClock()->now())) ?? self::fail();
+        $once = static fn(): Response => $idempotency->once($key, 'hash', $act);
 
         $base->transaction->run($once);
 
