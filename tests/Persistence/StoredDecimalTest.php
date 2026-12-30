@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
-use Orbel\Number\InvalidNumber;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
+use Orbel\Decimal\InvalidDecimal;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
-final class StoredNumberTest extends TestCase
+final class StoredDecimalTest extends TestCase
 {
     private const string LARGEST = '999999999999.999999';
 
@@ -25,7 +25,7 @@ final class StoredNumberTest extends TestCase
         $base = self::withNumbers($server, array_reverse(self::SORTED));
         $sorted = $base->reads()->rows('SELECT value FROM numbers ORDER BY value');
         $sql = 'SELECT value FROM numbers WHERE value > ? AND value < ?';
-        $found = $base->reads()->rows($sql, new Number('9'), new Number(self::LARGEST));
+        $found = $base->reads()->rows($sql, new Decimal('9'), new Decimal(self::LARGEST));
 
         self::assertSame(self::SORTED, array_map(self::text(...), $sorted));
         self::assertSame(['10.5'], array_map(self::text(...), $found));
@@ -38,10 +38,10 @@ final class StoredNumberTest extends TestCase
     public function testRefusesANumberThatADatabaseWouldChange(string $value): void
     {
         $this->expectExceptionObject(
-            new InvalidNumber('A stored number has at most 12 digits before the point and 6 after.'),
+            new InvalidDecimal('A stored number has at most 12 digits before the point and 6 after.'),
         );
 
-        Statement::of('SELECT ?', [new Number($value)]);
+        Statement::of('SELECT ?', [new Decimal($value)]);
     }
 
     /** @param list<string> $values */
@@ -53,7 +53,7 @@ final class StoredNumberTest extends TestCase
         $sql = 'INSERT INTO numbers (value) VALUES (?)';
 
         foreach ($values as $value) {
-            $add = static fn() => $base->transaction->execute($sql, new Number($value));
+            $add = static fn() => $base->transaction->execute($sql, new Decimal($value));
             $base->transaction->run($add);
         }
 
@@ -62,6 +62,6 @@ final class StoredNumberTest extends TestCase
 
     private static function text(Row $row): string
     {
-        return $row->number('value')->value;
+        return $row->decimal('value')->value;
     }
 }

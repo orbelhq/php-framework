@@ -8,9 +8,9 @@ use Closure;
 use Orbel\Application\Caller;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\IfMatch;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Message\Response;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\SignInMethod;
@@ -24,8 +24,8 @@ final readonly class ActionRunner
         private CallTime $callTime,
     ) {}
 
-    /** @param Closure(): Response $work */
-    public function inTime(Route $route, Closure $work): Response
+    /** @param Closure(): OutgoingResponse $work */
+    public function inTime(Route $route, Closure $work): OutgoingResponse
     {
         set_time_limit($route->timeoutSeconds);
 
@@ -47,11 +47,12 @@ final readonly class ActionRunner
         return new Preconditions($version, IdempotencyKey::of($request, $caller, $route));
     }
 
-    /** @param Closure(): Response $action */
-    public function run(Route $route, Preconditions $preconditions, Closure $action): Response
+    /** @param Closure(): OutgoingResponse $action */
+    public function run(Route $route, Preconditions $preconditions, Closure $action): OutgoingResponse
     {
         [$idempotency, $key] = [$this->idempotency, $preconditions->key];
-        $transaction = fn(Closure $work): Response => $this->transaction->run($route, $work, $preconditions->version);
+        $transaction = fn(Closure $work): OutgoingResponse => $this->transaction
+            ->run($route, $work, $preconditions->version);
 
         return $key === null || $idempotency === null
             ? $transaction($action)

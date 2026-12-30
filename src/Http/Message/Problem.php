@@ -96,7 +96,7 @@ final class Problem extends RuntimeException
         return array_values(array_unique(array_column($known, 'field')));
     }
 
-    public function response(): Response
+    public function response(): OutgoingResponse
     {
         $content = [
             'type' => 'about:blank',
@@ -114,7 +114,7 @@ final class Problem extends RuntimeException
 
         $headers = ['Content-Type' => 'application/problem+json', ...$this->headers];
 
-        return new Response($this->status, $body, $headers, $this->errorCode);
+        return new OutgoingResponse($this->status, $body, $headers, $this->errorCode);
     }
 
     /** @return array<string, int|string|list<int|string>> */

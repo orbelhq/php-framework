@@ -7,7 +7,7 @@ namespace Orbel\Tests\Application;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\ViewFields;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\BoxId;
 use Orbel\Tests\Persistence\Warehouse\BoxView;
@@ -55,7 +55,7 @@ final class ViewTest extends TestCase
 
     public function testShowsEachEntityOfAListWithItsOwnView(): void
     {
-        $box = new Box(BoxId::new(), new Weight(new Number(3)), isFull: true);
+        $box = new Box(BoxId::new(), new Weight(new Decimal(3)), isFull: true);
         $crate = self::crate();
         $crate->pack([$box]);
 

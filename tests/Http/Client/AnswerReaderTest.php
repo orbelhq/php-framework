@@ -141,7 +141,7 @@ final class AnswerReaderTest extends TestCase
     }
 
     #[TestWith(['{"prices":null}', 'prices required'], 'nothing in a required field')]
-    #[TestWith(['{"prices":[1e3]}', 'prices.0 invalid_number'], 'a power')]
+    #[TestWith(['{"prices":[1e3]}', 'prices.0 invalid_decimal'], 'a power')]
     #[TestWith(['{"prices":[true]}', 'prices.0 wrong_type'], 'not a number')]
     #[TestWith(['{"prices":[],"days":1.0}', 'days wrong_type'], 'a point in a whole number')]
     #[TestWith(['{"prices":[],"label":1.5}', 'label wrong_type'], 'a number in a text')]

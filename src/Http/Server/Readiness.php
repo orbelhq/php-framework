@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Security\ChosenSessionStore;
@@ -16,7 +16,7 @@ final readonly class Readiness
 {
     public function __construct(private DatabaseCheck $database, private ?ChosenSessionStore $sessionStore) {}
 
-    public function answer(): Response
+    public function answer(): OutgoingResponse
     {
         try {
             if ($this->database->hasPendingMigrations()) {
@@ -27,7 +27,7 @@ final readonly class Readiness
             $this->database->refuseUnsafeServer();
             $this->sessionStore?->refuseChangeOnce();
 
-            return new Response(204);
+            return new OutgoingResponse(204);
         } catch (Throwable $error) {
             Log::exception($error);
 
@@ -35,7 +35,7 @@ final readonly class Readiness
         }
     }
 
-    private static function refused(string $code, string $detail): Response
+    private static function refused(string $code, string $detail): OutgoingResponse
     {
         return new Problem(503, $code, $detail)->response();
     }

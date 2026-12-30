@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Validation\Visits;
 
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\ValueObject;
-use Orbel\Number\Number;
 
 final readonly class Weight extends ValueObject
 {
-    public function __construct(public Number $kilograms)
+    public function __construct(public Decimal $kilograms)
     {
         WeightNegative::when($kilograms->isNegative());
     }

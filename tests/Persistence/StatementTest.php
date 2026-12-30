@@ -6,8 +6,8 @@ namespace Orbel\Tests\Persistence;
 
 use DateTimeImmutable;
 use LogicException;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\ValueFields;
-use Orbel\Number\Number;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\CrateState;
@@ -42,7 +42,7 @@ final class StatementTest extends TestCase
         yield 'nothing' => [null, null];
         yield 'an identifier' => [new CrateId(self::ID), self::ID];
         yield 'an enum' => [CrateState::Open, 'open'];
-        yield 'a number' => [new Number('2.5'), 2_500_000];
+        yield 'a number' => [new Decimal('2.5'), 2_500_000];
         yield 'a time of another zone' => [
             new DateTimeImmutable('2026-12-28T10:00:00.123+01:00'),
             '2026-12-28 09:00:00.123',

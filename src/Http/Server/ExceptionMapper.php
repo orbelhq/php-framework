@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Orbel\Cache\RedisUnavailable;
+use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\Conflict;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Missing;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Message\Problem;
 use Orbel\Lock\LockTaken;
-use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\InvalidCursor;
@@ -64,7 +64,7 @@ final class ExceptionMapper
     {
         return match (true) {
             $error instanceof NotFound => new Problem(404, "{$error->thing}_not_found", $error->getMessage()),
-            $error instanceof InvalidNumber => new Problem(422, ErrorCode::of($error), $error->getMessage()),
+            $error instanceof InvalidDecimal => new Problem(422, ErrorCode::of($error), $error->getMessage()),
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),

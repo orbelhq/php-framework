@@ -8,11 +8,11 @@ use BackedEnum;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\PageRequest;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ListOf;
 use Orbel\Domain\ValueObject;
-use Orbel\Number\Number;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -146,7 +146,7 @@ final class TypeReader
             default => throw new LogicException(
                 self::name($parameter) . ' has a type that a caller cannot send. '
                 . 'Write a text, an int, a bool, a list, a time, an enum or a class. '
-                . 'A number with a point is a Number (C25).',
+                . 'A number with a point is a Decimal (C25).',
             ),
         };
     }
@@ -178,9 +178,9 @@ final class TypeReader
             $class === DateTimeImmutable::class => new DateTimeReader(),
             is_subclass_of($class, BackedEnum::class) => $this->choice($class::cases()),
             new ReflectionClass($class)->isInternal() => throw new LogicException(
-                "{$field} is a {$class}, that PHP builds. Receive a DateTimeImmutable, a Number or your class (E6).",
+                "{$field} is a {$class}, that PHP builds. Receive a DateTimeImmutable, a Decimal or your class (E6).",
             ),
-            $class === Number::class => new ValueObjectReader(new ReflectionClass($class), $this->sender->digits()),
+            $class === Decimal::class => new ValueObjectReader(new ReflectionClass($class), $this->sender->digits()),
             is_subclass_of($class, Identifier::class) => new ValueObjectReader(new ReflectionClass($class)),
             is_subclass_of($class, ValueObject::class) => $this->valueObject($class),
             default => $this->object($class),

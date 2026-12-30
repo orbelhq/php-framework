@@ -82,7 +82,7 @@ final class ObjectReaderTest extends TestCase
     }
 
     #[TestWith(['1.25', 'luggage wrong_type'], 'a number of JSON')]
-    #[TestWith(['"1,25"', 'luggage invalid_number'], 'a comma')]
+    #[TestWith(['"1,25"', 'luggage invalid_decimal'], 'a comma')]
     #[TestWith(['"-1"', 'luggage weight_negative'], 'what the project refuses')]
     public function testRefusesAWrongNumber(string $sent, string $expected): void
     {
@@ -91,7 +91,7 @@ final class ObjectReaderTest extends TestCase
 
     public function testRefusesATextThatTheProjectReadsAsANumber(): void
     {
-        $this->testRefusesAWrongField('"discount": "ten"', 'discount invalid_number');
+        $this->testRefusesAWrongField('"discount": "ten"', 'discount invalid_decimal');
     }
 
     #[DataProvider('wrongFields')]

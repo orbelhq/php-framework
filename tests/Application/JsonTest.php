@@ -7,8 +7,8 @@ namespace Orbel\Tests\Application;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Json;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\ValueFields;
-use Orbel\Number\Number;
 use Orbel\Tests\Persistence\Warehouse\Box;
 use Orbel\Tests\Persistence\Warehouse\BoxId;
 use Orbel\Tests\Persistence\Warehouse\CrateState;
@@ -39,7 +39,7 @@ final class JsonTest extends TestCase
 
     public function testWritesANumberAsAText(): void
     {
-        self::assertSame('{"weight":"1.25"}', self::write(['weight' => new Number('1.250')]));
+        self::assertSame('{"weight":"1.25"}', self::write(['weight' => new Decimal('1.250')]));
     }
 
     public function testWritesTheFieldsThatTheProjectReceivesToBuildAValue(): void
@@ -63,7 +63,7 @@ final class JsonTest extends TestCase
     }
 
     #[TestWith([new Tariff(new TariffId('t1'), [])], 'an aggregate')]
-    #[TestWith([new Box(new BoxId('b1'), new Weight(new Number(3)))], 'an entity in a list')]
+    #[TestWith([new Box(new BoxId('b1'), new Weight(new Decimal(3)))], 'an entity in a list')]
     public function testRefusesAnEntity(object $entity): void
     {
         $this->expectException(LogicException::class);
@@ -83,7 +83,7 @@ final class JsonTest extends TestCase
     #[TestWith(['int'])]
     #[TestWith(['bool'])]
     #[TestWith([BookId::class])]
-    #[TestWith([Number::class])]
+    #[TestWith([Decimal::class])]
     #[TestWith([CrateState::class])]
     #[TestWith([DateTimeImmutable::class])]
     public function testKnowsATypeOfOneValue(string $type): void

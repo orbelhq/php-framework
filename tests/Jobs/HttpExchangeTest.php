@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Jobs;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\HttpExchange;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -36,7 +36,7 @@ final class HttpExchangeTest extends TestCase
 
     public function testGivesNoLengthToAnAnswerWithoutContent(): void
     {
-        $answer = self::answer("GET / HTTP/1.1\r\n\r\n", static fn(): Response => new Response(204));
+        $answer = self::answer("GET / HTTP/1.1\r\n\r\n", static fn(): OutgoingResponse => new OutgoingResponse(204));
 
         self::assertSame("HTTP/1.1 204 \r\nConnection: close\r\n\r\n", $answer);
     }
@@ -59,7 +59,7 @@ final class HttpExchangeTest extends TestCase
         self::assertEqualsWithDelta(20, pcntl_alarm(0), 1);
     }
 
-    /** @param ?Closure(string): Response $answer */
+    /** @param ?Closure(string): OutgoingResponse $answer */
     private static function answer(string $request, ?Closure $answer = null): string
     {
         [$reader, $server] = self::pair();
@@ -72,9 +72,9 @@ final class HttpExchangeTest extends TestCase
         return (string) stream_get_contents($reader);
     }
 
-    private static function says(string $path): Response
+    private static function says(string $path): OutgoingResponse
     {
-        return new Response(200, "is {$path}", ['Content-Type' => 'text/plain']);
+        return new OutgoingResponse(200, "is {$path}", ['Content-Type' => 'text/plain']);
     }
 
     /** @return array{resource, resource} */

@@ -7,7 +7,7 @@ namespace Orbel\Tests\Http\Server;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Caller;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Server\IncomingRequest;
 use Orbel\Http\Server\Middleware;
 use Orbel\Http\Server\Middlewares;
@@ -78,16 +78,16 @@ final class MiddlewaresTest extends TestCase
     {
         $middlewares = Middlewares::of([stdClass::class], static fn(): Middleware => new class implements Middleware {
             #[Override]
-            public function handle(IncomingRequest $request, Next $next): Response
+            public function handle(IncomingRequest $request, Next $next): OutgoingResponse
             {
-                return new Response(403, 'no');
+                return new OutgoingResponse(403, 'no');
             }
         });
         $request = new IncomingRequest('/v1/books', new Caller(new DateTimeImmutable()), static fn(): string => '');
 
-        $answer = new Response(204);
+        $answer = new OutgoingResponse(204);
 
-        self::assertEquals($answer, $middlewares->around($request, static fn(): Response => $answer));
+        self::assertEquals($answer, $middlewares->around($request, static fn(): OutgoingResponse => $answer));
     }
 
     #[TestWith(['/v1/checkpoints-that-fail-before'], 'before the action')]

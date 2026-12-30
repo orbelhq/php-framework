@@ -6,8 +6,8 @@ namespace Orbel\Persistence\Mapping;
 
 use BackedEnum;
 use DateTimeImmutable;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\Identifier;
-use Orbel\Number\Number;
 use Orbel\Persistence\ColumnValue;
 use Orbel\Persistence\Row;
 use Override;
@@ -15,7 +15,7 @@ use Override;
 /** @internal */
 final readonly class ColumnMapping implements FieldMapping
 {
-    private const array SIMPLE = ['string', 'int', 'bool', DateTimeImmutable::class, Number::class];
+    private const array SIMPLE = ['string', 'int', 'bool', DateTimeImmutable::class, Decimal::class];
 
     /** @param string $type a type that `accepts()` */
     public function __construct(
@@ -67,7 +67,7 @@ final readonly class ColumnMapping implements FieldMapping
             'int' => $row->integer($this->column),
             'bool' => $row->boolean($this->column),
             DateTimeImmutable::class => $row->time($this->column),
-            Number::class => $row->number($this->column),
+            Decimal::class => $row->decimal($this->column),
             default => $this->object($row),
         };
     }

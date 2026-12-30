@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
-use Orbel\Number\InvalidNumber;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
+use Orbel\Decimal\InvalidDecimal;
 use RoundingMode;
 
 /**
@@ -14,7 +14,7 @@ use RoundingMode;
  *
  * @internal
  */
-final class StoredNumber
+final class StoredDecimal
 {
     private const int PLACES = 6;
 
@@ -23,20 +23,20 @@ final class StoredNumber
     /** 18 digits always fit in an integer. */
     private const string LIMIT = '1000000000000000000';
 
-    public static function write(Number $number): int
+    public static function write(Decimal $number): int
     {
-        $units = $number->times(new Number(self::UNITS));
-        $fits = $units->isWhole() && $units->absolute()->isLessThan(new Number(self::LIMIT));
+        $units = $number->times(new Decimal(self::UNITS));
+        $fits = $units->isWhole() && $units->absolute()->isLessThan(new Decimal(self::LIMIT));
 
         if (!$fits) {
-            throw new InvalidNumber('A stored number has at most 12 digits before the point and 6 after.');
+            throw new InvalidDecimal('A stored number has at most 12 digits before the point and 6 after.');
         }
 
         return (int) $units->value;
     }
 
-    public static function read(int $units): Number
+    public static function read(int $units): Decimal
     {
-        return new Number((string) $units)->dividedBy(new Number(self::UNITS), self::PLACES, RoundingMode::HalfEven);
+        return new Decimal((string) $units)->dividedBy(new Decimal(self::UNITS), self::PLACES, RoundingMode::HalfEven);
     }
 }

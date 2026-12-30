@@ -6,7 +6,7 @@ namespace Orbel\Persistence;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use UnexpectedValueException;
 
 final readonly class Row
@@ -60,10 +60,10 @@ final readonly class Row
             : throw self::refusal($column, 'a time');
     }
 
-    /** For a column that stores a `Number`, or for its sum. A count is an `integer()`. */
-    public function number(string $column): Number
+    /** For a column that stores a `Decimal`, or for its sum. A count is an `integer()`. */
+    public function decimal(string $column): Decimal
     {
-        return StoredNumber::read($this->integer($column));
+        return StoredDecimal::read($this->integer($column));
     }
 
     /** @internal */

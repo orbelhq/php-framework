@@ -9,8 +9,8 @@ use Orbel\Application\Json;
 use Orbel\Application\UnreadableView;
 use Orbel\Application\View;
 use Orbel\Application\ViewReader;
+use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectClasses;
-use Orbel\Number\Number;
 use Orbel\Tests\Cache\Library\ChoicesView;
 use Orbel\Tests\Cache\Library\LoanCardView;
 use Orbel\Tests\Cache\Library\PagesView;
@@ -139,7 +139,7 @@ final class ViewReaderTest extends TestCase
             BoxId::new(),
             new Shelf(4),
             new Price(12, 'EUR'),
-            new Number('1.25'),
+            new Decimal('1.25'),
             $rate,
             CrateState::Open,
             new DateTimeImmutable('2026-12-30T11:00:00.123+01:00'),

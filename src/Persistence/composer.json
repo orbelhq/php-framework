@@ -36,8 +36,8 @@
         "ext-pgsql": "*",
         "ext-sockets": "*",
         "orbel/application": "^4.0",
+        "orbel/decimal": "^4.0",
         "orbel/domain": "^4.0",
-        "orbel/number": "^4.0",
         "orbel/observability": "^4.0",
         "psr/clock": "^1.0"
     },

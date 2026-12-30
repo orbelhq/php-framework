@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Number;
+namespace Orbel\Tests\Decimal;
 
 use Closure;
 use LogicException;
-use Orbel\Number\Number;
+use Orbel\Decimal\Decimal;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RoundingMode;
@@ -41,11 +41,11 @@ final class RoundingTest extends TestCase
     /** @return iterable<string, array{Closure(int): string}> */
     public static function calculationsThatRound(): iterable
     {
-        [$one, $even] = [new Number(1), RoundingMode::HalfEven];
+        [$one, $even] = [new Decimal(1), RoundingMode::HalfEven];
 
         yield 'rounded' => [static fn(int $places): string => $one->rounded($places, $even)->value];
         yield 'dividedBy' => [static fn(int $places): string => $one->dividedBy($one, $places, $even)->value];
         yield 'power' => [static fn(int $places): string => $one->power(2, $places, $even)->value];
-        yield 'split' => [static fn(int $places): string => Number::sum($one->split([1, 1], $places))->value];
+        yield 'split' => [static fn(int $places): string => Decimal::sum($one->split([1, 1], $places))->value];
     }
 }

@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Client\Parcels;
 
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\ListOf;
-use Orbel\Number\Number;
 use Orbel\Tests\Validation\Visits\Weight;
 
 final readonly class Quote
 {
-    /** @param list<Number> $prices */
+    /** @param list<Decimal> $prices */
     public function __construct(
-        #[ListOf(Number::class)]
+        #[ListOf(Decimal::class)]
         public array $prices,
         public int $days = 1,
         public string $label = 'standard',

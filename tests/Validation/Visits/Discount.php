@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Validation\Visits;
 
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\ValueObject;
-use Orbel\Number\Number;
 use RoundingMode;
 
 final readonly class Discount extends ValueObject
 {
-    public Number $rate;
+    public Decimal $rate;
 
     public function __construct(public string $text)
     {
-        $this->rate = new Number($text)->dividedBy(new Number(100), 4, RoundingMode::HalfEven);
+        $this->rate = new Decimal($text)->dividedBy(new Decimal(100), 4, RoundingMode::HalfEven);
     }
 }

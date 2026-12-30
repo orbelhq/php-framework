@@ -11,8 +11,8 @@ use Orbel\Application\Json;
 use Orbel\Application\Page;
 use Orbel\Application\View;
 use Orbel\Domain\Identifier;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Message\Response;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Security\NewSession;
@@ -48,10 +48,10 @@ final readonly class Endpoint
     }
 
     /** @param View|Page<View>|null $shown */
-    public function response(Request $request, View|Page|null $shown): Response
+    public function response(Request $request, View|Page|null $shown): OutgoingResponse
     {
         if ($shown === null) {
-            return new Response(204);
+            return new OutgoingResponse(204);
         }
 
         $headers = ['Content-Type' => 'application/json'];
@@ -66,7 +66,7 @@ final readonly class Endpoint
                 : $request->path . '/' . rawurlencode(self::id($shown));
         }
 
-        return new Response($this->route->status, Json::write($shown), $headers);
+        return new OutgoingResponse($this->route->status, Json::write($shown), $headers);
     }
 
     private static function version(object $view, string $field): string

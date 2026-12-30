@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Routing\Route;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -214,7 +214,7 @@ final class RequestLimitsTest extends TestCase
         return new Site($routes, TestDatabase::withCrates('sqlite:'), requestsPerMinute: 5);
     }
 
-    private static function add(Site $site, string $title): Response
+    private static function add(Site $site, string $title): OutgoingResponse
     {
         return $site->call('POST /v1/books', json_encode(['title' => $title], JSON_THROW_ON_ERROR))->response;
     }

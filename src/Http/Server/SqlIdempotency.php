@@ -6,7 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use DateTimeImmutable;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Transaction;
@@ -33,13 +33,13 @@ final readonly class SqlIdempotency implements Idempotency
     public function __construct(private Transaction $transaction, private ClockInterface $clock) {}
 
     #[Override]
-    public function once(IdempotencyKey $key, Closure $transaction, Closure $action): Response
+    public function once(IdempotencyKey $key, Closure $transaction, Closure $action): OutgoingResponse
     {
-        return $transaction(fn(): Response => $this->onceHere($key, $action));
+        return $transaction(fn(): OutgoingResponse => $this->onceHere($key, $action));
     }
 
-    /** @param Closure(): Response $action */
-    private function onceHere(IdempotencyKey $key, Closure $action): Response
+    /** @param Closure(): OutgoingResponse $action */
+    private function onceHere(IdempotencyKey $key, Closure $action): OutgoingResponse
     {
         $now = $this->clock->now();
         $isNew = $this->transaction->insertOrIgnore(self::KEEP, $key->hash, $key->requestHash, '', $now);

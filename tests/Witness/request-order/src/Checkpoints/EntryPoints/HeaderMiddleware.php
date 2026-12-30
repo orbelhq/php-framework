@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace RequestOrder\Checkpoints\EntryPoints;
 
 use LogicException;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Server\IncomingRequest;
 use Orbel\Http\Server\Middleware;
 use Orbel\Http\Server\Next;
@@ -15,7 +15,7 @@ use RequestOrder\Checkpoints\Application\Checkpoint;
 final readonly class HeaderMiddleware implements Middleware
 {
     #[Override]
-    public function handle(IncomingRequest $request, Next $next): Response
+    public function handle(IncomingRequest $request, Next $next): OutgoingResponse
     {
         $names = ['X-App-Version', 'Authorization', 'Cookie', 'Proxy-Authorization'];
         $read = array_map(static fn(string $name): string => "{$name}=" . self::read($request, $name), $names);
@@ -38,7 +38,7 @@ final readonly class HeaderMiddleware implements Middleware
         }
     }
 
-    private static function replace(Response $response, string $name): Response
+    private static function replace(OutgoingResponse $response, string $name): OutgoingResponse
     {
         try {
             return $response->withHeader($name, 'replaced');

@@ -6,8 +6,8 @@ namespace Orbel\Tests\Http\Client;
 
 use Closure;
 use LogicException;
+use Orbel\Decimal\Decimal;
 use Orbel\Http\Client\HttpRequest;
-use Orbel\Number\Number;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -47,7 +47,7 @@ final class HttpRequestTest extends TestCase
 
     public function testSendsJson(): void
     {
-        $response = Service::request()->post(Service::url(), ['price' => new Number('12.50'), 'shop' => 'Café']);
+        $response = Service::request()->post(Service::url(), ['price' => new Decimal('12.50'), 'shop' => 'Café']);
 
         self::assertSame(['POST', '/orders', '{"price":"12.5","shop":"Caf\u00e9"}'], self::received($response->json()));
         self::assertSame('application/json', Service::headers($response)['content-type'] ?? '');

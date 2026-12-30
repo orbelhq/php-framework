@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
@@ -26,13 +26,13 @@ final readonly class CheckpointSite
     }
 
     /** @param array<string, string> $headers */
-    public function post(string $address, string $body = '{"outcome":"done"}', array $headers = []): Response
+    public function post(string $address, string $body = '{"outcome":"done"}', array $headers = []): OutgoingResponse
     {
         return $this->call("POST {$address}", $body, ['authorization' => "Bearer {$this->token}", ...$headers]);
     }
 
     /** @param array<string, string> $headers */
-    public function call(string $request, string $body, array $headers = []): Response
+    public function call(string $request, string $body, array $headers = []): OutgoingResponse
     {
         return $this->site->call($request, $body, $headers)->response;
     }

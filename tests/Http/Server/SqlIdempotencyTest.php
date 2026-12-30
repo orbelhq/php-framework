@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Persistence\Row;
@@ -130,10 +130,10 @@ final class SqlIdempotencyTest extends TestCase
     public function testKeepsAKeyWhoseOldLineWentAway(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        $act = static function () use ($base): Response {
+        $act = static function () use ($base): OutgoingResponse {
             $base->transaction->execute('DELETE FROM idempotency_keys');
 
-            return new Response(201);
+            return new OutgoingResponse(201);
         };
         $idempotency = new SqlIdempotency($base->transaction, new MovingClock());
 
@@ -158,12 +158,12 @@ final class SqlIdempotencyTest extends TestCase
     }
 
     /** Each request has its own limits. */
-    private static function stored(Outcome $outcome): Response
+    private static function stored(Outcome $outcome): OutgoingResponse
     {
         $limits = ['RateLimit-Policy' => '', 'RateLimit' => ''];
         $response = $outcome->response;
 
-        return new Response(
+        return new OutgoingResponse(
             $response->status,
             $response->content,
             array_diff_key($response->headers, $limits),

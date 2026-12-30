@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Cache\RedisUnavailable;
+use Orbel\Decimal\InvalidDecimal;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Server\ExceptionMapper;
 use Orbel\Lock\LockTaken;
-use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
@@ -49,7 +49,7 @@ final class ExceptionMapperTest extends TestCase
         yield 'a cursor of another list' => [new InvalidCursor(), 422, 'invalid_cursor'];
         yield 'a version that changed' => [new StaleObject('It has the version 2.', false), 409, 'conflict'];
         yield 'an old version' => [new StaleObject('It has the version 2.', true), 412, 'conflict'];
-        yield 'a number that is too large' => [new InvalidNumber(), 422, 'invalid_number'];
+        yield 'a number that is too large' => [new InvalidDecimal(), 422, 'invalid_decimal'];
         yield 'a password that is too short' => [new WeakPassword(), 422, 'weak_password'];
         yield 'a wrong password' => [new WrongCredentials(), 401, 'wrong_credentials'];
         yield 'sessions that somebody ends now' => [new RevocationUnfinished(), 503, 'busy'];

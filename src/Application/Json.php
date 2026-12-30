@@ -8,10 +8,10 @@ use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
+use Orbel\Decimal\Decimal;
 use Orbel\Domain\Identifier;
 use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
-use Orbel\Number\Number;
 use stdClass;
 
 /**
@@ -40,7 +40,7 @@ final class Json
     /** @param string $type of a field that is always one text, one number or one boolean */
     public static function isScalar(string $type): bool
     {
-        $values = [Identifier::class, Number::class, BackedEnum::class, DateTimeImmutable::class];
+        $values = [Identifier::class, Decimal::class, BackedEnum::class, DateTimeImmutable::class];
 
         return in_array($type, ['string', 'int', 'bool'], true)
             || array_any($values, static fn(string $value): bool => is_a($type, $value, true));
@@ -49,7 +49,7 @@ final class Json
     private static function plain(mixed $value): mixed
     {
         return match (true) {
-            $value instanceof Identifier, $value instanceof Number, $value instanceof BackedEnum => $value->value,
+            $value instanceof Identifier, $value instanceof Decimal, $value instanceof BackedEnum => $value->value,
             $value instanceof DateTimeImmutable => self::time($value),
             $value instanceof Page => ['items' => self::plain($value->items), 'nextCursor' => $value->nextCursor],
             $value instanceof ValueObject => self::valueObject($value),

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Jobs;
 
 use Closure;
-use Orbel\Http\Message\Response;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Jobs\ChildProcess;
 use Orbel\Jobs\MetricsServer;
 use Orbel\Tests\Http\Client\Service;
@@ -20,7 +20,11 @@ final class MetricsServerTest extends TestCase
         $server = MetricsServer::listen($address);
         [$reader, $file] = self::reader($address);
 
-        self::serveUntilTheEnd($server, $reader, static fn(string $path): Response => new Response(200, "is {$path}"));
+        self::serveUntilTheEnd(
+            $server,
+            $reader,
+            static fn(string $path): OutgoingResponse => new OutgoingResponse(200, "is {$path}"),
+        );
 
         self::assertSame('is /metrics', file_get_contents($file));
     }
@@ -34,9 +38,9 @@ final class MetricsServerTest extends TestCase
         fwrite($connection, "GET / HTTP/1.1\r\n\r\n");
         $start = hrtime(true);
 
-        $server->serve(1.0, static fn(): Response => new Response(200, (string) sleep(3)));
+        $server->serve(1.0, static fn(): OutgoingResponse => new OutgoingResponse(200, (string) sleep(3)));
         [$reader, $file] = self::reader($address);
-        self::serveUntilTheEnd($server, $reader, static fn(): Response => new Response(200, 'quick'));
+        self::serveUntilTheEnd($server, $reader, static fn(): OutgoingResponse => new OutgoingResponse(200, 'quick'));
 
         self::assertSame('quick', file_get_contents($file));
         self::assertLessThan(2_500_000_000, hrtime(true) - $start);
@@ -47,11 +51,12 @@ final class MetricsServerTest extends TestCase
         $address = Service::closed();
         $server = MetricsServer::listen($address);
         $silent = array_map(static fn(): mixed => stream_socket_client("tcp://{$address}"), range(1, 8));
-        array_map(static fn() => $server->serve(1.0, static fn(): Response => new Response(204)), $silent);
+        $answer = static fn(): OutgoingResponse => new OutgoingResponse(204);
+        array_map(static fn() => $server->serve(1.0, $answer), $silent);
         $late = stream_socket_client("tcp://{$address}");
         self::assertIsResource($late);
 
-        $server->serve(1.0, static fn(): Response => new Response(204));
+        $server->serve(1.0, static fn(): OutgoingResponse => new OutgoingResponse(204));
 
         self::assertSame('', stream_get_contents($late));
     }
@@ -85,7 +90,7 @@ final class MetricsServerTest extends TestCase
         $reader = stream_socket_client("tcp://{$address}");
         self::assertIsResource($reader);
         fwrite($reader, "GET / HTTP/1.1\r\n\r\n");
-        $server->serve(1.0, static fn(): Response => new Response(200, (string) sleep(15)));
+        $server->serve(1.0, static fn(): OutgoingResponse => new OutgoingResponse(200, (string) sleep(15)));
 
         $server->closeThen(static fn() => Children::waitUntil(static fn(): bool => self::isFree($address)));
 
@@ -112,7 +117,7 @@ final class MetricsServerTest extends TestCase
         return [Children::start(static fn() => file_put_contents($file, (string) $read())), $file];
     }
 
-    /** @param Closure(string): Response $answer */
+    /** @param Closure(string): OutgoingResponse $answer */
     private static function serveUntilTheEnd(MetricsServer $server, ChildProcess $reader, Closure $answer): void
     {
         Children::waitUntil(static function () use ($server, $reader, $answer): bool {

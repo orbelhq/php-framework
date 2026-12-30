@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
-use Orbel\Http\Message\Response;
 use UnexpectedValueException;
 
 /**
@@ -17,12 +17,12 @@ final readonly class StoredResponse
 {
     public function __construct(public string $requestHash, public string $encrypted) {}
 
-    public static function of(IdempotencyKey $key, Response $response): self
+    public static function of(IdempotencyKey $key, OutgoingResponse $response): self
     {
         return new self($key->requestHash, $key->encrypter->encrypt(json_encode($response, JSON_THROW_ON_ERROR)));
     }
 
-    public function read(IdempotencyKey $key): Response
+    public function read(IdempotencyKey $key): OutgoingResponse
     {
         if ($this->requestHash !== $key->requestHash) {
             throw new Problem(422, 'idempotency_key_reused', 'This key was used for another request.');
@@ -43,6 +43,6 @@ final readonly class StoredResponse
             $texts[(string) $name] = $value;
         }
 
-        return new Response($status, $content, $texts);
+        return new OutgoingResponse($status, $content, $texts);
     }
 }

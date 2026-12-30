@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Mapping;
 
 use LogicException;
+use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\DomainError;
-use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Search;
 use ReflectionClass;
@@ -82,7 +82,7 @@ final readonly class Mapping
         try {
             $values = array_map(static fn(FieldMapping $part): mixed => $part->read($row), $this->parts);
             $this->constructor?->invokeArgs($object, [...$values, ...$lists]);
-        } catch (DomainError|InvalidNumber|ValueError $refusal) {
+        } catch (DomainError|InvalidDecimal|ValueError $refusal) {
             throw new UnexpectedValueException(
                 "The database holds a value that {$this->class->getName()} refuses.",
                 previous: $refusal,

@@ -55,10 +55,9 @@ final class ListItemsTest extends TestCase
         self::assertSame(['aside', 'new', 'waiting'], self::items($base));
     }
 
-    /** @param list<string> $events */
-    #[TestWith([100_000, []], '100,000 items')]
-    #[TestWith([100_001, ['schedule.limit_reached']], 'one more')]
-    public function testDoesTheFirstItemsAndTellsTheTeam(int $items, array $events): void
+    #[TestWith([100_000, 0], '100,000 items')]
+    #[TestWith([100_001, 1], 'one more')]
+    public function testDoesTheFirstItemsAndTellsTheTeam(int $items, int $warnings): void
     {
         $base = TestDatabase::withCrates('sqlite:');
         $logs = Reader::ofTheLogs();
@@ -66,7 +65,7 @@ final class ListItemsTest extends TestCase
         self::list($base, array_map(strval(...), range(1, $items)));
 
         self::assertCount(100_000, self::items($base));
-        self::assertSame($events, array_column($logs->lines(), 'event.name'));
+        self::assertSame($warnings, substr_count($logs->text(), '"event.name":"schedule.limit_reached"'));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
