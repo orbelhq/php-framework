@@ -68,14 +68,16 @@ final class Transfer
     {
         $trace = $traceparent === '' ? [] : ["traceparent: {$traceparent}"];
         // Without these two names, curl invents a type for an empty body, and waits before it sends a large one.
-        $silenced = ['Expect:', ...($request->header('Content-Type') === '' ? ['Content-Type:'] : [])];
-        $hasBody = $request->body !== '' || in_array($request->method, ['POST', 'PUT', 'PATCH'], true);
+        $hasNoType = $request->files === [] && $request->header('Content-Type') === '';
+        $silenced = ['Expect:', ...($hasNoType ? ['Content-Type:'] : [])];
+        $body = $request->bodyForCurl();
+        $hasBody = $body !== '' || in_array($request->method, ['POST', 'PUT', 'PATCH'], true);
 
         return [
             CURLOPT_CUSTOMREQUEST => $request->method,
             CURLOPT_NOBODY => $request->method === 'HEAD',
             CURLOPT_HTTPHEADER => [...$silenced, ...$request->headerLines(), ...$trace],
-        ] + ($hasBody ? [CURLOPT_POSTFIELDS => $request->body] : []);
+        ] + ($hasBody ? [CURLOPT_POSTFIELDS => $body] : []);
     }
 
     private function readHeader(string $line): int

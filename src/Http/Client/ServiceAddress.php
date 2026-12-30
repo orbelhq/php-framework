@@ -24,6 +24,19 @@ final readonly class ServiceAddress
     /** @param list<string> $privateHosts each `machine:port` of the network of the project */
     public static function of(string $given, array $privateHosts): self
     {
+        $address = self::read($given);
+        $isAllowed = in_array($address->hostAndPort, array_map(strtolower(...), $privateHosts), true);
+        $scheme = strstr($address->url, ':', before_needle: true);
+
+        if ($scheme !== 'https' && !($isAllowed && $scheme === 'http')) {
+            throw new LogicException("The call to {$address->hostAndPort} must use https (P16).");
+        }
+
+        return clone($address, ['isAllowed' => $isAllowed]);
+    }
+
+    public static function read(string $given): self
+    {
         $url = Url::parse($given);
         $host = $url?->getAsciiHost() ?? '';
 
@@ -35,13 +48,8 @@ final readonly class ServiceAddress
         }
 
         $hostAndPort = $host . ':' . ($url->getPort() ?? ($url->getScheme() === 'http' ? 80 : 443));
-        $isAllowed = in_array($hostAndPort, array_map(strtolower(...), $privateHosts), true);
 
-        if ($url->getScheme() !== 'https' && !($isAllowed && $url->getScheme() === 'http')) {
-            throw new LogicException("The call to {$hostAndPort} must use https (P16).");
-        }
-
-        return new self($url->toAsciiString(), $hostAndPort, $isAllowed);
+        return new self($url->toAsciiString(), $hostAndPort, isAllowed: false);
     }
 
     public function lookUp(): CheckedAddress

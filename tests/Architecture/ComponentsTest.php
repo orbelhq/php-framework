@@ -26,7 +26,8 @@ final class ComponentsTest extends TestCase
         'Container' => ['Discovery'],
         'Discovery' => ['Application', 'Config', 'Domain', 'Persistence', 'Routing'],
         'Domain' => [],
-        'Http/Client' => ['Http/Message', 'Validation'],
+        'Files' => [],
+        'Http/Client' => ['Files', 'Http/Message', 'Validation'],
         'Http/Message' => ['Application', 'Domain', 'Number', 'Validation'],
         'Http/Server' => [
             'Application', 'Domain', 'Http/Client', 'Http/Message', 'Number', 'Observability', 'Persistence', 'Routing',

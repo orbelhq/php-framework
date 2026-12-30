@@ -32,6 +32,8 @@ if (str_starts_with($path, '/text')) {
     return;
 }
 
+$uploads = array_filter(array_column($_FILES, 'tmp_name'), is_string(...));
+
 header('X-Shelf: a', replace: false);
 header('X-Shelf: b', replace: false);
 header('Content-Type: application/json');
@@ -41,4 +43,10 @@ echo json_encode([
     'url' => $_SERVER['REQUEST_URI'] ?? '',
     'headers' => array_change_key_case(getallheaders()),
     'body' => file_get_contents('php://input'),
+    'form' => $_POST,
+    'files' => [
+        'fields' => array_keys($_FILES),
+        'types' => array_column($_FILES, 'type', 'name'),
+        'contents' => array_map(file_get_contents(...), $uploads),
+    ],
 ], JSON_THROW_ON_ERROR);

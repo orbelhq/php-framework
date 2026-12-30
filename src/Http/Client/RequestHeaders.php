@@ -33,6 +33,11 @@ final readonly class RequestHeaders
         return $this->value($name) === '' ? $this->with([$name => $value]) : $this;
     }
 
+    public function has(string $name): bool
+    {
+        return isset($this->values[strtolower($name)]);
+    }
+
     public function value(string $name): string
     {
         return $this->values[strtolower($name)] ?? '';

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Client;
 
+use CURLStringFile;
 use LogicException;
+use Orbel\Files\FileContent;
 use SensitiveParameter;
 
 /** Each `with…()` gives another one, so a gateway can write once what comes back at each call. */
@@ -14,9 +16,19 @@ final class HttpRequest
         get => $this->content->text ?? '';
     }
 
+    /** @var array<string, int|string> */
+    public array $form {
+        get => $this->content->form ?? [];
+    }
+
+    /** @var array<string, FileContent> by field */
+    public array $files {
+        get => $this->content->files ?? [];
+    }
+
     /** @internal */
     public function __construct(
-        private readonly HttpClient $client,
+        private readonly Client $client,
         public readonly string $method = '',
         public readonly string $url = '',
         private readonly RequestHeaders $headers = new RequestHeaders(),
@@ -88,10 +100,16 @@ final class HttpRequest
         return $this->carrying(RequestBody::form($form));
     }
 
+    /** Sent as `multipart/form-data`, with the fields of `withForm()` and the other files. */
+    public function withFile(string $field, FileContent $file): self
+    {
+        return $this->carrying(RequestBody::file($field, $file));
+    }
+
     /** For a body that is neither JSON nor a form, such as `text/csv`. */
     public function withBody(#[SensitiveParameter] string $body, string $contentType): self
     {
-        return $this->withHeaders(['Content-Type' => $contentType])->carrying(new RequestBody($body, $contentType));
+        return $this->withHeaders(['Content-Type' => $contentType])->carrying(RequestBody::text($body, $contentType));
     }
 
     public function header(string $name): string
@@ -119,6 +137,15 @@ final class HttpRequest
         return $this->headers->lines();
     }
 
+    /**
+     * @internal
+     * @return string|array<string, int|string|CURLStringFile>
+     */
+    public function bodyForCurl(): string|array
+    {
+        return $this->content?->forCurl() ?? '';
+    }
+
     /** @return array{method: string, url: string} never a value that opens the service (B46) */
     public function __debugInfo(): array
     {
@@ -134,7 +161,11 @@ final class HttpRequest
             throw new LogicException("A call with {$method} has no body. Say what you want in withQuery() (B45).");
         }
 
-        return $this->client->send(clone($request, ['method' => $method, 'url' => $this->withItsQuery($url)]));
+        return $this->client->send(clone($request, [
+            'method' => $method,
+            'url' => $this->withItsQuery($url),
+            'headers' => $request->content?->addTypeTo($this->headers) ?? $this->headers,
+        ]));
     }
 
     private function withItsQuery(string $url): string
@@ -148,12 +179,6 @@ final class HttpRequest
 
     private function carrying(RequestBody $content): self
     {
-        if ($this->content !== null) {
-            throw new LogicException('This call already has a body. Give JSON, a form or a text, only one (B45).');
-        }
-
-        $headers = $this->headers->withDefault('Content-Type', $content->type);
-
-        return clone($this, ['content' => $content, 'headers' => $headers]);
+        return clone($this, ['content' => $this->content?->joinedWith($content) ?? $content]);
     }
 }

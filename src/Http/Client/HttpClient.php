@@ -6,13 +6,11 @@ namespace Orbel\Http\Client;
 
 use Closure;
 use LogicException;
+use Override;
 
 /** @internal */
-final readonly class HttpClient
+final readonly class HttpClient implements Client
 {
-    /** The service answers that it did nothing. */
-    private const array NOTHING_DONE = [401, 402, 403, 429, 503];
-
     /**
      * @param list<string> $privateHosts each `machine:port` of the network of the project
      * @param Closure(): bool $isInTransaction
@@ -26,6 +24,7 @@ final readonly class HttpClient
         private Breaker $breaker,
     ) {}
 
+    #[Override]
     public function send(HttpRequest $request): HttpResponse
     {
         if (($this->isInTransaction)()) {
@@ -55,7 +54,7 @@ final readonly class HttpClient
         $response = $this->watched($service, fn(): HttpResponse => $transfer->run($request, ($this->traceparent)()));
         $this->note($service, $response);
 
-        return self::accepted($response, "{$service} answered {$response->status}.");
+        return $response->orThrow("{$service} answered {$response->status}.");
     }
 
     /**
@@ -79,16 +78,5 @@ final readonly class HttpClient
         $response !== null && $response->status < 500
             ? $this->breaker->noteAnswer($service)
             : $this->breaker->noteFailure($service);
-    }
-
-    private static function accepted(HttpResponse $response, string $says): HttpResponse
-    {
-        if ($response->status >= 200 && $response->status < 300) {
-            return $response;
-        }
-
-        throw in_array($response->status, self::NOTHING_DONE, true)
-            ? new ServiceUnavailable($says, $response)
-            : new ServiceFailed($says, $response);
     }
 }
