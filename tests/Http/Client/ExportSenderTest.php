@@ -31,7 +31,7 @@ final class ExportSenderTest extends TestCase
         self::assertSame([true, false], [$hadWork, $sender->hasWork()]);
         self::assertCount(2, $service->sent);
         $first = array_first($service->sent);
-        self::assertSame(['POST', $export->address->url], [$first?->method, $first?->url]);
+        self::assertSame(['POST', $export->url], [$first?->method, $first?->url]);
         self::assertSame('application/x-sentry-envelope', $first?->header('Content-Type'));
         self::assertStringContainsString('sentry_key=k1', $first->header('X-Sentry-Auth'));
         self::assertStringContainsString('{"a":1}', $first->body);
@@ -70,7 +70,7 @@ final class ExportSenderTest extends TestCase
 
         self::assertCount(1, $service->sent);
         self::assertFalse($sender->hasWork());
-        self::assertSame($seconds, apcu_key_info("orbel:export-pause:{$export->address->url}")['ttl'] ?? 0);
+        self::assertSame($seconds, apcu_key_info("orbel:export-pause:{$export->url}")['ttl'] ?? 0);
     }
 
     public function testWaitsWhenTheNameOfTheServiceLeadsToThisMachine(): void
@@ -125,7 +125,7 @@ final class ExportSenderTest extends TestCase
 
         new ExportSender([$export], new HttpRequest(new FakeClient(new HttpResponse(500))))->send();
 
-        self::assertSame(60, apcu_key_info("orbel:export-loss:{$export->address->url}")['ttl'] ?? 0);
+        self::assertSame(60, apcu_key_info("orbel:export-loss:{$export->url}")['ttl'] ?? 0);
     }
 
     public function testLeavesASilentServiceAtTheEnd(): void

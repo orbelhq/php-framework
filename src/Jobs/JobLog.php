@@ -9,7 +9,6 @@ use Orbel\Observability\ExceptionFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
-use Orbel\Observability\TraceContext;
 use Throwable;
 
 /**
@@ -30,7 +29,6 @@ final readonly class JobLog
     public static function context(DeclaredJob $declared, Job $job): array
     {
         return [
-            ...TraceContext::from($job->trace)->fields(),
             'job.id' => $job->id,
             'job.action' => $declared->name,
             'job.event' => $job->event,
@@ -46,11 +44,9 @@ final readonly class JobLog
     /** Only a failure that nobody planned is written as an exception (O4). */
     public function notDone(Throwable $error, NextAttempt $next): void
     {
-        $isRefusal = $error instanceof DomainError;
-        // The sentence of a refusal can quote a person: only its code is written.
-        $fields = [...$this->duration(), 'error.type' => $isRefusal ? $error->errorCode() : $error::class];
+        $fields = [...$this->duration(), 'error.type' => self::errorType($error)];
 
-        if ($next->countsAFailure && !$isRefusal) {
+        if ($next->countsAFailure && !$error instanceof DomainError) {
             $this->isNews($next) ? Log::exception($error) : Log::write(LogRecord::failure(ExceptionFields::of($error)));
         }
 
@@ -59,6 +55,12 @@ final readonly class JobLog
             $next->countsAFailure => new LogRecord(Level::Warn, 'job.failed', 'A job will be tried again', $fields),
             default => new LogRecord(Level::Info, 'job.postponed', 'A job will be done later', $fields),
         });
+    }
+
+    /** The sentence of a refusal can quote a person: only its code is written. */
+    public static function errorType(Throwable $error): string
+    {
+        return $error instanceof DomainError ? $error->errorCode() : $error::class;
     }
 
     /** A person hears about the first failure of a job, then about the one after which it waits for them (O23). */

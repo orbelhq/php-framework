@@ -38,16 +38,19 @@ final class NewProject
 
     public static function thatCalls(string $service): string
     {
+        // Several tests write this project, and PHP knows a class once.
+        $action = 'AskSilence' . bin2hex(random_bytes(4));
+
         return self::with('src/Shop/EntryPoints/ShopRoutes.php', <<<PHP
             <?php
-            final class AskSilence
+            final class {$action}
             {
                 public function run(Orbel\Application\Caller \$caller): void
                 {
                     Orbel\Http\Client\Http::get('http://{$service}');
                 }
             }
-            Orbel\Routing\Route::post('/v1/silences', AskSilence::class, 204)
+            Orbel\Routing\Route::post('/v1/silences', {$action}::class, 204)
                 ->public()->outsideTransaction()->timeout('2 seconds');
             PHP);
     }

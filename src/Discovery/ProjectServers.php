@@ -60,6 +60,7 @@ final readonly class ProjectServers
             Proxies::at($this->settings->trustedProxies()),
             Origins::of($this->settings->allowedOrigins()),
             $this->metrics->requests,
+            $this->exports->tracer,
         );
 
         return new Server(

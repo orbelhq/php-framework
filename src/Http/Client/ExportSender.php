@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use LogicException;
+use Orbel\Observability\Export;
 use Orbel\Observability\ExportMessage;
-use Orbel\Observability\FailureExport;
 
 /**
  * Sends what observes the program, away from the threads that answer (O25). What a service refuses is lost.
@@ -31,13 +31,13 @@ final readonly class ExportSender
 
     private const int MOST_SECONDS_OF_A_PAUSE = 3_600;
 
-    /** @param list<FailureExport> $exports none when the project sends nothing */
+    /** @param list<Export> $exports none when the project sends nothing */
     public function __construct(private array $exports, private HttpRequest $request) {}
 
     public function hasWork(): bool
     {
-        return array_any($this->exports, static fn(FailureExport $export): bool
-            => !$export->isEmpty() && !apcu_exists(self::PAUSE . $export->address->url));
+        return array_any($this->exports, static fn(Export $export): bool
+            => !$export->isEmpty() && !apcu_exists(self::PAUSE . $export->url));
     }
 
     public function send(): void
@@ -59,11 +59,11 @@ final readonly class ExportSender
         }
     }
 
-    private function empty(FailureExport $export, int $seconds): void
+    private function empty(Export $export, int $seconds): void
     {
         $end = hrtime(true) + $seconds * 1_000_000_000;
 
-        while (hrtime(true) < $end && !apcu_exists(self::PAUSE . $export->address->url)) {
+        while (hrtime(true) < $end && !apcu_exists(self::PAUSE . $export->url)) {
             $message = $export->next();
 
             if ($message === null || !$this->isSent($export, $message, $end)) {
@@ -73,7 +73,7 @@ final readonly class ExportSender
     }
 
     /** @param int $end as `hrtime()` says it */
-    private function isSent(FailureExport $export, ExportMessage $message, int $end): bool
+    private function isSent(Export $export, ExportMessage $message, int $end): bool
     {
         $seconds = max(1, (int) ceil(($end - hrtime(true)) / 1e9));
 
@@ -94,9 +94,9 @@ final readonly class ExportSender
     }
 
     /** A service that is down for a day does not fill the logs. */
-    private function logLoss(FailureExport $export, LogicException|ServiceFailed|ServiceUnavailable $error): void
+    private function logLoss(Export $export, LogicException|ServiceFailed|ServiceUnavailable $error): void
     {
-        if (apcu_add(self::LOGGED . $export->address->url, true, self::SECONDS_BETWEEN_TWO_LOGS)) {
+        if (apcu_add(self::LOGGED . $export->url, true, self::SECONDS_BETWEEN_TWO_LOGS)) {
             $status = $error instanceof LogicException ? null : $error->response?->status;
             $export->logLoss($status === null ? $error::class : (string) $status);
         }

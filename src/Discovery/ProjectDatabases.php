@@ -8,6 +8,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
 use Orbel\Jobs\StoredJobs;
 use Orbel\Observability\Metrics;
+use Orbel\Observability\Tracer;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseCheck;
@@ -35,6 +36,7 @@ final readonly class ProjectDatabases
         private ProjectFolder $project,
         private ProjectNeeds $needs,
         private Substitutes $substitutes,
+        public Tracer $tracer,
     ) {
         $this->metrics = Metrics::ofTheProgram();
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
@@ -86,6 +88,6 @@ final readonly class ProjectDatabases
 
         $engine = DatabaseUrl::engine($setting->value, $address, $this->settings->allowedPrivateHosts());
 
-        return new Connection(($this->substitutes->engine)($engine), $this->metrics);
+        return new Connection(($this->substitutes->engine)($engine), $this->metrics, $this->tracer);
     }
 }

@@ -9,6 +9,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\ExportProcess;
+use Orbel\Jobs\JobAttempts;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
 use Orbel\Jobs\PlaceShare;
@@ -84,6 +85,8 @@ final readonly class ProjectWorker
             $this->clock,
         );
 
-        return new Worker($this->timedWork(), $waiting, $queue, $runner, $signals, $share, $this->clock);
+        $attempts = new JobAttempts($runner, $queue, $this->exports->tracer, $this->clock);
+
+        return new Worker($this->timedWork(), $waiting, $queue, $attempts, $signals, $share);
     }
 }

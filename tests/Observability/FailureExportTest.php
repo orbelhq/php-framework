@@ -17,7 +17,8 @@ final class FailureExportTest extends TestCase
 
         self::assertSame('https://sentry.example.com/api/42/envelope/', $message?->url);
         self::assertSame('application/x-sentry-envelope', $message->type);
-        self::assertSame($export->address->headers(), $message->headers);
+        $key = 'Sentry sentry_version=7, sentry_key=k1';
+        self::assertSame(['X-Sentry-Auth' => $key], $message->headers);
         self::assertStringMatchesFormat(<<<'TEXT'
             {"event_id":"%x","sent_at":"%d-%d-%dT%d:%d:%dZ"}
             {"type":"event","length":14}

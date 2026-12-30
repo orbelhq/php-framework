@@ -7,6 +7,7 @@ namespace Orbel\Http\Server;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Steps;
+use Orbel\Observability\Tracer;
 use Throwable;
 
 /**
@@ -21,16 +22,21 @@ final readonly class Exchanges
         private Proxies $proxies,
         private Origins $origins,
         private RequestMetrics $metrics,
+        private Tracer $tracer,
     ) {}
 
     public function open(): Exchange
     {
+        $steps = Steps::ofARequest(self::waiting());
+        $request = $this->request();
+
         return new Exchange(
-            $this->request(),
-            Steps::ofARequest(self::waiting()),
+            $request,
+            $steps,
             $this->isLocal,
             $this->origins,
             $this->metrics,
+            RequestTrace::begin($this->tracer, $request->header('traceparent')),
         );
     }
 

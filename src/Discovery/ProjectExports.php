@@ -8,14 +8,16 @@ use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallMetrics;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\CallTrace;
 use Orbel\Http\Client\ExportSender;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\JobCalls;
 use Orbel\Http\Client\ServiceAddress;
 use Orbel\Http\Client\ServiceUnavailable;
-use Orbel\Observability\FailureExport;
+use Orbel\Observability\Export;
 use Orbel\Observability\Metrics;
+use Orbel\Observability\Tracer;
 
 /**
  * What a project sends to the services that observe it.
@@ -26,16 +28,20 @@ final readonly class ProjectExports
 {
     public ExportSender $sender;
 
-    /** @var list<FailureExport> */
+    public Tracer $tracer;
+
+    /** @var list<Export> */
     private array $exports;
 
     public function __construct(private CoreSettings $settings, Metrics $metrics)
     {
-        $this->exports = array_values(array_filter([$settings->observation->failures()]));
+        $traces = $settings->observation->traces();
+        $this->tracer = new Tracer($traces);
+        $this->exports = array_values(array_filter([$settings->observation->failures(), $traces]));
         $this->sender = new ExportSender($this->exports, new HttpRequest(new HttpClient(
             $settings->allowedPrivateHosts(),
             static fn(): bool => false,
-            static fn(): string => '',
+            new CallTrace(new Tracer()),
             new CallTime(),
             new JobCalls(),
             new Breaker(),
@@ -47,7 +53,7 @@ final readonly class ProjectExports
     public function refusePrivateAddress(): void
     {
         foreach ($this->exports as $export) {
-            $address = ServiceAddress::of($export->address->url, $this->settings->allowedPrivateHosts());
+            $address = ServiceAddress::of($export->url, $this->settings->allowedPrivateHosts());
 
             try {
                 $address->lookUp();

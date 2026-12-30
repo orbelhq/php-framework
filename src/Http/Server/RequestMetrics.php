@@ -18,6 +18,8 @@ use Orbel\Observability\Steps;
  */
 final readonly class RequestMetrics
 {
+    public const string OTHER = '_OTHER';
+
     /** Any other method has one label, because a caller can invent them without end (O19). */
     private const array METHODS = [
         'GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE', 'QUERY',
@@ -27,11 +29,15 @@ final readonly class RequestMetrics
 
     public function count(Request $request, OutgoingResponse $response, Steps $steps): void
     {
-        $method = in_array($request->method, self::METHODS, true) ? $request->method : '_OTHER';
-        $labels = [$method, $steps->route, (string) $response->status];
+        $labels = [self::knownMethod($request->method), $steps->route, (string) $response->status];
 
         $this->metrics->observe(Metric::RequestDuration, $steps->seconds(), $labels);
         $steps->addTo($this->metrics);
+    }
+
+    public static function knownMethod(string $method): string
+    {
+        return in_array($method, self::METHODS, true) ? $method : self::OTHER;
     }
 
     /**

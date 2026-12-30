@@ -212,7 +212,10 @@ final class Transaction implements Source
 
     private function rollBack(): void
     {
-        $this->connection->rollBack();
+        if ($this->hasBegun || $this->broken !== null) {
+            $this->connection->rollBack();
+        }
+
         $this->hooks->rolledBack();
     }
 

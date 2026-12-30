@@ -11,11 +11,9 @@ final class SlowStatement
 {
     private const float MILLISECONDS = 500;
 
-    /** @param int $start what `hrtime(true)` said before the statement */
-    public static function notice(string $sql, int $start): void
+    /** @param float $duration in milliseconds */
+    public static function notice(string $sql, float $duration): void
     {
-        $duration = (hrtime(true) - $start) / 1e6;
-
         if ($duration < self::MILLISECONDS) {
             return;
         }

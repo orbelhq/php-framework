@@ -14,6 +14,7 @@ use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
 use Orbel\Jobs\JobAction;
+use Orbel\Jobs\JobAttempts;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
 use Orbel\Jobs\Listen;
@@ -26,6 +27,7 @@ use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerSignals;
 use Orbel\Observability\Metrics;
+use Orbel\Observability\Tracer;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Jobs\Bakery\BreadId;
@@ -95,16 +97,15 @@ final readonly class Workshop
         return $this->worker($signals)->workOnce(self::heartbeat()) !== null;
     }
 
-    public function worker(WorkerSignals $signals = new WorkerSignals()): Worker
+    public function worker(WorkerSignals $signals = new WorkerSignals(), Tracer $tracer = new Tracer()): Worker
     {
         return new Worker(
             $this->timedWork(),
             $this->waiting(),
             $this->queue(),
-            $this->runner(signals: $signals),
+            new JobAttempts($this->runner(signals: $signals), $this->queue(), $tracer, new SystemClock()),
             $signals,
             new PlaceShare(self::folder(), 2),
-            new SystemClock(),
         );
     }
 

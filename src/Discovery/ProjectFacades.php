@@ -8,12 +8,12 @@ use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallMetrics;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\CallTrace;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\JobCalls;
 use Orbel\Lock\Lock;
 use Orbel\Lock\OpenTransactions;
-use Orbel\Observability\Log;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
 
@@ -47,7 +47,7 @@ final readonly class ProjectFacades
         Http::start(($this->substitutes->calls)(new HttpClient(
             $this->settings->allowedPrivateHosts(),
             static fn(): bool => $transaction->isOpen,
-            Log::traceparent(...),
+            new CallTrace($this->databases->tracer),
             $this->callTime,
             $this->jobCalls,
             new Breaker(),
