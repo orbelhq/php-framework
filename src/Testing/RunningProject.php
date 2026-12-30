@@ -64,6 +64,6 @@ final readonly class RunningProject
 
     public function runJobs(): void
     {
-        $this->calls->failOnACallDuring(fn() => new DueJobs()->run($this->composition->root()->worker(...)));
+        $this->calls->failOnACallDuring(fn() => new DueJobs()->run($this->composition->root()->workerSharing(...)));
     }
 }

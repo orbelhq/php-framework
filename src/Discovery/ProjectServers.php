@@ -12,8 +12,10 @@ use Orbel\Http\Server\Exchanges;
 use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\Server;
+use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Observability\Steps;
+use Orbel\Security\Servers;
 
 /**
  * Builds what listens to the callers of a project, in one thread.
@@ -27,13 +29,31 @@ final readonly class ProjectServers
         private ProjectDatabases $databases,
         private ProjectRequests $requests,
         private ProjectMetrics $metrics,
+        private ProjectExports $exports,
+        private Cleaning $cleaning,
     ) {}
+
+    public static function checkSettings(CoreSettings $settings): void
+    {
+        $settings->check();
+        Proxies::at($settings->trustedProxies());
+        Origins::of($settings->allowedOrigins());
+    }
+
+    /** @param Closure(Request, Steps): OutgoingResponse $response */
+    public function ofTheApi(Closure $response): Server
+    {
+        return $this->answering($response, function (): void {
+            new Servers($this->databases->transaction)->refresh();
+            $this->cleaning->runAfterAnAnswer();
+        });
+    }
 
     /**
      * @param Closure(Request, Steps): OutgoingResponse $response
      * @param Closure(): void $workAfterAnAnswer
      */
-    public function ofTheApi(Closure $response, Closure $workAfterAnAnswer): Server
+    private function answering(Closure $response, Closure $workAfterAnAnswer): Server
     {
         $exchanges = new Exchanges(
             $this->settings->isLocal(),
@@ -54,12 +74,21 @@ final readonly class ProjectServers
     /** Shows the numbers of all the threads (O17). */
     public function ofTheMetrics(): Server
     {
-        return $this->ofTheApi($this->metrics->answer(...), static function (): void {});
+        return $this->answering($this->metrics->answer(...), static function (): void {});
     }
 
     public function ofTheRequestsThatWaitedTooLong(): Server
     {
-        return $this->ofTheApi($this->requests->busyServer()->refuse(...), static function (): void {});
+        return $this->answering($this->requests->busyServer()->refuse(...), static function (): void {});
+    }
+
+    /** The server calls itself each second, and this thread sends what the others kept (O25). */
+    public function ofTheExports(): Server
+    {
+        return $this->answering(
+            static fn(): OutgoingResponse => new OutgoingResponse(204),
+            $this->exports->sender->send(...),
+        );
     }
 
     public function healthOfTheWorker(): WorkerHealth

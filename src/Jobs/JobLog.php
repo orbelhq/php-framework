@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Jobs;
 
 use Orbel\Domain\Error\DomainError;
+use Orbel\Observability\ExceptionFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
@@ -20,7 +21,7 @@ final readonly class JobLog
 {
     private int $start;
 
-    public function __construct()
+    public function __construct(private Attempt $attempt)
     {
         $this->start = hrtime(true);
     }
@@ -50,7 +51,7 @@ final readonly class JobLog
         $fields = [...$this->duration(), 'error.type' => $isRefusal ? $error->errorCode() : $error::class];
 
         if ($next->countsAFailure && !$isRefusal) {
-            Log::exception($error);
+            $this->isNews($next) ? Log::exception($error) : Log::write(LogRecord::failure(ExceptionFields::of($error)));
         }
 
         Log::write(match (true) {
@@ -58,6 +59,12 @@ final readonly class JobLog
             $next->countsAFailure => new LogRecord(Level::Warn, 'job.failed', 'A job will be tried again', $fields),
             default => new LogRecord(Level::Info, 'job.postponed', 'A job will be done later', $fields),
         });
+    }
+
+    /** A person hears about the first failure of a job, then about the one after which it waits for them (O23). */
+    private function isNews(NextAttempt $next): bool
+    {
+        return $this->attempt->failures === 0 || $next->isSetAside();
     }
 
     /** @return array<string, float> */

@@ -8,6 +8,7 @@ use Orbel\Jobs\Listen;
 use Orbel\Lock\LockTaken;
 use Orbel\Tests\Jobs\Bakery\BreadIsStale;
 use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Observability\Reports;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -87,6 +88,37 @@ final class JobLogTest extends TestCase
 
         self::assertSame([], $logs->lines());
         self::assertCount(1, $workshop->jobs());
+    }
+
+    public function testReportsTheFirstFailureOfAJobThenTheLastOne(): void
+    {
+        $reports = Reports::ofTheLogs();
+        $base = TestDatabase::withCrates('sqlite:');
+        $workshop = Workshop::selling($base, static fn() => throw new RuntimeException('The oven is cold.'));
+        $workshop->record('b1');
+
+        $sent = [];
+
+        while ($workshop->work()) {
+            $sent[] = count($reports->messages());
+            $base->prepare("UPDATE background_jobs SET available_at = '2000-01-01' WHERE available_at IS NOT NULL");
+        }
+
+        self::assertSame([1, ...array_fill(0, 14, 0), 1], $sent);
+    }
+
+    public function testReportsNoRefusal(): void
+    {
+        $reports = Reports::ofTheLogs();
+        $workshop = Workshop::selling(
+            TestDatabase::withCrates('sqlite:'),
+            static fn() => throw new BreadIsStale('The bread is stale.'),
+        );
+        $workshop->record('b1');
+
+        $workshop->work();
+
+        self::assertSame([], $reports->messages());
     }
 
     /** @return array{array<mixed>, array<mixed>} the two first lines */

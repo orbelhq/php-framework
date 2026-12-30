@@ -21,6 +21,7 @@ final class Logger
         public readonly ServiceResource $service = new ServiceResource(),
         private readonly Level $lowest = Level::Info,
         public readonly HiddenFields $hidden = new HiddenFields(),
+        private readonly ?FailureExport $failures = null,
     ) {
         $this->metrics = Metrics::ofTheProgram();
     }
@@ -36,6 +37,12 @@ final class Logger
 
         $isKept = $this->output->write(JsonLine::of(['timestamp' => $time->format('Y-m-d\TH:i:s.v\Z')] + $fields));
         $this->metrics->add($isKept ? Metric::LogLines : Metric::LogDropped, [$record->level->value]);
+    }
+
+    /** Without SENTRY_DSN, the logs alone tell it (O23). */
+    public function report(FailureReport $report): void
+    {
+        $this->failures?->keep($report->text($this->service, $this->context));
     }
 
     /**

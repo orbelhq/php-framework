@@ -120,7 +120,7 @@ final readonly class Worker
 
     private function attempt(JobAction $action, Job $job): JobResult
     {
-        $log = new JobLog();
+        $log = new JobLog($job->attempt);
 
         try {
             self::refuseADeadlyJob($job);

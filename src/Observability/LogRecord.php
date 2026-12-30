@@ -15,6 +15,12 @@ final readonly class LogRecord
         private array $fields,
     ) {}
 
+    /** @param array<string, mixed> $fields */
+    public static function failure(array $fields): self
+    {
+        return new self(Level::Error, 'exception', 'Something failed', $fields);
+    }
+
     /**
      * Its own names come first, so that no field can replace them.
      *

@@ -34,4 +34,13 @@ final class FatalErrorFieldsTest extends TestCase
         self::assertSame('exit', $fields['exception.type'] ?? '');
         self::assertStringNotContainsString('Undefined key', implode('', $fields));
     }
+
+    public function testKeepsNoValueOfTheCalls(): void
+    {
+        $text = "Uncaught RuntimeException: No stock in /app/a.php:7\nStack trace:\n#0 pay('secret')";
+
+        $fields = FatalErrorFields::of(['type' => E_ERROR, 'message' => $text, 'file' => '/app/a.php', 'line' => 7]);
+
+        self::assertSame('Uncaught RuntimeException: No stock in /app/a.php:7', $fields['exception.message']);
+    }
 }

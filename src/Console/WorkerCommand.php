@@ -6,6 +6,7 @@ namespace Orbel\Console;
 
 use Closure;
 use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Jobs\ExportProcess;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\MetricsServer;
 use Orbel\Jobs\Worker;
@@ -29,6 +30,7 @@ final readonly class WorkerCommand implements Command
         private int $places,
         private ReadSide $database,
         private MemoryLimit $memory,
+        private ExportProcess $exports,
     ) {}
 
     #[Override]
@@ -68,9 +70,11 @@ final readonly class WorkerCommand implements Command
         $group = new WorkerGroup($this->files, $this->places, $signals, $doJobs);
         $answer = fn(string $path): OutgoingResponse => $this->health->answer($path, $group);
 
-        $group->run(static function () use ($metrics, $answer, $look): void {
+        $group->run(function () use ($metrics, $answer, $look): void {
             $metrics->serve(self::SECONDS_BETWEEN_TWO_LOOKS, $answer);
+            $this->exports->look($metrics->closeThen(...));
             $look();
         }, $this->memory);
+        $this->exports->sendTheRest();
     }
 }

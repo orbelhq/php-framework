@@ -72,6 +72,7 @@ final readonly class ServeCommand implements Command
             'DATABASE_CONNECTIONS' => (string) $this->settings->connections(),
             'PORT' => (string) $this->settings->port(),
             'METRICS_HOST' => $this->settings->metricsHost(),
+            'METRICS_ADDRESS' => $this->settings->metricsAddress(),
             'METRICS_PORT' => (string) $this->settings->metricsPort(),
             'SHUTDOWN_DELAY' => $this->settings->isLocal() ? '0s' : '5s',
         ]);

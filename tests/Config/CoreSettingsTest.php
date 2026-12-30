@@ -129,7 +129,7 @@ final class CoreSettingsTest extends TestCase
 
     public function testHidesTheFieldsThatTheProjectAdds(): void
     {
-        $hidden = new CoreSettings(['LOG_HIDDEN_FIELDS' => 'diagnosis, birth_date'])->logger()->hidden;
+        $hidden = new CoreSettings(['LOG_HIDDEN_FIELDS' => 'diagnosis, birth_date'])->observation->logger()->hidden;
 
         $shown = $hidden->hide(['diagnosis' => 'flu', 'patient.birthDate' => '1990-01-02', 'password' => 'x']);
 
@@ -141,8 +141,12 @@ final class CoreSettingsTest extends TestCase
     {
         $settings = new CoreSettings(['SERVICE_NAME' => 'shop', 'SERVICE_VERSION' => '1.4.0']);
 
-        self::assertEquals(new ServiceResource('shop', '1.4.0', 'production'), $settings->logger()->service);
-        self::assertEquals(new ServiceResource('app', 'dev', 'production'), new CoreSettings([])->logger()->service);
+        $usual = new CoreSettings([]);
+
+        self::assertEquals(
+            [new ServiceResource('shop', '1.4.0', 'production'), new ServiceResource('app', 'dev', 'production')],
+            [$settings->observation->logger()->service, $usual->observation->logger()->service],
+        );
     }
 
     #[TestDox('Names $name when its value is $value')]

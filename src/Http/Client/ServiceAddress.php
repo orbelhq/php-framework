@@ -29,7 +29,10 @@ final readonly class ServiceAddress
         $scheme = strstr($address->url, ':', before_needle: true);
 
         if ($scheme !== 'https' && !($isAllowed && $scheme === 'http')) {
-            throw new LogicException("The call to {$address->hostAndPort} must use https (P16).");
+            throw new LogicException(
+                "The call to {$address->hostAndPort} must use https. If it is a service of your network, "
+                . 'write it in ALLOWED_PRIVATE_HOSTS (P16).',
+            );
         }
 
         return clone($address, ['isAllowed' => $isAllowed]);

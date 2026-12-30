@@ -8,10 +8,7 @@ use Closure;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
-use Orbel\Observability\FatalErrorFields;
-use Orbel\Observability\Level;
 use Orbel\Observability\Log;
-use Orbel\Observability\LogRecord;
 use Orbel\Observability\MemoryLimit;
 use Orbel\Observability\Steps;
 
@@ -117,8 +114,7 @@ final class Server
         self::discardOutput();
         ($this->stopWaiting)();
 
-        $fields = FatalErrorFields::of(error_get_last());
-        Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', $fields));
+        Log::fatalError(error_get_last());
 
         if ($this->exchange !== null) {
             self::answerAFailure($this->exchange);

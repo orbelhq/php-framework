@@ -7,6 +7,7 @@ namespace Orbel;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectServers;
 use Orbel\Observability\Log;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -17,10 +18,10 @@ final class Orbel
     {
         $start = Steps::ofAStart();
         $settings = new CoreSettings(getenv());
-        Log::start($settings->logger());
+        Log::start($settings->observation->logger());
 
         $start->enter(StartStep::Settings);
-        CompositionRoot::checkSettings($settings);
+        ProjectServers::checkSettings($settings);
 
         $start->enter(StartStep::Discovery);
         $project = new CompositionRoot($settings, new ProjectFolder($root));
@@ -29,8 +30,11 @@ final class Orbel
         match ($_SERVER['THREAD'] ?? '') {
             'metrics' => $project->servers->ofTheMetrics()->runInSilence(),
             'busy' => $project->servers->ofTheRequestsThatWaitedTooLong()->runInSilence(),
+            'exports' => $project->servers->ofTheExports()->runInSilence(),
             default => self::serveTheApi($project, $start),
         };
+
+        $project->exports->sender->sendTheRest();
     }
 
     private static function serveTheApi(CompositionRoot $project, Steps $start): void
@@ -50,6 +54,6 @@ final class Orbel
         $settings = new CoreSettings(getenv());
         $commands = CompositionRoot::commands($settings, new ProjectFolder($root));
 
-        return new Commands($settings->logger(...), $commands)->run(array_slice($words, 1));
+        return new Commands($settings->observation->logger(...), $commands)->run(array_slice($words, 1));
     }
 }

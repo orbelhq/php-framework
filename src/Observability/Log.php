@@ -54,7 +54,18 @@ final class Log
     /** @internal */
     public static function exception(Throwable $error): void
     {
-        self::write(new LogRecord(Level::Error, 'exception', 'Something failed', ExceptionFields::of($error)));
+        self::write(LogRecord::failure(ExceptionFields::of($error)));
+        self::logger()->report(FailureReport::of($error));
+    }
+
+    /**
+     * @internal
+     * @param ?array{type: int, message: string, file: string, line: int, ...} $last what `error_get_last` gives
+     */
+    public static function fatalError(?array $last): void
+    {
+        self::write(LogRecord::failure(FatalErrorFields::of($last)));
+        self::logger()->report(FailureReport::ofAFatalError($last));
     }
 
     /** @internal */
