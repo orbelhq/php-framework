@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
+use DateTimeImmutable;
 use LogicException;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement;
@@ -18,6 +19,9 @@ final readonly class ChosenSessionStore
 {
     private const string FIND = 'SELECT since FROM session_store WHERE name = ?';
 
+    /** All the threads of a server share what they read. */
+    private const int SECONDS_KEPT = 2;
+
     /**
      * @param Source $reads for a check that waits for no other transaction
      * @param string $name the word of SESSION_STORE
@@ -30,7 +34,7 @@ final readonly class ChosenSessionStore
         $this->transaction->run(function (): void {
             $this->transaction->lock('session_store');
 
-            if ($this->isNotedIn($this->transaction)) {
+            if ($this->momentIn($this->transaction) !== null) {
                 return;
             }
 
@@ -43,34 +47,50 @@ final readonly class ChosenSessionStore
         });
     }
 
-    /**
-     * The start did not check a database that was silent. A server that was right stays so: a deployment that moves
-     * the sessions does not stop the ones that still run.
-     */
+    /** The start did not check a database that was silent. */
     public function refuseChangeOnce(): void
     {
-        $key = "orbel:sessions-are-in:{$this->name}";
+        $this->since();
+    }
 
-        if (apcu_fetch($key) === true) {
-            return;
+    /**
+     * A server that was right stays so: a deployment that moves the sessions does not stop the ones that still run.
+     * They see the new moment when the sessions come back.
+     */
+    public function since(): DateTimeImmutable
+    {
+        $key = "orbel:sessions-are-in:{$this->name}";
+        $known = apcu_fetch($key);
+
+        if ($known instanceof DateTimeImmutable && !apcu_add("{$key}:read", true, self::SECONDS_KEPT)) {
+            return $known;
         }
 
-        $this->refuseChange();
-        apcu_store($key, true);
+        $since = $known instanceof DateTimeImmutable
+            ? $this->momentIn($this->reads) ?? $known
+            : $this->noted();
+        apcu_store($key, $since);
+
+        return $since;
     }
 
     public function refuseChange(): void
     {
-        if (!$this->isNotedIn($this->reads)) {
-            throw new LogicException(
-                "SESSION_STORE is \"{$this->name}\", and the sessions were not kept there until now. "
-                . 'Run: orbel migrate. Everybody will sign in again (J12).',
-            );
-        }
+        $this->noted();
     }
 
-    private function isNotedIn(Source $source): bool
+    private function noted(): DateTimeImmutable
     {
-        return $source->rows(Statement::of(self::FIND, [$this->name])) !== [];
+        return $this->momentIn($this->reads) ?? throw new LogicException(
+            "SESSION_STORE is \"{$this->name}\", and the sessions were not kept there until now. "
+            . 'Run: orbel migrate. Everybody will sign in again (J12).',
+        );
+    }
+
+    private function momentIn(Source $source): ?DateTimeImmutable
+    {
+        $rows = $source->rows(Statement::of(self::FIND, [$this->name]));
+
+        return $rows === [] ? null : $rows[0]->time('since');
     }
 }

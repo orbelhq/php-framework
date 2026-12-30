@@ -9,9 +9,10 @@ use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
+use Override;
 
 /** @internal */
-final readonly class SqlSessions
+final readonly class SqlSessions implements SessionStore
 {
     /** The sessions opened before they moved here are over (J12). */
     public const string IS_OPEN = 'expires_at > ? '
@@ -31,7 +32,7 @@ final readonly class SqlSessions
     /** @param Source $reads for a request that is not in a transaction yet */
     public function __construct(private Transaction $transaction, private Source $reads, private int $perUser) {}
 
-    /** It also ends the oldest one of a user who has too many. */
+    #[Override]
     public function add(string $tokenHash, Session $session): void
     {
         $id = SessionId::new();
@@ -51,7 +52,7 @@ final readonly class SqlSessions
             ->removeBatch($this->transaction, $session->requestedAt);
     }
 
-    /** @return string the identifier of the user, empty when this session is over */
+    #[Override]
     public function userId(string $tokenHash, DateTimeImmutable $now): string
     {
         $rows = $this->reads->rows(Statement::of(self::HOLDER, [$tokenHash, $now]));
@@ -59,17 +60,19 @@ final readonly class SqlSessions
         return $rows === [] ? '' : $rows[0]->text('user_id');
     }
 
+    #[Override]
     public function remove(string $tokenHash): void
     {
         $this->transaction->execute('DELETE FROM user_sessions WHERE token_hash = ?', $tokenHash);
     }
 
-    /** @return bool whether this user has it */
+    #[Override]
     public function removeOne(string $userId, SessionId $id): bool
     {
         return $this->transaction->execute('DELETE FROM user_sessions WHERE id = ? AND user_id = ?', $id, $userId) > 0;
     }
 
+    #[Override]
     public function removeAll(string $userId): void
     {
         $this->transaction->execute('DELETE FROM user_sessions WHERE user_id = ?', $userId);

@@ -20,7 +20,7 @@ final readonly class StoreSettings
     public function check(): void
     {
         $this->keepsKeysInRedis();
-        $this->sessions();
+        $this->keepsSessionsInRedis();
         $this->countsInRedis();
         $this->locksInRedis();
     }
@@ -36,16 +36,9 @@ final readonly class StoreSettings
         return $this->isRedis(SettingName::IdempotencyStore);
     }
 
-    public function sessions(): string
+    public function keepsSessionsInRedis(): bool
     {
-        if ($this->isRedis(SettingName::SessionStore)) {
-            throw new InvalidArgumentException(
-                'SESSION_STORE is "redis", and this version only keeps the sessions in the database. '
-                . 'Write database, or remove the line (J12).',
-            );
-        }
-
-        return 'database';
+        return $this->isRedis(SettingName::SessionStore);
     }
 
     public function countsInRedis(): bool

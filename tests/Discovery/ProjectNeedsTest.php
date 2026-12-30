@@ -54,6 +54,14 @@ final class ProjectNeedsTest extends TestCase
         self::assertNotContains(TableModel::IdempotencyKeys, self::tables('', $settings));
     }
 
+    public function testAsksForNoTableOfTheSessionsThatRedisHolds(): void
+    {
+        $tables = self::tables('/accounts', ['SESSION_STORE' => 'redis', 'REDIS_URL' => 'redis://cache']);
+
+        self::assertNotContains(TableModel::UserSessions, $tables);
+        self::assertContains(TableModel::SessionStore, $tables);
+    }
+
     /**
      * @param array<string, string> $settings
      * @return list<TableModel>

@@ -10,8 +10,8 @@ use Psr\Clock\ClockInterface;
 /** @internal */
 final readonly class CallerCheck
 {
-    /** @param ?SqlSessions $sessions null when no action of the project opens one */
-    public function __construct(private ClockInterface $clock, private ?SqlSessions $sessions) {}
+    /** @param ?SessionStore $sessions null when no action of the project opens one */
+    public function __construct(private ClockInterface $clock, private ?SessionStore $sessions) {}
 
     /** @return Caller without an identifier when this header opens nothing */
     public function caller(string $authorization, string $address): Caller

@@ -11,7 +11,7 @@ use Orbel\Persistence\Transaction;
 /** @internal */
 final readonly class EndSession
 {
-    public function __construct(private SqlSessions $sessions, private Transaction $transaction) {}
+    public function __construct(private SessionStore $sessions, private Transaction $transaction) {}
 
     public function run(Caller $caller, SessionId $sessionId): void
     {

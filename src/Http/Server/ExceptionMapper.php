@@ -20,6 +20,7 @@ use Orbel\Persistence\ReplicaUnavailable;
 use Orbel\Persistence\StaleObject;
 use Orbel\Security\ConcurrencyLimitReached;
 use Orbel\Security\RevocationUnfinished;
+use Orbel\Security\SessionsUnavailable;
 use Orbel\Security\WeakPassword;
 use Orbel\Security\WrongCredentials;
 use Orbel\Validation\ErrorCode;
@@ -80,6 +81,7 @@ final class ExceptionMapper
             $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
             $error instanceof WrongCredentials => self::unauthorized($error),
             $error instanceof ConcurrencyLimitReached, $error instanceof RevocationUnfinished => Problem::busy(),
+            $error instanceof SessionsUnavailable => Problem::unavailable(SessionsUnavailable::RETRY_AFTER),
             default => null,
         };
     }

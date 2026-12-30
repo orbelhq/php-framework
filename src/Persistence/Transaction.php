@@ -7,7 +7,6 @@ namespace Orbel\Persistence;
 use Closure;
 use DateTimeImmutable;
 use LogicException;
-use Orbel\Observability\Log;
 use Override;
 use Throwable;
 
@@ -34,13 +33,12 @@ final class Transaction implements Source
 
     private ?int $expected = null;
 
-    /** @var list<Closure(): void> */
-    private array $undoings = [];
+    private readonly TransactionHooks $hooks;
 
-    /** @var list<Closure(): void> */
-    private array $following = [];
-
-    public function __construct(private readonly Connection $connection) {}
+    public function __construct(private readonly Connection $connection)
+    {
+        $this->hooks = new TransactionHooks();
+    }
 
     /**
      * Two transactions can wait for each other: the one that the database cancelled starts again.
@@ -59,24 +57,9 @@ final class Transaction implements Source
         [$this->isolation, $this->expected] = [$isolation, $expected];
 
         $result = new Retry(Failure::Deadlock, self::TRIES, self::MAX_WAIT)->run(fn(): mixed => $this->once($work));
-        [$following, $this->following] = [$this->following, []];
-        array_map(self::follow(...), $following);
+        $this->hooks->committed();
 
         return $result;
-    }
-
-    /**
-     * Everything is stored, so the caller never receives this error.
-     *
-     * @param Closure(): void $work
-     */
-    private static function follow(Closure $work): void
-    {
-        try {
-            $work();
-        } catch (Throwable $error) {
-            Log::exception($error);
-        }
     }
 
     #[Override]
@@ -130,7 +113,17 @@ final class Transaction implements Source
     /** @param Closure(): void $undo puts back what an object in memory said before this transaction */
     public function onRollback(Closure $undo): void
     {
-        $this->undoings[] = $undo;
+        $this->hooks->onRollback($undo);
+    }
+
+    /** @param Closure(): void $work it runs once the action succeeded, and nothing is stored when it fails */
+    public function beforeCommit(Closure $work): void
+    {
+        if (!$this->isOpen) {
+            throw new LogicException('Nothing is being stored, so nothing precedes it.');
+        }
+
+        $this->hooks->beforeCommit($work);
     }
 
     /** @param Closure(): void $work it runs once everything is stored, and can open a new transaction */
@@ -140,7 +133,7 @@ final class Transaction implements Source
             throw new LogicException('Nothing is being stored, so nothing follows it.');
         }
 
-        $this->following[] = $work;
+        $this->hooks->afterCommit($work);
     }
 
     public function registerChange(string $thing, int $version): void
@@ -202,18 +195,17 @@ final class Transaction implements Source
             return $result;
         } catch (Throwable $failure) {
             $this->rollBack();
-            $this->following = [];
 
             throw $failure;
         } finally {
-            [$this->isOpen, $this->undoings] = [false, []];
+            $this->isOpen = false;
         }
     }
 
     private function rollBack(): void
     {
         $this->connection->rollBack();
-        array_map(static fn(Closure $undo) => $undo(), array_reverse($this->undoings));
+        $this->hooks->rolledBack();
     }
 
     private function commit(): void
@@ -228,6 +220,8 @@ final class Transaction implements Source
                 . 'Save it, even when nothing changed (P6).',
             );
         }
+
+        $this->hooks->committing();
 
         if ($this->hasBegun) {
             $this->store();
