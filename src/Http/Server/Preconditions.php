@@ -15,6 +15,5 @@ final readonly class Preconditions
     public function __construct(
         public ?int $version = null,
         public ?IdempotencyKey $key = null,
-        public string $requestHash = '',
     ) {}
 }

@@ -54,14 +54,23 @@ final class StoreSettingsTest extends TestCase
         self::stores([$name => 'redis'])->check();
     }
 
-    #[TestWith(['SESSION_STORE'])]
-    #[TestWith(['IDEMPOTENCY_STORE'])]
-    public function testRefusesWhatThisVersionDoesNotKeepInRedis(string $name): void
+    public function testRefusesTheSessionsInRedis(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("{$name} is \"redis\", and this version only keeps");
+        $this->expectExceptionMessage('SESSION_STORE is "redis", and this version only keeps');
 
-        self::stores(['REDIS_URL' => self::REDIS, $name => 'redis'])->check();
+        self::stores(['REDIS_URL' => self::REDIS, 'SESSION_STORE' => 'redis'])->check();
+    }
+
+    /** @param list<bool> $expected */
+    #[TestWith(['', [false, false]], 'nowhere')]
+    #[TestWith(['database', [true, false]])]
+    #[TestWith(['redis', [false, true]])]
+    public function testKeepsTheKeysInOnePlace(string $store, array $expected): void
+    {
+        $stores = self::stores(['REDIS_URL' => self::REDIS, 'IDEMPOTENCY_STORE' => $store]);
+
+        self::assertSame($expected, [$stores->keepsKeysInDatabase(), $stores->keepsKeysInRedis()]);
     }
 
     /** @param array<string, string> $values */

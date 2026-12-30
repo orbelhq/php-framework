@@ -43,15 +43,19 @@ final readonly class ActionRunner
         }
 
         $version = $route->checksIfMatch ? IfMatch::read($request) : null;
-        $key = IdempotencyKey::of($request, $caller);
 
-        return new Preconditions($version, $key, (string) $key?->requestHash($request, $route->maxBytes));
+        return new Preconditions($version, IdempotencyKey::of($request, $caller, $route));
     }
 
     /** @param Closure(): Response $action */
     public function run(Route $route, Preconditions $preconditions, Closure $action): Response
     {
-        return $this->transaction->run($route, $this->once($preconditions, $action), $preconditions->version);
+        [$idempotency, $key] = [$this->idempotency, $preconditions->key];
+        $transaction = fn(Closure $work): Response => $this->transaction->run($route, $work, $preconditions->version);
+
+        return $key === null || $idempotency === null
+            ? $transaction($action)
+            : $idempotency->once($key, $transaction, $action);
     }
 
     /** A caller whose key is ignored would believe that it can send the request again. */
@@ -66,18 +70,5 @@ final readonly class ActionRunner
     private function keepsTheAnswerOf(Route $route): bool
     {
         return $this->idempotency !== null && $route->isInTransaction && SignInMethod::of($route->action) === '';
-    }
-
-    /**
-     * @param Closure(): Response $action
-     * @return Closure(): Response
-     */
-    private function once(Preconditions $preconditions, Closure $action): Closure
-    {
-        [$idempotency, $key] = [$this->idempotency, $preconditions->key];
-
-        return $key === null || $idempotency === null
-            ? $action
-            : static fn(): Response => $idempotency->once($key, $preconditions->requestHash, $action);
     }
 }

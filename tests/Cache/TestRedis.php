@@ -31,6 +31,12 @@ final readonly class TestRedis
         return $redis;
     }
 
+    /** Another connection to the same Redis. */
+    public static function at(string $url): self
+    {
+        return new self($url);
+    }
+
     /** Nobody answers there. */
     public static function closed(): RedisClient
     {

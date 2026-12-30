@@ -19,26 +19,31 @@ final readonly class StoreSettings
 
     public function check(): void
     {
-        $this->isIdempotencyEnabled();
+        $this->keepsKeysInRedis();
         $this->sessions();
         $this->countsInRedis();
         $this->locksInRedis();
     }
 
-    public function isIdempotencyEnabled(): bool
+    /** Without this setting, the API keeps no Idempotency-Key. */
+    public function keepsKeysInDatabase(): bool
     {
-        if ($this->values->text(SettingName::IdempotencyStore) === '') {
-            return false;
-        }
+        return $this->values->text(SettingName::IdempotencyStore) !== '' && !$this->keepsKeysInRedis();
+    }
 
-        $this->refuseRedis(SettingName::IdempotencyStore, 'keeps the keys', 'T2');
-
-        return true;
+    public function keepsKeysInRedis(): bool
+    {
+        return $this->isRedis(SettingName::IdempotencyStore);
     }
 
     public function sessions(): string
     {
-        $this->refuseRedis(SettingName::SessionStore, 'keeps the sessions', 'J12');
+        if ($this->isRedis(SettingName::SessionStore)) {
+            throw new InvalidArgumentException(
+                'SESSION_STORE is "redis", and this version only keeps the sessions in the database. '
+                . 'Write database, or remove the line (J12).',
+            );
+        }
 
         return 'database';
     }
@@ -77,15 +82,5 @@ final readonly class StoreSettings
         }
 
         return $store === 'redis';
-    }
-
-    private function refuseRedis(SettingName $name, string $work, string $rule): void
-    {
-        if ($this->isRedis($name)) {
-            throw new InvalidArgumentException(
-                "{$name->value} is \"redis\", and this version only {$work} in the database. "
-                . "Write database, or remove the line ({$rule}).",
-            );
-        }
     }
 }
