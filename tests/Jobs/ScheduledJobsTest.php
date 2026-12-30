@@ -129,7 +129,7 @@ final class ScheduledJobsTest extends TestCase
     /** @return list<string> the days of the jobs that are left */
     private static function days(TestDatabase $base): array
     {
-        $rows = $base->connection->rows(Statement::of('SELECT payload FROM background_jobs ORDER BY id', []));
+        $rows = $base->connection->rows(Statement::of('SELECT payload FROM background_jobs ORDER BY payload', []));
 
         return array_map(
             static fn(Row $row): string => substr($row->text('payload'), strlen('{"scheduledFor":"'), 10),
