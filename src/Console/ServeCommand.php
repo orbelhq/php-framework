@@ -9,6 +9,7 @@ use LogicException;
 use Orbel\Config\Settings;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseCheck;
+use Orbel\Security\ChosenSessionStore;
 use Override;
 use RuntimeException;
 
@@ -16,7 +17,12 @@ use RuntimeException;
 final readonly class ServeCommand implements Command
 {
     /** @param string $folder the only one that the server reads */
-    public function __construct(private Settings $settings, private DatabaseCheck $database, private string $folder) {}
+    public function __construct(
+        private Settings $settings,
+        private DatabaseCheck $database,
+        private string $folder,
+        private ?ChosenSessionStore $sessionStore,
+    ) {}
 
     /** The server takes the place of this process, so that it receives the order to stop. */
     #[Override]
@@ -55,6 +61,10 @@ final readonly class ServeCommand implements Command
 
         if (!$this->settings->isLocal()) {
             $this->database->warnAboutRights();
+        }
+
+        if (!$this->database->hasPendingMigrations()) {
+            $this->sessionStore?->refuseChange();
         }
     }
 

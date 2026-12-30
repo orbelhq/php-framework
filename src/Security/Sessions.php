@@ -19,6 +19,7 @@ final readonly class Sessions
         private Transaction $transaction,
         private SqlSessions $stored,
         private SessionRevocations $revocations,
+        private ChosenSessionStore $store,
         private int $days,
         private string $method,
     ) {}
@@ -31,6 +32,7 @@ final readonly class Sessions
     public function start(Caller $caller, string $userId, string $deviceName = ''): NewSession
     {
         $this->refuseMisuse($userId, $deviceName);
+        $this->store->refuseChangeOnce();
         $this->revocations->refuseEarlierRequest($userId, $caller->now);
 
         $token = BearerToken::random();

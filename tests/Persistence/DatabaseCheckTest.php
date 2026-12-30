@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
-use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseError;
-use Orbel\Persistence\Migration\Migrations;
 use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +18,7 @@ final class DatabaseCheckTest extends TestCase
         $reader = Reader::ofTheLogs();
         $base = TestDatabase::withCrates($server);
 
-        self::checkOf($base)->warnAboutRights();
+        $base->check()->warnAboutRights();
 
         $isServer = $base->connection->engine->name() !== 'sqlite';
         self::assertSame($isServer, str_contains($reader->text(), '"database.too_many_rights"'));
@@ -29,7 +27,7 @@ final class DatabaseCheckTest extends TestCase
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testRefusesADatabaseWithoutItsTables(string $server): void
     {
-        $check = self::checkOf(TestDatabase::empty($server));
+        $check = TestDatabase::empty($server)->check();
         $check->refuseUnsafeServer();
 
         $this->expectException(LogicException::class);
@@ -41,7 +39,7 @@ final class DatabaseCheckTest extends TestCase
     public function testLetsTheServerStartBeforeItsDatabase(): void
     {
         $reader = Reader::ofTheLogs();
-        $check = self::checkOf(TestDatabase::unreachable());
+        $check = TestDatabase::unreachable()->check();
 
         $check->tolerateSilence($check->refuseUnsafeServer(...));
 
@@ -56,21 +54,16 @@ final class DatabaseCheckTest extends TestCase
 
         $this->expectException(DatabaseError::class);
 
-        self::checkOf($base)->tolerateSilence(static fn() => $base->connection->script('SELECT nothing'));
+        $base->check()->tolerateSilence(static fn() => $base->connection->script('SELECT nothing'));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testRefusesAnAddressThatTheDatabaseRefuses(string $server): void
     {
-        $check = self::checkOf(TestDatabase::refused($server));
+        $check = TestDatabase::refused($server)->check();
 
         $this->expectException(DatabaseError::class);
 
         $check->tolerateSilence($check->refuseUnsafeServer(...));
-    }
-
-    private static function checkOf(TestDatabase $base): DatabaseCheck
-    {
-        return new DatabaseCheck($base->connection, Migrations::of($base->connection, TestDatabase::folder()));
     }
 }

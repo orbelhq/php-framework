@@ -13,6 +13,7 @@ use Orbel\Persistence\Reads;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Security\CallerCheck;
+use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\ListSessions;
 use Orbel\Security\ListSessionsInput;
 use Orbel\Security\NewSession;
@@ -36,18 +37,30 @@ final readonly class SessionCounter
     {
         $stored = new SqlSessions($database->transaction, $database->readSide, 3);
         $revocations = new SessionRevocations($database->transaction, $clock);
-        $this->sessions = new Sessions($database->transaction, $stored, $revocations, 2, 'password');
+        $store = new ChosenSessionStore($database->transaction, $database->readSide, 'database');
+        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $store, 2, 'password');
         $this->callers = new CallerCheck($clock, $stored);
     }
 
     public static function on(TestDatabase $database): self
     {
+        $database->transaction->run(static function () use ($database): void {
+            $database->transaction->execute("INSERT INTO session_store VALUES ('database', '2026-12-29 00:00:00')");
+        });
+
         return new self($database, new MovingClock());
+    }
+
+    public function moveTo(string $store): void
+    {
+        // The database keeps the milliseconds only, and a session can open in the same one.
+        usleep(2_000);
+        new ChosenSessionStore($this->database->transaction, $this->database->readSide, $store)->note();
     }
 
     public function onAnotherServer(): self
     {
-        return self::on($this->database->again());
+        return new self($this->database->again(), new MovingClock());
     }
 
     public function caller(): Caller

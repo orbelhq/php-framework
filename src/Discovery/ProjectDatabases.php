@@ -12,6 +12,9 @@ use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
+use Orbel\Persistence\ReadSide;
+use Orbel\Persistence\Transaction;
+use Orbel\Routing\RouteTransaction;
 use Psr\Clock\ClockInterface;
 
 /** @internal */
@@ -19,22 +22,33 @@ final readonly class ProjectDatabases
 {
     public Connection $main;
 
+    public Transaction $transaction;
+
+    public ReadSide $reads;
+
     public function __construct(
         private Settings $settings,
         private ProjectFolder $project,
         private ProjectNeeds $needs,
     ) {
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
+        $this->transaction = new Transaction($this->main);
+        $this->reads = new ReadSide($this->main, $this->replica(), $this->transaction);
     }
 
     /** A worker never holds two connections to the same database (P17). */
-    public function replica(): Connection
+    private function replica(): Connection
     {
         if ($this->settings->replicaUrl() === $this->settings->databaseUrl()) {
             return $this->main;
         }
 
         return $this->open(SettingName::DatabaseReplicaUrl, $this->settings->replicaUrl());
+    }
+
+    public function routeTransaction(): RouteTransaction
+    {
+        return new RouteTransaction($this->transaction, $this->reads);
     }
 
     public function migrations(): Migrations
@@ -44,7 +58,7 @@ final readonly class ProjectDatabases
 
     public function databaseCheck(): DatabaseCheck
     {
-        return new DatabaseCheck($this->main, $this->migrations());
+        return new DatabaseCheck($this->main, $this->reads, $this->migrations());
     }
 
     public function backupFiles(ClockInterface $clock): BackupFiles

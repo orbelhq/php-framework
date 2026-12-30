@@ -109,6 +109,18 @@ final class RunActionTest extends TestCase
         $site->command('run', 'PassCheckpoint', 'outcome=refused');
     }
 
+    public function testRefusesWhenTheSessionsMovedWithoutTheWordMigrate(): void
+    {
+        $base = TestDatabase::empty('sqlite:');
+        $site = new WitnessSite('request-order', $base);
+        $base->prepare('DELETE FROM session_store');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Run: orbel migrate');
+
+        $site->command('run', 'PassCheckpoint', 'outcome=done');
+    }
+
     public function testStoresWhatAnActionWithoutARouteSaves(): void
     {
         $base = TestDatabase::empty('sqlite:');

@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\Application\Caller;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
+use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\SessionFactory;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -39,7 +40,10 @@ final class SessionFactoryTest extends TestCase
     private static function open(TestDatabase $base, string $action): void
     {
         $clock = new MovingClock();
-        $sessions = new SessionFactory($base->transaction, $base->readSide, $clock, 2, 3)->sessionsFor($action);
+        [$transaction, $reads] = [$base->transaction, $base->readSide];
+        $store = new ChosenSessionStore($transaction, $reads, 'database');
+        $store->note();
+        $sessions = new SessionFactory($transaction, $reads, $clock, 2, 3, $store)->sessionsFor($action);
         $base->transaction->run(static fn() => $sessions->start(new Caller($clock->now()), 'ada'));
     }
 }

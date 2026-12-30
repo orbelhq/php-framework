@@ -18,8 +18,6 @@ use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
-use Orbel\Persistence\DatabaseCheck;
-use Orbel\Persistence\Migration\Migrations;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\RouteCollector;
@@ -47,7 +45,6 @@ final readonly class Site
         $base = $database ?? TestDatabase::empty('sqlite:');
         $this->clock = new MovingClock();
         $this->clientIp = '203.0.113.7';
-        $migrations = Migrations::of($base->connection, TestDatabase::folder());
         $all = RouteCollector::in($routes, 'The test')->routes;
         $build = static fn(string $class): object => new $class($base->database);
         $this->app = new App(
@@ -58,7 +55,7 @@ final readonly class Site
                 new Idempotency($base->transaction, $this->clock),
                 new CallTime(),
             ),
-            new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
+            new Readiness($base->check(), null),
             new CallerCheck($this->clock, null),
             RateLimiter::inDatabase($base->transaction, $requestsPerMinute, 12),
             Origins::of(['https://shop.example.com']),

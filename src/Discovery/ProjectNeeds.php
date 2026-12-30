@@ -19,6 +19,12 @@ use Orbel\Routing\SessionRoutes;
  */
 final readonly class ProjectNeeds
 {
+    private const array TABLES_OF_THE_SESSIONS = [
+        TableModel::UserSessions,
+        TableModel::SessionRevocations,
+        TableModel::SessionStore,
+    ];
+
     public bool $opensSessions;
 
     /** @var list<Route> with the ones that the core adds */
@@ -50,7 +56,7 @@ final readonly class ProjectNeeds
             TableModel::RateLimits,
             ...($this->settings->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
-            ...($this->opensSessions ? [TableModel::UserSessions, TableModel::SessionRevocations] : []),
+            ...($this->opensSessions ? self::TABLES_OF_THE_SESSIONS : []),
         ];
     }
 
