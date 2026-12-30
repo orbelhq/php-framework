@@ -14,6 +14,9 @@ use Throwable;
  */
 final class WorkerSignals
 {
+    /** The last two come from a terminal that closes, or that asks a program to leave at once. */
+    public const array ORDERS_TO_STOP = [SIGTERM, SIGINT, SIGHUP, SIGQUIT];
+
     /** The program has 25 seconds to stop (F19): the last ones interrupt again, then give the job back. */
     private const int SECONDS_TO_FINISH = 23;
 
@@ -33,8 +36,7 @@ final class WorkerSignals
     public function listen(): void
     {
         pcntl_async_signals(true);
-        pcntl_signal(SIGTERM, $this->stop(...));
-        pcntl_signal(SIGINT, $this->stop(...));
+        array_map(fn(int $order): bool => pcntl_signal($order, $this->stop(...)), self::ORDERS_TO_STOP);
         pcntl_signal(SIGALRM, $this->interrupt(...));
     }
 
@@ -98,7 +100,8 @@ final class WorkerSignals
         }
     }
 
-    private function stop(): void
+    /** What the system asks, or another part of this program that cannot go on. */
+    public function stop(): void
     {
         $isAlreadyStopping = $this->isStopping;
         $this->isStopping = true;

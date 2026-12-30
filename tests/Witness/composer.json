@@ -33,7 +33,11 @@
             "cp -r vendor accounts/",
             "cp -r vendor cache/",
             "cp -r vendor jobs/",
-            "cp -r vendor request-order/"
+            "cp -r vendor request-order/",
+            "rm -rf jobs/without-statistics",
+            "cp -r jobs without-statistics",
+            "rm -r without-statistics/src/Statistics",
+            "mv without-statistics jobs/"
         ]
     }
 }

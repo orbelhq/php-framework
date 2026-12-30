@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Console;
 
+use ErrorException;
+use Orbel\CompositionRoot;
+use Orbel\Config\Settings;
 use Orbel\Console\WorkerCommand;
+use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\Response;
 use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerHealth;
+use Orbel\Jobs\WorkerSignals;
 use Orbel\Persistence\Statement;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
+use Orbel\Tests\Jobs\Children;
 use Orbel\Tests\Jobs\Workshop;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -18,13 +24,14 @@ use Orbel\Tests\WitnessSite;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class WorkerCommandTest extends TestCase
 {
     #[Override]
     protected function tearDown(): void
     {
-        array_map(static fn(int $signal): bool => pcntl_signal($signal, SIG_DFL), [SIGTERM, SIGINT, SIGALRM]);
+        Children::leaveTheSignals();
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -64,6 +71,66 @@ final class WorkerCommandTest extends TestCase
         self::assertSame([], $workshop->jobs());
     }
 
+    public function testDoesTheJobsNextToTheServerAndStopsIt(): void
+    {
+        Reader::ofTheLogs();
+        $base = TestDatabase::withCrates('sqlite:');
+        $workshop = Workshop::selling($base, static function (): void {});
+        $workshop->record('b1');
+        $base->readSide->close();
+        $stop = self::stopWhenNoJobIsLeft($base);
+        $file = Workshop::folder() . '/served';
+
+        self::command($workshop, $base)->runWithServer(static function () use ($file): void {
+            Children::workThenDie(static function () use ($file): void {
+                file_put_contents($file, 'began');
+                self::waitForTheOrder();
+                file_put_contents($file, 'stopped');
+            });
+        });
+        pcntl_waitpid($stop, $status);
+
+        self::assertSame([], $workshop->jobs());
+        self::assertSame('stopped', file_get_contents($file));
+    }
+
+    public function testLeavesItsPortToNobodyWhenTheServerRuns(): void
+    {
+        Reader::ofTheLogs();
+        $workshop = Workshop::selling($base = TestDatabase::withCrates('sqlite:'), static function (): void {});
+        $base->readSide->close();
+        $file = Workshop::folder() . '/streams';
+        $before = count(get_resources('stream'));
+
+        try {
+            self::command($workshop, $base)->runWithServer(static function () use ($file): void {
+                file_put_contents($file, (string) count(get_resources('stream')));
+                posix_kill(posix_getpid(), SIGKILL);
+            });
+        } catch (RuntimeException) {
+            self::assertSame((string) $before, file_get_contents($file));
+        }
+    }
+
+    public function testStopsTheServerWhenTheWorkerFails(): void
+    {
+        $workshop = Workshop::selling($base = TestDatabase::withCrates('sqlite:'), static function (): void {});
+        $base->readSide->close();
+        $worker = self::command($workshop, $base, '/a folder that is missing/w');
+        set_error_handler(static fn(int $code, string $says) => throw new ErrorException($says));
+        $start = hrtime(true);
+
+        try {
+            $worker->runWithServer(static fn() => Children::workThenDie(static fn(): int => sleep(20)));
+        } catch (ErrorException $error) {
+            self::assertStringContainsString('No such file or directory', $error->getMessage());
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertLessThan(10_000_000_000, hrtime(true) - $start);
+    }
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testOpensOnePlaceForADatabaseWithOneWriter(string $server): void
     {
@@ -81,6 +148,28 @@ final class WorkerCommandTest extends TestCase
         self::assertCount(str_starts_with($server, 'sqlite') ? 1 : 4, (array) glob($files));
     }
 
+    public function testStartsWhileTheDatabaseIsSilent(): void
+    {
+        $logs = Reader::ofTheLogs();
+        $settings = new Settings([
+            'DATABASE_URL' => TestDatabase::unreachable()->address,
+            'TRUSTED_PROXIES' => 'none',
+            'METRICS_WORKER_PORT' => substr(Service::closed(), 10),
+        ]);
+        $commands = CompositionRoot::commands($settings, new ProjectFolder(dirname(__DIR__) . '/Witness/jobs'));
+        $worker = ($commands['worker'] ?? self::fail('The word is missing.'))();
+        $parent = posix_getpid();
+        $stop = Children::start(static function () use ($parent): void {
+            usleep(1_000_000);
+            posix_kill($parent, SIGTERM);
+        });
+
+        $worker->run([], static function (): void {});
+        Children::waitForEnd($stop);
+
+        self::assertContains('sys_startup', array_column($logs->lines(), 'event.name'));
+    }
+
     public function testRefusesToStartWhenAnotherProgramHasItsPort(): void
     {
         $port = substr(Service::address(), 10);
@@ -91,12 +180,21 @@ final class WorkerCommandTest extends TestCase
         $site->command('worker');
     }
 
-    private static function command(Workshop $workshop, TestDatabase $base): WorkerCommand
+    private static function waitForTheOrder(): void
+    {
+        $signals = new WorkerSignals();
+        $signals->listen();
+        Children::waitUntil(static fn(): bool => $signals->isStopping);
+    }
+
+    private static function command(Workshop $workshop, TestDatabase $base, string $files = ''): WorkerCommand
     {
         $metrics = new JobMetrics($base->readSide, $base->connection->engine);
         $health = new WorkerHealth(Service::closed(), static fn(): Response => new Response(204), $metrics);
 
-        return new WorkerCommand($workshop->worker(), $health, Workshop::folder() . '/w', 1, $base->readSide);
+        $files = $files === '' ? Workshop::folder() . '/w' : $files;
+
+        return new WorkerCommand($workshop->worker(), $health, $files, 1, $base->readSide);
     }
 
     private static function placeOrder(WitnessSite $site, string ...$notes): string

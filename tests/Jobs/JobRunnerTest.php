@@ -40,7 +40,7 @@ final class JobRunnerTest extends TestCase
     protected function tearDown(): void
     {
         pcntl_alarm(0);
-        array_map(static fn(int $signal): bool => pcntl_signal($signal, SIG_DFL), [SIGTERM, SIGINT, SIGALRM]);
+        Children::leaveTheSignals();
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

@@ -32,17 +32,42 @@ final readonly class WorkerCommand implements Command
     #[Override]
     public function run(array $words, Closure $say): void
     {
-        $server = MetricsServer::listen($this->health->address);
-        $group = new WorkerGroup(
-            $this->files,
-            $this->places,
-            new WorkerSignals(),
-            fn(Heartbeat $heartbeat) => $server->closeThen(fn() => $this->worker->run($heartbeat)),
-        );
-        $answer = fn(string $path): Response => $this->health->answer($path, $group);
+        $this->work(new WorkerSignals(), $this->prepare(), static function (): void {});
+    }
 
+    /** @param Closure(): void $serve becomes the server */
+    public function runWithServer(Closure $serve): void
+    {
+        $signals = new WorkerSignals();
+        $metrics = $this->prepare();
+        $server = ServerProcess::start(static fn() => $metrics->closeThen($serve), $signals);
+
+        try {
+            $this->work($signals, $metrics, $server->look(...));
+        } finally {
+            $signals->stop();
+            $server->waitForEnd();
+        }
+    }
+
+    private function prepare(): MetricsServer
+    {
         // The checks of the start opened it, and a process never shares its connection.
         $this->database->close();
-        $group->run(static fn() => $server->serve(self::SECONDS_BETWEEN_TWO_LOOKS, $answer));
+
+        return MetricsServer::listen($this->health->address);
+    }
+
+    /** @param Closure(): void $look at what lives next to the worker */
+    private function work(WorkerSignals $signals, MetricsServer $metrics, Closure $look): void
+    {
+        $doJobs = fn(Heartbeat $heartbeat) => $metrics->closeThen(fn() => $this->worker->run($heartbeat));
+        $group = new WorkerGroup($this->files, $this->places, $signals, $doJobs);
+        $answer = fn(string $path): Response => $this->health->answer($path, $group);
+
+        $group->run(static function () use ($metrics, $answer, $look): void {
+            $metrics->serve(self::SECONDS_BETWEEN_TWO_LOOKS, $answer);
+            $look();
+        });
     }
 }

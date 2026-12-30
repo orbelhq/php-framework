@@ -26,7 +26,7 @@ final class WorkerTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        array_map(static fn(int $signal): bool => pcntl_signal($signal, SIG_DFL), [SIGTERM, SIGINT, SIGALRM]);
+        Children::leaveTheSignals();
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
