@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Closure;
+use Orbel\Application\Caller;
 use Orbel\Http\Message\IfMatch;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -13,6 +14,7 @@ use Orbel\Persistence\Isolation;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Transaction;
 use Orbel\Routing\Route;
+use Orbel\Security\SignInMethod;
 
 /** @internal */
 final readonly class ActionRunner
@@ -24,17 +26,18 @@ final readonly class ActionRunner
     ) {}
 
     /** @param Closure(): Response $action */
-    public function run(Route $route, Request $request, Closure $action): Response
+    public function run(RequestScope $scope, Caller $caller, Closure $action): Response
     {
-        $work = fn(): Response => $this->execute($route, $request, $action);
+        $this->refuseUnusedKey($scope->request);
+        $work = fn(): Response => $this->execute($scope, $caller, $action);
 
-        return $this->reads->withStatementLimit($route->statementSeconds, $work);
+        return $this->reads->withStatementLimit($scope->match->route->statementSeconds, $work);
     }
 
     /** @param Closure(): Response $action */
-    private function execute(Route $route, Request $request, Closure $action): Response
+    private function execute(RequestScope $scope, Caller $caller, Closure $action): Response
     {
-        $this->refuseUnusedKey($request);
+        $route = $scope->match->route;
 
         if ($route->isRead) {
             return $this->read($route, $action);
@@ -44,18 +47,29 @@ final readonly class ActionRunner
             return $action();
         }
 
-        $expected = $route->checksIfMatch ? IfMatch::read($request) : null;
-        $key = IdempotencyKey::of($request);
+        $expected = $route->checksIfMatch ? IfMatch::read($scope->request) : null;
+
+        return $this->transaction->run($this->once($scope, $caller, $action), $route->isolation, $expected);
+    }
+
+    /**
+     * @param Closure(): Response $action
+     * @return Closure(): Response
+     */
+    private function once(RequestScope $scope, Caller $caller, Closure $action): Closure
+    {
+        [$route, $request] = [$scope->match->route, $scope->request];
+        $opensASession = SignInMethod::of($route->action) !== '';
+        $key = $opensASession ? null : IdempotencyKey::of($request, $caller);
 
         if ($key === null || $this->idempotency === null) {
-            return $this->transaction->run($action, $route->isolation, $expected);
+            return $action;
         }
 
-        $fingerprint = $request->fingerprint($route->maxBytes);
+        $requestHash = $key->requestHash($request, $route->maxBytes);
         $idempotency = $this->idempotency;
-        $once = static fn(): Response => $idempotency->once($key, $fingerprint, $action);
 
-        return $this->transaction->run($once, $route->isolation, $expected);
+        return static fn(): Response => $idempotency->once($key, $requestHash, $action);
     }
 
     /** A caller whose key is ignored would believe that it can send the request again. */

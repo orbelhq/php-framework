@@ -18,13 +18,15 @@ final readonly class WitnessSite
 {
     private App $app;
 
-    public function __construct(string $witness, TestDatabase $database)
+    /** @param array<string, string> $given the settings that this test chooses */
+    public function __construct(string $witness, TestDatabase $database, array $given = [])
     {
         $settings = new Settings([
             'DATABASE_URL' => $database->address,
             'SESSIONS_PER_USER' => '3',
             'REQUESTS_PER_MINUTE' => '1000000',
             'SIGN_INS_PER_IP' => '7000',
+            ...$given,
         ]);
         $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
         $commands = CompositionRoot::commands($settings, $project);

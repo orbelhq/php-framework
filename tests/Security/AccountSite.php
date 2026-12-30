@@ -15,16 +15,19 @@ final readonly class AccountSite
 {
     public const string PASSWORD = 'a password of Ada';
 
+    public const string NOTE = '{"text":"hello"}';
+
     private WitnessSite $site;
 
-    private function __construct(public TestDatabase $database, string $witness)
+    /** @param array<string, string> $settings */
+    private function __construct(public TestDatabase $database, string $witness, array $settings = [])
     {
-        $this->site = new WitnessSite($witness, $database);
+        $this->site = new WitnessSite($witness, $database, $settings);
     }
 
     public static function withUsers(string $server, string ...$names): self
     {
-        $site = new self(TestDatabase::empty($server), 'accounts');
+        $site = new self(TestDatabase::empty($server), 'accounts', ['IDEMPOTENCY_STORE' => 'database']);
         $hash = Password::hash(self::PASSWORD);
         $columns = '(id, email, password_hash, version)';
 
@@ -60,6 +63,21 @@ final readonly class AccountSite
         $body = ['email' => "{$name}@example.com", 'password' => $password, 'deviceName' => $deviceName];
 
         return $this->call('POST /v1/sessions', json_encode($body, JSON_THROW_ON_ERROR));
+    }
+
+    public function writeNote(string $token, string $key): Outcome
+    {
+        $headers = ['authorization' => "Bearer {$token}", 'idempotency-key' => $key];
+
+        return $this->site->call('POST /v1/notes', self::NOTE, $headers);
+    }
+
+    /** The key says that this is the same request, sent again. */
+    public function signInWithKey(string $name, string $key): string
+    {
+        $body = json_encode(['email' => "{$name}@example.com", 'password' => self::PASSWORD], JSON_THROW_ON_ERROR);
+
+        return self::token($this->site->call('POST /v1/sessions', $body, ['idempotency-key' => $key]));
     }
 
     public function call(string $request, string $body = '', string $token = ''): Outcome
