@@ -55,7 +55,7 @@ final readonly class ProjectMetrics
             $this->measureJobs(...),
             ThreadConnection::measure(...),
             new Breaker()->measure(...),
-            ProcessUsage::measure(...),
+            new ProcessUsage([posix_getpid()])->measure(...),
         ]);
     }
 
