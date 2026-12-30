@@ -44,13 +44,8 @@ final readonly class Exchange
 
         $headers = [...$response->headers, ...$this->headers()];
 
-        foreach ($headers as $name => $value) {
+        foreach ($this->origins->addTo($headers, $this->request) as $name => $value) {
             header("{$name}: {$value}");
-        }
-
-        foreach ($this->origins->headers($this->request, array_keys($headers)) as $name => $value) {
-            // A middleware can also say Vary.
-            header("{$name}: {$value}", replace: false);
         }
 
         if ($this->request->method !== 'HEAD') {

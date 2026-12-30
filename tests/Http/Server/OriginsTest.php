@@ -21,9 +21,12 @@ final class OriginsTest extends TestCase
 {
     private const string SHOP = 'https://shop.example.com';
 
+    private const array ANSWER = ['ETag' => '"1"', 'X-Request-Id' => '7'];
+
     public function testLetsAWebsiteReadAnAnswerWithItsHeaders(): void
     {
         self::assertSame([
+            ...self::ANSWER,
             'Vary' => 'Origin',
             'Access-Control-Allow-Origin' => self::SHOP,
             'Access-Control-Expose-Headers' => 'ETag, X-Request-Id',
@@ -38,12 +41,22 @@ final class OriginsTest extends TestCase
     #[TestWith(['https://evil-shop.example.com'])]
     public function testLetsNoOtherWebsiteReadAnAnswer(string $origin): void
     {
-        self::assertSame(['Vary' => 'Origin'], self::headers([self::SHOP], $origin));
+        self::assertSame([...self::ANSWER, 'Vary' => 'Origin'], self::headers([self::SHOP], $origin));
     }
 
     public function testSaysNothingWhenNoWebsiteIsAllowed(): void
     {
-        self::assertSame([], self::headers([], self::SHOP));
+        self::assertSame(self::ANSWER, self::headers([], self::SHOP));
+    }
+
+    #[TestDox('Keeps what a middleware says in $name')]
+    #[TestWith(['Vary'])]
+    #[TestWith(['vary'])]
+    public function testKeepsWhatAMiddlewareSaysInVary(string $name): void
+    {
+        $headers = Origins::of([self::SHOP])->addTo([$name => 'X-Shelf'], self::request(self::SHOP));
+
+        self::assertSame('X-Shelf, Origin', $headers['Vary'] ?? '');
     }
 
     #[DoesNotPerformAssertions]
@@ -124,9 +137,12 @@ final class OriginsTest extends TestCase
      */
     private static function headers(array $allowed, string $origin): array
     {
-        $request = new Request('GET', '/v1/books', ['origin' => $origin], static fn(): string => '');
+        return Origins::of($allowed)->addTo(self::ANSWER, self::request($origin));
+    }
 
-        return Origins::of($allowed)->headers($request, ['ETag', 'X-Request-Id']);
+    private static function request(string $origin): Request
+    {
+        return new Request('GET', '/v1/books', ['origin' => $origin], static fn(): string => '');
     }
 
     private static function ask(string $address, ?Site $site = null): Response

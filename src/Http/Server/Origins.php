@@ -72,20 +72,25 @@ final readonly class Origins
     }
 
     /**
-     * @param list<string> $names the headers of the answer: a browser hides those that are not said
+     * A browser hides from a website the headers that are not said.
+     *
+     * @param array<string, string> $headers the ones of the answer
      * @return array<string, string>
      */
-    public function headers(Request $request, array $names): array
+    public function addTo(array $headers, Request $request): array
     {
         if ($this->allowed === []) {
-            return [];
+            return $headers;
         }
 
+        $vary = array_change_key_case($headers)['vary'] ?? '';
+        $named = [...$headers, 'Vary' => $vary === '' ? 'Origin' : "{$vary}, Origin"];
+
         return $this->allows($request) ? [
-            'Vary' => 'Origin',
+            ...$named,
             'Access-Control-Allow-Origin' => $request->header('Origin'),
-            'Access-Control-Expose-Headers' => implode(', ', $names),
-        ] : ['Vary' => 'Origin'];
+            'Access-Control-Expose-Headers' => implode(', ', array_keys($headers)),
+        ] : $named;
     }
 
     private function allows(Request $request): bool
