@@ -18,6 +18,9 @@ interface Engine
 
     public function name(): string;
 
+    /** Whether each transaction that writes waits for the end of all the others. */
+    public function hasOneWriter(): bool;
+
     /** The same database, for statements that need more time. */
     public function withStatementLimit(int $seconds): self;
 

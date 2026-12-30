@@ -50,9 +50,9 @@ final class ReadinessTest extends TestCase
         $engine->method('unsafeReason')->willReturn('fsync is off');
         $check = new DatabaseCheck(new Connection($engine), $base->readSide, $migrations);
 
-        $outcome = new Readiness($check, null)->outcome();
+        $answer = new Readiness($check, null)->answer();
 
-        self::assertSame(503, $outcome->response->status);
+        self::assertSame(503, $answer->status);
         self::assertStringContainsString('fsync is off', $reader->text());
     }
 

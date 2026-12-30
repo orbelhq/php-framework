@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Jobs;
+
+use Orbel\Http\Message\Response;
+use Orbel\Jobs\JobMetrics;
+use Orbel\Jobs\WorkerGroup;
+use Orbel\Jobs\WorkerHealth;
+use Orbel\Jobs\WorkerSignals;
+use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class WorkerHealthTest extends TestCase
+{
+    #[TestWith(['/health/live', 503])]
+    #[TestWith(['/health/ready', 204])]
+    #[TestWith(['/metrics', 200])]
+    #[TestWith(['/v1/orders', 404])]
+    public function testAnswersAtItsAddresses(string $path, int $status): void
+    {
+        self::assertSame($status, self::ask($path)->status);
+    }
+
+    public function testShowsTheNumbersInTheFormatOfPrometheus(): void
+    {
+        $answer = self::ask('/metrics');
+
+        self::assertSame(['Content-Type' => 'text/plain; version=0.0.4; charset=utf-8'], $answer->headers);
+        self::assertStringContainsString("orbel_events_pending 0\n", $answer->content);
+    }
+
+    public function testSaysThatTheNumbersAreNotThereWithoutTheDatabase(): void
+    {
+        $logs = Reader::ofTheLogs();
+
+        self::assertSame(503, self::ask('/metrics', TestDatabase::unreachable())->status);
+        self::assertSame(['exception'], array_column($logs->lines(), 'event.name'));
+    }
+
+    /** No place of this worker is open. */
+    private static function ask(string $path, ?TestDatabase $database = null): Response
+    {
+        $base = $database ?? TestDatabase::withCrates('sqlite:');
+        $metrics = new JobMetrics($base->readSide, $base->connection->engine);
+        $group = new WorkerGroup('', 1, new WorkerSignals(), static function (): void {});
+
+        return new WorkerHealth('', static fn(): Response => new Response(204), $metrics)->answer($path, $group);
+    }
+}

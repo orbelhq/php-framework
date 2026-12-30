@@ -21,9 +21,6 @@ use RuntimeException;
 /** @internal */
 final readonly class MySql implements Engine
 {
-    /** On the server, then for this account. */
-    private const array TOO_MANY_CONNECTIONS = [1040, 1203];
-
     /** As PostgreSQL does: a statement sees what is stored when it starts, and a wrong value is refused. */
     private const string LIMITS = <<<'SQL'
         SET SESSION time_zone = '+00:00', transaction_isolation = 'READ-COMMITTED',
@@ -48,6 +45,12 @@ final readonly class MySql implements Engine
     public function name(): string
     {
         return 'mysql';
+    }
+
+    #[Override]
+    public function hasOneWriter(): bool
+    {
+        return false;
     }
 
     #[Override]
@@ -205,29 +208,19 @@ final readonly class MySql implements Engine
     #[Override]
     public function isTemporary(SqlError $error): bool
     {
-        $isLost = $this->failure($error) === Failure::ConnectionLost && !$error->isAboutEncryption();
-
-        return $isLost || in_array($error->number, self::TOO_MANY_CONNECTIONS, true);
+        return MySqlErrors::isTemporary($error);
     }
 
     #[Override]
     public function failure(SqlError $error): Failure
     {
-        return match ($error->number) {
-            1062 => Failure::Duplicate,
-            1146 => Failure::MissingTable,
-            1213 => Failure::Deadlock,
-            1292, 1525 => Failure::WrongValue,
-            1205, 3572 => Failure::LockTimeout,
-            1053, 2002, 2003, 2006, 2013, 4031 => Failure::ConnectionLost,
-            default => Failure::Other,
-        };
+        return MySqlErrors::failure($error);
     }
 
     #[Override]
     public function key(OpenConnection $server, SqlError $error): string
     {
-        return preg_match("/ for key '(?:\w+\.)?(\w+)'\z/", $error->sentence, $found) === 1 ? $found[1] : '';
+        return MySqlErrors::key($error);
     }
 
     /** It does not know all the settings of MySQL, so this comes before them. */

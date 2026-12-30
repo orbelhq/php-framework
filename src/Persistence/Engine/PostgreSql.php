@@ -59,6 +59,12 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
+    public function hasOneWriter(): bool
+    {
+        return false;
+    }
+
+    #[Override]
     public function withStatementLimit(int $seconds): self
     {
         return new self($this->address, $seconds);

@@ -27,6 +27,11 @@ final readonly class Worker
 
     private const int PAUSE_AFTER_AN_OUTAGE_IN_MICROSECONDS = 1_000_000;
 
+    /** More than a database that does not answer can keep it. */
+    private const int MILLISECONDS_WITHOUT_A_JOB = 60_000;
+
+    private const int MILLISECONDS_TO_STOP = 5_000;
+
     private Turns $turns;
 
     /** @param list<ListeningAction> $actions */
@@ -35,6 +40,7 @@ final readonly class Worker
         private JobQueue $queue,
         private JobRunner $runner,
         private WorkerSignals $signals,
+        private PlaceShare $share,
         private ClockInterface $clock,
         private array $actions,
     ) {
@@ -42,25 +48,22 @@ final readonly class Worker
     }
 
     /** It ends when the system asks. */
-    public function run(): void
+    public function run(Heartbeat $heartbeat): void
     {
         $this->signals->listen();
-        Log::info('sys_startup', 'The worker is ready');
 
-        while (!$this->signals->isStopping) {
-            $this->signals->pause($this->pauseAfterWork());
+        while (!$this->signals->isStopping && $heartbeat->isHeard()) {
+            $this->signals->pause($this->pauseAfterWork($heartbeat));
         }
-
-        Log::info('sys_shutdown', 'The worker stops');
     }
 
     /** @return int in microseconds */
-    private function pauseAfterWork(): int
+    private function pauseAfterWork(Heartbeat $heartbeat): int
     {
         $start = hrtime(true);
 
         try {
-            return $this->workOnce() ? 0 : min(
+            return $this->workOnce($heartbeat) ? 0 : min(
                 self::LONGEST_PAUSE_IN_MICROSECONDS,
                 self::SHORTEST_PAUSE_IN_MICROSECONDS
                     + intdiv(hrtime(true) - $start, 1_000) * self::PAUSES_FOR_ONE_LOOK,
@@ -73,21 +76,41 @@ final readonly class Worker
     }
 
     /** @return bool whether there was a job to do */
-    public function workOnce(): bool
+    public function workOnce(Heartbeat $heartbeat): bool
     {
-        foreach ($this->turns->order($this->waiting->ready($this->actions)) as $action) {
-            $job = $this->queue->take($action->listener);
+        $heartbeat->promise(self::MILLISECONDS_WITHOUT_A_JOB);
 
-            if ($job !== null) {
-                $this->turns->serve($action);
-                $context = JobLog::context($action->listener, $job);
-                Log::withContext($context, fn() => $this->attempt($action, $job));
+        return array_any(
+            $this->turns->order($this->waiting->ready($this->actions)),
+            fn(ListeningAction $action): bool => $this->share->during(
+                $action->listener,
+                fn(): bool => $this->workFor($action, $heartbeat),
+            ),
+        );
+    }
 
-                return true;
-            }
+    private function workFor(ListeningAction $action, Heartbeat $heartbeat): bool
+    {
+        $job = $this->queue->take($action->listener);
+
+        if ($job === null) {
+            return false;
         }
 
-        return false;
+        $this->turns->serve($action);
+        $heartbeat->promise(self::longestSilence($action->listener));
+        Log::withContext(JobLog::context($action->listener, $job), fn() => $this->attempt($action, $job));
+
+        return true;
+    }
+
+    /** After the reservation the job belongs to everyone, but a short one has the time to stop by itself. */
+    private static function longestSilence(Listen $listener): int
+    {
+        return max(
+            JobQueue::reservedMilliseconds($listener),
+            $listener->timeoutSeconds * 1_000 + self::MILLISECONDS_TO_STOP,
+        );
     }
 
     private function attempt(ListeningAction $action, Job $job): void

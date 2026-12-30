@@ -33,6 +33,7 @@ use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\Server;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Jobs\SqlOutbox;
+use Orbel\Jobs\WorkerHealth;
 use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -140,11 +141,16 @@ final readonly class CompositionRoot
             new Router($this->needs->routes, $features),
             $endpoints,
             new ActionRunner($this->databases->routeTransaction(), $this->idempotency(), $callTime),
-            new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore),
+            $this->readiness(),
             new CallerCheck($this->clock, $this->sessions->stored),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );
+    }
+
+    private function readiness(): Readiness
+    {
+        return new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore);
     }
 
     private function idempotency(): ?Idempotency
@@ -191,8 +197,10 @@ final readonly class CompositionRoot
     private function workerCommand(): Command
     {
         $callTime = new CallTime();
+        $address = $this->settings->workerMetricsAddress();
+        $health = new WorkerHealth($address, $this->readiness()->answer(...), $this->databases->jobMetrics());
 
-        return $this->commands->worker($this->actions($callTime), $callTime);
+        return $this->commands->worker($this->actions($callTime), $callTime, $health);
     }
 
     private function runAction(): Command

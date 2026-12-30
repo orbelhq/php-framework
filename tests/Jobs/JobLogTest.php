@@ -22,7 +22,7 @@ final class JobLogTest extends TestCase
         $workshop->record('b1');
         $id = $workshop->firstJob()->text('id');
 
-        $workshop->worker()->workOnce();
+        $workshop->work();
 
         $expected = [
             'level' => 'info',
@@ -83,7 +83,7 @@ final class JobLogTest extends TestCase
         );
         $workshop->record('b1');
 
-        $workshop->worker()->workOnce();
+        $workshop->work();
 
         self::assertSame([], $logs->lines());
         self::assertCount(1, $workshop->jobs());
@@ -95,7 +95,7 @@ final class JobLogTest extends TestCase
         $logs = Reader::ofTheLogs();
         $workshop = Workshop::selling(TestDatabase::withCrates('sqlite:'), static fn() => throw $error);
         $workshop->record('b1');
-        $workshop->worker()->workOnce();
+        $workshop->work();
         $lines = $logs->lines();
 
         return [$lines[0] ?? [], $lines[1] ?? []];

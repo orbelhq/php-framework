@@ -57,7 +57,7 @@ final class JobRunnerTest extends TestCase
         );
         $workshop->record('b1');
 
-        $workshop->worker()->workOnce();
+        $workshop->work();
 
         self::assertFalse($wasOpen);
         self::assertSame([], $workshop->jobs());
@@ -139,7 +139,7 @@ final class JobRunnerTest extends TestCase
         $workshop->record('b1');
         $start = hrtime(true);
 
-        $workshop->worker(self::listening())->workOnce();
+        $workshop->work(self::listening());
 
         self::assertLessThan(3_000_000_000, hrtime(true) - $start);
         self::assertSame(1, $workshop->firstJob()->integer('failures'));
@@ -163,7 +163,7 @@ final class JobRunnerTest extends TestCase
         );
         $workshop->record('b1');
 
-        $workshop->worker(self::listening())->workOnce();
+        $workshop->work(self::listening());
 
         self::assertSame(1, $workshop->firstJob()->integer('failures'));
     }

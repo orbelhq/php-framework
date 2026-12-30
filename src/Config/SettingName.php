@@ -23,6 +23,8 @@ enum SettingName: string
     case LockStore = 'LOCK_STORE';
     case LogHiddenFields = 'LOG_HIDDEN_FIELDS';
     case LogLevel = 'LOG_LEVEL';
+    case MetricsHost = 'METRICS_HOST';
+    case MetricsWorkerPort = 'METRICS_WORKER_PORT';
     case Port = 'PORT';
     case RateLimitStore = 'RATE_LIMIT_STORE';
     case RedisUrl = 'REDIS_URL';

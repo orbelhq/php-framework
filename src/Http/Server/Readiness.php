@@ -16,7 +16,7 @@ final readonly class Readiness
 {
     public function __construct(private DatabaseCheck $database, private ?ChosenSessionStore $sessionStore) {}
 
-    public function outcome(): Outcome
+    public function answer(): Response
     {
         try {
             if ($this->database->hasPendingMigrations()) {
@@ -27,7 +27,7 @@ final readonly class Readiness
             $this->database->refuseUnsafeServer();
             $this->sessionStore?->refuseChangeOnce();
 
-            return new Outcome(new Response(204));
+            return new Response(204);
         } catch (Throwable $error) {
             Log::exception($error);
 
@@ -35,8 +35,8 @@ final readonly class Readiness
         }
     }
 
-    private static function refused(string $code, string $detail): Outcome
+    private static function refused(string $code, string $detail): Response
     {
-        return new Outcome(new Problem(503, $code, $detail)->response());
+        return new Problem(503, $code, $detail)->response();
     }
 }
