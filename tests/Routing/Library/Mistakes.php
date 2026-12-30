@@ -6,6 +6,7 @@ namespace Orbel\Tests\Routing\Library;
 
 use Orbel\Application\Caller;
 use Orbel\Application\Page;
+use Orbel\Application\PageRequest;
 use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 use RuntimeException;
@@ -39,6 +40,26 @@ final readonly class Mistakes
     public function anonymous(Caller $caller): Page
     {
         return new Page([], $caller->now->format('Y'));
+    }
+
+    public function pageInTheAddress(Caller $caller, BookId $bookId, ListBooksInput $input): void
+    {
+        $this->use($caller, $bookId, $input);
+    }
+
+    public function onlyTheAddress(Caller $caller, BookId $bookId, BookmarkInput $input): void
+    {
+        $this->use($caller, $bookId, $input);
+    }
+
+    public function limitInTheAddress(Caller $caller, BookId $bookId, PageRequest $page): void
+    {
+        $this->use($caller, $bookId, $page);
+    }
+
+    public function titleTwice(Caller $caller, string $title, BookInput $input): void
+    {
+        $this->use($caller, $title, $input);
     }
 
     public function broken(Caller $caller): void

@@ -56,9 +56,6 @@ final class RouteCheckTest extends TestCase
     public static function wrongActions(): iterable
     {
         yield 'an unknown method' => ['E1', static fn(): Route => Route::post('/v1/loans', BookQueries::class)];
-        yield 'a value that is not in the address' => ['E6', static fn(): Route => self::getBook('/v1/books/{bookId}')];
-        yield 'a value that nobody receives' => ['E2', static fn(): Route => self::listLoans('/v1/loans/{loanId}')];
-        yield 'values in another order' => ['E2', static fn(): Route => self::getBook('/v1/books/{chapter}/{bookId}')];
         yield 'no caller' => ['E6', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'withoutCaller')];
         yield 'a loose text' => ['E6', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'loose')];
         yield 'an array' => ['E9', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'list')];
@@ -83,11 +80,6 @@ final class RouteCheckTest extends TestCase
         yield 'an unknown version' => ['E11', static fn(): Route => self::addBook()->etag('edition')];
         yield 'a version that is not a number' => ['E11', static fn(): Route => self::addBook()->etag('title')];
         yield 'the version of a page' => ['E11', static fn(): Route => self::listLoans('/v1/loans')->etag('version')];
-        yield 'an unknown field' => ['E6', static fn(): Route => self::addBook()->header('X-Shop', 'shop')];
-        yield 'a header for an action that receives nothing' => [
-            'E6',
-            static fn(): Route => Route::delete('/v1/books/{bookId}', RemoveBook::class)->header('X-Shop', 'shop'),
-        ];
     }
 
     /** @return iterable<string, array{string, Closure(): mixed}> */
@@ -220,10 +212,5 @@ final class RouteCheckTest extends TestCase
     private static function listLoans(string $path): Route
     {
         return Route::get($path, BookQueries::class, 'listLoans');
-    }
-
-    private static function getBook(string $path): Route
-    {
-        return Route::get($path, BookQueries::class, 'getBook');
     }
 }

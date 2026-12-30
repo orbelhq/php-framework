@@ -11,6 +11,7 @@ use Witness\Parcels\Application\PairParcels;
 use Witness\Parcels\Application\ParcelQueries;
 use Witness\Parcels\Application\RegisterParcel;
 use Witness\Parcels\Application\RemoveParcel;
+use Witness\Parcels\Application\RepackParcel;
 use Witness\Parcels\Application\StoreInUnit;
 use Witness\Parcels\Application\StoreInUnitInside;
 use Witness\Parcels\Application\WeighParcel;
@@ -22,6 +23,7 @@ Route::get('/v1/parcels/{parcelId}', ParcelQueries::class, 'getParcel')->public(
 Route::patch('/v1/parcels/{parcelId}', CorrectParcel::class)->public()->etag('version');
 Route::delete('/v1/parcels/{parcelId}', RemoveParcel::class)->public();
 Route::post('/v1/parcels/{parcelId}/weighings', WeighParcel::class)->public()->etag('version');
+Route::post('/v1/parcels/{parcelId}/repack', RepackParcel::class)->public()->etag('version');
 Route::post('/v1/parcels/{parcelId}/closings', CloseParcel::class)->public()->etag('version');
 Route::post('/v1/parcels/{parcelId}/breakages', BreakParcel::class, 204)->public();
 Route::post('/v1/parcels/{parcelId}/pairs', PairParcels::class, 204)->public();

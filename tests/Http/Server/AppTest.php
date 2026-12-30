@@ -42,7 +42,18 @@ final class AppTest extends TestCase
         self::assertMatchesRegularExpression('/"readAt":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/', $response->content);
     }
 
+    public function testGivesTheSecondValueOfTheAddressToTheInput(): void
+    {
+        $body = '{"note":"Sand","bookmark":{"chapter":5}}';
+        $response = self::call('POST /v1/books/b7/chapters/3/mark', $body)->response;
+
+        self::assertStringContainsString('"id":"b7","title":"Sand in 3, then 5"', $response->content);
+    }
+
     #[TestDox('Answers $expected to $request')]
+    #[TestWith(['POST /v1/books/b7/chapters/3/mark', '{"chapter":4}', 'chapter: unknown_field'])]
+    #[TestWith(['POST /v1/books/b7/chapters/3/mark?chapter=4', '', 'chapter: unknown_field'])]
+    #[TestWith(['POST /v1/books/b7/chapters/two/mark', '', 'chapter: wrong_type'])]
     #[TestWith(['POST /v1/books', '{"title":"Dune","X-Shelf":2}', 'X-Shelf: unknown_field'])]
     #[TestWith(['POST /v1/books', '{"title":"Dune","shelf":2}', 'shelf: unknown_field'])]
     #[TestWith(['POST /v1/books?title=Dune', '{"title":"Dune"}', 'title: unknown_field'])]
@@ -53,6 +64,7 @@ final class AppTest extends TestCase
     #[TestWith(['GET /v1/loans?limit=5&limit=6', '', 'limit: wrong_type'])]
     #[TestWith(['GET /v1/loans?page=2', '', 'page: unknown_field'])]
     #[TestWith(['DELETE /v1/books/b7', '{"force":true}', 'force: unknown_field'])]
+    #[TestWith(['POST /v1/books', '{"title":"Dune","7":2}', '7: unknown_field'])]
     public function testNamesAFieldThatIsWrongOrElsewhere(string $request, string $body, string $expected): void
     {
         self::assertRefuses($expected, self::call($request, $body));

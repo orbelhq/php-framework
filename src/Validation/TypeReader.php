@@ -26,12 +26,12 @@ final class TypeReader
 
     /**
      * @param bool $isText whether the values come from an address, that only holds texts
-     * @param array<string, string> $headers the ones that hold a field of the input, by field
+     * @param array<string, string> $elsewhere the header or the part of the address that holds a field, by field
      */
     public function __construct(
         private readonly bool $isText = false,
         private readonly int $maxPage = PageRequest::MAX,
-        private readonly array $headers = [],
+        private readonly array $elsewhere = [],
     ) {}
 
     /** @param class-string $class */
@@ -56,7 +56,7 @@ final class TypeReader
             if (self::type($parameter) === PageRequest::class) {
                 $parts[$parameter->getName()] = $this->pageRequest();
             } else {
-                $fields[$this->header($parameter) ?? $parameter->getName()] = $this->field($parameter);
+                $fields[$this->nameElsewhere($parameter) ?? $parameter->getName()] = $this->field($parameter);
             }
         }
 
@@ -73,9 +73,9 @@ final class TypeReader
         ]);
     }
 
-    private function header(ReflectionParameter|ReflectionProperty $parameter): ?string
+    private function nameElsewhere(ReflectionParameter|ReflectionProperty $parameter): ?string
     {
-        return count($this->open) === 1 ? $this->headers[$parameter->getName()] ?? null : null;
+        return count($this->open) === 1 ? $this->elsewhere[$parameter->getName()] ?? null : null;
     }
 
     private function field(ReflectionParameter|ReflectionProperty $parameter): Field
@@ -96,7 +96,7 @@ final class TypeReader
             );
         }
 
-        $reader = $this->header($parameter) === null ? $this : clone($this, ['isText' => true]);
+        $reader = $this->nameElsewhere($parameter) === null ? $this : clone($this, ['isText' => true]);
 
         return new Field($parameter->getName(), $reader->value($parameter), !$isOptional);
     }
