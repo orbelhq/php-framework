@@ -7,6 +7,7 @@ namespace Orbel\Tests\Security;
 use DateTimeImmutable;
 use Orbel\Security\RevocationUnfinished;
 use Orbel\Security\SessionRevocations;
+use Orbel\Security\SessionStart;
 use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -106,7 +107,7 @@ final class SessionRevocationsTest extends TestCase
         $new = null;
 
         $counter->endAll('ada', static function () use ($counter, $caller, &$new): void {
-            $new = $counter->sessions->start($caller, 'ada');
+            $new = $counter->sessions->start($caller, new SessionStart('ada'));
         });
 
         self::assertSame(['', 'ada'], [$counter->holder($before->token), $counter->holder($new->token ?? '')]);
@@ -168,7 +169,7 @@ final class SessionRevocationsTest extends TestCase
 
         $counter->endAll('ada', static function () use ($counter, $caller, &$new): void {
             $counter->sessions->endAll('ada');
-            $new = $counter->sessions->start($caller, 'ada');
+            $new = $counter->sessions->start($caller, new SessionStart('ada'));
         });
 
         self::assertSame('ada', $counter->holder($new->token ?? ''));
@@ -212,7 +213,7 @@ final class SessionRevocationsTest extends TestCase
                 $isEnded = self::ended($other);
             }
 
-            $counter->sessions->start($caller, 'ada');
+            $counter->sessions->start($caller, new SessionStart('ada'));
         });
     }
 

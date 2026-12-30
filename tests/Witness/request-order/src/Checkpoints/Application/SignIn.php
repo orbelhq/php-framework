@@ -7,6 +7,7 @@ namespace RequestOrder\Checkpoints\Application;
 use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStart;
 
 final readonly class SignIn
 {
@@ -14,6 +15,6 @@ final readonly class SignIn
 
     public function run(Caller $caller, SignInInput $input): NewSession
     {
-        return $this->sessions->start($caller, $input->userId);
+        return $this->sessions->start($caller, new SessionStart($input->userId));
     }
 }

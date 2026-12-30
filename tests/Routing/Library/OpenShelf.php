@@ -8,6 +8,7 @@ use Desk\Badges\Application\SignInWithBadgeInput;
 use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStart;
 
 final readonly class OpenShelf
 {
@@ -15,6 +16,6 @@ final readonly class OpenShelf
 
     public function run(Caller $caller, SignInWithBadgeInput $input): NewSession
     {
-        return $this->sessions->start($caller, $input->badge);
+        return $this->sessions->start($caller, new SessionStart($input->badge));
     }
 }

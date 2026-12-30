@@ -8,6 +8,7 @@ use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
 use Orbel\Security\Password;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStart;
 use Orbel\Security\WrongCredentials;
 
 final readonly class SignIn
@@ -22,6 +23,6 @@ final readonly class SignIn
             throw new WrongCredentials();
         }
 
-        return $this->sessions->start($caller, $user->id, $input->deviceName);
+        return $this->sessions->start($caller, new SessionStart($user->id, $input->deviceName));
     }
 }

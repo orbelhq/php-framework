@@ -7,6 +7,7 @@ namespace Desk\Badges\Application;
 use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStart;
 
 final readonly class SignInWithBadge
 {
@@ -14,6 +15,6 @@ final readonly class SignInWithBadge
 
     public function run(Caller $caller, SignInWithBadgeInput $input): NewSession
     {
-        return $this->sessions->start($caller, $input->badge);
+        return $this->sessions->start($caller, new SessionStart($input->badge));
     }
 }

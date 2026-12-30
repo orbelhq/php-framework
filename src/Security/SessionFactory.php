@@ -35,7 +35,7 @@ final readonly class SessionFactory
     }
 
     /** @param string $action the one that receives them: its name says how somebody signs in */
-    public function sessionsFor(string $action): Sessions
+    public function sessionsFor(string $action, ?UserProvider $users): Sessions
     {
         $method = SignInMethod::of($action);
 
@@ -46,6 +46,7 @@ final readonly class SessionFactory
             $this->chosenStore,
             $this->days,
             $method,
+            $users,
         );
     }
 
