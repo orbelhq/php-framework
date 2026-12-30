@@ -17,6 +17,8 @@ final class ServiceUnavailable extends RuntimeException
         public readonly ?HttpResponse $response = null,
         /** @internal */
         public readonly int $retryAfter = self::SECONDS_BEFORE_ANOTHER_CALL,
+        /** @internal the core did not call the service, that has failed too many times (B24) */
+        public readonly bool $isPaused = false,
     ) {
         parent::__construct($message);
     }

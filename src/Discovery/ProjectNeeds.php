@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use Closure;
 use LogicException;
 use Orbel\Config\Settings;
+use Orbel\Jobs\Listen;
 use Orbel\Jobs\Listeners;
+use Orbel\Jobs\ListeningAction;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
@@ -72,6 +75,18 @@ final readonly class ProjectNeeds
             TableModel::SessionRevocations,
             TableModel::SessionStore,
         ];
+    }
+
+    /**
+     * @param Closure(class-string): object $build
+     * @return list<ListeningAction> a mistake in one of them stops the start
+     */
+    public function listeningActions(Closure $build): array
+    {
+        return array_map(
+            static fn(Listen $listener): ListeningAction => ListeningAction::of($listener, $build),
+            $this->listeners->all(),
+        );
     }
 
     /** @return list<string> the keys of `Crypt`, that a project gives as soon as it uses it */

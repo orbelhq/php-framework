@@ -39,8 +39,8 @@ final readonly class PostgreSql implements Engine
     /** So that PostgreSQL itself ends a statement, before PHP stops listening to it. */
     private const int MARGIN = 2;
 
-    /** In seconds: longer than a route that asks for nothing. */
-    private const int LONGEST_SILENCE = 40;
+    /** In seconds: longer than a route or a job that asks for nothing. */
+    private const int LONGEST_SILENCE = 70;
 
     private const int OLDEST = 160_000;
 

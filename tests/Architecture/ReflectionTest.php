@@ -35,6 +35,7 @@ final class ReflectionTest extends TestCase
         'Discovery/ProjectClasses.php',
         'Discovery/ProjectFolder.php',
         'Jobs/EventFields.php',
+        'Jobs/EventReader.php',
         'Persistence/Mapping/MappingReader.php',
         'Routing/ActionMethod.php',
         'Routing/ActionSignature.php',

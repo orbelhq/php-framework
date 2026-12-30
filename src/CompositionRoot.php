@@ -8,15 +8,11 @@ use Closure;
 use Orbel\Application\UnitOfWork;
 use Orbel\Clock\SystemClock;
 use Orbel\Config\Settings;
-use Orbel\Console\BackupCommand;
 use Orbel\Console\Command;
-use Orbel\Console\FeatureCommand;
-use Orbel\Console\MigrateCommand;
-use Orbel\Console\RestoreCommand;
-use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectClasses;
+use Orbel\Discovery\ProjectCommands;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFacades;
 use Orbel\Discovery\ProjectFolder;
@@ -46,7 +42,6 @@ use Orbel\Persistence\Reads;
 use Orbel\Persistence\SqlUnitOfWork;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
-use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Servers;
@@ -67,6 +62,8 @@ final readonly class CompositionRoot
 
     private ProjectFacades $facades;
 
+    private ProjectCommands $commands;
+
     private ClockInterface $clock;
 
     public function __construct(private Settings $settings, private ProjectFolder $project)
@@ -83,6 +80,7 @@ final readonly class CompositionRoot
             $this->stores,
         );
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores);
+        $this->commands = new ProjectCommands($project, $this->needs, $this->databases, $this->sessions, $this->clock);
     }
 
     public static function checkSettings(Settings $settings): void
@@ -104,10 +102,11 @@ final readonly class CompositionRoot
 
         return [
             'serve' => static fn(): Command => $root()->serveCommand(),
-            'migrate' => static fn(): Command => $root()->migrateCommand(),
-            'backup' => static fn(): Command => new BackupCommand($root()->databases->backupFiles(new SystemClock())),
-            'restore' => static fn(): Command => new RestoreCommand($root()->databases->backupFiles(new SystemClock())),
-            'feature' => static fn(): Command => $root()->featureCommand(),
+            'worker' => static fn(): Command => $root()->workerCommand(),
+            'migrate' => static fn(): Command => $root()->commands->migrate(),
+            'backup' => static fn(): Command => $root()->commands->backup(),
+            'restore' => static fn(): Command => $root()->commands->restore(),
+            'feature' => static fn(): Command => $root()->commands->feature(),
             'run' => static fn(): Command => $root()->runAction(),
         ];
     }
@@ -134,7 +133,7 @@ final readonly class CompositionRoot
         $features = new Features($this->databases->reads, $usualState);
         $container = $this->container($mappings);
         $endpoints = $this->endpoints($container);
-        array_map($container->get(...), $this->needs->listeners->actions());
+        $this->needs->listeningActions($container->get(...));
         $start->enter(StartStep::Checks);
 
         return new App(
@@ -189,28 +188,26 @@ final readonly class CompositionRoot
         );
     }
 
-    private function migrateCommand(): MigrateCommand
+    private function workerCommand(): Command
     {
-        return new MigrateCommand($this->databases->migrations(), $this->sessions->chosenStore);
+        $callTime = new CallTime();
+
+        return $this->commands->worker($this->actions($callTime), $callTime);
     }
 
-    private function featureCommand(): FeatureCommand
+    private function runAction(): Command
     {
-        $this->databases->databaseCheck()->refuseMissingTable();
-        $store = new FeatureStore($this->databases->transaction, $this->clock);
-
-        return new FeatureCommand($store, $this->needs->features, $this->clock);
+        return $this->commands->run($this->actions(new CallTime()));
     }
 
-    private function runAction(): RunAction
+    /** @return Closure(class-string): object gives the actions of a program that answers no request */
+    private function actions(CallTime $callTime): Closure
     {
         $this->databases->databaseCheck()->refuseMissingTable();
         $this->sessions->chosenStore?->refuseChange();
-        $this->facades->start(new CallTime());
-        $container = $this->container(ProjectClasses::mappingsOf($this->project));
-        $action = fn(string $name): object => $container->get($this->project->action($name));
+        $this->facades->start($callTime);
 
-        return new RunAction($action, $this->needs->routes, $this->databases->routeTransaction(), $this->clock);
+        return $this->container(ProjectClasses::mappingsOf($this->project))->get(...);
     }
 
     private function container(Mappings $mappings): Container

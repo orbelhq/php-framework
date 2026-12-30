@@ -16,6 +16,9 @@ enum Sender
     case Caller;
     case Service;
 
+    /** Another domain of the project: a field that this one does not read is not its concern (V8). */
+    case Event;
+
     /**
      * @param array<mixed> $sent
      * @param array<string, Field> $fields by name
@@ -26,7 +29,20 @@ enum Sender
         return match ($this) {
             self::Caller => $sent,
             self::Service => self::knownFieldsOf($sent, array_keys($fields)),
+            self::Event => self::filledFieldsOf($sent, $fields),
         };
+    }
+
+    /**
+     * A field that holds nothing takes the default value of the class that receives it.
+     *
+     * @param array<mixed> $sent
+     * @param array<string, Field> $fields by name
+     * @return array<mixed>
+     */
+    private static function filledFieldsOf(array $sent, array $fields): array
+    {
+        return array_filter(array_intersect_key($sent, $fields), static fn(mixed $value): bool => $value !== null);
     }
 
     /**

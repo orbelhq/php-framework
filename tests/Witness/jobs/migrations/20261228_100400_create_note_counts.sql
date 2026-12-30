@@ -1,0 +1,1 @@
+CREATE TABLE note_counts (id VARCHAR(36) PRIMARY KEY, total BIGINT NOT NULL, version BIGINT NOT NULL);

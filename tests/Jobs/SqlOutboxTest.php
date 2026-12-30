@@ -47,20 +47,48 @@ final class SqlOutboxTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testGivesARankToTheEventsOfEachAggregate(string $server): void
+    public function testKeepsTheOrderOfTheEventsOfAnAggregate(string $server): void
     {
         $base = TestDatabase::withCrates($server);
-        $sold = new BreadSold(new BreadId('b1'));
-        self::add($base, 'breads b1', [$sold, $sold]);
-        self::add($base, 'breads b2', [$sold]);
-        self::add($base, 'breads b1', [$sold]);
+        self::add($base, 'breads b1', [self::sale('first'), self::sale('second')]);
+        self::add($base, 'breads b1', [self::sale('third')]);
 
-        $ranks = array_map(
-            static fn(Row $job): string => "{$job->text('aggregate')}: {$job->integer('position')}",
-            self::jobs($base),
+        $jobs = self::jobs($base);
+
+        self::assertSame(
+            ['{"breadId":"first"}', '{"breadId":"second"}', '{"breadId":"third"}'],
+            self::texts($jobs, 'payload'),
         );
+        self::assertCount(3, array_unique(self::positions($jobs)));
+    }
 
-        self::assertSame(['breads b1: 1', 'breads b1: 2', 'breads b1: 3', 'breads b2: 1'], $ranks);
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testKeepsTheOrderWhenTheClockGoesBack(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        self::add($base, 'breads b1', [self::sale('first')]);
+        $base->prepare('UPDATE background_jobs SET position = position + 3600000000');
+
+        self::add($base, 'breads b1', [self::sale('second')]);
+
+        self::assertSame(
+            ['{"breadId":"first"}', '{"breadId":"second"}'],
+            self::texts(self::jobs($base), 'payload'),
+        );
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testNeverGivesAPositionTwice(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        self::add($base, 'breads b1', [self::sale('first'), self::sale('second')]);
+        $before = self::positions(self::jobs($base));
+        $base->prepare('DELETE FROM background_jobs');
+        usleep(2_000);
+
+        self::add($base, 'breads b1', [self::sale('third')]);
+
+        self::assertGreaterThan(max([0, ...$before]), min([PHP_INT_MAX, ...self::positions(self::jobs($base))]));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -111,7 +139,7 @@ final class SqlOutboxTest extends TestCase
 
         self::assertSame([204, 409], [$kept, $refused]);
         self::assertSame(
-            ["{\"orderId\":\"{$order->id}\",\"text\":\"first\",\"position\":1}"],
+            array_fill(0, 3, "{\"orderId\":\"{$order->id}\",\"text\":\"first\",\"position\":1}"),
             self::texts(self::jobs($base), 'payload'),
         );
     }
@@ -190,5 +218,19 @@ final class SqlOutboxTest extends TestCase
     private static function texts(array $jobs, string $column): array
     {
         return array_map(static fn(Row $job): string => $job->text($column), $jobs);
+    }
+
+    private static function sale(string $bread): BreadSold
+    {
+        return new BreadSold(new BreadId($bread));
+    }
+
+    /**
+     * @param list<Row> $jobs
+     * @return list<int>
+     */
+    private static function positions(array $jobs): array
+    {
+        return array_map(static fn(Row $job): int => $job->integer('position'), $jobs);
     }
 }
