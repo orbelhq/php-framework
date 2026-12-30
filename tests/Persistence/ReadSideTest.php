@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
+use InvalidArgumentException;
 use LogicException;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\ReplicaUnavailable;
@@ -62,6 +63,14 @@ final class ReadSideTest extends TestCase
         }));
     }
 
+    public function testRefusesACopyOfAnotherType(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('DATABASE_REPLICA_URL is postgresql and DATABASE_URL is sqlite.');
+
+        TestDatabase::empty('sqlite:')->withCopy(TestDatabase::unreachable());
+    }
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testReadsTheCopyOnlyWhenItIsAsked(string $server): void
     {
@@ -76,7 +85,7 @@ final class ReadSideTest extends TestCase
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testNeverReadsTheMainDatabaseInPlaceOfACopyThatDoesNotAnswer(string $server): void
     {
-        $base = self::withNames($server)->withCopy(TestDatabase::unreachable());
+        $base = self::withNames($server)->withCopy(TestDatabase::refused($server));
 
         try {
             $base->readSide->fromReplica(static fn(): int => self::total($base));

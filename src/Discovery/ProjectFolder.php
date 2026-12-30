@@ -74,6 +74,20 @@ final readonly class ProjectFolder
         return array_merge(...array_map(self::classesIn(...), array_merge(...array_filter($folders, is_array(...)))));
     }
 
+    /** Whether a file names this class of the core, in one of the forms of `use` or by its full name. */
+    public function calls(string $folder, string $name): bool
+    {
+        $alone = "Orbel\\\\{$folder}\\\\{$name}\\b";
+        $inAGroup = "Orbel\\\\(?:{$folder}\\\\)?\\{[^}]*\\b{$name}\\b";
+        $byItsFolder = "Orbel\\\\{$folder}\\s*(?:as\\s+\\w+\\s*)?[;,].*\\w\\\\{$name}\\b";
+
+        return array_any(
+            self::files("{$this->root}/src"),
+            static fn(string $file): bool
+                => preg_match("/{$alone}|{$inAGroup}|{$byItsFolder}/is", php_strip_whitespace($file)) === 1,
+        );
+    }
+
     /** @param ReflectionClass<object> $class */
     public function holds(ReflectionClass $class): bool
     {

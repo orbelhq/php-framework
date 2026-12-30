@@ -9,6 +9,7 @@ use LogicException;
 use Missing\Labels\Application\LabelPrinter as Missing;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Routing\Route;
+use Orbel\Tests\NewProject;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\ParcelQueries;
@@ -122,6 +123,22 @@ final class ProjectFolderTest extends TestCase
         $this->expectExceptionMessage($sentence);
 
         new ProjectFolder((string) realpath(__DIR__ . "/../Witness/faults/{$fault}"))->implementation($contract);
+    }
+
+    #[TestWith(['use Orbel\Security\Crypt;', true], 'alone')]
+    #[TestWith(['use Orbel\Security\{Password, Crypt};', true], 'in a group')]
+    #[TestWith(['use Orbel\{Security\Crypt};', true], 'in a larger group')]
+    #[TestWith(['use Orbel\Security; Security\Crypt::encrypt($key);', true], 'by its folder')]
+    #[TestWith(['use Orbel\Security as Safe; Safe\Crypt::encrypt($key);', true], 'by another name of its folder')]
+    #[TestWith(['\Orbel\Security\Crypt::encrypt($key);', true], 'by its full name')]
+    #[TestWith(['use orbel\security\crypt;', true], 'in small letters')]
+    #[TestWith(['/* use Orbel\Security\Crypt; */', false], 'in a comment')]
+    #[TestWith(['use Orbel\Security\Password; use Shop\Crypt;', false], 'another class with its name')]
+    public function testSaysWhetherAProjectCallsAClassOfTheCore(string $code, bool $calls): void
+    {
+        $project = NewProject::with('src/Shop/Application/KeepKey.php', "<?php {$code}");
+
+        self::assertSame($calls, new ProjectFolder($project)->calls('Security', 'Crypt'));
     }
 
     public function testRefusesAFolderThatIsNotAProject(): void

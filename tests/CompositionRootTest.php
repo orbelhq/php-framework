@@ -13,17 +13,18 @@ use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Outcome;
 use Orbel\Number\Number;
+use Orbel\Security\Crypt;
+use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Persistence\Warehouse\Weight;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class CompositionRootTest extends TestCase
 {
-    private const string LOCKS = '20261229_000000_create_transaction_locks.sql';
-
     private const string WITNESS = __DIR__ . '/Witness';
 
     private const string COUNT = '{"first":0,"second":0}';
@@ -72,19 +73,6 @@ final class CompositionRootTest extends TestCase
         self::assertStringNotContainsString('DATABASE_REPLICA_URL', serialize($reader->lines()));
     }
 
-    public function testRefusesACopyOfAnotherType(): void
-    {
-        $root = self::root([
-            'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
-            'DATABASE_REPLICA_URL' => 'mysql://ann:secret@127.0.0.1/shop',
-        ]);
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('DATABASE_REPLICA_URL is mysql and DATABASE_URL is sqlite.');
-
-        $root->app();
-    }
-
     /** @param string $sentence what the developer reads */
     #[TestWith(['circle', 'These classes need each other'], 'a circle')]
     #[TestWith(['double', 'Keep one (I4)'], 'two classes for an interface')]
@@ -113,6 +101,7 @@ final class CompositionRootTest extends TestCase
 
     /** Without this, the database that does not answer hides a wrong port. */
     #[TestWith(['DATABASE_REPLICA_URL', 'nowhere'], 'the address of the copy')]
+    #[TestWith(['DATABASE_REPLICA_URL', 'mysql://ann:secret@127.0.0.1/shop'], 'a copy of another type')]
     #[TestWith(['TRUSTED_PROXIES', 'nowhere'], 'the proxies')]
     #[TestWith(['PORT', 'web'], 'the port')]
     #[TestWith(['DATABASE_CONNECTIONS', '5000'], 'the number of connections')]
@@ -129,10 +118,8 @@ final class CompositionRootTest extends TestCase
     #[RunInSeparateProcess]
     public function testKnowsAValueThatAProjectOnlyNames(): void
     {
-        $project = self::newProject();
-        mkdir("{$project}/src/Shop/Domain", recursive: true);
         $code = 'namespace Trial; interface Scales { public function weigh(): \\' . Weight::class . '; }';
-        file_put_contents("{$project}/src/Shop/Domain/Scales.php", "<?php {$code}");
+        $project = NewProject::with('src/Shop/Domain/Scales.php', "<?php {$code}");
         require "{$project}/src/Shop/Domain/Scales.php";
 
         new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
@@ -140,9 +127,43 @@ final class CompositionRootTest extends TestCase
         self::assertSame(['kilograms'], array_keys(ValueFields::of(new Weight(new Number(3)))));
     }
 
+    public function testAsksForAKeyWhenTheProjectEncrypts(): void
+    {
+        $project = NewProject::with('src/Shop/Application/notes.php', '<?php use Orbel\Security\Crypt;');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ENCRYPTION_KEY is missing');
+
+        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
+    }
+
+    public function testEncryptsWithTheKeyOfTheProject(): void
+    {
+        self::root([...self::onSqlite(), 'ENCRYPTION_KEY' => base64_encode(str_repeat('a', 32))])->app();
+
+        self::assertSame('a secret', Crypt::decrypt(Crypt::encrypt('a secret')));
+    }
+
+    /** PHP keeps the temporary folder that it reads first. */
+    #[RunInSeparateProcess]
+    public function testRefusesToStartWhenOthersCanOpenTheFolderOfThePasswords(): void
+    {
+        $temporary = '/var/tmp/orbel-' . bin2hex(random_bytes(8));
+        mkdir($temporary);
+        putenv("TMPDIR={$temporary}");
+        self::assertSame($temporary, sys_get_temp_dir());
+        $project = NewProject::with('src/Shop/Application/notes.php', '<?php use Orbel\Security\Password;');
+        chmod(PrivateFolder::in($temporary), 0o755);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('is not a private folder');
+
+        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
+    }
+
     public function testServesThePublicFolderOfTheProject(): void
     {
-        $project = self::newProject();
+        $project = NewProject::empty();
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage("{$project}/public/index.php does not exist.");
@@ -152,10 +173,8 @@ final class CompositionRootTest extends TestCase
 
     public function testDoesNotServeAFeatureWithoutItsTable(): void
     {
-        $project = self::newProject();
-        mkdir("{$project}/src/Previews/EntryPoints", recursive: true);
         $routes = 'src/Previews/EntryPoints/PreviewRoutes.php';
-        copy(self::WITNESS . "/{$routes}", "{$project}/{$routes}");
+        $project = NewProject::with($routes, (string) file_get_contents(self::WITNESS . "/{$routes}"));
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Run: orbel add feature-flags ');
@@ -168,13 +187,13 @@ final class CompositionRootTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Run: orbel add idempotency ');
 
-        self::start('serve', [...self::onSqlite(), 'IDEMPOTENCY_STORE' => 'database'], self::newProject());
+        self::start('serve', [...self::onSqlite(), 'IDEMPOTENCY_STORE' => 'database'], NewProject::empty());
     }
 
     public function testDoesNotServeWithoutTheTableThatEveryProjectUses(): void
     {
-        $project = self::newProject();
-        unlink("{$project}/migrations/" . self::LOCKS);
+        $project = NewProject::empty();
+        unlink("{$project}/migrations/" . NewProject::LOCKS);
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Run: orbel update ');
@@ -186,16 +205,6 @@ final class CompositionRootTest extends TestCase
     private static function onSqlite(): array
     {
         return ['DATABASE_URL' => TestDatabase::empty('sqlite:')->address, 'TRUSTED_PROXIES' => 'none'];
-    }
-
-    private static function newProject(): string
-    {
-        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
-        mkdir("{$root}/src", recursive: true);
-        mkdir("{$root}/migrations");
-        copy(__DIR__ . '/../migrations/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
-
-        return $root;
     }
 
     #[TestWith(['', 400, 'idempotency_not_enabled'], 'not enabled')]

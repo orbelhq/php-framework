@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
+use Orbel\Security\DecryptionFailed;
 use Orbel\Security\Encrypter;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -38,6 +40,25 @@ final class EncrypterTest extends TestCase
         $this->expectException(RuntimeException::class);
 
         new Encrypter('a secret', 'the logs')->decrypt(new Encrypter('a secret', 'the tests')->encrypt(self::TEXT));
+    }
+
+    #[TestWith([''], 'nothing')]
+    #[TestWith(['not-encrypted'], 'not in base64')]
+    #[TestWith(['AAAAAAAAAAAAAAAAAAAAAA=='], 'a short tag')]
+    public function testRefusesWhatItDidNotWrite(string $text): void
+    {
+        $this->expectException(DecryptionFailed::class);
+
+        new Encrypter('a secret', 'the tests')->decrypt($text);
+    }
+
+    public function testRefusesASecondWritingOfTheSameBytes(): void
+    {
+        $encrypter = new Encrypter('a secret', 'the tests');
+        $encrypted = $encrypter->encrypt('');
+        $this->expectException(DecryptionFailed::class);
+
+        $encrypter->decrypt("{$encrypted}\n");
     }
 
     public function testRefusesATextThatWasChanged(): void

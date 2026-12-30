@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
 
 final class SettingsTest extends TestCase
 {
+    /** 32 times the letter a. */
+    private const string KEY = 'YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=';
+
     private const array SERVER = [
         'DATABASE_URL' => 'postgresql://ann:secret@db/shop',
         'TRUSTED_PROXIES' => '10.0.0.0/8, 2001:db8::/32,192.0.2.1',
@@ -51,6 +54,31 @@ final class SettingsTest extends TestCase
     {
         self::assertFalse(new Settings([])->isIdempotencyEnabled());
         self::assertTrue(new Settings(['IDEMPOTENCY_STORE' => 'database'])->isIdempotencyEnabled());
+    }
+
+    public function testReadsTheNewKeyThenTheOldOne(): void
+    {
+        [$new, $old] = [str_repeat('b', 32), str_repeat('a', 32)];
+        $given = base64_encode($new) . ', ' . base64_encode($old);
+
+        self::assertSame([$new, $old], new Settings(['ENCRYPTION_KEY' => $given])->encryptionKeys());
+        self::assertSame([], new Settings([])->encryptionKeys());
+    }
+
+    #[TestDox('Refuses an ENCRYPTION_KEY with $_dataName, and does not show it')]
+    #[TestWith([self::KEY . ','], 'nothing after the comma')]
+    #[TestWith([',' . self::KEY], 'nothing before the comma')]
+    #[TestWith(['c2hvcnRzaG9ydHNob3J0c2hvcnRzaG9ydHNob3J0'], '30 bytes')]
+    #[TestWith(['????????????????????????????????????????????'], 'a text that is not in base64')]
+    public function testRefusesAWrongEncryptionKeyWithoutShowingIt(string $given): void
+    {
+        try {
+            new Settings([...self::SERVER, 'ENCRYPTION_KEY' => $given])->check();
+            self::fail('It is accepted.');
+        } catch (InvalidArgumentException $refusal) {
+            self::assertStringStartsWith('ENCRYPTION_KEY', $refusal->getMessage());
+            self::assertStringNotContainsString(trim($given, ','), $refusal->getMessage());
+        }
     }
 
     public function testHidesTheFieldsThatTheProjectAdds(): void

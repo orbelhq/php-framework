@@ -28,7 +28,7 @@ final readonly class Encrypter
         $this->key = hash_hkdf('sha256', $secret, 32, $use);
     }
 
-    public function encrypt(string $text): string
+    public function encrypt(#[SensitiveParameter] string $text): string
     {
         $nonce = random_bytes(self::NONCE);
         $encrypted = openssl_encrypt(
@@ -46,9 +46,16 @@ final readonly class Encrypter
         return base64_encode($isSealed ? $nonce . $tag . $encrypted : throw new RuntimeException('OpenSSL refused.'));
     }
 
+    /** @throws DecryptionFailed */
     public function decrypt(string $encrypted): string
     {
         $bytes = (string) base64_decode($encrypted, true);
+
+        // OpenSSL accepts a shorter tag, which is easier to guess.
+        if (strlen($bytes) < self::NONCE + self::TAG || base64_encode($bytes) !== $encrypted) {
+            throw self::failure();
+        }
+
         $text = openssl_decrypt(
             substr($bytes, self::NONCE + self::TAG),
             self::METHOD,
@@ -58,10 +65,11 @@ final readonly class Encrypter
             substr($bytes, self::NONCE, self::TAG),
         );
 
-        if ($text === false) {
-            throw new RuntimeException('An encrypted text was changed, or has another key.');
-        }
+        return $text === false ? throw self::failure() : $text;
+    }
 
-        return $text;
+    private static function failure(): DecryptionFailed
+    {
+        return new DecryptionFailed('An encrypted text was changed, or has another key.');
     }
 }

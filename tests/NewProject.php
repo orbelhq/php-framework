@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests;
+
+final class NewProject
+{
+    public const string LOCKS = '20261229_000000_create_transaction_locks.sql';
+
+    public static function empty(): string
+    {
+        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
+        mkdir("{$root}/src", recursive: true);
+        mkdir("{$root}/migrations");
+        copy(__DIR__ . '/../migrations/create_transaction_locks.sql', "{$root}/migrations/" . self::LOCKS);
+
+        return $root;
+    }
+
+    public static function with(string $file, string $content): string
+    {
+        $root = self::empty();
+        mkdir(dirname("{$root}/{$file}"), recursive: true);
+        file_put_contents("{$root}/{$file}", $content);
+
+        return $root;
+    }
+}

@@ -27,6 +27,7 @@
     },
     "require": {
         "php": ">=8.5",
+        "ext-mbstring": "*",
         "ext-openssl": "*"
     },
     "autoload": {
