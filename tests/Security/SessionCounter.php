@@ -20,10 +20,12 @@ use Orbel\Security\NewSession;
 use Orbel\Security\RedisSessions;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStart;
 use Orbel\Security\SessionStore;
 use Orbel\Security\SessionView;
 use Orbel\Security\SqlSessionList;
 use Orbel\Security\SqlSessions;
+use Orbel\Security\UserProvider;
 use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\CountedSource;
@@ -42,19 +44,20 @@ final readonly class SessionCounter
         public MovingClock $clock,
         SessionStore $stored,
         ChosenSessionStore $store,
+        ?UserProvider $users = null,
     ) {
         $revocations = new SessionRevocations($database->transaction, $clock);
-        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $store, 2, 'password');
+        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $store, 2, 'password', $users);
         $this->callers = new CallerCheck($clock, $stored);
     }
 
-    public static function on(TestDatabase $database): self
+    public static function on(TestDatabase $database, ?UserProvider $users = null): self
     {
         $database->transaction->run(static function () use ($database): void {
             $database->transaction->execute("INSERT INTO session_store VALUES ('database', '2026-12-29 00:00:00')");
         });
 
-        return self::inDatabase($database);
+        return self::inDatabase($database, $users);
     }
 
     public static function inRedis(TestDatabase $database, TestRedis $redis): self
@@ -66,12 +69,12 @@ final readonly class SessionCounter
         return new self($database, new MovingClock(), $stored, $store);
     }
 
-    private static function inDatabase(TestDatabase $database): self
+    private static function inDatabase(TestDatabase $database, ?UserProvider $users = null): self
     {
         $stored = new SqlSessions($database->transaction, $database->readSide, 3);
         $store = new ChosenSessionStore($database->transaction, $database->readSide, 'database');
 
-        return new self($database, new MovingClock(), $stored, $store);
+        return new self($database, new MovingClock(), $stored, $store, $users);
     }
 
     /** The servers start again with it. */
@@ -95,9 +98,14 @@ final readonly class SessionCounter
 
     public function signIn(string $userId, ?Caller $caller = null): NewSession
     {
+        return $this->open(new SessionStart($userId), $caller);
+    }
+
+    public function open(SessionStart $start, ?Caller $caller = null): NewSession
+    {
         $asks = $caller ?? $this->caller();
 
-        return $this->database->transaction->run(fn(): NewSession => $this->sessions->start($asks, $userId));
+        return $this->database->transaction->run(fn(): NewSession => $this->sessions->start($asks, $start));
     }
 
     /** @param Closure(): void $then what the action does after */

@@ -11,6 +11,7 @@ use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\NewSession;
 use Orbel\Security\RedisSessions;
 use Orbel\Security\SessionId;
+use Orbel\Security\SessionStart;
 use Orbel\Security\SessionsUnavailable;
 use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -127,7 +128,7 @@ final class RedisSessionsTest extends TestCase
         $answers = [static fn() => throw $cancelled, static fn() => null];
 
         $database->transaction->run(static function () use ($database, $counter, &$answers): void {
-            $counter->sessions->start($counter->caller(), 'ada');
+            $counter->sessions->start($counter->caller(), new SessionStart('ada'));
             $database->transaction->beforeCommit(array_shift($answers) ?? self::fail('It began three times.'));
         });
 
@@ -144,7 +145,7 @@ final class RedisSessionsTest extends TestCase
 
         try {
             $database->transaction->run(static function () use ($counter): never {
-                $counter->sessions->start($counter->caller(), 'ada');
+                $counter->sessions->start($counter->caller(), new SessionStart('ada'));
 
                 throw new RuntimeException('The action fails.');
             });
@@ -196,7 +197,7 @@ final class RedisSessionsTest extends TestCase
                 $others = array_map(static fn(): string => $counter->signIn('ada')->token, range(1, 3));
             });
 
-            return $counter->sessions->start($counter->caller(), 'ada');
+            return $counter->sessions->start($counter->caller(), new SessionStart('ada'));
         });
 
         self::assertSame(['', 'ada', 'ada', 'ada'], array_map($counter->holder(...), [$first->token, ...$others]));
@@ -212,7 +213,7 @@ final class RedisSessionsTest extends TestCase
 
         $database->transaction->run(static function () use ($database, $counter, $redis): void {
             $database->transaction->beforeCommit(static fn() => $redis->isFrozen(1.5));
-            $counter->sessions->start($counter->caller(), 'ada');
+            $counter->sessions->start($counter->caller(), new SessionStart('ada'));
         });
     }
 
@@ -236,7 +237,7 @@ final class RedisSessionsTest extends TestCase
 
         try {
             $counter->endAll('ada', static function () use ($counter): void {
-                $counter->sessions->start($counter->caller(), 'ada');
+                $counter->sessions->start($counter->caller(), new SessionStart('ada'));
             });
             self::fail('Redis was full.');
         } catch (SessionsUnavailable) {

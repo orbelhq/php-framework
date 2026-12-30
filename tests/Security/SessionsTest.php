@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
-use InvalidArgumentException;
+use LogicException;
+use Orbel\Security\SessionStart;
 use Orbel\Security\SqlSessions;
+use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -128,15 +129,74 @@ final class SessionsTest extends TestCase
         );
     }
 
-    #[TestWith(['', 'phone', 'the identifier of its user'], 'nobody')]
-    #[TestWith(['ada', 101, '100 characters at most'], 'a long device name')]
-    public function testRefusesAWrongUseByTheProject(string $userId, int|string $device, string $sentence): void
+    public function testChangesThePasswordWhenTheSessionOpens(): void
+    {
+        $users = new Users();
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'), $users);
+
+        $counter->open(new SessionStart('ada', newPasswordHash: 'new hash'));
+
+        self::assertSame(['ada' => 'new hash'], $users->passwords);
+    }
+
+    public function testChangesThePasswordInTheTransactionOfTheSession(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $isOpen = false;
+        $users = new Users(static function () use ($base, &$isOpen): void {
+            $isOpen = $base->transaction->isOpen;
+        });
+
+        SessionCounter::on($base, $users)->open(new SessionStart('ada', newPasswordHash: 'new hash'));
+
+        self::assertTrue($isOpen);
+    }
+
+    public function testOpensNoSessionWhenThePasswordIsNotSaved(): void
+    {
+        $users = new Users(static fn(): never => throw new RuntimeException('not saved'));
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'), $users);
+
+        try {
+            $counter->open(new SessionStart('ada', newPasswordHash: 'new hash'));
+            self::fail('The session opened.');
+        } catch (RuntimeException) {
+            self::assertSame([], $counter->values('SELECT user_id AS value FROM user_sessions'));
+        }
+    }
+
+    public function testChangesNoPasswordWithoutANewOne(): void
+    {
+        $users = new Users();
+
+        SessionCounter::on(TestDatabase::withCrates('sqlite:'), $users)->signIn('ada');
+
+        self::assertSame([], $users->passwords);
+    }
+
+    public function testChangesNoPasswordWhenTheSessionIsRefused(): void
+    {
+        $users = new Users();
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'), $users);
+        $caller = $counter->caller();
+        $counter->endAll('ada');
+        $counter->clock->advance('1 second');
+
+        try {
+            $counter->open(new SessionStart('ada', newPasswordHash: 'new hash'), $caller);
+            self::fail('The session opened.');
+        } catch (WrongCredentials) {
+            self::assertSame([], $users->passwords);
+        }
+    }
+
+    public function testAsksForTheClassThatSavesTheNewPassword(): void
     {
         $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
 
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($sentence);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Write a class that implements UserProvider');
 
-        $counter->sessions->start($counter->caller(), $userId, is_int($device) ? str_repeat('é', $device) : $device);
+        $counter->open(new SessionStart('ada', newPasswordHash: 'new hash'));
     }
 }

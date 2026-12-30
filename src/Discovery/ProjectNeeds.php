@@ -14,6 +14,7 @@ use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteFile;
 use Orbel\Routing\SessionRoutes;
+use Orbel\Security\UserProvider;
 
 /**
  * What a project uses of the core, and so what it must have.
@@ -25,6 +26,9 @@ final readonly class ProjectNeeds
     public bool $opensSessions;
 
     public bool $checksPasswords;
+
+    /** @var ?class-string<UserProvider> the class that saves the new passwords */
+    public ?string $userProvider;
 
     /** @var list<Route> with the ones that the core adds */
     public array $routes;
@@ -43,6 +47,7 @@ final readonly class ProjectNeeds
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
         $this->checksPasswords = $project->calls('Security', 'Password');
+        $this->userProvider = self::userProvider($project->infrastructureOf(UserProvider::class));
         $entryPoints = new EntryPoints($project->root);
         $files = $entryPoints->routeFiles();
         $routes = array_merge(...array_column($files, 'routes'));
@@ -119,5 +124,16 @@ final readonly class ProjectNeeds
         }
 
         return $found[0]->globalMiddlewares ?? [];
+    }
+
+    /**
+     * @param list<class-string<UserProvider>> $found
+     * @return ?class-string<UserProvider>
+     */
+    private static function userProvider(array $found): ?string
+    {
+        return count($found) < 2 ? array_first($found) : throw new LogicException(
+            implode(' and ', $found) . ' implement UserProvider. Keep one (J64).',
+        );
     }
 }

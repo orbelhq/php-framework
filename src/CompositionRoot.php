@@ -224,7 +224,7 @@ final readonly class CompositionRoot
         return new Container(
             $this->project,
             [...$objects, ...$cache->objects($build)],
-            [Sessions::class => $this->sessions->factory->sessionsFor(...)],
+            [Sessions::class => $this->sessions->sessionsFor(...)],
         );
     }
 }

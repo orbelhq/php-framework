@@ -11,7 +11,10 @@ use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
 
-/** @internal */
+/**
+ * @internal
+ * @phpstan-type OwnObject Closure(class-string, Closure(class-string): object): object
+ */
 final class Container
 {
     /** @var array<class-string, true> what is being built, in order */
@@ -21,7 +24,7 @@ final class Container
 
     /**
      * @param array<class-string, object> $built what the core gives to a project
-     * @param array<class-string, Closure(class-string): object> $own what each action receives for itself
+     * @param array<class-string, OwnObject> $own what each action receives for itself
      */
     public function __construct(
         private readonly ProjectFolder $project,
@@ -69,7 +72,7 @@ final class Container
         $name = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : '';
 
         if (isset($this->own[$name])) {
-            return $this->own[$name]($this->action($name));
+            return $this->own[$name]($this->action($name), $this->get(...));
         }
 
         if (class_exists($name) || interface_exists($name)) {

@@ -7,6 +7,7 @@ namespace SessionsOutsideAction\Doors\Application;
 use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
 use Orbel\Security\Sessions;
+use Orbel\Security\SessionStart;
 
 final readonly class SessionOpener
 {
@@ -14,6 +15,6 @@ final readonly class SessionOpener
 
     public function open(Caller $caller, string $userId): NewSession
     {
-        return $this->sessions->start($caller, $userId);
+        return $this->sessions->start($caller, new SessionStart($userId));
     }
 }

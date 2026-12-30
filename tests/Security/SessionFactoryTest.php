@@ -10,6 +10,7 @@ use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\SessionFactory;
+use Orbel\Security\SessionStart;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\TestCase;
@@ -43,7 +44,7 @@ final class SessionFactoryTest extends TestCase
         [$transaction, $reads] = [$base->transaction, $base->readSide];
         $store = new ChosenSessionStore($transaction, $reads, 'database');
         $store->note();
-        $sessions = new SessionFactory($transaction, $reads, $clock, 2, 3, $store, null)->sessionsFor($action);
-        $base->transaction->run(static fn() => $sessions->start(new Caller($clock->now()), 'ada'));
+        $sessions = new SessionFactory($transaction, $reads, $clock, 2, 3, $store, null)->sessionsFor($action, null);
+        $base->transaction->run(static fn() => $sessions->start(new Caller($clock->now()), new SessionStart('ada')));
     }
 }

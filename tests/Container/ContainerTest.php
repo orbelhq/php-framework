@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Container;
 
+use Closure;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Caller;
@@ -83,15 +84,15 @@ final class ContainerTest extends TestCase
     {
         $asked = [];
         $container = new Container(new ProjectFolder(__DIR__ . '/Workshop'), [], [
-            Hammer::class => static function (string $receiver) use (&$asked): Counter {
-                $asked[] = $receiver;
+            Hammer::class => static function (string $receiver, Closure $build) use (&$asked): Counter {
+                $asked[] = [$receiver, $build(Ruler::class)::class];
 
                 return new Counter();
             },
         ]);
 
         self::assertInstanceOf(Counter::class, $container->get(Carpenter::class)->hammer ?? null);
-        self::assertSame([Carpenter::class], $asked);
+        self::assertSame([[Carpenter::class, Ruler::class]], $asked);
     }
 
     public function testRefusesToGiveItToAClassThatAnActionReceives(): void
