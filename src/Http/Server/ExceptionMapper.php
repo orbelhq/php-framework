@@ -63,7 +63,7 @@ final class ExceptionMapper
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
-            $error instanceof ServiceUnavailable => Problem::unavailable(),
+            $error instanceof ServiceUnavailable => Problem::unavailable($error->retryAfter),
             self::isOutage($error) => Problem::busy(),
             default => self::security($error),
         };

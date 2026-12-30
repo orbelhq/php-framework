@@ -17,9 +17,9 @@ final readonly class ServiceAddress
     /**
      * @param string $url as a browser writes it: `0x7f.1` is `127.0.0.1`
      * @param string $hostAndPort such as `api.example.com:443`
-     * @param list<string> $ipAddresses
+     * @param bool $isAllowed even when it is private
      */
-    public function __construct(public string $url, public string $hostAndPort, public array $ipAddresses) {}
+    private function __construct(public string $url, public string $hostAndPort, public bool $isAllowed) {}
 
     /** @param list<string> $privateHosts each `machine:port` of the network of the project */
     public static function of(string $given, array $privateHosts): self
@@ -41,43 +41,21 @@ final readonly class ServiceAddress
             throw new LogicException("The call to {$hostAndPort} must use https (P16).");
         }
 
-        $ipAddresses = self::lookUp(trim($host, '[]'));
-        self::check($hostAndPort, $ipAddresses, $isAllowed);
-
-        return new self($url->toAsciiString(), $hostAndPort, $ipAddresses);
+        return new self($url->toAsciiString(), $hostAndPort, $isAllowed);
     }
 
-    /** @return list<string> as curl reads them: none when the address itself is written in the call */
-    public function resolution(): array
+    public function lookUp(): CheckedAddress
     {
-        $isName = !str_starts_with($this->hostAndPort, '[')
-            && filter_var(strstr($this->hostAndPort, ':', before_needle: true), FILTER_VALIDATE_IP) === false;
-
-        return $isName ? ["{$this->hostAndPort}:" . implode(',', $this->ipAddresses)] : [];
-    }
-
-    /** @param list<string> $ipAddresses */
-    private static function check(string $hostAndPort, array $ipAddresses, bool $isAllowed): void
-    {
-        if ($ipAddresses === []) {
-            throw new ServiceUnavailable("No machine has the name of {$hostAndPort}.");
-        }
-
-        if (!$isAllowed && !PublicAddress::are($ipAddresses)) {
-            throw new LogicException(
-                "{$hostAndPort} is a private address. If it is a service of your network, "
-                . 'write it in ALLOWED_PRIVATE_HOSTS (P16).',
-            );
-        }
-    }
-
-    /** @return list<string> */
-    private static function lookUp(string $host): array
-    {
-        $found = socket_addrinfo_lookup($host, hints: ['ai_socktype' => SOCK_STREAM]);
+        $found = socket_addrinfo_lookup($this->host(), hints: ['ai_socktype' => SOCK_STREAM]);
         $addresses = array_map(socket_addrinfo_explain(...), $found === false ? [] : $found);
         $texts = array_map(static fn(array $one): mixed => array_last((array) ($one['ai_addr'] ?? [])), $addresses);
 
-        return array_values(array_unique(array_filter($texts, is_string(...))));
+        return CheckedAddress::of($this, array_values(array_unique(array_filter($texts, is_string(...)))));
+    }
+
+    /** @return string without the brackets of an IPv6 address */
+    public function host(): string
+    {
+        return trim(substr($this->hostAndPort, 0, (int) strrpos($this->hostAndPort, ':')), '[]');
     }
 }

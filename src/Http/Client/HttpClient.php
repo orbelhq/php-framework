@@ -10,7 +10,7 @@ use LogicException;
 /** @internal */
 final readonly class HttpClient
 {
-    private const int MILLISECONDS = 10_000;
+    private const int SECONDS = 10;
 
     /** The service answers that it did nothing. */
     private const array NOTHING_DONE = [401, 402, 403, 429, 503];
@@ -24,6 +24,7 @@ final readonly class HttpClient
         private array $privateHosts,
         private Closure $isInTransaction,
         private Closure $traceparent,
+        private Breaker $breaker,
     ) {}
 
     public function send(HttpRequest $request): HttpResponse
@@ -35,16 +36,57 @@ final readonly class HttpClient
             );
         }
 
-        $start = hrtime(true);
+        $end = hrtime(true) + self::SECONDS * 1_000_000_000;
         $address = ServiceAddress::of($request->url, $this->privateHosts);
-        $spent = intdiv(hrtime(true) - $start, 1_000_000);
-        $response = new Transfer($address, max(1, self::MILLISECONDS - $spent))->run($request, ($this->traceparent)());
+        $service = $address->hostAndPort;
+        $this->breaker->letThrough($service);
+        $machine = $this->watched($service, $address->lookUp(...));
+        $call = fn(): HttpResponse => $this->call($machine, $request, $end);
 
+        return $request->canBeRepeated()
+            ? new Retries(fn(): bool => $this->breaker->isOpen($service), $end)->run($call)
+            : $call();
+    }
+
+    /** @param int $end as `hrtime()` says it */
+    private function call(CheckedAddress $address, HttpRequest $request, int $end): HttpResponse
+    {
+        $service = $address->hostAndPort;
+        $transfer = new Transfer($address, $end);
+        $response = $this->watched($service, fn(): HttpResponse => $transfer->run($request, ($this->traceparent)()));
+        $this->note($service, $response);
+
+        return self::accepted($response, "{$service} answered {$response->status}.");
+    }
+
+    /**
+     * @template T
+     * @param Closure(): T $step
+     * @return T
+     */
+    private function watched(string $service, Closure $step): mixed
+    {
+        try {
+            return $step();
+        } catch (ServiceFailed|ServiceUnavailable $error) {
+            $this->note($service, $error->response);
+
+            throw $error;
+        }
+    }
+
+    private function note(string $service, ?HttpResponse $response): void
+    {
+        $response !== null && $response->status < 500
+            ? $this->breaker->noteAnswer($service)
+            : $this->breaker->noteFailure($service);
+    }
+
+    private static function accepted(HttpResponse $response, string $says): HttpResponse
+    {
         if ($response->status >= 200 && $response->status < 300) {
             return $response;
         }
-
-        $says = "{$address->hostAndPort} answered {$response->status}.";
 
         throw in_array($response->status, self::NOTHING_DONE, true)
             ? new ServiceUnavailable($says, $response)

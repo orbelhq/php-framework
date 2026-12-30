@@ -20,6 +20,7 @@ use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Server\ActionRunner;
@@ -174,6 +175,7 @@ final readonly class CompositionRoot
             $this->settings->allowedPrivateHosts(),
             fn(): bool => $this->transaction->isOpen,
             Log::traceparent(...),
+            new Breaker(),
         ));
 
         if ($this->project->calls('Security', 'Password')) {

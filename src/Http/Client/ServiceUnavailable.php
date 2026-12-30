@@ -9,9 +9,15 @@ use RuntimeException;
 /** The service did nothing, for sure: the same call can be sent again. */
 final class ServiceUnavailable extends RuntimeException
 {
+    private const int SECONDS_BEFORE_ANOTHER_CALL = 30;
+
     /** @internal */
-    public function __construct(string $message, public readonly ?HttpResponse $response = null)
-    {
+    public function __construct(
+        string $message,
+        public readonly ?HttpResponse $response = null,
+        /** @internal */
+        public readonly int $retryAfter = self::SECONDS_BEFORE_ANOTHER_CALL,
+    ) {
         parent::__construct($message);
     }
 }

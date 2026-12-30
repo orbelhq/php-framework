@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Client;
 
+use Orbel\Http\Client\CheckedAddress;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\ServiceAddress;
@@ -39,9 +40,24 @@ final class TransferTest extends TestCase
     public function testCallsTheMachineThatWasChecked(): void
     {
         $port = substr((string) strstr(Service::address(), ':'), 1);
-        $address = new ServiceAddress("http://nowhere.invalid:{$port}/", "nowhere.invalid:{$port}", ['127.0.0.1']);
+        $service = "nowhere.invalid:{$port}";
+        $address = ServiceAddress::of("http://{$service}/", [$service]);
 
-        self::assertSame(200, self::send($address)->status);
+        self::assertSame(200, self::send(CheckedAddress::of($address, ['127.0.0.1']))->status);
+    }
+
+    public function testSendsNothingWhenNoTimeIsLeft(): void
+    {
+        $answers = new Answers('200');
+        $address = ServiceAddress::of($answers->url, [Service::address()])->lookUp();
+        $transfer = new Transfer($address, hrtime(true));
+
+        $failure = Answers::failureOf(
+            static fn(): HttpResponse => $transfer->run(new HttpRequest(Service::client(), 'POST'), ''),
+        );
+
+        self::assertInstanceOf(ServiceUnavailable::class, $failure);
+        self::assertSame(0, $answers->count());
     }
 
     public function testIgnoresTheProxyOfTheSystem(): void
@@ -60,7 +76,7 @@ final class TransferTest extends TestCase
         $this->expectException(ServiceUnavailable::class);
         $this->expectExceptionMessageMatches('/connect/');
 
-        self::send(new ServiceAddress('http://[::1]:1/', '[::1]:1', ['::1']));
+        self::call('http://[::1]:1/');
     }
 
     public function testSaysThatAClosedServiceDidNothing(): void
@@ -109,12 +125,15 @@ final class TransferTest extends TestCase
     private static function call(string $url): HttpResponse
     {
         $hosts = [(string) preg_replace('#\Ahttps?://([^/]+).*#', '$1', $url)];
+        $address = ServiceAddress::of($url, $hosts);
 
-        return self::send(ServiceAddress::of($url, $hosts));
+        return self::send($address->lookUp());
     }
 
-    private static function send(ServiceAddress $address): HttpResponse
+    private static function send(CheckedAddress $address): HttpResponse
     {
-        return new Transfer($address, milliseconds: 300)->run(new HttpRequest(Service::client(), 'GET'), '');
+        $transfer = new Transfer($address, hrtime(true) + 300_000_000);
+
+        return $transfer->run(new HttpRequest(Service::client(), 'GET'), '');
     }
 }

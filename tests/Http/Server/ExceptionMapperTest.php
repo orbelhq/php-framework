@@ -73,6 +73,13 @@ final class ExceptionMapperTest extends TestCase
         self::assertSame('30', $problem?->response()->headers['Retry-After'] ?? '');
     }
 
+    public function testSaysHowLongAServiceIsNotCalled(): void
+    {
+        $problem = ExceptionMapper::of(new ServiceUnavailable('', retryAfter: 12));
+
+        self::assertSame('12', $problem?->response()->headers['Retry-After'] ?? '');
+    }
+
     public function testTellsNobodyThatAnotherServiceRefused(): void
     {
         self::assertNull(ExceptionMapper::of(new ServiceFailed('')));
