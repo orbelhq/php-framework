@@ -7,4 +7,6 @@ namespace RequestOrder\Checkpoints\Application;
 final class PassCheckpointInput
 {
     public Outcome $outcome;
+
+    public string $door = '';
 }

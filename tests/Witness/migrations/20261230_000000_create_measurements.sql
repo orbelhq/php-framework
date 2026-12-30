@@ -1,0 +1,1 @@
+CREATE TABLE measurements (id VARCHAR(36) PRIMARY KEY, kilograms BIGINT NOT NULL, version BIGINT NOT NULL);

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Orbel\Routing\Route;
+use RequestOrder\Checkpoints\Application\EnterWithBadge;
 use RequestOrder\Checkpoints\Application\FirstGuard;
 use RequestOrder\Checkpoints\Application\PassCheckpoint;
 use RequestOrder\Checkpoints\Application\RefusingGuard;
@@ -27,6 +28,7 @@ Route::globalMiddleware(InnerMiddleware::class);
 Route::post('/v1/sessions', SignIn::class, 201)->public()->limitSignInAttempts('userId');
 Route::post('/v1/badge-sessions', SignInWithBadge::class, 201)->public()->limitSignInAttempts('userId');
 Route::post('/v1/door-openings', SignInWithStaffBadge::class, 201)->public()->limitSignInAttempts('userId');
+Route::post('/v1/entries', EnterWithBadge::class, 204);
 Route::post('/v1/checkpoints', PassCheckpoint::class, 204)
     ->guard(FirstGuard::class)
     ->guard(SecondGuard::class)
@@ -54,4 +56,6 @@ Route::post('/v1/slow-checkpoints', PassCheckpoint::class, 204)
     ->guard(FirstGuard::class)
     ->middleware(SlowMiddleware::class)
     ->limit('10 per hour', per: 'ip');
-Route::post('/v1/checkpoints-with-headers', PassCheckpoint::class, 204)->middleware(HeaderMiddleware::class);
+Route::post('/v1/checkpoints-with-headers', PassCheckpoint::class, 204)
+    ->header('X-Door', 'door')
+    ->middleware(HeaderMiddleware::class);

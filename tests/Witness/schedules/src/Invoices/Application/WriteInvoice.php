@@ -14,7 +14,7 @@ final readonly class WriteInvoice
 
     public function run(Caller $caller, WriteInvoiceInput $input): InvoiceView
     {
-        $invoice = Invoice::write($input->isBlocked);
+        $invoice = Invoice::write($input->isBlocked, $input->isCancelled);
         $this->invoices->save($invoice);
 
         return InvoiceView::of($invoice);
