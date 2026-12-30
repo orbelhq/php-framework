@@ -9,7 +9,6 @@ use Orbel\Application\Caller;
 use Orbel\Http\Message\Json;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Response;
-use Orbel\Observability\Log;
 use Orbel\Routing\Route;
 use Orbel\Security\AccountProtected;
 use Orbel\Security\AccountProtection;
@@ -79,7 +78,7 @@ final class RequestLimits
         try {
             return $this->accounts->around(self::part($field, $caller, $fields), $caller, $action);
         } catch (AccountProtected $error) {
-            $this->logExcess($caller);
+            RefusalLog::tooMany($caller, $this->route->path);
 
             throw self::tooMany('account_protected', $error->getMessage(), $error->secondsLeft);
         }
@@ -132,19 +131,10 @@ final class RequestLimits
     private function refuseExcess(Quota $quota, Caller $caller): void
     {
         if ($quota->isExceeded()) {
-            $this->logExcess($caller);
+            RefusalLog::tooMany($caller, $this->route->path);
 
             throw self::tooMany('too_many_requests', 'Too many requests. Wait, then try again.', $quota->secondsLeft);
         }
-    }
-
-    private function logExcess(Caller $caller): void
-    {
-        Log::warn('excess_rate_limit_exceeded', 'A caller asked too often', array_filter([
-            'user.id' => $caller->id,
-            'client.address' => $caller->address,
-            'http.route' => $this->route->path,
-        ], static fn(string $value): bool => $value !== ''));
     }
 
     private static function tooMany(string $code, string $sentence, int $secondsLeft): Problem

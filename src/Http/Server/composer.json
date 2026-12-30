@@ -27,6 +27,7 @@
     },
     "require": {
         "php": ">=8.5",
+        "ext-apcu": "*",
         "ext-filter": "*",
         "orbel/application": "^4.0",
         "orbel/domain": "^4.0",

@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Config;
+
+/** @internal */
+enum SettingName: string
+{
+    /** A shorter name is too close to the ones of other programs, such as `HOST` for `PORT`. */
+    private const int SHORTEST_TO_GUESS = 8;
+
+    private const int MOST_WRONG_LETTERS = 2;
+
+    case AllowedPrivateHosts = 'ALLOWED_PRIVATE_HOSTS';
+    case DatabaseConnections = 'DATABASE_CONNECTIONS';
+    case DatabaseReplicaUrl = 'DATABASE_REPLICA_URL';
+    case DatabaseUrl = 'DATABASE_URL';
+    case EncryptionKey = 'ENCRYPTION_KEY';
+    case Environment = 'ENVIRONMENT';
+    case IdempotencyStore = 'IDEMPOTENCY_STORE';
+    case LogHiddenFields = 'LOG_HIDDEN_FIELDS';
+    case LogLevel = 'LOG_LEVEL';
+    case Port = 'PORT';
+    case RateLimitStore = 'RATE_LIMIT_STORE';
+    case RequestsPerMinute = 'REQUESTS_PER_MINUTE';
+    case ServiceName = 'SERVICE_NAME';
+    case ServiceVersion = 'SERVICE_VERSION';
+    case SessionDays = 'SESSION_DAYS';
+    case SessionStore = 'SESSION_STORE';
+    case SessionsPerUser = 'SESSIONS_PER_USER';
+    case SignInsPerIp = 'SIGN_INS_PER_IP';
+    case TrustedProxies = 'TRUSTED_PROXIES';
+
+    /** The one that somebody probably meant, or `null` when this name is right, or is not one of the core. */
+    public static function meantBy(string $given): ?self
+    {
+        if (self::tryFrom($given) !== null) {
+            return null;
+        }
+
+        return array_find(self::cases(), static fn(self $name): bool => $name->isCloseTo(strtoupper($given)));
+    }
+
+    private function isCloseTo(string $given): bool
+    {
+        return strlen($this->value) >= self::SHORTEST_TO_GUESS
+            && levenshtein($this->value, $given) <= self::MOST_WRONG_LETTERS;
+    }
+}

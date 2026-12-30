@@ -43,7 +43,7 @@ final readonly class ObjectReader implements ValueReader
         $ofTheParts = array_column($this->parts, 'fields');
 
         foreach (array_keys(array_diff_key($given, $this->fields, ...$ofTheParts)) as $unknown) {
-            $path->in($unknown)->refuse('unknown_field', 'is not known');
+            $path->in($unknown)->refuse(Fault::UNKNOWN_FIELD, 'is not known');
         }
 
         return $path->isRefused() ? null : $this->build($values, $path);

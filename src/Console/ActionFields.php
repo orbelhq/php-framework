@@ -110,7 +110,7 @@ final readonly class ActionFields
     private static function refuseUnknown(array $others, FieldPath $path): void
     {
         foreach (array_keys($others) as $name) {
-            $path->in($name)->refuse('unknown_field', 'is not known');
+            $path->in($name)->refuse(Fault::UNKNOWN_FIELD, 'is not known');
         }
     }
 

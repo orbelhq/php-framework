@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Orbel\Application\Caller;
+use Orbel\Domain\Error\DomainError;
 use Orbel\Http\Message\Accept;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -99,7 +100,19 @@ final readonly class App
 
             return $scope->limits->protectAccount($seen->caller, $input->fields(), $run);
         } catch (Throwable $error) {
+            self::logInvalidInput($seen, $error);
+
             return self::refusal($error);
+        }
+    }
+
+    /** The business that refuses a request is not a request that is not valid. */
+    private static function logInvalidInput(IncomingRequest $seen, Throwable $error): void
+    {
+        $problem = $error instanceof DomainError ? null : ExceptionMapper::of($error);
+
+        if ($problem !== null && $problem->isAboutInput()) {
+            RefusalLog::invalid($seen->caller, $seen->route, $problem);
         }
     }
 

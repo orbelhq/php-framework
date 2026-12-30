@@ -36,13 +36,23 @@ final class Server
         ini_set('display_errors', '0');
         register_shutdown_function($this->handleFatalError(...));
         ($this->refreshServers)();
+        self::sayOnce('sys_startup', 'The server is ready');
 
         while (frankenphp_handle_request($this->serve(...))) {
             // The time limit of a request does not count while nobody asks.
             set_time_limit(0);
         }
 
+        self::sayOnce('sys_shutdown', 'The server stops');
         Log::stop();
+    }
+
+    /** All the threads start and stop together: the first one says it. */
+    private static function sayOnce(string $event, string $message): void
+    {
+        if (apcu_add("orbel:{$event}", true)) {
+            Log::info($event, $message);
+        }
     }
 
     private function serve(): void

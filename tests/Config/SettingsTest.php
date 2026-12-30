@@ -7,6 +7,7 @@ namespace Orbel\Tests\Config;
 use InvalidArgumentException;
 use Orbel\Config\Settings;
 use Orbel\Observability\ServiceResource;
+use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -48,6 +49,33 @@ final class SettingsTest extends TestCase
     public function testReadsThePort(string $given, int $expected): void
     {
         self::assertSame($expected, new Settings(['PORT' => $given])->port());
+    }
+
+    public function testWarnsAboutANameThatIsAlmostRight(): void
+    {
+        $logs = Reader::ofTheLogs();
+
+        new Settings([...self::SERVER, 'SESION_STORE' => 'database', 'PATH' => '/bin', '123' => ''])->check();
+
+        $lines = $logs->lines();
+        self::assertSame(['settings.unknown'], array_column($lines, 'event.name'));
+        self::assertSame(['warn'], array_column($lines, 'level'));
+        self::assertSame(['SESION_STORE'], array_column($lines, 'setting.given'));
+        self::assertSame(['SESSION_STORE'], array_column($lines, 'setting.expected'));
+    }
+
+    public function testWarnsBeforeItRefusesWhatIsMissing(): void
+    {
+        $logs = Reader::ofTheLogs();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('DATABASE_URL is missing');
+
+        try {
+            new Settings(['DATABSE_URL' => 'sqlite:data/app.db'])->check();
+        } finally {
+            self::assertSame(['DATABASE_URL'], array_column($logs->lines(), 'setting.expected'));
+        }
     }
 
     public function testKeepsIdempotencyKeysOnlyWhenItIsAsked(): void

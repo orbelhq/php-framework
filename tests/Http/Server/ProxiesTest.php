@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use APCUIterator;
 use InvalidArgumentException;
 use Orbel\Http\Server\Proxies;
 use Orbel\Tests\Observability\Reader;
@@ -26,18 +27,32 @@ final class ProxiesTest extends TestCase
         self::assertSame($clientIp, self::proxies()->clientIp($connected, $forwarded));
     }
 
-    public function testNoticesOnceAProxyThatNobodyDeclared(): void
+    public function testNoticesOnceForTheWholeServerAProxyThatNobodyDeclared(): void
     {
+        apcu_clear_cache();
         $reader = Reader::ofTheLogs();
-        $proxies = self::proxies();
 
-        $proxies->clientIp('10.0.0.1', '203.0.113.7');
-        $proxies->clientIp('192.0.2.1', '203.0.113.7');
-        $proxies->clientIp('192.0.2.1', '203.0.113.8');
+        self::proxies()->clientIp('10.0.0.1', '203.0.113.7');
+        self::proxies()->clientIp('192.0.2.1', '203.0.113.7');
+        self::proxies()->clientIp('192.0.2.1', '203.0.113.8');
 
         $lines = $reader->lines();
         self::assertSame(['proxy.not_declared'], array_column($lines, 'event.name'));
         self::assertSame(['192.0.2.1'], array_column($lines, 'network.peer.address'));
+    }
+
+    public function testNoticesAgainAfterAMinute(): void
+    {
+        apcu_clear_cache();
+        $reader = Reader::ofTheLogs();
+        self::proxies()->clientIp('192.0.2.1', '203.0.113.7');
+        $notices = iterator_to_array(new APCUIterator(format: APC_ITER_TTL), preserve_keys: false);
+        self::assertSame([['ttl' => 60]], $notices);
+
+        apcu_clear_cache();
+        self::proxies()->clientIp('192.0.2.1', '203.0.113.7');
+
+        self::assertCount(2, $reader->lines());
     }
 
     #[TestDox('Names TRUSTED_PROXIES when it holds "$address"')]

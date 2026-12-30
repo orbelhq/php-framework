@@ -39,6 +39,8 @@ final class Problem extends RuntimeException
         503 => 'Service Unavailable',
     ];
 
+    private const array ABOUT_INPUT = [400, 413, 422];
+
     /**
      * @param key-of<self::TITLES> $status
      * @param list<Fault> $faults
@@ -71,6 +73,19 @@ final class Problem extends RuntimeException
     public static function internal(): self
     {
         return new self(500, 'internal', 'Something went wrong.');
+    }
+
+    public function isAboutInput(): bool
+    {
+        return in_array($this->status, self::ABOUT_INPUT, true);
+    }
+
+    /** @return list<string> without the names that the caller invented: they could hold anything */
+    public function knownWrongFields(): array
+    {
+        $known = array_filter($this->faults, static fn(Fault $fault): bool => !$fault->isUnknownField());
+
+        return array_values(array_unique(array_column($known, 'field')));
     }
 
     public function response(): Response
