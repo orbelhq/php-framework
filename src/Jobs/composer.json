@@ -28,6 +28,7 @@
     "require": {
         "php": ">=8.5",
         "ext-pcntl": "*",
+        "ext-posix": "*",
         "orbel/application": "^4.0",
         "orbel/clock": "^4.0",
         "orbel/domain": "^4.0",

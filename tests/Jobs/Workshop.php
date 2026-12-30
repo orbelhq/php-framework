@@ -8,12 +8,14 @@ use Closure;
 use Orbel\Application\Caller;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\CallTime;
+use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Listeners;
 use Orbel\Jobs\ListeningAction;
+use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
@@ -81,11 +83,40 @@ final readonly class Workshop
         $this->base->transaction->run(static fn() => $outbox->add("breads {$bread}", $events));
     }
 
+    /** Its worker does a job, when there is one. */
+    public function work(WorkerSignals $signals = new WorkerSignals()): bool
+    {
+        return $this->worker($signals)->workOnce(self::heartbeat());
+    }
+
     public function worker(WorkerSignals $signals = new WorkerSignals()): Worker
     {
-        [$waiting, $queue, $clock] = [$this->waiting(), $this->queue(), new SystemClock()];
+        return new Worker(
+            $this->waiting(),
+            $this->queue(),
+            $this->runner(signals: $signals),
+            $signals,
+            new PlaceShare(self::folder(), 2),
+            new SystemClock(),
+            $this->actions,
+        );
+    }
 
-        return new Worker($waiting, $queue, $this->runner(signals: $signals), $signals, $clock, $this->actions);
+    /** The worker listens to this program. */
+    public static function heartbeat(): Heartbeat
+    {
+        return new Heartbeat(self::folder() . '/place', posix_getppid());
+    }
+
+    public static function folder(): string
+    {
+        $folder = sys_get_temp_dir() . '/workshop-' . posix_getpid();
+
+        if (!is_dir($folder)) {
+            mkdir($folder);
+        }
+
+        return $folder;
     }
 
     public function runner(

@@ -45,6 +45,7 @@ final readonly class Settings
     public function check(): void
     {
         $this->port();
+        $this->workerMetricsAddress();
         $this->logger();
         $this->connections();
         $this->allowedPrivateHosts();
@@ -67,6 +68,14 @@ final readonly class Settings
     public function port(): int
     {
         return $this->number(SettingName::Port, 8_000, 65_535);
+    }
+
+    /** @return string where the worker shows its health and its numbers, never to the callers of the API */
+    public function workerMetricsAddress(): string
+    {
+        $host = $this->values->text(SettingName::MetricsHost, '127.0.0.1');
+
+        return "{$host}:{$this->number(SettingName::MetricsWorkerPort, 9_465, 65_535)}";
     }
 
     /** @return int how many requests use the database at once */

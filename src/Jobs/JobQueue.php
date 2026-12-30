@@ -72,7 +72,12 @@ final readonly class JobQueue
     /** The attempt is over, or interrupted, before another worker can take the same job (F5). */
     private static function endOfReservation(Listen $listener, DateTimeImmutable $now): DateTimeImmutable
     {
-        return $now->modify('+' . $listener->timeoutSeconds * 1_500 . ' milliseconds');
+        return $now->modify('+' . self::reservedMilliseconds($listener) . ' milliseconds');
+    }
+
+    public static function reservedMilliseconds(Listen $listener): int
+    {
+        return $listener->timeoutSeconds * 1_500;
     }
 
     /** @return bool false when another worker took this job in the meantime */

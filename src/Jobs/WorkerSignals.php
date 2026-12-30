@@ -14,8 +14,8 @@ use Throwable;
  */
 final class WorkerSignals
 {
-    /** The program has 25 seconds to stop (F19): the last one gives the job back. */
-    private const int SECONDS_TO_FINISH = 24;
+    /** The program has 25 seconds to stop (F19): the last ones interrupt again, then give the job back. */
+    private const int SECONDS_TO_FINISH = 23;
 
     /** The code of a project can catch the first interruption by mistake. */
     private const int SECONDS_BEFORE_ANOTHER_INTERRUPTION = 1;

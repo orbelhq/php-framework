@@ -6,6 +6,7 @@ namespace Orbel\Discovery;
 
 use Orbel\Config\SettingName;
 use Orbel\Config\Settings;
+use Orbel\Jobs\JobMetrics;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseCheck;
@@ -59,6 +60,11 @@ final readonly class ProjectDatabases
     public function databaseCheck(): DatabaseCheck
     {
         return new DatabaseCheck($this->main, $this->reads, $this->migrations());
+    }
+
+    public function jobMetrics(): JobMetrics
+    {
+        return new JobMetrics($this->reads, $this->main->engine);
     }
 
     public function backupFiles(ClockInterface $clock): BackupFiles

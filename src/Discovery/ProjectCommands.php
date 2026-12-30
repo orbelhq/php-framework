@@ -14,10 +14,15 @@ use Orbel\Console\WorkerCommand;
 use Orbel\Http\Client\CallTime;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
+use Orbel\Jobs\ListeningAction;
+use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
+use Orbel\Jobs\WorkerGroup;
+use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
 use Orbel\Routing\FeatureStore;
+use Orbel\Security\PrivateFolder;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -67,15 +72,32 @@ final readonly class ProjectCommands
     }
 
     /** @param Closure(class-string): object $build gives an action */
-    public function worker(Closure $build, CallTime $callTime): WorkerCommand
+    public function worker(Closure $build, CallTime $callTime, WorkerHealth $health): WorkerCommand
+    {
+        $actions = $this->needs->listeningActions($build);
+        // Only one worker has this address, so the next one takes the same files.
+        $files = PrivateFolder::in(sys_get_temp_dir()) . '/worker-' . hash('xxh128', $health->address);
+        $places = WorkerGroup::places($this->databases->main->engine);
+        $share = new PlaceShare($files, max(1, intdiv($places, 2)));
+
+        return new WorkerCommand(
+            $this->jobs($actions, $callTime, $share),
+            $health,
+            $files,
+            $places,
+            $this->databases->reads,
+        );
+    }
+
+    /** @param list<ListeningAction> $actions */
+    private function jobs(array $actions, CallTime $callTime, PlaceShare $share): Worker
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
         $waiting = new WaitingJobs($reads, $this->databases->main->engine);
         $queue = new JobQueue($transaction);
         $signals = new WorkerSignals();
         $runner = new JobRunner($transaction, $reads, $queue, $callTime, $signals, $this->clock);
-        $actions = $this->needs->listeningActions($build);
 
-        return new WorkerCommand(new Worker($waiting, $queue, $runner, $signals, $this->clock, $actions));
+        return new Worker($waiting, $queue, $runner, $signals, $share, $this->clock, $actions);
     }
 }

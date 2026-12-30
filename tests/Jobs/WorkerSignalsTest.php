@@ -165,7 +165,7 @@ final class WorkerSignalsTest extends TestCase
         self::assertFalse($signals->isStopping);
     }
 
-    public function testGivesTwentyFourSecondsToTheJobInProgress(): void
+    public function testGivesTwentyThreeSecondsToTheJobInProgress(): void
     {
         $signals = self::listening();
         $left = 0;
@@ -175,7 +175,7 @@ final class WorkerSignalsTest extends TestCase
             $left = pcntl_alarm(0);
         });
 
-        self::assertSame(24, $left);
+        self::assertSame(23, $left);
     }
 
     public function testKeepsTheShorterLimitOfTheJob(): void

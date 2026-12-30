@@ -37,6 +37,12 @@ final readonly class Sqlite implements Engine
         return 'sqlite';
     }
 
+    #[Override]
+    public function hasOneWriter(): bool
+    {
+        return true;
+    }
+
     /** SQLite has no such limit: only the one of the whole request stops it. */
     #[Override]
     public function withStatementLimit(int $seconds): self

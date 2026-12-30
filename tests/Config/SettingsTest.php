@@ -169,4 +169,16 @@ final class SettingsTest extends TestCase
             self::assertStringNotContainsString('secret', $refusal->getMessage());
         }
     }
+
+    public function testShowsTheWorkerToThisMachineOnly(): void
+    {
+        self::assertSame('127.0.0.1:9465', new Settings([])->workerMetricsAddress());
+    }
+
+    public function testShowsTheWorkerWhereTheProjectAsks(): void
+    {
+        $settings = new Settings(['METRICS_HOST' => '10.0.0.2', 'METRICS_WORKER_PORT' => '9500']);
+
+        self::assertSame('10.0.0.2:9500', $settings->workerMetricsAddress());
+    }
 }

@@ -35,7 +35,7 @@ final readonly class App
     {
         return match ($request->path) {
             '/health/live' => new Outcome(new Response(204)),
-            '/health/ready' => $this->readiness->outcome(),
+            '/health/ready' => new Outcome($this->readiness->answer()),
             default => $this->origins->isPreflight($request)
                 ? $this->preflight($request)
                 : $this->route($request, $steps),
