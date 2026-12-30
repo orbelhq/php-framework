@@ -36,9 +36,10 @@ final class RetryPolicyTest extends TestCase
     public function testWaitsLongerAfterEachFailure(int $failures, int $power): void
     {
         $seconds = self::secondsBefore(self::after(new RuntimeException(), $failures));
+        $milliseconds = (int) round($seconds * 1_000);
 
-        self::assertGreaterThanOrEqual(0.55 * $power, $seconds);
-        self::assertLessThanOrEqual(0.7 * $power, $seconds);
+        self::assertGreaterThanOrEqual(550 * $power, $milliseconds);
+        self::assertLessThanOrEqual(700 * $power, $milliseconds);
     }
 
     public function testLeavesAPartOfTheWaitToChance(): void
