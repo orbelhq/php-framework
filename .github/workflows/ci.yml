@@ -23,9 +23,9 @@ jobs:
     name: PHP
     permissions:
       contents: read
-    uses: orbelhq/.github/.github/workflows/php.yml@eca554260d9d2dae74e5e4edbec1e4420640bc79
+    uses: orbelhq/.github/.github/workflows/php.yml@8eeb58d7bb590abccd301a949d353f3427dfcdfa
     with:
       databases: true
       coverage: true
-      conformance: c91f0de66566dd72d8e994748c590cf3367ec2f3
-      conformance-step: 8
+      conformance: bcd0e843e53fdc9d94f79b93723d45e11d47525e
+      conformance-step: 9
