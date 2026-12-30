@@ -33,12 +33,13 @@ final class Server
         private readonly Origins $origins,
     ) {}
 
-    public function run(): void
+    public function run(Steps $start): void
     {
         ini_set('display_errors', '0');
         register_shutdown_function($this->handleFatalError(...));
         ($this->refreshServers)();
-        self::sayOnce('sys_startup', 'The server is ready');
+        $start->record();
+        self::sayOnce('sys_startup', 'The server is ready', $start->fields());
 
         while (frankenphp_handle_request($this->serve(...))) {
             // The time limit of a request does not count while nobody asks.
@@ -49,11 +50,15 @@ final class Server
         Log::stop();
     }
 
-    /** All the threads start and stop together: the first one says it. */
-    private static function sayOnce(string $event, string $message): void
+    /**
+     * All the threads start and stop together: the first one says it.
+     *
+     * @param array<string, float> $fields
+     */
+    private static function sayOnce(string $event, string $message, array $fields = []): void
     {
         if (apcu_add("orbel:{$event}", true)) {
-            Log::info($event, $message);
+            Log::info($event, $message, $fields);
         }
     }
 

@@ -7,18 +7,21 @@ namespace Orbel\Discovery;
 use Orbel\Config\SettingName;
 use Orbel\Config\Settings;
 use Orbel\Persistence\Connection;
+use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
-use Orbel\Persistence\Migration\TableModel;
 
 /** @internal */
 final readonly class ProjectDatabases
 {
     public Connection $main;
 
-    public function __construct(private Settings $settings, private ProjectFolder $project)
-    {
+    public function __construct(
+        private Settings $settings,
+        private ProjectFolder $project,
+        private ProjectNeeds $needs,
+    ) {
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
     }
 
@@ -32,10 +35,14 @@ final readonly class ProjectDatabases
         return $this->open(SettingName::DatabaseReplicaUrl, $this->settings->replicaUrl());
     }
 
-    /** @param list<TableModel> $tables the ones of the core that this project uses */
-    public function migrations(array $tables): Migrations
+    public function migrations(): Migrations
     {
-        return Migrations::of($this->main, new MigrationFolder($this->project->root, $tables));
+        return Migrations::of($this->main, new MigrationFolder($this->project->root, $this->needs->tables()));
+    }
+
+    public function databaseCheck(): DatabaseCheck
+    {
+        return new DatabaseCheck($this->main, $this->migrations());
     }
 
     private function open(SettingName $setting, string $url): Connection

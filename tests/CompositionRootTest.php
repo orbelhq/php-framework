@@ -106,7 +106,7 @@ final class CompositionRootTest extends TestCase
         $project = NewProject::with('src/Shop/Domain/Scales.php', "<?php {$code}");
         require "{$project}/src/Shop/Domain/Scales.php";
 
-        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
+        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
 
         self::assertSame(['kilograms'], array_keys(ValueFields::of(new Weight(new Number(3)))));
     }
@@ -118,12 +118,14 @@ final class CompositionRootTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('ENCRYPTION_KEY is missing');
 
-        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
+        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
     }
 
     public function testEncryptsWithTheKeyOfTheProject(): void
     {
-        self::root([...self::onSqlite(), 'ENCRYPTION_KEY' => base64_encode(str_repeat('a', 32))])->app();
+        $settings = [...self::onSqlite(), 'ENCRYPTION_KEY' => base64_encode(str_repeat('a', 32))];
+
+        self::root($settings)->app(Steps::ofAStart());
 
         self::assertSame('a secret', Crypt::decrypt(Crypt::encrypt('a secret')));
     }
@@ -142,7 +144,7 @@ final class CompositionRootTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('is not a private folder');
 
-        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app();
+        new CompositionRoot(new Settings(self::onSqlite()), new ProjectFolder($project))->app(Steps::ofAStart());
     }
 
     public function testServesThePublicFolderOfTheProject(): void
@@ -201,7 +203,7 @@ final class CompositionRootTest extends TestCase
         $headers = ['content-type' => 'application/json', 'idempotency-key' => 'short'];
 
         $request = new Request('POST', '/v1/parcels', $headers, static fn(): string => $body);
-        $outcome = $root->app()->handle($request, Steps::start());
+        $outcome = $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
 
         self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
     }
@@ -223,14 +225,16 @@ final class CompositionRootTest extends TestCase
         $body = '{"units":"one"}';
 
         $request = new Request('POST', $address, $headers, static fn(): string => $body);
-        $outcome = $root->app()->handle($request, Steps::start());
+        $outcome = $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
 
         self::assertSame('idempotency_not_enabled', $outcome->response->errorCode);
     }
 
     private static function call(CompositionRoot $root, string $address, string $method = 'GET'): Outcome
     {
-        return $root->app()->handle(new Request($method, $address, [], static fn(): string => ''), Steps::start());
+        $request = new Request($method, $address, [], static fn(): string => '');
+
+        return $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
     }
 
     /** @param array<string, string> $settings */

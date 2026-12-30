@@ -23,7 +23,7 @@ final readonly class Exchange
 
     public function __construct(private Request $request, private bool $isLocal, private Origins $origins)
     {
-        $this->steps = Steps::start();
+        $this->steps = Steps::ofARequest();
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
     }
 

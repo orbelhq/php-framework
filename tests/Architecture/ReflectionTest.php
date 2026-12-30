@@ -81,15 +81,15 @@ final class ReflectionTest extends TestCase
         $project = new ProjectFolder(dirname(__DIR__) . '/Witness');
         $migrate = CompositionRoot::commands($settings, $project)['migrate'] ?? self::fail();
         $migrate()->run([], static function (): void {});
-        $app = new CompositionRoot($settings, $project)->app();
+        $app = new CompositionRoot($settings, $project)->app(Steps::ofAStart());
         $known = self::known();
 
         $body = '{"trackingNumber":"AB12345678","sender":"Ada","label":"Books"}';
         $json = ['content-type' => 'application/json'];
         $request = new Request('POST', '/v1/parcels', $json, static fn(): string => $body);
-        $registered = $app->handle($request, Steps::start());
+        $registered = $app->handle($request, Steps::ofARequest());
         $address = $registered->response->headers['Location'] ?? '';
-        $read = $app->handle(new Request('GET', $address, [], static fn(): string => ''), Steps::start());
+        $read = $app->handle(new Request('GET', $address, [], static fn(): string => ''), Steps::ofARequest());
 
         self::assertSame([201, 200], [$registered->response->status, $read->response->status]);
         self::assertArrayHasKey(ParcelView::class, $known[0]);

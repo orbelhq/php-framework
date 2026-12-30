@@ -7,7 +7,7 @@ namespace Orbel\Observability;
 use Closure;
 
 /**
- * Measures each step of one request. One step runs at a time, so that together they last as long as the request (Y12).
+ * Measures each step of one request, or of one start. One step runs at a time (Y12).
  *
  * @internal
  */
@@ -18,23 +18,28 @@ final class Steps
     /** @var array<string, int> in nanoseconds, by step */
     private array $durations = [];
 
-    private RequestStep $current = RequestStep::Route;
-
     private int $enteredAt;
 
     /** @param Closure(): int $nanoseconds a clock that never goes back */
-    public function __construct(private readonly Closure $nanoseconds)
-    {
+    public function __construct(
+        private RequestStep|StartStep $current,
+        private readonly Closure $nanoseconds,
+    ) {
         $this->enteredAt = $nanoseconds();
     }
 
-    public static function start(): self
+    public static function ofARequest(): self
     {
-        return new self(static fn(): int => hrtime(true));
+        return new self(RequestStep::Route, self::now(...));
+    }
+
+    public static function ofAStart(): self
+    {
+        return new self(StartStep::Logs, self::now(...));
     }
 
     /** It ends the step before. A step that comes back adds up its times. */
-    public function enter(RequestStep $step): void
+    public function enter(RequestStep|StartStep $step): void
     {
         $this->record();
         $this->current = $step;
@@ -70,6 +75,11 @@ final class Steps
         }
 
         return $fields;
+    }
+
+    private static function now(): int
+    {
+        return hrtime(true);
     }
 
     private static function inMilliseconds(int $nanoseconds): float

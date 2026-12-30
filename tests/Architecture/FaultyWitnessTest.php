@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\CompositionRoot;
 use Orbel\Config\Settings;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Observability\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -39,6 +40,6 @@ final class FaultyWitnessTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($sentence);
 
-        new CompositionRoot($settings, $project)->app();
+        new CompositionRoot($settings, $project)->app(Steps::ofAStart());
     }
 }
