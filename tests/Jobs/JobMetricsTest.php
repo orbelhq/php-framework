@@ -18,12 +18,12 @@ final class JobMetricsTest extends TestCase
     public function testSaysThatNothingWaits(string $server): void
     {
         self::assertSame(<<<'TEXT'
-            # TYPE orbel_events_pending gauge
-            orbel_events_pending 0
-            # TYPE orbel_events_oldest_pending_seconds gauge
-            orbel_events_oldest_pending_seconds 0
-            # TYPE orbel_events_dead gauge
-            orbel_events_dead 0
+            # TYPE events_pending gauge
+            events_pending 0
+            # TYPE events_oldest_pending_seconds gauge
+            events_oldest_pending_seconds 0
+            # TYPE events_dead gauge
+            events_dead 0
             # TYPE events_blocked_seconds gauge
             events_blocked_seconds 0
 
@@ -38,7 +38,7 @@ final class JobMetricsTest extends TestCase
         usleep(300_000);
         $workshop->record('b2');
 
-        self::assertStringContainsString("orbel_events_pending 2\n", self::text($workshop->base));
+        self::assertStringContainsString("events_pending 2\n", self::text($workshop->base));
         self::assertEqualsWithDelta(0.3, self::age($workshop->base), 0.25);
     }
 
@@ -50,7 +50,7 @@ final class JobMetricsTest extends TestCase
         $workshop->take();
         usleep(300_000);
 
-        self::assertStringContainsString("orbel_events_pending 1\n", self::text($workshop->base));
+        self::assertStringContainsString("events_pending 1\n", self::text($workshop->base));
         self::assertEqualsWithDelta(0.3, self::age($workshop->base), 0.25);
     }
 
@@ -64,7 +64,7 @@ final class JobMetricsTest extends TestCase
         );
         $workshop->record('b1');
 
-        self::assertStringContainsString("orbel_events_pending 0\n", self::text($workshop->base));
+        self::assertStringContainsString("events_pending 0\n", self::text($workshop->base));
         self::assertSame(0.0, self::age($workshop->base));
     }
 
@@ -77,8 +77,8 @@ final class JobMetricsTest extends TestCase
 
         $text = self::text($workshop->base);
 
-        self::assertStringContainsString("orbel_events_pending 0\n", $text);
-        self::assertStringContainsString("orbel_events_dead 1\n", $text);
+        self::assertStringContainsString("events_pending 0\n", $text);
+        self::assertStringContainsString("events_dead 1\n", $text);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -191,7 +191,7 @@ final class JobMetricsTest extends TestCase
 
     private static function age(TestDatabase $base): float
     {
-        return self::seconds('orbel_events_oldest_pending_seconds', $base);
+        return self::seconds('events_oldest_pending_seconds', $base);
     }
 
     private static function blockedTime(TestDatabase $base): float

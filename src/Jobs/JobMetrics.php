@@ -50,9 +50,9 @@ final readonly class JobMetrics
         $text = '';
 
         foreach ($this->rows(self::COUNT) as $row) {
-            $text .= self::gauge('orbel_events_pending', (string) $row->integer('pending'))
-                . self::gauge('orbel_events_oldest_pending_seconds', self::age($row))
-                . self::gauge('orbel_events_dead', (string) $row->integer('dead'));
+            $text .= self::gauge('events_pending', (string) $row->integer('pending'))
+                . self::gauge('events_oldest_pending_seconds', self::age($row))
+                . self::gauge('events_dead', (string) $row->integer('dead'));
         }
 
         foreach ($this->rows(self::BLOCKED) as $row) {

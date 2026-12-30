@@ -76,7 +76,7 @@ final class Steps
         $fields = [];
 
         foreach ($this->durations as $step => $duration) {
-            $fields["orbel.step.{$step}_ms"] = self::inMilliseconds($duration);
+            $fields["step.{$step}_ms"] = self::inMilliseconds($duration);
         }
 
         return $fields;

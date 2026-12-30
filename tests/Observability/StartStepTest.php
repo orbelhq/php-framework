@@ -54,6 +54,6 @@ final class StartStepTest extends TestCase
 
         $start->record();
 
-        return str_replace(['orbel.step.', '_ms'], '', array_keys($start->fields()));
+        return str_replace(['step.', '_ms'], '', array_keys($start->fields()));
     }
 }
