@@ -41,14 +41,14 @@ final readonly class Endpoint
         );
     }
 
-    /** @return Closure(): Response */
-    public function action(Request $request, Caller $caller, Arguments $arguments): Closure
+    /** @return View|Page<View>|null */
+    public function run(Caller $caller, Arguments $arguments): View|Page|null
     {
-        return fn(): Response => $this->response($request, ($this->action)($caller, ...$arguments->all()));
+        return ($this->action)($caller, ...$arguments->all());
     }
 
     /** @param View|Page<View>|null $shown */
-    private function response(Request $request, View|Page|null $shown): Response
+    public function response(Request $request, View|Page|null $shown): Response
     {
         if ($shown === null) {
             return new Response(204);

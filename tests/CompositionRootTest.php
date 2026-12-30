@@ -13,6 +13,7 @@ use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Outcome;
 use Orbel\Number\Number;
+use Orbel\Observability\Steps;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Observability\Reader;
@@ -198,7 +199,8 @@ final class CompositionRootTest extends TestCase
         $body = '{"trackingNumber":"AB12345678","sender":"Ada","label":"Books"}';
         $headers = ['content-type' => 'application/json', 'idempotency-key' => 'short'];
 
-        $outcome = $root->app()->handle(new Request('POST', '/v1/parcels', $headers, static fn(): string => $body));
+        $request = new Request('POST', '/v1/parcels', $headers, static fn(): string => $body);
+        $outcome = $root->app()->handle($request, Steps::start());
 
         self::assertSame([$status, $errorCode], [$outcome->response->status, $outcome->response->errorCode]);
     }
@@ -219,14 +221,15 @@ final class CompositionRootTest extends TestCase
         $headers = ['content-type' => 'application/json', 'idempotency-key' => 'a-key-of-more-than-sixteen-characters'];
         $body = '{"units":"one"}';
 
-        $outcome = $root->app()->handle(new Request('POST', $address, $headers, static fn(): string => $body));
+        $request = new Request('POST', $address, $headers, static fn(): string => $body);
+        $outcome = $root->app()->handle($request, Steps::start());
 
         self::assertSame('idempotency_not_enabled', $outcome->response->errorCode);
     }
 
     private static function call(CompositionRoot $root, string $address, string $method = 'GET'): Outcome
     {
-        return $root->app()->handle(new Request($method, $address, [], static fn(): string => ''));
+        return $root->app()->handle(new Request($method, $address, [], static fn(): string => ''), Steps::start());
     }
 
     /** @param array<string, string> $settings */

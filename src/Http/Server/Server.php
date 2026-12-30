@@ -11,6 +11,7 @@ use Orbel\Observability\FatalErrorFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
+use Orbel\Observability\Steps;
 use Throwable;
 
 /** @internal */
@@ -19,7 +20,7 @@ final class Server
     private ?Exchange $exchange = null;
 
     /**
-     * @param Closure(Request): Outcome $response
+     * @param Closure(Request, Steps): Outcome $response
      * @param Closure(): void $refreshServers what follows each answer, so that nobody waits for it
      * @param Closure(): void $stopWaiting what frees the worker from a database that does not answer
      */
@@ -64,7 +65,7 @@ final class Server
         Log::withContext($exchange->context(), function () use ($exchange, $request): void {
             // What the code prints would come before the answer.
             ob_start();
-            $outcome = ($this->response)($request);
+            $outcome = ($this->response)($request, $exchange->steps);
             self::discardOutput();
             $exchange->send($outcome->response);
             // The caller has its answer now, before the log is written.

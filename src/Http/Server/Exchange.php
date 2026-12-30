@@ -10,18 +10,20 @@ use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
 use Orbel\Observability\RequestId;
+use Orbel\Observability\RequestStep;
+use Orbel\Observability\Steps;
 use Orbel\Observability\TraceContext;
 
 /** @internal */
 final readonly class Exchange
 {
-    private int $start;
+    public Steps $steps;
 
     private string $id;
 
     public function __construct(private Request $request, private bool $isLocal)
     {
-        $this->start = hrtime(true);
+        $this->steps = Steps::start();
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
     }
 
@@ -33,6 +35,7 @@ final readonly class Exchange
 
     public function send(Response $response): void
     {
+        $this->steps->enter(RequestStep::Send);
         http_response_code($response->status);
         header_remove('X-Powered-By');
         // PHP adds a type to an answer that has no content.
@@ -55,13 +58,16 @@ final readonly class Exchange
             return;
         }
 
+        $this->steps->record();
+
         $fields = [
             'http.request.method' => $this->request->method,
             'url.path' => $this->request->path,
             'http.response.status_code' => $status,
-            'duration_ms' => round((hrtime(true) - $this->start) / 1e6, 1),
+            'duration_ms' => $this->steps->milliseconds(),
             'http.route' => $outcome->route,
             'error.type' => $outcome->response->errorCode,
+            ...$this->steps->slowFields(),
         ];
 
         $known = array_filter($fields, static fn(float|int|string $value): bool => $value !== '');

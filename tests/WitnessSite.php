@@ -12,6 +12,7 @@ use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Outcome;
+use Orbel\Observability\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
 use RuntimeException;
 
@@ -62,6 +63,6 @@ final readonly class WitnessSite
             ['content-type' => 'application/json', ...$headers],
             static fn(): string => $body,
             '203.0.113.7',
-        ));
+        ), Steps::start());
     }
 }

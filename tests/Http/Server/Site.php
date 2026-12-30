@@ -14,6 +14,7 @@ use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Outcome;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
+use Orbel\Observability\Steps;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Routing\Features;
@@ -68,12 +69,31 @@ final readonly class Site
     /** @param array<string, string> $headers the names are in lower case */
     public function call(string $request, string $body = '', array $headers = []): Outcome
     {
-        return $this->app->handle(new Request(
+        return $this->app->handle($this->request($request, $body, $headers), Steps::start());
+    }
+
+    /** @return array<string, float> how many times this request went through each step, in order */
+    public function steps(string $request, string $body = ''): array
+    {
+        $now = 0;
+        $steps = new Steps(static function () use (&$now): int {
+            return $now += 1_000_000;
+        });
+        $this->app->handle($this->request($request, $body, []), $steps);
+        $steps->record();
+
+        return $steps->fields();
+    }
+
+    /** @param array<string, string> $headers */
+    private function request(string $request, string $body, array $headers): Request
+    {
+        return new Request(
             (string) strstr($request, ' ', before_needle: true),
             ltrim((string) strstr($request, ' ')),
             ['content-type' => 'application/json', ...$headers],
             static fn(int $most): string => substr($body, 0, $most),
             $this->clientIp,
-        ));
+        );
     }
 }
