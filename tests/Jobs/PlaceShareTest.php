@@ -20,13 +20,13 @@ final class PlaceShareTest extends TestCase
         $sell = self::listener(SellBread::class);
         $places = self::share();
         $count = 0;
-        $nested = static function () use (&$nested, &$count, $places, $sell): bool {
+        $nested = static function () use (&$nested, &$count, $places, $sell): ?bool {
             ++$count;
 
             return $places->during($sell, $nested);
         };
 
-        self::assertFalse($places->during($sell, $nested));
+        self::assertNull($places->during($sell, $nested));
         self::assertSame(2, $count);
     }
 
@@ -35,7 +35,7 @@ final class PlaceShareTest extends TestCase
         $sell = self::listener(SellBread::class);
         $places = self::share();
 
-        $worked = array_map(static fn(): bool => $places->during($sell, self::worked()), range(1, 5));
+        $worked = array_map(static fn(): ?bool => $places->during($sell, self::worked()), range(1, 5));
 
         self::assertSame([true, true, true, true, true], $worked);
     }
@@ -51,7 +51,7 @@ final class PlaceShareTest extends TestCase
             return true;
         };
 
-        $worked = array_map(static fn(): bool => $places->during($sell, $leaves), range(1, 3));
+        $worked = array_map(static fn(): ?bool => $places->during($sell, $leaves), range(1, 3));
 
         array_map(static fn(ChildProcess $program) => $program->signal(SIGKILL), $left);
         array_map(Children::waitForEnd(...), $left);
@@ -63,16 +63,16 @@ final class PlaceShareTest extends TestCase
         $sell = self::listener(SellBread::class);
         $wrap = self::listener(WrapBread::class);
         $places = self::share();
-        $wrapInside = static fn(): bool => $places->during($wrap, self::worked());
+        $wrapInside = static fn(): ?bool => $places->during($wrap, self::worked());
 
-        self::assertTrue($places->during($sell, static fn(): bool => $places->during($sell, $wrapInside)));
+        self::assertTrue($places->during($sell, static fn(): ?bool => $places->during($sell, $wrapInside)));
     }
 
     public function testTakesBackThePlaceOfAProcessThatDiedWithItsPrograms(): void
     {
         $sell = self::listener(SellBread::class);
         $places = self::share();
-        $dies = static fn(): bool => $places->during($sell, static function (): bool {
+        $dies = static fn(): ?bool => $places->during($sell, static function (): bool {
             proc_open(['sleep', '20'], [], $pipes);
 
             return posix_kill(posix_getpid(), SIGKILL);
@@ -80,7 +80,7 @@ final class PlaceShareTest extends TestCase
 
         array_map(static fn() => Children::waitForEnd(Children::start($dies)), range(1, 2));
         // The system ends the programs an instant after the order.
-        Children::waitUntil(static fn(): bool => $places->during($sell, self::worked()));
+        Children::waitUntil(static fn(): bool => $places->during($sell, self::worked()) === true);
 
         self::assertTrue($places->during($sell, self::worked()));
     }

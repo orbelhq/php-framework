@@ -32,6 +32,7 @@ final readonly class ProjectDatabases
         private CoreSettings $settings,
         private ProjectFolder $project,
         private ProjectNeeds $needs,
+        private Substitutes $substitutes,
     ) {
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
         $this->transaction = new Transaction($this->main);
@@ -55,7 +56,9 @@ final readonly class ProjectDatabases
 
     public function migrations(): Migrations
     {
-        return Migrations::of($this->main, new MigrationFolder($this->project->root, $this->needs->tables()));
+        $folder = new MigrationFolder($this->project->root, $this->needs->tables(), $this->substitutes->tables);
+
+        return Migrations::of($this->main, $folder);
     }
 
     public function databaseCheck(): DatabaseCheck
@@ -83,6 +86,8 @@ final readonly class ProjectDatabases
         // A worker does not start in the folder of the project.
         $address = DatabaseUrl::inProject($url, $this->project->root);
 
-        return new Connection(DatabaseUrl::engine($setting->value, $address, $this->settings->allowedPrivateHosts()));
+        $engine = DatabaseUrl::engine($setting->value, $address, $this->settings->allowedPrivateHosts());
+
+        return new Connection(($this->substitutes->engine)($engine));
     }
 }

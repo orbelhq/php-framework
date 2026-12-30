@@ -13,15 +13,21 @@ use SensitiveParameter;
 final class Http
 {
     /** A static call, because the client keeps nothing of a request. */
-    private static ?HttpClient $client = null;
+    private static ?Client $client = null;
 
     /** It stays when the application starts, because a test never calls a real service. */
     private static ?FakeClient $fake = null;
 
     /** @internal */
-    public static function start(HttpClient $client): void
+    public static function start(Client $client): void
     {
         self::$client = $client;
+    }
+
+    /** @internal The answer of a test never serves the next one. */
+    public static function stopFaking(): void
+    {
+        self::$fake = null;
     }
 
     /**

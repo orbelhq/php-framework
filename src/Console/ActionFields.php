@@ -40,14 +40,13 @@ final readonly class ActionFields
     }
 
     /**
-     * @param list<string> $words
+     * @param array<string> $sent by name
      * @return list<mixed> what the action receives after its caller
      */
-    public function read(array $words): array
+    public function read(array $sent): array
     {
         $faults = new Faults();
         $path = new FieldPath($faults);
-        $sent = self::sent($words);
         $arguments = $this->values($sent, $path);
         $others = array_diff_key($sent, $this->values);
 
@@ -64,7 +63,7 @@ final readonly class ActionFields
      * @param list<string> $words
      * @return array<string> by name
      */
-    private static function sent(array $words): array
+    public static function sent(array $words): array
     {
         $sent = [];
 

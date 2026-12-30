@@ -1,0 +1,4 @@
+CREATE TABLE orders (
+  id VARCHAR(36) PRIMARY KEY, buyer_id VARCHAR(40) NOT NULL, title VARCHAR(200) NOT NULL,
+  receipt_count BIGINT NOT NULL, is_archived BOOLEAN NOT NULL, version BIGINT NOT NULL
+);

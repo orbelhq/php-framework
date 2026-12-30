@@ -12,7 +12,6 @@ use Orbel\Security\SessionFactory;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionStore;
 use Orbel\Security\UserProvider;
-use Psr\Clock\ClockInterface;
 
 /**
  * The sessions, as the settings of the project want them.
@@ -36,15 +35,15 @@ final readonly class ProjectSessions
         CoreSettings $settings,
         ProjectNeeds $needs,
         ProjectDatabases $databases,
-        ClockInterface $clock,
         ProjectStores $stores,
+        private Substitutes $substitutes,
     ) {
         [$transaction, $reads] = [$databases->transaction, $databases->reads];
         $redis = $settings->stores->keepsSessionsInRedis() ? $stores->redis : null;
         $this->factory = new SessionFactory(
             $transaction,
             $reads,
-            $clock,
+            $substitutes->clock,
             $settings->sessionDays(),
             $settings->sessionsPerUser(),
             new ChosenSessionStore($transaction, $reads, $redis === null ? 'database' : 'redis'),
@@ -61,7 +60,9 @@ final readonly class ProjectSessions
      */
     public function sessionsFor(string $action, Closure $build): Sessions
     {
-        $users = $this->userProvider === null ? null : self::provider($build($this->userProvider));
+        $users = $this->userProvider === null ? null : self::provider(
+            $this->substitutes->objects[UserProvider::class] ?? $build($this->userProvider),
+        );
 
         return $this->factory->sessionsFor($action, $users);
     }

@@ -19,10 +19,11 @@ final readonly class PlaceShare
     public function __construct(private string $files, private int $most) {}
 
     /**
-     * @param Closure(): bool $work
-     * @return bool false also when these jobs have their share already
+     * @template T
+     * @param Closure(): T $work
+     * @return ?T null also when these jobs have their share already
      */
-    public function during(DeclaredJob $declared, Closure $work): bool
+    public function during(DeclaredJob $declared, Closure $work): mixed
     {
         $name = hash('xxh128', "{$declared->name} {$declared->event}");
 
@@ -34,15 +35,17 @@ final readonly class PlaceShare
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
      * A program that the work leaves behind has the file too, and would keep the place.
      *
-     * @param Closure(): bool $work
+     * @template T
+     * @param Closure(): T $work
+     * @return T
      */
-    private static function thenLeave(SplFileObject $file, Closure $work): bool
+    private static function thenLeave(SplFileObject $file, Closure $work): mixed
     {
         try {
             return $work();

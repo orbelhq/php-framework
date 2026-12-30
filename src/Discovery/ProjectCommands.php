@@ -124,12 +124,18 @@ final readonly class ProjectCommands
         $this->sessions->chosenStore?->refuseChange();
     }
 
+    public function timedWork(): TimedWork
+    {
+        [$reads, $transaction] = [$this->databases->reads, $this->databases->transaction];
+        $scheduler = new Scheduler($reads, $transaction, $this->needs->schedules->all);
+
+        return new TimedWork($scheduler, $this->cleaning, $this->clock);
+    }
+
     /** @param list<JobAction> $actions */
-    private function workerOf(array $actions, PlaceShare $share): Worker
+    public function workerOf(array $actions, PlaceShare $share): Worker
     {
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
-        $scheduler = new Scheduler($reads, $transaction, $this->needs->schedules->all);
-        $timedWork = new TimedWork($scheduler, $this->cleaning, $this->clock);
         $waiting = new WaitingJobs($reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($transaction);
         $signals = new WorkerSignals();
@@ -143,6 +149,6 @@ final readonly class ProjectCommands
             $this->clock,
         );
 
-        return new Worker($timedWork, $waiting, $queue, $runner, $signals, $share, $this->clock);
+        return new Worker($this->timedWork(), $waiting, $queue, $runner, $signals, $share, $this->clock);
     }
 }

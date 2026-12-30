@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Migration;
 
 /**
- * The stub that creates a table of the core. `orbel` copies it into the `migrations/` of a project, and nothing runs it
- * from `stubs/`.
+ * The stub that creates a table of the core. `orbel` copies it into the `migrations/` of a project, and only a test
+ * runs it from `stubs/`.
  *
  * @internal
  */
@@ -33,6 +33,11 @@ enum TableModel: string
     case SessionRevocations = 'create_session_revocations.sql';
 
     case SessionStore = 'create_session_store.sql';
+
+    public function file(): string
+    {
+        return __DIR__ . "/stubs/{$this->value}";
+    }
 
     /** @return string what a developer reads when the project does not hold it */
     public function advice(): string

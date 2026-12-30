@@ -62,7 +62,7 @@ final readonly class Worker
         $start = hrtime(true);
 
         try {
-            return $this->workOnce($heartbeat) ? 0 : min(
+            return $this->workOnce($heartbeat) !== null ? 0 : min(
                 self::LONGEST_PAUSE_IN_MICROSECONDS,
                 self::SHORTEST_PAUSE_IN_MICROSECONDS
                     + intdiv(hrtime(true) - $start, 1_000) * self::PAUSES_FOR_ONE_LOOK,
@@ -74,34 +74,39 @@ final readonly class Worker
         }
     }
 
-    /** @return bool whether there was a job to do */
-    public function workOnce(Heartbeat $heartbeat): bool
+    /** @return ?JobResult null when nothing waits */
+    public function workOnce(Heartbeat $heartbeat): ?JobResult
     {
         $heartbeat->promise(self::MILLISECONDS_WITHOUT_A_JOB);
         $this->timedWork->runWhenDue();
 
-        return array_any(
-            $this->turns->order($this->waiting->ready()),
-            fn(JobAction $action): bool => $this->share->during(
-                $action->declared,
-                fn(): bool => $this->workFor($action, $heartbeat),
-            ),
-        );
+        foreach ($this->turns->order($this->waiting->ready()) as $action) {
+            $work = fn(): ?JobResult => $this->workFor($action, $heartbeat);
+            $result = $this->share->during($action->declared, $work);
+
+            if ($result !== null) {
+                return $result;
+            }
+        }
+
+        return null;
     }
 
-    private function workFor(JobAction $action, Heartbeat $heartbeat): bool
+    private function workFor(JobAction $action, Heartbeat $heartbeat): ?JobResult
     {
         $job = $this->queue->take($action->declared);
 
         if ($job === null) {
-            return false;
+            return null;
         }
 
         $this->turns->serve($action);
         $heartbeat->promise(self::longestSilence($action->declared));
-        Log::withContext(JobLog::context($action->declared, $job), fn() => $this->attempt($action, $job));
 
-        return true;
+        return Log::withContext(
+            JobLog::context($action->declared, $job),
+            fn(): JobResult => $this->attempt($action, $job),
+        );
     }
 
     /** After the reservation the job belongs to everyone, but a short one has the time to stop by itself. */
@@ -113,7 +118,7 @@ final readonly class Worker
         );
     }
 
-    private function attempt(JobAction $action, Job $job): void
+    private function attempt(JobAction $action, Job $job): JobResult
     {
         $log = new JobLog();
 
@@ -123,10 +128,14 @@ final readonly class Worker
             if ($this->runner->run($action, $job)) {
                 $log->done();
             }
+
+            return new JobResult($action->declared->name, null);
         } catch (Throwable $error) {
             $next = RetryPolicy::of($job, $error, $this->clock->now());
             $log->notDone($error, $next);
             $this->queue->giveBack($job, $next);
+
+            return new JobResult($action->declared->name, $error);
         }
     }
 

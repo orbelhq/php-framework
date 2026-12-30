@@ -48,6 +48,11 @@ final class ComponentsTest extends TestCase
         'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
         'Routing' => ['Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
         'Security' => ['Application', 'Cache', 'Clock', 'Domain', 'Observability', 'Persistence'],
+        // A test runs the whole project, so it needs the class that connects the folders.
+        'Testing' => [
+            'Application', 'Clock', 'CompositionRoot', 'Config', 'Discovery', 'Domain', 'Http/Client', 'Http/Message',
+            'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Security',
+        ],
         'Validation' => ['Application', 'Decimal', 'Domain'],
     ];
 
@@ -72,6 +77,7 @@ final class ComponentsTest extends TestCase
     {
         foreach (Component::all() as $component) {
             $used = array_map(Component::package(...), $component->neighbours());
+            sort($used);
 
             self::assertSame($used, array_values(array_filter($component->requirements(), self::isOurs(...))));
         }

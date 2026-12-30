@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
-use DateTimeImmutable;
-
 /** @internal */
-interface SessionStore
+interface SessionStore extends SignedInUsers
 {
     /** It also ends the oldest one of a user who has too many. */
     public function add(string $tokenHash, Session $session): void;
-
-    /** @return string the identifier of the user, empty when this session is over */
-    public function userId(string $tokenHash, DateTimeImmutable $now): string;
 
     public function remove(string $tokenHash): void;
 

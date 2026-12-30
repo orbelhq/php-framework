@@ -86,6 +86,7 @@
         "orbel/persistence": "self.version",
         "orbel/routing": "self.version",
         "orbel/security": "self.version",
+        "orbel/testing": "self.version",
         "orbel/validation": "self.version"
     },
     "provide": {
@@ -107,6 +108,7 @@
             "Accounts\\": "tests/Witness/accounts/src/",
             "Desk\\Badges\\": "tests/Witness/badges/src/Badges/",
             "RequestOrder\\": "tests/Witness/request-order/src/",
+            "Bookshop\\": "tests/Testing/Bookshop/src/",
             "Circle\\": "tests/Witness/faults/circle/src/",
             "ClosedRoute\\": "tests/Witness/faults/closed-route/src/",
             "Courier\\": "tests/Witness/project-settings/src/",

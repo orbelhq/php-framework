@@ -37,7 +37,6 @@ final class WorkerSignals
     {
         pcntl_async_signals(true);
         array_map(fn(int $order): bool => pcntl_signal($order, $this->stop(...)), self::ORDERS_TO_STOP);
-        pcntl_signal(SIGALRM, $this->interrupt(...));
     }
 
     /** It ends early at the order to stop. */
@@ -61,6 +60,8 @@ final class WorkerSignals
     {
         try {
             [$this->interruption, $this->timeout, $this->isWorking] = [null, $seconds, true];
+            pcntl_async_signals(true);
+            pcntl_signal(SIGALRM, $this->interrupt(...));
             pcntl_alarm($seconds);
 
             return $this->isStopping ? throw self::stopped() : $work();

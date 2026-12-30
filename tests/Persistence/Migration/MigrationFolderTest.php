@@ -69,7 +69,7 @@ final class MigrationFolderTest extends TestCase
     #[TestWith([TableModel::UserSessions, 'orbel add auth'], 'the sessions')]
     public function testNamesTheCommandThatWritesAMissingFile(TableModel $model, string $command): void
     {
-        $folder = new MigrationFolder($this->root, [$model]);
+        $folder = new MigrationFolder($this->root, [$model], []);
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage("its table is not in migrations/. Run: {$command} ");
@@ -77,10 +77,24 @@ final class MigrationFolderTest extends TestCase
         $folder->read(TestDatabase::empty('sqlite:')->connection->engine);
     }
 
+    public function testLendsATableThatTheProjectDoesNotHold(): void
+    {
+        $lent = [TableModel::UserSessions, TableModel::Cache];
+        $this->write('20990101_000000_create_cache.sql', 'CREATE TABLE cache (id BIGINT);');
+        $folder = new MigrationFolder($this->root, $lent, $lent);
+
+        $files = $folder->read(TestDatabase::empty('sqlite:')->connection->engine);
+
+        self::assertSame(
+            ['create_user_sessions.sql', '20990101_000000_create_cache.sql'],
+            array_column($files, 'name'),
+        );
+    }
+
     public function testAcceptsATableOfTheCoreWrittenForOneDatabase(): void
     {
         $this->write('20990101_000000_create_feature_flags.sqlite.sql', 'CREATE TABLE shelves (id BIGINT);');
-        $folder = new MigrationFolder($this->root, [TableModel::FeatureFlags]);
+        $folder = new MigrationFolder($this->root, [TableModel::FeatureFlags], []);
 
         self::assertCount(1, $folder->read(TestDatabase::empty('sqlite:')->connection->engine));
     }
@@ -126,6 +140,6 @@ final class MigrationFolderTest extends TestCase
     /** @return list<Migration> */
     private function read(string $server): array
     {
-        return new MigrationFolder($this->root, [])->read(TestDatabase::empty($server)->connection->engine);
+        return new MigrationFolder($this->root, [], [])->read(TestDatabase::empty($server)->connection->engine);
     }
 }

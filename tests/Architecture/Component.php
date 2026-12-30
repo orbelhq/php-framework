@@ -30,7 +30,8 @@ final readonly class Component
 
     public static function package(string $name): string
     {
-        return 'orbel/' . strtolower(strtr($name, '/', '-'));
+        // The class that connects the folders is in none of them.
+        return 'orbel/' . ($name === 'CompositionRoot' ? 'framework' : strtolower(strtr($name, '/', '-')));
     }
 
     private static function name(string $manifest): string

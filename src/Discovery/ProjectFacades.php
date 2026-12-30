@@ -32,6 +32,7 @@ final readonly class ProjectFacades
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
         private ProjectStores $stores,
+        private Substitutes $substitutes,
     ) {
         $this->callTime = new CallTime();
         $this->jobCalls = new JobCalls();
@@ -42,14 +43,14 @@ final readonly class ProjectFacades
         [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
         Crypt::start($this->needs->encryptionKeys());
         Lock::start($this->stores->locks, new OpenTransactions($transaction, $reads));
-        Http::start(new HttpClient(
+        Http::start(($this->substitutes->calls)(new HttpClient(
             $this->settings->allowedPrivateHosts(),
             static fn(): bool => $transaction->isOpen,
             Log::traceparent(...),
             $this->callTime,
             $this->jobCalls,
             new Breaker(),
-        ));
+        )));
 
         if ($this->needs->checksPasswords) {
             PrivateFolder::in(sys_get_temp_dir());
