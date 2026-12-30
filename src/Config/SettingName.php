@@ -20,10 +20,12 @@ enum SettingName: string
     case EncryptionKey = 'ENCRYPTION_KEY';
     case Environment = 'ENVIRONMENT';
     case IdempotencyStore = 'IDEMPOTENCY_STORE';
+    case LockStore = 'LOCK_STORE';
     case LogHiddenFields = 'LOG_HIDDEN_FIELDS';
     case LogLevel = 'LOG_LEVEL';
     case Port = 'PORT';
     case RateLimitStore = 'RATE_LIMIT_STORE';
+    case RedisUrl = 'REDIS_URL';
     case RequestsPerMinute = 'REQUESTS_PER_MINUTE';
     case ServiceName = 'SERVICE_NAME';
     case ServiceVersion = 'SERVICE_VERSION';

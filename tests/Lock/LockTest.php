@@ -11,6 +11,7 @@ use Orbel\Config\Settings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Lock\Lock;
 use Orbel\Lock\LockTaken;
+use Orbel\Lock\OpenTransactions;
 use Orbel\Lock\SqlLocks;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\Row;
@@ -172,13 +173,13 @@ final class LockTest extends TestCase
 
     private static function locks(TestDatabase $base): SqlLocks
     {
-        return new SqlLocks($base->transaction, $base->readSide);
+        return new SqlLocks($base->transaction);
     }
 
     private static function start(string $server): TestDatabase
     {
         $base = TestDatabase::withCrates($server);
-        Lock::start(self::locks($base));
+        Lock::start(self::locks($base), new OpenTransactions($base->transaction, $base->readSide));
 
         return $base;
     }

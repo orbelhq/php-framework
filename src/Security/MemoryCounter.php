@@ -8,15 +8,18 @@ use DateTimeImmutable;
 use Override;
 
 /**
- * Counts in the memory that all the threads of this server share.
+ * Counts in the memory that all the threads of this server share, up to the part of this server (H18).
  *
  * @internal
  */
 final readonly class MemoryCounter implements Counter
 {
+    public function __construct(private Servers $servers) {}
+
     #[Override]
     public function count(Limit $limit, string $key, DateTimeImmutable $now): Quota
     {
+        $limit = $limit->withRequests($this->servers->shareOf($limit->requests));
         $time = $now->getTimestamp();
         $window = intdiv($time, $limit->seconds);
         $secondsLeft = $limit->seconds - $time % $limit->seconds;

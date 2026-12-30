@@ -56,6 +56,7 @@
         "ext-pdo_mysql": "*",
         "ext-pdo_sqlite": "*",
         "ext-pgsql": "*",
+        "ext-redis": "*",
         "ext-sockets": "*",
         "ext-uri": "*",
         "psr/clock": "^1.0",
@@ -63,6 +64,7 @@
     },
     "replace": {
         "orbel/application": "self.version",
+        "orbel/cache": "self.version",
         "orbel/clock": "self.version",
         "orbel/config": "self.version",
         "orbel/console": "self.version",
@@ -111,6 +113,7 @@
             "LimitText\\": "tests/Witness/faults/limit-text/src/",
             "Missing\\": "tests/Witness/faults/missing/src/",
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
+            "Pricing\\": "tests/Witness/cache/src/",
             "ScatteredMiddlewares\\": "tests/Witness/faults/scattered-middlewares/src/",
             "SessionsOutsideAction\\": "tests/Witness/faults/sessions-outside-action/src/",
             "StaticVariable\\": "tests/Witness/faults/static-variable/src/",

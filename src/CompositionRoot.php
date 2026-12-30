@@ -18,13 +18,12 @@ use Orbel\Console\ServeCommand;
 use Orbel\Container\Container;
 use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectDatabases;
+use Orbel\Discovery\ProjectFacades;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\ProjectSessions;
-use Orbel\Http\Client\Breaker;
+use Orbel\Discovery\ProjectStores;
 use Orbel\Http\Client\CallTime;
-use Orbel\Http\Client\Http;
-use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Endpoints;
@@ -35,9 +34,6 @@ use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
-use Orbel\Lock\Lock;
-use Orbel\Lock\SqlLocks;
-use Orbel\Observability\Log;
 use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -50,8 +46,6 @@ use Orbel\Routing\FeatureState;
 use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
-use Orbel\Security\Crypt;
-use Orbel\Security\PrivateFolder;
 use Orbel\Security\Servers;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionView;
@@ -67,6 +61,10 @@ final readonly class CompositionRoot
 
     private ProjectSessions $sessions;
 
+    private ProjectStores $stores;
+
+    private ProjectFacades $facades;
+
     private ClockInterface $clock;
 
     public function __construct(private Settings $settings, private ProjectFolder $project)
@@ -75,6 +73,8 @@ final readonly class CompositionRoot
         $this->needs = new ProjectNeeds($settings, $project);
         $this->databases = new ProjectDatabases($settings, $project, $this->needs);
         $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->clock);
+        $this->stores = new ProjectStores($settings, $this->databases->transaction);
+        $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores);
     }
 
     public static function checkSettings(Settings $settings): void
@@ -121,8 +121,8 @@ final readonly class CompositionRoot
         $mappings = $this->mappings();
         $start->enter(StartStep::Assembly);
         $callTime = new CallTime();
-        $this->startFacades($callTime);
-        $isIdempotent = $this->settings->isIdempotencyEnabled();
+        $this->facades->start($callTime);
+        $isIdempotent = $this->settings->stores->isIdempotencyEnabled();
         $idempotency = $isIdempotent ? new Idempotency($this->databases->transaction, $this->clock) : null;
         $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
         $features = new Features($this->databases->reads, $usualState);
@@ -149,28 +149,12 @@ final readonly class CompositionRoot
 
     private function rateLimiter(): RateLimiter
     {
-        return RateLimiter::inDatabase(
+        return new RateLimiter(
+            $this->stores->counters,
             $this->databases->transaction,
             $this->settings->requestsPerMinute(),
             $this->settings->signInsPerIp(),
         );
-    }
-
-    private function startFacades(CallTime $callTime): void
-    {
-        Crypt::start($this->needs->encryptionKeys());
-        Lock::start(new SqlLocks($this->databases->transaction, $this->databases->reads));
-        Http::start(new HttpClient(
-            $this->settings->allowedPrivateHosts(),
-            fn(): bool => $this->databases->transaction->isOpen,
-            Log::traceparent(...),
-            $callTime,
-            new Breaker(),
-        ));
-
-        if ($this->project->calls('Security', 'Password')) {
-            PrivateFolder::in(sys_get_temp_dir());
-        }
     }
 
     /** A mistake of the project is seen now: the server would show it at each request. */
@@ -203,7 +187,7 @@ final readonly class CompositionRoot
     {
         $this->databases->databaseCheck()->refuseMissingTable();
         $this->sessions->chosenStore?->refuseChange();
-        $this->startFacades(new CallTime());
+        $this->facades->start(new CallTime());
         $container = $this->container($this->mappings());
         $action = fn(string $name): object => $container->get($this->project->action($name));
 

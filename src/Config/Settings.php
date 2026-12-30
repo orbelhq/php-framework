@@ -15,13 +15,21 @@ use Orbel\Observability\ServiceResource;
 /** @internal */
 final readonly class Settings
 {
-    /** @param array<string> $values */
-    public function __construct(private array $values) {}
+    public StoreSettings $stores;
+
+    private SettingValues $values;
+
+    /** @param array<string> $given */
+    public function __construct(array $given)
+    {
+        $this->values = new SettingValues($given);
+        $this->stores = new StoreSettings($this->values);
+    }
 
     /** Without a word, the usual value would stay in silence (L9). */
     public function warnAboutMisspelledNames(): void
     {
-        foreach (array_keys($this->values) as $given) {
+        foreach (array_keys($this->values->given) as $given) {
             // PHP makes a number of a name such as `123`.
             $meant = SettingName::meantBy((string) $given);
 
@@ -42,12 +50,10 @@ final readonly class Settings
         $this->allowedPrivateHosts();
         $this->databaseUrl();
         $this->trustedProxies();
-        $this->isIdempotencyEnabled();
+        $this->stores->check();
         $this->encryptionKeys();
-        $this->sessionStore();
         $this->sessionDays();
         $this->sessionsPerUser();
-        $this->checkRateLimitStore();
         $this->requestsPerMinute();
         $this->signInsPerIp();
     }
@@ -55,7 +61,7 @@ final readonly class Settings
     /** A forgotten setting never opens anything: without `local`, it is a server. */
     public function isLocal(): bool
     {
-        return $this->text(SettingName::Environment) === 'local';
+        return $this->values->text(SettingName::Environment) === 'local';
     }
 
     public function port(): int
@@ -71,7 +77,7 @@ final readonly class Settings
 
     public function databaseUrl(): string
     {
-        $address = $this->text(SettingName::DatabaseUrl);
+        $address = $this->values->text(SettingName::DatabaseUrl);
 
         return $address !== '' ? $address : throw self::missing(
             SettingName::DatabaseUrl,
@@ -82,19 +88,19 @@ final readonly class Settings
     /** The main database until another one is given. */
     public function replicaUrl(): string
     {
-        return $this->text(SettingName::DatabaseReplicaUrl, $this->databaseUrl());
+        return $this->values->text(SettingName::DatabaseReplicaUrl, $this->databaseUrl());
     }
 
     /** @return list<string> the websites that can call the API from a browser */
     public function allowedOrigins(): array
     {
-        return self::separated($this->text(SettingName::AllowedOrigins));
+        return self::separated($this->values->text(SettingName::AllowedOrigins));
     }
 
     /** @return list<string> each `machine:port` of your network */
     public function allowedPrivateHosts(): array
     {
-        $hosts = self::separated($this->text(SettingName::AllowedPrivateHosts));
+        $hosts = self::separated($this->values->text(SettingName::AllowedPrivateHosts));
 
         foreach ($hosts as $host) {
             if (preg_match('/\A[^\s:\/]+:\d{1,5}\z/', $host) !== 1) {
@@ -110,30 +116,15 @@ final readonly class Settings
     public function logger(): Logger
     {
         $service = new ServiceResource(
-            $this->text(SettingName::ServiceName, 'app'),
-            $this->text(SettingName::ServiceVersion, 'dev'),
-            $this->text(SettingName::Environment, 'production'),
+            $this->values->text(SettingName::ServiceName, 'app'),
+            $this->values->text(SettingName::ServiceVersion, 'dev'),
+            $this->values->text(SettingName::Environment, 'production'),
         );
-        $lowest = Level::lowest($this->text(SettingName::LogLevel, 'info'));
+        $lowest = Level::lowest($this->values->text(SettingName::LogLevel, 'info'));
 
-        $hidden = new HiddenFields($this->text(SettingName::LogHiddenFields));
+        $hidden = new HiddenFields($this->values->text(SettingName::LogHiddenFields));
 
         return new Logger(Output::standard(), $service, $lowest, $hidden);
-    }
-
-    public function isIdempotencyEnabled(): bool
-    {
-        return match ($this->text(SettingName::IdempotencyStore)) {
-            '' => false,
-            'database' => true,
-            'redis' => throw new InvalidArgumentException(
-                'IDEMPOTENCY_STORE is "redis", and this version only keeps the keys in the database. '
-                    . 'Write database, or remove the line (T2).',
-            ),
-            default => throw new InvalidArgumentException(
-                'IDEMPOTENCY_STORE is database, or is not given when the API keeps no Idempotency-Key (T2).',
-            ),
-        };
     }
 
     public function sessionDays(): int
@@ -156,34 +147,10 @@ final readonly class Settings
         return $this->number(SettingName::SignInsPerIp, 100, 1_000_000);
     }
 
-    public function sessionStore(): string
-    {
-        return $this->acceptedStore(SettingName::SessionStore, 'keeps the sessions', 'J12');
-    }
-
-    public function checkRateLimitStore(): void
-    {
-        $this->acceptedStore(SettingName::RateLimitStore, 'counts the requests', 'H19');
-    }
-
-    private function acceptedStore(SettingName $name, string $work, string $rule): string
-    {
-        $store = $this->text($name, 'database');
-
-        if ($store !== 'database') {
-            throw new InvalidArgumentException(
-                "{$name->value} is \"{$store}\", and this version only {$work} in the database. "
-                . "Write database, or remove the line ({$rule}).",
-            );
-        }
-
-        return $store;
-    }
-
     /** @return list<string> */
     public function trustedProxies(): array
     {
-        $given = $this->text(SettingName::TrustedProxies, $this->isLocal() ? 'none' : '');
+        $given = $this->values->text(SettingName::TrustedProxies, $this->isLocal() ? 'none' : '');
 
         if ($given === '') {
             throw self::missing(
@@ -200,7 +167,7 @@ final readonly class Settings
     {
         $keys = array_map(
             static fn(string $key): string => (string) base64_decode($key, true),
-            self::separated($this->text(SettingName::EncryptionKey)),
+            self::separated($this->values->text(SettingName::EncryptionKey)),
         );
 
         if (array_any($keys, static fn(string $key): bool => strlen($key) !== 32)) {
@@ -222,7 +189,7 @@ final readonly class Settings
 
     private function number(SettingName $name, int $usual, int $max): int
     {
-        $given = $this->text($name, (string) $usual);
+        $given = $this->values->text($name, (string) $usual);
         $number = filter_var($given, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
 
         if (!is_int($number)) {
@@ -236,12 +203,5 @@ final readonly class Settings
     private static function separated(string $given): array
     {
         return $given === '' ? [] : array_map(trim(...), explode(',', $given));
-    }
-
-    private function text(SettingName $name, string $usual = ''): string
-    {
-        $value = $this->values[$name->value] ?? '';
-
-        return $value === '' ? $usual : $value;
     }
 }

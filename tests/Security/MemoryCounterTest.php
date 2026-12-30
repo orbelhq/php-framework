@@ -7,7 +7,9 @@ namespace Orbel\Tests\Security;
 use APCUIterator;
 use Orbel\Security\Limit;
 use Orbel\Security\MemoryCounter;
+use Orbel\Security\Servers;
 use Orbel\Tests\Clock\MovingClock;
+use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -24,9 +26,9 @@ final class MemoryCounterTest extends TestCase
         $now = new MovingClock()->now();
         $limit = Limit::perMinute(3);
 
-        new MemoryCounter()->count($limit, 'ada', $now);
-        $second = new MemoryCounter()->count($limit, 'ada', $now);
-        $other = new MemoryCounter()->count($limit, 'tom', $now);
+        self::counter()->count($limit, 'ada', $now);
+        $second = self::counter()->count($limit, 'ada', $now);
+        $other = self::counter()->count($limit, 'tom', $now);
 
         self::assertSame([1, 2], [$second->remaining(), $other->remaining()]);
     }
@@ -35,7 +37,7 @@ final class MemoryCounterTest extends TestCase
     {
         $clock = new MovingClock();
         $clock->advance('45 seconds');
-        new MemoryCounter()->count(Limit::perMinute(3), 'ada', $clock->now());
+        self::counter()->count(Limit::perMinute(3), 'ada', $clock->now());
 
         $entries = iterator_to_array(new APCUIterator(format: APC_ITER_TTL), preserve_keys: false);
 
@@ -47,11 +49,16 @@ final class MemoryCounterTest extends TestCase
         $clock = new MovingClock();
         $limit = Limit::perMinute(3);
         $clock->advance('59 seconds');
-        $last = new MemoryCounter()->count($limit, 'ada', $clock->now());
+        $last = self::counter()->count($limit, 'ada', $clock->now());
         $clock->advance('1 second');
-        $next = new MemoryCounter()->count($limit, 'ada', $clock->now());
+        $next = self::counter()->count($limit, 'ada', $clock->now());
 
         self::assertSame([1, 60], [$last->secondsLeft, $next->secondsLeft]);
         self::assertSame([2, 2], [$last->remaining(), $next->remaining()]);
+    }
+
+    private static function counter(): MemoryCounter
+    {
+        return new MemoryCounter(new Servers(TestDatabase::withCrates('sqlite:')->transaction));
     }
 }

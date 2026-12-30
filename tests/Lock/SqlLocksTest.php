@@ -17,7 +17,7 @@ final class SqlLocksTest extends TestCase
     public function testGivesALockThatEnded(string $server): void
     {
         $base = TestDatabase::withCrates($server);
-        $locks = new SqlLocks($base->transaction, $base->readSide);
+        $locks = new SqlLocks($base->transaction);
         $locks->take('import', 'first', 60);
         self::end($base);
 
@@ -30,7 +30,7 @@ final class SqlLocksTest extends TestCase
     public function testKeepsTheLockOfTheNextOwner(string $server): void
     {
         $base = TestDatabase::withCrates($server);
-        $locks = new SqlLocks($base->transaction, $base->readSide);
+        $locks = new SqlLocks($base->transaction);
         $locks->take('import', 'first', 60);
         self::end($base);
         $locks->take('import', 'second', 60);
@@ -44,7 +44,7 @@ final class SqlLocksTest extends TestCase
     public function testTakesOldLocksAway(string $server): void
     {
         $base = TestDatabase::withCrates($server);
-        $locks = new SqlLocks($base->transaction, $base->readSide);
+        $locks = new SqlLocks($base->transaction);
         $locks->take('import', 'killed', 60);
         self::end($base);
 

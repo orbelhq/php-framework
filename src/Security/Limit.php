@@ -54,6 +54,12 @@ final readonly class Limit
         return new self('default', $requests, self::SECONDS_IN_A_MINUTE, [self::CALLER]);
     }
 
+    /** What one server accepts, when each one only sees its own callers. */
+    public function withRequests(int $requests): self
+    {
+        return new self($this->name, $requests, $this->seconds, $this->per);
+    }
+
     /** A limit that only names fields is shared by all the callers. */
     public function isOfOneCaller(): bool
     {

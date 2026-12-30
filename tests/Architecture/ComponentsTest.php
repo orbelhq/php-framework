@@ -18,6 +18,7 @@ final class ComponentsTest extends TestCase
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
         'Application' => ['Domain'],
+        'Cache' => ['Observability'],
         'Clock' => [],
         'Config' => ['Observability'],
         'Console' => [
@@ -25,7 +26,10 @@ final class ComponentsTest extends TestCase
             'Validation',
         ],
         'Container' => ['Discovery'],
-        'Discovery' => ['Application', 'Config', 'Domain', 'Persistence', 'Routing', 'Security'],
+        'Discovery' => [
+            'Application', 'Cache', 'Config', 'Domain', 'Http/Client', 'Lock', 'Observability', 'Persistence',
+            'Routing', 'Security',
+        ],
         'Domain' => [],
         'Files' => [],
         'Http/Client' => ['Files', 'Http/Message', 'Validation'],
@@ -34,12 +38,12 @@ final class ComponentsTest extends TestCase
             'Application', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Number', 'Observability', 'Persistence',
             'Routing', 'Security', 'Validation',
         ],
-        'Lock' => ['Clock', 'Observability', 'Persistence'],
+        'Lock' => ['Cache', 'Clock', 'Observability', 'Persistence'],
         'Number' => [],
         'Observability' => [],
         'Persistence' => ['Application', 'Domain', 'Number', 'Observability'],
         'Routing' => ['Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
-        'Security' => ['Application', 'Clock', 'Domain', 'Observability', 'Persistence'],
+        'Security' => ['Application', 'Cache', 'Clock', 'Domain', 'Observability', 'Persistence'],
         'Validation' => ['Application', 'Domain', 'Number'],
     ];
 

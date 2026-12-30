@@ -17,12 +17,14 @@ final class Lock
     private const int LONGEST_NAME = 100;
 
     /** A static call, because the locks keep nothing of a request. */
-    private static ?SqlLocks $locks = null;
+    private static ?LockStore $store = null;
+
+    private static ?OpenTransactions $transactions = null;
 
     /** @internal */
-    public static function start(SqlLocks $locks): void
+    public static function start(LockStore $store, OpenTransactions $transactions): void
     {
-        self::$locks = $locks;
+        [self::$store, self::$transactions] = [$store, $transactions];
     }
 
     /**
@@ -38,14 +40,15 @@ final class Lock
         self::refuseWrongName($name);
         $seconds = Duration::inSeconds($duration)
             ?? throw new InvalidArgumentException("\"{$duration}\" is not a duration. Write '30 seconds' (R3).");
-        $locks = self::$locks ?? throw new LogicException('No lock is taken before the start of the application.');
+        $store = self::$store ?? throw new LogicException('No lock is taken before the start of the application.');
+        self::$transactions?->refuse();
         $owner = bin2hex(random_bytes(16));
-        $locks->take($name, $owner, $seconds);
+        $store->take($name, $owner, $seconds);
 
         try {
             return $work();
         } finally {
-            self::release($locks, $name, $owner);
+            self::release($store, $name, $owner);
         }
     }
 
@@ -60,10 +63,10 @@ final class Lock
     }
 
     /** The work is done, and the lock ends by itself. */
-    private static function release(SqlLocks $locks, string $name, string $owner): void
+    private static function release(LockStore $store, string $name, string $owner): void
     {
         try {
-            $locks->release($name, $owner);
+            $store->release($name, $owner);
         } catch (Throwable $error) {
             Log::exception($error);
         }
