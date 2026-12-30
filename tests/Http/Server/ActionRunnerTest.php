@@ -8,6 +8,8 @@ use Orbel\Http\Server\Outcome;
 use Orbel\Routing\Route;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Depot\SaveAnywhere;
+use Orbel\Tests\Routing\Library\BookQueries;
+use Orbel\Tests\WitnessSite;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -15,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ActionRunnerTest extends TestCase
 {
+    private const array KEY = ['idempotency-key' => '01a2bf1d-e9d1-7391-8617-055f7d613e48'];
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testStoresNothingOfAnActionThatFailsAfterItSaved(string $server): void
     {
@@ -75,12 +79,33 @@ final class ActionRunnerTest extends TestCase
     {
         apcu_clear_cache();
         $site = new CheckpointSite();
-        $headers = ['idempotency-key' => str_repeat('k', 32)];
 
-        $first = $site->post('/v1/limited-checkpoints', headers: $headers);
-        $second = $site->post('/v1/limited-checkpoints', headers: $headers);
+        $first = $site->post('/v1/limited-checkpoints', headers: self::KEY);
+        $second = $site->post('/v1/limited-checkpoints', headers: self::KEY);
 
         self::assertSame([400, 400], [$first->status, $second->status]);
+    }
+
+    #[TestDox('Refuses a key sent to $_dataName')]
+    #[TestWith(['/v1/calls'], 'a route outside of a transaction')]
+    #[TestWith(['/v1/books/search'], 'a search')]
+    public function testRefusesAKeyWhoseAnswerIsNeverKept(string $address): void
+    {
+        $site = new Site(static fn(): array => [
+            Route::post('/v1/calls', SaveAnywhere::class)->public()->outsideTransaction(),
+            Route::search('/v1/books', BookQueries::class, 'listBooks')->public(),
+        ], database: TestDatabase::withCrates('sqlite:'));
+
+        self::assertAnswers(400, 'idempotency_not_enabled', $site->call("POST {$address}", headers: self::KEY));
+    }
+
+    public function testRefusesTheKeyOfASignIn(): void
+    {
+        $settings = ['IDEMPOTENCY_STORE' => 'database'];
+        $site = new WitnessSite('accounts', TestDatabase::empty('sqlite:'), $settings);
+        $body = '{"email":"ada@example.com","password":"wrong"}';
+
+        self::assertAnswers(400, 'idempotency_not_enabled', $site->call('POST /v1/sessions', $body, self::KEY));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

@@ -36,16 +36,6 @@ final class IdempotencyKeyTest extends TestCase
         self::assertSame($first, $site->writeNote($site->signIn('ada'), self::KEY)->response->content);
     }
 
-    public function testNeverKeepsTheAnswerOfASignIn(): void
-    {
-        $site = AccountSite::withUsers('sqlite:', 'ada');
-
-        $first = $site->signInWithKey('ada', self::KEY);
-
-        self::assertNotSame($first, $site->signInWithKey('ada', self::KEY));
-        self::assertSame([], $site->database->reads()->rows('SELECT key_hash FROM idempotency_keys'));
-    }
-
     public function testHidesTheBodyThatItRecognizes(): void
     {
         $site = AccountSite::withUsers('sqlite:', 'ada');

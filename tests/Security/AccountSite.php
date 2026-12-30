@@ -72,14 +72,6 @@ final readonly class AccountSite
         return $this->site->call('POST /v1/notes', self::NOTE, $headers);
     }
 
-    /** The key says that this is the same request, sent again. */
-    public function signInWithKey(string $name, string $key): string
-    {
-        $body = json_encode(['email' => "{$name}@example.com", 'password' => self::PASSWORD], JSON_THROW_ON_ERROR);
-
-        return self::token($this->site->call('POST /v1/sessions', $body, ['idempotency-key' => $key]));
-    }
-
     public function call(string $request, string $body = '', string $token = ''): Outcome
     {
         return $this->site->call($request, $body, $token === '' ? [] : ['authorization' => "Bearer {$token}"]);

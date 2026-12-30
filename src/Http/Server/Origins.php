@@ -18,8 +18,15 @@ use Uri\WhatWg\Url;
 final readonly class Origins
 {
     private const array REQUEST_HEADERS = [
-        'Authorization', 'Content-Type', 'Idempotency-Key', 'If-Match', 'X-Request-Id', 'traceparent',
+        'Authorization', 'Content-Type', 'Idempotency-Key', 'If-Match', 'If-None-Match', 'X-Request-Id', 'traceparent',
     ];
+
+    private const array READABLE_HEADERS = [
+        'ETag', 'Location', 'Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Request-Id',
+        'Content-Disposition', 'Deprecation', 'Sunset', 'Link',
+    ];
+
+    private const int PREFLIGHT_SECONDS = 600;
 
     /** @param list<string> $allowed */
     private function __construct(private array $allowed) {}
@@ -68,6 +75,7 @@ final readonly class Origins
             'Access-Control-Allow-Methods' => implode(', ', array_column($routes, 'method')),
             'Access-Control-Allow-Headers'
                 => implode(', ', array_unique(array_merge(self::REQUEST_HEADERS, ...$ofTheRoutes))),
+            'Access-Control-Max-Age' => (string) self::PREFLIGHT_SECONDS,
         ]);
     }
 
@@ -89,7 +97,7 @@ final readonly class Origins
         return $this->allows($request) ? [
             ...$named,
             'Access-Control-Allow-Origin' => $request->header('Origin'),
-            'Access-Control-Expose-Headers' => implode(', ', array_keys($headers)),
+            'Access-Control-Expose-Headers' => implode(', ', self::READABLE_HEADERS),
         ] : $named;
     }
 

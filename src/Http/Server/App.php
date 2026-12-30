@@ -6,7 +6,6 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Application\Caller;
-use Orbel\Domain\Error\DomainError;
 use Orbel\Http\Message\Accept;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -14,6 +13,7 @@ use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
 use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
+use Orbel\Persistence\InvalidCursor;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
 use Throwable;
@@ -109,7 +109,7 @@ final readonly class App
         try {
             return $this->serve($scope, $seen);
         } catch (Throwable $error) {
-            self::logInvalidInput($seen, $error);
+            self::logInvalidInput($scope, $seen, $error);
 
             return self::refusal($error);
         }
@@ -164,13 +164,14 @@ final readonly class App
         };
     }
 
-    /** The business that refuses a request is not a request that is not valid. */
-    private static function logInvalidInput(IncomingRequest $seen, Throwable $error): void
+    /** Only a refusal of the step that reads the request counts here, and a cursor, that the query reads (O12). */
+    private static function logInvalidInput(RequestScope $scope, IncomingRequest $seen, Throwable $error): void
     {
-        $problem = $error instanceof DomainError ? null : ExceptionMapper::of($error);
+        $isCursor = $error instanceof InvalidCursor;
+        $problem = $isCursor || $scope->steps->isIn(RequestStep::Input) ? ExceptionMapper::of($error) : null;
 
         if ($problem !== null && $problem->isAboutInput()) {
-            RefusalLog::invalid($seen->caller, $seen->route, $problem);
+            RefusalLog::invalid($seen, $problem->errorCode, $isCursor ? ['cursor'] : $problem->knownWrongFields());
         }
     }
 
