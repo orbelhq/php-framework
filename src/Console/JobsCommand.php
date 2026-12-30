@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\JobGroup;
 use Orbel\Jobs\KnownJobs;
+use Orbel\Jobs\RequestedRuns;
 use Orbel\Jobs\Schedule;
 use Orbel\Jobs\StoredJob;
 use Orbel\Jobs\StoredJobs;
@@ -25,6 +26,7 @@ final readonly class JobsCommand implements Command
         private StoredJobs $jobs,
         private KnownJobs $known,
         private JobDecisions $decisions,
+        private RequestedRuns $runs,
     ) {}
 
     #[Override]
@@ -34,8 +36,9 @@ final readonly class JobsCommand implements Command
             ['', 0] => $this->show($say),
             ['retry', 2] => $say($this->retry($words[1] ?? '')),
             ['discard', 2] => $say($this->discard($words[1] ?? '')),
+            ['run', 2] => $say($this->start($words[1] ?? '')),
             default => throw new InvalidArgumentException(
-                'Write jobs, jobs retry <id>, jobs retry --all, or jobs discard <id> (F11).',
+                'Write jobs, jobs retry <id>, jobs retry --all, jobs discard <id>, or jobs run <Action> (F11).',
             ),
         };
     }
@@ -66,6 +69,15 @@ final readonly class JobsCommand implements Command
         return $this->decisions->discard($job->id) ? "The job {$id} is given up." : throw new InvalidArgumentException(
             "A worker does the job {$id} now. Look at it again in a moment (F11).",
         );
+    }
+
+    private function start(string $action): string
+    {
+        $count = $this->runs->start($action);
+
+        return $count > 0
+            ? "Jobs of {$action} that no longer wait for their time: {$count}"
+            : "No job of {$action} waits for its time. The word jobs shows the others (F11).";
     }
 
     private function job(string $id): StoredJob

@@ -9,6 +9,7 @@ use Orbel\Jobs\Schedule;
 use Orbel\Jobs\ScheduledJobs;
 use Orbel\Observability\Log;
 use Orbel\Observability\TraceContext;
+use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Jobs\Bakery\CountBread;
@@ -90,6 +91,20 @@ final class ScheduledJobsTest extends TestCase
         });
 
         self::assertFalse($isQueued);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testLetsOnlyOneProgramQueueATaskAtATime(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $other = $base->again();
+
+        $this->expectException(DatabaseError::class);
+
+        $base->transaction->run(static function () use ($base, $other): void {
+            new ScheduledJobs($base->transaction)->replace(self::schedule(), new DateTimeImmutable());
+            self::queue($other, '2026-12-30');
+        });
     }
 
     public function testRemembersTheTraceOfWhatAskedForIt(): void
