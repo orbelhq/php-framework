@@ -112,6 +112,7 @@ final class MigrationFolderTest extends TestCase
         yield 'the witness with users' => ['Witness/accounts', $withSessions];
         yield 'the witness with badges' => ['Witness/badges', $withSessions];
         yield 'the witness of the order' => ['Witness/request-order', $withSessions];
+        yield 'the witness with background work' => ['Witness/jobs', [...$always, TableModel::BackgroundJobs]];
     }
 
     private function write(string $file, string $sql): void

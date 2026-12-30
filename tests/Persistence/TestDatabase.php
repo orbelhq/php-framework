@@ -31,11 +31,14 @@ final readonly class TestDatabase
 
     public ReadSide $readSide;
 
+    public SentEvents $sent;
+
     private function __construct(public string $address, ?self $copy = null)
     {
         $this->connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []));
         $this->transaction = new Transaction($this->connection);
-        $this->database = new Database($this->transaction, self::mappings());
+        $this->sent = new SentEvents();
+        $this->database = new Database($this->transaction, self::mappings(), $this->sent);
         $this->readSide = new ReadSide($this->connection, $copy->connection ?? $this->connection, $this->transaction);
     }
 

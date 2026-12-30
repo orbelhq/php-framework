@@ -19,9 +19,11 @@
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
             "Pricing\\": "src/",
+            "Printshop\\": "src/",
             "RequestOrder\\": "src/",
             "ScatteredMiddlewares\\": "src/",
             "SessionsOutsideAction\\": "src/",
+            "Unbuilt\\": "src/",
             "UnlimitedSignIn\\": "src/",
             "Witness\\": "src/"
         }
@@ -30,6 +32,7 @@
         "post-autoload-dump": [
             "cp -r vendor accounts/",
             "cp -r vendor cache/",
+            "cp -r vendor jobs/",
             "cp -r vendor request-order/"
         ]
     }

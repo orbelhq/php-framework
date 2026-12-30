@@ -4,33 +4,24 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
-use FilesystemIterator;
 use LogicException;
-use Orbel\Routing\RouteCollector;
-use Orbel\Routing\RouteFile;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
+use Orbel\Domain\ShortName;
 use ReflectionClass;
 
 /** @internal */
 final readonly class ProjectFolder
 {
-    private const string PHP_FILE = '~^(/\w+)+\.php$~';
+    private SourceFiles $sources;
 
-    public function __construct(public string $root) {}
-
-    /** @return list<RouteFile> none in a project that has just been created */
-    public function routeFiles(): array
+    public function __construct(public string $root)
     {
-        if (!is_dir("{$this->root}/src")) {
-            throw new LogicException("{$this->root} has no folder src. Start from the root of a project (L23).");
-        }
+        $this->sources = new SourceFiles($root);
+    }
 
-        $folders = glob("{$this->root}/src/*/EntryPoints", GLOB_ONLYDIR);
-        $files = array_merge(...array_map(self::files(...), $folders === false ? [] : $folders));
-        $isRoutes = static fn(string $file): bool => str_ends_with($file, 'Routes.php');
-
-        return array_map(self::read(...), array_values(array_filter($files, $isRoutes)));
+    /** @return list<class-string> what the aggregates of each domain can record */
+    public function events(): array
+    {
+        return $this->classesOf('Domain/Events');
     }
 
     /**
@@ -42,17 +33,16 @@ final readonly class ProjectFolder
     public function implementation(string $contract): string
     {
         $file = (string) new ReflectionClass($contract)->getFileName();
-        $sources = $this->sources();
 
-        if (!str_starts_with($file, $sources)) {
+        if (!$this->sources->holds($file)) {
             throw new LogicException(
-                "{$contract} is not in {$sources}, so the core does not know which class to build (I4).",
+                "{$contract} is not in {$this->sources->folder}, so the core does not know which class to build (I4).",
             );
         }
 
-        $domain = explode('/', substr($file, strlen($sources)))[0];
+        $domain = $this->sources->domainOf($file);
         $found = array_values(array_filter(
-            self::classesIn("{$sources}{$domain}/Infrastructure"),
+            self::classesIn(SourceFiles::in("{$this->sources->folder}{$domain}/Infrastructure")),
             static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
         ));
 
@@ -71,7 +61,7 @@ final readonly class ProjectFolder
     public function action(string $name): string
     {
         $isIt = static fn(string $class): bool
-            => basename(strtr($class, '\\', '/')) === $name && method_exists($class, 'run');
+            => ShortName::of($class) === $name && method_exists($class, 'run');
         $found = array_values(array_filter($this->classesOf('Application'), $isIt));
 
         return match (count($found)) {
@@ -90,9 +80,7 @@ final readonly class ProjectFolder
     /** @return list<class-string> */
     private function classesOf(string $layer): array
     {
-        $folders = glob("{$this->root}/src/*/{$layer}", GLOB_ONLYDIR);
-
-        return array_merge(...array_map(self::classesIn(...), $folders === false ? [] : $folders));
+        return self::classesIn($this->sources->ofLayer($layer));
     }
 
     /** Whether a file names this class of the core, in one of the forms of `use` or by its full name. */
@@ -103,7 +91,7 @@ final readonly class ProjectFolder
         $byItsFolder = "Orbel\\\\{$folder}\\s*(?:as\\s+\\w+\\s*)?[;,].*\\w\\\\{$name}\\b";
 
         return array_any(
-            self::files("{$this->root}/src"),
+            SourceFiles::in($this->sources->folder),
             static fn(string $file): bool
                 => preg_match("/{$alone}|{$inAGroup}|{$byItsFolder}/is", php_strip_whitespace($file)) === 1,
         );
@@ -112,19 +100,17 @@ final readonly class ProjectFolder
     /** @param ReflectionClass<object> $class */
     public function holds(ReflectionClass $class): bool
     {
-        return str_starts_with((string) $class->getFileName(), $this->sources());
+        return $this->sources->holds((string) $class->getFileName());
     }
 
-    private function sources(): string
-    {
-        return "{$this->root}/src/";
-    }
-
-    /** @return list<class-string> */
-    private static function classesIn(string $layer): array
+    /**
+     * @param list<string> $files
+     * @return list<class-string>
+     */
+    private static function classesIn(array $files): array
     {
         return array_values(array_filter(
-            array_map(self::declaredBy(...), self::files($layer)),
+            array_map(self::declaredBy(...), $files),
             static fn(string $name): bool => class_exists($name) || interface_exists($name, false),
         ));
     }
@@ -141,27 +127,5 @@ final readonly class ProjectFolder
             $namespace === [] => $name,
             default => "{$namespace[1]}\\{$name}",
         };
-    }
-
-    /** @return list<string> the PHP files that no editor hides, also in its folders, always in the same order. */
-    private static function files(string $folder): array
-    {
-        if (!is_dir($folder)) {
-            return [];
-        }
-
-        $entries = new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS);
-        $paths = array_map(strval(...), array_keys(iterator_to_array(new RecursiveIteratorIterator($entries))));
-        sort($paths);
-
-        return array_values(array_filter(
-            $paths,
-            static fn(string $path): bool => preg_match(self::PHP_FILE, substr($path, strlen($folder))) === 1,
-        ));
-    }
-
-    private static function read(string $file): RouteFile
-    {
-        return RouteCollector::in(static fn(): mixed => require $file, $file);
     }
 }

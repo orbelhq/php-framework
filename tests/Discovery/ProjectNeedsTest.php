@@ -62,6 +62,11 @@ final class ProjectNeedsTest extends TestCase
         self::assertContains(TableModel::SessionStore, $tables);
     }
 
+    public function testAsksForTheTableOfTheBackgroundWorkWhenThereIsAListener(): void
+    {
+        self::assertContains(TableModel::BackgroundJobs, self::tables('/jobs'));
+    }
+
     /**
      * @param array<string, string> $settings
      * @return list<TableModel>

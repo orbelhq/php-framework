@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Discovery;
+
+use LogicException;
+use Orbel\Discovery\EntryPoints;
+use Orbel\Routing\Route;
+use Orbel\Tests\NewProject;
+use PHPUnit\Framework\TestCase;
+use RequestOrder\Checkpoints\EntryPoints\OuterMiddleware;
+use Witness\Parcels\Application\ParcelQueries;
+
+final class EntryPointsTest extends TestCase
+{
+    public function testReadsTheRoutesOfEachDomain(): void
+    {
+        $paths = self::paths(__DIR__ . '/../Witness');
+
+        self::assertContains('/v1/countries/{countryCode}', $paths);
+        self::assertContains('/v1/visits', $paths, 'In a folder of its layer');
+    }
+
+    public function testStartsWithoutAnyDomain(): void
+    {
+        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
+        mkdir("{$root}/src", recursive: true);
+
+        self::assertSame([], new EntryPoints($root)->routeFiles());
+    }
+
+    public function testReadsTheFilesOfRoutesInTheSameOrderAndNoOther(): void
+    {
+        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
+        $files = ['Late/OrderRoutes.php', 'BookRoutes.php', '._BookRoutes.php', '.history/BookRoutes.php', 'Notes.php'];
+
+        foreach ($files as $position => $file) {
+            $path = "{$root}/src/Shop/EntryPoints/{$file}";
+            is_dir(dirname($path)) || mkdir(dirname($path), recursive: true);
+            $route = "Orbel\\Routing\\Route::get('/v1/{$position}', %s::class, 'countTwice')->public();";
+            file_put_contents($path, '<?php ' . sprintf($route, ParcelQueries::class));
+        }
+
+        self::assertSame(['/v1/1', '/v1/0'], self::paths($root));
+    }
+
+    public function testReadsAFileThatOnlyHasAGlobalMiddleware(): void
+    {
+        $code = '<?php Orbel\Routing\Route::globalMiddleware(' . OuterMiddleware::class . '::class);';
+        $root = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', $code);
+
+        $files = new EntryPoints($root)->routeFiles();
+
+        self::assertSame([[OuterMiddleware::class]], array_column($files, 'globalMiddlewares'));
+    }
+
+    public function testReadsTheListenersWithTheirDomain(): void
+    {
+        $listeners = new EntryPoints(__DIR__ . '/../Witness/jobs')->listeners();
+
+        self::assertSame(['Archives' => 'ArchiveNote'], array_column($listeners, 'name', 'domain'));
+    }
+
+    public function testRefusesAFolderThatIsNotAProject(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('(L23)');
+
+        new EntryPoints(__DIR__);
+    }
+
+    /** @return list<string> */
+    private static function paths(string $root): array
+    {
+        $routes = array_merge(...array_column(new EntryPoints($root)->routeFiles(), 'routes'));
+
+        return array_map(static fn(Route $route): string => $route->path, $routes);
+    }
+}

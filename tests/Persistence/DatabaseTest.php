@@ -8,7 +8,6 @@ use LogicException;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
-use Orbel\Tests\Persistence\Warehouse\Alarm;
 use Orbel\Tests\Persistence\Warehouse\Crate;
 use Orbel\Tests\Persistence\Warehouse\CrateLabelView;
 use Orbel\Tests\Persistence\Warehouse\CrateState;
@@ -184,18 +183,6 @@ final class DatabaseTest extends TestCase
         Crates::save($base, $crate);
 
         self::assertSame([2, 2], [$crate->version(), Crates::found($base, $crate->id)->version()]);
-    }
-
-    public function testRefusesAnEventThatNobodyWouldReceive(): void
-    {
-        $base = TestDatabase::withCrates('sqlite:');
-        $alarm = new Alarm('a1');
-        $alarm->ring();
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('records an event, and this version does not send them (P7).');
-
-        $base->transaction->run(static fn() => $base->database->save('alarms', $alarm));
     }
 
     public function testRefusesToLockWithoutItsLines(): void

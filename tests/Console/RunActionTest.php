@@ -214,7 +214,7 @@ final class RunActionTest extends TestCase
 
     private static function notesIn(TestDatabase $base): SqlNoteRepository
     {
-        return new SqlNoteRepository(new Database($base->transaction, new Mappings([Note::class])));
+        return new SqlNoteRepository(new Database($base->transaction, new Mappings([Note::class]), $base->sent));
     }
 
     private static function notes(WitnessSite $site): string

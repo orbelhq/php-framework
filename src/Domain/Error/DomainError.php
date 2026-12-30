@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Domain\Error;
 
 use Exception;
+use Orbel\Domain\ShortName;
 use Orbel\Domain\SnakeCase;
 
 abstract class DomainError extends Exception
@@ -29,6 +30,6 @@ abstract class DomainError extends Exception
     /** The code that a caller receives: `OrderAlreadyShipped` is `order_already_shipped`. */
     final public function errorCode(): string
     {
-        return SnakeCase::of(substr((string) strrchr('\\' . static::class, '\\'), 1));
+        return SnakeCase::of(ShortName::of(static::class));
     }
 }

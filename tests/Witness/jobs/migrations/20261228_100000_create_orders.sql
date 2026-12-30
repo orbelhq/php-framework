@@ -1,0 +1,1 @@
+CREATE TABLE orders (id VARCHAR(36) PRIMARY KEY, note_count BIGINT NOT NULL, version BIGINT NOT NULL);

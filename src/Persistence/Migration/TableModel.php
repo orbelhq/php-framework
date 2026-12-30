@@ -21,6 +21,8 @@ enum TableModel: string
 
     case FeatureFlags = 'create_feature_flags.sql';
 
+    case BackgroundJobs = 'create_background_jobs.sql';
+
     case UserSessions = 'create_user_sessions.sql';
 
     case SessionRevocations = 'create_session_revocations.sql';
@@ -36,6 +38,7 @@ enum TableModel: string
             self::Locks => ['can use Lock', 'orbel update'],
             self::IdempotencyKeys => ['keeps the Idempotency-Key of its callers', 'orbel add idempotency'],
             self::FeatureFlags => ['has a route with ->feature(…)', 'orbel add feature-flags'],
+            self::BackgroundJobs => ['works in the background', 'orbel add jobs'],
             self::UserSessions,
             self::SessionRevocations,
             self::SessionStore => ['opens sessions', 'orbel add auth'],
