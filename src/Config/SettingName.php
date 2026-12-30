@@ -27,6 +27,7 @@ enum SettingName: string
     case MemcachedUrl = 'MEMCACHED_URL';
     case MemoryLimit = 'MEMORY_LIMIT';
     case MetricsHost = 'METRICS_HOST';
+    case MetricsPort = 'METRICS_PORT';
     case MetricsWorkerPort = 'METRICS_WORKER_PORT';
     case Port = 'PORT';
     case RateLimitStore = 'RATE_LIMIT_STORE';

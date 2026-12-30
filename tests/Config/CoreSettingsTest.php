@@ -158,6 +158,8 @@ final class CoreSettingsTest extends TestCase
     #[TestWith(['REQUESTS_PER_MINUTE', '0'])]
     #[TestWith(['MEMORY_LIMIT', '256Mo'])]
     #[TestWith(['PORT', '0'])]
+    #[TestWith(['METRICS_PORT', '65536'])]
+    #[TestWith(['METRICS_PORT', '8000'])]
     #[TestWith(['PORT', '65536'])]
     #[TestWith(['PORT', 'web'])]
     #[TestWith(['LOG_LEVEL', 'loud'])]
@@ -173,6 +175,13 @@ final class CoreSettingsTest extends TestCase
         }
     }
 
+    public function testShowsTheMetricsToThisMachineOnly(): void
+    {
+        $settings = new CoreSettings([]);
+
+        self::assertSame(['127.0.0.1', 9_464], [$settings->metricsHost(), $settings->metricsPort()]);
+    }
+
     public function testShowsTheWorkerToThisMachineOnly(): void
     {
         self::assertSame('127.0.0.1:9465', new CoreSettings([])->workerMetricsAddress());
@@ -183,5 +192,10 @@ final class CoreSettingsTest extends TestCase
         $settings = new CoreSettings(['METRICS_HOST' => '10.0.0.2', 'METRICS_WORKER_PORT' => '9500']);
 
         self::assertSame('10.0.0.2:9500', $settings->workerMetricsAddress());
+    }
+
+    public function testPutsAnIpv6AddressBetweenBrackets(): void
+    {
+        self::assertSame('[::1]:9464', new CoreSettings(['METRICS_HOST' => '::1'])->metricsAddress());
     }
 }

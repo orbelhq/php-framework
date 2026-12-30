@@ -21,8 +21,12 @@ final readonly class Exchange
 
     private string $id;
 
-    public function __construct(private Request $request, private bool $isLocal, private Origins $origins)
-    {
+    public function __construct(
+        public Request $request,
+        private bool $isLocal,
+        private Origins $origins,
+        private RequestMetrics $metrics,
+    ) {
         $this->steps = Steps::ofARequest();
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
     }
@@ -55,14 +59,25 @@ final readonly class Exchange
 
     public function report(Outcome $outcome): void
     {
-        $status = $outcome->response->status;
-
-        if ($status < 400 && str_starts_with($this->request->path, '/health/')) {
+        if ($this->isOnlyALook($outcome)) {
             return;
         }
 
         $this->steps->record();
+        $this->metrics->count($this->request, $outcome, $this->steps);
+        $this->log($outcome);
+    }
 
+    /** A program that watches the server comes back all the time (O3). */
+    private function isOnlyALook(Outcome $outcome): bool
+    {
+        return $outcome->response->status < 400
+            && ($this->request->path === '/metrics' || str_starts_with($this->request->path, '/health/'));
+    }
+
+    private function log(Outcome $outcome): void
+    {
+        $status = $outcome->response->status;
         $fields = [
             'http.request.method' => $this->request->method,
             'url.path' => $this->request->path,

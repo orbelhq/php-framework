@@ -1,6 +1,6 @@
 {
     "name": "orbel/observability",
-    "description": "Structured logs, one line of JSON each, without the values that must stay hidden.",
+    "description": "Structured logs without the values that must stay hidden, and the metrics that Prometheus reads.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -27,8 +27,11 @@
     },
     "require": {
         "php": ">=8.5",
+        "ext-apcu": "*",
         "ext-mbstring": "*",
         "ext-pdo": "*",
+        "ext-posix": "*",
+        "promphp/prometheus_client_php": "^2.15",
         "psr/log": "^3.0"
     },
     "provide": {

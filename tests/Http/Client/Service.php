@@ -6,11 +6,13 @@ namespace Orbel\Tests\Http\Client;
 
 use Closure;
 use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\CallMetrics;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\JobCalls;
+use Orbel\Observability\Metrics;
 use RuntimeException;
 
 /** Another service, on this machine: it answers with what it received. */
@@ -56,6 +58,7 @@ final class Service
             new CallTime(),
             new JobCalls(),
             new Breaker(secondsOfAPause: 1),
+            new CallMetrics(Metrics::ofTheProgram()),
         );
     }
 
@@ -70,6 +73,7 @@ final class Service
             $time,
             $jobCalls,
             new Breaker(),
+            new CallMetrics(Metrics::ofTheProgram()),
         ));
     }
 

@@ -239,7 +239,7 @@ final class Transaction implements Source
     private function store(): void
     {
         try {
-            $this->connection->script('COMMIT');
+            $this->connection->commit();
         } catch (DatabaseError $error) {
             throw $error->failure === Failure::ConnectionLost
                 ? new DatabaseError(Failure::CommitUnknown, $error->cause, 'COMMIT')

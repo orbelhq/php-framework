@@ -44,6 +44,12 @@ final readonly class Listeners
         return array_merge(...array_values($this->byEvent));
     }
 
+    /** @return list<string> the names of the events of the project */
+    public function events(): array
+    {
+        return array_map(ShortName::of(...), array_keys($this->byEvent));
+    }
+
     /** @return list<Listen> */
     public function to(object $event): array
     {

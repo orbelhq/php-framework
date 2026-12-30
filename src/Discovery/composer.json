@@ -33,6 +33,7 @@
         "orbel/console": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/http-client": "^4.0",
+        "orbel/http-message": "^4.0",
         "orbel/http-server": "^4.0",
         "orbel/jobs": "^4.0",
         "orbel/lock": "^4.0",

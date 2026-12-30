@@ -16,7 +16,7 @@ use Throwable;
  */
 final class ChildProcess
 {
-    private function __construct(private readonly int $id, public private(set) bool $hasEnded) {}
+    private function __construct(public readonly int $id, public private(set) bool $hasEnded) {}
 
     /**
      * No connection may be open: the two programs would share it.

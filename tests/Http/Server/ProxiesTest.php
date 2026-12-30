@@ -46,7 +46,7 @@ final class ProxiesTest extends TestCase
         apcu_clear_cache();
         $reader = Reader::ofTheLogs();
         self::proxies()->clientIp('192.0.2.1', '203.0.113.7');
-        $notices = iterator_to_array(new APCUIterator(format: APC_ITER_TTL), preserve_keys: false);
+        $notices = iterator_to_array(new APCUIterator('/proxy-is-not-declared/', APC_ITER_TTL), preserve_keys: false);
         self::assertSame([['ttl' => 60]], $notices);
 
         apcu_clear_cache();

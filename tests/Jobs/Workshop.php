@@ -10,6 +10,7 @@ use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\JobCalls;
 use Orbel\Jobs\Cleaning;
+use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
 use Orbel\Jobs\JobAction;
@@ -24,6 +25,7 @@ use Orbel\Jobs\TimedWork;
 use Orbel\Jobs\WaitingJobs;
 use Orbel\Jobs\Worker;
 use Orbel\Jobs\WorkerSignals;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Tests\Jobs\Bakery\BreadId;
@@ -82,7 +84,7 @@ final readonly class Workshop
     /** @param non-empty-list<object>|null $events a sale of this bread when there is none */
     public function record(string $bread, ?array $events = null): void
     {
-        $outbox = new SqlOutbox($this->base->transaction, $this->listeners);
+        $outbox = new SqlOutbox($this->base->transaction, $this->listeners, new EventMetrics(Metrics::empty()));
         $events ??= [new BreadSold(new BreadId($bread))];
         $this->base->transaction->run(static fn() => $outbox->add("breads {$bread}", $events));
     }

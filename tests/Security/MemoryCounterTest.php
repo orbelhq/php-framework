@@ -39,7 +39,7 @@ final class MemoryCounterTest extends TestCase
         $clock->advance('45 seconds');
         self::counter()->count(Limit::perMinute(3), 'ada', $clock->now());
 
-        $entries = iterator_to_array(new APCUIterator(format: APC_ITER_TTL), preserve_keys: false);
+        $entries = iterator_to_array(new APCUIterator('/:ada$/', APC_ITER_TTL), preserve_keys: false);
 
         self::assertSame([['ttl' => 15]], $entries);
     }

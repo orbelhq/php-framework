@@ -61,9 +61,19 @@ final readonly class ServiceAddress
         return CheckedAddress::of($this, array_values(array_unique(array_filter($texts, is_string(...)))));
     }
 
-    /** @return string without the brackets of an IPv6 address */
     public function host(): string
     {
-        return trim(substr($this->hostAndPort, 0, (int) strrpos($this->hostAndPort, ':')), '[]');
+        return self::hostOf($this->hostAndPort);
+    }
+
+    /** @return string without the brackets of an IPv6 address */
+    public static function hostOf(string $hostAndPort): string
+    {
+        return trim(substr($hostAndPort, 0, (int) strrpos($hostAndPort, ':')), '[]');
+    }
+
+    public static function portOf(string $hostAndPort): string
+    {
+        return substr((string) strrchr($hostAndPort, ':'), 1);
     }
 }

@@ -7,6 +7,7 @@ namespace Orbel\Discovery;
 use Orbel\Application\UnitOfWork;
 use Orbel\Config\CoreSettings;
 use Orbel\Config\Settings;
+use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Observability\PsrLogger;
 use Orbel\Persistence\Database;
@@ -35,7 +36,8 @@ final readonly class ProjectObjects
     public function by(Mappings $mappings): array
     {
         $reads = new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
-        $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners);
+        $metrics = new EventMetrics($this->databases->metrics);
+        $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners, $metrics);
 
         return [
             Database::class => new Database($this->databases->transaction, $mappings, $outbox),

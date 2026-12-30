@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Discovery;
+
+use Orbel\Clock\SystemClock;
+use Orbel\Config\CoreSettings;
+use Orbel\Discovery\ProjectDatabases;
+use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectMetrics;
+use Orbel\Discovery\ProjectNeeds;
+use Orbel\Discovery\Substitutes;
+use Orbel\Http\Client\Breaker;
+use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Http\Message\Request;
+use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\WitnessSite;
+use Override;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class ProjectMetricsTest extends TestCase
+{
+    #[Override]
+    protected function setUp(): void
+    {
+        apcu_clear_cache();
+    }
+
+    #[TestDox('Shows "$line" before the first time')]
+    #[TestWith(['events_total{event="OrderNoteAdded"} 0'])]
+    #[TestWith(['events_pending 0'])]
+    #[TestWith(['log_dropped_total{level="error"} 0'])]
+    #[TestWith(['http_server_step_duration_seconds_count{http_route="/v1/orders",step="action"} 0'])]
+    public function testShowsZeroBeforeTheFirstTime(string $line): void
+    {
+        self::assertStringContainsString("{$line}\n", self::ask('jobs')->content);
+    }
+
+    public function testShowsThatNoJobWaitsWhenAProjectHasNone(): void
+    {
+        self::assertStringContainsString("events_pending 0\n", self::ask('request-order')->content);
+    }
+
+    #[TestDox('Shows "$line" before the first statement')]
+    #[TestWith(['bucket{le="+Inf"} 0'])]
+    #[TestWith(['count 0'])]
+    #[TestWith(['sum 0'])]
+    public function testShowsZeroBeforeTheFirstStatement(string $line): void
+    {
+        $text = self::ask('request-order')->content;
+
+        self::assertStringContainsString("db_client_connection_wait_time_seconds_{$line}\n", $text);
+    }
+
+    public function testKeepsNoConnection(): void
+    {
+        $text = self::ask('jobs')->content;
+
+        self::assertStringContainsString("{db_client_connection_state=\"idle\"} 0\n", $text);
+        self::assertStringContainsString("{db_client_connection_state=\"used\"} 0\n", $text);
+    }
+
+    public function testAnswersAtOneAddressOnly(): void
+    {
+        self::assertSame(404, self::ask('jobs', '/v1/orders')->status);
+    }
+
+    #[TestWith(['process_resident_memory_bytes'])]
+    #[TestWith(['http_client_breaker_open{server_address="shop.example",server_port="443"} 0'])]
+    public function testShowsTheProgramAndTheServicesThatItCalls(string $line): void
+    {
+        $metrics = self::project('request-order');
+        new Breaker()->noteAnswer('shop.example:443');
+
+        $page = $metrics->answer(new Request('GET', '/metrics', [], static fn(): string => ''))->response;
+
+        self::assertStringContainsString($line, $page->content);
+    }
+
+    public function testShowsTheJobsOfTheWorker(): void
+    {
+        self::assertStringContainsString("events_pending 0\n", self::project('jobs')->ofTheWorker()->text());
+    }
+
+    private static function ask(string $witness, string $path = '/metrics'): OutgoingResponse
+    {
+        $request = new Request('GET', $path, [], static fn(): string => '');
+
+        return self::project($witness)->answer($request)->response;
+    }
+
+    private static function project(string $witness): ProjectMetrics
+    {
+        $base = TestDatabase::empty('sqlite:');
+        new WitnessSite($witness, $base);
+        apcu_clear_cache();
+        $settings = new CoreSettings(['DATABASE_URL' => $base->address]);
+        $project = new ProjectFolder(__DIR__ . "/../Witness/{$witness}");
+        $needs = new ProjectNeeds($settings, $project);
+        $databases = new ProjectDatabases($settings, $project, $needs, Substitutes::none(new SystemClock()));
+
+        return new ProjectMetrics($needs, $databases);
+    }
+}
