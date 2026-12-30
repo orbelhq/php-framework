@@ -13,6 +13,7 @@ use Orbel\Persistence\Migration\Migrations;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class ServeCommandTest extends TestCase
 {
@@ -28,6 +29,18 @@ final class ServeCommandTest extends TestCase
         );
 
         new ServeCommand(new Settings([]), $check, '/nowhere/public')->run([], static function (): void {});
+    }
+
+    public function testSaysWhichProgramServes(): void
+    {
+        $base = TestDatabase::empty('sqlite:');
+        $check = new DatabaseCheck($base->connection, Migrations::of($base->connection, TestDatabase::folder()));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Run this command with frankenphp php-cli');
+
+        new ServeCommand(new Settings([]), $check, __DIR__ . '/../Witness/public')
+            ->run([], static function (): void {});
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

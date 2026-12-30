@@ -121,14 +121,17 @@ never changes a type that PHPStan found: check the value, and refuse it when it 
 - Never change a test to make it pass, unless the rule itself changed. Then say it.
 
 ## Check
-With PHP 8.5, [PCOV](https://github.com/krakjoe/pcov), and the
-[shared checks](https://github.com/orbelhq/.github) next to this repository:
+With PHP 8.5, [PCOV](https://github.com/krakjoe/pcov) and Docker, and next to this repository the
+[shared checks](https://github.com/orbelhq/.github) and the
+[common tests](https://github.com/orbelhq/conformance):
 
 ```bash
 git clone https://github.com/orbelhq/.github ../.github
+git clone https://github.com/orbelhq/conformance ../conformance
 composer install
 ../.github/checks/php/check --fix
-../.github/checks/coverage php
+../.github/checks/php/conformance/run ../conformance 4 . /tmp/coverage
+../.github/checks/coverage php . /tmp/coverage
 ```
 
 Correct the cause of the first refusal, then start again until `check: OK`. A tool cannot judge the rest, so follow the

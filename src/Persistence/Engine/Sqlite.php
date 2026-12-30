@@ -25,6 +25,10 @@ final readonly class Sqlite implements Engine
 
     private const int CONSTRAINT = 19;
 
+    private const int MILLISECONDS_TO_WAIT = 5_000;
+
+    private const int LONGEST_PAUSE = 10_000;
+
     public function __construct(private string $file) {}
 
     #[Override]
@@ -52,14 +56,41 @@ final readonly class Sqlite implements Engine
         }
 
         $server = PdoConnection::open(fn(): PDO => new PDO("sqlite:{$this->file}", options: [
-            PDO::ATTR_TIMEOUT => 5,
+            PDO::ATTR_TIMEOUT => 0,
             Driver::ATTR_OPEN_FLAGS => Driver::OPEN_READWRITE,
         ]));
-        $server->run('PRAGMA journal_mode = WAL');
+        self::useWriteAheadLog($server);
+        $server->run('PRAGMA busy_timeout = ' . self::MILLISECONDS_TO_WAIT);
         $server->run('PRAGMA synchronous = FULL');
         $server->run('PRAGMA foreign_keys = ON');
 
         return $server;
+    }
+
+    /** SQLite refuses at once, without its usual wait, when another program writes while the journal changes. */
+    private static function useWriteAheadLog(OpenConnection $server): void
+    {
+        $end = hrtime(true) + self::MILLISECONDS_TO_WAIT * 1_000_000;
+
+        while (true) {
+            try {
+                $server->run('PRAGMA journal_mode = WAL');
+
+                return;
+            } catch (SqlError $error) {
+                self::pauseUntil($end, $error);
+            }
+        }
+    }
+
+    /** @throws SqlError after this time, or when nobody is in the way */
+    private static function pauseUntil(int $end, SqlError $error): void
+    {
+        if ($error->number !== self::BUSY || hrtime(true) > $end) {
+            throw $error;
+        }
+
+        usleep(random_int(1, self::LONGEST_PAUSE));
     }
 
     #[Override]

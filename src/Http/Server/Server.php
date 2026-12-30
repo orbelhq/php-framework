@@ -7,6 +7,7 @@ namespace Orbel\Http\Server;
 use Closure;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
+use Orbel\Observability\FatalErrorFields;
 use Orbel\Observability\Level;
 use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
@@ -15,8 +16,6 @@ use Throwable;
 /** @internal */
 final class Server
 {
-    private const int FATAL = E_ERROR | E_CORE_ERROR | E_COMPILE_ERROR;
-
     private ?Exchange $exchange = null;
 
     /**
@@ -75,7 +74,8 @@ final class Server
         self::discardOutput();
         ($this->stopWaiting)();
 
-        Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', self::fatalError()));
+        $fields = FatalErrorFields::of(error_get_last());
+        Log::write(new LogRecord(Level::Error, 'exception', 'Something failed', $fields));
 
         $outcome = Outcome::refused(Problem::internal());
 
@@ -91,22 +91,6 @@ final class Server
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
-    }
-
-    /** @return array<string, string> */
-    private static function fatalError(): array
-    {
-        $error = error_get_last();
-
-        if ($error === null || ($error['type'] & self::FATAL) === 0) {
-            return ['exception.type' => 'exit', 'exception.message' => 'The code called exit() during a request.'];
-        }
-
-        return [
-            'exception.type' => 'fatal',
-            'exception.message' => $error['message'],
-            'exception.stacktrace' => "{$error['file']}:{$error['line']}",
-        ];
     }
 
     private function request(): Request

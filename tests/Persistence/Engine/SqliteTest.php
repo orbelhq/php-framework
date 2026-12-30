@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Engine;
 
 use InvalidArgumentException;
+use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Engine\Sqlite;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
@@ -27,6 +28,36 @@ final class SqliteTest extends TestCase
         }
     }
 
+    public function testWaitsForAProgramThatWritesInANewFile(): void
+    {
+        $file = self::newFile();
+        $other = self::programThatWrites($file, 'BEGIN IMMEDIATE', 200_000);
+
+        $found = new Sqlite($file)->open()->query(Statement::of('SELECT journal_mode FROM pragma_journal_mode', []));
+
+        self::assertSame([['journal_mode' => 'wal']], $found->rows);
+        proc_terminate($other);
+    }
+
+    #[TestWith(['BEGIN IMMEDIATE'], 'that SQLite refuses at once')]
+    #[TestWith(['BEGIN EXCLUSIVE'], 'that SQLite would wait for')]
+    public function testStopsWaitingAfterFiveSeconds(string $lock): void
+    {
+        $file = self::newFile();
+        $other = self::programThatWrites($file, $lock, 20_000_000);
+        $start = hrtime(true);
+
+        try {
+            new Sqlite($file)->open();
+            self::fail('The file is still locked.');
+        } catch (SqlError $refusal) {
+            self::assertStringContainsString('database is locked', $refusal->sentence);
+            self::assertEqualsWithDelta(5, (hrtime(true) - $start) / 1_000_000_000, 0.5);
+        } finally {
+            proc_terminate($other);
+        }
+    }
+
     #[TestWith(['foreign_keys', 1], 'a line never points to nothing')]
     #[TestWith(['synchronous', 2], 'what is stored survives a power cut')]
     public function testOpensWithTheSettingsThatKeepTheData(string $setting, int $value): void
@@ -36,5 +67,22 @@ final class SqliteTest extends TestCase
         $rows = $connection->read(Statement::of("SELECT {$setting} AS value FROM pragma_{$setting}", []));
 
         self::assertSame([$value], array_map(static fn(Row $row): int => $row->integer('value'), $rows));
+    }
+
+    private static function newFile(): string
+    {
+        return substr(TestDatabase::empty('sqlite:')->address, strlen('sqlite:'));
+    }
+
+    /** @return resource */
+    private static function programThatWrites(string $file, string $lock, int $microseconds): mixed
+    {
+        $code = '$other = new PDO("sqlite:$argv[1]"); $other->exec("$argv[2]; CREATE TABLE names (name TEXT)");'
+            . 'echo "ready"; usleep((int) $argv[3]); $other->exec("COMMIT");';
+        $command = [PHP_BINARY, '-r', $code, $file, $lock, (string) $microseconds];
+        $program = proc_open($command, [1 => ['pipe', 'w']], $pipes);
+        self::assertSame('ready', fread($pipes[1] ?? self::fail(), 5));
+
+        return $program === false ? self::fail() : $program;
     }
 }
