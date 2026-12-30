@@ -45,6 +45,11 @@ final class Steps
         $this->current = $step;
     }
 
+    public function isIn(RequestStep $step): bool
+    {
+        return $this->current === $step;
+    }
+
     /** Adds the time of this step until now. */
     public function record(): void
     {

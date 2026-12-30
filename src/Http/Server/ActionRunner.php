@@ -23,15 +23,14 @@ final readonly class ActionRunner
     public function readPreconditions(RequestScope $scope, Caller $caller): Preconditions
     {
         [$route, $request] = [$scope->match->route, $scope->request];
-        $this->refuseUnusedKey($request);
+        $this->refuseUnusedKey($route, $request);
 
         if (!$route->isInTransaction) {
             return new Preconditions();
         }
 
         $version = $route->checksIfMatch ? IfMatch::read($request) : null;
-        $opensASession = SignInMethod::of($route->action) !== '';
-        $key = $opensASession ? null : IdempotencyKey::of($request, $caller);
+        $key = IdempotencyKey::of($request, $caller);
 
         return new Preconditions($version, $key, (string) $key?->requestHash($request, $route->maxBytes));
     }
@@ -43,11 +42,17 @@ final readonly class ActionRunner
     }
 
     /** A caller whose key is ignored would believe that it can send the request again. */
-    private function refuseUnusedKey(Request $request): void
+    private function refuseUnusedKey(Route $route, Request $request): void
     {
-        if ($this->idempotency === null && IdempotencyKey::isIn($request)) {
-            throw new Problem(400, 'idempotency_not_enabled', 'This API does not accept Idempotency-Key.');
+        if (IdempotencyKey::isIn($request) && !$this->keepsTheAnswerOf($route)) {
+            throw new Problem(400, 'idempotency_not_enabled', 'This address does not accept Idempotency-Key.');
         }
+    }
+
+    /** Only an action with the name of a sign-in can open a session, and its answer holds the token. */
+    private function keepsTheAnswerOf(Route $route): bool
+    {
+        return $this->idempotency !== null && $route->isInTransaction && SignInMethod::of($route->action) === '';
     }
 
     /**

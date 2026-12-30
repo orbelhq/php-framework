@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Orbel\Application\Caller;
-use Orbel\Http\Message\Problem;
 use Orbel\Observability\Log;
 
 /**
@@ -25,14 +24,13 @@ final class RefusalLog
         Log::warn('excess_rate_limit_exceeded', 'A caller asked too often', self::fields($caller, $route));
     }
 
-    public static function invalid(Caller $caller, string $route, Problem $problem): void
+    /** @param list<string> $wrongFields */
+    public static function invalid(IncomingRequest $seen, string $errorCode, array $wrongFields): void
     {
-        $names = implode(', ', $problem->knownWrongFields());
-
         Log::info('input_validation_fail', 'A request was not valid', [
-            ...self::fields($caller, $route),
-            'error.type' => $problem->errorCode,
-            ...($names === '' ? [] : ['fields' => $names]),
+            ...self::fields($seen->caller, $seen->route),
+            'error.type' => $errorCode,
+            ...($wrongFields === [] ? [] : ['fields' => implode(', ', $wrongFields)]),
         ]);
     }
 

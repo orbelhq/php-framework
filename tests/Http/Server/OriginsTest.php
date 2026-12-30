@@ -23,13 +23,16 @@ final class OriginsTest extends TestCase
 
     private const array ANSWER = ['ETag' => '"1"', 'X-Request-Id' => '7'];
 
-    public function testLetsAWebsiteReadAnAnswerWithItsHeaders(): void
+    private const string READABLE = 'ETag, Location, Retry-After, RateLimit, RateLimit-Policy, X-Request-Id, '
+        . 'Content-Disposition, Deprecation, Sunset, Link';
+
+    public function testLetsAWebsiteReadAnAnswerAndTheHeadersOfTheApi(): void
     {
         self::assertSame([
             ...self::ANSWER,
             'Vary' => 'Origin',
             'Access-Control-Allow-Origin' => self::SHOP,
-            'Access-Control-Expose-Headers' => 'ETag, X-Request-Id',
+            'Access-Control-Expose-Headers' => self::READABLE,
         ], self::headers([self::SHOP], self::SHOP));
     }
 
@@ -92,7 +95,9 @@ final class OriginsTest extends TestCase
         self::assertSame([
             'Access-Control-Allow-Methods' => 'POST, GET',
             'Access-Control-Allow-Headers'
-                => 'Authorization, Content-Type, Idempotency-Key, If-Match, X-Request-Id, traceparent, X-Shelf',
+                => 'Authorization, Content-Type, Idempotency-Key, If-Match, If-None-Match, X-Request-Id, traceparent, '
+                . 'X-Shelf',
+            'Access-Control-Max-Age' => '600',
         ], $response->headers);
     }
 
