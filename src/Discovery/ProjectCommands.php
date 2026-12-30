@@ -21,6 +21,7 @@ use Orbel\Jobs\JobRunner;
 use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\QueueCheck;
+use Orbel\Jobs\RequestedRuns;
 use Orbel\Jobs\Scheduler;
 use Orbel\Jobs\TimedWork;
 use Orbel\Jobs\WaitingJobs;
@@ -63,6 +64,11 @@ final readonly class ProjectCommands
             $this->databases->storedJobs(),
             KnownJobs::of($this->needs->jobs()),
             new JobDecisions($this->databases->transaction),
+            new RequestedRuns(
+                $this->databases->transaction,
+                $this->needs->schedules->all,
+                $this->needs->listeners->all(),
+            ),
         );
     }
 

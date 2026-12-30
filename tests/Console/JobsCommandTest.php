@@ -11,6 +11,7 @@ use Orbel\Console\JobsCommand;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\Listen;
+use Orbel\Jobs\RequestedRuns;
 use Orbel\Jobs\Schedule;
 use Orbel\Jobs\ScheduledJobs;
 use Orbel\Jobs\StoredJobs;
@@ -27,7 +28,8 @@ use PHPUnit\Framework\TestCase;
 
 final class JobsCommandTest extends TestCase
 {
-    private const string WORDS = 'Write jobs, jobs retry <id>, jobs retry --all, or jobs discard <id> (F11).';
+    private const string WORDS = 'Write jobs, jobs retry <id>, jobs retry --all, '
+        . 'jobs discard <id>, or jobs run <Action> (F11).';
 
     public function testSaysThatNoJobWaits(): void
     {
@@ -111,6 +113,25 @@ final class JobsCommandTest extends TestCase
         self::say($workshop, WrapBread::class, 'retry', $workshop->firstJob()->text('id'));
     }
 
+    public function testStartsAScheduleBeforeItsTime(): void
+    {
+        $site = new WitnessSite('schedules', TestDatabase::empty('sqlite:'));
+
+        self::assertSame(
+            ['Jobs of ReadMeter that no longer wait for their time: 1'],
+            $site->command('jobs', 'run', 'ReadMeter'),
+        );
+        self::assertSame(['ReadMeter at its time: 1 waiting, 0 planned, 0 set aside'], $site->command('jobs'));
+    }
+
+    public function testSaysThatNoJobWaitsForItsTime(): void
+    {
+        self::assertSame(
+            ['No job of SellBread waits for its time. The word jobs shows the others (F11).'],
+            self::say(self::workshopWithJobs(1), SellBread::class, 'run', 'SellBread'),
+        );
+    }
+
     #[TestWith(['retry', 'has not failed, or a worker does it now (F24).'])]
     #[TestWith(['discard', 'now. Look at it again in a moment (F11).'])]
     public function testLeavesAJobThatAWorkerDoes(string $word, string $sentence): void
@@ -177,11 +198,13 @@ final class JobsCommandTest extends TestCase
     private static function say(Workshop $workshop, string $action, string ...$words): array
     {
         $base = $workshop->base;
-        $known = KnownJobs::of(Declared::by(static fn(): Listen => Listen::to('BreadSold', $action)));
+        $listeners = Declared::by(static fn(): Listen => Listen::to('BreadSold', $action)->after('24 hours'));
+        $known = KnownJobs::of($listeners);
+        $runs = new RequestedRuns($base->transaction, [], $listeners);
         $jobs = new StoredJobs($base->readSide, $base->connection->engine);
         $said = [];
 
-        new JobsCommand($jobs, $known, new JobDecisions($base->transaction))
+        new JobsCommand($jobs, $known, new JobDecisions($base->transaction), $runs)
             ->run(array_values($words), static function (string $sentence) use (&$said): void {
                 $said[] = $sentence;
             });

@@ -30,6 +30,7 @@ final readonly class ScheduledJobs
     /** @return bool false when the one before still runs (F14) */
     public function replace(Schedule $schedule, DateTimeImmutable $time): bool
     {
+        $this->transaction->lock("schedule {$schedule->name}");
         // The other order would see a job that ends between the two as one that still runs.
         $waiting = $this->transaction->rowsForUpdateSkipLocked(
             self::SAME_TASK . ' AND (unfinished_attempts = 0 OR available_at <= ?)',
