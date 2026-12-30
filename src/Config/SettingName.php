@@ -33,6 +33,7 @@ enum SettingName: string
     case RateLimitStore = 'RATE_LIMIT_STORE';
     case RedisUrl = 'REDIS_URL';
     case RequestsPerMinute = 'REQUESTS_PER_MINUTE';
+    case SentryDsn = 'SENTRY_DSN';
     case ServiceName = 'SERVICE_NAME';
     case ServiceVersion = 'SERVICE_VERSION';
     case SessionDays = 'SESSION_DAYS';

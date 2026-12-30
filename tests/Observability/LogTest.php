@@ -52,6 +52,18 @@ final class LogTest extends TestCase
         self::assertSame(['debug', 'info', 'warn', 'error'], array_column($reader->lines(), 'level'));
     }
 
+    public function testReportsAFailureThatNobodyExpected(): void
+    {
+        $reports = Reports::ofTheLogs();
+
+        Log::exception(new LogicException('The stock is unreadable.'));
+        Log::fatalError(null);
+        Log::error('receipt.lost', 'Receipt lost');
+
+        self::assertSame('The stock is unreadable.', $reports->messages()[0] ?? '');
+        self::assertTrue($reports->export->isEmpty());
+    }
+
     public function testWritesNoDetailByDefault(): void
     {
         $reader = self::start();

@@ -7,17 +7,11 @@ namespace Orbel\Tests\Console;
 use ErrorException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Console\WorkerCommand;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
-use Orbel\Observability\MemoryLimit;
-use Orbel\Observability\MetricsPage;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\Children;
-use Orbel\Tests\Jobs\JobsPage;
 use Orbel\Tests\Jobs\Workshop;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -75,7 +69,7 @@ final class WorkerCommandTest extends TestCase
         $stop = self::stopWhenNoJobIsLeft($base);
         $base->transaction->run($markTheConnection);
 
-        self::command($workshop, $base)->run([], static function (): void {});
+        TestWorker::command($workshop, $base)->run([], static function (): void {});
         pcntl_waitpid($stop, $status);
 
         self::assertSame([], $workshop->jobs());
@@ -91,7 +85,7 @@ final class WorkerCommandTest extends TestCase
         $stop = self::stopWhenNoJobIsLeft($base);
         $file = Workshop::folder() . '/served';
 
-        self::command($workshop, $base)->runWithServer(static function () use ($file): void {
+        TestWorker::command($workshop, $base)->runWithServer(static function () use ($file): void {
             Children::workThenDie(static function () use ($file): void {
                 file_put_contents($file, 'began');
                 self::waitForTheOrder();
@@ -113,7 +107,7 @@ final class WorkerCommandTest extends TestCase
         $before = count(get_resources('stream'));
 
         try {
-            self::command($workshop, $base)->runWithServer(static function () use ($file): void {
+            TestWorker::command($workshop, $base)->runWithServer(static function () use ($file): void {
                 file_put_contents($file, (string) count(get_resources('stream')));
                 posix_kill(posix_getpid(), SIGKILL);
             });
@@ -126,7 +120,7 @@ final class WorkerCommandTest extends TestCase
     {
         $workshop = Workshop::selling($base = TestDatabase::withCrates('sqlite:'), static function (): void {});
         $base->readSide->close();
-        $worker = self::command($workshop, $base, '/a folder that is missing/w');
+        $worker = TestWorker::command($workshop, $base, '/a folder that is missing/w');
         set_error_handler(static fn(int $code, string $says) => throw new ErrorException($says));
         $start = hrtime(true);
 
@@ -176,6 +170,19 @@ final class WorkerCommandTest extends TestCase
         self::assertSame('1073741824', ini_get('memory_limit'));
     }
 
+    public function testSendsTheFailuresThatWait(): void
+    {
+        Reader::ofTheLogs();
+        [$host, $name] = [Service::address(), bin2hex(random_bytes(8))];
+        $given = ['SENTRY_DSN' => "http://k1@{$host}/answers/{$name}/200/42", 'ALLOWED_PRIVATE_HOSTS' => $host];
+        apcu_clear_cache();
+        new CoreSettings($given)->observation->failures()?->keep('{"a":1}');
+
+        self::startAndStop($given);
+
+        self::assertFileExists(sys_get_temp_dir() . "/orbel-calls-{$name}");
+    }
+
     public function testRefusesToStartWhenAnotherProgramHasItsPort(): void
     {
         $port = substr(Service::address(), 10);
@@ -191,16 +198,6 @@ final class WorkerCommandTest extends TestCase
         $signals = new WorkerSignals();
         $signals->listen();
         Children::waitUntil(static fn(): bool => $signals->isStopping);
-    }
-
-    private static function command(Workshop $workshop, TestDatabase $base, string $files = ''): WorkerCommand
-    {
-        $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
-        $health = new WorkerHealth(Service::closed(), $ready, static fn(): MetricsPage => JobsPage::of($base));
-
-        $files = $files === '' ? Workshop::folder() . '/w' : $files;
-
-        return new WorkerCommand($workshop->worker(), $health, $files, 1, $base->readSide, MemoryLimit::of(''));
     }
 
     /** @param array<string> $given more settings, by name */

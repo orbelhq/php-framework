@@ -13,11 +13,11 @@ use Orbel\Console\ServeCommand;
 use Orbel\Console\SharedMemory;
 use Orbel\Console\WorkerCommand;
 use Orbel\Container\Container;
-use Orbel\Discovery\ProjectCache;
 use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectCleaning;
 use Orbel\Discovery\ProjectCommands;
 use Orbel\Discovery\ProjectDatabases;
+use Orbel\Discovery\ProjectExports;
 use Orbel\Discovery\ProjectFacades;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectJobs;
@@ -28,10 +28,9 @@ use Orbel\Discovery\ProjectRequests;
 use Orbel\Discovery\ProjectServers;
 use Orbel\Discovery\ProjectSessions;
 use Orbel\Discovery\ProjectStores;
+use Orbel\Discovery\ProjectWorker;
 use Orbel\Discovery\Substitutes;
 use Orbel\Http\Server\App;
-use Orbel\Http\Server\Origins;
-use Orbel\Http\Server\Proxies;
 use Orbel\Http\Server\Server;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\PlaceShare;
@@ -39,7 +38,6 @@ use Orbel\Jobs\Worker;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\Mapping\Mappings;
-use Orbel\Security\Servers;
 use Orbel\Security\Sessions;
 
 /** @internal */
@@ -65,6 +63,10 @@ final readonly class CompositionRoot
 
     public ProjectCommands $commands;
 
+    public ProjectExports $exports;
+
+    public ProjectWorker $worker;
+
     private ProjectRequests $requests;
 
     private Substitutes $substitutes;
@@ -82,23 +84,50 @@ final readonly class CompositionRoot
         $this->metrics = new ProjectMetrics($this->needs, $this->databases);
         $this->stores = new ProjectStores($settings, $this->databases->transaction, $clock);
         $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->stores, $substitutes);
-        $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $clock);
+        $this->objects = $this->withObjects();
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores, $substitutes);
         $this->cleaning = new ProjectCleaning($this->needs, $this->databases)->cleaning();
-        $this->commands = $this->withoutRequests();
+        $this->commands = new ProjectCommands($project, $this->needs, $this->databases, $this->sessions, $clock);
+        $this->exports = new ProjectExports($settings, $this->databases->metrics);
+        $this->worker = $this->inTheBackground();
         $this->requests = $this->withRequests();
-        $this->servers = new ProjectServers($settings, $this->databases, $this->requests, $this->metrics);
+        $this->servers = $this->listening();
     }
 
-    private function withoutRequests(): ProjectCommands
+    private function listening(): ProjectServers
     {
-        return new ProjectCommands(
+        return new ProjectServers(
+            $this->settings,
+            $this->databases,
+            $this->requests,
+            $this->metrics,
+            $this->exports,
+            $this->cleaning,
+        );
+    }
+
+    private function withObjects(): ProjectObjects
+    {
+        return new ProjectObjects(
+            $this->settings,
             $this->project,
             $this->needs,
             $this->databases,
+            $this->stores,
             $this->sessions,
+            $this->substitutes,
+        );
+    }
+
+    private function inTheBackground(): ProjectWorker
+    {
+        return new ProjectWorker(
+            $this->settings,
+            $this->needs,
+            $this->databases,
             $this->cleaning,
             $this->facades,
+            $this->exports,
             $this->substitutes->clock,
         );
     }
@@ -116,28 +145,11 @@ final readonly class CompositionRoot
         );
     }
 
-    public static function checkSettings(CoreSettings $settings): void
-    {
-        $settings->check();
-        Proxies::at($settings->trustedProxies());
-        Origins::of($settings->allowedOrigins());
-    }
-
     /** @return array<string, Closure(): Command> by name: only the one that is asked reads the settings */
     public static function commands(CoreSettings $settings, ProjectFolder $project): array
     {
-        $root = static function () use ($settings, $project): self {
-            $settings->warnAboutMisspelledNames();
-            self::checkSettings($settings);
-
-            return new self($settings, $project);
-        };
-
-        $rootWithSharedMemory = static function () use ($root): self {
-            SharedMemory::open();
-
-            return $root();
-        };
+        $root = static fn(): self => self::checked($settings, $project);
+        $rootWithSharedMemory = static fn(): self => self::withSharedMemory($settings, $project);
 
         return [
             'serve' => static fn(): Command => $rootWithSharedMemory()->serveCommand(),
@@ -151,15 +163,26 @@ final readonly class CompositionRoot
         ];
     }
 
-    public function server(Steps $start): Server
+    private static function checked(CoreSettings $settings, ProjectFolder $project): self
     {
-        return $this->servers->ofTheApi($this->app($start)->handle(...), $this->workAfterAnAnswer(...));
+        $settings->warnAboutMisspelledNames();
+        ProjectServers::checkSettings($settings);
+
+        return new self($settings, $project);
     }
 
-    private function workAfterAnAnswer(): void
+    private static function withSharedMemory(CoreSettings $settings, ProjectFolder $project): self
     {
-        new Servers($this->databases->transaction)->refresh();
-        $this->cleaning->runAfterAnAnswer();
+        SharedMemory::open();
+        $root = self::checked($settings, $project);
+        $root->exports->refusePrivateAddress();
+
+        return $root;
+    }
+
+    public function server(Steps $start): Server
+    {
+        return $this->servers->ofTheApi($this->app($start)->handle(...));
     }
 
     public function app(Steps $start): App
@@ -178,20 +201,14 @@ final readonly class CompositionRoot
     {
         $this->server(Steps::ofAStart());
 
-        return new ServeCommand(
-            $this->settings,
-            $this->databases->databaseCheck(),
-            "{$this->project->root}/public",
-            $this->sessions->chosenStore,
-            $this->workerCommand(...),
-        );
+        return $this->commands->serve($this->settings, $this->workerCommand(...));
     }
 
     private function workerCommand(): WorkerCommand
     {
-        $health = $this->servers->healthOfTheWorker();
+        $this->databases->databaseCheck()->tolerateSilence($this->commands->refuseUnpreparedDatabase(...));
 
-        return $this->commands->worker($this->actions(), $health, $this->settings->memoryLimit());
+        return $this->worker->command($this->actions(), $this->servers->healthOfTheWorker());
     }
 
     public function runAction(): RunAction
@@ -200,11 +217,9 @@ final readonly class CompositionRoot
     }
 
     /** A worker in the process that asks for it. */
-    public function worker(PlaceShare $share): Worker
+    public function workerSharing(PlaceShare $share): Worker
     {
-        $actions = new ProjectJobs($this->needs, $this->databases)->actions($this->actions());
-
-        return $this->commands->workerOf($actions, $share);
+        return $this->worker->sharing($this->actions(), $share);
     }
 
     /** @return Closure(class-string): object gives the actions of a program that answers no request */
@@ -217,19 +232,12 @@ final readonly class CompositionRoot
 
     private function container(Mappings $mappings): Container
     {
-        $objects = [...$this->objects->by($mappings), ...$this->substitutes->objects];
+        $objects = $this->objects->by($mappings);
         $build = new Container($this->project, $objects)->get(...);
-        $cache = new ProjectCache(
-            $this->settings->stores,
-            $this->project,
-            $this->databases,
-            $this->stores,
-            $this->substitutes,
-        );
 
         return new Container(
             $this->project,
-            [...$objects, ...$cache->objects($build)],
+            [...$objects, ...$this->objects->ofTheCache($build)],
             [Sessions::class => $this->sessions->sessionsFor(...)],
         );
     }

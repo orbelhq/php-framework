@@ -5,13 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Config;
 
 use InvalidArgumentException;
-use Orbel\Observability\HiddenFields;
-use Orbel\Observability\Level;
 use Orbel\Observability\Log;
-use Orbel\Observability\Logger;
 use Orbel\Observability\MemoryLimit;
-use Orbel\Observability\Output;
-use Orbel\Observability\ServiceResource;
 
 /** @internal */
 final readonly class CoreSettings
@@ -21,6 +16,8 @@ final readonly class CoreSettings
 
     public StoreSettings $stores;
 
+    public ObservationSettings $observation;
+
     private SettingValues $values;
 
     /** @param array<string> $given */
@@ -29,6 +26,7 @@ final readonly class CoreSettings
         $this->ofTheProject = new Settings($given);
         $this->values = new SettingValues($given);
         $this->stores = new StoreSettings($this->values);
+        $this->observation = new ObservationSettings($this->values);
     }
 
     /** Without a word, the usual value would stay in silence (L9). */
@@ -51,7 +49,7 @@ final readonly class CoreSettings
     {
         $this->refuseOpenMetrics();
         $this->workerMetricsAddress();
-        $this->logger();
+        $this->observation->logger();
         $this->connections();
         $this->memoryLimit();
         $this->allowedPrivateHosts();
@@ -164,20 +162,6 @@ final readonly class CoreSettings
         }
 
         return $hosts;
-    }
-
-    public function logger(): Logger
-    {
-        $service = new ServiceResource(
-            $this->values->text(SettingName::ServiceName, 'app'),
-            $this->values->text(SettingName::ServiceVersion, 'dev'),
-            $this->values->text(SettingName::Environment, 'production'),
-        );
-        $lowest = Level::lowest($this->values->text(SettingName::LogLevel, 'info'));
-
-        $hidden = new HiddenFields($this->values->text(SettingName::LogHiddenFields));
-
-        return new Logger(Output::standard(), $service, $lowest, $hidden);
     }
 
     public function sessionDays(): int

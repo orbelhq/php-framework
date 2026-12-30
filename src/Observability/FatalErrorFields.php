@@ -15,7 +15,7 @@ final class FatalErrorFields
 
     /**
      * @param ?array{type: int, message: string, file: string, line: int, ...} $last what `error_get_last` gives
-     * @return array<string, string>
+     * @return array{'exception.type': string, 'exception.message': string, 'exception.stacktrace'?: string}
      */
     public static function of(?array $last): array
     {
@@ -25,7 +25,8 @@ final class FatalErrorFields
 
         return [
             'exception.type' => 'fatal',
-            'exception.message' => $last['message'],
+            // PHP adds the values of the calls there, when nobody caught an exception.
+            'exception.message' => explode("\nStack trace:", $last['message'], 2)[0],
             'exception.stacktrace' => "{$last['file']}:{$last['line']}",
         ];
     }

@@ -39,6 +39,24 @@ http://:{$METRICS_PORT} {
 	root * {$PUBLIC_FOLDER}
 	header -Server
 	rewrite * /index.php
+	@exports `{http.request.orig_uri.path} == "/health/exports"`
+	handle @exports {
+		php {
+			worker {
+				file {$PUBLIC_FOLDER}/index.php
+				num 1
+				env THREAD exports
+			}
+		}
+	}
+	# Nobody passes here. The server asks itself, so that this thread sends what the others kept (O25).
+	@nobody expression false
+	reverse_proxy @nobody {$METRICS_ADDRESS} {
+		health_uri /health/exports
+		health_interval 1s
+		# Longer than one sending: FrankenPHP writes an error when a caller leaves while it waits.
+		health_timeout 10s
+	}
 	php {
 		worker {
 			file {$PUBLIC_FOLDER}/index.php

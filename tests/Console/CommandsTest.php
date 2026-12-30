@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
+use LogicException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
@@ -152,6 +153,23 @@ final class CommandsTest extends TestCase
         self::assertStringContainsString('file is not a database', $said);
     }
 
+    #[TestWith(['serve'])]
+    #[TestWith(['worker'])]
+    public function testRefusesToSendTheFailuresToAPrivateAddress(string $word): void
+    {
+        $settings = new CoreSettings([
+            'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
+            'TRUSTED_PROXIES' => 'none',
+            'SENTRY_DSN' => 'https://k1@10.0.0.7/42',
+        ]);
+        $commands = CompositionRoot::commands($settings, new ProjectFolder(NewProject::empty()));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ALLOWED_PRIVATE_HOSTS');
+
+        ($commands[$word] ?? self::fail('The word is missing.'))();
+    }
+
     private function start(string ...$words): int
     {
         $settings = new CoreSettings([
@@ -162,6 +180,6 @@ final class CommandsTest extends TestCase
         $project = new ProjectFolder((string) realpath($this->project));
         $commands = CompositionRoot::commands($settings, $project);
 
-        return new Commands($settings->logger(...), $commands)->run(array_values($words));
+        return new Commands($settings->observation->logger(...), $commands)->run(array_values($words));
     }
 }

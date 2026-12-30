@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Discovery;
+
+use Orbel\Config\CoreSettings;
+use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\CallMetrics;
+use Orbel\Http\Client\CallTime;
+use Orbel\Http\Client\ExportSender;
+use Orbel\Http\Client\HttpClient;
+use Orbel\Http\Client\HttpRequest;
+use Orbel\Http\Client\JobCalls;
+use Orbel\Http\Client\ServiceAddress;
+use Orbel\Http\Client\ServiceUnavailable;
+use Orbel\Observability\FailureExport;
+use Orbel\Observability\Metrics;
+
+/**
+ * What a project sends to the services that observe it.
+ *
+ * @internal
+ */
+final readonly class ProjectExports
+{
+    public ExportSender $sender;
+
+    /** @var list<FailureExport> */
+    private array $exports;
+
+    public function __construct(private CoreSettings $settings, Metrics $metrics)
+    {
+        $this->exports = array_values(array_filter([$settings->observation->failures()]));
+        $this->sender = new ExportSender($this->exports, new HttpRequest(new HttpClient(
+            $settings->allowedPrivateHosts(),
+            static fn(): bool => false,
+            static fn(): string => '',
+            new CallTime(),
+            new JobCalls(),
+            new Breaker(),
+            new CallMetrics($metrics),
+        )));
+    }
+
+    /** At the start, a service that is not there yet stops nothing (O25). */
+    public function refusePrivateAddress(): void
+    {
+        foreach ($this->exports as $export) {
+            $address = ServiceAddress::of($export->address->url, $this->settings->allowedPrivateHosts());
+
+            try {
+                $address->lookUp();
+            } catch (ServiceUnavailable) {
+                continue;
+            }
+        }
+    }
+}

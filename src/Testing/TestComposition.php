@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectServers;
 use Orbel\Discovery\Substitutes;
 use Orbel\Http\Client\Client;
 use Orbel\Http\Client\Http;
@@ -59,8 +60,8 @@ final class TestComposition
         $this->users = new TestUsers();
         $this->clock = new TestClock();
         $this->calls = new UnexpectedCalls();
-        CompositionRoot::checkSettings($this->settings->core);
-        Log::start($this->settings->core->logger());
+        ProjectServers::checkSettings($this->settings->core);
+        Log::start($this->settings->core->observation->logger());
         Http::stopFaking();
     }
 
@@ -119,11 +120,11 @@ final class TestComposition
             return;
         }
 
-        $commands = $this->composed()->commands;
-        $commands->migrate()->run([], static function (): void {});
+        $project = $this->composed();
+        $project->commands->migrate()->run([], static function (): void {});
 
         // A schedule begins with the time that follows its first look, so this look is before the clock moves.
-        $commands->timedWork()->runWhenDue();
+        $project->worker->timedWork()->runWhenDue();
         $this->isPrepared = true;
     }
 

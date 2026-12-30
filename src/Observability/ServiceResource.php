@@ -8,9 +8,9 @@ namespace Orbel\Observability;
 final readonly class ServiceResource
 {
     public function __construct(
-        private string $name = 'app',
-        private string $version = 'dev',
-        private string $environment = 'production',
+        public string $name = 'app',
+        public string $version = 'dev',
+        public string $environment = 'production',
     ) {}
 
     /** @return array<string, string> */
