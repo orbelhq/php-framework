@@ -9,11 +9,10 @@ use Double\Labels\Application\LabelPrinter as Double;
 use LogicException;
 use Missing\Labels\Application\LabelPrinter as Missing;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Routing\Route;
 use Orbel\Tests\NewProject;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use RequestOrder\Checkpoints\EntryPoints\OuterMiddleware;
+use Printshop\Orders\Domain\Events\OrderNoteAdded;
 use Witness\Parcels\Application\ParcelQueries;
 use Witness\Parcels\Application\ParcelView;
 use Witness\Parcels\Domain\Parcel;
@@ -23,45 +22,11 @@ use Witness\Parcels\Infrastructure\SqlParcelQueries;
 
 final class ProjectFolderTest extends TestCase
 {
-    public function testReadsTheRoutesOfEachDomain(): void
+    public function testFindsTheEventsOfTheProject(): void
     {
-        $paths = self::paths(__DIR__ . '/../Witness');
+        $project = new ProjectFolder((string) realpath(__DIR__ . '/../Witness/jobs'));
 
-        self::assertContains('/v1/countries/{countryCode}', $paths);
-        self::assertContains('/v1/visits', $paths, 'In a folder of its layer');
-    }
-
-    public function testStartsWithoutAnyDomain(): void
-    {
-        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
-        mkdir("{$root}/src", recursive: true);
-
-        self::assertSame([], new ProjectFolder($root)->routeFiles());
-    }
-
-    public function testReadsTheFilesOfRoutesInTheSameOrderAndNoOther(): void
-    {
-        $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
-        $files = ['Late/OrderRoutes.php', 'BookRoutes.php', '._BookRoutes.php', '.history/BookRoutes.php', 'Notes.php'];
-
-        foreach ($files as $position => $file) {
-            $path = "{$root}/src/Shop/EntryPoints/{$file}";
-            is_dir(dirname($path)) || mkdir(dirname($path), recursive: true);
-            $route = "Orbel\\Routing\\Route::get('/v1/{$position}', %s::class, 'countTwice')->public();";
-            file_put_contents($path, '<?php ' . sprintf($route, ParcelQueries::class));
-        }
-
-        self::assertSame(['/v1/1', '/v1/0'], self::paths($root));
-    }
-
-    public function testReadsAFileThatOnlyHasAGlobalMiddleware(): void
-    {
-        $code = '<?php Orbel\Routing\Route::globalMiddleware(' . OuterMiddleware::class . '::class);';
-        $root = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', $code);
-
-        $files = new ProjectFolder($root)->routeFiles();
-
-        self::assertSame([[OuterMiddleware::class]], array_column($files, 'globalMiddlewares'));
+        self::assertSame([OrderNoteAdded::class], $project->events());
     }
 
     public function testFindsAnActionByItsName(): void
@@ -182,21 +147,5 @@ final class ProjectFolderTest extends TestCase
         $project = NewProject::with('src/Shop/Application/KeepKey.php', "<?php {$code}");
 
         self::assertSame($calls, new ProjectFolder($project)->calls('Security', 'Crypt'));
-    }
-
-    public function testRefusesAFolderThatIsNotAProject(): void
-    {
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('(L23)');
-
-        new ProjectFolder(__DIR__)->routeFiles();
-    }
-
-    /** @return list<string> */
-    private static function paths(string $root): array
-    {
-        $routes = array_merge(...array_column(new ProjectFolder($root)->routeFiles(), 'routes'));
-
-        return array_map(static fn(Route $route): string => $route->path, $routes);
     }
 }

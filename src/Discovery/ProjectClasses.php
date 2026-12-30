@@ -10,6 +10,8 @@ use Orbel\Domain\AggregateRoot;
 use Orbel\Domain\ListOf;
 use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
+use Orbel\Persistence\Mapping\Mappings;
+use Orbel\Security\SessionView;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
@@ -19,6 +21,14 @@ use ReflectionProperty;
 /** @internal */
 final class ProjectClasses
 {
+    public static function mappingsOf(ProjectFolder $project): Mappings
+    {
+        $classes = self::andWhatTheyName([...$project->classes(), SessionView::class]);
+        self::readAtTheStart($classes);
+
+        return new Mappings($classes);
+    }
+
     /**
      * A request finds what the core knows of each class, and reads none (I5).
      *

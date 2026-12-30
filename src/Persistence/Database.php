@@ -18,10 +18,16 @@ final readonly class Database
 
     private ReflectionProperty $version;
 
+    private RecordedEvents $events;
+
     /** @internal */
-    public function __construct(private Transaction $transaction, private Mappings $mappings)
-    {
+    public function __construct(
+        private Transaction $transaction,
+        private Mappings $mappings,
+        Outbox $outbox,
+    ) {
         $this->stored = new WeakMap();
+        $this->events = new RecordedEvents($transaction, $outbox);
         $this->version = new ReflectionProperty(AggregateRoot::class, 'version');
     }
 
@@ -51,28 +57,21 @@ final readonly class Database
      */
     public function save(string $table, AggregateRoot $aggregate, array $searchable = []): void
     {
-        self::refuseEvents($aggregate);
         $mapping = $this->mappings->of($aggregate::class);
         $now = self::written($mapping, $aggregate);
         $before = $this->stored[$aggregate] ?? null;
         $version = $aggregate->version();
         $this->transaction->registerChange("{$table} {$now->id}", $version);
 
-        if ($before !== null && $before->isSameAs($now)) {
-            return;
+        // An event alone moves the version too: its line is then held, so two events never take the same rank.
+        if ($before === null || !$before->isSameAs($now) || $aggregate->recordedEvents() !== []) {
+            $new = $now->with($mapping->writeSearched($aggregate, $searchable));
+            $this->write(new AggregateWriter($this->transaction, $table, $mapping), $aggregate, $new);
+            $this->undoOnRollback($aggregate, $before);
+            $this->remember($aggregate, $now, $before === null ? 1 : $version + 1);
         }
 
-        $writer = new AggregateWriter($this->transaction, $table, $mapping);
-        $new = $now->with($mapping->writeSearched($aggregate, $searchable));
-
-        try {
-            $before === null ? $writer->add($new) : $writer->change($new, $before, $version);
-        } catch (DatabaseError $error) {
-            throw UniqueKey::refusal($aggregate::class, $error->key) ?? $error;
-        }
-
-        $this->undoOnRollback($aggregate, $before);
-        $this->remember($aggregate, $now, $before === null ? 1 : $version + 1);
+        $this->events->send("{$table} {$now->id}", $aggregate);
     }
 
     public function remove(string $table, AggregateRoot $aggregate): void
@@ -88,6 +87,7 @@ final readonly class Database
         new AggregateWriter($this->transaction, $table, $mapping)->remove($stored, $aggregate->version());
         $this->undoOnRollback($aggregate, $stored);
         unset($this->stored[$aggregate]);
+        $this->events->send("{$table} {$stored->id}", $aggregate);
     }
 
     /** Only one action at a time holds this name, until its transaction ends. The others wait 5 seconds at most. */
@@ -96,13 +96,14 @@ final readonly class Database
         $this->transaction->lock($name);
     }
 
-    /** An event that nobody would receive is refused, rather than lost in silence. */
-    private static function refuseEvents(AggregateRoot $aggregate): void
+    private function write(AggregateWriter $writer, AggregateRoot $aggregate, Snapshot $new): void
     {
-        if ($aggregate->recordedEvents() !== []) {
-            throw new LogicException(
-                $aggregate::class . ' records an event, and this version does not send them (P7).',
-            );
+        $before = $this->stored[$aggregate] ?? null;
+
+        try {
+            $before === null ? $writer->add($new) : $writer->change($new, $before, $aggregate->version());
+        } catch (DatabaseError $error) {
+            throw UniqueKey::refusal($aggregate::class, $error->key) ?? $error;
         }
     }
 

@@ -36,6 +36,7 @@ use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\Server;
 use Orbel\Http\Server\SqlIdempotency;
+use Orbel\Jobs\SqlOutbox;
 use Orbel\Observability\PsrLogger;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
@@ -50,7 +51,6 @@ use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Servers;
 use Orbel\Security\Sessions;
-use Orbel\Security\SessionView;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -126,13 +126,15 @@ final readonly class CompositionRoot
 
     public function app(Steps $start): App
     {
-        $mappings = $this->mappings();
+        $mappings = ProjectClasses::mappingsOf($this->project);
         $start->enter(StartStep::Assembly);
         $callTime = new CallTime();
         $this->facades->start($callTime);
         $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
         $features = new Features($this->databases->reads, $usualState);
-        $endpoints = $this->endpoints($this->container($mappings));
+        $container = $this->container($mappings);
+        $endpoints = $this->endpoints($container);
+        array_map($container->get(...), $this->needs->listeners->actions());
         $start->enter(StartStep::Checks);
 
         return new App(
@@ -205,26 +207,19 @@ final readonly class CompositionRoot
         $this->databases->databaseCheck()->refuseMissingTable();
         $this->sessions->chosenStore?->refuseChange();
         $this->facades->start(new CallTime());
-        $container = $this->container($this->mappings());
+        $container = $this->container(ProjectClasses::mappingsOf($this->project));
         $action = fn(string $name): object => $container->get($this->project->action($name));
 
         return new RunAction($action, $this->needs->routes, $this->databases->routeTransaction(), $this->clock);
     }
 
-    private function mappings(): Mappings
-    {
-        $classes = ProjectClasses::andWhatTheyName([...$this->project->classes(), SessionView::class]);
-        ProjectClasses::readAtTheStart($classes);
-
-        return new Mappings($classes);
-    }
-
     private function container(Mappings $mappings): Container
     {
         $reads = new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
+        $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners);
 
         return new Container($this->project, [
-            Database::class => new Database($this->databases->transaction, $mappings),
+            Database::class => new Database($this->databases->transaction, $mappings, $outbox),
             Reads::class => $reads,
             UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
             ClockInterface::class => $this->clock,

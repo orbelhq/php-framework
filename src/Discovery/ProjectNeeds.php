@@ -6,6 +6,7 @@ namespace Orbel\Discovery;
 
 use LogicException;
 use Orbel\Config\Settings;
+use Orbel\Jobs\Listeners;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
@@ -32,17 +33,21 @@ final readonly class ProjectNeeds
     /** @var list<class-string> in the order of the request */
     public array $globalMiddlewares;
 
+    public Listeners $listeners;
+
     public function __construct(private Settings $settings, private ProjectFolder $project)
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
         $this->checksPasswords = $project->calls('Security', 'Password');
-        $files = $project->routeFiles();
+        $entryPoints = new EntryPoints($project->root);
+        $files = $entryPoints->routeFiles();
         $routes = array_merge(...array_column($files, 'routes'));
         $this->globalMiddlewares = self::globalMiddlewares($files);
         $this->routes = $this->opensSessions
             ? SessionRoutes::addTo($routes)
             : SessionRoutes::refuseUnreachable($routes);
         $this->features = Feature::namesIn($this->routes);
+        $this->listeners = Listeners::of($entryPoints->listeners(), $project->events());
     }
 
     /** @return list<TableModel> the project holds the tables of the core that it uses, and no other one (K18) */
@@ -54,6 +59,7 @@ final readonly class ProjectNeeds
             TableModel::Locks,
             ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
+            ...($this->listeners->isEmpty() ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
         ];
     }

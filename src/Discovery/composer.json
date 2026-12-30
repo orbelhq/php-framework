@@ -32,6 +32,7 @@
         "orbel/config": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/http-client": "^4.0",
+        "orbel/jobs": "^4.0",
         "orbel/lock": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",

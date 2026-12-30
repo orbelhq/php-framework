@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Printshop\Archives\Application;
+
+use Orbel\Application\Caller;
+use Printshop\Archives\Domain\ArchivedNote;
+use Printshop\Archives\Domain\ArchivedNoteRepository;
+
+final readonly class ArchiveNote
+{
+    public function __construct(private ArchivedNoteRepository $archivedNotes) {}
+
+    public function run(Caller $caller, string $orderId, string $text): void
+    {
+        $this->archivedNotes->save(ArchivedNote::archive($orderId, $text));
+    }
+}

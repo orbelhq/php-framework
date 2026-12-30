@@ -27,8 +27,8 @@ final class ComponentsTest extends TestCase
         ],
         'Container' => ['Discovery'],
         'Discovery' => [
-            'Application', 'Cache', 'Config', 'Domain', 'Http/Client', 'Lock', 'Observability', 'Persistence',
-            'Routing', 'Security',
+            'Application', 'Cache', 'Config', 'Domain', 'Http/Client', 'Jobs', 'Lock', 'Observability',
+            'Persistence', 'Routing', 'Security',
         ],
         'Domain' => [],
         'Files' => [],
@@ -37,6 +37,9 @@ final class ComponentsTest extends TestCase
         'Http/Server' => [
             'Application', 'Cache', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Number', 'Observability',
             'Persistence', 'Routing', 'Security', 'Validation',
+        ],
+        'Jobs' => [
+            'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Routing', 'Validation',
         ],
         'Lock' => ['Cache', 'Clock', 'Observability', 'Persistence'],
         'Number' => [],

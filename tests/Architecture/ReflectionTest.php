@@ -34,6 +34,7 @@ final class ReflectionTest extends TestCase
         'Container/StateCheck.php',
         'Discovery/ProjectClasses.php',
         'Discovery/ProjectFolder.php',
+        'Jobs/EventFields.php',
         'Persistence/Mapping/MappingReader.php',
         'Routing/ActionMethod.php',
         'Routing/ActionSignature.php',
@@ -49,6 +50,7 @@ final class ReflectionTest extends TestCase
         'Persistence/Database.php __construct()',
         'Persistence/Mapping/Mapping.php __construct()',
         'Persistence/Mapping/Mappings.php __construct()',
+        'Persistence/RecordedEvents.php __construct()',
         'Validation/ObjectReader.php __construct()',
     ];
 

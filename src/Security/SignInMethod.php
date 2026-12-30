@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
+use Orbel\Domain\ShortName;
 use Orbel\Domain\SnakeCase;
 
 /**
@@ -21,7 +22,7 @@ final class SignInMethod
     /** @return string empty for an action that opens no session */
     public static function of(string $action): string
     {
-        $name = ltrim((string) strrchr("\\{$action}", '\\'), '\\');
+        $name = ShortName::of($action);
 
         if ($name === 'SignIn') {
             return 'password';

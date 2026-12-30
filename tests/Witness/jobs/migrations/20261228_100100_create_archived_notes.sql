@@ -1,0 +1,3 @@
+CREATE TABLE archived_notes (
+  id VARCHAR(36) PRIMARY KEY, order_id VARCHAR(36) NOT NULL, text VARCHAR(200) NOT NULL, version BIGINT NOT NULL
+);
