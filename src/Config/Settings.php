@@ -30,6 +30,8 @@ final readonly class Settings
         $this->checkSessionStore();
         $this->sessionDays();
         $this->sessionsPerUser();
+        $this->checkRateLimitStore();
+        $this->requestsPerMinute();
     }
 
     /** A forgotten setting never opens anything: without `local`, it is a server. */
@@ -115,14 +117,29 @@ final readonly class Settings
         return $this->number('SESSIONS_PER_USER', 100, 10_000);
     }
 
+    public function requestsPerMinute(): int
+    {
+        return $this->number('REQUESTS_PER_MINUTE', 600, 1_000_000);
+    }
+
     public function checkSessionStore(): void
     {
-        $store = $this->text('SESSION_STORE', 'database');
+        $this->refuseOtherStore('SESSION_STORE', 'keeps the sessions', 'J12');
+    }
+
+    public function checkRateLimitStore(): void
+    {
+        $this->refuseOtherStore('RATE_LIMIT_STORE', 'counts the requests', 'H19');
+    }
+
+    private function refuseOtherStore(string $name, string $work, string $rule): void
+    {
+        $store = $this->text($name, 'database');
 
         if ($store !== 'database') {
             throw new InvalidArgumentException(
-                "SESSION_STORE is \"{$store}\", and this version only keeps the sessions in the database. "
-                . 'Write database, or remove the line (J12).',
+                "{$name} is \"{$store}\", and this version only {$work} in the database. "
+                . "Write database, or remove the line ({$rule}).",
             );
         }
     }

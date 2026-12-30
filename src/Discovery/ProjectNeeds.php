@@ -27,7 +27,7 @@ final readonly class ProjectNeeds
     /** @var list<class-string> in the order of the request */
     public array $globalMiddlewares;
 
-    public function __construct(private Settings $settings, ProjectFolder $project)
+    public function __construct(private Settings $settings, private ProjectFolder $project)
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
         $files = $project->routeFiles();
@@ -43,10 +43,26 @@ final readonly class ProjectNeeds
     {
         return [
             TableModel::TransactionLocks,
+            TableModel::RateLimits,
             ...($this->settings->isIdempotencyEnabled() ? [TableModel::IdempotencyKeys] : []),
             ...(Feature::namesIn($this->routes) === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->opensSessions ? [TableModel::UserSessions, TableModel::SessionRevocations] : []),
         ];
+    }
+
+    /** @return list<string> the keys of `Crypt`, that a project gives as soon as it uses it */
+    public function encryptionKeys(): array
+    {
+        $keys = $this->settings->encryptionKeys();
+
+        if ($keys === [] && $this->project->calls('Security', 'Crypt')) {
+            throw new LogicException(
+                'This project uses Crypt, and ENCRYPTION_KEY is missing. '
+                . 'Give 32 bytes in base64, such as the ones of: openssl rand -base64 32 (J56).',
+            );
+        }
+
+        return $keys;
     }
 
     /**

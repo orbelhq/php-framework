@@ -24,6 +24,23 @@ final class Json
         return json_encode(self::plain($shown), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
+    /** The value of one field, without the quotes of a text. */
+    public static function text(mixed $value): string
+    {
+        $plain = self::plain($value);
+
+        return is_string($plain) ? $plain : json_encode($plain, JSON_THROW_ON_ERROR);
+    }
+
+    /** @param string $type of a field that is always one text, one number or one boolean */
+    public static function isScalar(string $type): bool
+    {
+        $values = [Identifier::class, Number::class, BackedEnum::class, DateTimeImmutable::class];
+
+        return in_array($type, ['string', 'int', 'bool'], true)
+            || array_any($values, static fn(string $value): bool => is_a($type, $value, true));
+    }
+
     private static function plain(mixed $value): mixed
     {
         return match (true) {

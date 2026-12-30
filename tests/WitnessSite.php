@@ -20,7 +20,11 @@ final readonly class WitnessSite
 
     public function __construct(string $witness, TestDatabase $database)
     {
-        $settings = new Settings(['DATABASE_URL' => $database->address, 'SESSIONS_PER_USER' => '3']);
+        $settings = new Settings([
+            'DATABASE_URL' => $database->address,
+            'SESSIONS_PER_USER' => '3',
+            'REQUESTS_PER_MINUTE' => '1000000',
+        ]);
         $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
         $commands = CompositionRoot::commands($settings, $project);
         ($commands['migrate'] ?? throw new RuntimeException())()->run([], static function (): void {});

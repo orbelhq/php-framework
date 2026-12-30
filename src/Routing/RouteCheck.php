@@ -7,6 +7,7 @@ namespace Orbel\Routing;
 use LogicException;
 use Orbel\Application\PageRequest;
 use Orbel\Domain\Identifier;
+use Orbel\Security\Limit;
 use Orbel\Security\NewSession;
 use Orbel\Security\SignInMethod;
 use ReflectionNamedType;
@@ -36,6 +37,7 @@ final class RouteCheck
             throw self::refusal($route, "204 has no content, so {$call->name()} returns void (H13).");
         }
 
+        self::checkLimits($route, $call);
         self::checkSignIn($route, $call);
         self::checkVersion($route, $call);
         self::checkIdentifier($route, $call);
@@ -55,6 +57,23 @@ final class RouteCheck
         }
 
         self::checkSignIn($route, $otherwise);
+    }
+
+    private static function checkLimits(Route $route, ActionMethod $call): void
+    {
+        $counted = array_merge(...array_map(static fn(Limit $limit): array => $limit->fieldNames(), $route->limits));
+        $known = $counted === [] ? [] : ActionSignature::of($call, $route->path)->namesOfOneValue();
+        $unknown = array_diff($counted, $known);
+
+        if ($unknown !== []) {
+            $names = implode(', ', [Limit::IP, Limit::CALLER, ...$known]);
+            $refused = implode(', ', $unknown);
+
+            throw self::refusal(
+                $route,
+                "no value is sent as {$refused}, so ->limit() cannot count it. Use {$names} (H20).",
+            );
+        }
     }
 
     private static function checkSignIn(Route $route, ActionMethod $call): void

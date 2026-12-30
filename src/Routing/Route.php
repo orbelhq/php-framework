@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\Application\PageRequest;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Isolation;
+use Orbel\Security\Limit;
 
 final class Route
 {
@@ -41,6 +42,12 @@ final class Route
      * @var list<class-string>
      */
     public private(set) array $middlewares = [];
+
+    /**
+     * @internal
+     * @var list<Limit>
+     */
+    public private(set) array $limits = [];
 
     /** @internal */
     public private(set) ?Feature $feature = null;
@@ -151,6 +158,18 @@ final class Route
     public function middleware(string $middleware): self
     {
         $this->middlewares[] = $middleware;
+
+        return $this;
+    }
+
+    /**
+     * `->limit('5 per 15 minutes', per: 'phone')`: how often one caller, one `ip` or one field can ask.
+     *
+     * @param list<string>|string $per with several names, their values are counted together
+     */
+    public function limit(string $limit, array|string $per = Limit::CALLER): self
+    {
+        $this->limits[] = Limit::read($limit, (array) $per);
 
         return $this;
     }

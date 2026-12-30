@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel;
 
 use Closure;
-use LogicException;
 use Orbel\Application\UnitOfWork;
 use Orbel\Application\ViewFields;
 use Orbel\Clock\SystemClock;
@@ -27,6 +26,7 @@ use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Proxies;
+use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\Server;
 use Orbel\Observability\PsrLogger;
@@ -50,6 +50,7 @@ use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Crypt;
 use Orbel\Security\PrivateFolder;
+use Orbel\Security\Servers;
 use Orbel\Security\SessionFactory;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionView;
@@ -92,7 +93,13 @@ final readonly class CompositionRoot
         $reads = $this->reads();
         $handle = $this->appThatReads($reads)->handle(...);
 
-        return new Server($handle, $reads->stopWaiting(...), $this->settings->isLocal(), $proxies);
+        return new Server(
+            $handle,
+            new Servers($this->transaction)->refresh(...),
+            $reads->stopWaiting(...),
+            $this->settings->isLocal(),
+            $proxies,
+        );
     }
 
     public function app(): App
@@ -107,7 +114,7 @@ final readonly class CompositionRoot
 
     private function appThatReads(ReadSide $reads): App
     {
-        $this->startCrypt();
+        Crypt::start($this->needs->encryptionKeys());
         $this->checkPasswords();
         $clock = new SystemClock();
         $sessions = $this->sessions($reads, $clock);
@@ -122,6 +129,7 @@ final readonly class CompositionRoot
             new ActionRunner($this->transaction, $reads, $idempotency),
             new Readiness($reads, $this->migrations(), $this->databaseCheck()),
             new CallerCheck($clock, $this->needs->opensSessions ? $sessions->stored : null),
+            RateLimiter::inDatabase($this->transaction, $this->settings->requestsPerMinute()),
             Middlewares::of($this->needs->globalMiddlewares, $build),
         );
     }
@@ -137,20 +145,6 @@ final readonly class CompositionRoot
             $settings->sessionDays(),
             $settings->sessionsPerUser(),
         );
-    }
-
-    private function startCrypt(): void
-    {
-        $keys = $this->settings->encryptionKeys();
-
-        if ($keys === [] && $this->project->calls('Security', 'Crypt')) {
-            throw new LogicException(
-                'This project uses Crypt, and ENCRYPTION_KEY is missing. '
-                . 'Give 32 bytes in base64, such as the ones of: openssl rand -base64 32 (J56).',
-            );
-        }
-
-        Crypt::start($keys);
     }
 
     private function checkPasswords(): void

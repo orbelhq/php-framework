@@ -13,6 +13,8 @@ enum TableModel: string
 {
     case TransactionLocks = 'create_transaction_locks.sql';
 
+    case RateLimits = 'create_rate_limits.sql';
+
     case IdempotencyKeys = 'create_idempotency_keys.sql';
 
     case FeatureFlags = 'create_feature_flags.sql';
@@ -26,6 +28,7 @@ enum TableModel: string
     {
         [$use, $command] = match ($this) {
             self::TransactionLocks => ['can lock a name during a transaction', 'orbel update'],
+            self::RateLimits => ['counts the requests of its callers', 'orbel update'],
             self::IdempotencyKeys => ['keeps the Idempotency-Key of its callers', 'orbel add idempotency'],
             self::FeatureFlags => ['has a route with ->feature(…)', 'orbel add feature-flags'],
             self::UserSessions, self::SessionRevocations => ['opens sessions', 'orbel add auth'],

@@ -23,7 +23,7 @@ final readonly class Endpoint
     /** @param Closure(mixed...): (View|Page<View>|null) $action */
     private function __construct(
         private Route $route,
-        private ArgumentResolver $input,
+        public ArgumentResolver $input,
         private Closure $action,
         public Guards $guards,
         public Middlewares $middlewares,
@@ -41,15 +41,10 @@ final readonly class Endpoint
         );
     }
 
-    /**
-     * @param list<string> $values the ones of the address
-     * @return Closure(): Response
-     */
-    public function prepare(Request $request, array $values, Caller $caller): Closure
+    /** @return Closure(): Response */
+    public function action(Request $request, Caller $caller, Arguments $arguments): Closure
     {
-        $arguments = $this->input->read($request, $values);
-
-        return fn(): Response => $this->response($request, ($this->action)($caller, ...$arguments));
+        return fn(): Response => $this->response($request, ($this->action)($caller, ...$arguments->all()));
     }
 
     /** @param View|Page<View>|null $shown */

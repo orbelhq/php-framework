@@ -44,6 +44,7 @@
     ],
     "require": {
         "php": ">=8.5",
+        "ext-apcu": "*",
         "ext-bcmath": "*",
         "ext-filter": "*",
         "ext-intl": "*",
@@ -101,6 +102,8 @@
             "FeatureAnswer\\": "tests/Witness/faults/feature-answer/src/",
             "FeatureInput\\": "tests/Witness/faults/feature-input/src/",
             "Hidden\\": "tests/Witness/faults/hidden/src/",
+            "LimitName\\": "tests/Witness/faults/limit-name/src/",
+            "LimitText\\": "tests/Witness/faults/limit-text/src/",
             "Missing\\": "tests/Witness/faults/missing/src/",
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
             "ScatteredMiddlewares\\": "tests/Witness/faults/scattered-middlewares/src/",

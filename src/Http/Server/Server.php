@@ -20,10 +20,12 @@ final class Server
 
     /**
      * @param Closure(Request): Outcome $response
+     * @param Closure(): void $refreshServers what follows each answer, so that nobody waits for it
      * @param Closure(): void $stopWaiting what frees the worker from a database that does not answer
      */
     public function __construct(
         private readonly Closure $response,
+        private readonly Closure $refreshServers,
         private readonly Closure $stopWaiting,
         private readonly bool $isLocal,
         private readonly Proxies $proxies,
@@ -33,6 +35,7 @@ final class Server
     {
         ini_set('display_errors', '0');
         register_shutdown_function($this->handleFatalError(...));
+        ($this->refreshServers)();
 
         while (frankenphp_handle_request($this->serve(...))) {
             // The time limit of a request does not count while nobody asks.
@@ -57,6 +60,7 @@ final class Server
             // The caller has its answer now, before the log is written.
             fastcgi_finish_request();
             $exchange->report($outcome);
+            ($this->refreshServers)();
         });
 
         $this->exchange = null;

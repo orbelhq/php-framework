@@ -8,7 +8,9 @@ use Orbel\Routing\Route;
 use Witness\Trials\Application\CountNote;
 use Witness\Trials\Application\Fail;
 use Witness\Trials\Application\PrivateRemark;
+use Witness\Trials\Application\ReceiveContact;
 use Witness\Trials\Application\Remark;
+use Witness\Trials\Application\StartExport;
 use Witness\Trials\Application\TrialQueries;
 use Witness\Trials\Application\WriteLibraryMessage;
 
@@ -20,3 +22,7 @@ Route::post('/v1/note-counts', CountNote::class)->public()->maxBody('5 MB');
 Route::post('/v1/remarks', Remark::class)->public();
 Route::post('/v1/private-remarks', PrivateRemark::class)->public();
 Route::post('/v1/library-messages', WriteLibraryMessage::class, 204)->public();
+
+Route::post('/v1/invitations', ReceiveContact::class, 204)->public()->limit('3 per hour', per: 'contact');
+Route::post('/v1/guesses', ReceiveContact::class, 204)->public()->limit('3 per hour', per: ['contact', 'ip']);
+Route::post('/v1/exports', StartExport::class, 204)->public()->limit('3 per hour');

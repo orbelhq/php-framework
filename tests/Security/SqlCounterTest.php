@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Security;
+
+use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement;
+use Orbel\Security\Limit;
+use Orbel\Security\Quota;
+use Orbel\Security\SqlCounter;
+use Orbel\Tests\Clock\MovingClock;
+use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\TestCase;
+
+final class SqlCounterTest extends TestCase
+{
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testCountsForAllTheServersTogether(string $server): void
+    {
+        $database = TestDatabase::withCrates($server);
+        $clock = new MovingClock();
+
+        self::ask($database, $clock);
+        self::ask($database->again(), $clock);
+        $last = self::ask($database, $clock);
+        $refused = self::ask($database->again(), $clock);
+
+        self::assertSame([0, false], [$last->remaining(), $last->isExceeded()]);
+        self::assertSame([0, true], [$refused->remaining(), $refused->isExceeded()]);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testStartsAgainAtTheEndThatTheFirstRequestGave(string $server): void
+    {
+        $database = TestDatabase::withCrates($server);
+        $clock = new MovingClock();
+        self::ask($database, $clock);
+
+        $clock->advance('59 minutes 59 seconds 1 millisecond');
+        $before = self::ask($database, $clock);
+        $clock->advance('999 milliseconds');
+        $after = self::ask($database, $clock);
+
+        self::assertSame([1, 1], [$before->remaining(), $before->secondsLeft]);
+        self::assertSame([2, 3_600], [$after->remaining(), $after->secondsLeft]);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testCountsEveryoneWhoAsksAtOnce(string $server): void
+    {
+        $database = TestDatabase::withCrates($server);
+        $clock = new MovingClock();
+        $programs = array_map(static fn(): int => self::askInAnotherProgram($database, $clock), range(1, 8));
+
+        array_map(static fn(int $program): int => pcntl_waitpid($program, $status), $programs);
+
+        $rows = $database->readSide->rows(Statement::of('SELECT total FROM rate_limits', []));
+        self::assertSame([8], array_map(static fn(Row $row): int => $row->integer('total'), $rows));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testTakesOldCountsAway(string $server): void
+    {
+        $database = TestDatabase::withCrates($server);
+        $database->prepare("INSERT INTO rate_limits (name, total, ends_at) VALUES ('old', 1, '2026-01-01 00:00:00')");
+
+        self::ask($database, new MovingClock());
+
+        $rows = $database->readSide->rows(Statement::of('SELECT name FROM rate_limits', []));
+        self::assertSame(['ada'], array_map(static fn(Row $row): string => $row->text('name'), $rows));
+    }
+
+    private static function ask(TestDatabase $database, MovingClock $clock): Quota
+    {
+        return new SqlCounter($database->transaction)->count(Limit::read('3 per hour', ['ip']), 'ada', $clock->now());
+    }
+
+    private static function askInAnotherProgram(TestDatabase $database, MovingClock $clock): int
+    {
+        $child = pcntl_fork();
+
+        if ($child === 0) {
+            try {
+                self::ask($database->again(), $clock);
+            } finally {
+                posix_kill(posix_getpid(), SIGKILL);
+            }
+        }
+
+        return $child;
+    }
+}

@@ -146,7 +146,7 @@ final class MiddlewaresTest extends TestCase
                 'X-InnerMiddleware' => 'seen',
                 'X-OuterMiddleware' => 'seen',
             ],
-            $response->headers,
+            array_diff_key($response->headers, ['RateLimit-Policy' => '', 'RateLimit' => '']),
         );
     }
 

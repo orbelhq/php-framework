@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Security;
+
+use DateTimeImmutable;
+use LogicException;
+use Orbel\Persistence\OldRows;
+use Orbel\Persistence\Statement;
+use Orbel\Persistence\Transaction;
+use Override;
+
+/**
+ * Counts for all the servers together.
+ *
+ * @internal
+ */
+final readonly class SqlCounter implements Counter
+{
+    private const string ADD = 'INSERT INTO rate_limits (name, total, ends_at) VALUES (?, 0, ?)';
+
+    /** MySQL changes the columns in this order, and the first one still needs the old end. */
+    private const string COUNT = 'UPDATE rate_limits SET total = CASE WHEN ends_at <= ? THEN 1 ELSE total + 1 END, '
+        . 'ends_at = CASE WHEN ends_at <= ? THEN ? ELSE ends_at END WHERE name = ?';
+
+    private const string TOTAL = 'SELECT total, ends_at FROM rate_limits WHERE name = ?';
+
+    public function __construct(private Transaction $transaction) {}
+
+    #[Override]
+    public function count(Limit $limit, string $key, DateTimeImmutable $now): Quota
+    {
+        return $this->transaction->run(function () use ($limit, $key, $now): Quota {
+            $this->add($key, $now, $now->modify("+{$limit->seconds} seconds"));
+            $rows = $this->transaction->rows(Statement::of(self::TOTAL, [$key]));
+            $row = $rows[0] ?? throw new LogicException('Nothing was counted.');
+            $milliseconds = (int) $row->time('ends_at')->format('Uv') - (int) $now->format('Uv');
+
+            return new Quota($limit, $row->integer('total'), max(1, (int) ceil($milliseconds / 1_000)));
+        });
+    }
+
+    private function add(string $key, DateTimeImmutable $now, DateTimeImmutable $end): void
+    {
+        $count = [$now, $now, $end, $key];
+
+        if ($this->transaction->execute(self::COUNT, ...$count) > 0) {
+            return;
+        }
+
+        $this->transaction->insertOrIgnore(self::ADD, $key, $end);
+        $this->transaction->execute(self::COUNT, ...$count);
+        new OldRows('rate_limits', 'name', 'ends_at')->removeBatch($this->transaction, $now);
+    }
+}

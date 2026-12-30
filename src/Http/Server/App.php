@@ -10,8 +10,6 @@ use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Message\Response;
 use Orbel\Observability\Log;
-use Orbel\Routing\Route;
-use Orbel\Routing\RouteMatch;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
 use Throwable;
@@ -25,6 +23,7 @@ final readonly class App
         private ActionRunner $runner,
         private Readiness $readiness,
         private CallerCheck $callers,
+        private RateLimiter $limits,
         private Middlewares $globalMiddlewares,
     ) {}
 
@@ -47,30 +46,35 @@ final readonly class App
 
         set_time_limit($match->route->timeoutSeconds);
 
-        return new Outcome($this->response($request, $match), $match->route->path);
+        $limits = $this->limits->forRequest($match->route);
+        $response = $this->response(new RequestScope($request, $match, $limits));
+
+        return new Outcome($limits->announceOn($response), $match->route->path);
     }
 
-    private function response(Request $request, RouteMatch $match): Response
+    private function response(RequestScope $scope): Response
     {
         try {
-            $caller = $this->caller($request, $match->route);
+            $caller = $this->caller($scope);
         } catch (Throwable $error) {
             return self::refusal($error);
         }
 
-        $seen = new IncomingRequest($match->route->path, $caller, $request->header(...));
-        $endpoint = $this->endpoints->of($match);
-        $answer = fn(): Response => $this->answer($request, $match, $seen);
+        $seen = new IncomingRequest($scope->match->route->path, $caller, $scope->request->header(...));
+        $endpoint = $this->endpoints->of($scope->match);
+        $answer = fn(): Response => $this->answer($scope, $seen);
         $insideRoute = static fn(): Response => $endpoint->middlewares->around($seen, $answer);
 
         return $this->globalMiddlewares->around($seen, $insideRoute);
     }
 
-    private function caller(Request $request, Route $route): Caller
+    private function caller(RequestScope $scope): Caller
     {
+        $request = $scope->request;
         $caller = $this->callers->caller($request->header('Authorization'), $request->clientIp);
+        $scope->limits->countForEveryRoute($caller);
 
-        if ($caller->id === '' && !$route->isPublic) {
+        if ($caller->id === '' && !$scope->match->route->isPublic) {
             $asked = ['WWW-Authenticate' => 'Bearer'];
 
             throw new Problem(401, 'unauthenticated', 'Sign in to use this address.', headers: $asked);
@@ -79,14 +83,17 @@ final readonly class App
         return $caller;
     }
 
-    private function answer(Request $request, RouteMatch $match, IncomingRequest $seen): Response
+    private function answer(RequestScope $scope, IncomingRequest $seen): Response
     {
+        [$request, $match] = [$scope->request, $scope->match];
         $endpoint = $this->endpoints->of($match);
 
         try {
             $endpoint->guards->check($seen);
             Accept::check($request->header('Accept'));
-            $action = $endpoint->prepare($request, $match->values, $seen->caller);
+            $input = $endpoint->input->read($request, $match->values);
+            $scope->limits->countForThisRoute($seen->caller, $input->fields());
+            $action = $endpoint->action($request, $seen->caller, $input);
 
             return $this->runner->run($match->route, $request, $action);
         } catch (Throwable $error) {

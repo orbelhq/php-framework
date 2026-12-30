@@ -12,6 +12,7 @@ use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Outcome;
+use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\Migration\Migrations;
@@ -32,8 +33,12 @@ final readonly class Site
     private string $clientIp;
 
     /** @param Closure(): mixed $routes */
-    public function __construct(Closure $routes, ?TestDatabase $database = null, ?FeatureState $untouched = null)
-    {
+    public function __construct(
+        Closure $routes,
+        ?TestDatabase $database = null,
+        ?FeatureState $untouched = null,
+        int $requestsPerMinute = 1_000_000,
+    ) {
         $base = $database ?? TestDatabase::empty('sqlite:');
         $this->clock = new MovingClock();
         $this->clientIp = '203.0.113.7';
@@ -46,6 +51,7 @@ final readonly class Site
             new ActionRunner($base->transaction, $base->readSide, new Idempotency($base->transaction, $this->clock)),
             new Readiness($base->readSide, $migrations, new DatabaseCheck($base->connection, $migrations)),
             new CallerCheck($this->clock, null),
+            RateLimiter::inDatabase($base->transaction, $requestsPerMinute),
             Middlewares::of([], $build),
         );
     }

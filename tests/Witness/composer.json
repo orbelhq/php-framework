@@ -13,6 +13,8 @@
             "Double\\": "src/",
             "FeatureAnswer\\": "src/",
             "FeatureInput\\": "src/",
+            "LimitName\\": "src/",
+            "LimitText\\": "src/",
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
             "ScatteredMiddlewares\\": "src/",
