@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Client;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use JsonException;
 use Orbel\Files\FileContent;
 
@@ -12,6 +14,8 @@ final readonly class HttpResponse
 {
     /** The service answers that it did nothing. */
     private const array NOTHING_DONE = [401, 402, 403, 429, 503];
+
+    private const string DATE = 'D, d M Y H:i:s \G\M\T';
 
     /**
      * @internal
@@ -22,6 +26,25 @@ final readonly class HttpResponse
     public function header(string $name): string
     {
         return $this->headers[strtolower($name)] ?? '';
+    }
+
+    /**
+     * https://www.rfc-editor.org/rfc/rfc9110#field.retry-after
+     *
+     * @internal
+     * @return ?int in seconds, null when the service asked for nothing
+     */
+    public function retryAfter(): ?int
+    {
+        $asked = $this->header('retry-after');
+
+        if (preg_match('/\A\d{1,9}\z/', $asked) === 1) {
+            return (int) $asked;
+        }
+
+        $date = DateTimeImmutable::createFromFormat(self::DATE, $asked, new DateTimeZone('UTC'));
+
+        return $date === false ? null : max(0, $date->getTimestamp() - time());
     }
 
     /**

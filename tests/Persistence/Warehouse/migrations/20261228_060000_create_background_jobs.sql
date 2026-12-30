@@ -9,6 +9,11 @@ CREATE TABLE background_jobs (
   aggregate VARCHAR(400),
   position BIGINT NOT NULL,
   occurred_at TIMESTAMPTZ(3) NOT NULL,
-  available_at TIMESTAMPTZ(3) NOT NULL
+  available_at TIMESTAMPTZ(3),
+  attempts BIGINT NOT NULL DEFAULT 0,
+  failures BIGINT NOT NULL DEFAULT 0,
+  unfinished_attempts BIGINT NOT NULL DEFAULT 0,
+  first_attempt_at TIMESTAMPTZ(3)
 );
-CREATE INDEX background_jobs_order ON background_jobs (aggregate, position);
+CREATE INDEX background_jobs_order ON background_jobs (aggregate, domain, position);
+CREATE INDEX background_jobs_next ON background_jobs (action, event, available_at);

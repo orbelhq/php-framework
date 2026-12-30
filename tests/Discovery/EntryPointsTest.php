@@ -59,7 +59,10 @@ final class EntryPointsTest extends TestCase
     {
         $listeners = new EntryPoints(__DIR__ . '/../Witness/jobs')->listeners();
 
-        self::assertSame(['Archives' => 'ArchiveNote'], array_column($listeners, 'name', 'domain'));
+        self::assertSame(
+            ['Archives' => 'ArchiveNote', 'Printing' => 'PrintNote', 'Statistics' => 'CountNote'],
+            array_column($listeners, 'name', 'domain'),
+        );
     }
 
     public function testRefusesAFolderThatIsNotAProject(): void

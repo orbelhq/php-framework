@@ -36,6 +36,7 @@ final class BreakerTest extends TestCase
 
         self::assertInstanceOf(ServiceUnavailable::class, $refusal);
         self::assertSame(self::SHOP . ' does not work. It is not called for now.', $refusal->getMessage());
+        self::assertTrue($refusal->isPaused);
     }
 
     public function testSaysHowLongThePauseStillLasts(): void

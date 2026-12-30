@@ -28,7 +28,7 @@ final readonly class SqlOutbox implements Outbox
     public function add(string $aggregate, array $events): void
     {
         $now = $this->transaction->currentTime();
-        $last = $this->lastPosition($aggregate);
+        $last = $this->lastPosition($aggregate, $now);
         $jobs = [];
 
         foreach ($events as $rank => $event) {
@@ -49,12 +49,17 @@ final readonly class SqlOutbox implements Outbox
         new TableWriter($this->transaction, 'background_jobs')->insert($jobs);
     }
 
-    /** Whoever changes this aggregate holds its line, so nobody else adds an event of it at the same time. */
-    private function lastPosition(string $aggregate): int
+    /**
+     * Whoever changes this aggregate holds its line, so nobody else adds an event of it at the same time. The time
+     * makes sure that a position never comes back once its job is done.
+     */
+    private function lastPosition(string $aggregate, DateTimeImmutable $now): int
     {
         $sql = 'SELECT COALESCE(MAX(position), 0) AS position FROM background_jobs WHERE aggregate = ?';
 
-        return array_first($this->transaction->rows(Statement::of($sql, [$aggregate])))?->integer('position') ?? 0;
+        $last = array_first($this->transaction->rows(Statement::of($sql, [$aggregate])))?->integer('position') ?? 0;
+
+        return max($last, (int) $now->format('Uu'));
     }
 
     /** @return array<string, bool|int|string|null> what is different for each listener of one event */

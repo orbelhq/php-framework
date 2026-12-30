@@ -43,10 +43,10 @@ final readonly class Listeners
         return $this->byEvent === [];
     }
 
-    /** @return list<class-string> */
-    public function actions(): array
+    /** @return list<Listen> */
+    public function all(): array
     {
-        return array_values(array_unique(array_column(array_merge(...array_values($this->byEvent)), 'action')));
+        return array_merge(...array_values($this->byEvent));
     }
 
     /** @return list<Listen> */

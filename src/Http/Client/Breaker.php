@@ -28,7 +28,11 @@ final readonly class Breaker
         $end = apcu_fetch("orbel:pause:{$service}");
         $secondsLeft = is_int($end) ? max(1, $end - time()) : 1;
 
-        throw new ServiceUnavailable("{$service} does not work. It is not called for now.", retryAfter: $secondsLeft);
+        throw new ServiceUnavailable(
+            "{$service} does not work. It is not called for now.",
+            retryAfter: $secondsLeft,
+            isPaused: true,
+        );
     }
 
     public function isOpen(string $service): bool

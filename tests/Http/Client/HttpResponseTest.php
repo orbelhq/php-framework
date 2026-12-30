@@ -34,6 +34,28 @@ final class HttpResponseTest extends TestCase
         }
     }
 
+    #[TestWith(['', null], 'nothing')]
+    #[TestWith(['0', 0], 'no wait')]
+    #[TestWith(['120', 120], 'a number of seconds')]
+    #[TestWith(['-5', null], 'a negative number')]
+    #[TestWith(['99999999999999999999', null], 'a number that is too long')]
+    #[TestWith(['soon', null], 'a word')]
+    #[TestWith(['Fri, 31 Dec 1999 23:59:59 GMT', 0], 'a date that is over')]
+    public function testSaysHowLongTheServiceAsksToWait(string $header, ?int $seconds): void
+    {
+        self::assertSame($seconds, new HttpResponse(503, headers: ['retry-after' => $header])->retryAfter());
+    }
+
+    public function testReadsADateToWaitFor(): void
+    {
+        $header = gmdate('D, d M Y H:i:s \G\M\T', time() + 100);
+
+        $seconds = new HttpResponse(503, headers: ['retry-after' => $header])->retryAfter();
+
+        self::assertGreaterThan(97, $seconds);
+        self::assertLessThanOrEqual(100, $seconds);
+    }
+
     /** @param array<string, string> $headers */
     #[TestWith([[], 'application/octet-stream'], 'a type that the service does not say')]
     #[TestWith([['content-type' => 'application/pdf'], 'application/pdf'], 'a type that it says')]

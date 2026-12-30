@@ -172,6 +172,11 @@ final class Connection implements Source
         }
     }
 
+    public function close(): void
+    {
+        $this->server = null;
+    }
+
     /** For a request that stops in the middle of a statement. */
     public function stopWaiting(): void
     {

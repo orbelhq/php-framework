@@ -40,6 +40,11 @@ final class TypeReader
         return new self(sender: Sender::Service);
     }
 
+    public static function ofAnEvent(): self
+    {
+        return new self(sender: Sender::Event);
+    }
+
     /** @param class-string $class of the last parameter of an action */
     public function input(string $class): ObjectReader
     {

@@ -202,6 +202,14 @@ final class Transaction implements Source
         }
     }
 
+    /** For a program that was interrupted anywhere: the database undoes what this connection had begun. */
+    public function abandon(): void
+    {
+        $this->isOpen = false;
+        $this->connection->close();
+        $this->hooks->rolledBack();
+    }
+
     private function rollBack(): void
     {
         $this->connection->rollBack();

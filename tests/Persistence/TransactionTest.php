@@ -162,6 +162,30 @@ final class TransactionTest extends TestCase
         self::assertSame(Failure::LockTimeout, $failure->failure);
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testForgetsEverythingWhenItIsAbandoned(string $server): void
+    {
+        $base = self::withNames($server);
+        $heard = [];
+        $interrupted = static function () use ($base, &$heard): never {
+            self::add($base, 'Ada');
+            $base->transaction->onRollback(static function () use (&$heard): void {
+                $heard[] = 'undone';
+            });
+            $base->transaction->afterCommit(static function () use (&$heard): void {
+                $heard[] = 'stored';
+            });
+            $base->transaction->abandon();
+
+            throw new RuntimeException('The program was interrupted.');
+        };
+
+        self::failureOf(static fn(): mixed => $base->transaction->run($interrupted));
+
+        self::assertFalse($base->transaction->isOpen);
+        self::assertSame([['undone'], []], [$heard, self::names($base)]);
+    }
+
     private static function withNames(string $server): TestDatabase
     {
         $base = TestDatabase::empty($server);

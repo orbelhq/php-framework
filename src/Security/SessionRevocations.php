@@ -20,6 +20,8 @@ final class SessionRevocations
     /** Longer than the longest request, so the transaction that revokes has ended. */
     private const string UNFINISHED = '+6 minutes';
 
+    private const int MEASURES = 5;
+
     /** @var array<string, ?DateTimeImmutable> by user, the time that the open transaction replaced */
     private array $replaced = [];
 
@@ -56,16 +58,27 @@ final class SessionRevocations
             return;
         }
 
-        // The servers may not have the same time, so the clock of this one only measures how long the request took.
-        $now = $this->transaction->currentTime();
-        $began = $now->sub($asked->diff($this->clock->now()));
-
         match (true) {
-            $revoked > $now => throw new RevocationUnfinished(),
+            $revoked > $this->transaction->currentTime() => throw new RevocationUnfinished(),
             // The database cut the last microseconds.
-            $revoked->modify('+1 millisecond') > $began => throw new WrongCredentials(),
+            !$this->beganAfter($revoked->modify('+1 millisecond'), $asked) => throw new WrongCredentials(),
             default => null,
         };
+    }
+
+    /** A busy system can stop the program between the two clocks, and make the request look older than it is. */
+    private function beganAfter(DateTimeImmutable $time, DateTimeImmutable $asked): bool
+    {
+        return array_any(range(1, self::MEASURES), fn(): bool => $this->earliestStart($asked) >= $time);
+    }
+
+    /** The servers may not have the same time, so the clock of this one only measures how long the request took. */
+    private function earliestStart(DateTimeImmutable $asked): DateTimeImmutable
+    {
+        // First: a stop between the two clocks then only makes the request look older.
+        $now = $this->transaction->currentTime();
+
+        return $now->sub($asked->diff($this->clock->now()));
     }
 
     private function finish(string $userId): void

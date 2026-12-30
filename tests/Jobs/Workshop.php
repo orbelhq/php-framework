@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Jobs;
+
+use Closure;
+use Orbel\Application\Caller;
+use Orbel\Clock\SystemClock;
+use Orbel\Http\Client\CallTime;
+use Orbel\Jobs\Job;
+use Orbel\Jobs\JobQueue;
+use Orbel\Jobs\JobRunner;
+use Orbel\Jobs\Listen;
+use Orbel\Jobs\Listeners;
+use Orbel\Jobs\ListeningAction;
+use Orbel\Jobs\SqlOutbox;
+use Orbel\Jobs\WaitingJobs;
+use Orbel\Jobs\Worker;
+use Orbel\Jobs\WorkerSignals;
+use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement;
+use Orbel\Tests\Jobs\Bakery\BreadId;
+use Orbel\Tests\Jobs\Bakery\Domain\Events\BreadBaked;
+use Orbel\Tests\Jobs\Bakery\Domain\Events\BreadSold;
+use Orbel\Tests\Jobs\Bakery\SellBread;
+use Orbel\Tests\Persistence\TestDatabase;
+use RuntimeException;
+
+/** A database, the listeners of a test, and workers that do their jobs. */
+final readonly class Workshop
+{
+    /** @var list<ListeningAction> */
+    public array $actions;
+
+    private Listeners $listeners;
+
+    /**
+     * @param list<Listen> $listeners
+     * @param Closure(Caller, BreadId): void $sale what `SellBread` does
+     */
+    public function __construct(public TestDatabase $base, array $listeners, Closure $sale)
+    {
+        $heard = array_unique(array_column($listeners, 'event'));
+        $events = array_filter(
+            [BreadBaked::class, BreadSold::class],
+            static fn(string $event): bool => in_array(substr((string) strrchr($event, '\\'), 1), $heard, true),
+        );
+        $this->listeners = Listeners::of($listeners, array_values($events));
+        $build = static fn(string $action): object => $action === SellBread::class
+            ? new SellBread($sale)
+            : new $action();
+        $this->actions = array_map(
+            static fn(Listen $listener): ListeningAction => ListeningAction::of($listener, $build),
+            $listeners,
+        );
+    }
+
+    /** @param Closure(Caller, BreadId): void $sale */
+    public static function selling(TestDatabase $base, Closure $sale): self
+    {
+        return new self($base, Declared::by(static fn(): Listen => Listen::to('BreadSold', SellBread::class)), $sale);
+    }
+
+    /**
+     * @param Closure(Listen): Listen $choose what its listener adds
+     * @param Closure(Caller, BreadId): void $sale
+     */
+    public static function sellingWith(TestDatabase $base, Closure $choose, Closure $sale): self
+    {
+        $declare = static fn(): Listen => $choose(Listen::to('BreadSold', SellBread::class));
+
+        return new self($base, Declared::by($declare), $sale);
+    }
+
+    /** @param non-empty-list<object>|null $events a sale of this bread when there is none */
+    public function record(string $bread, ?array $events = null): void
+    {
+        $outbox = new SqlOutbox($this->base->transaction, $this->listeners);
+        $events ??= [new BreadSold(new BreadId($bread))];
+        $this->base->transaction->run(static fn() => $outbox->add("breads {$bread}", $events));
+    }
+
+    public function worker(WorkerSignals $signals = new WorkerSignals()): Worker
+    {
+        [$waiting, $queue, $clock] = [$this->waiting(), $this->queue(), new SystemClock()];
+
+        return new Worker($waiting, $queue, $this->runner(signals: $signals), $signals, $clock, $this->actions);
+    }
+
+    public function runner(
+        CallTime $callTime = new CallTime(),
+        WorkerSignals $signals = new WorkerSignals(),
+    ): JobRunner {
+        [$transaction, $reads] = [$this->base->transaction, $this->base->readSide];
+
+        return new JobRunner($transaction, $reads, $this->queue(), $callTime, $signals, new SystemClock());
+    }
+
+    public function waiting(): WaitingJobs
+    {
+        return new WaitingJobs($this->base->readSide, $this->base->connection->engine);
+    }
+
+    /** @return list<string> the actions that have a job to do now */
+    public function ready(): array
+    {
+        return array_map(
+            static fn(ListeningAction $action): string => $action->listener->name,
+            $this->waiting()->ready($this->actions),
+        );
+    }
+
+    /** The first listener takes a job. */
+    public function take(): Job
+    {
+        return $this->tryToTake() ?? throw new RuntimeException('The first listener has nothing to do.');
+    }
+
+    public function tryToTake(?TestDatabase $by = null): ?Job
+    {
+        return new JobQueue($by->transaction ?? $this->base->transaction)->take($this->firstAction()->listener);
+    }
+
+    public function firstAction(): ListeningAction
+    {
+        return $this->actions[0] ?? throw new RuntimeException('Nobody listens.');
+    }
+
+    public function queue(): JobQueue
+    {
+        return new JobQueue($this->base->transaction);
+    }
+
+    /** @return list<Row> the jobs that are still there, the first event first */
+    public function jobs(): array
+    {
+        $sql = 'SELECT * FROM background_jobs ORDER BY aggregate, position, action';
+
+        return $this->base->connection->rows(Statement::of($sql, []));
+    }
+
+    public function firstJob(): Row
+    {
+        return $this->jobs()[0] ?? throw new RuntimeException('No job is left.');
+    }
+}

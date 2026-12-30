@@ -69,6 +69,12 @@ final class ReadSide implements Source
         return $this->copy === $this->main ? $onBoth() : $this->main->withStatementLimit($seconds, $onBoth);
     }
 
+    public function close(): void
+    {
+        $this->main->close();
+        $this->copy->close();
+    }
+
     /** For a request that stops in the middle of a statement. */
     public function stopWaiting(): void
     {
