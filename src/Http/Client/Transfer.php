@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http\Client;
+
+use CurlHandle;
+
+/**
+ * One call on the network, and what comes back.
+ *
+ * @internal
+ */
+final class Transfer
+{
+    private const int MAX_BYTES = 1_048_576;
+
+    private const int SECONDS_TO_CONNECT = 3;
+
+    private string $body = '';
+
+    /** @var array<string, string> by name, in lower case */
+    private array $headers = [];
+
+    /** @param int $milliseconds for the whole call */
+    public function __construct(private readonly ServiceAddress $address, private readonly int $milliseconds) {}
+
+    public function run(HttpRequest $request, string $traceparent): HttpResponse
+    {
+        $curl = curl_init($this->address->url);
+        curl_setopt_array($curl, $this->networkOptions());
+        curl_setopt_array($curl, self::requestOptions($request, $traceparent));
+
+        if (curl_exec($curl) === false) {
+            throw $this->failure($curl);
+        }
+
+        return new HttpResponse(curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $this->body, $this->headers);
+    }
+
+    /** @return array<int, mixed> */
+    private function networkOptions(): array
+    {
+        return [
+            CURLOPT_RESOLVE => $this->address->resolution(),
+            // The settings of the system would send the call through another machine.
+            CURLOPT_PROXY => '',
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_NOSIGNAL => true,
+            CURLOPT_CONNECTTIMEOUT => self::SECONDS_TO_CONNECT,
+            CURLOPT_TIMEOUT_MS => $this->milliseconds,
+            CURLOPT_HEADERFUNCTION => fn(CurlHandle $curl, string $line): int => $this->readHeader($line),
+            CURLOPT_WRITEFUNCTION => fn(CurlHandle $curl, string $part): int => $this->readBody($part),
+        ];
+    }
+
+    /** @return array<int, mixed> */
+    private static function requestOptions(HttpRequest $request, string $traceparent): array
+    {
+        $trace = $traceparent === '' ? [] : ["traceparent: {$traceparent}"];
+        // Without these two names, curl invents a type for an empty body, and waits before it sends a large one.
+        $silenced = ['Expect:', ...($request->header('Content-Type') === '' ? ['Content-Type:'] : [])];
+        $hasBody = $request->body !== '' || in_array($request->method, ['POST', 'PUT', 'PATCH'], true);
+
+        return [
+            CURLOPT_CUSTOMREQUEST => $request->method,
+            CURLOPT_NOBODY => $request->method === 'HEAD',
+            CURLOPT_HTTPHEADER => [...$silenced, ...$request->headerLines(), ...$trace],
+        ] + ($hasBody ? [CURLOPT_POSTFIELDS => $request->body] : []);
+    }
+
+    private function readHeader(string $line): int
+    {
+        if (str_starts_with($line, 'HTTP/')) {
+            // An answer such as 103 comes before the real one.
+            $this->headers = [];
+        }
+
+        $name = strtolower((string) strstr($line, ':', before_needle: true));
+
+        if ($name !== '') {
+            $before = isset($this->headers[$name]) ? "{$this->headers[$name]}, " : '';
+            $this->headers[$name] = $before . trim(substr($line, strlen($name) + 1));
+        }
+
+        return strlen($line);
+    }
+
+    /** @return int less than what came, to stop an answer that is too long */
+    private function readBody(string $part): int
+    {
+        $this->body .= $part;
+
+        return strlen($this->body) > self::MAX_BYTES ? 0 : strlen($part);
+    }
+
+    private function failure(CurlHandle $curl): ServiceFailed|ServiceUnavailable
+    {
+        $name = $this->address->hostAndPort;
+
+        if (strlen($this->body) > self::MAX_BYTES) {
+            return new ServiceFailed("{$name} answered more than 1 MB.");
+        }
+
+        $says = "The call to {$name} failed: " . curl_error($curl);
+
+        // Without this time, not one byte of the request left.
+        return curl_getinfo($curl, CURLINFO_PRETRANSFER_TIME_T) === 0
+            ? new ServiceUnavailable($says)
+            : new ServiceFailed($says);
+    }
+}

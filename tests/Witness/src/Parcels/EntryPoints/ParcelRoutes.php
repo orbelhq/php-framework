@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Orbel\Routing\Route;
 use Witness\Parcels\Application\BreakParcel;
+use Witness\Parcels\Application\CallCarrier;
+use Witness\Parcels\Application\CallCarrierInside;
 use Witness\Parcels\Application\CloseParcel;
 use Witness\Parcels\Application\CloseParcelSerializably;
 use Witness\Parcels\Application\CorrectParcel;
@@ -41,3 +43,5 @@ Route::post('/v1/parcels/{parcelId}/serializable-closings', CloseParcelSerializa
     ->serializable();
 Route::post('/v1/parcels/{parcelId}/units', StoreInUnit::class, 204)->public()->outsideTransaction();
 Route::post('/v1/parcels/{parcelId}/units-inside', StoreInUnitInside::class, 204)->public();
+Route::post('/v1/parcels/{parcelId}/calls', CallCarrier::class, 204)->public()->outsideTransaction();
+Route::post('/v1/parcels/{parcelId}/calls-inside', CallCarrierInside::class, 204)->public();

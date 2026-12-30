@@ -32,6 +32,7 @@
         "ext-uri": "*",
         "orbel/application": "^4.0",
         "orbel/domain": "^4.0",
+        "orbel/http-client": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/number": "^4.0",
         "orbel/observability": "^4.0",

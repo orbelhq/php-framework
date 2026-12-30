@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Http\Client\ServiceFailed;
+use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Server\ExceptionMapper;
 use Orbel\Number\InvalidNumber;
 use Orbel\Persistence\DatabaseError;
@@ -54,6 +56,7 @@ final class ExceptionMapperTest extends TestCase
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];
         yield 'a database that does not answer' => [self::failed(Failure::ConnectionLost), 503, 'busy'];
         yield 'a copy that does not answer' => [new ReplicaUnavailable(), 503, 'busy'];
+        yield 'another service that did nothing' => [new ServiceUnavailable(''), 503, 'service_unavailable'];
     }
 
     public function testSaysWhenToTryAgain(): void
@@ -61,6 +64,18 @@ final class ExceptionMapperTest extends TestCase
         $problem = ExceptionMapper::of(self::failed(Failure::LockTimeout));
 
         self::assertSame('1', $problem?->response()->headers['Retry-After'] ?? '');
+    }
+
+    public function testAsksToWaitLongerForAnotherService(): void
+    {
+        $problem = ExceptionMapper::of(new ServiceUnavailable(''));
+
+        self::assertSame('30', $problem?->response()->headers['Retry-After'] ?? '');
+    }
+
+    public function testTellsNobodyThatAnotherServiceRefused(): void
+    {
+        self::assertNull(ExceptionMapper::of(new ServiceFailed('')));
     }
 
     public function testSaysHowToSignInAfterAWrongPassword(): void

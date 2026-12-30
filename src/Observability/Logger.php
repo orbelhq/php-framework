@@ -51,6 +51,14 @@ final class Logger
         }
     }
 
+    /** @return string of the request that runs now, empty when there is none */
+    public function traceparent(): string
+    {
+        ['trace_id' => $trace, 'span_id' => $span] = $this->context + ['trace_id' => '', 'span_id' => ''];
+
+        return is_string($trace) && is_string($span) && $trace !== '' ? TraceContext::write($trace, $span) : '';
+    }
+
     public function close(): void
     {
         $this->output->close();

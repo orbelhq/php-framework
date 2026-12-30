@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
+use Orbel\Observability\Log;
 use Orbel\Observability\TraceContext;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -56,8 +57,15 @@ final class TraceContextTest extends TestCase
 
     public function testNeverPassesOnThatTheClientAsksForARecording(): void
     {
-        $trace = TraceContext::from('00-' . self::ID . '-' . self::SPAN . '-01');
+        $fields = TraceContext::from('00-' . self::ID . '-' . self::SPAN . '-01')->fields();
 
-        self::assertSame('00-' . self::ID . '-' . $trace->fields()['span_id'] . '-00', $trace->traceparent());
+        $passedOn = Log::withContext($fields, Log::traceparent(...));
+
+        self::assertSame('00-' . self::ID . "-{$fields['span_id']}-00", $passedOn);
+    }
+
+    public function testPassesNothingOnOutsideOfARequest(): void
+    {
+        self::assertSame('', Log::traceparent());
     }
 }
