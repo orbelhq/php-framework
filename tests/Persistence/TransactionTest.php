@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\Engine;
@@ -140,7 +141,7 @@ final class TransactionTest extends TestCase
         $server->method('query')->willReturn(new Result([], 1));
         $server->method('run')->willThrowException(new SqlError('08006', 'closed'));
         $engine = self::createConfiguredStub(Engine::class, ['open' => $server, 'failure' => Failure::ConnectionLost]);
-        $transaction = new Transaction(new Connection($engine));
+        $transaction = new Transaction(new Connection($engine, Metrics::ofTheProgram()));
 
         $failure = self::failureOf(static fn() => $transaction->run(
             static fn(): int => $transaction->execute('DELETE FROM names'),

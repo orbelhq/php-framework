@@ -49,7 +49,7 @@ final readonly class CoreSettings
 
     public function check(): void
     {
-        $this->port();
+        $this->refuseOpenMetrics();
         $this->workerMetricsAddress();
         $this->logger();
         $this->connections();
@@ -76,12 +76,45 @@ final readonly class CoreSettings
         return $this->number(SettingName::Port, 8_000, 65_535);
     }
 
-    /** @return string where the worker shows its health and its numbers, never to the callers of the API */
+    private function refuseOpenMetrics(): void
+    {
+        if ($this->port() === $this->metricsPort()) {
+            throw new InvalidArgumentException(
+                'PORT and METRICS_PORT have the same number, so the callers of the API would read the metrics. '
+                . 'Change METRICS_PORT (O17).',
+            );
+        }
+    }
+
+    /** @return string of the internal network, never the one of the callers of the API (O17) */
+    public function metricsHost(): string
+    {
+        return $this->values->text(SettingName::MetricsHost, '127.0.0.1');
+    }
+
+    public function metricsPort(): int
+    {
+        return $this->number(SettingName::MetricsPort, 9_464, 65_535);
+    }
+
+    /** @return string where the worker shows its health and its numbers */
     public function workerMetricsAddress(): string
     {
-        $host = $this->values->text(SettingName::MetricsHost, '127.0.0.1');
+        return $this->onTheInternalNetwork($this->number(SettingName::MetricsWorkerPort, 9_465, 65_535));
+    }
 
-        return "{$host}:{$this->number(SettingName::MetricsWorkerPort, 9_465, 65_535)}";
+    /** @return string where the server shows its numbers */
+    public function metricsAddress(): string
+    {
+        return $this->onTheInternalNetwork($this->metricsPort());
+    }
+
+    /** An IPv6 address takes brackets before its port. */
+    private function onTheInternalNetwork(int $port): string
+    {
+        $host = $this->metricsHost();
+
+        return str_contains($host, ':') ? "[{$host}]:{$port}" : "{$host}:{$port}";
     }
 
     /** @return int how many requests use the database at once */

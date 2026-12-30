@@ -13,7 +13,6 @@ use Orbel\Observability\Log;
 use Orbel\Observability\LogRecord;
 use Orbel\Observability\MemoryLimit;
 use Orbel\Observability\Steps;
-use Throwable;
 
 /** @internal */
 final class Server
@@ -35,27 +34,41 @@ final class Server
         private readonly Closure $response,
         private readonly Closure $workAfterAnAnswer,
         private readonly Closure $stopWaiting,
-        private readonly bool $isLocal,
-        private readonly Proxies $proxies,
-        private readonly Origins $origins,
+        private readonly Exchanges $exchanges,
         private readonly MemoryLimit $memory,
     ) {}
 
     public function run(Steps $start): void
     {
+        $this->prepare();
+        $start->record();
+        self::sayOnce('sys_startup', 'The server is ready', [...$start->fields(), ...$this->memory->fields()]);
+        $this->answerEachRequest();
+        self::sayOnce('sys_shutdown', 'The server stops');
+        Log::stop();
+    }
+
+    /** For a thread that only helps the ones of the API, which say when the server starts and stops. */
+    public function runInSilence(): void
+    {
+        $this->prepare();
+        $this->answerEachRequest();
+        Log::stop();
+    }
+
+    private function prepare(): void
+    {
         ini_set('display_errors', '0');
         $this->memory->apply();
         register_shutdown_function($this->handleFatalError(...));
-        $start->record();
-        self::sayOnce('sys_startup', 'The server is ready', [...$start->fields(), ...$this->memory->fields()]);
+    }
 
+    private function answerEachRequest(): void
+    {
         while (frankenphp_handle_request($this->serve(...))) {
             // The time limit of a request does not count while nobody asks.
             set_time_limit(0);
         }
-
-        self::sayOnce('sys_shutdown', 'The server stops');
-        Log::stop();
     }
 
     /**
@@ -72,15 +85,14 @@ final class Server
 
     private function serve(): void
     {
-        $request = $this->request();
-        $exchange = new Exchange($request, $this->isLocal, $this->origins);
+        $exchange = $this->exchanges->open();
         $this->exchange = $exchange;
         $this->isWorking = true;
 
-        Log::withContext($exchange->context(), function () use ($exchange, $request): void {
+        Log::withContext($exchange->context(), function () use ($exchange): void {
             // What the code prints would come before the answer.
             ob_start();
-            $outcome = ($this->response)($request, $exchange->steps);
+            $outcome = ($this->response)($exchange->request, $exchange->steps);
             self::discardOutput();
             $exchange->send($outcome->response);
             // The caller has its answer now, before the log is written.
@@ -127,38 +139,6 @@ final class Server
     {
         while (ob_get_level() > 0) {
             ob_end_clean();
-        }
-    }
-
-    private function request(): Request
-    {
-        $headers = [];
-
-        foreach (array_filter(getallheaders(), is_string(...)) as $name => $value) {
-            // PHP makes a number of a name such as `123`.
-            $headers[strtolower((string) $name)] = $value;
-        }
-
-        $method = $_SERVER['REQUEST_METHOD'] ?? null;
-        $url = $_SERVER['REQUEST_URI'] ?? null;
-        $connected = $_SERVER['REMOTE_ADDR'] ?? null;
-
-        return new Request(
-            is_string($method) ? $method : '',
-            is_string($url) ? $url : '',
-            $headers,
-            self::body(...),
-            $this->proxies->clientIp(is_string($connected) ? $connected : '', $headers['x-forwarded-for'] ?? ''),
-        );
-    }
-
-    private static function body(int $maxBytes): string
-    {
-        try {
-            return (string) file_get_contents('php://input', length: max(0, $maxBytes));
-        } catch (Throwable) {
-            // FrankenPHP refuses to read a body that the caller did not finish.
-            throw new Problem(400, 'invalid_json', 'The body stopped before its end.');
         }
     }
 }

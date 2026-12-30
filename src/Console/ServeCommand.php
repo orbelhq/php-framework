@@ -37,6 +37,8 @@ final readonly class ServeCommand implements Command
         }
 
         $this->refuseMissingFile();
+        FreePort::check("0.0.0.0:{$this->settings->port()}", 'PORT');
+        FreePort::check($this->settings->metricsAddress(), 'METRICS_PORT');
         $this->database->tolerateSilence($this->checkDatabase(...));
 
         $words === [] ? $this->serve() : ($this->worker)()->runWithServer($this->serve(...));
@@ -64,9 +66,13 @@ final readonly class ServeCommand implements Command
             // Without it, glibc keeps the 19 MB of each password for its thread, and 16 threads fill 256 MB (M10).
             'MALLOC_MMAP_THRESHOLD_' => '131072',
             ...getenv(),
+            // The Caddyfile alone gives another name, so that no setting opens the metrics to the callers of the API.
+            'THREAD' => 'api',
             'PUBLIC_FOLDER' => $this->folder,
             'DATABASE_CONNECTIONS' => (string) $this->settings->connections(),
             'PORT' => (string) $this->settings->port(),
+            'METRICS_HOST' => $this->settings->metricsHost(),
+            'METRICS_PORT' => (string) $this->settings->metricsPort(),
             'SHUTDOWN_DELAY' => $this->settings->isLocal() ? '0s' : '5s',
         ]);
     }

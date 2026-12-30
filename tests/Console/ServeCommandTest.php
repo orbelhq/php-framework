@@ -17,6 +17,7 @@ use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -61,7 +62,7 @@ final class ServeCommandTest extends TestCase
     public function testStopsWhenTheSessionsMovedWithoutTheWordMigrate(): void
     {
         $base = TestDatabase::empty('sqlite:');
-        $site = new WitnessSite('request-order', $base);
+        $site = new WitnessSite('request-order', $base, self::freePorts());
         $base->prepare('DELETE FROM session_store');
 
         $this->expectException(LogicException::class);
@@ -96,7 +97,8 @@ final class ServeCommandTest extends TestCase
     {
         $logs = Reader::ofTheLogs();
         $port = substr(Service::closed(), 10);
-        $site = new WitnessSite('jobs', TestDatabase::empty('sqlite:'), ['METRICS_WORKER_PORT' => $port]);
+        $ports = [...self::freePorts(), 'METRICS_WORKER_PORT' => $port];
+        $site = new WitnessSite('jobs', TestDatabase::empty('sqlite:'), $ports);
 
         try {
             $site->command('serve', '--with-worker');
@@ -111,6 +113,27 @@ final class ServeCommandTest extends TestCase
         );
     }
 
+    #[TestWith(['PORT'])]
+    #[TestWith(['METRICS_PORT'])]
+    public function testRefusesAPortThatAnotherServerUses(string $setting): void
+    {
+        $taken = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertNotFalse($taken);
+        $port = substr((string) stream_socket_get_name($taken, remote: false), 10);
+        $site = new WitnessSite('jobs', TestDatabase::empty('sqlite:'), [...self::freePorts(), $setting => $port]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("Change {$setting}.");
+
+        $site->command('serve');
+    }
+
+    /** @return array<string, string> */
+    private static function freePorts(): array
+    {
+        return ['PORT' => substr(Service::closed(), 10), 'METRICS_PORT' => substr(Service::closed(), 10)];
+    }
+
     private static function serve(
         DatabaseCheck $check,
         string $folder = __DIR__ . '/../Witness/public',
@@ -118,7 +141,9 @@ final class ServeCommandTest extends TestCase
     ): void {
         $worker = static fn(): WorkerCommand => self::fail('Nobody asked for the worker.');
 
-        new ServeCommand(new CoreSettings([]), $check, $folder, $sessionStore, $worker)
+        $settings = new CoreSettings(self::freePorts());
+
+        new ServeCommand($settings, $check, $folder, $sessionStore, $worker)
             ->run([], static function (): void {});
     }
 }

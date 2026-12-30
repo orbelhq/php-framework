@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Jobs;
 
+use Orbel\Observability\Metric;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Source;
@@ -44,22 +46,25 @@ final readonly class JobMetrics
 
     public function __construct(private Source $database, private Engine $engine) {}
 
-    /** @return string in the text format of Prometheus */
-    public function text(): string
+    public function measure(Metrics $metrics): void
     {
-        $text = '';
-
         foreach ($this->rows(self::COUNT) as $row) {
-            $text .= self::gauge('events_pending', (string) $row->integer('pending'))
-                . self::gauge('events_oldest_pending_seconds', self::age($row))
-                . self::gauge('events_dead', (string) $row->integer('dead'));
+            $metrics->set(Metric::JobsPending, $row->integer('pending'));
+            $metrics->set(Metric::OldestJobPending, self::age($row));
+            $metrics->set(Metric::JobsDead, $row->integer('dead'));
         }
 
         foreach ($this->rows(self::BLOCKED) as $row) {
-            $text .= self::gauge('events_blocked_seconds', self::age($row));
+            $metrics->set(Metric::JobsBlocked, self::age($row));
         }
+    }
 
-        return $text;
+    /** For a project that has no background work, and so no table. */
+    public static function measureNothing(Metrics $metrics): void
+    {
+        foreach ([Metric::JobsPending, Metric::OldestJobPending, Metric::JobsDead, Metric::JobsBlocked] as $metric) {
+            $metrics->set($metric, 0);
+        }
     }
 
     /** @return list<Row> */
@@ -68,19 +73,15 @@ final readonly class JobMetrics
         return $this->database->rows(Statement::of(sprintf($sql, $this->engine->currentTime()), []));
     }
 
-    private static function gauge(string $name, string $value): string
-    {
-        return "# TYPE {$name} gauge\n{$name} {$value}\n";
-    }
-
-    private static function age(Row $row): string
+    /** @return float in seconds */
+    private static function age(Row $row): float
     {
         if ($row->isEmpty('oldest')) {
-            return '0';
+            return 0;
         }
 
         $milliseconds = (int) $row->time('now')->format('Uv') - (int) $row->time('oldest')->format('Uv');
 
-        return sprintf('%.3F', max(0, $milliseconds) / 1_000);
+        return max(0, $milliseconds) / 1_000;
     }
 }

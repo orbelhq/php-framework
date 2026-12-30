@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Tests\Jobs;
 
 use Orbel\Jobs\JobDecisions;
-use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\NextAttempt;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -17,17 +16,14 @@ final class JobMetricsTest extends TestCase
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testSaysThatNothingWaits(string $server): void
     {
-        self::assertSame(<<<'TEXT'
-            # TYPE events_pending gauge
-            events_pending 0
-            # TYPE events_oldest_pending_seconds gauge
-            events_oldest_pending_seconds 0
-            # TYPE events_dead gauge
-            events_dead 0
-            # TYPE events_blocked_seconds gauge
-            events_blocked_seconds 0
+        preg_match_all('/^events_.*/m', self::text(TestDatabase::withCrates($server)), $numbers);
 
-            TEXT, self::text(TestDatabase::withCrates($server)));
+        self::assertEqualsCanonicalizing([
+            'events_pending 0',
+            'events_oldest_pending_seconds 0',
+            'events_dead 0',
+            'events_blocked_seconds 0',
+        ], $numbers[0]);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -186,7 +182,7 @@ final class JobMetricsTest extends TestCase
 
     private static function text(TestDatabase $base): string
     {
-        return new JobMetrics($base->readSide, $base->connection->engine)->text();
+        return JobsPage::of($base)->text();
     }
 
     private static function age(TestDatabase $base): float

@@ -64,6 +64,19 @@ final class Steps
         return self::inMilliseconds(array_sum($this->durations));
     }
 
+    public function seconds(): float
+    {
+        return array_sum($this->durations) / 1e9;
+    }
+
+    public function addTo(Metrics $metrics, string $route): void
+    {
+        foreach ($this->durations as $step => $duration) {
+            $metrics->add(Metric::StepSeconds, [$route, $step], $duration / 1e9);
+            $metrics->add(Metric::StepCount, [$route, $step]);
+        }
+    }
+
     /** @return array<string, float> none when the request was fast */
     public function slowFields(): array
     {

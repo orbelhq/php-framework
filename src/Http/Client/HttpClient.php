@@ -23,6 +23,7 @@ final readonly class HttpClient implements Client
         private CallTime $time,
         private JobCalls $jobCalls,
         private Breaker $breaker,
+        private CallMetrics $metrics,
     ) {}
 
     #[Override]
@@ -58,8 +59,9 @@ final readonly class HttpClient implements Client
     {
         $service = $address->hostAndPort;
         $transfer = new Transfer($address, $end, $request->limits->megabytes);
-        $response = $this->watched($service, fn(): HttpResponse => $transfer->run($request, ($this->traceparent)()));
-        $this->note($service, $response);
+        $start = hrtime(true);
+        $response = $this->watched($service, fn() => $transfer->run($request, ($this->traceparent)()));
+        $this->note($service, $start, $response);
 
         return $response->orThrow("{$service} answered {$response->status}.");
     }
@@ -71,17 +73,20 @@ final readonly class HttpClient implements Client
      */
     private function watched(string $service, Closure $step): mixed
     {
+        $start = hrtime(true);
+
         try {
             return $step();
         } catch (ServiceFailed|ServiceUnavailable $error) {
-            $this->note($service, $error->response);
+            $this->note($service, $start, $error->response);
 
             throw $error;
         }
     }
 
-    private function note(string $service, ?HttpResponse $response): void
+    private function note(string $service, int $start, ?HttpResponse $response): void
     {
+        $this->metrics->observe($service, $start, $response);
         $response !== null && $response->status < 500
             ? $this->breaker->noteAnswer($service)
             : $this->breaker->noteFailure($service);

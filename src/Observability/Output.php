@@ -39,19 +39,22 @@ final class Output
         return new self($stream !== false ? $stream : throw new RuntimeException('The standard output does not open.'));
     }
 
-    public function write(string $line): void
+    /** @return bool false when the line is lost: only this moment knows it */
+    public function write(string $line): bool
     {
         $this->flush();
 
         if ($this->size + strlen($line) > self::KEPT_BYTES) {
             $this->dropped++;
 
-            return;
+            return false;
         }
 
         $this->waiting->enqueue($line);
         $this->size += strlen($line);
         $this->flush();
+
+        return true;
     }
 
     public function close(): void

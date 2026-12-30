@@ -62,6 +62,7 @@
         "ext-sockets": "*",
         "ext-uri": "*",
         "dragonmantank/cron-expression": "^3.6",
+        "promphp/prometheus_client_php": "^2.15",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
         "psr/simple-cache": "^3.0"

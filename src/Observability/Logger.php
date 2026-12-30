@@ -14,12 +14,16 @@ final class Logger
     /** @var array<string, mixed> */
     private array $context = [];
 
+    private readonly Metrics $metrics;
+
     public function __construct(
         private readonly Output $output,
         public readonly ServiceResource $service = new ServiceResource(),
         private readonly Level $lowest = Level::Info,
         public readonly HiddenFields $hidden = new HiddenFields(),
-    ) {}
+    ) {
+        $this->metrics = Metrics::ofTheProgram();
+    }
 
     public function write(LogRecord $record): void
     {
@@ -30,7 +34,8 @@ final class Logger
         $time = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $fields = $record->fields([...$this->service->fields(), ...$this->context]);
 
-        $this->output->write(JsonLine::of(['timestamp' => $time->format('Y-m-d\TH:i:s.v\Z')] + $fields));
+        $isKept = $this->output->write(JsonLine::of(['timestamp' => $time->format('Y-m-d\TH:i:s.v\Z')] + $fields));
+        $this->metrics->add($isKept ? Metric::LogLines : Metric::LogDropped, [$record->level->value]);
     }
 
     /**

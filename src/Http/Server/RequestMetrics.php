@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http\Server;
+
+use Orbel\Http\Message\Request;
+use Orbel\Observability\Metric;
+use Orbel\Observability\Metrics;
+use Orbel\Observability\RequestStep;
+use Orbel\Observability\Steps;
+
+/**
+ * Counts each request once it has its answer.
+ *
+ * @internal
+ */
+final readonly class RequestMetrics
+{
+    /** Any other method has one label, because a caller can invent them without end (O19). */
+    private const array METHODS = [
+        'GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE', 'QUERY',
+    ];
+
+    public function __construct(private Metrics $metrics) {}
+
+    public function count(Request $request, Outcome $outcome, Steps $steps): void
+    {
+        $method = in_array($request->method, self::METHODS, true) ? $request->method : '_OTHER';
+        $labels = [$method, $outcome->route, (string) $outcome->response->status];
+
+        $this->metrics->observe(Metric::RequestDuration, $steps->seconds(), $labels);
+        $steps->addTo($this->metrics, $outcome->route);
+    }
+
+    /**
+     * Shows zero for each step of each route, before its first request (O18).
+     *
+     * @param list<string> $routes
+     */
+    public function announce(array $routes): void
+    {
+        foreach ($routes as $route) {
+            foreach (RequestStep::cases() as $step) {
+                $this->metrics->add(Metric::StepSeconds, [$route, $step->value], 0);
+                $this->metrics->add(Metric::StepCount, [$route, $step->value], 0);
+            }
+        }
+    }
+}

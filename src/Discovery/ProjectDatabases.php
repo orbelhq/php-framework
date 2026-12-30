@@ -6,8 +6,8 @@ namespace Orbel\Discovery;
 
 use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
-use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\StoredJobs;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseCheck;
@@ -28,12 +28,15 @@ final readonly class ProjectDatabases
 
     public ReadSide $reads;
 
+    public Metrics $metrics;
+
     public function __construct(
         private CoreSettings $settings,
         private ProjectFolder $project,
         private ProjectNeeds $needs,
         private Substitutes $substitutes,
     ) {
+        $this->metrics = Metrics::ofTheProgram();
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
         $this->transaction = new Transaction($this->main);
         $this->reads = new ReadSide($this->main, $this->replica(), $this->transaction);
@@ -66,11 +69,6 @@ final readonly class ProjectDatabases
         return new DatabaseCheck($this->main, $this->reads, $this->migrations());
     }
 
-    public function jobMetrics(): JobMetrics
-    {
-        return new JobMetrics($this->reads, $this->main->engine);
-    }
-
     public function storedJobs(): StoredJobs
     {
         return new StoredJobs($this->reads, $this->main->engine);
@@ -88,6 +86,6 @@ final readonly class ProjectDatabases
 
         $engine = DatabaseUrl::engine($setting->value, $address, $this->settings->allowedPrivateHosts());
 
-        return new Connection(($this->substitutes->engine)($engine));
+        return new Connection(($this->substitutes->engine)($engine), $this->metrics);
     }
 }

@@ -24,6 +24,14 @@ final class Orbel
 
         $start->enter(StartStep::Discovery);
         $project = new CompositionRoot($settings, new ProjectFolder($root));
+
+        // The Caddyfile gives this name to the only thread that shows the metrics.
+        if (($_SERVER['THREAD'] ?? '') === 'metrics') {
+            $project->servers->ofTheMetrics()->runInSilence();
+
+            return;
+        }
+
         $server = $project->server($start);
 
         $start->enter(StartStep::Listen);

@@ -22,7 +22,11 @@ final readonly class SqlOutbox implements Outbox
 {
     private const int MAX_BYTES = 64 << 10;
 
-    public function __construct(private Transaction $transaction, private Listeners $listeners) {}
+    public function __construct(
+        private Transaction $transaction,
+        private Listeners $listeners,
+        private EventMetrics $metrics,
+    ) {}
 
     #[Override]
     public function add(string $aggregate, array $events): void
@@ -47,6 +51,7 @@ final readonly class SqlOutbox implements Outbox
         }
 
         new TableWriter($this->transaction, 'background_jobs')->insert($jobs);
+        $this->metrics->countOnceStored($events, $this->transaction);
     }
 
     /**

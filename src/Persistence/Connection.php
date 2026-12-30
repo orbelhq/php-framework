@@ -8,6 +8,8 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
+use Orbel\Observability\Metric;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;
@@ -27,11 +29,12 @@ final class Connection implements Source
 
     public private(set) Engine $engine;
 
-    private ?OpenConnection $server = null;
+    private readonly ThreadConnection $held;
 
-    public function __construct(private readonly Engine $usual)
+    public function __construct(private readonly Engine $usual, private readonly Metrics $metrics)
     {
         $this->engine = $usual;
+        $this->held = new ThreadConnection($metrics);
     }
 
     /**
@@ -52,13 +55,19 @@ final class Connection implements Source
         }
 
         // MySQL takes its limit when it opens.
-        [$this->engine, $this->server] = [$engine, null];
+        $this->replaceEngine($engine);
 
         try {
             return $work();
         } finally {
-            [$this->engine, $this->server] = [$this->usual, null];
+            $this->replaceEngine($this->usual);
         }
+    }
+
+    private function replaceEngine(Engine $engine): void
+    {
+        $this->engine = $engine;
+        $this->held->close();
     }
 
     #[Override]
@@ -92,7 +101,7 @@ final class Connection implements Source
      */
     private function withReconnection(Closure $work): mixed
     {
-        $wasOpen = $this->server !== null;
+        $wasOpen = $this->held->server !== null;
         $start = hrtime(true);
 
         try {
@@ -114,7 +123,17 @@ final class Connection implements Source
 
     public function begin(Isolation $isolation): void
     {
-        $this->withReconnection(fn() => array_map($this->script(...), $this->engine->begin($isolation)));
+        $statements = $this->engine->begin($isolation);
+        $begin = fn() => array_map($this->script(...), $statements);
+
+        $this->withReconnection(fn() => $this->withDatabaseErrors('BEGIN', $begin));
+        $this->held->beginTransaction();
+    }
+
+    public function commit(): void
+    {
+        $this->script('COMMIT');
+        $this->held->endTransaction();
     }
 
     public function script(string $sql): void
@@ -166,21 +185,25 @@ final class Connection implements Source
     public function rollBack(): void
     {
         try {
-            $this->server?->run('ROLLBACK');
+            $this->held->server?->run('ROLLBACK');
         } catch (SqlError) {
-            $this->server = null;
+            $this->held->close();
+        } finally {
+            $this->held->endTransaction();
         }
     }
 
     public function close(): void
     {
-        $this->server = null;
+        $this->held->endTransaction();
+        $this->held->close();
     }
 
     /** For a request that stops in the middle of a statement. */
     public function stopWaiting(): void
     {
-        $this->server?->stopWaiting();
+        $this->held->server?->stopWaiting();
+        $this->close();
     }
 
     private function result(Statement $statement): Result
@@ -195,13 +218,22 @@ final class Connection implements Source
      */
     private function timed(string $sql, Closure $work): mixed
     {
-        $start = hrtime(true);
+        return $this->withDatabaseErrors($sql, function (OpenConnection $server) use ($sql, $work): mixed {
+            $start = hrtime(true);
 
-        try {
-            return $this->withDatabaseErrors($sql, $work);
-        } finally {
-            SlowStatement::notice($sql, $start);
-        }
+            try {
+                return $work($server);
+            } finally {
+                $this->measure($sql, $start);
+            }
+        });
+    }
+
+    private function measure(string $sql, int $start): void
+    {
+        $labels = [$this->engine->name(), StatementName::of($sql)];
+        $this->metrics->observe(Metric::StatementDuration, (hrtime(true) - $start) / 1e9, $labels);
+        SlowStatement::notice($sql, $start);
     }
 
     /**
@@ -211,19 +243,21 @@ final class Connection implements Source
      */
     private function withDatabaseErrors(string $sql, Closure $work): mixed
     {
-        $server = $this->open();
+        $server = $this->held->take($this->open(...));
 
         try {
             return $work($server);
         } catch (SqlError $error) {
             throw $this->explain($error, $sql);
+        } finally {
+            $this->held->giveBack();
         }
     }
 
     private function open(): OpenConnection
     {
         try {
-            return $this->server ??= $this->engine->open();
+            return $this->engine->open();
         } catch (SqlError $error) {
             // It quotes the address and never what a person sent, because nothing is sent yet.
             throw new DatabaseError(Failure::ConnectionLost, $error, $error->sentence);
@@ -235,11 +269,11 @@ final class Connection implements Source
         $failure = $this->engine->failure($error);
 
         if ($failure === Failure::ConnectionLost) {
-            $this->server = null;
+            $this->held->close();
         }
 
-        $key = $failure === Failure::Duplicate && $this->server !== null
-            ? $this->engine->key($this->server, $error)
+        $key = $failure === Failure::Duplicate && $this->held->server !== null
+            ? $this->engine->key($this->held->server, $error)
             : '';
 
         return new DatabaseError($failure, $error, $sql, $key);

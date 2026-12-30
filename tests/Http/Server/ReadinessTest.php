@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Server\Readiness;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\Engine\Engine;
@@ -48,7 +49,7 @@ final class ReadinessTest extends TestCase
         $migrations = Migrations::of($base->connection, TestDatabase::folder());
         $engine = self::createStub(Engine::class);
         $engine->method('unsafeReason')->willReturn('fsync is off');
-        $check = new DatabaseCheck(new Connection($engine), $base->readSide, $migrations);
+        $check = new DatabaseCheck(new Connection($engine, Metrics::ofTheProgram()), $base->readSide, $migrations);
 
         $answer = new Readiness($check, null)->answer();
 

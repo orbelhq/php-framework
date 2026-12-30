@@ -179,6 +179,23 @@ final class LogTest extends TestCase
         self::assertSame(1, $output->dropped);
     }
 
+    public function testCountsTheLinesOfEachLevelAndTheOnesThatAreLost(): void
+    {
+        apcu_clear_cache();
+        Reader::ofTheLogs();
+        Log::warn('order.late', 'An order is late');
+        Log::debug('order.read', 'Nobody asked for this level');
+
+        array_map(static fn() => Log::info('order.paid', str_repeat('x', 1_000)), range(1, 1_000));
+
+        $text = ProgramPage::text();
+        self::assertStringContainsString("log_lines_total{level=\"warn\"} 1\n", $text);
+        self::assertStringNotContainsString('debug', $text);
+        preg_match_all('/^log_(?:lines|dropped)_total\{level="info"\} (\d+)$/m', $text, $counts);
+        self::assertSame(1_000, array_sum($counts[1]));
+        self::assertNotContains('0', $counts[1]);
+    }
+
     private static function start(HiddenFields $hidden = new HiddenFields()): Reader
     {
         $reader = Reader::open();

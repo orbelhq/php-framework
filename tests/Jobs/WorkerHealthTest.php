@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Tests\Jobs;
 
 use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerGroup;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
@@ -33,11 +32,14 @@ final class WorkerHealthTest extends TestCase
         self::assertStringContainsString("events_pending 0\n", $answer->content);
     }
 
-    public function testSaysThatTheNumbersAreNotThereWithoutTheDatabase(): void
+    public function testLeavesOutTheNumbersOfTheJobsWithoutTheDatabase(): void
     {
         $logs = Reader::ofTheLogs();
 
-        self::assertSame(503, self::ask('/metrics', TestDatabase::unreachable())->status);
+        $answer = self::ask('/metrics', TestDatabase::unreachable());
+
+        self::assertSame(200, $answer->status);
+        self::assertStringNotContainsString('events_', $answer->content);
         self::assertSame(['exception'], array_column($logs->lines(), 'event.name'));
     }
 
@@ -45,11 +47,10 @@ final class WorkerHealthTest extends TestCase
     private static function ask(string $path, ?TestDatabase $database = null): OutgoingResponse
     {
         $base = $database ?? TestDatabase::withCrates('sqlite:');
-        $metrics = new JobMetrics($base->readSide, $base->connection->engine);
         $group = new WorkerGroup('', 1, new WorkerSignals(), static function (): void {});
 
         $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
 
-        return new WorkerHealth('', $ready, $metrics)->answer($path, $group);
+        return new WorkerHealth('', $ready, JobsPage::of($base))->answer($path, $group);
     }
 }

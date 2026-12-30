@@ -33,6 +33,13 @@ final class ListenersTest extends TestCase
         self::assertSame(['WrapBread'], array_column($listeners->to(new BreadSold(BreadId::new())), 'name'));
     }
 
+    public function testNamesTheEventsOfTheProject(): void
+    {
+        $declared = Declared::by(static fn(): Listen => Listen::to('BreadSold', WrapBread::class));
+
+        self::assertSame(['BreadSold'], Listeners::of($declared, [BreadSold::class])->events());
+    }
+
     public function testRefusesAnEventThatNoDomainHas(): void
     {
         $this->expectRefusal('WrapBread listens to BreadBurnt, that no domain has in Domain/Events (F3).');

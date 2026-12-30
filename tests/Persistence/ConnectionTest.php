@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence;
 
 use LogicException;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\DatabaseUrl;
@@ -12,6 +13,7 @@ use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Statement;
+use Orbel\Tests\Observability\ProgramPage;
 use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
@@ -102,12 +104,24 @@ final class ConnectionTest extends TestCase
         self::assertCount(1, $connection->read(Statement::of('SELECT 1 AS done', [])));
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testMeasuresAStatementByItsNameAndItsDatabase(string $server): void
+    {
+        apcu_clear_cache();
+        $connection = TestDatabase::empty($server)->connection;
+
+        $connection->read(Statement::of('SELECT 1', []));
+
+        $labels = "db_system_name=\"{$connection->engine->name()}\",db_operation_name=\"SELECT\"";
+        self::assertStringContainsString("operation_duration_seconds_count{{$labels}} 1\n", ProgramPage::text());
+    }
+
     public function testDoesNotWaitTwiceForAServerThatAcceptsAndSaysNothing(): void
     {
         $silent = stream_socket_server('tcp://127.0.0.1:0');
         self::assertNotFalse($silent);
         $address = 'mysql://ann:secret@' . stream_socket_get_name($silent, false) . '/shop';
-        $connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []));
+        $connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []), Metrics::ofTheProgram());
         $start = hrtime(true);
 
         try {
@@ -127,7 +141,7 @@ final class ConnectionTest extends TestCase
 
         $this->expectExceptionObject(new LogicException('This database cannot be used: fsync is off.'));
 
-        new Connection($engine)->refuseUnsafeServer();
+        new Connection($engine, Metrics::ofTheProgram())->refuseUnsafeServer();
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

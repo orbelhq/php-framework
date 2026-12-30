@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Tests\Jobs;
 
 use LogicException;
+use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Listeners;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Observability\Log;
+use Orbel\Observability\Metrics;
 use Orbel\Observability\TraceContext;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
@@ -99,7 +101,7 @@ final class SqlOutboxTest extends TestCase
             Declared::by(static fn(): Listen => Listen::to('BreadSold', WrapBread::class)->after('24 hours')),
             [BreadSold::class],
         );
-        $outbox = new SqlOutbox($base->transaction, $listeners);
+        $outbox = new SqlOutbox($base->transaction, $listeners, new EventMetrics(Metrics::empty()));
         $base->transaction->run(static fn() => $outbox->add('breads b1', [new BreadSold(new BreadId('b1'))]));
 
         $job = self::onlyJob($base);
@@ -115,7 +117,7 @@ final class SqlOutboxTest extends TestCase
             Declared::by(static fn(): Listen => Listen::to('BreadSold', WrapBread::class)->anyOrder()),
             [BreadSold::class],
         );
-        $outbox = new SqlOutbox($base->transaction, $listeners);
+        $outbox = new SqlOutbox($base->transaction, $listeners, new EventMetrics(Metrics::empty()));
         $base->transaction->run(static fn() => $outbox->add('breads b1', [new BreadSold(new BreadId('b1'))]));
 
         $job = self::onlyJob($base);
@@ -190,7 +192,7 @@ final class SqlOutboxTest extends TestCase
             Listen::to('BreadBaked', WeighBread::class);
             Listen::to('BreadSold', WrapBread::class);
         }), [BreadBaked::class, BreadSold::class]);
-        $outbox = new SqlOutbox($base->transaction, $listeners);
+        $outbox = new SqlOutbox($base->transaction, $listeners, new EventMetrics(Metrics::empty()));
 
         $base->transaction->run(static fn() => $outbox->add($aggregate, $events));
     }

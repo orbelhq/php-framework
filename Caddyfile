@@ -33,6 +33,21 @@
 	}
 }
 
+# Only the internal network comes here (O17). This thread is never one of the API, so it answers when they all work.
+http://:{$METRICS_PORT} {
+	bind {$METRICS_HOST}
+	root * {$PUBLIC_FOLDER}
+	header -Server
+	rewrite * /index.php
+	php {
+		worker {
+			file {$PUBLIC_FOLDER}/index.php
+			num 1
+			env THREAD metrics
+		}
+	}
+}
+
 http://:{$PORT} {
 	@leaving `{http.shutting_down} == true && {http.request.orig_uri.path} == "/health/ready"`
 	respond @leaving 503

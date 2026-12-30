@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http\Client;
+
+use Orbel\Observability\Metric;
+use Orbel\Observability\Metrics;
+
+/**
+ * Measures how long each service takes to answer (B26).
+ *
+ * @internal
+ */
+final readonly class CallMetrics
+{
+    public function __construct(private Metrics $metrics) {}
+
+    /** @param int $start as `hrtime()` says it */
+    public function observe(string $service, int $start, ?HttpResponse $response): void
+    {
+        // A service that gave no answer has no status.
+        $labels = [ServiceAddress::hostOf($service), (string) $response?->status];
+        $this->metrics->observe(Metric::CallDuration, (hrtime(true) - $start) / 1e9, $labels);
+    }
+}

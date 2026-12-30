@@ -6,6 +6,7 @@ namespace Orbel\Tests\Persistence;
 
 use Orbel\Application\ViewFields;
 use Orbel\Domain\ValueFields;
+use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\DatabaseCheck;
@@ -35,7 +36,7 @@ final readonly class TestDatabase
 
     private function __construct(public string $address, ?self $copy = null)
     {
-        $this->connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []));
+        $this->connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []), Metrics::ofTheProgram());
         $this->transaction = new Transaction($this->connection);
         $this->sent = new SentEvents();
         $this->database = new Database($this->transaction, self::mappings(), $this->sent);

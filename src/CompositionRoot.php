@@ -20,9 +20,11 @@ use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFacades;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectJobs;
+use Orbel\Discovery\ProjectMetrics;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\ProjectObjects;
 use Orbel\Discovery\ProjectRequests;
+use Orbel\Discovery\ProjectServers;
 use Orbel\Discovery\ProjectSessions;
 use Orbel\Discovery\ProjectStores;
 use Orbel\Discovery\Substitutes;
@@ -46,6 +48,10 @@ final readonly class CompositionRoot
     private ProjectDatabases $databases;
 
     private ProjectNeeds $needs;
+
+    private ProjectMetrics $metrics;
+
+    public ProjectServers $servers;
 
     private ProjectSessions $sessions;
 
@@ -73,6 +79,8 @@ final readonly class CompositionRoot
         $clock = $substitutes->clock;
         $this->needs = new ProjectNeeds($settings, $project);
         $this->databases = new ProjectDatabases($settings, $project, $this->needs, $substitutes);
+        $this->metrics = new ProjectMetrics($this->needs, $this->databases);
+        $this->servers = new ProjectServers($settings, $this->databases, $this->metrics);
         $this->stores = new ProjectStores($settings, $this->databases->transaction, $clock);
         $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->stores, $substitutes);
         $this->objects = new ProjectObjects($settings, $this->needs, $this->databases, $this->sessions, $clock);
@@ -139,15 +147,7 @@ final readonly class CompositionRoot
 
     public function server(Steps $start): Server
     {
-        return new Server(
-            $this->app($start)->handle(...),
-            $this->workAfterAnAnswer(...),
-            $this->databases->reads->stopWaiting(...),
-            $this->settings->isLocal(),
-            Proxies::at($this->settings->trustedProxies()),
-            Origins::of($this->settings->allowedOrigins()),
-            $this->settings->memoryLimit(),
-        );
+        return $this->servers->ofTheApi($this->app($start)->handle(...), $this->workAfterAnAnswer(...));
     }
 
     private function workAfterAnAnswer(): void
@@ -184,7 +184,7 @@ final readonly class CompositionRoot
     private function workerCommand(): WorkerCommand
     {
         $address = $this->settings->workerMetricsAddress();
-        $health = new WorkerHealth($address, $this->requests->readiness()->answer(...), $this->databases->jobMetrics());
+        $health = new WorkerHealth($address, $this->requests->readiness()->answer(...), $this->metrics->ofTheWorker());
 
         return $this->commands->worker($this->actions(), $health, $this->settings->memoryLimit());
     }

@@ -10,13 +10,13 @@ use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Jobs\JobMetrics;
 use Orbel\Jobs\WorkerHealth;
 use Orbel\Jobs\WorkerSignals;
 use Orbel\Observability\MemoryLimit;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\Children;
+use Orbel\Tests\Jobs\JobsPage;
 use Orbel\Tests\Jobs\Workshop;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -194,9 +194,8 @@ final class WorkerCommandTest extends TestCase
 
     private static function command(Workshop $workshop, TestDatabase $base, string $files = ''): WorkerCommand
     {
-        $metrics = new JobMetrics($base->readSide, $base->connection->engine);
         $ready = static fn(): OutgoingResponse => new OutgoingResponse(204);
-        $health = new WorkerHealth(Service::closed(), $ready, $metrics);
+        $health = new WorkerHealth(Service::closed(), $ready, JobsPage::of($base));
 
         $files = $files === '' ? Workshop::folder() . '/w' : $files;
 

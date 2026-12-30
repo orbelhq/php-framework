@@ -28,12 +28,13 @@ final class ComponentsTest extends TestCase
         'Container' => ['Discovery'],
         'Decimal' => [],
         'Discovery' => [
-            'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Server', 'Jobs', 'Lock',
+            'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Message', 'Http/Server',
+            'Jobs', 'Lock',
             'Observability', 'Persistence', 'Routing', 'Security',
         ],
         'Domain' => [],
         'Files' => [],
-        'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Validation'],
+        'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Observability', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
             'Application', 'Cache', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Observability',

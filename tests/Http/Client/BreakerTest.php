@@ -6,6 +6,7 @@ namespace Orbel\Tests\Http\Client;
 
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\ServiceUnavailable;
+use Orbel\Tests\Observability\ProgramPage;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -119,6 +120,17 @@ final class BreakerTest extends TestCase
         $breaker->noteAnswer(self::SHOP);
 
         self::assertFalse($breaker->isOpen(self::SHOP));
+    }
+
+    public function testSaysWhichServicesAreNotCalled(): void
+    {
+        self::after(5)->noteAnswer('[2001:db8::1]:8443');
+
+        $text = ProgramPage::text(new Breaker()->measure(...));
+
+        $shown = 'http_client_breaker_open{server_address=';
+        self::assertStringContainsString("{$shown}\"shop.example.com\",server_port=\"443\"} 1\n", $text);
+        self::assertStringContainsString("{$shown}\"2001:db8::1\",server_port=\"8443\"} 0\n", $text);
     }
 
     private static function after(int $failures, Breaker $breaker = new Breaker()): Breaker

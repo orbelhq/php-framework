@@ -6,6 +6,7 @@ namespace Orbel\Discovery;
 
 use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\CallMetrics;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Client\HttpClient;
@@ -50,6 +51,7 @@ final readonly class ProjectFacades
             $this->callTime,
             $this->jobCalls,
             new Breaker(),
+            new CallMetrics($this->databases->metrics),
         )));
 
         if ($this->needs->checksPasswords) {
