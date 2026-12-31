@@ -51,7 +51,7 @@ final class PackagesTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(SignInWithKey::class . ', which is already there (K8).');
 
-        $package->addObjectsTo(
+        $package->objects(
             [SignInWithKey::class => new stdClass()],
             LentServices::to(null),
         );

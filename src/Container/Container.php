@@ -6,8 +6,10 @@ namespace Orbel\Container;
 
 use Closure;
 use LogicException;
+use Orbel\Application\Caller;
 use Orbel\Discovery\ProjectFolder;
 use ReflectionClass;
+use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
 
@@ -25,11 +27,13 @@ final class Container
     /**
      * @param array<class-string, object> $built what the core gives to a project
      * @param array<class-string, OwnObject> $own what each action receives for itself
+     * @param array<class-string, object> $inner what the core calls, such as its actions, and gives to nobody
      */
     public function __construct(
         private readonly ProjectFolder $project,
         private array $built,
         private readonly array $own = [],
+        private readonly array $inner = [],
     ) {
         $this->state = new StateCheck($project);
     }
@@ -37,8 +41,10 @@ final class Container
     /** @param class-string $type */
     public function get(string $type): object
     {
-        if (isset($this->built[$type])) {
-            return $this->built[$type];
+        $known = $this->built[$type] ?? $this->inner[$type] ?? null;
+
+        if ($known !== null) {
+            return $known;
         }
 
         if (isset($this->open[$type])) {
@@ -71,6 +77,12 @@ final class Container
         $type = $parameter->getType();
         $name = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : '';
 
+        if (isset($this->inner[$name])) {
+            throw new LogicException(
+                array_key_last($this->open) . " asks for {$name}, that the core keeps for itself (K11).",
+            );
+        }
+
         if (isset($this->own[$name])) {
             return $this->own[$name]($this->action($name), $this->get(...));
         }
@@ -96,13 +108,23 @@ final class Container
         $receiver = array_key_last($this->open);
         $action = array_key_first($this->open);
 
-        if ($receiver !== null && $action !== null && is_a($receiver, $action, true)) {
+        if ($receiver !== null && $action !== null && is_a($receiver, $action, true) && self::isAction($action)) {
             return $action;
         }
 
         throw new LogicException(
-            "{$receiver} asks for {$asked}, that only an action receives. {$action} takes it instead (I2).",
+            "{$receiver} asks for {$asked}, that only an action receives. Ask for it there (I2).",
         );
+    }
+
+    /** What a route calls: its method `run` begins with the caller (E6). */
+    private static function isAction(string $class): bool
+    {
+        $type = method_exists($class, 'run')
+            ? array_first(new ReflectionMethod($class, 'run')->getParameters())?->getType()
+            : null;
+
+        return $type instanceof ReflectionNamedType && $type->getName() === Caller::class;
     }
 
     /**

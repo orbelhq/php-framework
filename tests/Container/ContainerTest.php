@@ -11,6 +11,8 @@ use Orbel\Application\Caller;
 use Orbel\Container\Container;
 use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Security\ListSessions;
+use Orbel\Security\SessionList;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\RemoveParcel;
@@ -91,7 +93,10 @@ final class ContainerTest extends TestCase
             },
         ]);
 
-        self::assertInstanceOf(Counter::class, $container->get(Carpenter::class)->hammer ?? null);
+        $action = $container->get(Carpenter::class);
+        $caller = new Caller(new DateTimeImmutable());
+
+        self::assertSame(Counter::class, $action instanceof Carpenter ? $action->run($caller) : '');
         self::assertSame([[Carpenter::class, Ruler::class]], $asked);
     }
 
@@ -106,18 +111,36 @@ final class ContainerTest extends TestCase
         $container->get(Joiner::class)->carpenter ?? null;
     }
 
-    public function testNamesTheClassThatPhpDoesNotFind(): void
+    #[TestWith(['Plane', ''], 'a class without the method run')]
+    #[TestWith(['Lathe', 'public function run(string $wood): void {}'], 'a method run without the caller')]
+    public function testRefusesToGiveItToAClassThatIsNotAnAction(string $name, string $method): void
     {
-        $file = (string) tempnam(sys_get_temp_dir(), 'orbel');
-        $constructor = 'public function __construct(Shop\Inc $ink) {}';
-        file_put_contents($file, "<?php class Printer { {$constructor} } return Printer::class;");
-        $class = require $file;
-        unlink($file);
+        $own = [Hammer::class => static fn(): Counter => new Counter()];
+        $container = new Container(new ProjectFolder(__DIR__ . '/Workshop'), [], $own);
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Printer asks for $ink. PHP does not find Shop\Inc (I2).');
+        $this->expectExceptionMessage('Hammer, that only an action receives.');
 
-        self::workshop()->get(is_string($class) && class_exists($class) ? $class : self::fail());
+        $container->get(self::classAsking($name, Hammer::class, $method));
+    }
+
+    public function testRefusesToGiveAnActionOfTheCore(): void
+    {
+        $list = new ListSessions(self::createStub(SessionList::class));
+        $container = new Container(new ProjectFolder(__DIR__ . '/Workshop'), [], inner: [ListSessions::class => $list]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Spy asks for Orbel\Security\ListSessions, that the core keeps');
+
+        $container->get(self::classAsking('Spy', ListSessions::class));
+    }
+
+    public function testNamesTheClassThatPhpDoesNotFind(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Printer asks for $asked. PHP does not find Shop\Inc (I2).');
+
+        self::workshop()->get(self::classAsking('Printer', 'Shop\Inc'));
     }
 
     public function testBuildsOneObjectForAllThatNeedIt(): void
@@ -143,6 +166,18 @@ final class ContainerTest extends TestCase
         $this->expectException(ParcelLineEmpty::class);
 
         self::remove($action);
+    }
+
+    /** @return class-string */
+    private static function classAsking(string $name, string $asked, string $method = ''): string
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'orbel');
+        $constructor = "public function __construct({$asked} \$asked) {}";
+        file_put_contents($file, "<?php class {$name} { {$constructor} {$method} } return {$name}::class;");
+        $class = require $file;
+        unlink($file);
+
+        return is_string($class) && class_exists($class) ? $class : self::fail();
     }
 
     private static function remove(object $action): void

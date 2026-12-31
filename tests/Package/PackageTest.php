@@ -10,6 +10,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Http\Message\IncomingBody;
+use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Observability\Steps;
@@ -17,6 +18,8 @@ use Orbel\Routing\Route;
 use Orbel\Tests\Jobs\Workshop;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Package\Keyring\CountKeys;
+use Orbel\Tests\Package\Keyring\LentKeys;
 use Orbel\Tests\Package\Keyring\LoseKey;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
@@ -123,6 +126,19 @@ final class PackageTest extends TestCase
         self::assertTrue($lost?->asksRecentLogin);
     }
 
+    public function testLetsAProjectReceiveWhatThePackageOffers(): void
+    {
+        self::assertSame(204, self::startWithAClassThatReceives(LentKeys::class)->status);
+    }
+
+    public function testKeepsTheOtherObjectsOfThePackageForTheCore(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('LockDoor asks for ' . CountKeys::class . ', that the core keeps');
+
+        self::startWithAClassThatReceives(CountKeys::class);
+    }
+
     public function testServesTheRoutesThatNameItsActionsWithoutAnyLine(): void
     {
         InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
@@ -154,6 +170,26 @@ final class PackageTest extends TestCase
         $command === null ? self::fail('Nothing prepares the database.') : $command();
 
         self::assertSame(['KEYRING_COLOUR'], array_column($logs->lines(), 'setting.given'));
+    }
+
+    /** @param class-string $received */
+    private static function startWithAClassThatReceives(string $received): OutgoingResponse
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $folder = KeyringProject::folder();
+        file_put_contents("{$folder}/src/Shop/EntryPoints/LockRoutes.php", <<<PHP
+            <?php
+            final readonly class LockDoor
+            {
+                public function __construct(private {$received} \$keys) {}
+
+                public function run(Orbel\Application\Caller \$caller): void {}
+            }
+            Orbel\Routing\Route::post('/v1/locks', LockDoor::class, 204)->public();
+            PHP);
+        $project = new KeyringProject(TestDatabase::empty('sqlite:'), $folder);
+
+        return $project->post('/v1/locks', '{}');
     }
 
     /** @param array<string, string> $settings */

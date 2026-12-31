@@ -38,10 +38,15 @@ final readonly class ProjectContainer
             Sessions::class => $this->sessions->sessionsFor(...),
         ];
 
+        $inner = [...$this->objects->inner($mappings), ...$this->sessions->secondProofAction($build)];
+        $ofPackages = $this->objects->ofPackages([...$objects, ...$inner], $build);
+        $received = array_intersect_key($ofPackages, array_flip($this->objects->receivedFromPackages()));
+
         return new Container(
             $this->project,
-            $this->objects->withPackages([...$objects, ...$this->sessions->secondProofAction($build)], $build),
+            [...$objects, ...$received],
             $forAnAction,
+            [...$inner, ...array_diff_key($ofPackages, $received)],
         )->get(...);
     }
 }

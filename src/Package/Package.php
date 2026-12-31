@@ -73,6 +73,9 @@ interface Package
     /** @return list<Renewal> */
     public function renewals(Transaction $transaction): array;
 
-    /** @return array<class-string, object> its actions, and what a project can receive from it */
+    /** @return list<class-string> the only ones of its objects that a class of the project can receive (K11) */
+    public function received(): array;
+
+    /** @return array<class-string, object> such as its actions, its notifications, and what a project receives */
     public function objects(Services $core): array;
 }

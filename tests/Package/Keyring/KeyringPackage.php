@@ -143,6 +143,12 @@ final readonly class KeyringPackage implements Package
     }
 
     #[Override]
+    public function received(): array
+    {
+        return [LentKeys::class];
+    }
+
+    #[Override]
     public function objects(Services $core): array
     {
         $sessions = $core->project->sessionsFor(SignInWithKey::class);
@@ -156,6 +162,7 @@ final readonly class KeyringPackage implements Package
             MoveKey::class => new MoveKey($users, $core->callers),
             SignInWithKey::class => new SignInWithKey($core->transaction, $sessions, $users, $this->lines->doors),
             LoseKey::class => new LoseKey($core->outbox, $core->project->sessionsFor(LoseKey::class)),
+            LentKeys::class => new LentKeys($core->outbox),
             ForgetKey::class => new ForgetKey($core->transaction),
         ];
     }
