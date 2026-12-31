@@ -6,6 +6,7 @@ namespace Orbel\Discovery;
 
 use Closure;
 use Orbel\ApiKeys\ApiKeyCallers;
+use Orbel\ApiKeys\SignedRequests;
 use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
@@ -59,7 +60,7 @@ final readonly class ProjectRequests
             $endpoints,
             $runner,
             $this->readiness(),
-            new CallerRecognition($this->sessions->callers, $this->apiKeys()),
+            new CallerRecognition($this->sessions->callers, $this->apiKeys(), $this->signedRequests()),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );
@@ -69,6 +70,13 @@ final readonly class ProjectRequests
     {
         return $this->needs->acceptsApiKeys
             ? new ApiKeyCallers($this->databases->reads, $this->databases->transaction)
+            : null;
+    }
+
+    private function signedRequests(): ?SignedRequests
+    {
+        return $this->needs->acceptsSignedRequests
+            ? new SignedRequests($this->databases->reads, $this->databases->transaction)
             : null;
     }
 

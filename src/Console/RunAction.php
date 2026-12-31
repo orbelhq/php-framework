@@ -59,7 +59,7 @@ final readonly class RunAction implements Command
     {
         $action = ($this->action)($name);
         $method = ActionMethod::of($action::class, 'run');
-        $method->view();
+        $method->views();
         $route = ActionRoute::of($action::class, $this->routes);
         $arguments = ActionFields::of($method, $route->maxItems ?? PageRequest::MAX)->read($fields);
         $caller = Caller::system($this->clock->now());

@@ -11,6 +11,8 @@ use Orbel\Application\View;
 use Orbel\Domain\ListOf;
 use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionType;
+use ReflectionUnionType;
 
 /** @internal */
 final readonly class ActionMethod
@@ -44,30 +46,34 @@ final readonly class ActionMethod
 
     public function givesAPage(): bool
     {
-        return $this->answers() === Page::class;
+        return $this->answers() === [Page::class];
     }
 
     public function givesNothing(): bool
     {
-        return $this->answers() === 'void';
+        return $this->answers() === ['void'];
     }
 
     /**
-     * The documentation describes what an address answers, so its class is known at the start.
+     * The documentation describes what an address answers, so its classes are known at the start.
      *
-     * @return class-string<View>
+     * @return list<class-string<View>> several for `A|B`, and none for `void`
      */
-    public function view(): string
+    public function views(): array
     {
-        $type = $this->givesAPage() ? $this->item() : $this->answers();
+        if ($this->givesNothing()) {
+            return [];
+        }
 
-        return match (true) {
-            is_subclass_of($type, View::class) => $type,
-            $this->givesNothing() => View::class,
-            default => throw new LogicException(
-                "{$this->name()} returns a class that extends View, a Page or void (E9).",
-            ),
-        };
+        $types = $this->givesAPage() ? [$this->item()] : $this->answers();
+        $views = array_values(array_filter(
+            $types,
+            static fn(string $type): bool => is_subclass_of($type, View::class),
+        ));
+
+        return $views !== [] && $views === $types ? $views : throw new LogicException(
+            "{$this->name()} returns a class that extends View, a Page or void (E9).",
+        );
     }
 
     public function name(): string
@@ -83,7 +89,7 @@ final readonly class ActionMethod
             $shapes[] = "{$parameter->getType()} \${$parameter->getName()}";
         }
 
-        return implode(', ', $shapes) . ': ' . $this->answers();
+        return implode(', ', $shapes) . ': ' . implode('|', $this->answers());
     }
 
     private function item(): string
@@ -99,10 +105,15 @@ final readonly class ActionMethod
         return ($this->method->getAttributes(ListOf::class)[0] ?? null)?->newInstance()->type;
     }
 
-    private function answers(): string
+    /** @return list<string> the types that it says */
+    private function answers(): array
     {
         $type = $this->method->getReturnType();
+        $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
 
-        return $type instanceof ReflectionNamedType ? $type->getName() : '';
+        return array_values(array_map(
+            static fn(?ReflectionType $one): string => $one instanceof ReflectionNamedType ? $one->getName() : '',
+            $types,
+        ));
     }
 }

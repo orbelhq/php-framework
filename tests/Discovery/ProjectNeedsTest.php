@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Discovery;
 
+use LogicException;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
@@ -80,6 +81,21 @@ final class ProjectNeedsTest extends TestCase
     {
         self::assertContains(TableModel::ApiKeys, self::tables('/api-keys'));
         self::assertNotContains(TableModel::ApiKeys, self::tables('/accounts'));
+    }
+
+    public function testAsksForTheTableOfTheNoncesWhenARouteAcceptsSignedRequests(): void
+    {
+        self::assertContains(TableModel::SignatureNonces, self::tables('/api-keys'));
+        self::assertNotContains(TableModel::SignatureNonces, self::tables('/accounts'));
+    }
+
+    public function testAsksForTheKeyThatHidesTheSecretsOfTheSignatures(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ENCRYPTION_KEY is missing');
+
+        $project = new ProjectFolder(dirname(__DIR__) . '/Witness/api-keys');
+        new ProjectNeeds(new CoreSettings([]), $project)->encryptionKeys();
     }
 
     public function testAsksForTheTableOfTheWebhooksWhenAServiceSendsThem(): void

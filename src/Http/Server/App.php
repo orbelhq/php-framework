@@ -86,14 +86,13 @@ final readonly class App
 
     private function admitted(RequestScope $scope): AdmittedRequest
     {
-        $request = $scope->request;
         $scope->steps->enter(RequestStep::Caller);
-        $known = $this->callers->of($scope->match->route, $scope->authorization(), $request->clientIp);
+        $known = $this->callers->of($scope);
         $scope->steps->enter(RequestStep::DefaultLimit);
         $scope->limits->countForEveryRoute($known);
 
         $admitted = $this->endpoints->of($scope->match)->admit($scope, $known);
-        $this->callers->noteUse($known);
+        $this->callers->noteUse($scope, $known);
 
         return $admitted;
     }

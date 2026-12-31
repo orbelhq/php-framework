@@ -36,6 +36,11 @@ final readonly class Request
         return hash('sha256', implode("\n", [$this->method, $this->path, $this->query, ($this->body)($maxBytes)]));
     }
 
+    public function has(string $header): bool
+    {
+        return isset($this->headers[strtolower($header)]);
+    }
+
     public function header(string $name): string
     {
         return $this->headers[strtolower($name)] ?? '';

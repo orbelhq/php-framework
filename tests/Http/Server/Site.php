@@ -70,7 +70,7 @@ final readonly class Site
             new Endpoints($all, $endpoints, $endpoints->middlewares([])),
             $runner,
             new Readiness($base->check(), null),
-            new CallerRecognition(new CallerCheck($this->clock, $users), null),
+            new CallerRecognition(new CallerCheck($this->clock, $users), null, null),
             self::limits($base, $requestsPerMinute),
             Origins::of(['https://shop.example.com']),
         );

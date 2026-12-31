@@ -51,14 +51,26 @@ final class ProjectCleaningTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testEmptiesTheKeysThatAreOver(string $server): void
+    public function testEmptiesTheKeysAndTheNoncesThatAreOver(string $server): void
     {
-        $line = "('key', '1', 'ada', 'Till', '" . self::OLD . "', '" . self::OLD . "', NULL)";
-        $base = self::baseWith(['api_keys' => $line], 'api-keys', $server);
+        $line = "('key', '1', 'ada', 'Till', '" . self::OLD . "', '" . self::OLD . "', NULL, NULL)";
+        $nonce = "('nonce', '" . self::OLD . "')";
+        $base = self::baseWith(['api_keys' => $line, 'signature_nonces' => $nonce], 'api-keys', $server);
 
         self::cleaning('api-keys', ['DATABASE_URL' => $base->address])->runWhenDue();
 
-        self::assertSame([], self::tablesWithALine($base, ['api_keys']));
+        self::assertSame([], self::tablesWithALine($base, ['api_keys', 'signature_nonces']));
+    }
+
+    /** The clock of the server that cleans can be ahead. */
+    public function testKeepsANonceThatJustEnded(): void
+    {
+        $line = "('nonce', '" . gmdate('Y-m-d H:i:s', time() - 60) . "')";
+        $base = self::baseWith(['signature_nonces' => $line], 'api-keys', 'sqlite:');
+
+        self::cleaning('api-keys', ['DATABASE_URL' => $base->address])->runWhenDue();
+
+        self::assertSame(['signature_nonces'], self::tablesWithALine($base, ['signature_nonces']));
     }
 
     public function testLeavesTheTablesThatTheProjectNoLongerActivates(): void

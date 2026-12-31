@@ -34,6 +34,8 @@ final readonly class ProjectNeeds
 
     public bool $acceptsApiKeys;
 
+    public bool $acceptsSignedRequests;
+
     /** @var ?class-string<UserProvider> the class that saves the new passwords */
     public ?string $userProvider;
 
@@ -61,6 +63,7 @@ final readonly class ProjectNeeds
         $routes = array_merge(...array_column($files, 'routes'));
         $this->globalMiddlewares = self::globalMiddlewares($files);
         $this->acceptsApiKeys = ApiKeyRoutes::areNeededBy($routes);
+        $this->acceptsSignedRequests = ApiKeyRoutes::acceptSignedRequests($routes);
         $this->routes = $this->opensSessions
             ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
             : SessionRoutes::refuseUnreachable($routes);
@@ -95,6 +98,7 @@ final readonly class ProjectNeeds
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->receivesWebhooks() ? [TableModel::ReceivedWebhooks] : []),
             ...($this->acceptsApiKeys ? [TableModel::ApiKeys] : []),
+            ...($this->acceptsSignedRequests ? [TableModel::SignatureNonces] : []),
             ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
         ];
@@ -115,14 +119,14 @@ final readonly class ProjectNeeds
         ];
     }
 
-    /** @return list<string> the keys of `Crypt`, that a project gives as soon as it uses it */
+    /** @return list<string> the keys of `Crypt`, that a project gives as soon as it needs one */
     public function encryptionKeys(): array
     {
         $keys = $this->settings->encryptionKeys();
 
-        if ($keys === [] && $this->project->calls('Security', 'Crypt')) {
+        if ($keys === [] && ($this->acceptsSignedRequests || $this->project->calls('Security', 'Crypt'))) {
             throw new LogicException(
-                'This project uses Crypt, and ENCRYPTION_KEY is missing. '
+                'This project uses Crypt or SignedRequests, and ENCRYPTION_KEY is missing. '
                 . 'Give 32 bytes in base64, such as the ones of: openssl rand -base64 32 (J56).',
             );
         }

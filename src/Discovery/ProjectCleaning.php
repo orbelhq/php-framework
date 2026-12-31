@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Orbel\ApiKeys\ApiKeyCallers;
+use Orbel\ApiKeys\SignedRequests;
 use Orbel\Cache\DatabaseStore;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Jobs\Cleaning;
@@ -45,15 +46,30 @@ final readonly class ProjectCleaning
             TableModel::Locks => SqlLocks::oldRows(),
             TableModel::IdempotencyKeys => SqlIdempotency::oldRows(),
             TableModel::ReceivedWebhooks => ReceivedWebhooks::oldRows(),
-            TableModel::ApiKeys => ApiKeyCallers::oldRows(),
             TableModel::Cache => DatabaseStore::oldRows(),
-            TableModel::UserSessions => SqlSessions::oldRows(),
-            TableModel::SessionRevocations => SessionRevocations::oldRows(),
+            TableModel::UserSessions,
+            TableModel::SessionRevocations,
+            TableModel::ApiKeys,
+            TableModel::SignatureNonces => self::oldRowsOfTheCallers($table),
             TableModel::TransactionLocks,
             TableModel::ScheduledTasks,
             TableModel::FeatureFlags,
             TableModel::BackgroundJobs,
             TableModel::SessionStore => null,
+        };
+    }
+
+    /**
+     * @param TableModel::UserSessions|TableModel::SessionRevocations
+     *     |TableModel::ApiKeys|TableModel::SignatureNonces $table
+     */
+    private static function oldRowsOfTheCallers(TableModel $table): OldRows
+    {
+        return match ($table) {
+            TableModel::UserSessions => SqlSessions::oldRows(),
+            TableModel::SessionRevocations => SessionRevocations::oldRows(),
+            TableModel::ApiKeys => ApiKeyCallers::oldRows(),
+            TableModel::SignatureNonces => SignedRequests::oldRows(),
         };
     }
 }

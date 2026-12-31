@@ -29,6 +29,21 @@ final readonly class Mistakes
         throw new RuntimeException($caller->now->format('Y'));
     }
 
+    public function bookOrSession(Caller $caller): BookView|NewSession
+    {
+        throw new RuntimeException($caller->now->format('Y'));
+    }
+
+    public function bookOrLoan(Caller $caller): BookView|LoanView
+    {
+        throw new RuntimeException($caller->now->format('Y'));
+    }
+
+    public function bookOrText(Caller $caller): BookView|string
+    {
+        throw new RuntimeException($caller->now->format('Y'));
+    }
+
     /** @return list<string> */
     public function list(Caller $caller): array
     {

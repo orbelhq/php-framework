@@ -7,6 +7,9 @@ namespace Orbel\Tests\Routing;
 use LogicException;
 use Orbel\Routing\ActionMethod;
 use Orbel\Tests\Routing\Library\BookQueries;
+use Orbel\Tests\Routing\Library\BookView;
+use Orbel\Tests\Routing\Library\LoanView;
+use Orbel\Tests\Routing\Library\Mistakes;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -21,5 +24,13 @@ final class ActionMethodTest extends TestCase
         $this->expectExceptionMessage($sentence);
 
         ActionMethod::of($action, 'run');
+    }
+
+    public function testNamesEachViewThatItCanGive(): void
+    {
+        self::assertSame(
+            [BookView::class, LoanView::class],
+            ActionMethod::of(Mistakes::class, 'bookOrLoan')->views(),
+        );
     }
 }
