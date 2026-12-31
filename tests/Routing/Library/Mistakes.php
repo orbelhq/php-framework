@@ -8,6 +8,7 @@ use Orbel\Application\Caller;
 use Orbel\Application\Page;
 use Orbel\Application\PageRequest;
 use Orbel\Application\View;
+use Orbel\Domain\FileId;
 use Orbel\Domain\ListOf;
 use Orbel\Security\NewSession;
 use RuntimeException;
@@ -81,6 +82,16 @@ final readonly class Mistakes
     public function titleTwice(Caller $caller, string $title, BookInput $input): void
     {
         $this->use($caller, $title, $input);
+    }
+
+    public function cover(Caller $caller): FileId
+    {
+        return new FileId($caller->id);
+    }
+
+    public function coverOrNothing(Caller $caller): ?FileId
+    {
+        return $caller->id === '' ? null : new FileId($caller->id);
     }
 
     public function broken(Caller $caller): void

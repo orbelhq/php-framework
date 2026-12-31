@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Message;
 
+use Iterator;
 use LogicException;
 
 final readonly class OutgoingResponse
@@ -22,12 +23,14 @@ final readonly class OutgoingResponse
      * @internal
      * @param array<string, string> $headers
      * @param string $errorCode the code of the error, when there is one
+     * @param ?Iterator<string> $pieces of a large content, in place of `$content`
      */
     public function __construct(
         public int $status,
         public string $content = '',
         public array $headers = [],
         public string $errorCode = '',
+        public ?Iterator $pieces = null,
     ) {}
 
     public function withHeader(string $name, string $value): self

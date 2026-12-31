@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use Orbel\Application\Page;
 use Orbel\Application\View;
+use Orbel\Domain\FileId;
 use Orbel\Domain\ListOf;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -40,6 +41,17 @@ final readonly class ActionMethod
     /** @return Closure(mixed...): (View|Page<View>|null) */
     public function on(object $action): Closure
     {
+        return $this->closureOn($action);
+    }
+
+    /** @return Closure(mixed...): FileId */
+    public function fileOn(object $action): Closure
+    {
+        return $this->closureOn($action);
+    }
+
+    private function closureOn(object $action): Closure
+    {
         // The method of an interface has no body: the one of its implementation does.
         return new ReflectionMethod($action, $this->method->getName())->getClosure($action);
     }
@@ -52,6 +64,17 @@ final readonly class ActionMethod
     public function givesNothing(): bool
     {
         return $this->answers() === ['void'];
+    }
+
+    /** @return list<class-string> as `views()`, or the identifier of the file that it gives */
+    public function shown(): array
+    {
+        return $this->givesAFile() ? [FileId::class] : $this->views();
+    }
+
+    public function givesAFile(): bool
+    {
+        return $this->answers() === [FileId::class] && $this->method->getReturnType()?->allowsNull() === false;
     }
 
     /**

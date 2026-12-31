@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Files;
 
+use Iterator;
 use Orbel\Domain\FileId;
 use Override;
 use RuntimeException;
@@ -28,6 +29,14 @@ final readonly class LocalFileStore implements FileStore
         }
 
         $content->copyTo("{$folder}/{$id->value}");
+    }
+
+    #[Override]
+    public function read(string $batch, FileId $id): Iterator
+    {
+        $stream = fopen("{$this->folderOf($batch)}/{$id->value}", 'r');
+
+        return FilePieces::of($stream === false ? throw new RuntimeException('A stored file is missing.') : $stream);
     }
 
     #[Override]

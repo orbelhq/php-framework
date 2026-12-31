@@ -23,6 +23,14 @@ final class FileNameTest extends TestCase
         self::assertSame($name, FileName::of($given));
     }
 
+    #[TestWith(['bill.pdf', "filename=\"bill.pdf\"; filename*=UTF-8''bill.pdf"], 'a simple name')]
+    #[TestWith(["reçu d'Ada.pdf", "filename=\"re_u d'Ada.pdf\"; filename*=UTF-8''re%C3%A7u%20d%27Ada.pdf"], 'letters')]
+    #[TestWith(['a"b%41\\c', "filename=\"a_b_41_c\"; filename*=UTF-8''a%22b%2541%5Cc"], 'the marks of a header')]
+    public function testWritesANameInAHeader(string $name, string $parameters): void
+    {
+        self::assertSame($parameters, FileName::inHeader($name));
+    }
+
     public function testKeepsTwoHundredCharacters(): void
     {
         self::assertSame(str_repeat('é', 200), FileName::of(str_repeat('é', 201)));

@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use Orbel\Config\Settings;
 use Orbel\Files\ActionFiles;
+use Orbel\Files\StoredFileReader;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
@@ -30,6 +31,7 @@ final readonly class EndpointBuilder
         private RouteTransaction $transaction,
         private ReceivedWebhooks $received,
         private ActionFiles $files,
+        private StoredFileReader $stored,
     ) {}
 
     public function of(Route $route): Endpoint
@@ -45,7 +47,9 @@ final readonly class EndpointBuilder
 
     public function ofAction(Route $route, ActionMethod $call): ActionEndpoint
     {
-        return ActionEndpoint::of($route, $call, $this->build, $this->runner);
+        $answer = $route->sendsFile ? new FileAnswer($this->stored, $route->isPublic) : new ViewAnswer($route);
+
+        return ActionEndpoint::of($route, $call, $this->build, $this->runner, $answer);
     }
 
     /** @param list<class-string> $names */

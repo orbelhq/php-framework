@@ -7,6 +7,7 @@ namespace Orbel\Tests\Http\Server;
 use Closure;
 use Orbel\Cache\RedisClient;
 use Orbel\Config\Settings;
+use Orbel\Files\StoredFileReader;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
@@ -86,6 +87,7 @@ final readonly class Site
             self::transaction($base),
             new ReceivedWebhooks($base->transaction),
             $base->actionFiles,
+            new StoredFileReader($base->readSide, $base->fileStore),
         );
     }
 

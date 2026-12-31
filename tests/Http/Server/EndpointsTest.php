@@ -7,6 +7,7 @@ namespace Orbel\Tests\Http\Server;
 use Closure;
 use LogicException;
 use Orbel\Config\Settings;
+use Orbel\Files\StoredFileReader;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\EndpointBuilder;
@@ -70,6 +71,7 @@ final class EndpointsTest extends TestCase
             $transaction,
             new ReceivedWebhooks($base->transaction),
             $base->actionFiles,
+            new StoredFileReader($base->readSide, $base->fileStore),
         );
     }
 }
