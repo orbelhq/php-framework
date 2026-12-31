@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Closure;
+use Orbel\ApiKeys\ApiKeyPrefix;
+use Orbel\ApiKeys\ApiKeys;
+use Orbel\ApiKeys\CreateApiKey;
+use Orbel\ApiKeys\ListApiKeys;
+use Orbel\ApiKeys\RevokeApiKey;
+use Orbel\ApiKeys\RevokeApiKeys;
 use Orbel\Application\UnitOfWork;
 use Orbel\Config\CoreSettings;
 use Orbel\Config\Settings;
@@ -55,7 +61,24 @@ final readonly class ProjectObjects
             LoggerInterface::class => new PsrLogger(),
             ...$this->sessions->factory->coreActions($reads),
             ...($this->needs->sendsWebhooks ? $this->sending($outbox) : []),
+            ...($this->needs->acceptsApiKeys ? $this->ofTheApiKeys($reads) : []),
             ...$this->substitutes->objects,
+        ];
+    }
+
+    /** @return array<class-string, object> what the addresses of `/v1/api-keys` do, and what a project calls */
+    private function ofTheApiKeys(Reads $reads): array
+    {
+        $transaction = $this->databases->transaction;
+        $apiKeys = new ApiKeys($transaction);
+        $prefix = ApiKeyPrefix::of($this->settings->apiKeyPrefix());
+
+        return [
+            ApiKeys::class => $apiKeys,
+            CreateApiKey::class => new CreateApiKey($transaction, $this->sessions->callers, $prefix),
+            ListApiKeys::class => new ListApiKeys($reads),
+            RevokeApiKey::class => new RevokeApiKey($transaction),
+            RevokeApiKeys::class => new RevokeApiKeys($apiKeys),
         ];
     }
 

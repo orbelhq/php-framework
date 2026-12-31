@@ -17,6 +17,10 @@ final class ComponentsTest extends TestCase
 
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
+        'ApiKeys' => [
+            'Application', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Routing', 'Security',
+            'Validation',
+        ],
         'Application' => ['Decimal', 'Domain'],
         'Cache' => ['Application', 'Observability', 'Persistence'],
         'Clock' => [],
@@ -28,16 +32,15 @@ final class ComponentsTest extends TestCase
         'Container' => ['Discovery'],
         'Decimal' => [],
         'Discovery' => [
-            'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Message', 'Http/Server',
-            'Jobs', 'Lock',
-            'Observability', 'Persistence', 'Routing', 'Security', 'Webhooks',
+            'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Message',
+            'Http/Server', 'Jobs', 'Lock', 'Observability', 'Persistence', 'Routing', 'Security', 'Webhooks',
         ],
         'Domain' => [],
         'Files' => [],
         'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Observability', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
-            'Application', 'Cache', 'Config', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock',
+            'ApiKeys', 'Application', 'Cache', 'Config', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock',
             'Observability', 'Persistence', 'Routing', 'Security', 'Validation', 'Webhooks',
         ],
         'Jobs' => [

@@ -7,6 +7,7 @@ namespace Orbel\Tests\Routing;
 use Closure;
 use Desk\Badges\Application\SignInWithBadge;
 use LogicException;
+use Orbel\ApiKeys\ApiKeys;
 use Orbel\Routing\Route;
 use Orbel\Tests\Http\Server\Site;
 use Orbel\Tests\Routing\Library\AddBook;
@@ -25,6 +26,7 @@ final class RouteCheckTest extends TestCase
     #[DataProvider('wrongAddresses')]
     #[DataProvider('wrongActions')]
     #[DataProvider('wrongSignIns')]
+    #[DataProvider('wrongCallers')]
     #[DataProvider('wrongHeaders')]
     #[DataProvider('wrongLimits')]
     #[DataProvider('wrongIsolations')]
@@ -81,14 +83,27 @@ final class RouteCheckTest extends TestCase
             'J15',
             static fn(): Route => Route::get('/v1/books', Mistakes::class, 'opensASession'),
         ];
-        yield 'a recent sign in that nobody needs' => [
-            'J30',
-            static fn(): Route => self::listLoans('/v1/loans')->public()->recentLogin(),
-        ];
         yield 'a sign in with another name while a feature is closed' => [
             'J15',
             static fn(): Route => Route::post('/v1/badge-sessions', SignInWithBadge::class, 201)
                 ->feature('new-badges', OpenShelf::class),
+        ];
+    }
+
+    /** @return iterable<string, array{string, Closure(): mixed}> */
+    public static function wrongCallers(): iterable
+    {
+        yield 'a recent sign in that nobody needs' => [
+            'J30',
+            static fn(): Route => self::listLoans('/v1/loans')->public()->recentLogin(),
+        ];
+        yield 'a program where anybody can call' => [
+            'J11',
+            static fn(): Route => self::listLoans('/v1/loans')->public()->accepts(ApiKeys::class),
+        ];
+        yield 'a program that would have to sign in' => [
+            'J11',
+            static fn(): Route => self::listLoans('/v1/loans')->accepts(ApiKeys::class)->recentLogin(),
         ];
     }
 

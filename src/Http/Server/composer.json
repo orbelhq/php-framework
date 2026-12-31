@@ -31,6 +31,7 @@
         "ext-filter": "*",
         "ext-redis": "*",
         "ext-uri": "*",
+        "orbel/api-keys": "^4.0",
         "orbel/application": "^4.0",
         "orbel/cache": "^4.0",
         "orbel/config": "^4.0",

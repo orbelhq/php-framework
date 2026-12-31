@@ -13,6 +13,7 @@ use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
+use Orbel\Security\Authentication;
 use Orbel\Security\Counters;
 use Orbel\Security\Servers;
 use Orbel\Tests\Observability\Reader;
@@ -128,9 +129,9 @@ final class RateLimiterTest extends TestCase
         return RouteCollector::in($route, 'The test')->routes[0] ?? self::fail();
     }
 
-    private static function user(string $id): Caller
+    private static function user(string $id): Authentication
     {
-        return new Caller(new DateTimeImmutable('2026-12-30 10:00:00'), $id, '203.0.113.7');
+        return new Authentication(new Caller(new DateTimeImmutable('2026-12-30 10:00:00'), $id, '203.0.113.7'));
     }
 
     /** @return list<string> */

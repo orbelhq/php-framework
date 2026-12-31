@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Architecture;
 
 use FilesystemIterator;
+use Orbel\Domain\SnakeCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -31,7 +32,9 @@ final readonly class Component
     public static function package(string $name): string
     {
         // The class that connects the folders is in none of them.
-        return 'orbel/' . ($name === 'CompositionRoot' ? 'framework' : strtolower(strtr($name, '/', '-')));
+        return $name === 'CompositionRoot'
+            ? 'orbel/framework'
+            : 'orbel/' . str_replace(['_', '/'], '-', SnakeCase::of($name));
     }
 
     private static function name(string $manifest): string

@@ -12,6 +12,7 @@ use Orbel\Http\Message\Problem;
 use Orbel\Routing\Route;
 use Orbel\Security\AccountProtected;
 use Orbel\Security\AccountProtection;
+use Orbel\Security\Authentication;
 use Orbel\Security\Counter;
 use Orbel\Security\DefaultLimit;
 use Orbel\Security\Limit;
@@ -40,24 +41,24 @@ final class RequestLimits
         private readonly AccountProtection $accounts,
     ) {}
 
-    public function countForEveryRoute(Caller $caller): void
+    public function countForEveryRoute(Authentication $known): void
     {
-        $this->everyRoute = $this->default->count($caller);
-        $this->refuseExcess($this->everyRoute, $caller);
+        $this->everyRoute = $this->default->count($known);
+        $this->refuseExcess($this->everyRoute, $known->caller);
     }
 
     /** @param array<mixed> $fields what the caller sent, by name */
-    public function countForThisRoute(Caller $caller, array $fields): void
+    public function countForThisRoute(Authentication $known, array $fields): void
     {
         foreach ($this->ownFirst() as $limit) {
-            $quota = $this->counter->count($limit, $this->key($limit, $caller, $fields), $caller->now);
+            $quota = $this->counter->count($limit, $this->key($limit, $known, $fields), $known->caller->now);
 
             // What remains for a phone number would tell a stranger what somebody else does (H22).
             if ($limit->fieldNames() === []) {
                 $this->thisRoute[] = $quota;
             }
 
-            $this->refuseExcess($quota, $caller);
+            $this->refuseExcess($quota, $known->caller);
         }
     }
 
@@ -67,7 +68,7 @@ final class RequestLimits
      * @param Closure(): T $action
      * @return T
      */
-    public function protectAccount(Caller $caller, array $fields, Closure $action): mixed
+    public function protectAccount(Authentication $known, array $fields, Closure $action): mixed
     {
         $field = $this->route->signInField;
 
@@ -76,9 +77,9 @@ final class RequestLimits
         }
 
         try {
-            return $this->accounts->around(self::part($field, $caller, $fields), $caller, $action);
+            return $this->accounts->around(self::part($field, $known, $fields), $known->caller, $action);
         } catch (AccountProtected $error) {
-            RefusalLog::tooMany($caller, $this->route->path);
+            RefusalLog::tooMany($known->caller, $this->route->path);
 
             throw self::tooMany('account_protected', $error->getMessage(), $error->secondsLeft);
         }
@@ -108,23 +109,23 @@ final class RequestLimits
      *
      * @param array<mixed> $fields
      */
-    private function key(Limit $limit, Caller $caller, array $fields): string
+    private function key(Limit $limit, Authentication $known, array $fields): string
     {
-        $parts = array_map(static fn(string $name): string => self::part($name, $caller, $fields), $limit->per);
+        $parts = array_map(static fn(string $name): string => self::part($name, $known, $fields), $limit->per);
         $where = in_array($limit, $this->signIns, true) ? 'sign-in' : "{$this->route->method} {$this->route->path}";
 
         return hash('sha256', serialize([$where, $limit->requests, $limit->seconds, $parts]));
     }
 
     /** @param array<mixed> $fields */
-    private static function part(string $name, Caller $caller, array $fields): string
+    private static function part(string $name, Authentication $known, array $fields): string
     {
         return match ($name) {
-            Limit::IP => PartitionKey::ip($caller->address),
-            Limit::CALLER => PartitionKey::caller($caller),
+            Limit::IP => PartitionKey::ip($known->caller->address),
+            Limit::CALLER => $known->partition(),
             default => isset($fields[$name])
                 ? PartitionKey::field(Json::text($fields[$name]))
-                : PartitionKey::caller($caller),
+                : $known->partition(),
         };
     }
 

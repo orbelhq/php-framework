@@ -13,7 +13,7 @@ use Orbel\Security\Limit;
 
 final class Route
 {
-    private const array BYTES = ['KB' => 1 << 10, 'MB' => 1 << 20];
+    private const int LARGEST_BODY = 50 << 20;
 
     private const int LONGEST_TIMEOUT = 300;
 
@@ -22,6 +22,12 @@ final class Route
 
     /** @internal */
     public private(set) bool $asksRecentLogin = false;
+
+    /**
+     * @internal
+     * @var list<class-string>
+     */
+    public private(set) array $programs = [];
 
     /** @internal */
     public private(set) int $maxBytes = 1 << 20;
@@ -185,6 +191,18 @@ final class Route
     }
 
     /**
+     * Not only the signed in users, but also the programs that they let in: `->accepts(ApiKeys::class)`.
+     *
+     * @param class-string $program
+     */
+    public function accepts(string $program): self
+    {
+        $this->programs[] = $program;
+
+        return $this;
+    }
+
+    /**
      * Only for the callers that this class allows. With several guards, all must say yes.
      *
      * @param class-string $guard
@@ -318,10 +336,9 @@ final class Route
     /** `->maxBody('5 MB')`: 50 MB at most. */
     public function maxBody(string $size): self
     {
-        $isRead = preg_match('/\A([1-9]\d{0,4}) (KB|MB)\z/', $size, $part) === 1;
-        $bytes = $isRead ? (int) $part[1] * self::BYTES[$part[2]] : 0;
+        $bytes = ByteSize::inBytes($size);
 
-        if ($bytes === 0 || $bytes > 50 * self::BYTES['MB']) {
+        if ($bytes === null || $bytes > self::LARGEST_BODY) {
             throw new LogicException("{$this->path}: write maxBody() as '5 MB' or '500 KB', 50 MB at most (P22).");
         }
 

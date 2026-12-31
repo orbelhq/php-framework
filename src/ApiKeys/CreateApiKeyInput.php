@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\ApiKeys;
+
+use DateTimeImmutable;
+use Orbel\Validation\Length;
+
+/** @internal */
+final class CreateApiKeyInput
+{
+    #[Length(1, 100)]
+    public string $name;
+
+    public ?DateTimeImmutable $expiresAt = null;
+
+    public string $authorization;
+}

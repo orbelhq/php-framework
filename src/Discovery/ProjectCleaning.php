@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use Orbel\ApiKeys\ApiKeyCallers;
 use Orbel\Cache\DatabaseStore;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Jobs\Cleaning;
@@ -26,11 +27,25 @@ final readonly class ProjectCleaning
 
     public function cleaning(): Cleaning
     {
-        $oldRows = array_map(static fn(TableModel $table): ?OldRows => match ($table) {
+        $oldRows = array_map(self::oldRowsOf(...), $this->needs->tables());
+
+        return new Cleaning(
+            $this->databases->reads,
+            $this->databases->main->engine,
+            $this->databases->transaction,
+            array_values(array_filter($oldRows)),
+        );
+    }
+
+    /** @return ?OldRows null when nothing grows old in this table */
+    private static function oldRowsOf(TableModel $table): ?OldRows
+    {
+        return match ($table) {
             TableModel::RateLimits => SqlCounter::oldRows(),
             TableModel::Locks => SqlLocks::oldRows(),
             TableModel::IdempotencyKeys => SqlIdempotency::oldRows(),
             TableModel::ReceivedWebhooks => ReceivedWebhooks::oldRows(),
+            TableModel::ApiKeys => ApiKeyCallers::oldRows(),
             TableModel::Cache => DatabaseStore::oldRows(),
             TableModel::UserSessions => SqlSessions::oldRows(),
             TableModel::SessionRevocations => SessionRevocations::oldRows(),
@@ -39,13 +54,6 @@ final readonly class ProjectCleaning
             TableModel::FeatureFlags,
             TableModel::BackgroundJobs,
             TableModel::SessionStore => null,
-        }, $this->needs->tables());
-
-        return new Cleaning(
-            $this->databases->reads,
-            $this->databases->main->engine,
-            $this->databases->transaction,
-            array_values(array_filter($oldRows)),
-        );
+        };
     }
 }

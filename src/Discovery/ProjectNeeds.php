@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use LogicException;
+use Orbel\ApiKeys\ApiKeyRoutes;
 use Orbel\Config\CoreSettings;
 use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\Listeners;
@@ -30,6 +31,8 @@ final readonly class ProjectNeeds
     public bool $checksPasswords;
 
     public bool $sendsWebhooks;
+
+    public bool $acceptsApiKeys;
 
     /** @var ?class-string<UserProvider> the class that saves the new passwords */
     public ?string $userProvider;
@@ -57,8 +60,9 @@ final readonly class ProjectNeeds
         $files = $entryPoints->routeFiles();
         $routes = array_merge(...array_column($files, 'routes'));
         $this->globalMiddlewares = self::globalMiddlewares($files);
+        $this->acceptsApiKeys = ApiKeyRoutes::areNeededBy($routes);
         $this->routes = $this->opensSessions
-            ? SessionRoutes::addTo($routes)
+            ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
             : SessionRoutes::refuseUnreachable($routes);
         $this->features = Feature::namesIn($this->routes);
         $eventsOfTheCore = $this->sendsWebhooks ? [WebhookGone::class] : [];
@@ -90,6 +94,7 @@ final readonly class ProjectNeeds
             ...($this->settings->stores->cache() === 'database' ? [TableModel::Cache] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
             ...($this->receivesWebhooks() ? [TableModel::ReceivedWebhooks] : []),
+            ...($this->acceptsApiKeys ? [TableModel::ApiKeys] : []),
             ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
         ];

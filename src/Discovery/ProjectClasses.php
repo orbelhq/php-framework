@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
+use Orbel\ApiKeys\ApiKeyView;
 use Orbel\Application\View;
 use Orbel\Application\ViewFields;
 use Orbel\Application\ViewReader;
@@ -23,9 +24,11 @@ use ReflectionProperty;
 /** @internal */
 final class ProjectClasses
 {
+    private const array OF_THE_CORE = [ApiKeyView::class, SessionView::class, WebhookTarget::class];
+
     public static function mappingsOf(ProjectFolder $project): Mappings
     {
-        $classes = self::andWhatTheyName([...$project->classes(), SessionView::class, WebhookTarget::class]);
+        $classes = self::andWhatTheyName([...$project->classes(), ...self::OF_THE_CORE]);
         self::readAtTheStart($classes);
 
         return new Mappings($classes);

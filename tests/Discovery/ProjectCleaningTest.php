@@ -50,6 +50,17 @@ final class ProjectCleaningTest extends TestCase
         self::assertSame([], self::tablesWithALine($base, ['cache']));
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEmptiesTheKeysThatAreOver(string $server): void
+    {
+        $line = "('key', '1', 'ada', 'Till', '" . self::OLD . "', '" . self::OLD . "', NULL)";
+        $base = self::baseWith(['api_keys' => $line], 'api-keys', $server);
+
+        self::cleaning('api-keys', ['DATABASE_URL' => $base->address])->runWhenDue();
+
+        self::assertSame([], self::tablesWithALine($base, ['api_keys']));
+    }
+
     public function testLeavesTheTablesThatTheProjectNoLongerActivates(): void
     {
         $line = "('key', 'request', '{}', '" . self::OLD . "')";
