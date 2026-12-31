@@ -52,6 +52,9 @@ final class Route
     public private(set) ?Feature $feature = null;
 
     /** @internal */
+    public private(set) ?Deprecation $deprecation = null;
+
+    /** @internal */
     public private(set) ?string $etag = null;
 
     /**
@@ -234,6 +237,17 @@ final class Route
     public function feature(string $name, ?string $otherwise = null): self
     {
         $this->feature = new Feature($name, $otherwise);
+
+        return $this;
+    }
+
+    /**
+     * `->deprecated(since: '2026-01-15', until: '2026-06-30', guide: 'https://example.com/v2')`: the answers say
+     * that this address ends. It still answers after this day.
+     */
+    public function deprecated(string $since, string $until, string $guide): self
+    {
+        $this->deprecation = Deprecation::of($since, $until, $guide);
 
         return $this;
     }

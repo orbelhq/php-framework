@@ -13,8 +13,9 @@ final readonly class OutgoingResponse
     private const array RESERVED = [
         'access-control-allow-credentials', 'access-control-allow-headers', 'access-control-allow-methods',
         'access-control-allow-origin', 'access-control-expose-headers', 'access-control-max-age',
-        'allow', 'cache-control', 'content-type', 'etag', 'location', 'ratelimit', 'ratelimit-policy', 'retry-after',
-        'strict-transport-security', 'www-authenticate', 'x-content-type-options', 'x-request-id',
+        'allow', 'cache-control', 'content-type', 'deprecation', 'etag', 'location', 'ratelimit', 'ratelimit-policy',
+        'retry-after', 'strict-transport-security', 'sunset', 'www-authenticate', 'x-content-type-options',
+        'x-request-id',
         'connection', 'content-encoding', 'content-length', 'content-range', 'date', 'keep-alive', 'trailer',
         'transfer-encoding', 'upgrade',
     ];
