@@ -66,9 +66,15 @@ final class JobCalls
             return $request;
         }
 
+        return $request->withHeaders(['Idempotency-Key' => $this->number($service)]);
+    }
+
+    /** @return string the same one at each try of the job, and another one at each call */
+    public function number(string $service): string
+    {
         $service = $this->part . $service;
         $count = $this->counts[$service] = ($this->counts[$service] ?? 0) + 1;
 
-        return $request->withHeaders(['Idempotency-Key' => hash('xxh128', "{$this->job} {$service} {$count}")]);
+        return hash('xxh128', "{$this->job} {$service} {$count}");
     }
 }

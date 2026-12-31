@@ -83,6 +83,14 @@ final class JobCallsTest extends TestCase
         self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $number);
     }
 
+    public function testGivesTheSameNumberToAnEmailAtEachTry(): void
+    {
+        $calls = new JobCalls();
+        $send = static fn(): string => $calls->during('job', static fn(): string => $calls->number('mail:465'));
+
+        self::assertSame($send(), $send());
+    }
+
     public function testCountsACallThatThePauseOfItsServiceStops(): void
     {
         $answers = new Answers('500');

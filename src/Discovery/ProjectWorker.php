@@ -72,7 +72,8 @@ final readonly class ProjectWorker
     /** @param Closure(class-string): object $build gives an action */
     public function sharing(Closure $build, PlaceShare $share): Worker
     {
-        $actions = new ProjectJobs($this->settings, $this->needs, $this->databases)->actions($build);
+        $mailServer = $this->facades->mailServer();
+        $actions = new ProjectJobs($this->settings, $this->needs, $this->databases, $mailServer)->actions($build);
         $waiting = new WaitingJobs($this->databases->reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($this->databases->transaction);
         $signals = new WorkerSignals();

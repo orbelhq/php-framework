@@ -28,11 +28,13 @@
     "require": {
         "php": ">=8.5",
         "orbel/application": "^4.0",
+        "orbel/config": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/http-client": "^4.0",
         "orbel/jobs": "^4.0",
         "orbel/observability": "^4.0",
-        "orbel/routing": "^4.0"
+        "orbel/routing": "^4.0",
+        "psr/clock": "^1.0"
     },
     "autoload": {
         "psr-4": {

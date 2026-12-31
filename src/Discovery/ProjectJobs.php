@@ -16,6 +16,7 @@ use Orbel\Jobs\WaitingItems;
 use Orbel\Notifications\NotificationJobs;
 use Orbel\Notifications\Notifier;
 use Orbel\Notifications\ScreenSender;
+use Orbel\Notifications\SmtpEmail;
 
 /**
  * Builds the actions that a worker runs.
@@ -28,6 +29,7 @@ final readonly class ProjectJobs
         private CoreSettings $settings,
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
+        private ?SmtpEmail $mailServer,
     ) {}
 
     /**
@@ -59,7 +61,14 @@ final readonly class ProjectJobs
     private function listeners(Closure $build): array
     {
         $screen = $this->settings->isLocal() ? new ScreenSender() : null;
-        $notifier = new Notifier($this->needs->channels, $build, $screen);
+        $mailServer = $this->mailServer;
+        $notifier = $mailServer === null
+            ? new Notifier($this->needs->channels, $build, $screen)
+            : new Notifier(
+                $this->needs->channels->withMailServer(),
+                static fn(string $company): object => $company === SmtpEmail::class ? $mailServer : $build($company),
+                $screen,
+            );
 
         return array_map(static function (Listen $listener) use ($build, $notifier): JobAction {
             $action = JobAction::of($listener, $build);

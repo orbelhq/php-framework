@@ -9,6 +9,7 @@
     "autoload": {
         "psr-4": {
             "Accounts\\": "src/",
+            "Banquet\\": "src/",
             "BothKindsOfKeys\\": "src/",
             "Circle\\": "src/",
             "ClosedRoute\\": "src/",
@@ -44,6 +45,7 @@
             "cp -r vendor api-keys/",
             "cp -r vendor cache/",
             "cp -r vendor cache/faults/kept-text/",
+            "cp -r vendor emails/",
             "cp -r vendor empty/",
             "cp -r vendor files/",
             "cp -r vendor jobs/",

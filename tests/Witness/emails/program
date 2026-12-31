@@ -1,0 +1,9 @@
+#!/bin/sh
+# PHP reads the authorities that it trusts in its own settings.
+if [ -n "${SSL_CERT_FILE:-}" ]; then
+    settings=$(dirname "$SSL_CERT_FILE")/php-settings
+    mkdir -p "$settings"
+    echo "curl.cainfo=$SSL_CERT_FILE" > "$settings/authority.ini"
+    export PHP_INI_SCAN_DIR=":$settings"
+fi
+exec frankenphp php-cli vendor/orbel/framework/bin/console.php "$@"

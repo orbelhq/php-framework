@@ -19,6 +19,8 @@ enum SettingName: string
     case DatabaseConnections = 'DATABASE_CONNECTIONS';
     case DatabaseReplicaUrl = 'DATABASE_REPLICA_URL';
     case DatabaseUrl = 'DATABASE_URL';
+    case EmailFrom = 'EMAIL_FROM';
+    case EmailUrl = 'EMAIL_URL';
     case EncryptionKey = 'ENCRYPTION_KEY';
     case Environment = 'ENVIRONMENT';
     case FileStore = 'FILE_STORE';

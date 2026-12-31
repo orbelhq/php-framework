@@ -17,6 +17,7 @@ use Orbel\Http\Client\RoundRobin;
 use Orbel\Http\Client\ServiceChoices;
 use Orbel\Lock\Lock;
 use Orbel\Lock\OpenTransactions;
+use Orbel\Notifications\SmtpEmail;
 use Orbel\Security\Crypt;
 use Orbel\Security\Limit;
 use Orbel\Security\PrivateFolder;
@@ -67,6 +68,20 @@ final readonly class ProjectFacades
         if ($this->needs->checksPasswords) {
             PrivateFolder::in(sys_get_temp_dir());
         }
+    }
+
+    /** @return ?SmtpEmail null when the project gives no mail server */
+    public function mailServer(): ?SmtpEmail
+    {
+        $settings = $this->settings->email();
+
+        return $settings === null ? null : new SmtpEmail(
+            $settings,
+            $this->settings->allowedPrivateHosts(),
+            $this->callTime,
+            $this->jobCalls,
+            $this->substitutes->clock,
+        );
     }
 
     /**

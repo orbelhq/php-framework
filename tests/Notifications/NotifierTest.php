@@ -18,6 +18,7 @@ use Orbel\Notifications\SmsMessage;
 use Orbel\Tests\Jobs\Declared;
 use Orbel\Tests\Notifications\Bakery\AlphaSms;
 use Orbel\Tests\Notifications\Bakery\BetaSms;
+use Orbel\Tests\Notifications\Bakery\BreadMailNotification;
 use Orbel\Tests\Notifications\Bakery\BreadSoldNotification;
 use Orbel\Tests\Notifications\Bakery\Letter;
 use Orbel\Tests\Notifications\Bakery\LetterPost;
@@ -149,6 +150,7 @@ final class NotifierTest extends TestCase
         $notifier->sending(self::job(self::SMS))(new SmsMessage('+22801', 'Hello'));
     }
 
+    #[TestWith(['toEmail', 'Give your mail server in EMAIL_URL'], 'an e-mail')]
     #[TestWith(['toSms', 'Channels.php: Channel::sms(OrangeSms::class);'], 'an SMS')]
     #[TestWith(['toLetter', "Channels.php: Channel::add('toLetter', …);"], 'a channel that the project adds')]
     public function testSaysWhereToWriteTheCompanyThatIsMissing(string $method, string $sentence): void
@@ -198,7 +200,10 @@ final class NotifierTest extends TestCase
     private static function job(string $method): Listen
     {
         $jobs = NotificationJobs::of(Declared::by(
-            static fn(): Listen => Listen::to('BreadSold', BreadSoldNotification::class),
+            static function (): void {
+                Listen::to('BreadSold', BreadSoldNotification::class);
+                Listen::to('BreadSold', BreadMailNotification::class);
+            },
         ));
         $job = array_find($jobs, static fn(Listen $one): bool => $one->method === $method);
         self::assertNotNull($job);
