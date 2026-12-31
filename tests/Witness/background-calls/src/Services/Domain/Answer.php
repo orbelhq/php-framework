@@ -15,8 +15,8 @@ final class Answer extends AggregateRoot
         public readonly int $bytes,
     ) {}
 
-    public static function keep(CallId $callId, string $url, int $bytes): self
+    public static function keep(AnswerId $id, CallId $callId, string $url, int $bytes): self
     {
-        return new self(AnswerId::new(), $callId, $url, $bytes);
+        return new self($id, $callId, $url, $bytes);
     }
 }

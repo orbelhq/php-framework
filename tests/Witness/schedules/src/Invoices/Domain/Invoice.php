@@ -17,9 +17,9 @@ final class Invoice extends AggregateRoot
         public private(set) int $reminderCount,
     ) {}
 
-    public static function write(bool $isBlocked, bool $isCancelled): self
+    public static function write(InvoiceId $id, bool $isBlocked, bool $isCancelled): self
     {
-        return new self(InvoiceId::new(), $isBlocked, $isCancelled, 0);
+        return new self($id, $isBlocked, $isCancelled, 0);
     }
 
     public function unblock(): void

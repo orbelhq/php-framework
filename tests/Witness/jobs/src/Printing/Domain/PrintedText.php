@@ -17,8 +17,8 @@ final class PrintedText extends AggregateRoot
     ) {}
 
     /** @param int $place 1 for the first text of the page */
-    public static function print(PageId $pageId, int $place, string $text, string $callerId): self
+    public static function print(PrintedTextId $id, PageId $pageId, int $place, string $text, string $callerId): self
     {
-        return new self(PrintedTextId::new(), $pageId, $place, $text, $callerId);
+        return new self($id, $pageId, $place, $text, $callerId);
     }
 }

@@ -18,9 +18,9 @@ final class Order extends AggregateRoot
         public private(set) Decimal $tip,
     ) {}
 
-    public static function place(): self
+    public static function place(OrderId $id): self
     {
-        return new self(OrderId::new(), paid: 0, isConfirmed: false, method: '', tip: new Decimal(0));
+        return new self($id, paid: 0, isConfirmed: false, method: '', tip: new Decimal(0));
     }
 
     public function confirm(): void

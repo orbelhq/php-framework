@@ -6,6 +6,7 @@ namespace Witness\Measurements\Application;
 
 use Orbel\Application\Caller;
 use Witness\Measurements\Domain\Measurement;
+use Witness\Measurements\Domain\MeasurementId;
 use Witness\Measurements\Domain\MeasurementRepository;
 
 final readonly class Measure
@@ -14,7 +15,7 @@ final readonly class Measure
 
     public function run(Caller $caller, MeasureInput $input): MeasurementView
     {
-        $measurement = Measurement::of($input->kilograms);
+        $measurement = Measurement::of(MeasurementId::new(), $input->kilograms);
         $this->measurements->save($measurement);
 
         return MeasurementView::of($measurement);

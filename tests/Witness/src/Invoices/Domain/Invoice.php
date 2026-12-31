@@ -20,9 +20,9 @@ final class Invoice extends AggregateRoot
     ) {}
 
     /** @param list<Installment> $installments */
-    public static function issue(array $installments): self
+    public static function issue(InvoiceId $id, array $installments): self
     {
-        return new self(InvoiceId::new(), $installments, false);
+        return new self($id, $installments, false);
     }
 
     public function payInstallment(InstallmentId $id, DateTimeImmutable $now): void
@@ -35,18 +35,18 @@ final class Invoice extends AggregateRoot
         $this->isPaid = array_all($this->installments, static fn(Installment $one): bool => $one->paidAt !== null);
     }
 
-    public function reschedule(int $amount): void
+    public function reschedule(Installment $last): void
     {
         $others = array_reverse(array_slice($this->installments, 1));
-        $this->installments = [...$others, Installment::of($amount)];
+        $this->installments = [...$others, $last];
         $this->isPaid = false;
     }
 
-    public function remind(InstallmentId $id): Reminder
+    public function remind(ReminderId $id, InstallmentId $installmentId): Reminder
     {
-        $this->refuseUnknown($id);
+        $this->refuseUnknown($installmentId);
 
-        return new Reminder(ReminderId::new(), $id);
+        return new Reminder($id, $installmentId);
     }
 
     private function refuseUnknown(InstallmentId $id): void

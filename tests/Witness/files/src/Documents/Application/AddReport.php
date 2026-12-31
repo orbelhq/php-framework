@@ -8,6 +8,7 @@ use Orbel\Application\Caller;
 use Orbel\Files\FileContent;
 use Orbel\Files\Files;
 use Paperwork\Documents\Domain\Document;
+use Paperwork\Documents\Domain\DocumentId;
 use Paperwork\Documents\Domain\DocumentRepository;
 use Paperwork\Documents\Domain\OwnerId;
 
@@ -18,7 +19,7 @@ final readonly class AddReport
     public function run(Caller $caller, AddReportInput $input): DocumentView
     {
         $report = new FileContent('report.csv', 'text/csv', $input->content);
-        $document = Document::create(new OwnerId($caller->id), $this->files->add($report));
+        $document = Document::create(DocumentId::new(), new OwnerId($caller->id), $this->files->add($report));
         $this->documents->save($document);
         $input->outcome->finish();
 

@@ -16,9 +16,9 @@ final class Order extends AggregateRoot
         public private(set) int $shipmentCount,
     ) {}
 
-    public static function place(?string $phone): self
+    public static function place(OrderId $id, ?string $phone): self
     {
-        return new self(OrderId::new(), $phone, 0);
+        return new self($id, $phone, 0);
     }
 
     public function changePhone(?string $phone): void

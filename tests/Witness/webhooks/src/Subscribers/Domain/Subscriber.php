@@ -15,9 +15,9 @@ final class Subscriber extends AggregateRoot
         public private(set) int $secretNumber,
     ) {}
 
-    public static function add(string $url): self
+    public static function add(SubscriberId $id, string $url): self
     {
-        return new self(SubscriberId::new(), $url, isActive: true, secretNumber: 1);
+        return new self($id, $url, isActive: true, secretNumber: 1);
     }
 
     public function renewSecret(): void

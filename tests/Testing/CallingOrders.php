@@ -16,7 +16,7 @@ final readonly class CallingOrders implements OrderRepository
     {
         new ForgivingPaymentGateway()->pay('Emma');
 
-        return Order::place('ann', 'Emma');
+        return Order::place($id, 'ann', 'Emma');
     }
 
     #[Override]

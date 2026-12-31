@@ -9,6 +9,7 @@ use Orbel\Observability\Log;
 use Printshop\Printing\Domain\Errors\PrinterLocked;
 use Printshop\Printing\Domain\PageId;
 use Printshop\Printing\Domain\PrintedText;
+use Printshop\Printing\Domain\PrintedTextId;
 use Printshop\Printing\Domain\PrintedTextRepository;
 use Printshop\Printing\Domain\PrinterRepository;
 use Printshop\Printing\Domain\PrinterState;
@@ -31,7 +32,7 @@ final readonly class PrintNote
         };
 
         $place = $this->printedTexts->nextPlace($orderId);
-        $this->printedTexts->save(PrintedText::print($orderId, $place, $text, $caller->id));
+        $this->printedTexts->save(PrintedText::print(PrintedTextId::new(), $orderId, $place, $text, $caller->id));
     }
 
     private static function refuseUnlessReady(PrinterState $state): void

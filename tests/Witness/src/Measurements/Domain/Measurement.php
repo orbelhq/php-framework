@@ -11,8 +11,8 @@ final class Measurement extends AggregateRoot
 {
     private function __construct(public readonly MeasurementId $id, public readonly Decimal $kilograms) {}
 
-    public static function of(Decimal $kilograms): self
+    public static function of(MeasurementId $id, Decimal $kilograms): self
     {
-        return new self(MeasurementId::new(), $kilograms);
+        return new self($id, $kilograms);
     }
 }

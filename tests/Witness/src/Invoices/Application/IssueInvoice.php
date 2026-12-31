@@ -6,7 +6,9 @@ namespace Witness\Invoices\Application;
 
 use Orbel\Application\Caller;
 use Witness\Invoices\Domain\Installment;
+use Witness\Invoices\Domain\InstallmentId;
 use Witness\Invoices\Domain\Invoice;
+use Witness\Invoices\Domain\InvoiceId;
 use Witness\Invoices\Domain\InvoiceRepository;
 
 final readonly class IssueInvoice
@@ -15,8 +17,8 @@ final readonly class IssueInvoice
 
     public function run(Caller $caller, IssueInvoiceInput $input): InvoiceView
     {
-        $invoice = Invoice::issue(array_map(
-            static fn(InstallmentInput $one): Installment => Installment::of($one->amount),
+        $invoice = Invoice::issue(InvoiceId::new(), array_map(
+            static fn(InstallmentInput $one): Installment => new Installment(InstallmentId::new(), $one->amount),
             $input->installments,
         ));
         $this->invoices->save($invoice);

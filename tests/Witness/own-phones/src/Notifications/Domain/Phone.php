@@ -15,8 +15,8 @@ final class Phone extends AggregateRoot
         public readonly ?string $provider,
     ) {}
 
-    public static function keep(string $userId, string $deviceId, ?string $provider): self
+    public static function keep(PhoneId $id, string $userId, string $deviceId, ?string $provider): self
     {
-        return new self(PhoneId::new(), $userId, $deviceId, $provider);
+        return new self($id, $userId, $deviceId, $provider);
     }
 }

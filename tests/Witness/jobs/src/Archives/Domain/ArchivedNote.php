@@ -14,8 +14,8 @@ final class ArchivedNote extends AggregateRoot
         public readonly string $text,
     ) {}
 
-    public static function archive(string $orderId, string $text): self
+    public static function archive(ArchivedNoteId $id, string $orderId, string $text): self
     {
-        return new self(ArchivedNoteId::new(), $orderId, $text);
+        return new self($id, $orderId, $text);
     }
 }

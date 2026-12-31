@@ -17,10 +17,11 @@ final class Reading extends AggregateRoot
     ) {}
 
     public static function take(
+        ReadingId $id,
         string $meter,
         DateTimeImmutable $scheduledFor,
         string $callerId,
     ): self {
-        return new self(ReadingId::new(), $meter, $scheduledFor, $callerId);
+        return new self($id, $meter, $scheduledFor, $callerId);
     }
 }
