@@ -27,8 +27,12 @@ final readonly class Breaker
         private ServiceNames $names = new ServiceNames(),
     ) {}
 
-    /** After a pause, one call goes through to try: in the same step, it starts the next pause for the others. */
-    public function letThrough(string $service): void
+    /**
+     * After a pause, one call goes through to try: in the same step, it starts the next pause for the others.
+     *
+     * @param string $name what the refusal says
+     */
+    public function letThrough(string $service, string $name): void
     {
         if (!$this->isOpen($service) || $this->startPause($service)) {
             return;
@@ -38,7 +42,7 @@ final readonly class Breaker
         $secondsLeft = is_int($end) ? max(1, $end - time()) : 1;
 
         throw new ServiceUnavailable(
-            "{$service} does not work. It is not called for now.",
+            "{$name} does not work. It is not called for now.",
             retryAfter: $secondsLeft,
             isPaused: true,
         );
@@ -77,12 +81,16 @@ final readonly class Breaker
         $keys = array_keys(iterator_to_array(new APCUIterator('/\A' . self::FAILURES_OF . '/', APC_ITER_KEY)));
         $services = array_map(static fn(string $key): string => substr($key, strlen(self::FAILURES_OF)), $keys);
         $states = array_combine($services, array_map($this->isOpen(...), $services));
-        // Several services can have the same name (O19). The last one stays: a paused one is enough to show it.
-        asort($states);
+        $named = array_intersect_key($states, array_flip($this->names->all()));
+        $others = array_diff_key($states, $named);
 
-        foreach ($states as $service => $isOpen) {
-            $labels = [$this->names->hostOf($service), $this->names->portOf($service)];
+        foreach ($named as $service => $isOpen) {
+            $labels = [ServiceAddress::hostOf($service), ServiceAddress::portOf($service)];
             $metrics->set(Metric::BreakerOpen, (int) $isOpen, $labels);
+        }
+
+        if ($others !== []) {
+            $metrics->set(Metric::BreakerOpen, (int) in_array(true, $others, true), [ServiceNames::OTHER, '']);
         }
     }
 

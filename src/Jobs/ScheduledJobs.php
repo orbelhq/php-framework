@@ -6,12 +6,8 @@ namespace Orbel\Jobs;
 
 use DateTimeImmutable;
 use Orbel\Application\Json;
-use Orbel\Domain\Uuid7;
-use Orbel\Observability\Log;
-use Orbel\Persistence\ColumnValue;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
-use Orbel\Persistence\TableWriter;
 use Orbel\Persistence\Transaction;
 use RuntimeException;
 
@@ -48,7 +44,7 @@ final readonly class ScheduledJobs
             static fn(Row $row): string => $row->text('id'),
             $waiting,
         ));
-        $this->add($schedule, Schedule::TIME, [['scheduledFor' => $time]]);
+        new JobQueue($this->transaction)->add($schedule, Schedule::TIME, [['scheduledFor' => $time]]);
 
         return true;
     }
@@ -67,26 +63,5 @@ final readonly class ScheduledJobs
         if ($moved !== 1) {
             throw new RuntimeException("Another worker lists the items of {$schedule->name} at the same time.");
         }
-    }
-
-    /** @param list<array<string, DateTimeImmutable|string>> $payloads */
-    public function add(Schedule $schedule, string $event, array $payloads): void
-    {
-        $now = ColumnValue::plain($this->transaction->currentTime());
-        $common = [
-            'event' => $event,
-            'action' => $schedule->name,
-            'domain' => $schedule->domain,
-            'trace' => Log::traceparent(),
-            'position' => 0,
-            'occurred_at' => $now,
-            'available_at' => $now,
-        ];
-
-        new TableWriter($this->transaction, 'background_jobs')->insert(array_map(static fn(array $payload): array => [
-            'id' => Uuid7::next(),
-            'event_id' => Uuid7::next(),
-            'payload' => Json::write((object) $payload),
-        ] + $common, $payloads));
     }
 }

@@ -20,17 +20,20 @@ final class ServiceNamesTest extends TestCase
     public function testNamesTheFirstServices(): void
     {
         $names = new ServiceNames(most: 2);
+        $services = ['a.example:443', 'b.example:443', 'a.example:443', 'c.example:443'];
+        array_map($names->keep(...), $services);
 
-        $hosts = array_map($names->hostOf(...), ['a.example:443', 'b.example:443', 'c.example:443', 'a.example:443']);
+        $hosts = array_map($names->hostOf(...), $services);
 
-        self::assertSame(['a.example', 'b.example', '_OTHER', 'a.example'], $hosts);
+        self::assertSame(['a.example', 'b.example', 'a.example', '_OTHER'], $hosts);
     }
 
-    public function testGivesNoPortToTheOthers(): void
+    public function testKeepsNoMoreServicesThanItsPlaces(): void
     {
         $names = new ServiceNames(most: 1);
+        array_map($names->keep(...), ['a.example:8443', 'b.example:443']);
 
-        self::assertSame(['8443', ''], array_map($names->portOf(...), ['a.example:8443', 'b.example:443']));
+        self::assertSame(['a.example:8443'], $names->all());
     }
 
     public function testCountsRightWhenSeveralThreadsMeetTheSameServicesTogether(): void
@@ -49,6 +52,8 @@ final class ServiceNamesTest extends TestCase
     private static function hostsOf200Services(): array
     {
         $services = array_map(static fn(int $number): string => "s{$number}.example:443", range(1, 200));
+
+        array_map(new ServiceNames()->keep(...), $services);
 
         return array_map(new ServiceNames()->hostOf(...), $services);
     }

@@ -81,6 +81,16 @@ final class ProjectNeedsTest extends TestCase
         self::assertContains(TableModel::ReceivedWebhooks, self::tables('/webhooks'));
     }
 
+    public function testKeepsTheJobsOfTheWebhooksThatAProjectSends(): void
+    {
+        $project = new ProjectFolder(dirname(__DIR__) . '/Witness/webhooks');
+
+        $jobs = array_column(new ProjectNeeds(new CoreSettings([]), $project)->jobs(), 'name');
+
+        self::assertSame(['StopSubscriber', 'SendWebhook'], $jobs);
+        self::assertContains(TableModel::BackgroundJobs, self::tables('/webhooks'));
+    }
+
     /**
      * @param array<string, string> $settings
      * @return list<TableModel>

@@ -17,16 +17,20 @@ final class Transfer
 
     private const int SECONDS_TO_CONNECT = 3;
 
+    private const int FIRST_FINAL_STATUS = 200;
+
     private string $body = '';
 
     /** @var array<string, string> by name, in lower case */
     private array $headers = [];
 
+    private bool $isAnswered = false;
+
     /** @param int $end as `hrtime()` says it */
     public function __construct(
         private readonly CheckedAddress $address,
         private readonly int $end,
-        private readonly int $maxMegabytes,
+        private readonly CallOptions $options,
     ) {}
 
     public function run(HttpRequest $request, string $traceparent): HttpResponse
@@ -35,7 +39,7 @@ final class Transfer
         curl_setopt_array($curl, $this->networkOptions());
         curl_setopt_array($curl, self::requestOptions($request, $traceparent));
 
-        if (curl_exec($curl) === false) {
+        if (curl_exec($curl) === false && !$this->isAnswered) {
             throw $this->failure($curl);
         }
 
@@ -53,7 +57,7 @@ final class Transfer
             CURLOPT_NOSIGNAL => true,
             CURLOPT_CONNECTTIMEOUT => self::SECONDS_TO_CONNECT,
             CURLOPT_TIMEOUT_MS => $this->millisecondsLeft(),
-            CURLOPT_HEADERFUNCTION => fn(CurlHandle $curl, string $line): int => $this->readHeader($line),
+            CURLOPT_HEADERFUNCTION => $this->readHeader(...),
             CURLOPT_WRITEFUNCTION => fn(CurlHandle $curl, string $part): int => $this->readBody($part),
         ];
     }
@@ -84,8 +88,15 @@ final class Transfer
         ] + ($hasBody ? [CURLOPT_POSTFIELDS => $body] : []);
     }
 
-    private function readHeader(string $line): int
+    /** @return int less than what came, to stop before the body of a subscriber, which nobody reads */
+    private function readHeader(CurlHandle $curl, string $line): int
     {
+        if ($this->options->isToSubscriber && trim($line) === '' && self::status($curl) >= self::FIRST_FINAL_STATUS) {
+            $this->isAnswered = true;
+
+            return 0;
+        }
+
         if (str_starts_with($line, 'HTTP/')) {
             // An answer such as 103 comes before the real one.
             $this->headers = [];
@@ -117,7 +128,7 @@ final class Transfer
             $withoutItsBody = new HttpResponse(self::status($curl), headers: $this->headers);
 
             return new ServiceFailed(
-                "{$name} answered more than {$this->maxMegabytes} MB.",
+                "{$name} answered more than {$this->options->megabytes} MB.",
                 $withoutItsBody,
                 isTooLarge: true,
             );
@@ -133,7 +144,7 @@ final class Transfer
 
     private function isTooLong(): bool
     {
-        return strlen($this->body) > $this->maxMegabytes * self::BYTES_OF_A_MEGABYTE;
+        return strlen($this->body) > $this->options->megabytes * self::BYTES_OF_A_MEGABYTE;
     }
 
     private static function status(CurlHandle $curl): int

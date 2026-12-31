@@ -20,6 +20,12 @@ if (str_starts_with($path, '/slow')) {
     sleep(3);
 }
 
+if (str_ends_with($path, '/unfinished')) {
+    echo 'a';
+    flush();
+    sleep(2);
+}
+
 if (str_starts_with($path, '/moved')) {
     header('Location: /status/204', response_code: 307);
 }

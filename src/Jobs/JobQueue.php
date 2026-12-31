@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Jobs;
 
 use DateTimeImmutable;
+use Orbel\Application\Json;
+use Orbel\Domain\Uuid7;
+use Orbel\Observability\Log;
+use Orbel\Persistence\ColumnValue;
 use Orbel\Persistence\Statement;
+use Orbel\Persistence\TableWriter;
 use Orbel\Persistence\Transaction;
 
 /** @internal */
@@ -22,6 +27,32 @@ final readonly class JobQueue
         SQL;
 
     public function __construct(private Transaction $transaction) {}
+
+    /**
+     * Asks an action to run soon, once for each payload.
+     *
+     * @param string $event what asks for it
+     * @param list<array<string, DateTimeImmutable|int|string>> $payloads
+     */
+    public function add(DeclaredJob $declared, string $event, array $payloads): void
+    {
+        $now = ColumnValue::plain($this->transaction->currentTime());
+        $common = [
+            'event' => $event,
+            'action' => $declared->name,
+            'domain' => $declared->domain,
+            'trace' => Log::traceparent(),
+            'position' => 0,
+            'occurred_at' => $now,
+            'available_at' => $now,
+        ];
+
+        new TableWriter($this->transaction, 'background_jobs')->insert(array_map(static fn(array $payload): array => [
+            'id' => Uuid7::next(),
+            'event_id' => Uuid7::next(),
+            'payload' => Json::write((object) $payload),
+        ] + $common, $payloads));
+    }
 
     /** @return ?Job null when the other workers took them all */
     public function take(DeclaredJob $declared): ?Job

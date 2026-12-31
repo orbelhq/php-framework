@@ -57,7 +57,10 @@ final class ComponentsTest extends TestCase
             'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Security',
         ],
         'Validation' => ['Application', 'Decimal', 'Domain'],
-        'Webhooks' => ['Config', 'Http/Message', 'Persistence', 'Routing', 'Validation'],
+        'Webhooks' => [
+            'Application', 'Config', 'Domain', 'Http/Client', 'Http/Message', 'Jobs', 'Persistence', 'Routing',
+            'Validation',
+        ],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void

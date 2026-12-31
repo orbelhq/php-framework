@@ -15,6 +15,8 @@ use Orbel\Routing\Route;
 use Orbel\Routing\RouteFile;
 use Orbel\Routing\SessionRoutes;
 use Orbel\Security\UserProvider;
+use Orbel\Webhooks\SendingJob;
+use Orbel\Webhooks\WebhookGone;
 
 /**
  * What a project uses of the core, and so what it must have.
@@ -26,6 +28,8 @@ final readonly class ProjectNeeds
     public bool $opensSessions;
 
     public bool $checksPasswords;
+
+    public bool $sendsWebhooks;
 
     /** @var ?class-string<UserProvider> the class that saves the new passwords */
     public ?string $userProvider;
@@ -47,6 +51,7 @@ final readonly class ProjectNeeds
     {
         $this->opensSessions = $project->calls('Security', 'Sessions');
         $this->checksPasswords = $project->calls('Security', 'Password');
+        $this->sendsWebhooks = $project->calls('Webhooks', 'Webhooks');
         $this->userProvider = self::userProvider($project->infrastructureOf(UserProvider::class));
         $entryPoints = new EntryPoints($project->root);
         $files = $entryPoints->routeFiles();
@@ -56,14 +61,21 @@ final readonly class ProjectNeeds
             ? SessionRoutes::addTo($routes)
             : SessionRoutes::refuseUnreachable($routes);
         $this->features = Feature::namesIn($this->routes);
-        $this->listeners = Listeners::of($entryPoints->listeners(), $project->events());
+        $eventsOfTheCore = $this->sendsWebhooks ? [WebhookGone::class] : [];
+        $this->listeners = Listeners::of($entryPoints->listeners(), $project->events(), $eventsOfTheCore);
         $this->schedules = Schedules::of($entryPoints->schedules(), $this->listeners);
     }
 
     /** @return list<DeclaredJob> what the queue can hold */
     public function jobs(): array
     {
-        return [...$this->listeners->all(), ...$this->schedules->jobs()];
+        return [...$this->listeners->all(), ...$this->jobsOfTheCore(), ...$this->schedules->jobs()];
+    }
+
+    /** @return list<DeclaredJob> */
+    public function jobsOfTheCore(): array
+    {
+        return $this->sendsWebhooks ? [SendingJob::declared()] : [];
     }
 
     /** @return list<TableModel> the project holds the tables of the core that it uses, and no other one (K18) */

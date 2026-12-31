@@ -1,0 +1,1 @@
+CREATE TABLE subscribers (id VARCHAR(36) PRIMARY KEY, url VARCHAR(2000) NOT NULL, is_active BOOLEAN NOT NULL, secret_number BIGINT NOT NULL, version BIGINT NOT NULL);

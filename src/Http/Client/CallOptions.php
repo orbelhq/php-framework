@@ -8,16 +8,20 @@ use LogicException;
 use Orbel\Clock\Duration;
 
 /**
- * The time and the room that a gateway gives to a call.
+ * What a gateway chooses for a call: its time, its room, and whether it goes to a subscriber.
  *
  * @internal
  */
-final readonly class CallLimits
+final readonly class CallOptions
 {
     private const int USUAL_MEGABYTES = 1;
 
     /** @param ?int $seconds null for the usual time */
-    public function __construct(public ?int $seconds = null, public int $megabytes = self::USUAL_MEGABYTES) {}
+    public function __construct(
+        public ?int $seconds = null,
+        public int $megabytes = self::USUAL_MEGABYTES,
+        public bool $isToSubscriber = false,
+    ) {}
 
     public function withTimeout(string $duration): self
     {
@@ -33,6 +37,15 @@ final readonly class CallLimits
         return $megabytes > 0
             ? clone($this, ['megabytes' => $megabytes])
             : throw new LogicException('withMaxMegabytes() accepts 1 or more (B40).');
+    }
+
+    /**
+     * The address comes from outside the project. So the metrics do not name it (O19), its failures stop no call to
+     * another subscriber on the same machine (B17), and only the status of its answer is read.
+     */
+    public function toSubscriber(): self
+    {
+        return clone($this, ['isToSubscriber' => true]);
     }
 
     public function refuseMoreThanUsual(): void

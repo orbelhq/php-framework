@@ -36,20 +36,21 @@ final readonly class HttpClient implements Client
         }
 
         if ($this->time->isLimited && !$this->jobCalls->isInAJob) {
-            $request->limits->refuseMoreThanUsual();
+            $request->options->refuseMoreThanUsual();
         }
 
-        $end = $this->time->end($request->limits->seconds);
+        $end = $this->time->end($request->options->seconds);
         $address = ServiceAddress::of($request->url, $this->privateHosts);
         $service = $address->hostAndPort;
         $request = $this->jobCalls->numbered($request, $service);
-        $this->breaker->letThrough($service);
-        $machine = $this->watched($service, $address->lookUp(...));
+        $watched = $this->watched($service, $request);
+        $watched->letThrough();
+        $machine = $watched->around($address->lookUp(...));
         $call = fn(): HttpResponse => $this->call($machine, $request, $end);
 
         // The queue tries again: two levels would multiply the calls.
         return $request->canBeRepeated() && !$this->jobCalls->isInAJob
-            ? new Retries(fn(): bool => $this->breaker->isOpen($service), $end)->run($request, $call)
+            ? new Retries($watched->isPaused(...), $end)->run($request, $call)
             : $call();
     }
 
@@ -57,41 +58,21 @@ final readonly class HttpClient implements Client
     private function call(CheckedAddress $address, HttpRequest $request, int $end): HttpResponse
     {
         $service = $address->hostAndPort;
-        $transfer = new Transfer($address, $end, $request->limits->megabytes);
+        $watched = $this->watched($service, $request);
+        $transfer = new Transfer($address, $end, $request->options);
         $start = hrtime(true);
-        $response = $this->watched($service, fn(): HttpResponse => $this->trace->around(
+        $response = $watched->around(fn(): HttpResponse => $this->trace->around(
             $service,
             $request->method,
             static fn(string $traceparent): HttpResponse => $transfer->run($request, $traceparent),
         ));
-        $this->note($service, $start, $response);
+        $watched->note($start, $response);
 
         return $response->orThrow("{$service} answered {$response->status}.");
     }
 
-    /**
-     * @template T
-     * @param Closure(): T $step
-     * @return T
-     */
-    private function watched(string $service, Closure $step): mixed
+    private function watched(string $service, HttpRequest $request): WatchedService
     {
-        $start = hrtime(true);
-
-        try {
-            return $step();
-        } catch (ServiceFailed|ServiceUnavailable $error) {
-            $this->note($service, $start, $error->response);
-
-            throw $error;
-        }
-    }
-
-    private function note(string $service, int $start, ?HttpResponse $response): void
-    {
-        $this->metrics->observe($service, $start, $response);
-        $response !== null && $response->status < 500
-            ? $this->breaker->noteAnswer($service)
-            : $this->breaker->noteFailure($service);
+        return new WatchedService($this->breaker, $this->metrics, $service, $request);
     }
 }

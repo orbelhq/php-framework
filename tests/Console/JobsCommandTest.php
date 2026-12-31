@@ -54,9 +54,8 @@ final class JobsCommandTest extends TestCase
         $schedule = Declared::schedule(static fn(): Schedule => Schedule::daily('03:00', ThrowBread::class)
             ->each(BreadQueries::class, 'listStaleBread'));
         $workshop->base->transaction->run(static function () use ($workshop, $schedule): void {
-            $jobs = new ScheduledJobs($workshop->base->transaction);
-            $jobs->replace($schedule, new DateTimeImmutable());
-            $jobs->add($schedule, Schedule::ITEM, [['breadId' => 'b1'], ['breadId' => 'b2']]);
+            new ScheduledJobs($workshop->base->transaction)->replace($schedule, new DateTimeImmutable());
+            $workshop->queue()->add($schedule, Schedule::ITEM, [['breadId' => 'b1'], ['breadId' => 'b2']]);
         });
 
         $unknown = '0 planned, 0 set aside. Nobody does it in this version (F20)';

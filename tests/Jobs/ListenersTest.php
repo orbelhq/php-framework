@@ -61,6 +61,22 @@ final class ListenersTest extends TestCase
         Listeners::of([], [BreadSold::class]);
     }
 
+    public function testLeavesTheEventsOfTheCoreToWhoWantsThem(): void
+    {
+        $listeners = Listeners::of([], [], [BreadSold::class]);
+
+        self::assertSame([], $listeners->to(new BreadSold(BreadId::new())));
+    }
+
+    public function testGivesTheListenersOfAnEventOfTheCore(): void
+    {
+        $declared = Declared::by(static fn(): Listen => Listen::to('BreadSold', WrapBread::class));
+
+        $listeners = Listeners::of($declared, [], [BreadSold::class]);
+
+        self::assertSame(['WrapBread'], array_column($listeners->to(new BreadSold(BreadId::new())), 'name'));
+    }
+
     public function testRefusesTheSameActionTwiceOnTheSameEvent(): void
     {
         $this->expectRefusal('WrapBread listens twice to BreadSold. Keep one (F32).');

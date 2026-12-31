@@ -13,8 +13,12 @@ use Orbel\Jobs\SqlOutbox;
 use Orbel\Observability\PsrLogger;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
+use Orbel\Persistence\Outbox;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\SqlUnitOfWork;
+use Orbel\Webhooks\SendingKeys;
+use Orbel\Webhooks\SendWebhook;
+use Orbel\Webhooks\Webhooks;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -50,7 +54,20 @@ final readonly class ProjectObjects
             ClockInterface::class => $this->substitutes->clock,
             LoggerInterface::class => new PsrLogger(),
             ...$this->sessions->factory->coreActions($reads),
+            ...($this->needs->sendsWebhooks ? $this->sending($outbox) : []),
             ...$this->substitutes->objects,
+        ];
+    }
+
+    /** @return array<class-string, object> what sends webhooks */
+    private function sending(Outbox $outbox): array
+    {
+        $keys = SendingKeys::of($this->settings->webhookSendingKey());
+        $transaction = $this->databases->transaction;
+
+        return [
+            Webhooks::class => new Webhooks($transaction, $keys),
+            SendWebhook::class => new SendWebhook($keys, $transaction, $outbox),
         ];
     }
 

@@ -12,6 +12,7 @@ use Orbel\Discovery\ProjectMetrics;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\Substitutes;
 use Orbel\Http\Client\Breaker;
+use Orbel\Http\Client\ServiceNames;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Tracer;
@@ -74,6 +75,7 @@ final class ProjectMetricsTest extends TestCase
     public function testShowsTheProgramAndTheServicesThatItCalls(string $line): void
     {
         $metrics = self::project('request-order');
+        new ServiceNames()->keep('shop.example:443');
         new Breaker()->noteAnswer('shop.example:443');
 
         $page = $metrics->answer(new Request('GET', '/metrics', [], static fn(): string => ''));

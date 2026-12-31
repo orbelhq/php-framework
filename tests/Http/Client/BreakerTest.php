@@ -25,7 +25,7 @@ final class BreakerTest extends TestCase
     {
         $breaker = self::after(4);
 
-        $breaker->letThrough(self::SHOP);
+        $breaker->letThrough(self::SHOP, self::SHOP);
 
         self::assertFalse($breaker->isOpen(self::SHOP));
     }
@@ -34,10 +34,10 @@ final class BreakerTest extends TestCase
     {
         $breaker = self::after(5);
 
-        $refusal = Answers::failureOf(static fn(): null => $breaker->letThrough(self::SHOP));
+        $refusal = Answers::failureOf(static fn(): null => $breaker->letThrough(self::SHOP, 'The shop'));
 
         self::assertInstanceOf(ServiceUnavailable::class, $refusal);
-        self::assertSame(self::SHOP . ' does not work. It is not called for now.', $refusal->getMessage());
+        self::assertSame('The shop does not work. It is not called for now.', $refusal->getMessage());
         self::assertTrue($refusal->isPaused);
     }
 
@@ -46,7 +46,7 @@ final class BreakerTest extends TestCase
         $breaker = self::after(5);
         usleep(1_100_000);
 
-        $refusal = Answers::failureOf(static fn(): null => $breaker->letThrough(self::SHOP));
+        $refusal = Answers::failureOf(static fn(): null => $breaker->letThrough(self::SHOP, self::SHOP));
 
         self::assertInstanceOf(ServiceUnavailable::class, $refusal);
         self::assertGreaterThan(20, $refusal->retryAfter);
@@ -60,7 +60,7 @@ final class BreakerTest extends TestCase
         $breaker->noteFailure(self::SHOP);
         usleep(1_900_000);
 
-        $breaker->letThrough(self::SHOP);
+        $breaker->letThrough(self::SHOP, self::SHOP);
 
         self::assertTrue($breaker->isOpen(self::SHOP));
     }
@@ -104,11 +104,11 @@ final class BreakerTest extends TestCase
         $breaker = self::after(5, new Breaker(secondsOfAPause: 1));
         self::waitForTheEnd();
 
-        $breaker->letThrough(self::SHOP);
+        $breaker->letThrough(self::SHOP, self::SHOP);
 
         self::assertInstanceOf(
             ServiceUnavailable::class,
-            Answers::failureOf(static fn(): null => $breaker->letThrough(self::SHOP)),
+            Answers::failureOf(static fn(): null => $breaker->letThrough(self::SHOP, self::SHOP)),
         );
     }
 
@@ -116,7 +116,7 @@ final class BreakerTest extends TestCase
     {
         $breaker = self::after(5, new Breaker(secondsOfAPause: 1));
         self::waitForTheEnd();
-        $breaker->letThrough(self::SHOP);
+        $breaker->letThrough(self::SHOP, self::SHOP);
 
         $breaker->noteAnswer(self::SHOP);
 
@@ -126,6 +126,7 @@ final class BreakerTest extends TestCase
     public function testSaysWhichServicesAreNotCalled(): void
     {
         self::after(5)->noteAnswer('[2001:db8::1]:8443');
+        array_map(new ServiceNames()->keep(...), [self::SHOP, '[2001:db8::1]:8443']);
 
         $text = ProgramPage::text(new Breaker()->measure(...));
 
@@ -140,7 +141,7 @@ final class BreakerTest extends TestCase
         array_map($breaker->noteAnswer(...), ['a.example:443', 'b.example:443', 'z.example:443']);
         self::after(5, $breaker);
         array_map($breaker->noteAnswer(...), ['c.example:443', 'y.example:443']);
-        new ServiceNames(most: 1)->hostOf('a.example:443');
+        new ServiceNames(most: 1)->keep('a.example:443');
 
         $text = ProgramPage::text($breaker->measure(...));
 
@@ -167,7 +168,7 @@ final class BreakerTest extends TestCase
         $signal = SIGKILL;
 
         try {
-            $breaker->letThrough(self::SHOP);
+            $breaker->letThrough(self::SHOP, self::SHOP);
         } catch (ServiceUnavailable) {
             $signal = SIGTERM;
         }
