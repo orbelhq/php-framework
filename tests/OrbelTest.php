@@ -51,8 +51,7 @@ final class OrbelTest extends TestCase
     {
         $root = self::projectWithAWarning();
 
-        self::listOfTheRoutes($root, 'display_errors=0');
-
+        self::assertJson(self::listOfTheRoutes($root, 'display_errors=0'));
         self::assertStringNotContainsString('an old line', (string) file_get_contents("{$root}/errors"));
     }
 
