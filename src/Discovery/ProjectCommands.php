@@ -6,6 +6,7 @@ namespace Orbel\Discovery;
 
 use Closure;
 use Orbel\Config\CoreSettings;
+use Orbel\Console\Approval;
 use Orbel\Console\BackupCommand;
 use Orbel\Console\FeatureCommand;
 use Orbel\Console\JobsCommand;
@@ -49,13 +50,14 @@ final readonly class ProjectCommands
         );
     }
 
-    public function migrate(): MigrateCommand
+    public function migrate(CoreSettings $settings): MigrateCommand
     {
         return new MigrateCommand(
             new QueueCheck($this->databases->storedJobs(), KnownJobs::of($this->needs->jobs())),
             $this->databases->migrations(),
             $this->sessions->chosenStore,
             $this->needs->packages->renewals($this->databases->transaction),
+            $settings->isLocal() ? null : new Approval($this->project->root),
         );
     }
 

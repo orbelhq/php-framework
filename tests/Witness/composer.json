@@ -40,6 +40,7 @@
             "Unbuilt\\": "src/",
             "UnlimitedSignIn\\": "src/",
             "UnreadFile\\": "src/",
+            "Welcome\\": "src/",
             "Witness\\": "src/"
         }
     },
@@ -47,6 +48,7 @@
         "post-autoload-dump": [
             "cp -r vendor accounts/",
             "cp -r vendor api-keys/",
+            "cp -r vendor approvals/approved-code/",
             "cp -r vendor background-calls/",
             "cp -r vendor cache/",
             "cp -r vendor cache/faults/kept-text/",
@@ -61,7 +63,8 @@
             "cp -r vendor schedules/",
             "cp -r vendor services/",
             "cp -r vendor webhooks/",
-            "sh write-versions.sh"
+            "sh write-versions.sh",
+            "sh approve.sh"
         ]
     }
 }

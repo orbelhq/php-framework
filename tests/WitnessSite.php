@@ -33,7 +33,7 @@ final readonly class WitnessSite
     /** @param array<string, string> $given the settings that this test chooses */
     public function __construct(string $witness, TestDatabase $database, array $given = [])
     {
-        $settings = new CoreSettings([
+        $chosen = [
             'DATABASE_URL' => $database->address,
             'SESSIONS_PER_USER' => '3',
             'REQUESTS_PER_MINUTE' => '1000000',
@@ -41,9 +41,14 @@ final readonly class WitnessSite
             'TRUSTED_PROXIES' => 'none',
             'ENCRYPTION_KEY' => base64_encode(str_repeat('a', 32)),
             ...$given,
-        ]);
+        ];
+        $settings = new CoreSettings($chosen);
         $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
-        $this->commands = CompositionRoot::commands($settings, $project);
+        $ofADeveloper = new CoreSettings([...$chosen, 'ENVIRONMENT' => 'local']);
+        $this->commands = [
+            ...CompositionRoot::commands($settings, $project),
+            ...array_intersect_key(CompositionRoot::commands($ofADeveloper, $project), ['migrate' => true]),
+        ];
         $this->command('migrate');
         $this->fileStore = new MemoryFileStore();
         $substitutes = self::withFileStore($this->fileStore);

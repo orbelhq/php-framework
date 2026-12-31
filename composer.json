@@ -158,6 +158,7 @@
             "Unbuilt\\": "tests/Witness/faults/unbuilt-listener/src/",
             "UnlimitedSignIn\\": "tests/Witness/faults/unlimited-sign-in/src/",
             "UnreadFile\\": "tests/Witness/faults/unread-file/src/",
+            "Welcome\\": "tests/Witness/approvals/approved-code/src/",
             "Witness\\": "tests/Witness/src/",
             "Workshop\\": "tests/Container/Workshop/src/"
         }

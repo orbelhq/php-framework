@@ -48,14 +48,15 @@ final readonly class KeyringProject
             "{$migration}INSERT INTO door_keys (code, user_id) VALUES ('k1', 'ada');",
         );
         $settings += self::settings($database->address);
-        $this->root = new CompositionRoot(new CoreSettings($settings), new ProjectFolder($folder), $substitutes);
-        $this->root->commands->migrate()->run([], static function (): void {});
+        $core = new CoreSettings($settings);
+        $this->root = new CompositionRoot($core, new ProjectFolder($folder), $substitutes);
+        $this->root->commands->migrate($core)->run([], static function (): void {});
     }
 
     /** @return array<string, string> */
     public static function settings(string $database): array
     {
-        return ['DATABASE_URL' => $database, 'TRUSTED_PROXIES' => 'none'];
+        return ['DATABASE_URL' => $database, 'ENVIRONMENT' => 'local'];
     }
 
     /** @param string $lines the name of the file that holds the lines of the project */

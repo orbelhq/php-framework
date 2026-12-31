@@ -124,7 +124,7 @@ final class TestComposition
         }
 
         $project = $this->composed();
-        $project->commands->migrate()->run([], static function (): void {});
+        $project->commands->migrate($this->settings->core)->run([], static function (): void {});
 
         // A schedule begins with the time that follows its first look, so this look is before the clock moves.
         $project->worker->timedWork()->runWhenDue();

@@ -94,7 +94,7 @@ final class PackageTest extends TestCase
             . 'Run: orbel add keyring (K18)',
         ));
 
-        $root->commands->migrate()->run([], static function (): void {});
+        $root->commands->migrate($settings)->run([], static function (): void {});
     }
 
     public function testDoesTheWorkThatThePackageAsksForLater(): void

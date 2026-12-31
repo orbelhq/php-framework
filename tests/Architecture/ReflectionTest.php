@@ -86,7 +86,7 @@ final class ReflectionTest extends TestCase
     {
         $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
-            'TRUSTED_PROXIES' => 'none',
+            'ENVIRONMENT' => 'local',
         ]);
         $project = new ProjectFolder(dirname(__DIR__) . '/Witness');
         $migrate = CompositionRoot::commands($settings, $project)['migrate'] ?? self::fail();
