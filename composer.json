@@ -118,6 +118,8 @@
     "autoload-dev": {
         "psr-4": {
             "Orbel\\Tests\\": "tests/",
+            "App\\": "examples/shop/src/",
+            "App\\Tests\\": "examples/shop/tests/",
             "Accounts\\": [
                 "tests/Witness/accounts/src/",
                 "tests/Witness/own-phones/src/",

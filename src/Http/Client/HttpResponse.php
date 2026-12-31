@@ -49,7 +49,9 @@ final readonly class HttpResponse
     }
 
     /**
-     * @return array<mixed> a number with a point is a text, `'12.5'`, that keeps its digits
+     * A number with a point is a text, `'12.5'`, that keeps its digits.
+     *
+     * @return array<mixed>
      * @throws ServiceFailed when the service did not answer an object or a list
      */
     public function json(): array
