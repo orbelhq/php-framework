@@ -13,6 +13,7 @@ use Orbel\Persistence\OldRows;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\SqlCounter;
 use Orbel\Security\SqlSessions;
+use Orbel\Webhooks\ReceivedWebhooks;
 
 /**
  * Cleans the tables of the core that the project activated, and no other one (P21).
@@ -29,6 +30,7 @@ final readonly class ProjectCleaning
             TableModel::RateLimits => SqlCounter::oldRows(),
             TableModel::Locks => SqlLocks::oldRows(),
             TableModel::IdempotencyKeys => SqlIdempotency::oldRows(),
+            TableModel::ReceivedWebhooks => ReceivedWebhooks::oldRows(),
             TableModel::Cache => DatabaseStore::oldRows(),
             TableModel::UserSessions => SqlSessions::oldRows(),
             TableModel::SessionRevocations => SessionRevocations::oldRows(),

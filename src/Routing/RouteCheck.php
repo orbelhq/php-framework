@@ -18,7 +18,7 @@ final class RouteCheck
 {
     private const string FORM = '#\A/v[1-9]\d*(?:/[a-z0-9]+(?:-[a-z0-9]+)*|/\{[a-z][A-Za-z0-9]*\})+\z#';
 
-    public static function check(Route $route, ActionMethod $call): void
+    public static function check(Route $route): void
     {
         preg_match_all('/\{\w+\}/', $route->path, $values);
 
@@ -29,6 +29,21 @@ final class RouteCheck
             );
         }
 
+        $call = $route->call();
+
+        if ($call !== null) {
+            self::checkAction($route, $call);
+        } elseif ($values[0] !== [] || ($route->webhook->actions ?? []) === []) {
+            throw self::refusal(
+                $route,
+                'a webhook has an address without a value, and one type at least. '
+                . "Write ->on('payment.succeeded', MarkOrderPaid::class) (B14).",
+            );
+        }
+    }
+
+    private static function checkAction(Route $route, ActionMethod $call): void
+    {
         if ($route->maxItems !== PageRequest::MAX && !$call->givesAPage()) {
             throw self::refusal($route, '->maxPageSize() is for a list, that returns a Page (P22).');
         }

@@ -22,6 +22,8 @@ enum TableModel: string
 
     case IdempotencyKeys = 'create_idempotency_keys.sql';
 
+    case ReceivedWebhooks = 'create_received_webhooks.sql';
+
     case Cache = 'create_cache.sql';
 
     case FeatureFlags = 'create_feature_flags.sql';
@@ -34,6 +36,38 @@ enum TableModel: string
 
     case SessionStore = 'create_session_store.sql';
 
+    /** Why a project has each table. */
+    private const array USES = [
+        self::TransactionLocks->value => 'can lock a name during a transaction',
+        self::RateLimits->value => 'counts the requests of its callers',
+        self::Locks->value => 'can use Lock',
+        self::ScheduledTasks->value => 'can work at fixed times',
+        self::IdempotencyKeys->value => 'keeps the Idempotency-Key of its callers',
+        self::ReceivedWebhooks->value => 'receives webhooks',
+        self::Cache->value => 'keeps its cache in the database',
+        self::FeatureFlags->value => 'has a route with ->feature(…)',
+        self::BackgroundJobs->value => 'works in the background',
+        self::UserSessions->value => 'opens sessions',
+        self::SessionRevocations->value => 'opens sessions',
+        self::SessionStore->value => 'opens sessions',
+    ];
+
+    /** What writes the file of each table. */
+    private const array COMMANDS = [
+        self::TransactionLocks->value => 'orbel update',
+        self::RateLimits->value => 'orbel update',
+        self::Locks->value => 'orbel update',
+        self::ScheduledTasks->value => 'orbel update',
+        self::IdempotencyKeys->value => 'orbel add idempotency',
+        self::ReceivedWebhooks->value => 'orbel add webhooks',
+        self::Cache->value => 'orbel add cache',
+        self::FeatureFlags->value => 'orbel add feature-flags',
+        self::BackgroundJobs->value => 'orbel add jobs',
+        self::UserSessions->value => 'orbel add auth',
+        self::SessionRevocations->value => 'orbel add auth',
+        self::SessionStore->value => 'orbel add auth',
+    ];
+
     public function file(): string
     {
         return __DIR__ . "/stubs/{$this->value}";
@@ -42,19 +76,7 @@ enum TableModel: string
     /** @return string what a developer reads when the project does not hold it */
     public function advice(): string
     {
-        [$use, $command] = match ($this) {
-            self::TransactionLocks => ['can lock a name during a transaction', 'orbel update'],
-            self::RateLimits => ['counts the requests of its callers', 'orbel update'],
-            self::Locks => ['can use Lock', 'orbel update'],
-            self::ScheduledTasks => ['can work at fixed times', 'orbel update'],
-            self::IdempotencyKeys => ['keeps the Idempotency-Key of its callers', 'orbel add idempotency'],
-            self::Cache => ['keeps its cache in the database', 'orbel add cache'],
-            self::FeatureFlags => ['has a route with ->feature(…)', 'orbel add feature-flags'],
-            self::BackgroundJobs => ['works in the background', 'orbel add jobs'],
-            self::UserSessions,
-            self::SessionRevocations,
-            self::SessionStore => ['opens sessions', 'orbel add auth'],
-        };
+        [$use, $command] = [self::USES[$this->value], self::COMMANDS[$this->value]];
 
         return "This project {$use}, and its table is not in migrations/. Run: {$command} (K18)";
     }

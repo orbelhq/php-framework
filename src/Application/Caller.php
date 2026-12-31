@@ -25,8 +25,8 @@ final readonly class Caller
      *
      * @internal
      */
-    public static function system(DateTimeImmutable $now): self
+    public static function system(DateTimeImmutable $now, string $address = ''): self
     {
-        return new self($now, 'system');
+        return new self($now, 'system', $address);
     }
 }

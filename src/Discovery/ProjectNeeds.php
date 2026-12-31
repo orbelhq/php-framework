@@ -77,9 +77,15 @@ final readonly class ProjectNeeds
             ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
             ...($this->settings->stores->cache() === 'database' ? [TableModel::Cache] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),
+            ...($this->receivesWebhooks() ? [TableModel::ReceivedWebhooks] : []),
             ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
         ];
+    }
+
+    private function receivesWebhooks(): bool
+    {
+        return array_any($this->routes, static fn(Route $route): bool => $route->webhook !== null);
     }
 
     /** @return list<TableModel> */

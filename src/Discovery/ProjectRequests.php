@@ -10,8 +10,8 @@ use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\BusyServer;
+use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
-use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
@@ -21,6 +21,7 @@ use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Router;
 use Orbel\Security\CallerCheck;
+use Orbel\Webhooks\ReceivedWebhooks;
 
 /**
  * Answers the requests of a project.
@@ -42,13 +43,21 @@ final readonly class ProjectRequests
     /** @param Closure(class-string): object $build */
     public function app(Closure $build, Steps $start): App
     {
-        $endpoints = $this->endpoints($build);
+        $transaction = $this->databases->routeTransaction();
+        $runner = new ActionRunner($transaction, $this->stores->idempotency, $this->callTime);
+        $endpoints = $this->endpoints(new EndpointBuilder(
+            $build,
+            $this->settings->ofTheProject,
+            $runner,
+            $transaction,
+            new ReceivedWebhooks($this->databases->transaction),
+        ));
         $start->enter(StartStep::Checks);
 
         return new App(
             $this->router(),
             $endpoints,
-            new ActionRunner($this->databases->routeTransaction(), $this->stores->idempotency, $this->callTime),
+            $runner,
             $this->readiness(),
             new CallerCheck($this->substitutes->clock, $this->substitutes->users ?? $this->sessions->stored),
             $this->rateLimiter(),
@@ -73,12 +82,9 @@ final readonly class ProjectRequests
         return new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore);
     }
 
-    /** @param Closure(class-string): object $build */
-    private function endpoints(Closure $build): Endpoints
+    private function endpoints(EndpointBuilder $build): Endpoints
     {
-        $globalMiddlewares = Middlewares::of($this->needs->globalMiddlewares, $build);
-
-        return new Endpoints($this->needs->routes, $build, $globalMiddlewares);
+        return new Endpoints($this->needs->routes, $build, $build->middlewares($this->needs->globalMiddlewares));
     }
 
     private function rateLimiter(): RateLimiter

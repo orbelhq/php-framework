@@ -32,17 +32,12 @@ final class TypeReader
         private readonly bool $isText = false,
         private readonly int $maxPage = PageRequest::MAX,
         private readonly array $elsewhere = [],
-        private readonly Sender $sender = Sender::Caller,
+        public readonly Sender $sender = Sender::Caller,
     ) {}
 
     public static function ofAService(): self
     {
         return new self(sender: Sender::Service);
-    }
-
-    public static function ofAnEvent(): self
-    {
-        return new self(sender: Sender::Event);
     }
 
     /** @param class-string $class of the last parameter of an action */

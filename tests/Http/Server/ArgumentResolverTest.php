@@ -7,7 +7,6 @@ namespace Orbel\Tests\Http\Server;
 use Closure;
 use LogicException;
 use Orbel\Http\Server\ArgumentResolver;
-use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Tests\Routing\Library\AddBook;
@@ -87,6 +86,6 @@ final class ArgumentResolverTest extends TestCase
     private static function resolver(Closure $route): void
     {
         $added = RouteCollector::in($route, 'The test')->routes[0] ?? self::fail();
-        ArgumentResolver::of($added, ActionMethod::of($added->action, $added->actionMethod));
+        ArgumentResolver::of($added, $added->call() ?? self::fail());
     }
 }

@@ -18,7 +18,7 @@ final readonly class Router
         $this->root = new RouteNode();
 
         foreach ($routes as $route) {
-            RouteCheck::check($route, ActionMethod::of($route->action, $route->actionMethod));
+            RouteCheck::check($route);
             $this->root->add($route, explode('/', $route->path));
         }
     }

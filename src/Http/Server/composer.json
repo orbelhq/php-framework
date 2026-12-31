@@ -33,6 +33,7 @@
         "ext-uri": "*",
         "orbel/application": "^4.0",
         "orbel/cache": "^4.0",
+        "orbel/config": "^4.0",
         "orbel/decimal": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/http-client": "^4.0",
@@ -43,6 +44,7 @@
         "orbel/routing": "^4.0",
         "orbel/security": "^4.0",
         "orbel/validation": "^4.0",
+        "orbel/webhooks": "^4.0",
         "psr/clock": "^1.0"
     },
     "autoload": {

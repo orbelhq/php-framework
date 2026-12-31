@@ -49,14 +49,16 @@ final readonly class HttpResponse
     }
 
     /**
-     * @return array<mixed>
+     * @return array<mixed> a number with a point is a text, `'12.5'`, that keeps its digits
      * @throws ServiceFailed when the service did not answer an object or a list
      */
     public function json(): array
     {
-        $read = json_decode($this->body, associative: true);
-
-        return is_array($read) ? $read : throw $this->isNotJson();
+        try {
+            return ExactJson::readArrays($this->body);
+        } catch (JsonException) {
+            throw $this->isNotJson();
+        }
     }
 
     /**

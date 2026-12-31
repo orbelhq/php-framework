@@ -62,6 +62,12 @@ final class Problem extends RuntimeException
         return new self(422, 'invalid_input', 'The request is invalid.', $faults);
     }
 
+    /** The status 401 asks for this header (RFC 9110, section 11.6.1). */
+    public static function unauthenticated(string $detail): self
+    {
+        return new self(401, 'unauthenticated', $detail, headers: ['WWW-Authenticate' => 'Bearer']);
+    }
+
     /** Another request, or the database itself, is in the way for a moment. */
     public static function busy(): self
     {
