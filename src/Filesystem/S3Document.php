@@ -20,7 +20,7 @@ final readonly class S3Document
     public function __construct(string $xml)
     {
         $before = libxml_use_internal_errors(true);
-        $content = simplexml_load_string($xml);
+        $content = simplexml_load_string(ltrim($xml));
         libxml_clear_errors();
         libxml_use_internal_errors($before);
 
@@ -37,6 +37,22 @@ final readonly class S3Document
     public function isList(): bool
     {
         return $this->content->getName() === 'ListBucketResult';
+    }
+
+    /** @return string what names an upload in several parts */
+    public function uploadId(): string
+    {
+        $id = (string) $this->content->UploadId;
+
+        return $id !== '' ? $id : throw new ServiceFailed('S3 answered something else than the start of an upload.');
+    }
+
+    /** S3 answers 200 before it joins the parts, so the failure is in the document. */
+    public function refuseUnjoinedFile(): void
+    {
+        if ($this->content->getName() !== 'CompleteMultipartUploadResult') {
+            throw new ServiceFailed("S3 did not join the parts of a file. It answered 200 {$this->code()}.");
+        }
     }
 
     /**

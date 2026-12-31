@@ -29,6 +29,8 @@ final readonly class ReceivedS3Call
             $this->bucket === 'website' => print '<html></html>',
             $this->bucket === 'endless' => print self::page(['b1/f1'], isTruncated: 'true'),
             str_starts_with($this->bucket, 'broken-') => self::refuse((int) substr($this->bucket, 7), ''),
+            array_intersect_key($_GET, ['uploads' => '', 'uploadId' => '']) !== []
+                => new ReceivedPart($this->bucket, $this->path($this->key))->answer(),
             $this->bucket !== 'shop-files' => self::refuse(403, $this->bucket),
             default => $this->answerFromTheBucket(),
         };

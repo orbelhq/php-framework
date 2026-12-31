@@ -30,12 +30,15 @@ final class S3Transfer
 
     private string $received = '';
 
+    private string $tag = '';
+
     private bool $isOver = false;
 
     /** @throws FileStoreUnavailable|ServiceFailed at once, before the first piece */
     public function __construct(private readonly CurlHandle $curl, private readonly int $secondsOfSilence)
     {
         curl_setopt($curl, CURLOPT_WRITEFUNCTION, fn(CurlHandle $curl, string $piece): int => $this->receive($piece));
+        curl_setopt($curl, CURLOPT_HEADERFUNCTION, fn(CurlHandle $curl, string $line): int => $this->readTag($line));
         $this->calls = curl_multi_init();
         curl_multi_add_handle($this->calls, $curl);
         $this->waitForMore();
@@ -77,6 +80,25 @@ final class S3Transfer
         if ($this->document() !== '') {
             throw new ServiceFailed('S3 answered a page where it says nothing.');
         }
+    }
+
+    /** @return string the ETag that S3 gives to the file, or to its part, once it is stored */
+    public function tag(): string
+    {
+        $this->finish();
+
+        return $this->tag !== '' ? $this->tag : throw new ServiceFailed('S3 gave no ETag to a part of a file.');
+    }
+
+    private function readTag(string $line): int
+    {
+        $name = 'etag:';
+
+        if (str_starts_with(strtolower($line), $name)) {
+            $this->tag = trim(substr($line, strlen($name)));
+        }
+
+        return strlen($line);
     }
 
     private function receive(string $piece): int

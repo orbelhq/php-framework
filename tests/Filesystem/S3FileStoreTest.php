@@ -10,6 +10,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\FileId;
 use Orbel\Filesystem\S3Bucket;
+use Orbel\Filesystem\S3Client;
 use Orbel\Filesystem\S3FileStore;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Observability\Reader;
@@ -99,7 +100,7 @@ final class S3FileStoreTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('S3_URL');
 
-        new S3FileStore(new S3Bucket(Buckets::settings($url), []))->refuseWrongSettings();
+        new S3FileStore(new S3Bucket(new S3Client(Buckets::settings($url), [])))->refuseWrongSettings();
     }
 
     public function testStartsWhileS3IsDown(): void
