@@ -48,9 +48,6 @@ final class Orbel
     /** @return int the exit code */
     public static function command(string $root): int
     {
-        // The command `orbel` reads what a word writes: a warning of PHP would break the list of the routes.
-        ini_set('display_errors', 'stderr');
-
         $arguments = $_SERVER['argv'] ?? null;
         $words = is_array($arguments) ? array_values(array_filter($arguments, is_string(...))) : [];
 

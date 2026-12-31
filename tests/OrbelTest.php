@@ -41,23 +41,38 @@ final class OrbelTest extends TestCase
 
     public function testAWarningOfTheProjectStaysOutOfTheListOfTheRoutes(): void
     {
-        $root = NewProject::thatCalls('127.0.0.1');
-        file_put_contents("{$root}/src/Shop/EntryPoints/ShopRoutes.php", 'echo $unknown;', FILE_APPEND);
+        $root = self::projectWithAWarning();
 
-        self::assertJson(self::listOfTheRoutes($root));
-        self::assertStringContainsString('$unknown', (string) file_get_contents("{$root}/errors"));
+        self::assertJson(self::listOfTheRoutes($root, 'display_errors=1'));
+        self::assertStringContainsString('an old line', (string) file_get_contents("{$root}/errors"));
     }
 
-    private static function listOfTheRoutes(string $root): string
+    public function testAProjectThatHidesTheWarningsStillHidesThem(): void
     {
-        $program = sprintf(
-            'require %s; exit(Orbel\Orbel::command(%s));',
-            var_export(array_key_first(ClassLoader::getRegisteredLoaders()) . '/autoload.php', true),
-            var_export($root, true),
-        );
-        $command = [PHP_BINARY, '-d', 'display_errors=1', '-r', $program, 'routes', '--json'];
+        $root = self::projectWithAWarning();
+
+        self::listOfTheRoutes($root, 'display_errors=0');
+
+        self::assertStringNotContainsString('an old line', (string) file_get_contents("{$root}/errors"));
+    }
+
+    private static function projectWithAWarning(): string
+    {
+        $root = NewProject::thatCalls('127.0.0.1');
+        $autoload = array_key_first(ClassLoader::getRegisteredLoaders()) . '/autoload.php';
+        $program = "<?php trigger_error('an old line', E_USER_WARNING); require '{$autoload}';";
+        mkdir("{$root}/vendor");
+        file_put_contents("{$root}/vendor/autoload.php", $program);
+
+        return $root;
+    }
+
+    private static function listOfTheRoutes(string $root, string $setting): string
+    {
+        $console = dirname(__DIR__) . '/bin/console.php';
+        $command = [PHP_BINARY, '-d', 'log_errors=0', '-d', $setting, $console, 'routes', '--json'];
         $outputs = [1 => ['file', "{$root}/answer", 'w'], 2 => ['file', "{$root}/errors", 'w']];
-        $process = proc_open($command, $outputs, $pipes);
+        $process = proc_open($command, $outputs, $pipes, $root);
         self::assertIsResource($process);
         proc_close($process);
 
