@@ -9,6 +9,9 @@ use DateTimeImmutable;
 /** Use `$now` rather than a clock: all that the action stores then has the same moment. */
 final readonly class Caller
 {
+    /** @internal No user has this one. */
+    public const string SYSTEM = 'system';
+
     /**
      * @internal
      * @param string $id empty when nobody is signed in, on a public route
@@ -27,6 +30,6 @@ final readonly class Caller
      */
     public static function system(DateTimeImmutable $now, string $address = ''): self
     {
-        return new self($now, 'system', $address);
+        return new self($now, self::SYSTEM, $address);
     }
 }

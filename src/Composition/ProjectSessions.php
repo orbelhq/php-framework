@@ -59,7 +59,11 @@ final readonly class ProjectSessions
         );
         $this->stored = $needs->usesSessions ? $this->factory->stored : null;
         $this->chosenStore = $needs->usesSessions ? $this->factory->chosenStore : null;
-        $this->callers = new CallerCheck($substitutes->clock, $substitutes->users ?? $this->stored);
+        $this->callers = new CallerCheck(
+            $substitutes->clock,
+            $substitutes->users ?? $this->stored,
+            $needs->packages->tokenVerifier(),
+        );
     }
 
     /** The ones that the users registered. */

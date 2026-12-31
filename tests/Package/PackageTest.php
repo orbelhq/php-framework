@@ -188,6 +188,28 @@ final class PackageTest extends TestCase
         self::assertSame([$color], self::project($settings)->keys('color'));
     }
 
+    #[TestWith(['Bearer eyJh.ada==', 204])]
+    #[TestWith(['Bearer eyJh.tom==', 401])]
+    public function testOpensTheProjectToTheAccountsOfAnotherService(string $authorization, int $status): void
+    {
+        InstalledPackage::in('orbel/directory', __DIR__ . '/Directory');
+        $folder = NewProject::with('src/Shop/EntryPoints/Directory.php', '<?php');
+        file_put_contents("{$folder}/src/Shop/EntryPoints/ShelfRoutes.php", <<<'PHP'
+            <?php
+            final class LookAtShelves
+            {
+                public function run(Orbel\Application\Caller $caller): void {}
+            }
+            Orbel\Routing\Route::get('/v1/shelves', LookAtShelves::class);
+            PHP);
+        $database = TestDatabase::empty('sqlite:');
+        $settings = new CoreSettings(KeyringProject::settings($database->address));
+        $app = new CompositionRoot($settings, new ProjectFolder($folder))->app(Steps::ofAStart());
+        $request = new Request('GET', '/v1/shelves', ['authorization' => $authorization], IncomingBody::of(''));
+
+        self::assertSame($status, $app->handle($request, Steps::ofARequest())->status);
+    }
+
     public function testCorrectsTheNameOfASettingOfThePackage(): void
     {
         InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
