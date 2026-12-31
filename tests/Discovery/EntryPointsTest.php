@@ -60,7 +60,7 @@ final class EntryPointsTest extends TestCase
     {
         $lines = new EntryPoints(__DIR__ . '/../Witness/notifications')->channels()->byMethod;
 
-        self::assertSame(['toSms' => 4, 'toWhatsapp' => 1], array_map(count(...), $lines));
+        self::assertSame(['toSms' => 5, 'toWhatsapp' => 1], array_map(count(...), $lines));
     }
 
     public function testNeedsNoCompanyWithoutANotification(): void
