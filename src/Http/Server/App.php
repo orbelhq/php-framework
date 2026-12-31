@@ -60,7 +60,10 @@ final readonly class App
         $scope = new RequestScope($request, $match, $limits, $steps);
         $response = $this->runner->inTime($match->route, fn(): OutgoingResponse => $this->response($scope));
 
-        return $limits->announceOn($response);
+        $announced = $limits->announceOn($response);
+        $end = $match->route->deprecation;
+
+        return $end === null ? $announced : DeprecationHeaders::addTo($announced, $end);
     }
 
     private function response(RequestScope $scope): OutgoingResponse
