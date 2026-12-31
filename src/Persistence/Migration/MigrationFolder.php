@@ -10,7 +10,8 @@ use Orbel\Persistence\Engine\Engine;
 /** @internal */
 final readonly class MigrationFolder
 {
-    private const array ENGINES = ['postgresql', 'mysql', 'sqlite'];
+    /** The folders of a project made for one database (D15). */
+    public const array ENGINES = ['postgresql', 'mysql', 'sqlite'];
 
     private string $path;
 

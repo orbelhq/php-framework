@@ -159,7 +159,7 @@ final class CommandsTest extends TestCase
     {
         $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
-            'TRUSTED_PROXIES' => 'none',
+            'ENVIRONMENT' => 'local',
             'SENTRY_DSN' => 'https://k1@10.0.0.7/42',
         ]);
         $commands = CompositionRoot::commands($settings, new ProjectFolder(NewProject::empty()));
@@ -174,7 +174,7 @@ final class CommandsTest extends TestCase
     {
         $settings = new CoreSettings([
             'DATABASE_URL' => $this->address,
-            'TRUSTED_PROXIES' => 'none',
+            'ENVIRONMENT' => 'local',
             'SESSION_DAYS' => $this->sessionDays,
         ]);
         $project = new ProjectFolder((string) realpath($this->project));

@@ -7,6 +7,7 @@ namespace Witness\Visits\Application;
 use DateTimeImmutable;
 use Orbel\Domain\ListOf;
 use Orbel\Validation\Between;
+use Orbel\Validation\Example;
 use Orbel\Validation\Length;
 use Witness\Visits\Domain\EmailAddress;
 use Witness\Visits\Domain\PhoneNumber;
@@ -25,6 +26,7 @@ final class PlanVisitInput
     public ?ReminderDay $reminderOn = null;
 
     #[Length(1, 20)]
+    #[Example('Near the window')]
     public ?string $note = null;
 
     #[Between(1, 50)]

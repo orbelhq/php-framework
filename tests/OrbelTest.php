@@ -19,7 +19,7 @@ final class OrbelTest extends TestCase
     {
         $this->before = array_values(array_filter((array) ($_SERVER['argv'] ?? []), is_string(...)));
         putenv('DATABASE_URL=' . TestDatabase::empty('sqlite:')->address);
-        putenv('TRUSTED_PROXIES=none');
+        putenv('ENVIRONMENT=local');
     }
 
     #[Override]
@@ -27,7 +27,7 @@ final class OrbelTest extends TestCase
     {
         $_SERVER['argv'] = $this->before;
         putenv('DATABASE_URL');
-        putenv('TRUSTED_PROXIES');
+        putenv('ENVIRONMENT');
     }
 
     public function testStartsTheWordOfTheTerminalWithTheSettingsOfTheEnvironment(): void

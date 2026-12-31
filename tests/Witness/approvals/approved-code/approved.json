@@ -1,0 +1,9 @@
+{
+    "code": "3fa3ed151aa0d38d0ce871df8ef65da973372ee6aadc583c35d835200ef83648",
+    "migrations": {
+        "20261228_000000_create_transaction_locks.sql": "406d4de4bb1f3c4f53d575d30947f45885fff907b19c12a3b3f23319ee763fc8",
+        "20261228_005000_create_rate_limits.sql": "7d3f79d9b661ecf7759f5627d235dd4b1e745042f8eede02f0bc9bd74240cc3e",
+        "20261228_006000_create_locks.sql": "424779ed4c52afb2a7a9259850cd2a3203de6fdfd960f8961f71c27e3edf1979",
+        "20261228_007000_create_scheduled_tasks.sql": "a7b79148a4ae6b1978cc17fd809a3056c10a1d5bb5f84a3ca2ba94acef8071e9"
+    }
+}

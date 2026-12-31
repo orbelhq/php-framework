@@ -246,3 +246,10 @@ use Orbel\SignIn\SignInMethod;
 
 SignInMethod::emailOtp();
 PHP
+
+# The approval of the first one is no longer the one of its code. The second one has none.
+rm -rf approvals/changed-code approvals/never-approved
+cp -r approvals/approved-code approvals/changed-code
+sed -i "s/'Hello'/'Good morning'/" approvals/changed-code/src/Greetings/Application/GetGreeting.php
+cp -r approvals/approved-code approvals/never-approved
+rm approvals/never-approved/approved.json
