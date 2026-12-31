@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RequestOrder\Checkpoints\Application\FirstGuard;
 
 final class RouteCheckTest extends TestCase
 {
@@ -91,6 +92,11 @@ final class RouteCheckTest extends TestCase
         yield 'a recent sign in that nobody needs' => [
             'J30',
             static fn(): Route => self::listLoans('/v1/loans')->public()->recentLogin(),
+        ];
+        yield 'a guard that a cache never asks' => [
+            'B9',
+            static fn(): Route => Route::file('/v1/covers', Mistakes::class, 'cover')
+                ->public()->guard(FirstGuard::class),
         ];
         yield 'a program where anybody can call' => [
             'J11',

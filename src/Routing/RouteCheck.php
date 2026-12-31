@@ -47,6 +47,13 @@ final class RouteCheck
             throw self::refusal($route, 'nobody has to sign in there. Take ->public() or ->recentLogin() away (J30).');
         }
 
+        if ($route->isPublic && $route->sendsFile && $route->guards !== []) {
+            throw self::refusal(
+                $route,
+                'a cache gives a public file again without its guard. Take ->public() or ->guard() away (B9).',
+            );
+        }
+
         if ($route->programs === []) {
             return;
         }
@@ -80,7 +87,7 @@ final class RouteCheck
             return;
         }
 
-        if ([$otherwise->shape(), $otherwise->views()] !== [$call->shape(), $call->views()]) {
+        if ([$otherwise->shape(), $otherwise->shown()] !== [$call->shape(), $call->shown()]) {
             throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
         }
 
@@ -109,7 +116,7 @@ final class RouteCheck
 
     private static function checkSignIn(Route $route, ActionMethod $call): void
     {
-        if (!in_array(NewSession::class, $call->views(), true)) {
+        if (!in_array(NewSession::class, $call->shown(), true)) {
             self::refuseLimitWithoutSignIn($route, $call);
 
             return;

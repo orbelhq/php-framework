@@ -19,6 +19,7 @@ final class ViewCheckTest extends TestCase
 {
     #[DataProvider('wrongViews')]
     #[DataProvider('wrongVersions')]
+    #[DataProvider('wrongFiles')]
     public function testRefusesAViewThatDoesNotKeepThePromiseOfItsRoute(string $rule, Closure $routes): void
     {
         $this->expectException(LogicException::class);
@@ -62,6 +63,27 @@ final class ViewCheckTest extends TestCase
         yield 'the version of a page' => [
             'E11',
             static fn(): Route => Route::get('/v1/loans', BookQueries::class, 'listLoans')->etag('version'),
+        ];
+    }
+
+    /** @return iterable<string, array{string, Closure(): mixed}> */
+    public static function wrongFiles(): iterable
+    {
+        yield 'a view in place of a file' => [
+            'B9',
+            static fn(): Route => Route::file('/v1/books/{bookId}/cover', Mistakes::class, 'broken'),
+        ];
+        yield 'a file in place of a view' => [
+            'B9',
+            static fn(): Route => Route::get('/v1/covers', Mistakes::class, 'cover'),
+        ];
+        yield 'a file that may be missing' => [
+            'E9',
+            static fn(): Route => Route::file('/v1/covers', Mistakes::class, 'coverOrNothing'),
+        ];
+        yield 'the version of a file' => [
+            'E11',
+            static fn(): Route => Route::file('/v1/covers', Mistakes::class, 'cover')->etag('version'),
         ];
     }
 }

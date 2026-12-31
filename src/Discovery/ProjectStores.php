@@ -8,6 +8,7 @@ use Orbel\Cache\RedisClient;
 use Orbel\Cache\RedisUrl;
 use Orbel\Config\CoreSettings;
 use Orbel\Files\ActionFiles;
+use Orbel\Files\FileStore;
 use Orbel\Files\LocalFileStore;
 use Orbel\Files\StoredFiles;
 use Orbel\Http\Server\Idempotency;
@@ -36,6 +37,8 @@ final readonly class ProjectStores
     /** None in a project that does not activate it. */
     public ?Idempotency $idempotency;
 
+    public FileStore $fileStore;
+
     public StoredFiles $files;
 
     public ActionFiles $actionFiles;
@@ -46,8 +49,8 @@ final readonly class ProjectStores
         Transaction $transaction,
         Substitutes $substitutes,
     ) {
-        $fileStore = $substitutes->fileStore ?? new LocalFileStore("{$project->root}/data/files");
-        $this->files = new StoredFiles($transaction, $fileStore);
+        $this->fileStore = $substitutes->fileStore ?? new LocalFileStore("{$project->root}/data/files");
+        $this->files = new StoredFiles($transaction, $this->fileStore);
         $this->actionFiles = new ActionFiles($this->files);
 
         $stores = $settings->stores;

@@ -5,17 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Application\PageRequest;
-use Orbel\Clock\Duration;
-use Orbel\Persistence\Engine\Engine;
-use Orbel\Persistence\Isolation;
 use Orbel\Security\Limit;
 
 final class Route
 {
-    private const int LARGEST_BODY = 50 << 20;
-
-    private const int LONGEST_TIMEOUT = 300;
+    use RouteBounds;
+    use RouteIsolation;
 
     /** @internal */
     public private(set) bool $isPublic = false;
@@ -28,21 +23,6 @@ final class Route
      * @var list<class-string>
      */
     public private(set) array $programs = [];
-
-    /** @internal */
-    public private(set) int $maxBytes = 1 << 20;
-
-    /** @internal */
-    public private(set) int $timeoutSeconds = 30;
-
-    /** @internal the usual time of a call when there is none */
-    public private(set) ?int $callSeconds = null;
-
-    /** @internal */
-    public private(set) int $statementSeconds = Engine::STATEMENT_SECONDS;
-
-    /** @internal */
-    public private(set) int $maxItems = PageRequest::MAX;
 
     /**
      * @internal
@@ -74,18 +54,6 @@ final class Route
     /** @internal */
     public private(set) ?string $etag = null;
 
-    /** @internal */
-    public private(set) Isolation $isolation = Isolation::ReadCommitted;
-
-    /** @internal */
-    public private(set) bool $readsCopy = false;
-
-    /** @internal */
-    public private(set) bool $isInTransaction;
-
-    /** @internal */
-    public private(set) bool $checksIfMatch = true;
-
     /**
      * @internal
      * @var array<string, string> the names, by field
@@ -94,6 +62,9 @@ final class Route
 
     /** @internal */
     public private(set) ?WebhookService $webhook = null;
+
+    /** @internal */
+    public private(set) bool $sendsFile = false;
 
     /** @param ?class-string $action null when a webhook chooses it by its type */
     private function __construct(
@@ -112,6 +83,19 @@ final class Route
     public static function get(string $path, string $action, string $actionMethod = 'run'): self
     {
         return new self('GET', $path, $action, $actionMethod, 200, true);
+    }
+
+    /**
+     * Sends the file whose `FileId` this method returns.
+     *
+     * @param class-string $action
+     */
+    public static function file(string $path, string $action, string $actionMethod): self
+    {
+        $route = self::get($path, $action, $actionMethod);
+        $route->sendsFile = true;
+
+        return $route;
     }
 
     /** @param class-string $action */
@@ -268,107 +252,5 @@ final class Route
         $this->headers[$field] = $name;
 
         return $this;
-    }
-
-    /** Two of these writes never decide on what the other one is changing. */
-    public function serializable(): self
-    {
-        $this->accept($this->isInTransaction, '->serializable() is for a write in a transaction (T14)');
-        $this->isolation = Isolation::Serializable;
-
-        return $this;
-    }
-
-    /** All that this read asks sees the same moment. */
-    public function repeatableRead(): self
-    {
-        $this->accept($this->isRead, '->repeatableRead() is for a read (T14)');
-        $this->isolation = Isolation::RepeatableRead;
-
-        return $this;
-    }
-
-    /** The copy of the database is a little late: a thing that was just created can be missing. */
-    public function fromReplica(): self
-    {
-        $this->accept($this->isRead, '->fromReplica() is for a read (D13)');
-        $this->readsCopy = true;
-
-        return $this;
-    }
-
-    /** For an action that calls a service. It stores with a `UnitOfWork`. */
-    public function outsideTransaction(): self
-    {
-        $isUsualWrite = $this->isInTransaction && $this->isolation === Isolation::ReadCommitted;
-        $this->accept(
-            $this->method === 'POST' && $isUsualWrite,
-            '->outsideTransaction() is for a POST that writes, without ->serializable() (T15)',
-        );
-        $this->isInTransaction = false;
-
-        return $this;
-    }
-
-    /**
-     * For the addresses of the core, where nothing is written over.
-     *
-     * @internal
-     */
-    public function withoutIfMatch(): self
-    {
-        $this->checksIfMatch = false;
-
-        return $this;
-    }
-
-    public function maxPageSize(int $items): self
-    {
-        if ($items < 1 || $items > 1_000) {
-            throw new LogicException("{$this->path}: maxPageSize() accepts 1 to 1000 items (P22).");
-        }
-
-        $this->maxItems = $items;
-
-        return $this;
-    }
-
-    /** `->maxBody('5 MB')`: 50 MB at most. */
-    public function maxBody(string $size): self
-    {
-        $bytes = ByteSize::inBytes($size);
-
-        if ($bytes === null || $bytes > self::LARGEST_BODY) {
-            throw new LogicException("{$this->path}: write maxBody() as '5 MB' or '500 KB', 50 MB at most (P22).");
-        }
-
-        $this->maxBytes = $bytes;
-
-        return $this;
-    }
-
-    /** `->timeout('2 minutes')`: 5 minutes at most. */
-    public function timeout(string $duration): self
-    {
-        $seconds = Duration::inSeconds($duration);
-
-        if ($seconds === null || $seconds > self::LONGEST_TIMEOUT) {
-            throw new LogicException(
-                "{$this->path}: write timeout() as '40 seconds' or '2 minutes', 5 minutes at most (P22).",
-            );
-        }
-
-        $this->timeoutSeconds = $seconds;
-        $this->callSeconds = $seconds;
-        $this->statementSeconds = max(Engine::STATEMENT_SECONDS, $seconds);
-
-        return $this;
-    }
-
-    private function accept(bool $isRight, string $rule): void
-    {
-        if (!$isRight) {
-            throw new LogicException("{$this->path}: {$rule}.");
-        }
     }
 }

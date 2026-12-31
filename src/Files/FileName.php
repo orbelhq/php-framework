@@ -17,4 +17,12 @@ final class FileName
 
         return $visible === '' ? 'file' : mb_substr($visible, 0, self::MOST_CHARACTERS);
     }
+
+    /** The parameters of `Content-Disposition` (RFC 6266): the first one is for the old programs. */
+    public static function inHeader(string $name): string
+    {
+        $simple = preg_replace('/[^ !#$&-\[\]-~]/u', '_', $name);
+
+        return "filename=\"{$simple}\"; filename*=UTF-8''" . rawurlencode($name);
+    }
 }

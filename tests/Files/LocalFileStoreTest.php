@@ -46,6 +46,40 @@ final class LocalFileStoreTest extends TestCase
         self::assertSame(0o700, fileperms("{$this->folder}/7a/batch-7a") & 0o777);
     }
 
+    public function testReadsAFileAgain(): void
+    {
+        $fileStore = new LocalFileStore($this->folder);
+        $fileStore->put('batch-7a', new FileId('f1'), self::content('Paid'));
+
+        self::assertSame(['Paid'], iterator_to_array($fileStore->read('batch-7a', new FileId('f1'))));
+    }
+
+    public function testSaysAtOnceThatAFileIsMissing(): void
+    {
+        set_error_handler(static fn(): bool => true, E_WARNING);
+        $this->expectExceptionObject(new RuntimeException('A stored file is missing.'));
+
+        try {
+            new LocalFileStore($this->folder)->read('batch-7a', new FileId('f1'));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    public function testSaysThatTheDiskDoesNotReadAFile(): void
+    {
+        mkdir("{$this->folder}/7a/batch-7a/f1", recursive: true);
+        $this->expectExceptionObject(new RuntimeException('The disk stopped in the middle of a file.'));
+        set_error_handler(static fn(): bool => true, E_NOTICE);
+
+        try {
+            iterator_to_array(new LocalFileStore($this->folder)->read('batch-7a', new FileId('f1')));
+        } finally {
+            restore_error_handler();
+            rmdir("{$this->folder}/7a/batch-7a/f1");
+        }
+    }
+
     public function testFindsTheFilesOfABatchWithoutTheDatabase(): void
     {
         $fileStore = new LocalFileStore($this->folder);

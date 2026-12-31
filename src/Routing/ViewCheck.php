@@ -24,6 +24,10 @@ final class ViewCheck
             throw self::refusal($route, "204 has no content, so {$call->name()} returns void (H13).");
         }
 
+        if ($route->sendsFile !== $call->givesAFile()) {
+            throw self::refusal($route, "Route::file(), and no other one, is for a method that returns a FileId (B9).");
+        }
+
         if ($route->etag !== null && ($call->givesAPage() || !self::isShown($call, $route->etag, 'int'))) {
             throw self::refusal(
                 $route,
@@ -36,7 +40,7 @@ final class ViewCheck
 
     private static function checkIdentifier(Route $route, ActionMethod $call): void
     {
-        if (($route->status !== 201 && !$call->givesAPage()) || $call->views() === [NewSession::class]) {
+        if (($route->status !== 201 && !$call->givesAPage()) || $call->shown() === [NewSession::class]) {
             return;
         }
 
@@ -50,7 +54,7 @@ final class ViewCheck
     /** @return bool whether each view always has this field, of this type */
     private static function isShown(ActionMethod $call, string $field, string $type): bool
     {
-        $views = $call->views();
+        $views = $call->shown();
 
         return $views !== [] && array_all($views, static function (string $view) use ($field, $type): bool {
             $shown = self::requiredType($view, $field);
@@ -59,7 +63,7 @@ final class ViewCheck
         });
     }
 
-    /** @param class-string<View> $view */
+    /** @param class-string $view */
     private static function requiredType(string $view, string $field): string
     {
         $type = property_exists($view, $field) ? new ReflectionProperty($view, $field)->getType() : null;

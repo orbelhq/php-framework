@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Testing;
 
+use Iterator;
 use Orbel\Domain\FileId;
 use Orbel\Files\FileStore;
 use Orbel\Files\TemporaryFile;
 use Override;
+use RuntimeException;
 
 /**
  * The files of one test. They go away with it.
@@ -23,6 +25,14 @@ final class MemoryFileStore implements FileStore
     public function put(string $batch, FileId $id, TemporaryFile $content): void
     {
         $this->files[$batch][$id->value] = $content;
+    }
+
+    #[Override]
+    public function read(string $batch, FileId $id): Iterator
+    {
+        $file = $this->files[$batch][$id->value] ?? throw new RuntimeException('This file is not on the disk.');
+
+        return $file->pieces();
     }
 
     #[Override]

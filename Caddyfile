@@ -10,7 +10,9 @@
 	servers {
 		timeouts {
 			read_header 5s
-			read_body 15s
+			# 15 seconds for the whole body. The second number, in bytes per second, gives almost no more to a large one.
+			# read_body also stops a long answer, once PHP has read the body.
+			read_body_idle 15s 1000000000
 			# PHP ends an answer after 30 seconds, or after the time that its route accepts, 5 minutes at most.
 			write 5m10s
 			idle 2m

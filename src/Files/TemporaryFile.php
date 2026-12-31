@@ -15,8 +15,6 @@ use RuntimeException;
  */
 final readonly class TemporaryFile
 {
-    private const int PIECE = 65_536;
-
     /** @param resource $stream */
     private function __construct(public mixed $stream) {}
 
@@ -52,14 +50,10 @@ final readonly class TemporaryFile
         }
     }
 
-    /** @return Generator<string> so that a large file is never whole in memory */
+    /** @return Generator<string> */
     public function pieces(): Generator
     {
-        rewind($this->stream);
-
-        while (!feof($this->stream)) {
-            yield (string) fread($this->stream, self::PIECE);
-        }
+        return FilePieces::of($this->stream);
     }
 
     /** @return string what its first bytes say, whatever the caller says */

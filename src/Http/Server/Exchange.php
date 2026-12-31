@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use ArrayIterator;
+use Iterator;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Level;
@@ -43,15 +45,25 @@ final readonly class Exchange
         header_remove();
         // PHP adds a type to an answer that has no content.
         ini_set('default_mimetype', '');
+        // PHP adds this one to each text, and nobody knows it for a file.
+        ini_set('default_charset', '');
 
-        $headers = [...$response->headers, ...$this->headers()];
+        $headers = [...$this->headers(), ...$response->headers];
 
         foreach ($this->origins->addTo($headers, $this->request) as $name => $value) {
             header("{$name}: {$value}");
         }
 
         if ($this->request->method !== 'HEAD') {
-            file_put_contents('php://output', $response->content);
+            self::write($response->pieces ?? new ArrayIterator([$response->content]));
+        }
+    }
+
+    /** @param Iterator<string> $pieces the rest is not read when the caller leaves */
+    private static function write(Iterator $pieces): void
+    {
+        for ($pieces->rewind(); $pieces->valid() && connection_aborted() === 0; $pieces->next()) {
+            file_put_contents('php://output', $pieces->current());
         }
     }
 

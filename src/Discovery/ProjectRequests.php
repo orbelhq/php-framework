@@ -8,6 +8,7 @@ use Closure;
 use Orbel\ApiKeys\ApiKeyCallers;
 use Orbel\ApiKeys\SignedRequests;
 use Orbel\Config\CoreSettings;
+use Orbel\Files\StoredFileReader;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
@@ -47,14 +48,7 @@ final readonly class ProjectRequests
     {
         $transaction = $this->databases->routeTransaction();
         $runner = $this->runner($transaction);
-        $endpoints = $this->endpoints(new EndpointBuilder(
-            $build,
-            $this->settings->ofTheProject,
-            $runner,
-            $transaction,
-            new ReceivedWebhooks($this->databases->transaction),
-            $this->stores->actionFiles,
-        ));
+        $endpoints = $this->endpoints($this->builder($build, $runner, $transaction));
         $start->enter(StartStep::Checks);
 
         return new App(
@@ -65,6 +59,20 @@ final readonly class ProjectRequests
             new CallerRecognition($this->sessions->callers, $this->apiKeys(), $this->signedRequests()),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
+        );
+    }
+
+    /** @param Closure(class-string): object $build */
+    private function builder(Closure $build, ActionRunner $runner, RouteTransaction $transaction): EndpointBuilder
+    {
+        return new EndpointBuilder(
+            $build,
+            $this->settings->ofTheProject,
+            $runner,
+            $transaction,
+            new ReceivedWebhooks($this->databases->transaction),
+            $this->stores->actionFiles,
+            new StoredFileReader($this->databases->reads, $this->stores->fileStore),
         );
     }
 
