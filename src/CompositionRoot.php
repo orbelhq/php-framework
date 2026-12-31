@@ -176,12 +176,15 @@ final readonly class CompositionRoot
         ];
     }
 
+    /** Builds each class: a mistake of the project stops each command, such as a setting that one refuses (L9). */
     private static function checked(CoreSettings $settings, ProjectFolder $project): self
     {
         $settings->warnAboutMisspelledNames(Packages::settingNames(InstalledPackages::classes()));
         ProjectServers::checkSettings($settings);
+        $root = new self($settings, $project);
+        $root->app(Steps::ofAStart());
 
-        return new self($settings, $project);
+        return $root;
     }
 
     private static function withSharedMemory(CoreSettings $settings, ProjectFolder $project): self
@@ -210,11 +213,8 @@ final readonly class CompositionRoot
         return $this->requests->app($build, $start);
     }
 
-    /** A mistake of the project is seen now: the server would show it at each request. */
     private function serveCommand(): ServeCommand
     {
-        $this->server(Steps::ofAStart());
-
         return $this->commands->serve($this->settings, $this->workerCommand(...));
     }
 
