@@ -218,6 +218,12 @@ final readonly class CoreSettings
         return $keys;
     }
 
+    /** @return string empty when it is not given: only a project that sends webhooks needs it */
+    public function webhookSendingKey(): string
+    {
+        return $this->values->text(SettingName::WebhookSendingKey);
+    }
+
     private static function missing(SettingName $name, string $meaning): InvalidArgumentException
     {
         return new InvalidArgumentException(

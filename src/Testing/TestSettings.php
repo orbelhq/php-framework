@@ -47,6 +47,7 @@ final readonly class TestSettings
         $this->core = new CoreSettings([
             ...self::USUAL,
             'ENCRYPTION_KEY' => base64_encode(random_bytes(32)),
+            'WEBHOOK_SENDING_KEY' => bin2hex(random_bytes(32)),
             ...$given,
             ...array_map(static fn(): string => 'database', $elsewhere),
             'DATABASE_URL' => $database->address,

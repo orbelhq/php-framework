@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Jobs;
 
+use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\Schedule;
-use Orbel\Jobs\ScheduledJobs;
 use Orbel\Jobs\WaitingItems;
 use Orbel\Tests\Jobs\Bakery\BreadQueries;
 use Orbel\Tests\Jobs\Bakery\ThrowBread;
@@ -24,7 +24,7 @@ final class WaitingItemsTest extends TestCase
         $schedule = Declared::schedule(static fn(): Schedule => Schedule::daily('03:00', ThrowBread::class)
             ->each(BreadQueries::class, 'listStaleBread'));
         $payloads = array_map(static fn(int $item): array => ['breadId' => "b{$item}"], range(1, $count));
-        $jobs = new ScheduledJobs($base->transaction);
+        $jobs = new JobQueue($base->transaction);
         $base->transaction->run(static fn() => $jobs->add($schedule, Schedule::ITEM, $payloads));
         $source = new CountedSource($base->readSide);
 

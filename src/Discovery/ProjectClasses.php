@@ -13,6 +13,7 @@ use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Security\SessionView;
+use Orbel\Webhooks\WebhookTarget;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
@@ -24,7 +25,7 @@ final class ProjectClasses
 {
     public static function mappingsOf(ProjectFolder $project): Mappings
     {
-        $classes = self::andWhatTheyName([...$project->classes(), SessionView::class]);
+        $classes = self::andWhatTheyName([...$project->classes(), SessionView::class, WebhookTarget::class]);
         self::readAtTheStart($classes);
 
         return new Mappings($classes);

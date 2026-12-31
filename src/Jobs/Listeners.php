@@ -16,12 +16,13 @@ final readonly class Listeners
     /**
      * @param list<Listen> $listeners
      * @param list<class-string> $events all the ones of the project
+     * @param list<class-string> $eventsOfTheCore a project listens to them only when it wants
      */
-    public static function of(array $listeners, array $events): self
+    public static function of(array $listeners, array $events, array $eventsOfTheCore = []): self
     {
-        $classes = self::byName($events);
+        $classes = self::byName([...$events, ...$eventsOfTheCore]);
         self::refuseTheSameName($listeners);
-        $byEvent = array_fill_keys($events, []);
+        $byEvent = array_fill_keys(array_values($classes), []);
 
         foreach ($listeners as $listener) {
             $event = $classes[$listener->event] ?? throw new LogicException(
@@ -31,7 +32,7 @@ final readonly class Listeners
             $byEvent[$event][] = $listener;
         }
 
-        foreach (array_keys($byEvent, [], true) as $event) {
+        foreach (array_diff(array_keys($byEvent, [], true), $eventsOfTheCore) as $event) {
             throw new LogicException("Nobody listens to {$event}. Write a listener, or delete the event (V10).");
         }
 

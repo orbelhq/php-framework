@@ -30,7 +30,7 @@ final readonly class ProjectJobs
         $schedules = $this->needs->schedules->all;
         $actions = array_map(
             static fn(DeclaredJob $job): JobAction => JobAction::of($job, $build),
-            [...$this->needs->listeners->all(), ...$schedules],
+            [...$this->needs->listeners->all(), ...$this->needs->jobsOfTheCore(), ...$schedules],
         );
 
         foreach ($schedules as $schedule) {

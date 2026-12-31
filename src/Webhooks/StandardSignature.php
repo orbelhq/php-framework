@@ -15,15 +15,13 @@ use SensitiveParameter;
  */
 final readonly class StandardSignature implements WebhookSignature
 {
-    private const string PREFIX = 'whsec_';
+    public const string PREFIX = 'whsec_';
 
     #[Override]
     public function verify(WebhookRequest $request, #[SensitiveParameter] string $secret): ?ReceivedWebhook
     {
         [$id, $time] = [$request->header('webhook-id'), $request->header('webhook-timestamp')];
-        $expected = 'v1,' . base64_encode(
-            hash_hmac('sha256', "{$id}.{$time}.{$request->body}", self::key($secret), binary: true),
-        );
+        $expected = self::of(self::key($secret), "{$id}.{$time}.{$request->body}");
         $signatures = explode(' ', $request->header('webhook-signature'));
         $isSigned = array_any($signatures, static fn(string $given): bool => hash_equals($expected, $given));
 
@@ -34,6 +32,12 @@ final readonly class StandardSignature implements WebhookSignature
         $message = $request->exactJson();
 
         return new ReceivedWebhook($id, $message['type'] ?? null, $message['data'] ?? null);
+    }
+
+    /** @param string $signed the number, the time in seconds and the body, with a dot between them */
+    public static function of(#[SensitiveParameter] string $key, string $signed): string
+    {
+        return 'v1,' . base64_encode(hash_hmac('sha256', $signed, $key, binary: true));
     }
 
     /** @throws InvalidArgumentException when it is not written as `whsec_`, then base64 */

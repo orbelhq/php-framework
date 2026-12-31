@@ -42,6 +42,7 @@ enum SettingName: string
     case SessionsPerUser = 'SESSIONS_PER_USER';
     case SignInsPerIp = 'SIGN_INS_PER_IP';
     case TrustedProxies = 'TRUSTED_PROXIES';
+    case WebhookSendingKey = 'WEBHOOK_SENDING_KEY';
 
     /** The one that somebody probably meant, or `null` when this name is right, or is not one of the core. */
     public static function meantBy(string $given): ?self

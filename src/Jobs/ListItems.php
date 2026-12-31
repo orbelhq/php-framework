@@ -70,9 +70,8 @@ final readonly class ListItems
     /** @param non-empty-list<string> $items */
     private function queue(array $items, ListingProgress $before, ListingProgress $after): void
     {
-        $jobs = new ScheduledJobs($this->transaction);
-        $jobs->move($this->schedule, $before, $after);
-        $jobs->add($this->schedule, Schedule::ITEM, array_map(
+        new ScheduledJobs($this->transaction)->move($this->schedule, $before, $after);
+        new JobQueue($this->transaction)->add($this->schedule, Schedule::ITEM, array_map(
             fn(string $item): array => [$this->field => $item, 'scheduledFor' => $before->scheduledFor],
             $items,
         ));

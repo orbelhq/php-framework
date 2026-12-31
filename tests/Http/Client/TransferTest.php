@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Client;
 
+use Orbel\Http\Client\CallOptions;
 use Orbel\Http\Client\CheckedAddress;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
@@ -68,7 +69,7 @@ final class TransferTest extends TestCase
     {
         $answers = new Answers('200');
         $address = ServiceAddress::of($answers->url, [Service::address()])->lookUp();
-        $transfer = new Transfer($address, hrtime(true), 1);
+        $transfer = new Transfer($address, hrtime(true), new CallOptions());
 
         $failure = Answers::failureOf(
             static fn(): HttpResponse => $transfer->run(new HttpRequest(Service::client(), 'POST'), ''),
@@ -150,7 +151,7 @@ final class TransferTest extends TestCase
 
     private static function send(CheckedAddress $address): HttpResponse
     {
-        $transfer = new Transfer($address, hrtime(true) + 300_000_000, 1);
+        $transfer = new Transfer($address, hrtime(true) + 300_000_000, new CallOptions());
 
         return $transfer->run(new HttpRequest(Service::client(), 'GET'), '');
     }

@@ -6,21 +6,51 @@ namespace Orbel\Tests\Http\Client;
 
 use Closure;
 use LogicException;
-use Orbel\Http\Client\CallLimits;
+use Orbel\Http\Client\CallOptions;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\JobCalls;
+use Orbel\Http\Client\ServiceUnavailable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
-final class CallLimitsTest extends TestCase
+final class CallOptionsTest extends TestCase
 {
     public function testKeepsWhatACallAsks(): void
     {
-        $limits = new CallLimits()->withTimeout('2 minutes')->withMaxMegabytes(50);
+        $options = new CallOptions()->withTimeout('2 minutes')->withMaxMegabytes(50);
 
-        self::assertSame([120, 50], [$limits->seconds, $limits->megabytes]);
+        self::assertSame([120, 50], [$options->seconds, $options->megabytes]);
+    }
+
+    public function testReadsOnlyTheStatusOfASubscriber(): void
+    {
+        $response = Service::request()->toSubscriber()->post(Service::url('/bytes/2000000'));
+
+        self::assertSame([200, ''], [$response->status, $response->body]);
+    }
+
+    public function testDoesNotWaitForTheBodyOfASubscriber(): void
+    {
+        $request = Service::request()->toSubscriber()->withTimeout('1 second');
+
+        $response = $request->post(Service::url('/status/202/unfinished'));
+
+        self::assertSame(202, $response->status);
+    }
+
+    public function testStopsCallingOnlyTheSubscriberThatFails(): void
+    {
+        $request = Service::request()->toSubscriber();
+        $call = static fn(): HttpResponse => $request->post(Service::url('/status/500'));
+        $failures = array_map(static fn(int $try): Throwable => Answers::failureOf($call), range(1, 6));
+
+        $other = $request->post(Service::url('/status/204'));
+
+        self::assertInstanceOf(ServiceUnavailable::class, $failures[5]);
+        self::assertSame(204, $other->status);
     }
 
     /** @param Closure(HttpRequest): HttpRequest $ask */
@@ -75,7 +105,7 @@ final class CallLimitsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessageIs('Write withTimeout() as \'30 seconds\' or \'2 minutes\', not "120" (B40).');
 
-        new CallLimits()->withTimeout('120');
+        new CallOptions()->withTimeout('120');
     }
 
     public function testRefusesNoRoomAtAll(): void
@@ -83,6 +113,6 @@ final class CallLimitsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessageIs('withMaxMegabytes() accepts 1 or more (B40).');
 
-        new CallLimits()->withMaxMegabytes(0);
+        new CallOptions()->withMaxMegabytes(0);
     }
 }

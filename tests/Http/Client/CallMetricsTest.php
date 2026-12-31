@@ -23,6 +23,17 @@ final class CallMetricsTest extends TestCase
         self::assertStringContainsString(self::COUNT . "\"200\"} 1\n", ProgramPage::text());
     }
 
+    public function testDoesNotNameASubscriber(): void
+    {
+        apcu_clear_cache();
+
+        Service::request()->toSubscriber()->get(Service::url());
+
+        $page = ProgramPage::text();
+        self::assertStringContainsString('{server_address="_OTHER",http_response_status_code="200"} 1', $page);
+        self::assertStringNotContainsString('127.0.0.1', $page);
+    }
+
     public function testMeasuresARefusalOfTheService(): void
     {
         $request = Service::request();

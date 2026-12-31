@@ -44,7 +44,7 @@ final class HttpTest extends TestCase
 
     public function testGivesACallTheTimeAndTheRoomThatItAsks(): void
     {
-        $limits = [Http::withTimeout('1 minute')->limits, Http::withMaxMegabytes(5)->limits];
+        $limits = [Http::withTimeout('1 minute')->options, Http::withMaxMegabytes(5)->options];
 
         self::assertSame([60, 5], [$limits[0]->seconds, $limits[1]->megabytes]);
     }
