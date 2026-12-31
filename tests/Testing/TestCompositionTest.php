@@ -10,6 +10,7 @@ use Bookshop\Orders\Domain\PaymentGateway;
 use LogicException;
 use Orbel\Cache\CacheStore;
 use Orbel\Clock\SystemClock;
+use Orbel\Domain\Uuid7;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
@@ -149,6 +150,17 @@ final class TestCompositionTest extends TestCase
         $project = new RunningProject(new TestComposition(self::BOOKSHOP, $given));
 
         self::assertSame(201, $project->answer(self::post('/v1/sessions', '{"name":"ann"}'))->status);
+    }
+
+    public function testForgetsTheRequestsOfTheTestBefore(): void
+    {
+        $given = ['REQUESTS_PER_MINUTE' => '1'];
+        $request = self::get('/v1/orders/' . Uuid7::next());
+        new RunningProject(new TestComposition(self::BOOKSHOP, $given))->answer($request);
+
+        $answer = new RunningProject(new TestComposition(self::BOOKSHOP, $given))->answer($request);
+
+        self::assertSame(404, $answer->status);
     }
 
     public function testRefusesAWrongSetting(): void

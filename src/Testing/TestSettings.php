@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use Orbel\Config\CoreSettings;
+use Orbel\Package\InstalledPackages;
+use Orbel\Package\Packages;
 use Orbel\Persistence\Migration\TableModel;
 
 /**
@@ -49,6 +51,7 @@ final readonly class TestSettings
             'ENCRYPTION_KEY' => base64_encode(random_bytes(32)),
             'API_KEY_PREFIX' => 'test',
             'WEBHOOK_SENDING_KEY' => bin2hex(random_bytes(32)),
+            ...Packages::testSettings(InstalledPackages::classes()),
             ...$given,
             ...array_map(static fn(): string => 'database', $elsewhere),
             'DATABASE_URL' => $database->address,

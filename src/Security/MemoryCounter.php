@@ -25,7 +25,7 @@ final readonly class MemoryCounter implements Counter
         $secondsLeft = $limit->seconds - $time % $limit->seconds;
         $requests = apcu_inc("orbel:{$limit->name}:{$window}:{$key}", ttl: $secondsLeft);
 
-        // APCu is off in a terminal, where a project runs its tests.
+        // APCu may be off in a terminal, where a project runs its tests.
         return new Quota($limit, (int) $requests, $secondsLeft);
     }
 }

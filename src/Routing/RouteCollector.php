@@ -19,12 +19,15 @@ final class RouteCollector
     /** @var list<class-string> */
     private array $globalMiddlewares = [];
 
+    private function __construct(public readonly ?string $domain) {}
+
     /**
      * @param Closure(): mixed $file
+     * @param ?string $domain the folder of `src/` that holds the file, null for the core or a package
      */
-    public static function in(Closure $file, string $name): RouteFile
+    public static function in(Closure $file, string $name, ?string $domain = null): RouteFile
     {
-        $reading = new self();
+        $reading = new self($domain);
         self::$open = $reading;
 
         try {
@@ -43,18 +46,18 @@ final class RouteCollector
         return new RouteFile($name, $reading->routes, $reading->globalMiddlewares);
     }
 
-    public static function add(Route $route): void
+    public function add(Route $route): void
     {
-        self::open($route->path)->routes[] = $route;
+        $this->routes[] = $route;
     }
 
     /** @param class-string $middleware */
     public static function addGlobalMiddleware(string $middleware): void
     {
-        self::open($middleware)->globalMiddlewares[] = $middleware;
+        self::opened($middleware)->globalMiddlewares[] = $middleware;
     }
 
-    private static function open(string $declared): self
+    public static function opened(string $declared): self
     {
         return self::$open ?? throw new LogicException(
             "{$declared}: a route or a global middleware is declared in src/<Domain>/EntryPoints/<Name>Routes.php, "

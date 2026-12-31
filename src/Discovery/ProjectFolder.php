@@ -126,6 +126,17 @@ final readonly class ProjectFolder
         );
     }
 
+    /**
+     * @param class-string $class
+     * @return ?string null when the project does not hold it
+     */
+    public function domainOf(string $class): ?string
+    {
+        $file = (string) new ReflectionClass($class)->getFileName();
+
+        return $this->sources->holds($file) ? $this->sources->domainOf($file) : null;
+    }
+
     /** @param ReflectionClass<object> $class */
     public function holds(ReflectionClass $class): bool
     {

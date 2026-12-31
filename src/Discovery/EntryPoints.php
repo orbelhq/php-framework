@@ -85,7 +85,7 @@ final readonly class EntryPoints
     /** @return list<RouteFile> none in a project that has just been created */
     public function routeFiles(): array
     {
-        return array_map(self::routesOf(...), $this->filesNamed(self::ROUTES));
+        return array_map($this->routesOf(...), $this->filesNamed(self::ROUTES));
     }
 
     /** @param list<Route> $routes the ones of the project */
@@ -145,9 +145,9 @@ final readonly class EntryPoints
         return array_values(array_filter($files, static fn(string $file): bool => str_ends_with($file, $end)));
     }
 
-    private static function routesOf(string $file): RouteFile
+    private function routesOf(string $file): RouteFile
     {
-        return RouteCollector::in(static fn(): mixed => require $file, $file);
+        return RouteCollector::in(static fn(): mixed => require $file, $file, $this->sources->domainOf($file));
     }
 
     /** @return non-empty-list<DeclaredJob> */

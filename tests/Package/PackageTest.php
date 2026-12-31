@@ -9,12 +9,15 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Discovery\Summary\ProjectSummary;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Observability\Steps;
 use Orbel\Routing\Route;
+use Orbel\Testing\EmptyDatabase;
+use Orbel\Testing\TestSettings;
 use Orbel\Tests\Jobs\Workshop;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Observability\Reader;
@@ -129,6 +132,26 @@ final class PackageTest extends TestCase
 
         $lost = array_find($routes, static fn(Route $route): bool => $route->action === LoseKey::class);
         self::assertTrue($lost?->asksRecentLogin);
+    }
+
+    public function testShowsTheRoutesOfThePackageToTheCommandOrbel(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+
+        $summary = ProjectSummary::written(new ProjectFolder(KeyringProject::folder()));
+
+        self::assertStringContainsString('{"domain":null,"method":"POST","path":"/v1/key-sessions"', $summary);
+    }
+
+    public function testGivesToATestTheSettingsThatThePackageNeeds(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $database = new EmptyDatabase('', []);
+
+        self::assertSame(['silver', 'black'], [
+            new TestSettings([], $database)->core->ofTheProject->text('KEYRING_COLOR'),
+            new TestSettings(['KEYRING_COLOR' => 'black'], $database)->core->ofTheProject->text('KEYRING_COLOR'),
+        ]);
     }
 
     public function testLetsAProjectReceiveWhatThePackageOffers(): void

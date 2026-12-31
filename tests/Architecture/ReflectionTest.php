@@ -37,6 +37,7 @@ final class ReflectionTest extends TestCase
         'Container/StateCheck.php',
         'Discovery/ProjectClasses.php',
         'Discovery/ProjectFolder.php',
+        'Discovery/Summary/FieldSummary.php',
         'Files/AcceptedFiles.php',
         'Jobs/EventFields.php',
         'Jobs/EventReader.php',

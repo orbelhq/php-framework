@@ -26,11 +26,15 @@ interface Package
     /** @return list<string> the names of its settings, to correct one that is almost right (L9) */
     public static function settingNames(): array;
 
+    /** @return array<string, string> what a test of the project receives for the settings that it does not give */
+    public static function testSettings(): array;
+
     /** @return list<class-string> the actions that a route of the project can name, such as `ForgotPassword` */
     public static function routeActions(): array;
 
     /**
-     * Runs the lines of the project, and refuses a wrong setting.
+     * Runs the lines of the project. A missing setting is only refused by what needs it: the list of the routes is
+     * asked without any (A2).
      *
      * @param ?DeclaredFile $file null when the project only names its actions on routes
      */

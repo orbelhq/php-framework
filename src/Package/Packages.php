@@ -63,6 +63,15 @@ final readonly class Packages
     }
 
     /**
+     * @param list<class-string<Package>> $installed
+     * @return array<string, string>
+     */
+    public static function testSettings(array $installed): array
+    {
+        return array_merge(...array_map(static fn(string $package): array => $package::testSettings(), $installed));
+    }
+
+    /**
      * @param list<Route> $routes the ones of the project
      * @return list<Route> with the ones of the packages
      */
