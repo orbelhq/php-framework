@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use InvalidArgumentException;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Origins;
@@ -156,7 +157,7 @@ final class OriginsTest extends TestCase
 
     private static function request(string $origin): Request
     {
-        return new Request('GET', '/v1/books', ['origin' => $origin], static fn(): string => '');
+        return new Request('GET', '/v1/books', ['origin' => $origin], IncomingBody::of(''));
     }
 
     private static function ask(string $address, ?Site $site = null): OutgoingResponse

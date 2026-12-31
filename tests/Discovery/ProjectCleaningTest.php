@@ -10,6 +10,7 @@ use Orbel\Discovery\ProjectCleaning;
 use Orbel\Discovery\ProjectDatabases;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Discovery\ProjectStores;
 use Orbel\Discovery\Substitutes;
 use Orbel\Jobs\Cleaning;
 use Orbel\Observability\Tracer;
@@ -111,8 +112,9 @@ final class ProjectCleaningTest extends TestCase
 
         $real = Substitutes::none(new SystemClock());
         $databases = new ProjectDatabases($settings, $project, $needs, $real, new Tracer());
+        $stores = new ProjectStores($settings, $project, $databases->transaction, $real);
 
-        return new ProjectCleaning($needs, $databases)->cleaning();
+        return new ProjectCleaning($needs, $databases, $stores)->cleaning();
     }
 
     /**

@@ -13,6 +13,7 @@ use Orbel\Discovery\ProjectNeeds;
 use Orbel\Discovery\Substitutes;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\ServiceNames;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Tracer;
@@ -78,7 +79,7 @@ final class ProjectMetricsTest extends TestCase
         new ServiceNames()->keep('shop.example:443');
         new Breaker()->noteAnswer('shop.example:443');
 
-        $page = $metrics->answer(new Request('GET', '/metrics', [], static fn(): string => ''));
+        $page = $metrics->answer(new Request('GET', '/metrics', [], IncomingBody::of('')));
 
         self::assertStringContainsString($line, $page->content);
     }
@@ -92,7 +93,7 @@ final class ProjectMetricsTest extends TestCase
 
     private static function ask(string $witness, string $path = '/metrics'): OutgoingResponse
     {
-        $request = new Request('GET', $path, [], static fn(): string => '');
+        $request = new Request('GET', $path, [], IncomingBody::of(''));
 
         return self::project($witness)->answer($request);
     }

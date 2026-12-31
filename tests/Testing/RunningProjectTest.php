@@ -11,6 +11,7 @@ use Bookshop\Orders\Domain\PaymentGateway;
 use LogicException;
 use Orbel\Cache\CacheStore;
 use Orbel\Http\Client\Http;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Testing\RunningProject;
 use Orbel\Testing\TestComposition;
@@ -138,6 +139,6 @@ final class RunningProjectTest extends TestCase
 
     private static function get(string $address): Request
     {
-        return new Request('GET', $address, [], static fn(): string => '');
+        return new Request('GET', $address, [], IncomingBody::of(''));
     }
 }

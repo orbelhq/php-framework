@@ -66,9 +66,10 @@ final class EndpointsTest extends TestCase
         return new EndpointBuilder(
             $build,
             new Settings([]),
-            new ActionRunner($transaction, null, new CallTime()),
+            new ActionRunner($transaction, null, new CallTime(), $base->actionFiles),
             $transaction,
             new ReceivedWebhooks($base->transaction),
+            $base->actionFiles,
         );
     }
 }

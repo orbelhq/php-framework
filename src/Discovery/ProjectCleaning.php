@@ -7,11 +7,13 @@ namespace Orbel\Discovery;
 use Orbel\ApiKeys\ApiKeyCallers;
 use Orbel\ApiKeys\SignedRequests;
 use Orbel\Cache\DatabaseStore;
+use Orbel\Files\LostFiles;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Jobs\Cleaning;
 use Orbel\Lock\SqlLocks;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\OldRows;
+use Orbel\Persistence\Removable;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\SqlCounter;
 use Orbel\Security\SqlSessions;
@@ -24,11 +26,15 @@ use Orbel\Webhooks\ReceivedWebhooks;
  */
 final readonly class ProjectCleaning
 {
-    public function __construct(private ProjectNeeds $needs, private ProjectDatabases $databases) {}
+    public function __construct(
+        private ProjectNeeds $needs,
+        private ProjectDatabases $databases,
+        private ProjectStores $stores,
+    ) {}
 
     public function cleaning(): Cleaning
     {
-        $oldRows = array_map(self::oldRowsOf(...), $this->needs->tables());
+        $oldRows = array_map($this->leftIn(...), $this->needs->tables());
 
         return new Cleaning(
             $this->databases->reads,
@@ -38,14 +44,15 @@ final readonly class ProjectCleaning
         );
     }
 
-    /** @return ?OldRows null when nothing grows old in this table */
-    private static function oldRowsOf(TableModel $table): ?OldRows
+    /** @return ?Removable null when nothing grows old in this table */
+    private function leftIn(TableModel $table): ?Removable
     {
         return match ($table) {
             TableModel::RateLimits => SqlCounter::oldRows(),
             TableModel::Locks => SqlLocks::oldRows(),
             TableModel::IdempotencyKeys => SqlIdempotency::oldRows(),
             TableModel::ReceivedWebhooks => ReceivedWebhooks::oldRows(),
+            TableModel::StoredFiles => new LostFiles($this->stores->files),
             TableModel::Cache => DatabaseStore::oldRows(),
             TableModel::UserSessions,
             TableModel::SessionRevocations,

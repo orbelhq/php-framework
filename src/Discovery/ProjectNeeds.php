@@ -32,6 +32,8 @@ final readonly class ProjectNeeds
 
     public bool $sendsWebhooks;
 
+    public bool $storesFiles;
+
     public bool $acceptsApiKeys;
 
     public bool $acceptsSignedRequests;
@@ -57,6 +59,9 @@ final readonly class ProjectNeeds
         $this->opensSessions = $project->calls('Security', 'Sessions');
         $this->checksPasswords = $project->calls('Security', 'Password');
         $this->sendsWebhooks = $project->calls('Webhooks', 'Webhooks');
+        $this->storesFiles = $project->calls('Files', 'Files')
+            || $project->calls('Files', 'UploadedFile')
+            || $project->calls('Domain', 'FileId');
         $this->userProvider = self::userProvider($project->infrastructureOf(UserProvider::class));
         $entryPoints = new EntryPoints($project->root);
         $files = $entryPoints->routeFiles();
@@ -99,6 +104,7 @@ final readonly class ProjectNeeds
             ...($this->receivesWebhooks() ? [TableModel::ReceivedWebhooks] : []),
             ...($this->acceptsApiKeys ? [TableModel::ApiKeys] : []),
             ...($this->acceptsSignedRequests ? [TableModel::SignatureNonces] : []),
+            ...($this->storesFiles ? [TableModel::StoredFiles] : []),
             ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
         ];

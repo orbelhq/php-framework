@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Mapping;
 
 use LogicException;
+use Orbel\Domain\FileId;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Tests\Persistence\Warehouse\Aisle;
+use Orbel\Tests\Persistence\Warehouse\Album;
 use Orbel\Tests\Persistence\Warehouse\Ambiguous;
 use Orbel\Tests\Persistence\Warehouse\Box;
+use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\Doll;
 use Orbel\Tests\Persistence\Warehouse\Fieldless;
 use Orbel\Tests\Persistence\Warehouse\FloatRate;
 use Orbel\Tests\Persistence\Warehouse\Noted;
+use Orbel\Tests\Persistence\Warehouse\Photo;
 use Orbel\Tests\Persistence\Warehouse\Price;
 use Orbel\Tests\Persistence\Warehouse\Shelving;
 use Orbel\Tests\Persistence\Warehouse\Unkept;
@@ -32,6 +36,20 @@ final class MappingsTest extends TestCase
         $areEntities = array_map(static fn(string $class): bool => $mappings->of($class)->isEntity(), $classes);
 
         self::assertSame([true, false, false], $areEntities);
+    }
+
+    public function testNamesTheFilesOfAnAggregateWhereverTheyAre(): void
+    {
+        $album = new Album(
+            new CrateId('a1'),
+            new FileId('cover'),
+            new Photo('The beach', new FileId('favorite')),
+            [new Photo('The boat', new FileId('first')), new Photo('The sun', new FileId('second'))],
+        );
+        $mapping = new Mappings([Album::class])->of(Album::class);
+
+        self::assertSame(['cover', 'favorite', 'first', 'second'], $mapping->files($album));
+        self::assertSame([], $mapping->files(new Album(new CrateId('a2'))));
     }
 
     public function testRefusesAListOfSomethingThatIsNotAClass(): void

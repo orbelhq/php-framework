@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Application\Caller;
-use Orbel\Http\Message\Request;
 use Orbel\Http\Server\IdempotencyKey;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
@@ -19,9 +18,7 @@ final readonly class KeyOfARequest
     {
         $routes = static fn(): Route => Route::post($path, AddBook::class, 201);
         $route = RouteCollector::in($routes, 'The test')->routes[0] ?? throw new RuntimeException('No route.');
-        $request = new Request('POST', $path, ['idempotency-key' => $key], static fn(): string => '');
 
-        return IdempotencyKey::of($request, new Caller(new MovingClock()->now()), $route)
-            ?? throw new RuntimeException('No key.');
+        return new IdempotencyKey($key, new Caller(new MovingClock()->now()), "POST {$path}", $route);
     }
 }

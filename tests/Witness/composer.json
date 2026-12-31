@@ -9,6 +9,7 @@
     "autoload": {
         "psr-4": {
             "Accounts\\": "src/",
+            "BothKindsOfKeys\\": "src/",
             "Circle\\": "src/",
             "ClosedRoute\\": "src/",
             "Courier\\": "src/",
@@ -22,7 +23,9 @@
             "Market\\": "src/",
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
+            "Paperwork\\": "src/",
             "Payments\\": "src/",
+            "PlainPayments\\": "src/",
             "Pricing\\": "src/",
             "Printshop\\": "src/",
             "RequestOrder\\": "src/",
@@ -40,7 +43,9 @@
             "cp -r vendor cache/",
             "cp -r vendor cache/faults/kept-text/",
             "cp -r vendor empty/",
+            "cp -r vendor files/",
             "cp -r vendor jobs/",
+            "cp -r vendor plain-api-keys/",
             "cp -r vendor project-settings/",
             "cp -r vendor request-order/",
             "cp -r vendor schedules/",

@@ -27,12 +27,14 @@ final class TypeReader
     /**
      * @param bool $isText whether the values come from an address, that only holds texts
      * @param array<string, string> $elsewhere the header or the part of the address that holds a field, by field
+     * @param array<class-string, ValueReader> $others for the classes that this folder does not know
      */
     public function __construct(
         private readonly bool $isText = false,
         private readonly int $maxPage = PageRequest::MAX,
         private readonly array $elsewhere = [],
         public readonly Sender $sender = Sender::Caller,
+        private readonly array $others = [],
     ) {}
 
     public static function ofAService(): self
@@ -169,7 +171,7 @@ final class TypeReader
     /** @param class-string $class */
     private function ofClass(string $class, string $field): ValueReader
     {
-        return match (true) {
+        return $this->others[$class] ?? match (true) {
             $class === DateTimeImmutable::class => new DateTimeReader(),
             is_subclass_of($class, BackedEnum::class) => $this->choice($class::cases()),
             new ReflectionClass($class)->isInternal() => throw new LogicException(

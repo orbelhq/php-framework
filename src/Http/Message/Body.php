@@ -28,16 +28,23 @@ final class Body
     /** @throws Problem when it is too large, or when the caller did not finish it */
     public static function text(Request $request, int $maxBytes): string
     {
+        self::refuseAnnouncedAbove($maxBytes, $request);
+
+        try {
+            return $request->body->text($maxBytes);
+        } catch (UnfinishedBody $error) {
+            throw new Problem(400, 'invalid_json', $error->getMessage());
+        }
+    }
+
+    /** The caller is told before it sends everything. */
+    public static function refuseAnnouncedAbove(int $maxBytes, Request $request): void
+    {
         $announced = $request->header('Content-Length');
 
-        // The caller is told before it sends everything.
         if (strlen($announced) > 18 || (int) $announced > $maxBytes) {
-            throw self::tooLarge();
+            throw Problem::tooLarge();
         }
-
-        $text = ($request->body)($maxBytes + 1);
-
-        return strlen($text) > $maxBytes ? throw self::tooLarge() : $text;
     }
 
     private static function json(string $text): stdClass
@@ -51,10 +58,5 @@ final class Body
                 'The body must be one JSON object, in UTF-8, that says each field once and has 64 levels at most.',
             );
         }
-    }
-
-    private static function tooLarge(): Problem
-    {
-        return new Problem(413, 'too_large', 'The body is too large.');
     }
 }

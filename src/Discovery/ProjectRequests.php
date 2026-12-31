@@ -23,6 +23,7 @@ use Orbel\Observability\Steps;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Router;
+use Orbel\Routing\RouteTransaction;
 use Orbel\Webhooks\ReceivedWebhooks;
 
 /**
@@ -45,13 +46,14 @@ final readonly class ProjectRequests
     public function app(Closure $build, Steps $start): App
     {
         $transaction = $this->databases->routeTransaction();
-        $runner = new ActionRunner($transaction, $this->stores->idempotency, $this->callTime);
+        $runner = $this->runner($transaction);
         $endpoints = $this->endpoints(new EndpointBuilder(
             $build,
             $this->settings->ofTheProject,
             $runner,
             $transaction,
             new ReceivedWebhooks($this->databases->transaction),
+            $this->stores->actionFiles,
         ));
         $start->enter(StartStep::Checks);
 
@@ -63,6 +65,16 @@ final readonly class ProjectRequests
             new CallerRecognition($this->sessions->callers, $this->apiKeys(), $this->signedRequests()),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
+        );
+    }
+
+    private function runner(RouteTransaction $transaction): ActionRunner
+    {
+        return new ActionRunner(
+            $transaction,
+            $this->stores->idempotency,
+            $this->callTime,
+            $this->stores->actionFiles,
         );
     }
 

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
+use Override;
+
 /**
  * The lines of a table of the core that nobody needs any more (P21).
  *
  * @internal
  */
-final readonly class OldRows
+final readonly class OldRows implements Removable
 {
     private const int AT_ONCE = 1_000;
 
@@ -24,7 +26,7 @@ final readonly class OldRows
         private string $kept = '0 seconds',
     ) {}
 
-    /** @return bool true when others may be left */
+    #[Override]
     public function removeBatch(Transaction $transaction): bool
     {
         return $transaction->run(fn(): int => $this->remove($transaction)) === self::AT_ONCE;

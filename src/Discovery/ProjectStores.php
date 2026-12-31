@@ -7,6 +7,9 @@ namespace Orbel\Discovery;
 use Orbel\Cache\RedisClient;
 use Orbel\Cache\RedisUrl;
 use Orbel\Config\CoreSettings;
+use Orbel\Files\ActionFiles;
+use Orbel\Files\LocalFileStore;
+use Orbel\Files\StoredFiles;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\SqlIdempotency;
@@ -15,7 +18,6 @@ use Orbel\Lock\RedisLocks;
 use Orbel\Lock\SqlLocks;
 use Orbel\Persistence\Transaction;
 use Orbel\Security\Counters;
-use Psr\Clock\ClockInterface;
 
 /**
  * Where the servers share what is not the business, as the settings of the project want.
@@ -34,8 +36,20 @@ final readonly class ProjectStores
     /** None in a project that does not activate it. */
     public ?Idempotency $idempotency;
 
-    public function __construct(CoreSettings $settings, Transaction $transaction, ClockInterface $clock)
-    {
+    public StoredFiles $files;
+
+    public ActionFiles $actionFiles;
+
+    public function __construct(
+        CoreSettings $settings,
+        ProjectFolder $project,
+        Transaction $transaction,
+        Substitutes $substitutes,
+    ) {
+        $fileStore = $substitutes->fileStore ?? new LocalFileStore("{$project->root}/data/files");
+        $this->files = new StoredFiles($transaction, $fileStore);
+        $this->actionFiles = new ActionFiles($this->files);
+
         $stores = $settings->stores;
         $inDatabase = Counters::inDatabase($transaction);
         $this->redis = $stores->redisUrl() === '' ? null : new RedisClient(RedisUrl::of($stores->redisUrl()));
@@ -47,7 +61,7 @@ final readonly class ProjectStores
             ? $inDatabase->inRedis($this->redis)
             : $inDatabase;
         $this->idempotency = match (true) {
-            $stores->keepsKeysInDatabase() => new SqlIdempotency($transaction, $clock),
+            $stores->keepsKeysInDatabase() => new SqlIdempotency($transaction, $substitutes->clock),
             $this->redis !== null && $stores->keepsKeysInRedis() => new RedisIdempotency($this->redis),
             default => null,
         };

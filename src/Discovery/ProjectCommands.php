@@ -32,6 +32,7 @@ final readonly class ProjectCommands
         private ProjectFolder $project,
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
+        private ProjectStores $stores,
         private ProjectSessions $sessions,
         private ClockInterface $clock,
     ) {}
@@ -95,7 +96,13 @@ final readonly class ProjectCommands
         $this->refuseUnpreparedDatabase();
         $action = fn(string $name): object => $build($this->project->action($name));
 
-        return new RunAction($action, $this->needs->routes, $this->databases->routeTransaction(), $this->clock);
+        return new RunAction(
+            $action,
+            $this->needs->routes,
+            $this->databases->routeTransaction(),
+            $this->stores->actionFiles,
+            $this->clock,
+        );
     }
 
     public function refuseUnpreparedDatabase(): void

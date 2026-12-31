@@ -9,6 +9,7 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectExports;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Observability\Metrics;
@@ -64,7 +65,7 @@ final class ProjectExportsTest extends TestCase
         apcu_clear_cache();
         $root->exports->tracer->begin($context);
 
-        $app->handle(new Request('POST', '/v1/silences', [], static fn(): string => ''), Steps::ofARequest());
+        $app->handle(new Request('POST', '/v1/silences', [], IncomingBody::of('')), Steps::ofARequest());
 
         $root->exports->tracer->end(new Span($context, 'request', SpanKind::Server, 0, 1));
         self::assertSame(['request', 'GET'], self::sentBy($settings)->names());

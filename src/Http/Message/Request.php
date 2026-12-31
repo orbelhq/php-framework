@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Message;
 
-use Closure;
-
 /** @internal */
 final readonly class Request
 {
@@ -15,14 +13,13 @@ final readonly class Request
 
     /**
      * @param array<string, string> $headers the names are in lower case
-     * @param Closure(int): string $body it reads this number of bytes at most
      * @param string $clientIp the address of the machine that calls
      */
     public function __construct(
         public string $method,
         string $url,
         private array $headers,
-        public Closure $body,
+        public IncomingBody $body,
         public string $clientIp = '',
     ) {
         $parts = explode('?', $url, 2);
@@ -30,10 +27,21 @@ final readonly class Request
         $this->query = $parts[1] ?? '';
     }
 
-    /** What two requests have in common when they ask for the same thing. */
-    public function fingerprint(int $maxBytes): string
+    /**
+     * What two requests have in common when they ask for the same thing.
+     *
+     * @param iterable<string> $content what the body says, whatever its form
+     */
+    public function fingerprint(iterable $content): string
     {
-        return hash('sha256', implode("\n", [$this->method, $this->path, $this->query, ($this->body)($maxBytes)]));
+        $hash = hash_init('sha256');
+        hash_update($hash, implode("\n", [$this->method, $this->path, $this->query, '']));
+
+        foreach ($content as $piece) {
+            hash_update($hash, $piece);
+        }
+
+        return hash_final($hash);
     }
 
     public function has(string $header): bool

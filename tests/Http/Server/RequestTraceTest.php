@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -76,7 +77,7 @@ final class RequestTraceTest extends TestCase
         $steps->enter(RequestStep::Action);
         $steps->record();
 
-        $trace->end(new Request($method, '/v1/orders/7', [], static fn(): string => ''), $response, $steps);
+        $trace->end(new Request($method, '/v1/orders/7', [], IncomingBody::of('')), $response, $steps);
 
         return $traces->sent();
     }

@@ -30,6 +30,7 @@
         "ext-pcntl": "*",
         "orbel/application": "^4.0",
         "orbel/config": "^4.0",
+        "orbel/files": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/jobs": "^4.0",
         "orbel/observability": "^4.0",

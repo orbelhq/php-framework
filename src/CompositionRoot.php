@@ -12,7 +12,7 @@ use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\SharedMemory;
 use Orbel\Console\WorkerCommand;
-use Orbel\Container\Container;
+use Orbel\Container\ProjectContainer;
 use Orbel\Discovery\ProjectClasses;
 use Orbel\Discovery\ProjectCleaning;
 use Orbel\Discovery\ProjectCommands;
@@ -32,14 +32,11 @@ use Orbel\Discovery\ProjectWorker;
 use Orbel\Discovery\Substitutes;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Server;
-use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\Worker;
 use Orbel\Observability\Metrics;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
-use Orbel\Persistence\Mapping\Mappings;
-use Orbel\Security\Sessions;
 
 /** @internal */
 final readonly class CompositionRoot
@@ -56,11 +53,9 @@ final readonly class CompositionRoot
 
     private ProjectStores $stores;
 
-    private ProjectObjects $objects;
+    private ProjectContainer $container;
 
     private ProjectFacades $facades;
-
-    private Cleaning $cleaning;
 
     public ProjectCommands $commands;
 
@@ -79,18 +74,16 @@ final readonly class CompositionRoot
     ) {
         $substitutes ??= Substitutes::none(new SystemClock());
         $this->substitutes = $substitutes;
-        $clock = $substitutes->clock;
         $this->needs = new ProjectNeeds($settings, $project);
         $this->exports = new ProjectExports($settings, Metrics::ofTheProgram());
         $tracer = $this->exports->tracer;
         $this->databases = new ProjectDatabases($settings, $project, $this->needs, $substitutes, $tracer);
         $this->metrics = new ProjectMetrics($this->needs, $this->databases);
-        $this->stores = new ProjectStores($settings, $this->databases->transaction, $clock);
+        $this->stores = new ProjectStores($settings, $project, $this->databases->transaction, $substitutes);
         $this->sessions = new ProjectSessions($settings, $this->needs, $this->databases, $this->stores, $substitutes);
-        $this->objects = $this->withObjects();
+        $this->container = $this->withObjects();
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores, $substitutes);
-        $this->cleaning = new ProjectCleaning($this->needs, $this->databases)->cleaning();
-        $this->commands = new ProjectCommands($project, $this->needs, $this->databases, $this->sessions, $clock);
+        $this->commands = $this->atTheTerminal();
         $this->worker = $this->inTheBackground();
         $this->requests = $this->withRequests();
         $this->servers = $this->listening();
@@ -104,13 +97,25 @@ final readonly class CompositionRoot
             $this->requests,
             $this->metrics,
             $this->exports,
-            $this->cleaning,
+            new ProjectCleaning($this->needs, $this->databases, $this->stores)->cleaning(),
         );
     }
 
-    private function withObjects(): ProjectObjects
+    private function atTheTerminal(): ProjectCommands
     {
-        return new ProjectObjects(
+        return new ProjectCommands(
+            $this->project,
+            $this->needs,
+            $this->databases,
+            $this->stores,
+            $this->sessions,
+            $this->substitutes->clock,
+        );
+    }
+
+    private function withObjects(): ProjectContainer
+    {
+        $objects = new ProjectObjects(
             $this->settings,
             $this->project,
             $this->needs,
@@ -119,6 +124,8 @@ final readonly class CompositionRoot
             $this->sessions,
             $this->substitutes,
         );
+
+        return new ProjectContainer($this->project, $objects, $this->stores, $this->sessions);
     }
 
     private function inTheBackground(): ProjectWorker
@@ -127,7 +134,7 @@ final readonly class CompositionRoot
             $this->settings,
             $this->needs,
             $this->databases,
-            $this->cleaning,
+            $this->stores,
             $this->facades,
             $this->exports,
             $this->substitutes->clock,
@@ -191,7 +198,7 @@ final readonly class CompositionRoot
         $mappings = ProjectClasses::mappingsOf($this->project);
         $start->enter(StartStep::Assembly);
         $this->facades->start();
-        $build = $this->container($mappings)->get(...);
+        $build = $this->container->building($mappings);
         new ProjectJobs($this->needs, $this->databases)->actions($build);
 
         return $this->requests->app($build, $start);
@@ -228,18 +235,6 @@ final readonly class CompositionRoot
     {
         $this->facades->start();
 
-        return $this->container(ProjectClasses::mappingsOf($this->project))->get(...);
-    }
-
-    private function container(Mappings $mappings): Container
-    {
-        $objects = $this->objects->by($mappings);
-        $build = new Container($this->project, $objects)->get(...);
-
-        return new Container(
-            $this->project,
-            [...$objects, ...$this->objects->ofTheCache($build)],
-            [Sessions::class => $this->sessions->sessionsFor(...)],
-        );
+        return $this->container->building(ProjectClasses::mappingsOf($this->project));
     }
 }

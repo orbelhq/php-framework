@@ -141,7 +141,8 @@ final class ActionRunnerTest extends TestCase
     {
         $base = TestDatabase::empty('sqlite:');
         $time = new CallTime();
-        $runner = new ActionRunner(new RouteTransaction($base->transaction, $base->readSide), null, $time);
+        $transaction = new RouteTransaction($base->transaction, $base->readSide);
+        $runner = new ActionRunner($transaction, null, $time, $base->actionFiles);
         $slow = static fn(): Route => Route::get('/v1/books', BookQueries::class, 'listBooks')->timeout('40 seconds');
         $route = RouteCollector::in($slow, 'The test')->routes[0] ?? self::fail('No route.');
         $end = 0;

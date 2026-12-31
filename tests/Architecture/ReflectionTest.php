@@ -10,6 +10,7 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -36,6 +37,7 @@ final class ReflectionTest extends TestCase
         'Container/StateCheck.php',
         'Discovery/ProjectClasses.php',
         'Discovery/ProjectFolder.php',
+        'Files/AcceptedFiles.php',
         'Jobs/EventFields.php',
         'Jobs/EventReader.php',
         'Persistence/Mapping/MappingReader.php',
@@ -91,10 +93,10 @@ final class ReflectionTest extends TestCase
 
         $body = '{"trackingNumber":"AB12345678","sender":"Ada","label":"Books"}';
         $json = ['content-type' => 'application/json'];
-        $request = new Request('POST', '/v1/parcels', $json, static fn(): string => $body);
+        $request = new Request('POST', '/v1/parcels', $json, IncomingBody::of($body));
         $registered = $app->handle($request, Steps::ofARequest());
         $address = $registered->headers['Location'] ?? '';
-        $read = $app->handle(new Request('GET', $address, [], static fn(): string => ''), Steps::ofARequest());
+        $read = $app->handle(new Request('GET', $address, [], IncomingBody::of('')), Steps::ofARequest());
 
         self::assertSame([201, 200], [$registered->status, $read->status]);
         self::assertArrayHasKey(ParcelView::class, $known[0]);

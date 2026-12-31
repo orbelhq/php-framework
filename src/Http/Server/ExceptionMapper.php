@@ -10,6 +10,7 @@ use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\Conflict;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Missing;
+use Orbel\Files\FileNotFound;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Message\Problem;
 use Orbel\Lock\LockTaken;
@@ -72,13 +73,14 @@ final class ExceptionMapper
             $error instanceof ServiceUnavailable => Problem::unavailable($error->retryAfter),
             $error instanceof LockTaken, $error instanceof RedisUnavailable => Problem::busy(),
             self::isOutage($error) => Problem::busy(),
-            default => self::security($error),
+            default => self::ofAFolder($error),
         };
     }
 
-    private static function security(Throwable $error): ?Problem
+    private static function ofAFolder(Throwable $error): ?Problem
     {
         return match (true) {
+            $error instanceof FileNotFound => new Problem(404, 'file_not_found', $error->getMessage()),
             $error instanceof TooManyApiKeys => new Problem(409, 'too_many_api_keys', $error->getMessage()),
             $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
             $error instanceof WrongCredentials => self::unauthorized($error),

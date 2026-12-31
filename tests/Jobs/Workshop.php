@@ -103,7 +103,13 @@ final readonly class Workshop
             $this->timedWork(),
             $this->waiting(),
             $this->queue(),
-            new JobAttempts($this->runner(signals: $signals), $this->queue(), $tracer, new SystemClock()),
+            new JobAttempts(
+                $this->runner(signals: $signals),
+                $this->base->actionFiles,
+                $this->queue(),
+                $tracer,
+                new SystemClock(),
+            ),
             $signals,
             new PlaceShare(self::folder(), 2),
         );

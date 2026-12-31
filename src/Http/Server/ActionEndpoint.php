@@ -26,24 +26,35 @@ use Override;
 /** @internal */
 final readonly class ActionEndpoint implements Endpoint
 {
-    /** @param Closure(mixed...): (View|Page<View>|null) $action */
+    /**
+     * @param Closure(mixed...): (View|Page<View>|null) $action
+     * @param class-string $name the one of the action
+     */
     private function __construct(
         private Route $route,
         private ArgumentResolver $input,
         private Closure $action,
         private Guards $guards,
         private ActionRunner $runner,
+        private BodyReader $body,
+        private string $name,
     ) {}
 
     /** @param Closure(class-string): object $build gives the action and the guards of a route */
     public static function of(Route $route, ActionMethod $call, Closure $build, ActionRunner $runner): self
     {
+        $input = ArgumentResolver::of($route, $call);
+
         return new self(
             $route,
-            ArgumentResolver::of($route, $call),
+            $input,
             $call->on($build($call->action)),
             Guards::of($route->guards, $build),
             $runner,
+            $input->files === []
+                ? new JsonBodyReader($route->maxBytes)
+                : new FormBodyReader($input->files, $route->maxBytes, new UploadPlaces($route->timeoutSeconds)),
+            $call->action,
         );
     }
 
@@ -81,9 +92,9 @@ final readonly class ActionEndpoint implements Endpoint
         $scope->steps->enter(RequestStep::Input);
         Accept::check($scope->request->header('Accept'));
 
-        return LargeBodies::atOnce()->run(
+        return $this->body->inTurn(
             $scope->request,
-            $this->route->maxBytes,
+            $known->caller,
             fn(): OutgoingResponse => $this->serveInput($scope, $known),
         );
     }
@@ -93,18 +104,20 @@ final readonly class ActionEndpoint implements Endpoint
         $caller = $known->caller;
 
         if ($known->program?->kind === SignedRequests::class) {
-            SignedRequests::checkBody($scope->request, $this->route->maxBytes, $caller);
+            SignedRequests::checkBody($scope->request, $this->body->maxBytes, $caller);
         }
 
-        $input = $this->input->read($scope->request, $scope->match->values);
-        $preconditions = $this->runner->readPreconditions($scope, $caller);
+        $received = $this->body->read($scope->request);
+        $input = $this->input->read($scope->request, $scope->match->values, $received->fields);
+        $preconditions = $this->runner->readPreconditions($scope, $caller, $received->content);
         $scope->steps->enter(RequestStep::RouteLimits);
         $scope->limits->countForThisRoute($known, $input->fields());
-        $run = function () use ($scope, $caller, $preconditions, $input): OutgoingResponse {
+        $transaction = function () use ($scope, $caller, $preconditions, $input): OutgoingResponse {
             $scope->steps->enter(RequestStep::Transaction);
 
             return $this->runner->run($this->route, $preconditions, fn() => $this->act($scope, $caller, $input));
         };
+        $run = fn(): OutgoingResponse => $this->runner->withFiles($this->name, $received->files, $transaction);
 
         return $scope->limits->protectAccount($known, $input->fields(), $run);
     }

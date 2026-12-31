@@ -6,6 +6,7 @@ namespace Orbel\Tests\Http\Server;
 
 use Orbel\ApiKeys\SignedRequests;
 use Orbel\Clock\SystemClock;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\RateLimiter;
@@ -37,7 +38,7 @@ final class CallerRecognitionTest extends TestCase
             'POST',
             '/v1/books',
             ['content-type' => 'application/json', ...$signed, ...$unsigned],
-            static fn(): string => '',
+            IncomingBody::of(''),
         );
 
         $known = self::recognition($site->database)->of(self::scope($request, $site->database));

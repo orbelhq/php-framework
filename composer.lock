@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "735a4b22a1d4721731e26e0b37cea467",
+    "content-hash": "6a693e50ae1dbddfcf0fd80f03e0d8fa",
     "packages": [
         {
             "name": "dragonmantank/cron-expression",
@@ -2158,6 +2158,7 @@
         "ext-apcu": "*",
         "ext-bcmath": "*",
         "ext-curl": "*",
+        "ext-fileinfo": "*",
         "ext-filter": "*",
         "ext-intl": "*",
         "ext-mbstring": "*",

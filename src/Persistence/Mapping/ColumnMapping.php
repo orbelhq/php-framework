@@ -7,6 +7,7 @@ namespace Orbel\Persistence\Mapping;
 use BackedEnum;
 use DateTimeImmutable;
 use Orbel\Decimal\Decimal;
+use Orbel\Domain\FileId;
 use Orbel\Domain\Identifier;
 use Orbel\Persistence\ColumnValue;
 use Orbel\Persistence\Row;
@@ -53,6 +54,12 @@ final readonly class ColumnMapping implements FieldMapping
     public function write(mixed $value): array
     {
         return [$this->column => ColumnValue::plain($value)];
+    }
+
+    #[Override]
+    public function files(mixed $value): array
+    {
+        return $value instanceof FileId ? [$value->value] : [];
     }
 
     #[Override]

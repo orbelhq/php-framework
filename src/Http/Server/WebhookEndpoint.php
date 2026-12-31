@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Application\Caller;
+use Orbel\Files\ActionFiles;
 use Orbel\Http\Message\Body;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
@@ -33,6 +34,7 @@ final readonly class WebhookEndpoint implements Endpoint
         private array $actions,
         private RouteTransaction $transaction,
         private ReceivedWebhooks $received,
+        private ActionFiles $files,
     ) {}
 
     #[Override]
@@ -72,9 +74,11 @@ final readonly class WebhookEndpoint implements Endpoint
             if ($action !== null) {
                 $work = $action->receiving($webhook, $caller);
                 $scope->steps->enter(RequestStep::Transaction);
-                $this->transaction->run($this->route, fn(): mixed => $this->isNew($webhook, $caller)
-                    ? $scope->inAction($work)
-                    : null);
+                $transaction = fn(): mixed => $this->transaction->run(
+                    $this->route,
+                    fn(): mixed => $this->isNew($webhook, $caller) ? $scope->inAction($work) : null,
+                );
+                $this->files->during($action->name, [], $transaction);
             }
 
             return new OutgoingResponse(204);

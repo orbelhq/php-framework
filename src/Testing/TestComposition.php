@@ -31,6 +31,8 @@ final class TestComposition
 
     public readonly ProjectFolder $folder;
 
+    private readonly MemoryFileStore $fileStore;
+
     private TestClock|GivenClock $clock;
 
     private readonly TestSettings $settings;
@@ -59,6 +61,7 @@ final class TestComposition
         $this->folder = new ProjectFolder($folder);
         $this->users = new TestUsers();
         $this->clock = new TestClock();
+        $this->fileStore = new MemoryFileStore();
         $this->calls = new UnexpectedCalls();
         ProjectServers::checkSettings($this->settings->core);
         Log::start($this->settings->core->observation->logger());
@@ -139,6 +142,7 @@ final class TestComposition
             $this->users,
             $this->settings->lentTables,
             $this->replaced,
+            $this->fileStore,
         ));
     }
 }

@@ -11,6 +11,7 @@ use Orbel\Application\Json;
 use Orbel\Application\Page;
 use Orbel\Application\PageRequest;
 use Orbel\Application\View;
+use Orbel\Files\ActionFiles;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
@@ -28,6 +29,7 @@ final readonly class RunAction implements Command
         private Closure $action,
         private array $routes,
         private RouteTransaction $transaction,
+        private ActionFiles $files,
         private ClockInterface $clock,
     ) {}
 
@@ -65,7 +67,11 @@ final readonly class RunAction implements Command
         $caller = Caller::system($this->clock->now());
         $work = static fn(): mixed => $use($method->on($action)($caller, ...$arguments));
 
-        return $route === null ? $this->transaction->runAlone($work) : $this->transaction->run($route, $work);
+        $transaction = fn(): mixed => $route === null
+            ? $this->transaction->runAlone($work)
+            : $this->transaction->run($route, $work);
+
+        return $this->files->during($action::class, [], $transaction);
     }
 
     /** @param View|Page<View>|null $shown */
