@@ -13,10 +13,13 @@ use PHPUnit\Framework\TestCase;
 final class FingerprintTest extends TestCase
 {
     /** The tests of the command `orbel` have the same files, and expect the same value. */
-    private const string CODE = 'f4ed3c43afc1cabdb6c8228ae2944abef9811dae5d9a3bbd13b342adb427fd0d';
+    private const string CODE = 'e5b702d4653cd23bcac6d5de45d7cbd57445b0505ad1c5907b69d9f67fe88925';
 
     private const array FILES = [
         'composer.lock' => "{\"packages\": []}\n",
+        'packages/auth/composer.json' => "{\"name\": \"orbel/auth\"}\n",
+        'packages/auth/src/SignIn.php' => "<?php\n\necho 3;\n",
+        'packages/auth/stubs/notes.md' => "A model.\n",
         'src/a.php' => "<?php\n",
         'src/a/Zeta.php' => "<?php\n\necho 1;\n",
         'src/a-b/Alpha.php' => "<?php\r\n\r\necho 2;\r\n",
@@ -46,6 +49,10 @@ final class FingerprintTest extends TestCase
     #[TestWith(['.env'])]
     #[TestWith(['composer.json'])]
     #[TestWith(['tests/AlphaTest.php'])]
+    #[TestWith(['packages/auth/tests/Users/AlphaTest.php'])]
+    #[TestWith(['packages/auth/README.md'])]
+    #[TestWith(['packages/auth/vendor/a/Alpha.php'])]
+    #[TestWith(['packages/auth/.gitattributes'])]
     public function testLeavesOut(string $file): void
     {
         $this->write($file, 'not counted');
@@ -56,6 +63,17 @@ final class FingerprintTest extends TestCase
     #[TestWith(['src/Alpha.php'])]
     #[TestWith(['src/a/b/c/Alpha.php'])]
     #[TestWith(['composer.lock'])]
+    #[TestWith(['packages/auth/composer.json'])]
+    #[TestWith(['packages/auth/src/Alpha.php'])]
+    #[TestWith(['packages/auth/notes.md.php'])]
+    #[TestWith(['packages/auth/rcmd'])]
+    #[TestWith(['packages/auth/tests'])]
+    #[TestWith(['packages/tests/src/Alpha.php'])]
+    #[TestWith(['src/packages/auth/tests/Alpha.php'])]
+    #[TestWith(['packages/auth/src/tests/Alpha.php'])]
+    #[TestWith(['packages/auth/stubs/notes.md'])]
+    #[TestWith(['src/a/tests/Alpha.php'])]
+    #[TestWith(['src/a/notes.md'])]
     public function testChangesWith(string $file): void
     {
         $this->write($file, 'counted');
