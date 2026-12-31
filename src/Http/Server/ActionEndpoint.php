@@ -74,7 +74,9 @@ final readonly class ActionEndpoint implements Endpoint
         if ($this->route->asksRecentLogin && !$known->isRecent()) {
             RefusalLog::forbidden($caller, $this->route->path);
 
-            throw new Problem(403, 'recent_login_required', 'Sign in again to do this.');
+            throw new Problem(403, 'recent_login_required', $known->isByPinAlone()
+                ? 'A PIN is not enough to do this. Sign in another way.'
+                : 'Sign in again to do this.');
         }
 
         return new AdmittedRequest(

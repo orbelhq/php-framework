@@ -14,6 +14,10 @@ use Orbel\Domain\SnakeCase;
  */
 final class SignInMethod
 {
+    public const string PASSWORD = 'password';
+
+    private const string PIN = 'pin';
+
     /** The length of its column. */
     private const int MAX_LENGTH = 30;
 
@@ -25,12 +29,24 @@ final class SignInMethod
         $name = ShortName::of($action);
 
         if ($name === 'SignIn') {
-            return 'password';
+            return self::PASSWORD;
         }
 
         preg_match('/\ASignInWith([A-Z][A-Za-z0-9]*)\z/', $name, $found);
         $method = SnakeCase::of($found[1] ?? '');
 
         return strlen($method) <= self::MAX_LENGTH ? $method : '';
+    }
+
+    /** A few digits alone do not open what changes the access to an account (J30). */
+    public static function isWeak(string $method): bool
+    {
+        return $method === self::PIN;
+    }
+
+    /** @param string $method the one of the first proof */
+    public static function withSecondProof(string $method): string
+    {
+        return "{$method}+mfa";
     }
 }

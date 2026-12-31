@@ -13,8 +13,32 @@ final class KnownPasswords implements UserProvider
     public private(set) array $hashes = [];
 
     #[Override]
+    public function findByEmail(string $email): ?string
+    {
+        return null;
+    }
+
+    #[Override]
+    public function getEmail(string $userId): ?string
+    {
+        return null;
+    }
+
+    #[Override]
+    public function hasPassword(string $userId): bool
+    {
+        return false;
+    }
+
+    #[Override]
+    public function checkCanSignIn(string $userId): void {}
+
+    #[Override]
     public function changePassword(string $userId, string $passwordHash): void
     {
         $this->hashes[$userId] = $passwordHash;
     }
+
+    #[Override]
+    public function changeEmail(string $userId, string $email): void {}
 }

@@ -40,7 +40,7 @@ final readonly class AccountProtection
      */
     public function around(string $user, Caller $caller, Closure $signIn): mixed
     {
-        $account = hash('sha256', "account {$user}");
+        $account = self::name($user);
         $this->countBefore($account, $caller);
 
         try {
@@ -61,6 +61,17 @@ final readonly class AccountProtection
         });
 
         return $answer;
+    }
+
+    /** The mailbox of this user proves as much as a sign in. Inside of a transaction. */
+    public function notePlace(string $email, Caller $caller): void
+    {
+        $this->places->add(self::name(PartitionKey::field($email)), $caller);
+    }
+
+    private static function name(string $user): string
+    {
+        return hash('sha256', "account {$user}");
     }
 
     /** Each try counts as wrong until its end, so many tries at once do not go over the limit. */

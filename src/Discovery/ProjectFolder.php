@@ -56,13 +56,14 @@ final readonly class ProjectFolder
     /**
      * The class of the application, in any domain, that has this short name.
      *
+     * @param list<class-string> $others the ones that a package adds
      * @return class-string
      */
-    public function action(string $name): string
+    public function action(string $name, array $others = []): string
     {
         $isIt = static fn(string $class): bool
             => ShortName::of($class) === $name && method_exists($class, 'run');
-        $found = array_values(array_filter($this->classesOf('Application'), $isIt));
+        $found = array_values(array_filter([...$this->classesOf('Application'), ...$others], $isIt));
 
         return match (count($found)) {
             1 => $found[0],

@@ -144,6 +144,7 @@
             "Missing\\": "tests/Witness/faults/missing/src/",
             "NoSmsCompany\\": "tests/Witness/faults/no-sms-company/src/",
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
+            "Office\\": "tests/Package/Office/src/",
             "Paperwork\\": "tests/Witness/files/src/",
             "Payments\\": "tests/Witness/api-keys/src/",
             "PlainPayments\\": "tests/Witness/plain-api-keys/src/",

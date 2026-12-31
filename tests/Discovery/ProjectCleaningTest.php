@@ -16,8 +16,10 @@ use Orbel\Jobs\Cleaning;
 use Orbel\Observability\Tracer;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
+use Orbel\Tests\Package\KeyringProject;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectCleaningTest extends TestCase
@@ -75,6 +77,20 @@ final class ProjectCleaningTest extends TestCase
         self::assertSame([], self::tablesWithALine($base, ['push_devices']));
     }
 
+    /** Composer remembers what it found. */
+    #[RunInSeparateProcess]
+    public function testEmptiesTheTableOfAPackage(): void
+    {
+        $folder = KeyringProject::folder();
+        $project = new KeyringProject(TestDatabase::empty('sqlite:'), $folder);
+        $line = "('k0', 'ada', '" . self::OLD . "')";
+        $project->database->prepare("INSERT INTO door_keys (code, user_id, ends_at) VALUES {$line}");
+
+        self::cleaningIn($folder, ['DATABASE_URL' => $project->database->address])->runWhenDue();
+
+        self::assertSame(['k1'], $project->keys('code'));
+    }
+
     /** The clock of the server that cleans can be ahead. */
     public function testKeepsANonceThatJustEnded(): void
     {
@@ -118,8 +134,14 @@ final class ProjectCleaningTest extends TestCase
     /** @param array<string, string> $values */
     private static function cleaning(string $witness, array $values): Cleaning
     {
+        return self::cleaningIn(self::folder($witness), $values);
+    }
+
+    /** @param array<string, string> $values */
+    private static function cleaningIn(string $folder, array $values): Cleaning
+    {
         $settings = new CoreSettings($values);
-        $project = new ProjectFolder(self::folder($witness));
+        $project = new ProjectFolder($folder);
         $needs = new ProjectNeeds($settings, $project);
 
         $real = Substitutes::none(new SystemClock());

@@ -13,6 +13,15 @@ use Orbel\Security\SignOut;
 /** @internal */
 final class SessionRoutes
 {
+    /** @param list<Route> $routes */
+    public static function isSignInAmong(array $routes): bool
+    {
+        return array_any(
+            $routes,
+            static fn(Route $route): bool => in_array(NewSession::class, $route->call()?->shown() ?? [], true),
+        );
+    }
+
     /**
      * @param list<Route> $routes the ones of a project whose actions open sessions
      * @return list<Route> with the ones of the core

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Package;
 
-use Closure;
+use Orbel\Persistence\Outbox;
+use Orbel\Persistence\Source;
 use Orbel\Persistence\Transaction;
-use Orbel\Security\Sessions;
+use Orbel\Security\CallerCheck;
+use Orbel\Security\Counter;
+use Orbel\Security\SecondProofs;
 
 /**
  * What the core lends to a package.
@@ -15,12 +18,19 @@ use Orbel\Security\Sessions;
  */
 final readonly class Services
 {
-    /** @param Closure(class-string): Sessions $sessions */
-    public function __construct(public Transaction $transaction, private Closure $sessions) {}
-
-    /** @param class-string $action the one that receives them: its name says how somebody signs in */
-    public function sessionsFor(string $action): Sessions
-    {
-        return ($this->sessions)($action);
-    }
+    /**
+     * @param Source $reads for an address that changes nothing
+     * @param Counter $counter outside of a transaction: a refused request counts too
+     * @param CallerCheck $callers says how the session of a caller was opened
+     * @param ?SecondProofs $secondProofs null when the project asks no second proof
+     */
+    public function __construct(
+        public Transaction $transaction,
+        public Source $reads,
+        public Outbox $outbox,
+        public Counter $counter,
+        public CallerCheck $callers,
+        public ?SecondProofs $secondProofs,
+        public ProjectServices $project,
+    ) {}
 }

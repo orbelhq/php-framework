@@ -10,6 +10,7 @@ use Orbel\Application\Caller;
 use Orbel\Application\PageRequest;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Reads;
+use Orbel\Security\AccountParts;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\FinishSignIn;
@@ -97,7 +98,7 @@ final readonly class MfaSite
 
     public function firstProof(SessionStart $start, string $action = 'Shop\SignIn'): NewSession|NextStep
     {
-        $sessions = $this->sessions->sessionsFor($action, $this->users);
+        $sessions = $this->sessions->sessionsFor($action, $this->users, new AccountParts());
 
         return $this->database->transaction->run(
             fn(): NewSession|NextStep => $sessions->start($this->caller(), $start),
@@ -118,7 +119,7 @@ final readonly class MfaSite
         $input = new FinishSignInInput();
         $input->mfaToken = $mfaToken;
         $input->code = $code;
-        $action = $this->sessions->secondProofAction($this->users)[FinishSignIn::class] ?? null;
+        $action = $this->sessions->secondProofAction($this->users, new AccountParts())[FinishSignIn::class] ?? null;
 
         return $action instanceof FinishSignIn
             ? $action->run($caller ?? $this->caller(), $input)->token
@@ -127,7 +128,7 @@ final readonly class MfaSite
 
     public function endAll(string $userId): void
     {
-        $sessions = $this->sessions->sessionsFor('Shop\SuspendUser', null);
+        $sessions = $this->sessions->sessionsFor('Shop\SuspendUser', null, new AccountParts());
         $this->database->transaction->run(static fn() => $sessions->endAll($userId));
     }
 

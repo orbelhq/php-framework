@@ -31,6 +31,7 @@ final readonly class ProjectContainer
     public function building(Mappings $mappings): Closure
     {
         $objects = $this->objects->by($mappings);
+        $objects += $this->objects->ofTheCache(new Container($this->project, $objects)->get(...));
         $build = new Container($this->project, $objects)->get(...);
         $forAnAction = [
             Files::class => $this->stores->actionFiles->of(...),
@@ -39,7 +40,7 @@ final readonly class ProjectContainer
 
         return new Container(
             $this->project,
-            [...$objects, ...$this->objects->ofTheCache($build), ...$this->sessions->secondProofAction($build)],
+            $this->objects->withPackages([...$objects, ...$this->sessions->secondProofAction($build)], $build),
             $forAnAction,
         )->get(...);
     }

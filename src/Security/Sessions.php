@@ -6,8 +6,6 @@ namespace Orbel\Security;
 
 use LogicException;
 use Orbel\Application\Caller;
-use Orbel\Observability\Log;
-use Orbel\Persistence\Transaction;
 
 final readonly class Sessions
 {
@@ -17,10 +15,8 @@ final readonly class Sessions
      * @param ?SecondProofs $secondProofs null when the project asks no second proof
      */
     public function __construct(
-        private Transaction $transaction,
-        private SessionStore $stored,
-        private SessionRevocations $revocations,
         private SessionOpener $opener,
+        private OpenAccess $access,
         private ?SecondProofs $secondProofs,
         private string $action,
     ) {}
@@ -47,15 +43,31 @@ final readonly class Sessions
         );
     }
 
+    /**
+     * Before a change that only the holder of an open session can ask, in the transaction that makes it.
+     *
+     * @internal
+     * @throws WrongCredentials when `endAll()` ended the sessions of this user during this request
+     */
+    public function refuseEarlierRequest(Caller $caller): void
+    {
+        $this->opener->refuseEarlierRequest($caller->id, $caller);
+    }
+
     /** Such as after a new password. The transaction of the action also ends the sessions that open at this moment. */
     public function endAll(string $userId): void
     {
-        $this->revocations->add($userId);
-        $this->stored->removeAll($userId);
-        $this->secondProofs?->endAll($userId);
-        $this->transaction->afterCommit(static function () use ($userId): void {
-            Log::info('authn_token_revoked', 'The sessions of a user were ended', ['user.id' => $userId]);
-        });
+        $this->access->endAll($userId);
+    }
+
+    /**
+     * Also what a thief may have added to come back, such as a passkey (J32).
+     *
+     * @internal
+     */
+    public function endAllForNewPassword(string $userId): void
+    {
+        $this->access->endAllForNewPassword($userId);
     }
 
     private function method(): string

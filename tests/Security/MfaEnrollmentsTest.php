@@ -72,6 +72,21 @@ final class MfaEnrollmentsTest extends TestCase
         self::assertSame(EnrollmentAccess::Allowed, $access);
     }
 
+    public function testKeepsNothingOfAnErasedUser(): void
+    {
+        $database = TestDatabase::withCrates('sqlite:');
+        $enrollments = new MfaEnrollments($database->transaction);
+
+        $database->transaction->run(static function () use ($enrollments): void {
+            $enrollments->noteSignIn('ada', new MovingClock()->now());
+            $enrollments->noteSignIn('tom', new MovingClock()->now());
+            $enrollments->remove('ada');
+        });
+
+        $rows = $database->reads()->rows('SELECT user_id FROM mfa_enrollments');
+        self::assertSame(['tom'], array_map(static fn(Row $row): string => $row->text('user_id'), $rows));
+    }
+
     public function testKeepsTheMomentOfTheFirstSignIn(): void
     {
         $database = TestDatabase::withCrates('sqlite:');

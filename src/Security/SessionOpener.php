@@ -15,6 +15,7 @@ use Orbel\Persistence\Transaction;
  */
 final readonly class SessionOpener
 {
+    /** @param ?NewPasswords $newPasswords null when the project does not say where its users are */
     public function __construct(
         private Transaction $transaction,
         private SessionStore $stored,
@@ -22,7 +23,7 @@ final readonly class SessionOpener
         private ChosenSessionStore $store,
         private MfaEnrollments $enrollments,
         private int $days,
-        private ?UserProvider $users,
+        private ?NewPasswords $newPasswords,
     ) {}
 
     /** @throws WrongCredentials when the sessions of this user were ended during this request */
@@ -52,13 +53,13 @@ final readonly class SessionOpener
             return;
         }
 
-        if ($this->users === null) {
+        if ($this->newPasswords === null) {
             throw new LogicException(
                 'The core does not know where to save the new password. Write a class that implements UserProvider, '
                 . 'in the Infrastructure of the domain of the users (J39).',
             );
         }
 
-        $this->users->changePassword($start->userId, $start->newPasswordHash);
+        $this->newPasswords->save($start->userId, $start->newPasswordHash);
     }
 }

@@ -59,7 +59,7 @@ final class ComponentsTest extends TestCase
             'Routing', 'Security', 'Validation',
         ],
         'Observability' => [],
-        'Package' => ['Persistence', 'Routing', 'Security'],
+        'Package' => ['Config', 'Jobs', 'Persistence', 'Routing', 'Security'],
         'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
         'Routing' => [
             'Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security', 'Validation',

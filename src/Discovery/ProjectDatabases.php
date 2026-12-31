@@ -8,6 +8,8 @@ use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
 use Orbel\Http\Client\S3BackupStore;
 use Orbel\Http\Client\S3Bucket;
+use Orbel\Jobs\EventMetrics;
+use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\StoredJobs;
 use Orbel\Observability\Metrics;
 use Orbel\Observability\Tracer;
@@ -72,6 +74,11 @@ final readonly class ProjectDatabases
     public function databaseCheck(): DatabaseCheck
     {
         return new DatabaseCheck($this->main, $this->reads, $this->migrations());
+    }
+
+    public function outbox(): SqlOutbox
+    {
+        return new SqlOutbox($this->transaction, $this->needs->listeners, new EventMetrics($this->metrics));
     }
 
     public function storedJobs(): StoredJobs

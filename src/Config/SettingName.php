@@ -54,19 +54,21 @@ enum SettingName: string
     case TrustedProxies = 'TRUSTED_PROXIES';
     case WebhookSendingKey = 'WEBHOOK_SENDING_KEY';
 
-    /** The one that somebody probably meant, or `null` when this name is right, or is not one of the core. */
-    public static function meantBy(string $given): ?self
+    /**
+     * @param list<string> $others the settings of the packages
+     * @return ?string the one that somebody probably meant, null when this name is right, or is not a setting of Orbel
+     */
+    public static function meantBy(string $given, array $others): ?string
     {
-        if (self::tryFrom($given) !== null) {
-            return null;
-        }
+        $names = [...array_column(self::cases(), 'value'), ...$others];
 
-        return array_find(self::cases(), static fn(self $name): bool => $name->isCloseTo(strtoupper($given)));
+        return in_array($given, $names, true)
+            ? null
+            : array_find($names, static fn(string $name): bool => self::isClose($name, strtoupper($given)));
     }
 
-    private function isCloseTo(string $given): bool
+    private static function isClose(string $name, string $given): bool
     {
-        return strlen($this->value) >= self::SHORTEST_TO_GUESS
-            && levenshtein($this->value, $given) <= self::MOST_WRONG_LETTERS;
+        return strlen($name) >= self::SHORTEST_TO_GUESS && levenshtein($name, $given) <= self::MOST_WRONG_LETTERS;
     }
 }

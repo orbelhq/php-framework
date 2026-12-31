@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
-use DateTimeImmutable;
 use Orbel\Application\Caller;
 
 /**
@@ -17,12 +16,12 @@ final readonly class Authentication
     private const string RECENT = '-10 minutes';
 
     /**
-     * @param ?DateTimeImmutable $signedInAt null when nobody is signed in
+     * @param ?SignedInUser $user null when nobody is signed in
      * @param ?Program $program null when the user calls without one
      */
     public function __construct(
         public Caller $caller,
-        private ?DateTimeImmutable $signedInAt = null,
+        private ?SignedInUser $user = null,
         public ?Program $program = null,
     ) {}
 
@@ -40,6 +39,22 @@ final readonly class Authentication
 
     public function isRecent(): bool
     {
-        return $this->signedInAt > $this->caller->now->modify(self::RECENT);
+        return $this->user !== null
+            && $this->user->since > $this->caller->now->modify(self::RECENT)
+            && !$this->isByPinAlone();
+    }
+
+    /** Somebody can look at a PIN: it opens a session, and proves too little for a serious change (J30). */
+    public function isByPinAlone(): bool
+    {
+        return $this->user !== null && SignInMethod::isWeak($this->user->method);
+    }
+
+    /** Another way to sign in, even with a second proof, does not say that this user knows the password (J43). */
+    public function isByPassword(): bool
+    {
+        $byPassword = [SignInMethod::PASSWORD, SignInMethod::withSecondProof(SignInMethod::PASSWORD)];
+
+        return in_array($this->user?->method, $byPassword, true);
     }
 }

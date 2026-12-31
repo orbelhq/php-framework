@@ -31,8 +31,6 @@ final readonly class MfaEnrollments
     private const string CLOSE = 'UPDATE mfa_enrollments SET code_hash = NULL, code_expires_at = NULL '
         . 'WHERE user_id = ? AND code_hash IS NOT NULL';
 
-    private const string PASSWORD = 'password';
-
     private const int BYTES_OF_A_CODE = 8;
 
     public function __construct(private Transaction $transaction) {}
@@ -68,6 +66,12 @@ final readonly class MfaEnrollments
         $this->transaction->execute(self::CLOSE, $userId);
     }
 
+    /** For a user whom the project erases. */
+    public function remove(string $userId): void
+    {
+        $this->transaction->execute('DELETE FROM mfa_enrollments WHERE user_id = ?', $userId);
+    }
+
     public function access(PendingSignIn $signIn, DateTimeImmutable $now): EnrollmentAccess
     {
         $user = $this->find($signIn->start->userId);
@@ -78,7 +82,7 @@ final readonly class MfaEnrollments
 
         $hasNoPasswordOfItsOwn = $user !== null
             && !$user->isEmpty('signed_in_at')
-            && ($signIn->method !== self::PASSWORD || $user->boolean('is_password_by_email'));
+            && ($signIn->method !== SignInMethod::PASSWORD || $user->boolean('is_password_by_email'));
 
         return $hasNoPasswordOfItsOwn ? EnrollmentAccess::Refused : EnrollmentAccess::Allowed;
     }

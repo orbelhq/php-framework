@@ -29,18 +29,22 @@ final readonly class CoreSettings
         $this->observation = new ObservationSettings($this->values);
     }
 
-    /** Without a word, the usual value would stay in silence (L9). */
-    public function warnAboutMisspelledNames(): void
+    /**
+     * Without a word, the usual value would stay in silence (L9).
+     *
+     * @param list<string> $others the settings of the packages
+     */
+    public function warnAboutMisspelledNames(array $others): void
     {
         foreach (array_keys($this->values->given) as $given) {
             // PHP makes a number of a name such as `123`.
-            $meant = SettingName::meantBy((string) $given);
+            $meant = SettingName::meantBy((string) $given, $others);
 
             if ($meant === null) {
                 continue;
             }
 
-            $fields = ['setting.given' => $given, 'setting.expected' => $meant->value];
+            $fields = ['setting.given' => $given, 'setting.expected' => $meant];
             Log::warn('settings.unknown', 'The name of a setting is almost right', $fields);
         }
     }

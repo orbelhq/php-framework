@@ -12,6 +12,7 @@ use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\InvalidCursor;
 use Orbel\Routing\Router;
+use Orbel\Security\TooManyRequests;
 use Throwable;
 
 /** @internal */
@@ -108,10 +109,21 @@ final readonly class App
         try {
             return ($admitted->answer)($seen);
         } catch (Throwable $error) {
-            self::logInvalidInput($scope, $seen, $error);
+            self::logRefusal($scope, $seen, $error);
 
             return self::refusal($error);
         }
+    }
+
+    private static function logRefusal(RequestScope $scope, IncomingRequest $seen, Throwable $error): void
+    {
+        if ($error instanceof TooManyRequests) {
+            RefusalLog::tooMany($seen->caller, $seen->route);
+
+            return;
+        }
+
+        self::logInvalidInput($scope, $seen, $error);
     }
 
     /** Only a refusal of the step that reads the request counts here, and a cursor, that the query reads (O12). */

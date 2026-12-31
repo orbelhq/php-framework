@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Package;
 
-use Closure;
-use Orbel\Persistence\Migration\RequiredTable;
+use Orbel\Config\Settings;
+use Orbel\Jobs\Listen;
+use Orbel\Persistence\Migration\Renewal;
+use Orbel\Persistence\Outbox;
 use Orbel\Persistence\Transaction;
 use Orbel\Routing\Route;
+use Orbel\Security\AccountPart;
 use Orbel\Security\Mfa;
 
 /**
@@ -20,24 +23,56 @@ interface Package
     /** @return string the file of `EntryPoints` that holds its lines, such as `SignInMethods.php` */
     public static function file(): string;
 
+    /** @return list<string> the names of its settings, to correct one that is almost right (L9) */
+    public static function settingNames(): array;
+
+    /** @return list<class-string> the actions that a route of the project can name, such as `ForgotPassword` */
+    public static function routeActions(): array;
+
     /**
-     * @param Closure(): mixed $file runs the lines of the project
-     * @param string $name the path of this file, for the person who corrects it
+     * Runs the lines of the project, and refuses a wrong setting.
+     *
+     * @param ?DeclaredFile $file null when the project only names its actions on routes
      */
-    public static function declaredIn(Closure $file, string $name): self;
+    public static function declaredIn(?DeclaredFile $file, Settings $settings): self;
 
     /** @return list<Route> */
     public function routes(): array;
 
-    /** @return bool whether one of its actions receives `Sessions` */
-    public function opensSessions(): bool;
+    /**
+     * Adds to the routes that name its actions what these actions need, so that the project does not (T8, J30).
+     *
+     * @param list<Route> $routes all the ones of the project
+     */
+    public function completeRoutes(array $routes): void;
 
-    /** @return list<RequiredTable> */
+    /** @return bool whether one of its actions receives `Sessions`, to open one or to end them */
+    public function usesSessions(): bool;
+
+    /** @return list<PackageTable> */
     public function tables(): array;
+
+    /** @return list<class-string> what its actions record */
+    public function events(): array;
+
+    /** @return list<Listen> */
+    public function listeners(): array;
+
+    /** @return list<class-string> the actions that `orbel run` finds, for the team of the project */
+    public function teamActions(): array;
 
     /** @return ?Mfa null when its lines ask no second proof */
     public function mfa(Transaction $transaction): ?Mfa;
 
-    /** @return array<class-string, object> the actions of its routes, and what a project can receive from it */
+    /** @return list<AccountPart> */
+    public function accountParts(Transaction $transaction): array;
+
+    /** @return list<AccountPart> what a new password ends too, and what `endAll` leaves in place (J32) */
+    public function partsEndedByNewPassword(Transaction $transaction, Outbox $outbox): array;
+
+    /** @return list<Renewal> */
+    public function renewals(Transaction $transaction): array;
+
+    /** @return array<class-string, object> its actions, and what a project can receive from it */
     public function objects(Services $core): array;
 }

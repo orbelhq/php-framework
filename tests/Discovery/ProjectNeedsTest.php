@@ -10,6 +10,7 @@ use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
 use Orbel\Persistence\Migration\RequiredTable;
 use Orbel\Persistence\Migration\TableModel;
+use Orbel\Tests\NewProject;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectNeedsTest extends TestCase
@@ -72,6 +73,29 @@ final class ProjectNeedsTest extends TestCase
     public function testAsksForTheTableOfTheBackgroundWorkWhenThereIsAListener(): void
     {
         self::assertContains(TableModel::BackgroundJobs, self::tables('/jobs'));
+    }
+
+    public function testRefusesAClosedRouteWhenNoActionSignsIn(): void
+    {
+        $folder = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', <<<'PHP'
+            <?php
+            use Orbel\Security\Sessions;
+            final class CloseShop
+            {
+                public function __construct(private Sessions $sessions) {}
+
+                public function run(): void
+                {
+                    $this->sessions->endAll('ada');
+                }
+            }
+            Orbel\Routing\Route::post('/v1/closings', CloseShop::class, 204);
+            PHP);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('POST /v1/closings is for a signed in user, and nobody can sign in.');
+
+        new ProjectNeeds(new CoreSettings([]), new ProjectFolder($folder));
     }
 
     public function testAsksForTheTableOfTheCacheOnlyWhenTheDatabaseKeepsIt(): void

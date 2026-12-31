@@ -23,7 +23,7 @@ final readonly class SqlSessions implements SessionStore
         . '(token_hash, id, user_id, method, opened_by, device_name, created_at, expires_at) '
         . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
 
-    private const string HOLDER = 'SELECT user_id, created_at FROM user_sessions '
+    private const string HOLDER = 'SELECT user_id, created_at, method FROM user_sessions '
         . 'WHERE token_hash = ? AND ' . self::IS_OPEN;
 
     private const string FIRST_TOO_MANY = 'SELECT id, created_at FROM user_sessions WHERE user_id = ? AND id <> ? '
@@ -72,7 +72,11 @@ final readonly class SqlSessions implements SessionStore
     {
         $rows = $this->reads->rows(Statement::of(self::HOLDER, [$tokenHash, $now, $this->openers]));
 
-        return $rows === [] ? null : new SignedInUser($rows[0]->text('user_id'), $rows[0]->time('created_at'));
+        return $rows === [] ? null : new SignedInUser(
+            $rows[0]->text('user_id'),
+            $rows[0]->time('created_at'),
+            $rows[0]->text('method'),
+        );
     }
 
     #[Override]

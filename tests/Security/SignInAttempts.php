@@ -15,11 +15,13 @@ use Throwable;
 /** The tries on the account of one user. */
 final readonly class SignInAttempts
 {
+    private const string ACCOUNT = 'field:ada@example.com';
+
     public MovingClock $clock;
 
     private AccountProtection $protection;
 
-    public function __construct(TestDatabase $database)
+    public function __construct(private TestDatabase $database)
     {
         $this->clock = new MovingClock();
         $this->protection = new AccountProtection($database->transaction);
@@ -31,6 +33,12 @@ final readonly class SignInAttempts
         foreach (range(1, $times) as $number) {
             $this->end("198.51.100.{$number}", static fn(): never => throw new WrongCredentials());
         }
+    }
+
+    public function proveMailbox(string $email, string $address): void
+    {
+        $caller = new Caller($this->clock->now(), '', $address);
+        $this->database->transaction->run(fn() => $this->protection->notePlace($email, $caller));
     }
 
     public function succeed(string $address): string
@@ -45,7 +53,7 @@ final readonly class SignInAttempts
     public function end(string $address, Closure $signIn): string
     {
         try {
-            return $this->protection->around('ada', new Caller($this->clock->now(), '', $address), $signIn);
+            return $this->protection->around(self::ACCOUNT, new Caller($this->clock->now(), '', $address), $signIn);
         } catch (Throwable $refusal) {
             return $refusal::class;
         }

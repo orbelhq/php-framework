@@ -8,11 +8,13 @@ use LogicException;
 use Orbel\Application\Caller;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
+use Orbel\Security\AccountParts;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\SessionFactory;
 use Orbel\Security\SessionLimits;
 use Orbel\Security\SessionStart;
 use Orbel\Tests\Clock\MovingClock;
+use Orbel\Tests\Discovery\Badges;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\TestCase;
 
@@ -39,15 +41,32 @@ final class SessionFactoryTest extends TestCase
         self::open(TestDatabase::withCrates('sqlite:'), 'Accounts\Badges\Application\OpenDoor');
     }
 
+    public function testEndsThePasskeysWithANewPasswordOnly(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        [$pins, $passkeys] = [new Badges(), new Badges()];
+        $sessions = self::factory($base, new MovingClock())
+            ->sessionsFor('Shop\ChangeAccount', null, new AccountParts([$pins], [$passkeys]));
+
+        $base->transaction->run(static fn() => $sessions->endAll('ada'));
+        self::assertSame([['ada'], []], [$pins->revoked, $passkeys->revoked]);
+        $base->transaction->run(static fn() => $sessions->endAllForNewPassword('ada'));
+        self::assertSame([['ada', 'ada'], ['ada']], [$pins->revoked, $passkeys->revoked]);
+    }
+
     private static function open(TestDatabase $base, string $action): void
     {
         $clock = new MovingClock();
+        $sessions = self::factory($base, $clock)->sessionsFor($action, null, new AccountParts());
+        $base->transaction->run(static fn() => $sessions->start(new Caller($clock->now()), new SessionStart('ada')));
+    }
+
+    private static function factory(TestDatabase $base, MovingClock $clock): SessionFactory
+    {
         [$transaction, $reads] = [$base->transaction, $base->readSide];
         $store = new ChosenSessionStore($transaction, $reads, 'database');
         $store->note();
-        $limits = new SessionLimits(2, 3);
-        $factory = new SessionFactory($transaction, $reads, $clock, $limits, $store, null, null);
-        $sessions = $factory->sessionsFor($action, null);
-        $base->transaction->run(static fn() => $sessions->start(new Caller($clock->now()), new SessionStart('ada')));
+
+        return new SessionFactory($transaction, $reads, $clock, new SessionLimits(2, 3), $store, null, null);
     }
 }

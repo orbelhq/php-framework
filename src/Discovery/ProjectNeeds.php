@@ -22,7 +22,6 @@ use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteFile;
 use Orbel\Routing\SessionRoutes;
-use Orbel\Security\UserProvider;
 use Orbel\Webhooks\SendingJob;
 use Orbel\Webhooks\WebhookGone;
 
@@ -33,7 +32,7 @@ use Orbel\Webhooks\WebhookGone;
  */
 final readonly class ProjectNeeds
 {
-    public bool $opensSessions;
+    public bool $usesSessions;
 
     public bool $checksPasswords;
 
@@ -45,8 +44,7 @@ final readonly class ProjectNeeds
 
     public bool $acceptsSignedRequests;
 
-    /** @var ?class-string<UserProvider> the class that saves the new passwords */
-    public ?string $userProvider;
+    public AccountClasses $accountClasses;
 
     /** @var ?class-string<PushAddresses> null when the core keeps the devices */
     public ?string $pushAddresses;
@@ -60,7 +58,7 @@ final readonly class ProjectNeeds
     /** @var list<class-string> in the order of the request */
     public array $globalMiddlewares;
 
-    /** The ones whose lines the project wrote. */
+    /** The ones that the project uses. */
     public Packages $packages;
 
     public DeclaredChannels $channels;
@@ -74,17 +72,16 @@ final readonly class ProjectNeeds
     {
         $this->checksPasswords = $project->calls('Security', 'Password');
         $this->sendsWebhooks = $project->calls('Webhooks', 'Webhooks');
-        $this->storesFiles = $project->calls('Files', 'Files')
-            || $project->calls('Files', 'UploadedFile')
-            || $project->calls('Domain', 'FileId');
-        $this->userProvider = $project->ownClassOf(UserProvider::class, 'J64');
+        $this->storesFiles = self::usesFiles($project);
+        $this->accountClasses = new AccountClasses($project);
         $this->pushAddresses = $project->ownClassOf(PushAddresses::class, 'B33');
         $entryPoints = new EntryPoints($project->root, InstalledPackages::classes());
-        $this->packages = $entryPoints->packages();
-        $this->opensSessions = $this->packages->openSessions() || $project->calls('Security', 'Sessions');
-        $this->channels = $entryPoints->channels();
         $files = $entryPoints->routeFiles();
-        $routes = [...array_merge(...array_column($files, 'routes')), ...$this->packages->routes()];
+        $routes = array_merge(...array_column($files, 'routes'));
+        $this->packages = $entryPoints->packages($settings, $routes);
+        $this->usesSessions = $this->packages->useSessions() || $project->calls('Security', 'Sessions');
+        $this->channels = $entryPoints->channels();
+        $routes = $this->packages->addRoutesTo($routes);
         $this->globalMiddlewares = self::globalMiddlewares($files);
         $this->acceptsApiKeys = ApiKeyRoutes::areNeededBy($routes);
         $this->acceptsSignedRequests = ApiKeyRoutes::acceptSignedRequests($routes);
@@ -92,6 +89,13 @@ final readonly class ProjectNeeds
         $this->features = Feature::namesIn($this->routes);
         $this->listeners = $this->listeners($entryPoints);
         $this->schedules = Schedules::of($entryPoints->schedules(), $this->listeners);
+    }
+
+    private static function usesFiles(ProjectFolder $project): bool
+    {
+        return $project->calls('Files', 'Files')
+            || $project->calls('Files', 'UploadedFile')
+            || $project->calls('Domain', 'FileId');
     }
 
     /**
@@ -102,7 +106,7 @@ final readonly class ProjectNeeds
     {
         $routes = $this->keepsDevices() ? DeviceRoutes::addTo($routes) : $routes;
 
-        return $this->opensSessions
+        return SessionRoutes::isSignInAmong($routes)
             ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
             : SessionRoutes::refuseUnreachable($routes);
     }
@@ -114,12 +118,10 @@ final readonly class ProjectNeeds
 
     private function listeners(EntryPoints $entryPoints): Listeners
     {
-        $eventsOfTheCore = $this->sendsWebhooks ? [WebhookGone::class] : [];
-
         return Listeners::of(
-            NotificationJobs::of($entryPoints->listeners()),
+            NotificationJobs::of([...$entryPoints->listeners(), ...$this->packages->listeners()]),
             $this->project->events(),
-            $eventsOfTheCore,
+            [...($this->sendsWebhooks ? [WebhookGone::class] : []), ...$this->packages->events()],
         );
     }
 
@@ -157,7 +159,7 @@ final readonly class ProjectNeeds
             ...($this->acceptsSignedRequests ? [TableModel::SignatureNonces] : []),
             ...($this->storesFiles ? [TableModel::StoredFiles] : []),
             ...$this->tablesOfTheJobs(),
-            ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
+            ...($this->usesSessions ? $this->tablesOfTheSessions() : []),
         ];
     }
 

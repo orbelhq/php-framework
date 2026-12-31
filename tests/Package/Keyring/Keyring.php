@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Package\Keyring;
 
 use LogicException;
+use Orbel\Package\DeclaredFile;
 
 /** What a project writes in `Keyrings.php`. */
 final class Keyring
@@ -31,14 +32,13 @@ final class Keyring
         return self::$open ?? throw new LogicException('Write this line in Keyrings.php.');
     }
 
-    /** @param callable(): mixed $file */
-    public static function readIn(callable $file, string $name): self
+    public static function readIn(DeclaredFile $file): self
     {
         $reading = new self();
         self::$open = $reading;
-        $file();
+        $file->run();
         self::$open = null;
 
-        return $reading->doors !== [] ? $reading : throw new LogicException("{$name} opens no door.");
+        return $reading->doors !== [] ? $reading : throw new LogicException("{$file->name} opens no door.");
     }
 }

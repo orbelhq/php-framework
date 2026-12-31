@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Package\Keyring;
+
+use Orbel\Application\View;
+
+final readonly class KeyCount extends View
+{
+    public function __construct(public int $count) {}
+}

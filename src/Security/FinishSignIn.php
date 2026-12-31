@@ -23,7 +23,7 @@ final readonly class FinishSignIn
     public function run(Caller $caller, FinishSignInInput $input): NewSession
     {
         $signIn = $this->secondProofs->countTry($input->mfaToken, $caller->now);
-        $proof = new Proof("{$signIn->method}+mfa", Mfa::SECOND_PROOF);
+        $proof = new Proof(SignInMethod::withSecondProof($signIn->method), Mfa::SECOND_PROOF);
 
         return $this->transaction->run(function () use ($caller, $input, $signIn, $proof): NewSession {
             $this->refuseEarlierRequest($caller, $signIn);

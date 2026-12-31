@@ -68,7 +68,7 @@ final readonly class RedisSessions implements SessionStore
         $list = self::listOf($session->userId);
         $isListed = $this->ask(static fn(Redis $redis): bool => $redis->zScore($list, $tokenHash) !== false);
 
-        return $isListed ? new SignedInUser($session->userId, $session->createdAt) : null;
+        return $isListed ? $session->user() : null;
     }
 
     /** @return array<string, StoredSession> the open ones, by the hash of their token */
