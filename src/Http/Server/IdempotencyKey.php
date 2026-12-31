@@ -26,17 +26,17 @@ final readonly class IdempotencyKey
     /** The body can hold a password. Without the key, nobody can guess it from what is stored. */
     public string $requestHash;
 
-    /** @param int $secondsToAnswer after them, the request with this key does not run any more */
-    private function __construct(
-        #[SensitiveParameter]
-        string $key,
-        Caller $caller,
-        string $fingerprint,
-        public int $secondsToAnswer,
-    ) {
+    /** After them, the request with this key does not run any more. */
+    public int $secondsToAnswer;
+
+    /** @param string $fingerprint the one of the request */
+    public function __construct(#[SensitiveParameter] string $key, Caller $caller, string $fingerprint, Route $route)
+    {
+        self::check($key);
         $this->hash = hash('sha256', "{$key}\n{$caller->id}");
         $this->requestHash = hash_hmac('sha256', $fingerprint, $key);
         $this->encrypter = new Encrypter($key, 'orbel idempotency');
+        $this->secondsToAnswer = $route->timeoutSeconds + self::SECONDS_TO_STOP;
     }
 
     public static function isIn(Request $request): bool
@@ -44,14 +44,8 @@ final readonly class IdempotencyKey
         return $request->method === 'POST' && $request->header('Idempotency-Key') !== '';
     }
 
-    public static function of(Request $request, Caller $caller, Route $route): ?self
+    private static function check(#[SensitiveParameter] string $key): void
     {
-        if (!self::isIn($request)) {
-            return null;
-        }
-
-        $key = $request->header('Idempotency-Key');
-
         // It decrypts the stored response, so nobody must be able to guess it.
         if (strlen($key) < 32) {
             throw new Problem(
@@ -66,9 +60,5 @@ final readonly class IdempotencyKey
 
             throw Problem::invalid([$fault]);
         }
-
-        $fingerprint = $request->fingerprint($route->maxBytes);
-
-        return new self($key, $caller, $fingerprint, $route->timeoutSeconds + self::SECONDS_TO_STOP);
     }
 }

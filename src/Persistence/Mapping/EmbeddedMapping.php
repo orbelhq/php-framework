@@ -38,6 +38,12 @@ final readonly class EmbeddedMapping implements FieldMapping
     }
 
     #[Override]
+    public function files(mixed $value): array
+    {
+        return is_object($value) ? $this->mapping->files($value) : [];
+    }
+
+    #[Override]
     public function read(Row $row): ?object
     {
         // An empty first column says that there is no value.

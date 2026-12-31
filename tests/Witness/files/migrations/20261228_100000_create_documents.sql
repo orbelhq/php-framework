@@ -1,0 +1,6 @@
+CREATE TABLE documents (
+  id VARCHAR(36) PRIMARY KEY,
+  owner_id VARCHAR(36) NOT NULL,
+  file VARCHAR(36) NOT NULL,
+  version BIGINT NOT NULL
+);

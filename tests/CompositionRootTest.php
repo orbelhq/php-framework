@@ -11,6 +11,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Steps;
@@ -201,11 +202,9 @@ final class CompositionRootTest extends TestCase
         apcu_clear_cache();
         $root = self::root([...self::onSqlite(), 'IDEMPOTENCY_STORE' => $store, 'REDIS_URL' => 'redis://127.0.0.1:1']);
         $headers = ['idempotency-key' => '01a2bf1d-e9d1-7391-8617-055f7d613e48'];
-        $request = new Request('POST', '/v1/library-messages', $headers, static fn(): string => '');
+        $request = new Request('POST', '/v1/library-messages', $headers, IncomingBody::of(''));
 
-        $response = $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
-
-        self::assertSame($errorCode, $response->errorCode);
+        self::assertSame($errorCode, $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest())->errorCode);
     }
 
     public function testCountsTheRequestsOfTheProject(): void
@@ -235,7 +234,7 @@ final class CompositionRootTest extends TestCase
 
     private static function call(CompositionRoot $root, string $address, string $method = 'GET'): OutgoingResponse
     {
-        $request = new Request($method, $address, [], static fn(): string => '');
+        $request = new Request($method, $address, [], IncomingBody::of(''));
 
         return $root->app(Steps::ofAStart())->handle($request, Steps::ofARequest());
     }

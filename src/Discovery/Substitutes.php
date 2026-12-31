@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Closure;
+use Orbel\Files\FileStore;
 use Orbel\Http\Client\Client;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Persistence\Engine\Engine;
@@ -25,6 +26,7 @@ final readonly class Substitutes
      * @param ?SignedInUsers $users the sessions of the project when there are none
      * @param list<TableModel> $tables what the core creates when the project does not hold them
      * @param array<class-string, object> $objects by contract
+     * @param ?FileStore $fileStore none for the one of the project
      */
     public function __construct(
         public ClockInterface $clock,
@@ -33,6 +35,7 @@ final readonly class Substitutes
         public ?SignedInUsers $users,
         public array $tables,
         public array $objects,
+        public ?FileStore $fileStore = null,
     ) {}
 
     public static function none(ClockInterface $clock): self

@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Cache\RedisClient;
 use Orbel\Config\Settings;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\ActionRunner;
@@ -62,7 +63,7 @@ final readonly class Site
         $idempotency = $redis === null
             ? new SqlIdempotency($base->transaction, $this->clock)
             : new RedisIdempotency($redis);
-        $runner = new ActionRunner(self::transaction($base), $idempotency, new CallTime());
+        $runner = new ActionRunner(self::transaction($base), $idempotency, new CallTime(), $base->actionFiles);
         $endpoints = self::endpoints($base, $runner, new Settings($settings));
         $features = new Features($base->readSide, $untouched ?? FeatureState::off());
         $this->app = new App(
@@ -84,6 +85,7 @@ final readonly class Site
             $runner,
             self::transaction($base),
             new ReceivedWebhooks($base->transaction),
+            $base->actionFiles,
         );
     }
 
@@ -139,7 +141,7 @@ final readonly class Site
             (string) strstr($request, ' ', before_needle: true),
             ltrim((string) strstr($request, ' ')),
             ['content-type' => 'application/json', ...$headers],
-            static fn(int $most): string => substr($body, 0, $most),
+            IncomingBody::of($body),
             $this->clientIp,
         );
     }

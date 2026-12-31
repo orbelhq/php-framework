@@ -7,6 +7,7 @@ namespace Orbel\Http\Server;
 use Closure;
 use LogicException;
 use Orbel\Config\Settings;
+use Orbel\Files\ActionFiles;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
@@ -28,6 +29,7 @@ final readonly class EndpointBuilder
         private ActionRunner $runner,
         private RouteTransaction $transaction,
         private ReceivedWebhooks $received,
+        private ActionFiles $files,
     ) {}
 
     public function of(Route $route): Endpoint
@@ -60,6 +62,7 @@ final readonly class EndpointBuilder
             array_map(fn(string $action): WebhookAction => WebhookAction::of($action, $this->build), $service->actions),
             $this->transaction,
             $this->received,
+            $this->files,
         );
     }
 }

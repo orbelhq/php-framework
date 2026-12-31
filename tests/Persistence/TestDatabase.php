@@ -6,6 +6,8 @@ namespace Orbel\Tests\Persistence;
 
 use Orbel\Application\ViewFields;
 use Orbel\Domain\ValueFields;
+use Orbel\Files\ActionFiles;
+use Orbel\Files\StoredFiles;
 use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\Database;
@@ -19,6 +21,7 @@ use Orbel\Persistence\Reads;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Transaction;
+use Orbel\Testing\MemoryFileStore;
 
 final readonly class TestDatabase
 {
@@ -34,12 +37,21 @@ final readonly class TestDatabase
 
     public SentEvents $sent;
 
+    public MemoryFileStore $fileStore;
+
+    public StoredFiles $files;
+
+    public ActionFiles $actionFiles;
+
     private function __construct(public string $address, ?self $copy = null)
     {
         $this->connection = new Connection(DatabaseUrl::engine('DATABASE_URL', $address, []), Metrics::ofTheProgram());
         $this->transaction = new Transaction($this->connection);
         $this->sent = new SentEvents();
-        $this->database = new Database($this->transaction, self::mappings(), $this->sent);
+        $this->fileStore = new MemoryFileStore();
+        $this->files = new StoredFiles($this->transaction, $this->fileStore);
+        $this->actionFiles = new ActionFiles($this->files);
+        $this->database = new Database($this->transaction, self::mappings(), $this->sent, $this->files);
         $this->readSide = new ReadSide($this->connection, $copy->connection ?? $this->connection, $this->transaction);
     }
 

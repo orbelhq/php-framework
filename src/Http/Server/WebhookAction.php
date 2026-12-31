@@ -22,8 +22,11 @@ use Orbel\Webhooks\ReceivedWebhook;
  */
 final readonly class WebhookAction
 {
-    /** @param Closure(mixed...): mixed $action */
-    private function __construct(private NamedArguments $fields, private Closure $action) {}
+    /**
+     * @param class-string $name
+     * @param Closure(mixed...): mixed $action
+     */
+    private function __construct(public string $name, private NamedArguments $fields, private Closure $action) {}
 
     /**
      * @param class-string $action
@@ -35,7 +38,7 @@ final readonly class WebhookAction
 
         $fields = NamedArguments::of($method, new TypeReader(sender: Sender::Webhook));
 
-        return new self($fields, $method->on($build($action)));
+        return new self($action, $fields, $method->on($build($action)));
     }
 
     /**

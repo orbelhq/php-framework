@@ -6,7 +6,10 @@ namespace Orbel\Http\Server;
 
 use LogicException;
 use Orbel\Application\PageRequest;
-use Orbel\Http\Message\Body;
+use Orbel\Files\AcceptedFiles;
+use Orbel\Files\File;
+use Orbel\Files\UploadedFile;
+use Orbel\Files\UploadedFileReader;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\QueryString;
 use Orbel\Http\Message\Request;
@@ -24,12 +27,16 @@ use stdClass;
 /** @internal */
 final readonly class ArgumentResolver
 {
-    /** @param array<string, ValueReader> $address by name, in the order of the address */
+    /**
+     * @param array<string, ValueReader> $address by name, in the order of the address
+     * @param array<string, File> $files the fields that receive a file
+     */
     private function __construct(
         private Route $route,
         private ActionSignature $signature,
         private array $address,
         private ObjectReader $input,
+        public array $files,
     ) {}
 
     public static function of(Route $route, ActionMethod $call): self
@@ -39,15 +46,30 @@ final readonly class ArgumentResolver
         self::refuseConfusedHeaders($route, $signature);
 
         $elsewhere = $route->headers + self::byName($signature->namesInInput());
-        $texts = new TypeReader(true, $route->maxItems, $elsewhere);
-        $types = self::readsQuery($route) ? $texts : new TypeReader(false, $route->maxItems, $elsewhere);
+        $files = self::filesOf($route, $signature);
+        $texts = new TypeReader(true, $route->maxItems, $elsewhere, others: [
+            UploadedFile::class => new UploadedFileReader(),
+        ]);
+        $types = self::readsQuery($route) || $files !== []
+            ? $texts
+            : new TypeReader(false, $route->maxItems, $elsewhere);
         $input = $types->input($signature->input);
 
         if (!self::receivesTheAddress($input, $signature)) {
             throw ActionSignature::refusal($call, $route->path);
         }
 
-        return new self($route, $signature, array_map($texts->value(...), $signature->address), $input);
+        return new self($route, $signature, array_map($texts->value(...), $signature->address), $input, $files);
+    }
+
+    /** @return array<string, File> by field */
+    private static function filesOf(Route $route, ActionSignature $signature): array
+    {
+        $files = AcceptedFiles::of($signature->input);
+
+        return $files === [] || !self::readsQuery($route) ? $files : throw new LogicException(
+            "{$route->method} {$route->path} has no body for a file. Use Route::post() or Route::patch() (B7).",
+        );
     }
 
     private static function receivesTheAddress(ObjectReader $input, ActionSignature $signature): bool
@@ -81,8 +103,9 @@ final readonly class ArgumentResolver
 
     /**
      * @param list<string> $values the ones of the address
+     * @param stdClass $body its fields
      */
-    public function read(Request $request, array $values): Arguments
+    public function read(Request $request, array $values, stdClass $body): Arguments
     {
         $faults = new Faults();
         $path = new FieldPath($faults);
@@ -94,7 +117,6 @@ final readonly class ArgumentResolver
         }
 
         $query = QueryString::read($request->query);
-        $body = Body::read($request, $this->route->maxBytes);
         [$sent, $misplaced] = self::readsQuery($this->route) ? [$query, $body] : [$body, $query];
         $this->refuseMisplaced($sent, $misplaced, $path);
         $received = $this->fromElsewhere($request, $address) + $this->rightlySent($sent);

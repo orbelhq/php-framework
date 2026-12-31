@@ -6,7 +6,9 @@ namespace Orbel\Tests\Discovery;
 
 use InvalidArgumentException;
 use Orbel\Config\CoreSettings;
+use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectStores;
+use Orbel\Discovery\Substitutes;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Security\Limit;
@@ -73,6 +75,11 @@ final class ProjectStoresTest extends TestCase
     {
         $transaction = TestDatabase::withCrates('sqlite:')->transaction;
 
-        return new ProjectStores(new CoreSettings($values), $transaction, new MovingClock());
+        return new ProjectStores(
+            new CoreSettings($values),
+            new ProjectFolder(sys_get_temp_dir()),
+            $transaction,
+            Substitutes::none(new MovingClock()),
+        );
     }
 }

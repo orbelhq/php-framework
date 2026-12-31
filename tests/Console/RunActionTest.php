@@ -208,13 +208,20 @@ final class RunActionTest extends TestCase
     {
         $transaction = new RouteTransaction($base->transaction, $base->readSide);
 
-        new RunAction(static fn(string $name): object => $action, $routes, $transaction, new MovingClock())
+        $build = static fn(string $name): object => $action;
+
+        new RunAction($build, $routes, $transaction, $base->actionFiles, new MovingClock())
             ->run(['TheAction', 'text=hello'], static function (): void {});
     }
 
     private static function notesIn(TestDatabase $base): SqlNoteRepository
     {
-        return new SqlNoteRepository(new Database($base->transaction, new Mappings([Note::class]), $base->sent));
+        return new SqlNoteRepository(new Database(
+            $base->transaction,
+            new Mappings([Note::class]),
+            $base->sent,
+            $base->files,
+        ));
     }
 
     private static function notes(WitnessSite $site): string

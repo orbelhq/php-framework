@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use Orbel\Application\Json;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 
 /** Somebody who calls the API of the project. */
@@ -56,7 +57,7 @@ final readonly class TestCaller
             'authorization' => $this->userId === '' ? '' : $this->project->users->signIn($this->userId),
             'if-match' => $this->versions->of($address),
         ];
-        $response = $this->project->answer(new Request($method, $address, $headers, static fn(): string => $body));
+        $response = $this->project->answer(new Request($method, $address, $headers, IncomingBody::of($body)));
         $this->versions->keep($address, $response);
 
         return TestAnswer::of($response);

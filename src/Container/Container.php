@@ -101,7 +101,7 @@ final class Container
         }
 
         throw new LogicException(
-            "{$receiver} asks for {$asked}, that only an action receives. {$action} takes it instead (J15).",
+            "{$receiver} asks for {$asked}, that only an action receives. {$action} takes it instead (I2).",
         );
     }
 

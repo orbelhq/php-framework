@@ -20,7 +20,7 @@ final class ContentDigestTest extends TestCase
     #[TestWith(['', ''], 'no body')]
     public function testAcceptsTheRightDigest(string $header, string $body): void
     {
-        self::assertTrue(ContentDigest::isRight($header, $body));
+        self::assertTrue(ContentDigest::isRight($header, $body === '' ? [] : str_split($body, 5)));
     }
 
     #[TestWith([self::DIGEST, '{"hello": "word"}'], 'another body')]
@@ -30,6 +30,6 @@ final class ContentDigestTest extends TestCase
     #[TestWith(['sha-256=RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=', self::BODY], 'a digest without colons')]
     public function testRefusesAnythingElse(string $header, string $body): void
     {
-        self::assertFalse(ContentDigest::isRight($header, $body));
+        self::assertFalse(ContentDigest::isRight($header, $body === '' ? [] : str_split($body, 5)));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Closure;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\LargeBodies;
@@ -21,7 +22,7 @@ final class LargeRequests
     public static function atOnce(int $requests, int $bytes, ?Closure $last = null): OutgoingResponse
     {
         $body = str_repeat('a', $bytes);
-        $request = new Request('POST', '/v1/books', [], static fn(int $most): string => substr($body, 0, $most));
+        $request = new Request('POST', '/v1/books', [], IncomingBody::of($body));
         $serve = $last ?? static fn(): OutgoingResponse => new OutgoingResponse(200);
 
         for ($left = $requests; $left > 0; --$left) {

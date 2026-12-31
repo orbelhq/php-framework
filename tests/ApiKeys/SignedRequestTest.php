@@ -7,6 +7,7 @@ namespace Orbel\Tests\ApiKeys;
 use DateTimeImmutable;
 use Orbel\ApiKeys\SignatureRefused;
 use Orbel\ApiKeys\SignedRequest;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -138,7 +139,7 @@ final class SignedRequestTest extends TestCase
             'GET',
             '/v1/transfers?limit=1',
             ['host' => 'api.example.com', 'signature-input' => "acme={$parameters}", ...$headers],
-            static fn(): string => '',
+            IncomingBody::of(''),
         ));
     }
 

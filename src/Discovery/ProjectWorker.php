@@ -7,7 +7,6 @@ namespace Orbel\Discovery;
 use Closure;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
-use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\ExportProcess;
 use Orbel\Jobs\JobAttempts;
 use Orbel\Jobs\JobQueue;
@@ -34,7 +33,7 @@ final readonly class ProjectWorker
         private CoreSettings $settings,
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
-        private Cleaning $cleaning,
+        private ProjectStores $stores,
         private ProjectFacades $facades,
         private ProjectExports $exports,
         private ClockInterface $clock,
@@ -63,30 +62,39 @@ final readonly class ProjectWorker
     {
         [$reads, $transaction] = [$this->databases->reads, $this->databases->transaction];
         $scheduler = new Scheduler($reads, $transaction, $this->needs->schedules->all);
+        $cleaning = new ProjectCleaning($this->needs, $this->databases, $this->stores)->cleaning();
 
-        return new TimedWork($scheduler, $this->cleaning, $this->clock);
+        return new TimedWork($scheduler, $cleaning, $this->clock);
     }
 
     /** @param Closure(class-string): object $build gives an action */
     public function sharing(Closure $build, PlaceShare $share): Worker
     {
         $actions = new ProjectJobs($this->needs, $this->databases)->actions($build);
-        [$transaction, $reads] = [$this->databases->transaction, $this->databases->reads];
-        $waiting = new WaitingJobs($reads, $this->databases->main->engine, $actions);
-        $queue = new JobQueue($transaction);
+        $waiting = new WaitingJobs($this->databases->reads, $this->databases->main->engine, $actions);
+        $queue = new JobQueue($this->databases->transaction);
         $signals = new WorkerSignals();
-        $runner = new JobRunner(
-            $transaction,
-            $reads,
+        $attempts = new JobAttempts(
+            $this->runner($queue, $signals),
+            $this->stores->actionFiles,
+            $queue,
+            $this->exports->tracer,
+            $this->clock,
+        );
+
+        return new Worker($this->timedWork(), $waiting, $queue, $attempts, $signals, $share);
+    }
+
+    private function runner(JobQueue $queue, WorkerSignals $signals): JobRunner
+    {
+        return new JobRunner(
+            $this->databases->transaction,
+            $this->databases->reads,
             $queue,
             $this->facades->callTime,
             $this->facades->jobCalls,
             $signals,
             $this->clock,
         );
-
-        $attempts = new JobAttempts($runner, $queue, $this->exports->tracer, $this->clock);
-
-        return new Worker($this->timedWork(), $waiting, $queue, $attempts, $signals, $share);
     }
 }

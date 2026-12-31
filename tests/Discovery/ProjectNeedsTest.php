@@ -103,6 +103,12 @@ final class ProjectNeedsTest extends TestCase
         self::assertContains(TableModel::ReceivedWebhooks, self::tables('/webhooks'));
     }
 
+    public function testAsksForTheTablesOfTheFilesWhenAnActionReceivesOne(): void
+    {
+        self::assertContains(TableModel::StoredFiles, self::tables('/files'));
+        self::assertNotContains(TableModel::StoredFiles, self::tables('/accounts'));
+    }
+
     public function testKeepsTheJobsOfTheWebhooksThatAProjectSends(): void
     {
         $project = new ProjectFolder(dirname(__DIR__) . '/Witness/webhooks');

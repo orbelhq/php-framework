@@ -19,5 +19,8 @@ interface FieldMapping
     /** @return array<string, bool|int|string|null> by column */
     public function write(mixed $value): array;
 
+    /** @return list<string> the identifiers of the files that this value names */
+    public function files(mixed $value): array;
+
     public function read(Row $row): mixed;
 }

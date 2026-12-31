@@ -11,6 +11,7 @@ use LogicException;
 use Orbel\Cache\CacheStore;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\Http;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Security\UserProvider;
 use Orbel\Testing\RunningProject;
@@ -178,11 +179,11 @@ final class TestCompositionTest extends TestCase
 
     private static function get(string $address): Request
     {
-        return new Request('GET', $address, [], static fn(): string => '');
+        return new Request('GET', $address, [], IncomingBody::of(''));
     }
 
     private static function post(string $address, string $body): Request
     {
-        return new Request('POST', $address, ['content-type' => 'application/json'], static fn(): string => $body);
+        return new Request('POST', $address, ['content-type' => 'application/json'], IncomingBody::of($body));
     }
 }

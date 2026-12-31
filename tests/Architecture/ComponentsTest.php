@@ -26,26 +26,27 @@ final class ComponentsTest extends TestCase
         'Clock' => [],
         'Config' => ['Observability'],
         'Console' => [
-            'Application', 'Config', 'Http/Message', 'Jobs', 'Observability', 'Persistence', 'Routing', 'Security',
-            'Validation',
+            'Application', 'Config', 'Files', 'Http/Message', 'Jobs', 'Observability', 'Persistence', 'Routing',
+            'Security', 'Validation',
         ],
-        'Container' => ['Discovery'],
+        'Container' => ['Discovery', 'Files', 'Persistence', 'Security'],
         'Decimal' => [],
         'Discovery' => [
-            'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Message',
-            'Http/Server', 'Jobs', 'Lock', 'Observability', 'Persistence', 'Routing', 'Security', 'Webhooks',
+            'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Files', 'Http/Client',
+            'Http/Message', 'Http/Server', 'Jobs', 'Lock', 'Observability', 'Persistence', 'Routing', 'Security',
+            'Webhooks',
         ],
         'Domain' => [],
-        'Files' => [],
+        'Files' => ['Domain', 'Http/Message', 'Observability', 'Persistence', 'Validation'],
         'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Observability', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
-            'ApiKeys', 'Application', 'Cache', 'Config', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock',
-            'Observability', 'Persistence', 'Routing', 'Security', 'Validation', 'Webhooks',
+            'ApiKeys', 'Application', 'Cache', 'Config', 'Decimal', 'Domain', 'Files', 'Http/Client', 'Http/Message',
+            'Lock', 'Observability', 'Persistence', 'Routing', 'Security', 'Validation', 'Webhooks',
         ],
         'Jobs' => [
-            'Application', 'Clock', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Observability', 'Persistence',
-            'Routing', 'Validation',
+            'Application', 'Clock', 'Domain', 'Files', 'Http/Client', 'Http/Message', 'Lock', 'Observability',
+            'Persistence', 'Routing', 'Validation',
         ],
         'Lock' => ['Cache', 'Clock', 'Observability', 'Persistence'],
         'Observability' => [],
@@ -56,8 +57,8 @@ final class ComponentsTest extends TestCase
         'Security' => ['Application', 'Cache', 'Clock', 'Domain', 'Observability', 'Persistence'],
         // A test runs the whole project, so it needs the class that connects the folders.
         'Testing' => [
-            'Application', 'Clock', 'CompositionRoot', 'Config', 'Discovery', 'Domain', 'Http/Client', 'Http/Message',
-            'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Security',
+            'Application', 'Clock', 'CompositionRoot', 'Config', 'Discovery', 'Domain', 'Files', 'Http/Client',
+            'Http/Message', 'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Security',
         ],
         'Validation' => ['Application', 'Decimal', 'Domain'],
         'Webhooks' => [

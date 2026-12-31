@@ -5,20 +5,26 @@ declare(strict_types=1);
 namespace Orbel\Tests;
 
 use Closure;
+use Orbel\Clock\SystemClock;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\Substitutes;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\App;
 use Orbel\Observability\Steps;
+use Orbel\Testing\MemoryFileStore;
 use Orbel\Tests\Persistence\TestDatabase;
 use RuntimeException;
 
 /** A witness, with the core that a server starts. */
 final readonly class WitnessSite
 {
+    public MemoryFileStore $fileStore;
+
     private App $app;
 
     /** @var array<string, Closure(): Command> */
@@ -39,7 +45,16 @@ final readonly class WitnessSite
         $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
         $this->commands = CompositionRoot::commands($settings, $project);
         $this->command('migrate');
-        $this->app = new CompositionRoot($settings, $project)->app(Steps::ofAStart());
+        $this->fileStore = new MemoryFileStore();
+        $substitutes = self::withFileStore($this->fileStore);
+        $this->app = new CompositionRoot($settings, $project, $substitutes)->app(Steps::ofAStart());
+    }
+
+    private static function withFileStore(MemoryFileStore $fileStore): Substitutes
+    {
+        $real = Substitutes::none(new SystemClock());
+
+        return new Substitutes($real->clock, $real->engine, $real->calls, null, [], [], $fileStore);
     }
 
     /** @return list<string> what it says */
@@ -61,7 +76,7 @@ final readonly class WitnessSite
             (string) strstr($request, ' ', before_needle: true),
             ltrim((string) strstr($request, ' ')),
             ['content-type' => 'application/json', ...$headers],
-            static fn(): string => $body,
+            IncomingBody::of($body),
             '203.0.113.7',
         ), Steps::ofARequest());
     }

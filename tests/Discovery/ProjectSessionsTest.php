@@ -74,7 +74,7 @@ final class ProjectSessionsTest extends TestCase
         $needs = new ProjectNeeds($settings, $project);
         $real = Substitutes::none(new SystemClock());
         $databases = new ProjectDatabases($settings, $project, $needs, $real, new Tracer());
-        $stores = new ProjectStores($settings, $databases->transaction, new SystemClock());
+        $stores = new ProjectStores($settings, $project, $databases->transaction, $real);
         $sessions = new ProjectSessions($settings, $needs, $databases, $stores, $real);
         $sessions->factory->chosenStore->note();
         $opener = $sessions->sessionsFor(SignInWithBadge::class, $build);

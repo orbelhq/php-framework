@@ -6,7 +6,6 @@ namespace Orbel\ApiKeys;
 
 use DateTimeImmutable;
 use Orbel\Application\Caller;
-use Orbel\Http\Message\Body;
 use Orbel\Http\Message\ContentDigest;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -91,7 +90,7 @@ final readonly class SignedRequests
     /** @internal */
     public static function checkBody(Request $request, int $maxBytes, Caller $caller): void
     {
-        if (!ContentDigest::isRight($request->header('Content-Digest'), Body::text($request, $maxBytes))) {
+        if (!ContentDigest::isRight($request->header('Content-Digest'), $request->body->pieces($maxBytes))) {
             throw self::refusal(new SignatureRefused('The body is not the one of its Content-Digest'), $caller);
         }
     }

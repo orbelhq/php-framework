@@ -33,6 +33,7 @@
         "orbel/application": "^4.0",
         "orbel/clock": "^4.0",
         "orbel/domain": "^4.0",
+        "orbel/files": "^4.0",
         "orbel/http-client": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/lock": "^4.0",

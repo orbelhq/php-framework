@@ -6,6 +6,8 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Application\Caller;
+use Orbel\Files\ActionFiles;
+use Orbel\Files\ReceivedFile;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\IfMatch;
 use Orbel\Http\Message\OutgoingResponse;
@@ -22,6 +24,7 @@ final readonly class ActionRunner
         private RouteTransaction $transaction,
         private ?Idempotency $idempotency,
         private CallTime $callTime,
+        private ActionFiles $files,
     ) {}
 
     /** @param Closure(): OutgoingResponse $work */
@@ -32,8 +35,22 @@ final readonly class ActionRunner
         return $this->callTime->during($route->timeoutSeconds, $route->callSeconds, $work);
     }
 
-    /** Refuses a wrong header before anything is counted, as a wrong field. */
-    public function readPreconditions(RequestScope $scope, Caller $caller): Preconditions
+    /**
+     * @param class-string $action
+     * @param list<ReceivedFile> $received stored before the transaction, that `run()` opens (B5)
+     * @param Closure(): OutgoingResponse $work
+     */
+    public function withFiles(string $action, array $received, Closure $work): OutgoingResponse
+    {
+        return $this->files->during($action, $received, $work);
+    }
+
+    /**
+     * Refuses a wrong header before anything is counted, as a wrong field.
+     *
+     * @param iterable<string> $content what the body says
+     */
+    public function readPreconditions(RequestScope $scope, Caller $caller, iterable $content): Preconditions
     {
         [$route, $request] = [$scope->match->route, $scope->request];
         $this->refuseUnusedKey($route, $request);
@@ -44,7 +61,11 @@ final readonly class ActionRunner
 
         $version = $route->checksIfMatch ? IfMatch::read($request) : null;
 
-        return new Preconditions($version, IdempotencyKey::of($request, $caller, $route));
+        $key = IdempotencyKey::isIn($request)
+            ? new IdempotencyKey($request->header('Idempotency-Key'), $caller, $request->fingerprint($content), $route)
+            : null;
+
+        return new Preconditions($version, $key);
     }
 
     /** @param Closure(): OutgoingResponse $action */

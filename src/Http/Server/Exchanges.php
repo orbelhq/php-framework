@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Orbel\Http\Message\Problem;
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Steps;
 use Orbel\Observability\Tracer;
-use Throwable;
 
 /**
  * Opens an exchange with the caller that FrankenPHP gives to this thread.
@@ -57,7 +56,7 @@ final readonly class Exchanges
             is_string($method) ? $method : '',
             is_string($url) ? $url : '',
             $headers,
-            self::body(...),
+            IncomingBody::ofTheRequest(),
             $this->proxies->clientIp(is_string($connected) ? $connected : '', $headers['x-forwarded-for'] ?? ''),
         );
     }
@@ -70,15 +69,5 @@ final readonly class Exchanges
 
         // The clock of the machine can go back.
         return max(0, (int) ($milliseconds * 1_000_000));
-    }
-
-    private static function body(int $maxBytes): string
-    {
-        try {
-            return (string) file_get_contents('php://input', length: max(0, $maxBytes));
-        } catch (Throwable) {
-            // FrankenPHP refuses to read a body that the caller did not finish.
-            throw new Problem(400, 'invalid_json', 'The body stopped before its end.');
-        }
     }
 }

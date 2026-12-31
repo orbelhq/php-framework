@@ -7,4 +7,6 @@ namespace Payments\Transfers\Application;
 final class SendTransferInput
 {
     public int $amount;
+
+    public ?string $reference = null;
 }

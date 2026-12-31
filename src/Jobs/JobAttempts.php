@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Jobs;
 
+use Orbel\Files\ActionFiles;
 use Orbel\Observability\Log;
 use Orbel\Observability\Tracer;
 use Psr\Clock\ClockInterface;
@@ -20,6 +21,7 @@ final readonly class JobAttempts
 
     public function __construct(
         private JobRunner $runner,
+        private ActionFiles $files,
         private JobQueue $queue,
         private Tracer $tracer,
         private ClockInterface $clock,
@@ -49,7 +51,13 @@ final readonly class JobAttempts
         try {
             self::refuseADeadlyJob($job);
 
-            if ($this->runner->run($action, $job)) {
+            $isMine = $this->files->during(
+                $action->declared->action,
+                [],
+                fn(): bool => $this->runner->run($action, $job),
+            );
+
+            if ($isMine) {
                 $log->done();
             }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\RequestMetrics;
@@ -68,7 +69,7 @@ final class RequestMetricsTest extends TestCase
         $steps->nameRoute(self::ROUTE);
         $steps->enter(RequestStep::Action);
         $steps->record();
-        $request = new Request($method, '/v1/orders/7', [], static fn(): string => '', '203.0.113.7');
+        $request = new Request($method, '/v1/orders/7', [], IncomingBody::of(''), '203.0.113.7');
 
         new RequestMetrics($metrics)->count($request, new OutgoingResponse(200), $steps);
     }

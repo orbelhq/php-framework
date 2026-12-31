@@ -74,6 +74,11 @@ final class Problem extends RuntimeException
         return self::unauthenticated('Sign in to use this address.');
     }
 
+    public static function tooLarge(): self
+    {
+        return new self(413, 'too_large', 'The body is too large.');
+    }
+
     /** Another request, or the database itself, is in the way for a moment. */
     public static function busy(): self
     {

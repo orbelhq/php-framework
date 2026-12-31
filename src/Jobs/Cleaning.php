@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Jobs;
 
 use Orbel\Observability\Log;
-use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\Engine;
-use Orbel\Persistence\OldRows;
+use Orbel\Persistence\Removable;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
@@ -33,7 +32,7 @@ final readonly class Cleaning
 
     private const int SECONDS_BETWEEN_TWO_LOOKS = 10;
 
-    /** @param list<OldRows> $tables */
+    /** @param list<Removable> $tables */
     public function __construct(
         private Source $database,
         private Engine $engine,
@@ -73,17 +72,17 @@ final readonly class Cleaning
         while ($tables !== []) {
             $tables = array_filter(
                 $tables,
-                fn(OldRows $table): bool => hrtime(true) < $end && $this->removeBatch($table),
+                fn(Removable $table): bool => hrtime(true) < $end && $this->removeBatch($table),
             );
         }
     }
 
     /** A table that fails does not keep the others from being cleaned. */
-    private function removeBatch(OldRows $table): bool
+    private function removeBatch(Removable $table): bool
     {
         try {
             return $table->removeBatch($this->transaction);
-        } catch (DatabaseError $error) {
+        } catch (Throwable $error) {
             Log::exception($error);
 
             return false;

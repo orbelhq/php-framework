@@ -125,6 +125,23 @@ final readonly class Mapping
         return $lists;
     }
 
+    /** @return list<string> the identifiers of the files that it names, in its lists too */
+    public function files(object $object): array
+    {
+        $files = [];
+
+        foreach ($this->parts as $field => $part) {
+            array_push($files, ...$part->files($this->value($object, $field)));
+        }
+
+        foreach ($this->lists as $field => $list) {
+            $items = array_filter((array) $this->value($object, $field), is_object(...));
+            array_push($files, ...array_merge(...array_map($list->item->files(...), array_values($items))));
+        }
+
+        return $files;
+    }
+
     /**
      * @param list<string> $fields
      * @return array<string, ?string> by column

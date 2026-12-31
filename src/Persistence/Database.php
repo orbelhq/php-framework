@@ -25,6 +25,7 @@ final readonly class Database
         private Transaction $transaction,
         private Mappings $mappings,
         Outbox $outbox,
+        private AggregateFiles $files,
     ) {
         $this->stored = new WeakMap();
         $this->events = new RecordedEvents($transaction, $outbox);
@@ -67,6 +68,7 @@ final readonly class Database
         if ($before === null || !$before->isSameAs($now) || $aggregate->recordedEvents() !== []) {
             $new = $now->with($mapping->writeSearched($aggregate, $searchable));
             $this->write(new AggregateWriter($this->transaction, $table, $mapping), $aggregate, $new);
+            $this->files->follow($before->files ?? [], $now->files);
             $this->undoOnRollback($aggregate, $before);
             $this->remember($aggregate, $now, $before === null ? 1 : $version + 1);
         }
@@ -85,6 +87,7 @@ final readonly class Database
 
         $this->transaction->registerChange("{$table} {$stored->id}", $aggregate->version());
         new AggregateWriter($this->transaction, $table, $mapping)->remove($stored, $aggregate->version());
+        $this->files->remove($stored->files);
         $this->undoOnRollback($aggregate, $stored);
         unset($this->stored[$aggregate]);
         $this->events->send("{$table} {$stored->id}", $aggregate);
@@ -137,6 +140,6 @@ final readonly class Database
             throw new LogicException($aggregate::class . ' has a field $id, an identifier (C6).');
         }
 
-        return new Snapshot($id, $columns, $mapping->writeLists($aggregate));
+        return new Snapshot($id, $columns, $mapping->writeLists($aggregate), $mapping->files($aggregate));
     }
 }

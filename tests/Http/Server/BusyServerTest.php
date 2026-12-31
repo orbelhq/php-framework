@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\BusyServer;
 use Orbel\Observability\Steps;
@@ -31,7 +32,7 @@ final class BusyServerTest extends TestCase
         )->routes;
         $features = new Features(TestDatabase::unreachable()->readSide, FeatureState::off());
         $steps = Steps::ofARequest();
-        $request = new Request($method, $path, [], static fn(): string => '', '203.0.113.7');
+        $request = new Request($method, $path, [], IncomingBody::of(''), '203.0.113.7');
 
         $answer = new BusyServer(new Router($routes, $features))->refuse($request, $steps);
 

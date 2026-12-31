@@ -53,7 +53,7 @@ final readonly class ProjectObjects
         $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners, $metrics);
 
         return [
-            Database::class => new Database($this->databases->transaction, $mappings, $outbox),
+            Database::class => new Database($this->databases->transaction, $mappings, $outbox, $this->stores->files),
             Reads::class => $reads,
             UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
             Settings::class => $this->settings->ofTheProject,

@@ -1,8 +1,9 @@
 #!/bin/sh
-# Starts one fault as a project of its own, with the installed core and the migrations of the witness.
+# Starts one fault as a project of its own, with the installed core and the migrations of the witness, and its own.
 cd "$1" || exit 1
 shift
 project=$(mktemp -d)
 cp -r ../../vendor ../../migrations ../../composer.json src "$project"
+[ ! -d migrations ] || cp migrations/* "$project/migrations"
 cd "$project" || exit 1
 exec frankenphp php-cli vendor/orbel/framework/bin/console.php "$@"
