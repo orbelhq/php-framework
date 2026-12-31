@@ -33,4 +33,15 @@ final readonly class ListReader implements ValueReader
 
         return $path->isRefused() ? null : $items;
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return new Schema([
+            'type' => 'array',
+            'items' => $this->item->schema($named),
+            ...($this->length->min === 0 ? [] : ['minItems' => $this->length->min]),
+            'maxItems' => $this->length->max,
+        ]);
+    }
 }

@@ -6,6 +6,7 @@ namespace Orbel\Routing;
 
 use LogicException;
 use Orbel\Security\Limit;
+use Orbel\Security\SignInMethod;
 
 final class Route
 {
@@ -280,5 +281,25 @@ final class Route
         $this->headers[$field] = $name;
 
         return $this;
+    }
+
+    /**
+     * Only an action with the name of a sign-in can open a session, and its answer holds the token.
+     *
+     * @internal
+     */
+    public function canRepeatItsAnswer(): bool
+    {
+        return $this->isInTransaction && SignInMethod::of((string) $this->action) === '';
+    }
+
+    /**
+     * Two people never lose the change of the other one (H10).
+     *
+     * @internal
+     */
+    public function needsVersion(): bool
+    {
+        return in_array($this->method, ['PATCH', 'DELETE'], true) && $this->checksIfMatch && $this->isInTransaction;
     }
 }

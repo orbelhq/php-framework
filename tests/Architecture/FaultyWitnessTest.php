@@ -67,6 +67,30 @@ final class FaultyWitnessTest extends TestCase
         self::start(new ProjectFolder($folder));
     }
 
+    public function testRefusesAViewThatNobodyCanDescribeEvenWithoutItsDocument(): void
+    {
+        $folder = NewProject::with('src/Shelves/EntryPoints/ShelfRoutes.php', <<<'PHP'
+            <?php
+            final readonly class ShelfView extends Orbel\Application\View
+            {
+                public function __construct(public array $books) {}
+            }
+            final readonly class ShowShelf
+            {
+                public function run(Orbel\Application\Caller $caller): ShelfView
+                {
+                    return new ShelfView([]);
+                }
+            }
+            Orbel\Routing\Route::get('/v1/shelf', ShowShelf::class)->public();
+            PHP);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ShelfView::$books');
+
+        self::start(new ProjectFolder($folder));
+    }
+
     private static function start(ProjectFolder $project): void
     {
         $settings = new CoreSettings([

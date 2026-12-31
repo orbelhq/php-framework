@@ -15,6 +15,7 @@ use Orbel\Http\Message\Request;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\CallerRecognition;
+use Orbel\Http\Server\DirectAnswers;
 use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Origins;
@@ -72,7 +73,7 @@ final readonly class Site
             new Router($all, $features),
             new Endpoints($all, $endpoints, $endpoints->middlewares([])),
             $runner,
-            new Readiness($base->check(), null),
+            new DirectAnswers(new Readiness($base->check(), null), null),
             new CallerRecognition(new CallerCheck($this->clock, $users), null, null, new ProjectCallers([])),
             self::limits($base, $requestsPerMinute),
             Origins::of(['https://shop.example.com']),

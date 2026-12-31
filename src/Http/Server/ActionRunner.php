@@ -15,7 +15,6 @@ use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
-use Orbel\Security\SignInMethod;
 
 /** @internal */
 final readonly class ActionRunner
@@ -88,11 +87,8 @@ final readonly class ActionRunner
         }
     }
 
-    /** Only an action with the name of a sign-in can open a session, and its answer holds the token. */
     private function keepsTheAnswerOf(Route $route): bool
     {
-        $opensASession = SignInMethod::of((string) $route->action) !== '';
-
-        return $this->idempotency !== null && $route->isInTransaction && !$opensASession;
+        return $this->idempotency !== null && $route->canRepeatItsAnswer();
     }
 }

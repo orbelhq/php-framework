@@ -81,8 +81,11 @@ final class TypeReader
 
     private function pageRequest(): ObjectReader
     {
+        $usual = min(new PageRequest()->limit, $this->maxPage);
+        $limit = $this->sent(new NumberReader(new Between(1, $this->maxPage)));
+
         return new ObjectReader(new ReflectionClass(PageRequest::class), [
-            'limit' => new Field('limit', $this->sent(new NumberReader(new Between(1, $this->maxPage))), false),
+            'limit' => new Field('limit', $limit, false, ['default' => $usual], $usual),
             'cursor' => new Field('cursor', new TextReader(), false),
         ]);
     }
@@ -92,7 +95,7 @@ final class TypeReader
         return count($this->open) === 1 ? $this->elsewhere[$parameter->getName()] ?? null : null;
     }
 
-    private function field(ReflectionParameter|ReflectionProperty $parameter): Field
+    public function field(ReflectionParameter|ReflectionProperty $parameter): Field
     {
         if ($parameter instanceof ReflectionProperty && ($parameter->isStatic() || $parameter->isVirtual())) {
             throw new LogicException(
@@ -112,7 +115,11 @@ final class TypeReader
 
         $reader = $this->nameElsewhere($parameter) === null ? $this : clone($this, ['isText' => true]);
 
-        return new Field($parameter->getName(), $reader->value($parameter), !$isOptional);
+        // An example is written with its type, also where the caller sends a text.
+        $typed = fn(): ValueReader => (clone($this, ['isText' => false]))->value($parameter);
+        $notes = FieldNotes::of($parameter, $typed, self::name($parameter));
+
+        return new Field($parameter->getName(), $reader->value($parameter), !$isOptional, $notes);
     }
 
     public function value(ReflectionParameter|ReflectionProperty $parameter): ValueReader
@@ -177,8 +184,14 @@ final class TypeReader
             new ReflectionClass($class)->isInternal() => throw new LogicException(
                 "{$field} is a {$class}, that PHP builds. Receive a DateTimeImmutable, a Decimal or your class (E6).",
             ),
-            $class === Decimal::class => new ValueObjectReader(new ReflectionClass($class), $this->sender->digits()),
-            is_subclass_of($class, Identifier::class) => new ValueObjectReader(new ReflectionClass($class)),
+            $class === Decimal::class => new ValueObjectReader(
+                new ReflectionClass($class),
+                new Field('value', $this->sender->digits(), true),
+            ),
+            is_subclass_of($class, Identifier::class) => new ValueObjectReader(
+                new ReflectionClass($class),
+                new Field('value', new TextReader(), true),
+            ),
             is_subclass_of($class, ValueObject::class) => $this->valueObject($class),
             default => $this->object($class),
         };
@@ -197,7 +210,7 @@ final class TypeReader
     {
         $object = $this->object($class);
 
-        $only = count($object->fields) === 1 ? array_first($object->fields)->value : null;
+        $only = count($object->fields) === 1 ? array_first($object->fields) : null;
 
         return $only === null ? $object : new ValueObjectReader(new ReflectionClass($class), $only);
     }

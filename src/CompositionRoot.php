@@ -201,7 +201,7 @@ final readonly class CompositionRoot
 
     public function app(Steps $start): App
     {
-        $mappings = ProjectClasses::mappingsOf($this->project);
+        $mappings = ProjectClasses::mappingsOf($this->project, $this->needs->routes);
         $start->enter(StartStep::Assembly);
         $this->facades->start();
         $build = $this->container->building($mappings);
@@ -241,6 +241,6 @@ final readonly class CompositionRoot
     {
         $this->facades->start();
 
-        return $this->container->building(ProjectClasses::mappingsOf($this->project));
+        return $this->container->building(ProjectClasses::mappingsOf($this->project, $this->needs->routes));
     }
 }

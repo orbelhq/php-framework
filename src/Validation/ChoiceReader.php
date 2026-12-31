@@ -30,4 +30,12 @@ final readonly class ChoiceReader implements ValueReader
     {
         return $choice instanceof BackedEnum ? $choice->value : $choice;
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        $written = array_map(self::written(...), $this->choices);
+
+        return new Schema(['type' => is_int(array_first($written)) ? 'integer' : 'string', 'enum' => $written]);
+    }
 }

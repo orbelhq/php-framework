@@ -17,7 +17,7 @@ final readonly class File
     public int $maxBytes;
 
     /** @param non-empty-list<string> $types */
-    public function __construct(public array $types, int $maxMegabytes = 10)
+    public function __construct(public array $types, public int $maxMegabytes = 10)
     {
         if (!array_all($types, MediaType::isWellWritten(...)) || $maxMegabytes < 1) {
             throw new LogicException(

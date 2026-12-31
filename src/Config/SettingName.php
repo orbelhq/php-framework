@@ -34,6 +34,7 @@ enum SettingName: string
     case MetricsHost = 'METRICS_HOST';
     case MetricsPort = 'METRICS_PORT';
     case MetricsWorkerPort = 'METRICS_WORKER_PORT';
+    case OpenApi = 'OPENAPI';
     case OtlpEndpoint = 'OTEL_EXPORTER_OTLP_ENDPOINT';
     case Port = 'PORT';
     case RateLimitStore = 'RATE_LIMIT_STORE';

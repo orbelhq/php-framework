@@ -6,6 +6,7 @@ namespace Witness\Visits\Application;
 
 use DateTimeImmutable;
 use Orbel\Application\View;
+use Orbel\Domain\ListOf;
 use Witness\Visits\Domain\EmailAddress;
 use Witness\Visits\Domain\PhoneNumber;
 use Witness\Visits\Domain\ReminderDay;
@@ -17,6 +18,7 @@ final readonly class VisitView extends View
     public function __construct(
         public VisitId $id,
         public DateTimeImmutable $startsAt,
+        #[ListOf(PhoneNumber::class)]
         public array $phones,
         public ?EmailAddress $email,
         public ?ReminderDay $reminderOn,

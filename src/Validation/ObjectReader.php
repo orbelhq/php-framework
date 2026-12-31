@@ -6,6 +6,7 @@ namespace Orbel\Validation;
 
 use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\Invalid;
+use Orbel\Domain\ValueObject;
 use Override;
 use ReflectionClass;
 use ReflectionProperty;
@@ -73,6 +74,8 @@ final readonly class ObjectReader implements ValueReader
                 $values[$field->property] = $field->value->read($given[$name], $path->in($name));
             } elseif ($field->isRequired) {
                 $path->in($name)->refuse('required', 'is required');
+            } elseif ($field->whenMissing !== null) {
+                $values[$field->property] = $field->whenMissing;
             }
         }
 
@@ -112,5 +115,38 @@ final readonly class ObjectReader implements ValueReader
         }
 
         return $object;
+    }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        // The fields of a value of the business depend on nothing else: they are written where it is.
+        return $this->class->isSubclassOf(ValueObject::class)
+            ? $this->fieldsSchema($named)
+            : $named->of($this->class->getName(), fn(): Schema => $this->fieldsSchema($named));
+    }
+
+    private function fieldsSchema(NamedSchemas $named): Schema
+    {
+        $fields = $this->allFields();
+
+        return new Schema([
+            'type' => 'object',
+            'properties' => (object) array_map(static fn(Field $field): Schema => $field->schema($named), $fields),
+            'required' => array_keys(array_filter($fields, static fn(Field $field): bool => $field->isRequired)),
+            'additionalProperties' => false,
+        ]);
+    }
+
+    /** @param list<string> $names the fields that the caller writes somewhere else */
+    public function without(array $names): self
+    {
+        return clone($this, ['fields' => array_diff_key($this->fields, array_flip($names))]);
+    }
+
+    /** @return array<string, Field> with the ones of its parts, by the name that the caller writes */
+    public function allFields(): array
+    {
+        return array_merge($this->fields, ...array_values(array_column($this->parts, 'fields')));
     }
 }

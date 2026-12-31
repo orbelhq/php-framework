@@ -68,6 +68,11 @@ final class PackageTest extends TestCase
         self::assertSame([202, 201], [$waiting->status, $opened->status]);
     }
 
+    public function testShowsAValueThatOnlyThePackageKnows(): void
+    {
+        self::assertSame('{"count":1}', self::project()->get('/v1/key-count')->content);
+    }
+
     public function testBringsNothingWithoutALineOfTheProject(): void
     {
         InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');

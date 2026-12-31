@@ -46,7 +46,7 @@ final readonly class ObservationSettings
         return $endpoint === '' ? null : TraceExport::to($endpoint, $this->service());
     }
 
-    private function service(): ServiceResource
+    public function service(): ServiceResource
     {
         return new ServiceResource(
             $this->values->text(SettingName::ServiceName, 'app'),

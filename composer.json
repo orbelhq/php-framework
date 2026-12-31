@@ -90,6 +90,7 @@
         "orbel/lock": "self.version",
         "orbel/notifications": "self.version",
         "orbel/observability": "self.version",
+        "orbel/open-api": "self.version",
         "orbel/package": "self.version",
         "orbel/persistence": "self.version",
         "orbel/routing": "self.version",

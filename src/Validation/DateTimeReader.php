@@ -56,4 +56,10 @@ final readonly class DateTimeReader implements ValueReader
         // Its year in UTC can be 0 or 10000, that RFC 3339 cannot write.
         return preg_match('/\A(?!0000)\d{4}\z/', $time->format('Y')) === 1 ? $time : null;
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return new Schema(['type' => 'string', 'format' => 'date-time']);
+    }
 }

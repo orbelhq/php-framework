@@ -66,6 +66,12 @@ final readonly class ActionMethod
         return $this->answers() === ['void'];
     }
 
+    /** Whether its answer can be missing, such as `?OrderView`. */
+    public function canGiveNothing(): bool
+    {
+        return $this->method->getReturnType()?->allowsNull() === true;
+    }
+
     /** @return list<class-string> as `views()`, or the identifier of the file that it gives */
     public function shown(): array
     {

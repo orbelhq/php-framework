@@ -16,12 +16,12 @@ use ReflectionClass;
 final readonly class ValueObjectReader implements ValueReader
 {
     /** @param ReflectionClass<covariant Identifier|Decimal|ValueObject> $class */
-    public function __construct(private ReflectionClass $class, private ValueReader $inside = new TextReader()) {}
+    public function __construct(private ReflectionClass $class, private Field $inside) {}
 
     #[Override]
     public function read(mixed $sent, FieldPath $path): Identifier|Decimal|ValueObject|null
     {
-        $inside = $this->inside->read($sent, $path);
+        $inside = $this->inside->value->read($sent, $path);
 
         if ($path->isRefused()) {
             return null;
@@ -34,5 +34,16 @@ final readonly class ValueObjectReader implements ValueReader
 
             return null;
         }
+    }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return match (true) {
+            $this->class->getName() === Decimal::class => new Schema(['type' => 'string', 'format' => 'decimal']),
+            $this->class->isSubclassOf(Identifier::class) => new Schema(['type' => 'string', 'format' => 'uuid']),
+            // Its own default is for the code of the project: the caller always sends the value.
+            default => $this->inside->schema($named)->without('default'),
+        };
     }
 }

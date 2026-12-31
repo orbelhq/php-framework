@@ -31,4 +31,14 @@ final readonly class TextReader implements ValueReader
 
         return $this->length->check(mb_strlen($sent, 'UTF-8'), 'characters', $path) ? $sent : null;
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return new Schema([
+            'type' => 'string',
+            ...($this->length->min === 0 ? [] : ['minLength' => $this->length->min]),
+            'maxLength' => $this->length->max,
+        ]);
+    }
 }

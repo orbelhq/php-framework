@@ -21,4 +21,10 @@ final readonly class FromText implements ValueReader
             default => $sent,
         }, $path);
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return $this->value->schema($named);
+    }
 }

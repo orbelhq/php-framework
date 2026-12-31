@@ -16,10 +16,9 @@ final class ValueFields
     /** @return non-empty-array<string, mixed> what its constructor received, by field */
     public static function of(ValueObject $value): array
     {
-        $names = self::$names[$value::class] ?? throw UnknownClass::named($value::class);
-        $fields = array_intersect_key(get_object_vars($value), $names);
+        $fields = self::shown($value);
 
-        if ($fields === [] || count($fields) !== count($names)) {
+        if ($fields === [] || !self::canShow($value)) {
             throw new LogicException(
                 $value::class . ' hides a field of its constructor, or has none. '
                 . 'Give it public ones, so that the core can write it (C27).',
@@ -27,6 +26,21 @@ final class ValueFields
         }
 
         return $fields;
+    }
+
+    public static function canShow(ValueObject $value): bool
+    {
+        $fields = self::shown($value);
+
+        return $fields !== [] && count($fields) === count(self::$names[$value::class] ?? []);
+    }
+
+    /** @return array<string, mixed> */
+    private static function shown(ValueObject $value): array
+    {
+        $names = self::$names[$value::class] ?? throw UnknownClass::named($value::class);
+
+        return array_intersect_key(get_object_vars($value), $names);
     }
 
     /** @param list<class-string> $classes among them, the values that the requests of a project store or show */

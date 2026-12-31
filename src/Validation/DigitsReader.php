@@ -22,4 +22,10 @@ final readonly class DigitsReader implements ValueReader
             default => new TextReader()->read($sent, $path),
         };
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return new Schema(['type' => ['number', 'string']]);
+    }
 }

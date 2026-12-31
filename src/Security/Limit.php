@@ -27,6 +27,7 @@ final readonly class Limit
     /** @param list<string> $per what is counted: the caller, its address, or fields that it sends */
     private function __construct(
         public string $name,
+        private string $rate,
         public int $requests,
         public int $seconds,
         public array $per,
@@ -47,25 +48,31 @@ final readonly class Limit
 
         $name = $per === [self::CALLER] ? $text : "{$text} per " . implode(' and ', $per);
 
-        return new self($name, (int) $part[1], $seconds, $per);
+        return new self($name, $text, (int) $part[1], $seconds, $per);
+    }
+
+    /** `10 per day per caller`: who is counted is always said. */
+    public function sentence(): string
+    {
+        return "{$this->rate} per " . implode(' and ', $this->per);
     }
 
     /** The one of every route. */
     public static function perMinute(int $requests): self
     {
-        return new self('default', $requests, self::SECONDS_IN_A_MINUTE, [self::CALLER]);
+        return new self('default', "{$requests} per minute", $requests, self::SECONDS_IN_A_MINUTE, [self::CALLER]);
     }
 
     /** Nothing is refused: the total says whose turn it is (B36). */
     public static function turns(): self
     {
-        return new self('turn', PHP_INT_MAX, self::SECONDS_IN_A_YEAR, []);
+        return new self('turn', '', PHP_INT_MAX, self::SECONDS_IN_A_YEAR, []);
     }
 
     /** What one server accepts, when each one only sees its own callers. */
     public function withRequests(int $requests): self
     {
-        return new self($this->name, $requests, $this->seconds, $this->per);
+        return new self($this->name, $this->rate, $requests, $this->seconds, $this->per);
     }
 
     /** A limit that only names fields is shared by all the callers. */

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
-/** What the core and the package `auth` ask of the domain of the users. One class of its infrastructure answers. */
+/**
+ * What the core and the package `auth` ask of the domain of the users. One class of its infrastructure answers.
+ * Each method that receives a `$userId` refuses the one of nobody, with an error of the domain.
+ */
 interface UserProvider
 {
     /** @return ?string the identifier of the user, null when nobody has this email */

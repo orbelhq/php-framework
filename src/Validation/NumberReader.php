@@ -29,4 +29,14 @@ final readonly class NumberReader implements ValueReader
 
         return null;
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        $isLimited = $this->range->min !== PHP_INT_MIN || $this->range->max !== PHP_INT_MAX;
+
+        return new Schema($isLimited
+            ? ['type' => 'integer', 'minimum' => $this->range->min, 'maximum' => $this->range->max]
+            : ['type' => 'integer', 'format' => 'int64']);
+    }
 }

@@ -20,4 +20,10 @@ final readonly class BooleanReader implements ValueReader
 
         return null;
     }
+
+    #[Override]
+    public function schema(NamedSchemas $named): Schema
+    {
+        return new Schema(['type' => 'boolean']);
+    }
 }
