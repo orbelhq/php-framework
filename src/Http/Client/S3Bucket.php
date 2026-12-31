@@ -8,7 +8,7 @@ use Generator;
 use LogicException;
 use Orbel\Config\S3Settings;
 use Orbel\Files\FileStoreUnavailable;
-use Orbel\Files\TemporaryFile;
+use RuntimeException;
 
 /**
  * What S3, R2 and the compatible services do with a bucket: curl signs each call.
@@ -28,28 +28,49 @@ final readonly class S3Bucket
         private int $secondsOfSilence = Silence::MOST_SECONDS,
     ) {}
 
-    public function put(string $key, TemporaryFile $content): void
+    /** @param resource $content */
+    public function put(string $key, mixed $content): void
     {
-        $sha256 = $content->sha256();
-        $this->call("/{$key}", [
+        $sha256 = self::sha256($content);
+        rewind($content);
+        $this->call(self::path($key), [
             CURLOPT_UPLOAD => true,
-            CURLOPT_INFILE => $content->fromTheStart(),
-            CURLOPT_INFILESIZE => $content->size(),
+            CURLOPT_INFILE => $content,
+            CURLOPT_INFILESIZE => fstat($content)['size'] ?? throw new RuntimeException('A file has no size.'),
             // S3 compares it with what it receives. "Expect" would make a small file wait.
             CURLOPT_HTTPHEADER => ["x-amz-content-sha256: {$sha256}", 'Expect:'],
         ])->finish();
     }
 
+    /**
+     * @param resource $content
+     * @return string in hexadecimal
+     */
+    private static function sha256(mixed $content): string
+    {
+        rewind($content);
+        $hash = hash_init('sha256');
+        hash_update_stream($hash, $content);
+
+        return hash_final($hash);
+    }
+
     /** @return Generator<string> */
     public function get(string $key): Generator
     {
-        return $this->call("/{$key}")->pieces();
+        return $this->call(self::path($key))->pieces();
     }
 
     /** S3 also answers yes when nothing has this key. */
     public function delete(string $key): void
     {
-        $this->call("/{$key}", [CURLOPT_CUSTOMREQUEST => 'DELETE'])->finish();
+        $this->call(self::path($key), [CURLOPT_CUSTOMREQUEST => 'DELETE'])->finish();
+    }
+
+    /** The bucket chooses some of the keys, and `#` or `\` means something in an address. */
+    private static function path(string $key): string
+    {
+        return '/' . implode('/', array_map(rawurlencode(...), explode('/', $key)));
     }
 
     /** @return list<string> */

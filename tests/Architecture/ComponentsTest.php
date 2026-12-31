@@ -38,9 +38,10 @@ final class ComponentsTest extends TestCase
         ],
         'Domain' => [],
         'Files' => ['Domain', 'Http/Message', 'Observability', 'Persistence', 'Validation'],
-        // A bucket is a service that the settings name, and where the files go.
+        // A bucket is a service that the settings name, and where the files and the copies of the database go.
         'Http/Client' => [
-            'Application', 'Clock', 'Config', 'Domain', 'Files', 'Http/Message', 'Observability', 'Validation',
+            'Application', 'Clock', 'Config', 'Domain', 'Files', 'Http/Message', 'Observability', 'Persistence',
+            'Validation',
         ],
         'Http/Message' => ['Validation'],
         'Http/Server' => [

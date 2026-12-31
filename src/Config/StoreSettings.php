@@ -25,6 +25,7 @@ final readonly class StoreSettings
         $this->countsInRedis();
         $this->locksInRedis();
         $this->s3OfTheFiles();
+        $this->s3OfTheBackups();
         $this->refuseWithoutAddress(SettingName::CacheStore, $this->cache());
     }
 
@@ -75,16 +76,29 @@ final readonly class StoreSettings
     /** @return ?S3Settings null when the files stay in the folder of this server (B47) */
     public function s3OfTheFiles(): ?S3Settings
     {
-        if ($this->word(SettingName::FileStore, ['local', 's3']) === 'local') {
+        return $this->s3Of(SettingName::FileStore, 'shop-files');
+    }
+
+    /** @return ?S3Settings null when the copies of the database stay in the folder `backups` (G5) */
+    public function s3OfTheBackups(): ?S3Settings
+    {
+        return $this->s3Of(SettingName::BackupStore, 'shop-backups');
+    }
+
+    private function s3Of(SettingName $store, string $bucket): ?S3Settings
+    {
+        if ($this->word($store, ['local', 's3']) === 'local') {
             return null;
         }
 
+        $needed = fn(SettingName $name, string $example): string => $this->neededBy($store, $name, $example);
+
         return new S3Settings(
-            $this->neededByS3(SettingName::S3Url, 'https://s3.eu-west-3.amazonaws.com'),
-            $this->neededByS3(SettingName::S3Region, 'eu-west-3, or auto for R2'),
-            $this->neededByS3(SettingName::S3Bucket, 'shop-files'),
-            $this->neededByS3(SettingName::S3AccessKeyId, 'AKIA…'),
-            $this->neededByS3(SettingName::S3SecretAccessKey, 'the one that your provider gave'),
+            $needed(SettingName::S3Url, 'https://s3.eu-west-3.amazonaws.com'),
+            $needed(SettingName::S3Region, 'eu-west-3, or auto for R2'),
+            $needed(SettingName::S3Bucket, $bucket),
+            $needed(SettingName::S3AccessKeyId, 'AKIA…'),
+            $needed(SettingName::S3SecretAccessKey, 'the one that your provider gave'),
         );
     }
 
@@ -106,12 +120,12 @@ final readonly class StoreSettings
         );
     }
 
-    private function neededByS3(SettingName $name, string $example): string
+    private function neededBy(SettingName $store, SettingName $name, string $example): string
     {
         $given = $this->values->text($name);
 
         return $given !== '' ? $given : throw new InvalidArgumentException(
-            "FILE_STORE is \"s3\", so {$name->value} is needed. Write it in .env, such as {$example} (B47).",
+            "{$store->value} is \"s3\", so {$name->value} is needed. Write it in .env, such as {$example} (B47, G12).",
         );
     }
 

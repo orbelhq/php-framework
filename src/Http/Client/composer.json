@@ -41,6 +41,7 @@
         "orbel/files": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/observability": "^4.0",
+        "orbel/persistence": "^4.0",
         "orbel/validation": "^4.0"
     },
     "autoload": {

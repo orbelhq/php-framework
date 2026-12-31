@@ -17,7 +17,7 @@ final readonly class ReceivedS3Call
     {
         $path = explode('/', (string) parse_url(self::said('REQUEST_URI'), PHP_URL_PATH), 3);
 
-        return new self(self::said('REQUEST_METHOD'), $path[1] ?? '', $path[2] ?? '');
+        return new self(self::said('REQUEST_METHOD'), $path[1] ?? '', rawurldecode($path[2] ?? ''));
     }
 
     public function answer(): void

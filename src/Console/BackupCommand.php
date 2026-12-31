@@ -35,6 +35,8 @@ final readonly class BackupCommand implements Command
         }
 
         Log::info('backup.done', 'The database is copied, and the copy is checked');
-        $say("{$copy} is written and checked. Keep it on another machine (G9).");
+        $say($this->files->sendsCopies()
+            ? "{$copy} is written, checked and sent to S3 (G5)."
+            : "{$copy} is written and checked. Keep it on another machine (G9).");
     }
 }

@@ -7,81 +7,126 @@ namespace Orbel\Persistence\Backup;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
+use Throwable;
 
 /** @internal */
 final readonly class BackupFiles
 {
-    public function __construct(private Backup $backup, private string $folder, private ClockInterface $clock) {}
+    /** @param ?BackupStore $store null when the copies stay on this server */
+    public function __construct(
+        private Backup $backup,
+        private BackupFolder $folder,
+        private ClockInterface $clock,
+        private ?BackupStore $store = null,
+    ) {}
 
     /** @return string the file of the copy */
     public function save(): string
     {
-        // A copy holds everything that the database knows about people.
-        $before = umask(0o077);
+        $name = "app-{$this->clock->now()->format('Ymd-His')}.{$this->backup->extension()}";
 
+        $copy = $this->folder->add($name, function (string $file): void {
+            $this->backup->save($file);
+            $this->backup->check($file);
+        });
+        $this->send($copy);
+
+        return $copy;
+    }
+
+    public function sendsCopies(): bool
+    {
+        return $this->store !== null;
+    }
+
+    private function send(string $copy): void
+    {
         try {
-            return $this->copy();
-        } finally {
-            umask($before);
+            $this->store?->put($copy);
+        } catch (Throwable $error) {
+            throw new RuntimeException(
+                "{$copy} is written and checked, but it is not on S3. {$error->getMessage()} (G5)",
+                previous: $error,
+            );
         }
     }
 
     /** @return list<string> the copies of this kind of database, the last one first */
     public function names(): array
     {
-        $files = is_dir($this->folder) ? scandir($this->folder, SCANDIR_SORT_DESCENDING) : [];
-        $isCopy = fn(string $name): bool => str_ends_with($name, ".{$this->backup->extension()}");
+        $here = $this->copiesAmong($this->folder->names());
 
-        return array_values(array_filter($files === false ? [] : $files, $isCopy));
+        try {
+            return $this->copiesAmong([...$here, ...$this->store?->names() ?? []]);
+        } catch (Throwable $error) {
+            throw new RuntimeException(
+                "The copies of S3 cannot be shown. {$error->getMessage()} "
+                . "{$this->folder->path} has " . ($here === [] ? 'none' : implode(', ', $here)) . ' (G6).',
+                previous: $error,
+            );
+        }
+    }
+
+    /**
+     * @param list<string> $names
+     * @return list<string>
+     */
+    private function copiesAmong(array $names): array
+    {
+        $copies = array_unique(array_filter($names, $this->isCopy(...)));
+        rsort($copies);
+
+        return $copies;
     }
 
     public function restore(string $name): void
     {
-        if (!in_array($name, $this->names(), true)) {
-            throw new InvalidArgumentException(
-                "{$this->folder} has no copy \"{$name}\". The word restore alone shows those that it has (G6).",
-            );
-        }
-
-        $copy = "{$this->folder}/{$name}";
-        $this->backup->check($copy);
-        $this->backup->restore($copy);
+        $this->backup->restore($this->checked($name));
     }
 
-    private function copy(): string
+    /** @return string the file of a copy that is whole */
+    private function checked(string $name): string
     {
-        $copy = "{$this->folder}/app-{$this->clock->now()->format('Ymd-His')}.{$this->backup->extension()}";
-
-        if (!is_dir($this->folder) && !mkdir($this->folder) && !is_dir($this->folder)) {
-            throw new RuntimeException("The folder {$this->folder} cannot be created.");
+        if (!$this->isCopy($name)) {
+            throw $this->unknown($name);
         }
 
-        if (file_exists($copy)) {
-            throw new RuntimeException("{$copy} is already there.");
+        if (!$this->folder->has($name)) {
+            return $this->download($name);
         }
 
-        $this->write($copy);
+        $copy = $this->folder->file($name);
+        $this->backup->check($copy);
 
         return $copy;
     }
 
-    /** A copy appears whole or not at all. */
-    private function write(string $copy): void
+    /** @return string the file of the folder where the copy now is */
+    private function download(string $name): string
     {
-        // Two programs can copy the database in the same second.
-        $part = "{$copy}." . bin2hex(random_bytes(4)) . '.part';
-
-        try {
-            $this->backup->save($part);
-            $this->backup->check($part);
-
-            if (!rename($part, $copy)) {
-                throw new RuntimeException("{$copy} cannot be written.");
-            }
-        } finally {
-            if (file_exists($part)) {
-                unlink($part);
-            }
+        if ($this->store === null || !in_array($name, $this->store->names(), true)) {
+            throw $this->unknown($name);
         }
+
+        $pieces = $this->store->read($name);
+
+        return $this->folder->add($name, function (string $file) use ($pieces): void {
+            CopyPieces::write($pieces, $file);
+            $this->backup->check($file);
+        });
+    }
+
+    private function isCopy(string $name): bool
+    {
+        return basename($name) === $name && str_ends_with($name, ".{$this->backup->extension()}");
+    }
+
+    private function unknown(string $name): InvalidArgumentException
+    {
+        $places = $this->store === null ? "{$this->folder->path} has" : "{$this->folder->path} and S3 have";
+
+        return new InvalidArgumentException(
+            "{$places} no copy \"{$name}\". The word restore alone shows those that are there (G6).",
+        );
     }
 }
