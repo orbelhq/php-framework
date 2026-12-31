@@ -37,6 +37,12 @@ final class AcceptedFiles
         return array_filter($accepted);
     }
 
+    /** @param array<string, File> $accepted */
+    public static function maxBytesOfForm(array $accepted, int $maxBytesOfTexts): int
+    {
+        return $maxBytesOfTexts + array_sum(array_column($accepted, 'maxBytes'));
+    }
+
     /** @param class-string $input */
     private static function refusal(string $input, ReflectionParameter|ReflectionProperty $field): LogicException
     {

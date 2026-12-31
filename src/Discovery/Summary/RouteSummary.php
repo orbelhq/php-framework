@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery\Summary;
 
+use Orbel\Files\AcceptedFiles;
+use Orbel\Files\File;
+use Orbel\Routing\ActionSignature;
 use Orbel\Routing\Route;
 
 /** @internal */
@@ -38,16 +41,29 @@ final readonly class RouteSummary
 
     public ?string $feature;
 
+    /** @var ?class-string what answers while the feature is closed */
+    public ?string $otherwise;
+
     /** @var list<LimitSummary> */
     public array $limits;
 
     /** @var ?string the field whose user nobody can try many passwords on */
     public ?string $signInField;
 
+    /** @var list<FileSummary> */
+    public array $files;
+
+    /** For the whole request, files included. */
+    public int $maxBodyBytes;
+
+    /** @var ?int null for what is not a list */
+    public ?int $maxPageSize;
+
     public int $timeoutSeconds;
 
     public function __construct(Route $route)
     {
+        $files = self::filesOf($route);
         $this->domain = $route->domain;
         $this->method = $route->method;
         $this->path = $route->path;
@@ -60,8 +76,20 @@ final readonly class RouteSummary
         $this->recentLogin = $route->asksRecentLogin;
         $this->withoutMfa = $route->isWithoutMfa;
         $this->feature = $route->feature?->name;
+        $this->otherwise = $route->feature?->otherwise()?->action;
         $this->limits = array_map(LimitSummary::of(...), $route->limits);
         $this->signInField = $route->signInField;
+        $this->files = FileSummary::listOf($files);
+        $this->maxBodyBytes = AcceptedFiles::maxBytesOfForm($files, $route->maxBytes);
+        $this->maxPageSize = $route->call()?->givesAPage() === true ? $route->maxItems : null;
         $this->timeoutSeconds = $route->timeoutSeconds;
+    }
+
+    /** @return array<string, File> by field */
+    private static function filesOf(Route $route): array
+    {
+        $call = $route->call();
+
+        return $call === null ? [] : AcceptedFiles::of(ActionSignature::of($call, $route->path)->input);
     }
 }
