@@ -159,6 +159,7 @@ final class ProjectFolderTest extends TestCase
     #[TestWith(['use Orbel\{Security\Crypt};', true], 'in a larger group')]
     #[TestWith(['use Orbel\Security; Security\Crypt::encrypt($key);', true], 'by its folder')]
     #[TestWith(['use Orbel\Security as Safe; Safe\Crypt::encrypt($key);', true], 'by another name of its folder')]
+    #[TestWith(['use Orbel\{Security, Jobs}; Security\Crypt::encrypt($key);', true], 'by its folder, in a group')]
     #[TestWith(['\Orbel\Security\Crypt::encrypt($key);', true], 'by its full name')]
     #[TestWith(['use orbel\security\crypt;', true], 'in small letters')]
     #[TestWith(['/* use Orbel\Security\Crypt; */', false], 'in a comment')]
@@ -175,11 +176,12 @@ final class ProjectFolderTest extends TestCase
     #[TestWith(['use Orbel\Http\{Webhooks\Webhooks};', true], 'in a group of the folder above')]
     #[TestWith(['use Orbel\Http\Webhooks; Webhooks\Webhooks::send($order);', true], 'by its folder')]
     #[TestWith(['use Orbel\Http; Http\Webhooks\Webhooks::send($order);', true], 'by the folder above')]
+    #[TestWith(['use Orbel\{Http\Webhooks, Jobs}; Webhooks\Webhooks::send($order);', true], 'its folder, in a group')]
     #[TestWith(['use Orbel\Http\Webhooks\Webhook;', false], 'beside it')]
     #[TestWith(['use Orbel\Http\{Webhooks\Webhook};', false], 'in a group, beside it')]
     #[TestWith(['use Orbel\Http; Http\Webhooks\Webhook::receive($address);', false], 'by the folder above, beside it')]
     #[TestWith(['use Orbel\Http; use App\Webhooks;', false], 'another class with its name')]
-    #[TestWith(['use Orbel\Http\{Webhooks}; Webhooks\Webhook::receive($address);', false], 'its folder, in a group')]
+    #[TestWith(['use Orbel\Http\{Webhooks}; Webhooks\Webhook::receive($address);', false], 'beside it, by its folder in a group')]
     public function testFindsAClassInsideTwoFolders(string $code, bool $calls): void
     {
         $project = NewProject::with('src/Shop/Application/SendOrder.php', "<?php {$code}");

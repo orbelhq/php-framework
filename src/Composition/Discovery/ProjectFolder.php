@@ -126,16 +126,28 @@ final readonly class ProjectFolder
     /** @param list<string> $path such as `['Security', 'Crypt']` */
     private static function patternOf(array $path): string
     {
-        $forms = ['Orbel\\\\' . implode('\\\\', $path)];
+        $forms = [self::importOf($path)];
 
-        foreach (array_keys($path) as $depth) {
-            $folder = implode('\\\\', ['Orbel', ...array_slice($path, 0, $depth)]);
+        foreach (range(1, count($path) - 1) as $depth) {
+            $folder = self::importOf(array_slice($path, 0, $depth));
             $rest = implode('\\\\', array_slice($path, $depth));
-            $forms[] = "{$folder}\\\\\\{[^}]*\\b{$rest}";
-            $forms[] = "{$folder}\\s*(?:as\\s+\\w+\\s*)?[;,].*\\w\\\\{$rest}";
+            $forms[] = "{$folder}\\s*(?:as\\s+\\w+\\s*)?[;,}].*\\w\\\\{$rest}";
         }
 
         return '/(?:' . implode('|', $forms) . ')\\b(?!\\\\)/is';
+    }
+
+    /** @param list<string> $path of a class or of a folder, that a file imports alone or in a group */
+    private static function importOf(array $path): string
+    {
+        $forms = [implode('\\\\', ['Orbel', ...$path])];
+
+        foreach (array_keys($path) as $depth) {
+            $outside = implode('\\\\', ['Orbel', ...array_slice($path, 0, $depth)]);
+            $forms[] = "{$outside}\\\\\\{[^}]*\\b" . implode('\\\\', array_slice($path, $depth));
+        }
+
+        return '(?:' . implode('|', $forms) . ')';
     }
 
     /**
