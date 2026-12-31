@@ -7,6 +7,7 @@ namespace Orbel\Tests\Filesystem;
 use Orbel\Config\S3Settings;
 use Orbel\Files\TemporaryFile;
 use Orbel\Filesystem\S3Bucket;
+use Orbel\Filesystem\S3Client;
 use Orbel\Http\Client\ServiceAddress;
 use Orbel\Tests\Http\Client\Service;
 
@@ -17,14 +18,24 @@ final class Buckets
     {
         $address = Service::address(__DIR__ . '/bucket.php');
         $folder = ReceivedS3Call::folderOf(ServiceAddress::portOf($address));
-        array_map(unlink(...), array_filter((array) glob("{$folder}/*"), is_string(...)));
+        array_map(unlink(...), array_filter((array) glob("{$folder}{,-parts}/*", GLOB_BRACE), is_string(...)));
 
         return self::at($address, $name);
     }
 
+    /** @return int the parts of files that the last named bucket still keeps, until an upload is over */
+    public static function parts(): int
+    {
+        $port = ServiceAddress::portOf(Service::address(__DIR__ . '/bucket.php'));
+
+        return count((array) glob(ReceivedS3Call::folderOf($port) . '-parts/*'));
+    }
+
     public static function at(string $address, string $name = 'shop-files'): S3Bucket
     {
-        return new S3Bucket(self::settings("http://{$address}/", $name), [$address], secondsOfSilence: 1);
+        return new S3Bucket(
+            new S3Client(self::settings("http://{$address}/", $name), [$address], secondsOfSilence: 1),
+        );
     }
 
     public static function settings(string $url, string $name = 'shop-files'): S3Settings

@@ -8,9 +8,11 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Filesystem\S3BackupStore;
+use Orbel\Http\Client\ServiceFailed;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -26,6 +28,18 @@ final class S3BackupStoreTest extends TestCase
 
         self::assertSame([basename($copy)], $store->names());
         self::assertSame(['the database'], iterator_to_array($store->read(basename($copy))));
+    }
+
+    #[TestWith([12, 'S3 answered 403 forgets-tags.'], 'as large as a part')]
+    #[TestWith([11, 'S3 gave no ETag to a part of a file.'], 'larger than a part')]
+    public function testSendsOnlyALargeCopyInParts(int $bytesOfAPart, string $refusal): void
+    {
+        $copy = (string) tempnam(sys_get_temp_dir(), 'app-');
+        file_put_contents($copy, 'the database');
+
+        $this->expectExceptionObject(new ServiceFailed($refusal));
+
+        new S3BackupStore(Buckets::named('forgets-tags'), $bytesOfAPart)->put($copy);
     }
 
     public function testSaysThatACopyDisappeared(): void

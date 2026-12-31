@@ -8,6 +8,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
 use Orbel\Filesystem\S3BackupStore;
 use Orbel\Filesystem\S3Bucket;
+use Orbel\Filesystem\S3Client;
 use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\StoredJobs;
@@ -106,7 +107,9 @@ final readonly class ProjectDatabases
     {
         $s3 = $this->settings->stores->s3OfTheBackups();
 
-        return $s3 === null ? null : new S3BackupStore(new S3Bucket($s3, $this->settings->allowedPrivateHosts()));
+        return $s3 === null
+            ? null
+            : new S3BackupStore(new S3Bucket(new S3Client($s3, $this->settings->allowedPrivateHosts())));
     }
 
     private function open(SettingName $setting, string $url): Connection

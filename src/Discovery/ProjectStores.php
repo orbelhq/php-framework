@@ -12,6 +12,7 @@ use Orbel\Files\FileStore;
 use Orbel\Files\StoredFiles;
 use Orbel\Filesystem\LocalFileStore;
 use Orbel\Filesystem\S3Bucket;
+use Orbel\Filesystem\S3Client;
 use Orbel\Filesystem\S3FileStore;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\RedisIdempotency;
@@ -82,7 +83,9 @@ final readonly class ProjectStores
     {
         $s3 = $settings->stores->s3OfTheFiles();
 
-        return $s3 === null ? null : new S3FileStore(new S3Bucket($s3, $settings->allowedPrivateHosts()));
+        return $s3 === null
+            ? null
+            : new S3FileStore(new S3Bucket(new S3Client($s3, $settings->allowedPrivateHosts())));
     }
 
     /** At the start, before anybody sends a file (B47). */
