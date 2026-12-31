@@ -29,6 +29,19 @@ final class ProcessTest extends TestCase
         new Process('sh', 'a shell')->run(['-c', 'echo "the disk is full" >&2; exit 3']);
     }
 
+    public function testStopsAToolThatDoesNotFinish(): void
+    {
+        $start = hrtime(true);
+
+        try {
+            new Process('sleep', 'a shell', secondsToFinish: 1)->run(['20']);
+            self::fail('Nothing stopped it.');
+        } catch (RuntimeException $refusal) {
+            self::assertSame('sleep did not finish in 1 seconds.', $refusal->getMessage());
+            self::assertLessThan(5, (hrtime(true) - $start) / 1_000_000_000);
+        }
+    }
+
     public function testRefusesAnInputThatCannotBeRead(): void
     {
         set_error_handler(static fn(): bool => true, E_WARNING);

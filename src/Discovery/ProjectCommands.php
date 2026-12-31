@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Approval;
 use Orbel\Console\BackupCommand;
+use Orbel\Console\DailyBackup;
 use Orbel\Console\FeatureCommand;
 use Orbel\Console\JobsCommand;
 use Orbel\Console\MigrateCommand;
@@ -75,9 +76,16 @@ final readonly class ProjectCommands
         );
     }
 
-    public function backup(): BackupCommand
+    public function backup(CoreSettings $settings): BackupCommand
     {
-        return new BackupCommand($this->databases->backupFiles($this->clock));
+        $ages = $this->databases->backupAges($this->clock);
+
+        return new BackupCommand(
+            $this->databases->backupFiles($this->clock),
+            $ages,
+            $settings->backupDays(),
+            new DailyBackup($ages),
+        );
     }
 
     public function restore(): RestoreCommand

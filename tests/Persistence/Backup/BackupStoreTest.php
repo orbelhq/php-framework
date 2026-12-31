@@ -56,6 +56,24 @@ final class BackupStoreTest extends TestCase
         }
     }
 
+    public function testSendsOnceACopyThatIsMissingThere(): void
+    {
+        $this->added(self::NAME);
+        $store = new MemoryBackupStore();
+        $files = $this->backups($store);
+
+        self::assertTrue($files->sendWhenMissing(self::NAME));
+        self::assertSame([self::NAME], $store->names());
+        self::assertFalse($files->sendWhenMissing(self::NAME));
+    }
+
+    public function testMissesNothingWithoutAnotherPlace(): void
+    {
+        $this->added(self::NAME);
+
+        self::assertFalse($this->backups(null)->sendWhenMissing(self::NAME));
+    }
+
     public function testNeitherKeepsNorSendsACopyThatIsRefused(): void
     {
         $store = new MemoryBackupStore();
@@ -155,7 +173,11 @@ final class BackupStoreTest extends TestCase
     {
         $address = TestDatabase::withCrates('sqlite:')->address;
 
-        return $this->backups($store, substr($address, strlen('sqlite:')))->save();
+        $files = $this->backups($store, substr($address, strlen('sqlite:')));
+        $copy = $files->save();
+        $files->send($copy);
+
+        return $copy;
     }
 
     private function backups(?BackupStore $store, string $database = '/nowhere/app.db'): BackupFiles

@@ -90,6 +90,12 @@ final class CoreSettingsTest extends TestCase
         self::assertSame([1, 100], [new CoreSettings([])->sessionDays(), new CoreSettings([])->sessionsPerUser()]);
     }
 
+    public function testReadsHowManyDaysACopyStays(): void
+    {
+        self::assertSame(3_650, new CoreSettings(['BACKUP_DAYS' => '3650'])->backupDays());
+        self::assertSame(30, new CoreSettings([])->backupDays());
+    }
+
     public function testReadsHowManyRequestsACallerCanSend(): void
     {
         self::assertSame(20, new CoreSettings(['REQUESTS_PER_MINUTE' => '20'])->requestsPerMinute());
@@ -171,6 +177,9 @@ final class CoreSettingsTest extends TestCase
     #[TestWith(['ALLOWED_PRIVATE_HOSTS', 'db.internal'])]
     #[TestWith(['IDEMPOTENCY_STORE', 'memory'])]
     #[TestWith(['SESSION_STORE', 'redis'])]
+    #[TestWith(['BACKUP_DAYS', 'a month'])]
+    #[TestWith(['BACKUP_DAYS', '0'])]
+    #[TestWith(['BACKUP_DAYS', '3651'])]
     #[TestWith(['SESSION_DAYS', '366'])]
     #[TestWith(['SESSIONS_PER_USER', '10001'])]
     #[TestWith(['SIGN_INS_PER_IP', '0'])]

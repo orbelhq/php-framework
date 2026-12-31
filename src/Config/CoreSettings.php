@@ -67,6 +67,7 @@ final readonly class CoreSettings
         $this->stores->check();
         $this->encryptionKeys();
         $this->email();
+        $this->backupDays();
         $this->sessionDays();
         $this->sessionsPerUser();
         $this->requestsPerMinute();
@@ -170,6 +171,12 @@ final readonly class CoreSettings
         }
 
         return $hosts;
+    }
+
+    /** How long the folder `backups` keeps a copy (G11). */
+    public function backupDays(): int
+    {
+        return $this->number(SettingName::BackupDays, 30, 3_650);
     }
 
     public function sessionDays(): int

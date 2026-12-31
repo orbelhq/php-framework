@@ -65,6 +65,17 @@ final class BackupFolderTest extends TestCase
         });
     }
 
+    public function testErasesACopyOnce(): void
+    {
+        $folder = new BackupFolder($this->path);
+        $folder->add('app.db', touch(...));
+
+        $folder->remove('app.db');
+        $folder->remove('app.db');
+
+        self::assertFalse($folder->has('app.db'));
+    }
+
     /** @param Closure(string): mixed $write */
     private function addWithoutWarning(Closure $write): void
     {

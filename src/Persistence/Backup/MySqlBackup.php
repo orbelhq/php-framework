@@ -55,7 +55,8 @@ final readonly class MySqlBackup implements Backup
         RestoreTarget::refuseTables($this->server->open(), self::COUNT_TABLES, $this->address->name);
 
         try {
-            $this->withLogin(fn(string $login) => self::tool('mysql')->run([$login, $this->address->name], $copy));
+            $mysql = self::tool('mysql')->withoutLimit();
+            $this->withLogin(fn(string $login) => $mysql->run([$login, $this->address->name], $copy));
         } catch (RuntimeException $refusal) {
             // MySQL cannot undo the tables that it has already made.
             throw new RuntimeException(

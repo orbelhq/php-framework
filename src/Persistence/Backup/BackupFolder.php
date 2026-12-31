@@ -34,6 +34,16 @@ final readonly class BackupFolder
         return "{$this->path}/{$name}";
     }
 
+    public function remove(string $name): void
+    {
+        $file = $this->file($name);
+        clearstatcache(true, $file);
+
+        if (file_exists($file) && !unlink($file)) {
+            throw new RuntimeException("{$file} is too old, and cannot be erased (G11).");
+        }
+    }
+
     /**
      * @param Closure(string): mixed $write writes this file, and checks it
      * @return string the file of the copy
