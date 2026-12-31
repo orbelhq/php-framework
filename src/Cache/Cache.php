@@ -9,7 +9,7 @@ use InvalidArgumentException;
 use Orbel\Persistence\Connection\ReadSide;
 use Orbel\Persistence\Transaction\Transaction;
 
-/** Keeps for a moment what a query read (R4). */
+/** Keeps for a moment what a query read. */
 final readonly class Cache
 {
     private const int LONGEST_SECONDS = 365 * 86_400;

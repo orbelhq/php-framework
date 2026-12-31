@@ -7,6 +7,7 @@ namespace Orbel\Persistence;
 use Orbel\Persistence\Mapping\ColumnName;
 use RuntimeException;
 
+/** `get()` throws it, and the caller receives a 404: a project does not write its own `OrderNotFound`. */
 final class NotFound extends RuntimeException
 {
     private function __construct(string $message, public readonly string $thing)

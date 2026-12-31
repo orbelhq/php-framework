@@ -40,7 +40,11 @@ final readonly class WebhookRequest
             && abs($this->now->getTimestamp() - (int) $time) <= self::MOST_SECONDS;
     }
 
-    /** @return array<mixed> a number with a point is a text, `'12.5'`, that keeps its digits */
+    /**
+     * A number with a point is a text, `'12.5'`, that keeps its digits.
+     *
+     * @return array<mixed>
+     */
     public function json(): array
     {
         return self::orRefuse(fn(): array => ExactJson::readArrays($this->body));

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="../../vendor/autoload.php">
+    <testsuites>
+        <testsuite name="shop">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="BANK_WEBHOOK_SECRET" value="bank-secret-of-the-tests"/>
+        <env name="MTN_SMS_URL" value="https://mtn.example.com"/>
+        <env name="ORANGE_SMS_URL" value="https://orange.example.com"/>
+        <env name="PAYMENT_WEBHOOK_SECRET" value="whsec_c2VjcmV0LW9mLXRoZS10ZXN0cy1vZi10aGUtc2hvcA=="/>
+        <env name="RECEIPT_SERVICE_URL" value="https://receipts.example.com"/>
+        <env name="TWILIO_SMS_URL" value="https://twilio.example.com"/>
+    </php>
+</phpunit>
