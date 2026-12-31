@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Notifications\Mail;
 
+use Closure;
 use RuntimeException;
 
 /** The server side of one connection. It prints its address, then each command that it receives. */
@@ -28,10 +29,18 @@ final class Session
     /** @return bool false when the client does not trust the certificate */
     private function encrypt(): bool
     {
+        $encrypt = fn() => stream_socket_enable_crypto($this->client, true, STREAM_CRYPTO_METHOD_TLS_SERVER);
+
+        return self::withoutWarning($encrypt) === true;
+    }
+
+    /** PHP warns when the client leaves first, and the client may do so at any time. */
+    private static function withoutWarning(Closure $work): mixed
+    {
         set_error_handler(static fn(): bool => true, E_WARNING);
 
         try {
-            return stream_socket_enable_crypto($this->client, true, STREAM_CRYPTO_METHOD_TLS_SERVER) === true;
+            return $work();
         } finally {
             restore_error_handler();
         }
@@ -59,8 +68,7 @@ final class Session
     /** @param array<string, string> $answers */
     private function obey(array $answers): void
     {
-        while (!feof($this->client)) {
-            $line = (string) fgets($this->client);
+        for ($line = $this->nextLine(); $line !== ''; $line = $this->nextLine()) {
             echo trim($line), "\n";
             $command = strtoupper(substr($line, 0, 4));
             $this->readWhatFollows($command);
@@ -72,11 +80,17 @@ final class Session
         }
     }
 
+    /** @return string empty once the client is gone */
+    private function nextLine(): string
+    {
+        return (string) fgets($this->client);
+    }
+
     private function readWhatFollows(string $command): void
     {
         if ($command === 'AUTH') {
             $this->say('334 ');
-            echo fgets($this->client);
+            echo $this->nextLine();
         } elseif ($command === 'DATA') {
             $this->say('354 write');
             $this->readMessage();
@@ -86,13 +100,13 @@ final class Session
     private function readMessage(): void
     {
         do {
-            $line = (string) fgets($this->client);
+            $line = $this->nextLine();
             echo rtrim($line), "\n";
         } while ($line !== ".\r\n" && $line !== '');
     }
 
     private function say(string $sentence): void
     {
-        fwrite($this->client, "{$sentence}\r\n");
+        self::withoutWarning(fn() => fwrite($this->client, "{$sentence}\r\n"));
     }
 }
