@@ -13,13 +13,13 @@ final readonly class CallerCheck
     /** @param ?SignedInUsers $users null when no action of the project opens a session */
     public function __construct(private ClockInterface $clock, private ?SignedInUsers $users) {}
 
-    /** @return Caller without an identifier when this header opens nothing */
-    public function caller(string $authorization, string $address): Caller
+    /** @return Authentication of nobody when this header opens nothing */
+    public function authenticate(string $authorization, string $address): Authentication
     {
         $now = $this->clock->now();
         $token = BearerToken::in($authorization);
-        $userId = $token === null ? null : $this->users?->userId($token->hash, $now);
+        $user = $token === null ? null : $this->users?->find($token->hash, $now);
 
-        return new Caller($now, $userId ?? '', $address);
+        return new Authentication(new Caller($now, $user->id ?? '', $address), $user?->since);
     }
 }

@@ -55,18 +55,18 @@ final readonly class RedisSessions implements SessionStore
     }
 
     #[Override]
-    public function userId(string $tokenHash, DateTimeImmutable $now): string
+    public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser
     {
-        $session = $this->find($tokenHash);
+        $session = $this->read($tokenHash);
 
         if ($session === null || $session->expiresAt <= $now || $session->createdAt < $this->chosen->since()) {
-            return '';
+            return null;
         }
 
         $list = self::listOf($session->userId);
         $isListed = $this->ask(static fn(Redis $redis): bool => $redis->zScore($list, $tokenHash) !== false);
 
-        return $isListed ? $session->userId : '';
+        return $isListed ? new SignedInUser($session->userId, $session->createdAt) : null;
     }
 
     /** @return array<string, StoredSession> the open ones, by the hash of their token */
@@ -81,7 +81,7 @@ final readonly class RedisSessions implements SessionStore
     #[Override]
     public function remove(string $tokenHash): void
     {
-        $session = $this->find($tokenHash);
+        $session = $this->read($tokenHash);
 
         if ($session !== null) {
             $this->removeFrom($session->userId, $tokenHash);
@@ -138,7 +138,7 @@ final readonly class RedisSessions implements SessionStore
         });
     }
 
-    private function find(string $tokenHash): ?StoredSession
+    private function read(string $tokenHash): ?StoredSession
     {
         $json = $this->ask(static fn(Redis $redis): mixed => $redis->get(self::nameOf($tokenHash)));
 

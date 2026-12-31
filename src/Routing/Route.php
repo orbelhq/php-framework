@@ -21,6 +21,9 @@ final class Route
     public private(set) bool $isPublic = false;
 
     /** @internal */
+    public private(set) bool $asksRecentLogin = false;
+
+    /** @internal */
     public private(set) int $maxBytes = 1 << 20;
 
     /** @internal */
@@ -169,6 +172,14 @@ final class Route
     public function public(): self
     {
         $this->isPublic = true;
+
+        return $this;
+    }
+
+    /** For what a stolen session must not do: the caller signed in less than 10 minutes ago. */
+    public function recentLogin(): self
+    {
+        $this->asksRecentLogin = true;
 
         return $this;
     }

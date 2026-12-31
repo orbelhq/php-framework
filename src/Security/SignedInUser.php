@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Security;
+
+use DateTimeImmutable;
+
+/** @internal */
+final readonly class SignedInUser
+{
+    /** @param DateTimeImmutable $since when the session was opened */
+    public function __construct(public string $id, public DateTimeImmutable $since) {}
+}

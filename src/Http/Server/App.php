@@ -89,11 +89,11 @@ final readonly class App
     {
         $request = $scope->request;
         $scope->steps->enter(RequestStep::Caller);
-        $caller = $this->callers->caller($scope->authorization(), $request->clientIp);
+        $known = $this->callers->authenticate($scope->authorization(), $request->clientIp);
         $scope->steps->enter(RequestStep::DefaultLimit);
-        $scope->limits->countForEveryRoute($caller);
+        $scope->limits->countForEveryRoute($known->caller);
 
-        return $this->endpoints->of($scope->match)->admit($scope, $caller);
+        return $this->endpoints->of($scope->match)->admit($scope, $known);
     }
 
     private static function answer(

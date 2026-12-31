@@ -29,6 +29,10 @@ final class RouteCheck
             );
         }
 
+        if ($route->isPublic && $route->asksRecentLogin) {
+            throw self::refusal($route, 'nobody has to sign in there. Take ->public() or ->recentLogin() away (J30).');
+        }
+
         $call = $route->call();
 
         if ($call !== null) {

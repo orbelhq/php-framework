@@ -16,7 +16,7 @@ final class RefusalLog
 {
     public static function forbidden(Caller $caller, string $route): void
     {
-        Log::warn('authz_fail', 'A guard refused a caller', self::fields($caller, $route));
+        Log::warn('authz_fail', 'A caller was refused', self::fields($caller, $route));
     }
 
     public static function tooMany(Caller $caller, string $route): void

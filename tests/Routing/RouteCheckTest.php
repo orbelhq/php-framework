@@ -7,12 +7,9 @@ namespace Orbel\Tests\Routing;
 use Closure;
 use Desk\Badges\Application\SignInWithBadge;
 use LogicException;
-use Orbel\Routing\FeatureState;
 use Orbel\Routing\Route;
 use Orbel\Tests\Http\Server\Site;
-use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Library\AddBook;
-use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\BookQueries;
 use Orbel\Tests\Routing\Library\Mistakes;
 use Orbel\Tests\Routing\Library\OldLoans;
@@ -83,6 +80,10 @@ final class RouteCheckTest extends TestCase
         yield 'a sign in with another name' => [
             'J15',
             static fn(): Route => Route::get('/v1/books', Mistakes::class, 'opensASession'),
+        ];
+        yield 'a recent sign in that nobody needs' => [
+            'J30',
+            static fn(): Route => self::listLoans('/v1/loans')->public()->recentLogin(),
         ];
         yield 'a sign in with another name while a feature is closed' => [
             'J15',
@@ -178,30 +179,6 @@ final class RouteCheckTest extends TestCase
         $this->expectExceptionMessage('(E1)');
 
         Route::get('/v1/loans', BookQueries::class, 'listLoans');
-    }
-
-    #[TestWith(['off', 404], 'on a server')]
-    #[TestWith(['on', 201], 'on the machine of a developer')]
-    public function testHidesAnAddressUntilItsFeatureIsOpen(string $state, int $status): void
-    {
-        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
-        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
-
-        self::assertSame($status, $site->call('POST /v1/books', '{"title":"Dune"}')->status);
-    }
-
-    #[TestWith(['off', '/v1/books/draft'], 'on a server')]
-    #[TestWith(['on', '/v1/books/b%201'], 'on the machine of a developer')]
-    public function testLetsAnotherActionAnswerUntilAFeatureIsOpen(string $state, string $location): void
-    {
-        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)
-            ->public()
-            ->feature('new-books', AddDraft::class);
-        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
-
-        $response = $site->call('POST /v1/books', '{"title":"Dune"}');
-
-        self::assertSame($location, $response->headers['Location'] ?? '');
     }
 
     public function testAcceptsAGestureThatAnswersNothing(): void

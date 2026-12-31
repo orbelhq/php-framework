@@ -9,6 +9,6 @@ use DateTimeImmutable;
 /** @internal */
 interface SignedInUsers
 {
-    /** @return string the identifier of the user, empty when this session is over */
-    public function userId(string $tokenHash, DateTimeImmutable $now): string;
+    /** @return ?SignedInUser null when this session is over */
+    public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser;
 }
