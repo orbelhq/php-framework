@@ -118,6 +118,7 @@
                 "tests/Witness/push/src/"
             ],
             "Desk\\Badges\\": "tests/Witness/badges/src/Badges/",
+            "Relay\\": "tests/Witness/services/src/",
             "RequestOrder\\": "tests/Witness/request-order/src/",
             "Bookshop\\": "tests/Testing/Bookshop/src/",
             "Newsroom\\": "tests/Witness/newsroom/src/",
@@ -129,6 +130,7 @@
             "Courier\\": "tests/Witness/project-settings/src/",
             "Double\\": "tests/Witness/faults/double/src/",
             "Energy\\": "tests/Witness/schedules/src/",
+            "Errands\\": "tests/Witness/background-calls/src/",
             "FeatureAnswer\\": "tests/Witness/faults/feature-answer/src/",
             "FeatureInput\\": "tests/Witness/faults/feature-input/src/",
             "Florist\\": "tests/Witness/notifications/src/",

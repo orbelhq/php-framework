@@ -69,6 +69,34 @@ fault type-written-twice 's/\(->on(.*)\);$/\1\1;/'
 fault value-in-address 's#webhooks/cards#webhooks/cards/{shop}#'
 mv webhook-faults webhooks/faults
 
+rm -rf files/faults guarded-public-file
+cp -r files guarded-public-file
+sed -i -e "/'getPicture'/s/->public()/&->guard(EveryUser::class)/" \
+    -e 's/^use .*DocumentQueries;/&\nuse Paperwork\\Documents\\Application\\EveryUser;/' \
+    guarded-public-file/src/Documents/EntryPoints/DocumentRoutes.php
+cat > guarded-public-file/src/Documents/Application/EveryUser.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Paperwork\Documents\Application;
+
+use Orbel\Application\Caller;
+use Orbel\Security\Guard;
+use Override;
+
+final readonly class EveryUser implements Guard
+{
+    #[Override]
+    public function allows(Caller $caller): bool
+    {
+        return true;
+    }
+}
+PHP
+mkdir files/faults
+mv guarded-public-file files/faults/
+
 # Writes in the file `Channels` the lines of this fault for the SMS.
 rm -rf notifications/faults notification-faults
 mkdir notification-faults
