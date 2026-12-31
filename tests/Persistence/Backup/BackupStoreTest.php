@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Backup;
 
 use InvalidArgumentException;
-use Orbel\Http\Client\S3BackupStore;
+use Orbel\Filesystem\S3BackupStore;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Backup\BackupFolder;
 use Orbel\Persistence\Backup\BackupStore;
 use Orbel\Persistence\Backup\SqliteBackup;
 use Orbel\Tests\Clock\MovingClock;
-use Orbel\Tests\Http\Client\Buckets;
+use Orbel\Tests\Filesystem\Buckets;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;

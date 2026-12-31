@@ -6,8 +6,8 @@ namespace Orbel\Discovery;
 
 use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
-use Orbel\Http\Client\S3BackupStore;
-use Orbel\Http\Client\S3Bucket;
+use Orbel\Filesystem\S3BackupStore;
+use Orbel\Filesystem\S3Bucket;
 use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\StoredJobs;

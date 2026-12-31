@@ -1,6 +1,6 @@
 {
     "name": "orbel/http-client",
-    "description": "Calls other services, and never an address that is private.",
+    "description": "Calls other services, and never a private address that the project did not allow.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -30,18 +30,13 @@
         "ext-apcu": "*",
         "ext-curl": "*",
         "ext-filter": "*",
-        "ext-libxml": "*",
-        "ext-simplexml": "*",
         "ext-sockets": "*",
         "ext-uri": "*",
         "orbel/application": "^4.0",
         "orbel/clock": "^4.0",
-        "orbel/config": "^4.0",
-        "orbel/domain": "^4.0",
         "orbel/files": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/observability": "^4.0",
-        "orbel/persistence": "^4.0",
         "orbel/validation": "^4.0"
     },
     "autoload": {

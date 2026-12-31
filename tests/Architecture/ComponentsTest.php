@@ -32,17 +32,15 @@ final class ComponentsTest extends TestCase
         'Container' => ['Application', 'Discovery', 'Files', 'Persistence', 'Security'],
         'Decimal' => [],
         'Discovery' => [
-            'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Files', 'Http/Client',
-            'Http/Message', 'Http/Server', 'Jobs', 'Lock', 'Notifications', 'Observability', 'OpenApi', 'Package',
-            'Persistence', 'Routing', 'Security', 'Webhooks',
+            'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Files', 'Filesystem',
+            'Http/Client', 'Http/Message', 'Http/Server', 'Jobs', 'Lock', 'Notifications', 'Observability', 'OpenApi',
+            'Package', 'Persistence', 'Routing', 'Security', 'Webhooks',
         ],
         'Domain' => [],
         'Files' => ['Domain', 'Http/Message', 'Observability', 'Persistence', 'Validation'],
-        // A bucket is a service that the settings name, and where the files and the copies of the database go.
-        'Http/Client' => [
-            'Application', 'Clock', 'Config', 'Domain', 'Files', 'Http/Message', 'Observability', 'Persistence',
-            'Validation',
-        ],
+        // The disk or S3 keeps the files of a project, and S3 the copies of its database.
+        'Filesystem' => ['Config', 'Domain', 'Files', 'Http/Client', 'Observability', 'Persistence'],
+        'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Observability', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
             'ApiKeys', 'Application', 'Cache', 'Config', 'Decimal', 'Domain', 'Files', 'Http/Client', 'Http/Message',

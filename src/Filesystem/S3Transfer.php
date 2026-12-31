@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http\Client;
+namespace Orbel\Filesystem;
 
 use CurlHandle;
 use CurlMultiHandle;
 use Generator;
 use Orbel\Files\FileStoreUnavailable;
+use Orbel\Http\Client\HttpResponse;
+use Orbel\Http\Client\ServiceFailed;
 
 /**
  * One call to S3. Its answer comes in pieces, so that a large file is never whole in memory.

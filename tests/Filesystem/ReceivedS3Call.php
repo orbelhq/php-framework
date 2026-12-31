@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
 /** What a small service on this machine answers in place of S3. It keeps its files in the temporary folder. */
 final readonly class ReceivedS3Call

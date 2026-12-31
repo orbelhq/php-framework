@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http\Client;
+namespace Orbel\Filesystem;
 
 use Generator;
 use LogicException;
 use Orbel\Config\S3Settings;
 use Orbel\Files\FileStoreUnavailable;
+use Orbel\Http\Client\CheckedAddress;
+use Orbel\Http\Client\ServiceAddress;
+use Orbel\Http\Client\ServiceFailed;
+use Orbel\Http\Client\ServiceUnavailable;
 use RuntimeException;
 
 /**

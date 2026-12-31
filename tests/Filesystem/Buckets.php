@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
 use Orbel\Config\S3Settings;
 use Orbel\Files\TemporaryFile;
-use Orbel\Http\Client\S3Bucket;
+use Orbel\Filesystem\S3Bucket;
 use Orbel\Http\Client\ServiceAddress;
+use Orbel\Tests\Http\Client\Service;
 
 final class Buckets
 {
     /** @param string $name an empty bucket: `shop-files` works, and each other one fails in its own way */
     public static function named(string $name): S3Bucket
     {
-        $address = Service::address('bucket.php');
+        $address = Service::address(__DIR__ . '/bucket.php');
         $folder = ReceivedS3Call::folderOf(ServiceAddress::portOf($address));
         array_map(unlink(...), array_filter((array) glob("{$folder}/*"), is_string(...)));
 

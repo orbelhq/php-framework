@@ -1,6 +1,6 @@
 {
     "name": "orbel/webhooks",
-    "description": "Receives the messages that other services sign.",
+    "description": "Receives the messages that other services sign, and sends the ones of the project.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",

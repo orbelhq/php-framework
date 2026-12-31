@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
-use Orbel\Http\Client\S3Document;
+use Orbel\Filesystem\S3Document;
 use PHPUnit\Framework\TestCase;
 
 final class S3DocumentTest extends TestCase

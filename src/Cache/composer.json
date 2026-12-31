@@ -1,6 +1,6 @@
 {
     "name": "orbel/cache",
-    "description": "What the servers of a project share outside of its database.",
+    "description": "What the servers of a project share, in its database, in Redis, in Memcached or in a place that it chooses.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
