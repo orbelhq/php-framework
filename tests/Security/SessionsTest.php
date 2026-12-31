@@ -154,6 +154,17 @@ final class SessionsTest extends TestCase
         self::assertSame(['ada' => 'new hash'], $users->passwords);
     }
 
+    public function testNotesThePasswordThatChangesWithTheSession(): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'), new Users());
+        $logs = Reader::ofTheLogs();
+
+        $counter->open(new SessionStart('ada', newPasswordHash: 'new hash'));
+
+        $users = array_column($logs->lines(), 'user.id', 'event.name');
+        self::assertSame('ada', $users['authn_password_change'] ?? null);
+    }
+
     public function testChangesNoPasswordWithoutANewOne(): void
     {
         $users = new Users();

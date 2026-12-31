@@ -24,6 +24,14 @@ final class SessionLog
         Log::warn('authn_login_fail', 'A second proof was refused', $fields);
     }
 
+    public static function passwordChanged(string $userId, Caller $caller): void
+    {
+        Log::info('authn_password_change', 'A user chose a new password', [
+            'user.id' => $userId,
+            'client.address' => $caller->address,
+        ]);
+    }
+
     public static function ended(Caller $caller): void
     {
         Log::info('authn_token_revoked', 'A session was ended', [

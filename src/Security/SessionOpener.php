@@ -36,7 +36,7 @@ final readonly class SessionOpener
     /** After `refuseEarlierRequest()`, in the same transaction. */
     public function open(Caller $caller, SessionStart $start, Proof $proof): NewSession
     {
-        $this->changePassword($start);
+        $this->changePassword($start, $caller);
         $this->enrollments->noteSignIn($start->userId, $caller->now);
         $token = BearerToken::random();
         $end = $caller->now->modify("+{$this->days} days");
@@ -47,7 +47,7 @@ final readonly class SessionOpener
         return new NewSession($token->value, $end);
     }
 
-    private function changePassword(SessionStart $start): void
+    private function changePassword(SessionStart $start, Caller $caller): void
     {
         if ($start->newPasswordHash === null) {
             return;
@@ -61,5 +61,6 @@ final readonly class SessionOpener
         }
 
         $this->newPasswords->save($start->userId, $start->newPasswordHash);
+        $this->transaction->afterCommit(static fn() => SessionLog::passwordChanged($start->userId, $caller));
     }
 }
