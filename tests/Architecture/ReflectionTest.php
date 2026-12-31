@@ -40,6 +40,7 @@ final class ReflectionTest extends TestCase
         'Files/AcceptedFiles.php',
         'Jobs/EventFields.php',
         'Jobs/EventReader.php',
+        'Notifications/NotificationChannels.php',
         'Persistence/Mapping/MappingReader.php',
         'Routing/ActionMethod.php',
         'Routing/ActionSignature.php',

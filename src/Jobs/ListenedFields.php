@@ -18,23 +18,18 @@ final readonly class ListenedFields
 {
     private const int MOST_PARAMETERS = 2;
 
-    /**
-     * @param class-string $action
-     * @param class-string $event
-     */
-    public static function refuseUnknown(string $action, string $event): void
+    /** @param class-string $event */
+    public static function refuseUnknown(ActionMethod $method, string $event): void
     {
-        self::refuseOthers($action, EventFields::of($event), $event);
+        self::refuseOthers($method, EventFields::of($event), $event);
     }
 
     /**
-     * @param class-string $action
      * @param list<string> $given
      * @param string $giver what a sentence calls it
      */
-    public static function refuseOthers(string $action, array $given, string $giver): void
+    public static function refuseOthers(ActionMethod $method, array $given, string $giver): void
     {
-        $method = ActionMethod::of($action, 'run');
         $unknown = array_diff(self::of($method), $given);
 
         if ($unknown !== []) {
@@ -46,12 +41,10 @@ final readonly class ListenedFields
     }
 
     /**
-     * @param class-string $action
      * @param class-string $type the only one that can hold this field
      */
-    public static function refuseOtherType(string $action, string $field, string $type): void
+    public static function refuseOtherType(ActionMethod $method, string $field, string $type): void
     {
-        $method = ActionMethod::of($action, 'run');
         $takesIt = in_array($field, self::of($method), true);
 
         if ($takesIt && ActionSignature::withoutAddress($method)->nameOf($type) !== $field) {

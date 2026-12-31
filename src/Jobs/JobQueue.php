@@ -111,6 +111,24 @@ final readonly class JobQueue
         return $declared->timeoutSeconds * 1_500;
     }
 
+    /**
+     * Before each call, so that a worker that dies does not make another service do the same thing (B37).
+     *
+     * @param array<int, string> $services by the number of the call
+     */
+    public function noteServices(Job $job, array $services): void
+    {
+        $sql = 'UPDATE background_jobs SET called_services = ? WHERE id = ? AND attempts = ?';
+        $note = Json::write((object) $services);
+        $isMine = $this->transaction->run(
+            fn(): bool => $this->transaction->execute($sql, $note, $job->id, $job->attempt->number) === 1,
+        );
+
+        if (!$isMine) {
+            throw new JobInterrupted('Another worker took this job in the meantime.');
+        }
+    }
+
     /** @return bool false when another worker took this job in the meantime */
     public function remove(Job $job): bool
     {

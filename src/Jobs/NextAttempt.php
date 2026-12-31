@@ -32,6 +32,14 @@ final readonly class NextAttempt
         return new self(null, true);
     }
 
+    /** @param ?int $milliseconds the end of what is useful: another attempt after it would only make others wait */
+    public function within(?int $milliseconds): self
+    {
+        return $milliseconds === null || $this->milliseconds === null
+            ? $this
+            : new self(min($milliseconds, $this->milliseconds), $this->countsAFailure);
+    }
+
     public function isSetAside(): bool
     {
         return $this->milliseconds === null;

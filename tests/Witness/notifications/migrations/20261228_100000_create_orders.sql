@@ -1,0 +1,1 @@
+CREATE TABLE orders (id VARCHAR(36) PRIMARY KEY, phone VARCHAR(20), shipment_count BIGINT NOT NULL, version BIGINT NOT NULL);

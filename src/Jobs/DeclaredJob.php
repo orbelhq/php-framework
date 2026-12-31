@@ -9,6 +9,7 @@ use Orbel\Clock\Duration;
 use Orbel\Domain\ShortName;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Isolation;
+use Orbel\Routing\ActionMethod;
 
 /** What a project says about an action that no caller asks for. */
 abstract class DeclaredJob
@@ -30,8 +31,14 @@ abstract class DeclaredJob
     /** @internal */
     public private(set) Isolation $isolation = Isolation::ReadCommitted;
 
+    /** @internal how long after its event it is still useful, `null` when it always is */
+    public protected(set) ?int $usefulSeconds = null;
+
     /** @internal the short name of the action */
     public protected(set) string $name;
+
+    /** @internal */
+    public protected(set) string $method = 'run';
 
     /** @param class-string $action */
     protected function __construct(
@@ -40,9 +47,15 @@ abstract class DeclaredJob
         /** @internal */
         public readonly string $action,
         /** @internal */
-        public readonly string $domain,
+        public protected(set) string $domain,
     ) {
         $this->name = ShortName::of($action);
+    }
+
+    /** @internal */
+    public function actionMethod(): ActionMethod
+    {
+        return ActionMethod::of($this->action, $this->method);
     }
 
     /** `->timeout('10 minutes')`: 15 minutes at most. Cut a longer work into parts. */

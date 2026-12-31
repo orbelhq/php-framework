@@ -6,6 +6,7 @@ namespace Orbel\Tests\Jobs;
 
 use LogicException;
 use Orbel\Jobs\ListenedFields;
+use Orbel\Routing\ActionMethod;
 use Orbel\Tests\Jobs\Bakery\BreadId;
 use Orbel\Tests\Jobs\Bakery\Domain\Events\BreadBaked;
 use Orbel\Tests\Jobs\Bakery\Domain\Events\BreadSold;
@@ -27,7 +28,7 @@ final class ListenedFieldsTest extends TestCase
     #[TestWith([RivalWrapBread::class], 'no field at all')]
     public function testAcceptsAnActionThatFindsEachOfItsFields(string $action): void
     {
-        ListenedFields::refuseUnknown($action, BreadBaked::class);
+        ListenedFields::refuseUnknown(ActionMethod::of($action, 'run'), BreadBaked::class);
     }
 
     /**
@@ -41,7 +42,7 @@ final class ListenedFieldsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($sentence);
 
-        ListenedFields::refuseUnknown($action, $event);
+        ListenedFields::refuseUnknown(ActionMethod::of($action, 'run'), $event);
     }
 
     #[TestWith(['string $a, string $b, string $c'], 'three parameters')]
@@ -61,6 +62,6 @@ final class ListenedFieldsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Put them all in one class whose name ends with Input (F35).');
 
-        ListenedFields::refuseUnknown($action::class, BreadBaked::class);
+        ListenedFields::refuseUnknown(ActionMethod::of($action::class, 'run'), BreadBaked::class);
     }
 }

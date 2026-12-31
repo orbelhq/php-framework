@@ -9,8 +9,10 @@ use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
 use Orbel\Jobs\ExportProcess;
 use Orbel\Jobs\JobAttempts;
+use Orbel\Jobs\JobExecution;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
+use Orbel\Jobs\LateJobs;
 use Orbel\Jobs\PlaceShare;
 use Orbel\Jobs\Scheduler;
 use Orbel\Jobs\TimedWork;
@@ -70,7 +72,7 @@ final readonly class ProjectWorker
     /** @param Closure(class-string): object $build gives an action */
     public function sharing(Closure $build, PlaceShare $share): Worker
     {
-        $actions = new ProjectJobs($this->needs, $this->databases)->actions($build);
+        $actions = new ProjectJobs($this->settings, $this->needs, $this->databases)->actions($build);
         $waiting = new WaitingJobs($this->databases->reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($this->databases->transaction);
         $signals = new WorkerSignals();
@@ -78,6 +80,7 @@ final readonly class ProjectWorker
             $this->runner($queue, $signals),
             $this->stores->actionFiles,
             $queue,
+            new LateJobs($this->databases->transaction, $queue, $this->clock),
             $this->exports->tracer,
             $this->clock,
         );
@@ -91,10 +94,15 @@ final readonly class ProjectWorker
             $this->databases->transaction,
             $this->databases->reads,
             $queue,
-            $this->facades->callTime,
-            $this->facades->jobCalls,
+            new JobExecution(
+                $this->facades->callTime,
+                $this->facades->jobCalls,
+                $this->facades->choices,
+                $queue,
+                $signals,
+                $this->clock,
+            ),
             $signals,
-            $this->clock,
         );
     }
 }

@@ -200,7 +200,7 @@ final readonly class CompositionRoot
         $start->enter(StartStep::Assembly);
         $this->facades->start();
         $build = $this->container->building($mappings);
-        new ProjectJobs($this->needs, $this->databases)->actions($build);
+        new ProjectJobs($this->settings, $this->needs, $this->databases)->actions($build);
 
         return $this->requests->app($build, $start);
     }

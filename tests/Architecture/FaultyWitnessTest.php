@@ -25,6 +25,7 @@ final class FaultyWitnessTest extends TestCase
     #[TestWith(['limit-name', 'no value is sent as colour'], 'a limit on an unknown field')]
     #[TestWith(['limit-text', '"ten per hour" is not a limit'], 'a limit that is not well written')]
     #[TestWith(['missing', 'implements Missing'], 'no class for an interface')]
+    #[TestWith(['no-sms-company', 'FlowerGrownNotification has toSms, and no company carries it.'], 'no company')]
     #[TestWith(['not-a-guard', 'TeamOnly is not a guard'], 'a guard that is not one')]
     #[TestWith(['scattered-middlewares', 'WindowRoutes.php write Route::globalMiddleware()'], 'an unclear order')]
     #[TestWith(['sessions-outside-action', 'SessionOpener asks for'], 'sessions outside of an action')]

@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Closure;
+use Orbel\Config\CoreSettings;
 use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\ItemQuery;
 use Orbel\Jobs\JobAction;
+use Orbel\Jobs\Listen;
 use Orbel\Jobs\ListItems;
 use Orbel\Jobs\Schedule;
 use Orbel\Jobs\WaitingItems;
+use Orbel\Notifications\NotificationJobs;
+use Orbel\Notifications\Notifier;
+use Orbel\Notifications\ScreenSender;
 
 /**
  * Builds the actions that a worker runs.
@@ -19,7 +24,11 @@ use Orbel\Jobs\WaitingItems;
  */
 final readonly class ProjectJobs
 {
-    public function __construct(private ProjectNeeds $needs, private ProjectDatabases $databases) {}
+    public function __construct(
+        private CoreSettings $settings,
+        private ProjectNeeds $needs,
+        private ProjectDatabases $databases,
+    ) {}
 
     /**
      * @param Closure(class-string): object $build
@@ -30,7 +39,7 @@ final readonly class ProjectJobs
         $schedules = $this->needs->schedules->all;
         $actions = array_map(
             static fn(DeclaredJob $job): JobAction => JobAction::of($job, $build),
-            [...$this->needs->listeners->all(), ...$this->needs->jobsOfTheCore(), ...$schedules],
+            [...$this->needs->jobsOfTheCore(), ...$schedules],
         );
 
         foreach ($schedules as $schedule) {
@@ -40,7 +49,23 @@ final readonly class ProjectJobs
             }
         }
 
-        return $actions;
+        return [...$this->listeners($build), ...$actions];
+    }
+
+    /**
+     * @param Closure(class-string): object $build
+     * @return list<JobAction>
+     */
+    private function listeners(Closure $build): array
+    {
+        $screen = $this->settings->isLocal() ? new ScreenSender() : null;
+        $notifier = new Notifier($this->needs->channels, $build, $screen);
+
+        return array_map(static function (Listen $listener) use ($build, $notifier): JobAction {
+            $action = JobAction::of($listener, $build);
+
+            return NotificationJobs::isOne($listener) ? $action->then($notifier->sending($listener)) : $action;
+        }, $this->needs->listeners->all());
     }
 
     /** @param Closure(class-string): object $build */

@@ -39,6 +39,12 @@ final class LimitTest extends TestCase
         Limit::read($text, $per);
     }
 
+    /** A turn that starts again too soon would call the first company more often than the others. */
+    public function testCountsTheTurnsForAYear(): void
+    {
+        self::assertSame(31_536_000, Limit::turns()->seconds);
+    }
+
     public function testNamesWhatItCounts(): void
     {
         self::assertSame('3 per hour per phone and ip', Limit::read('3 per hour', ['phone', 'ip'])->name);

@@ -101,6 +101,21 @@ final class JobCallsTest extends TestCase
         self::assertSame($number, array_last($both));
     }
 
+    public function testGivesTheirOwnNumbersToTheCallsOfAPart(): void
+    {
+        $calls = new JobCalls();
+        $number = static fn(): string => $calls->numbered(self::request('POST'), 'sms:443')->header('Idempotency-Key');
+        $both = $calls->during('job', static fn(): array => [
+            $calls->part('1 A', $number),
+            $calls->part('1 B', $number),
+        ]);
+
+        $alone = $calls->during('job', static fn(): string => $calls->part('1 B', $number));
+
+        self::assertSame($alone, $both[1]);
+        self::assertNotSame($both[0], $both[1]);
+    }
+
     public function testForgetsAJobThatFailed(): void
     {
         $calls = new JobCalls();

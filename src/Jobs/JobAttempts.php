@@ -23,6 +23,7 @@ final readonly class JobAttempts
         private JobRunner $runner,
         private ActionFiles $files,
         private JobQueue $queue,
+        private LateJobs $lateJobs,
         private Tracer $tracer,
         private ClockInterface $clock,
     ) {}
@@ -49,26 +50,33 @@ final readonly class JobAttempts
         $log = new JobLog($job->attempt);
 
         try {
-            self::refuseADeadlyJob($job);
-
-            $isMine = $this->files->during(
-                $action->declared->action,
-                [],
-                fn(): bool => $this->runner->run($action, $job),
-            );
-
-            if ($isMine) {
+            if ($this->lateJobs->has($action->declared, $job)) {
+                $this->lateJobs->discard($job);
+            } elseif ($this->runs($action, $job)) {
                 $log->done();
             }
 
             return new JobResult($action->declared->name, null);
         } catch (Throwable $error) {
-            $next = RetryPolicy::of($job, $error, $this->clock->now());
+            $next = RetryPolicy::of($job, $error, $this->clock->now())
+                ->within($this->lateJobs->millisecondsLeft($action->declared, $job));
             $log->notDone($error, $next);
             $this->queue->giveBack($job, $next);
 
             return new JobResult($action->declared->name, $error);
         }
+    }
+
+    /** @return bool false when another worker took this job in the meantime */
+    private function runs(JobAction $action, Job $job): bool
+    {
+        self::refuseADeadlyJob($job);
+
+        return $this->files->during(
+            $action->declared->action,
+            [],
+            fn(): bool => $this->runner->run($action, $job),
+        );
     }
 
     private static function refuseADeadlyJob(Job $job): void

@@ -9,14 +9,17 @@ use Orbel\Application\Caller;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Client\JobCalls;
+use Orbel\Http\Client\ServiceChoices;
 use Orbel\Jobs\Cleaning;
 use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\Heartbeat;
 use Orbel\Jobs\Job;
 use Orbel\Jobs\JobAction;
 use Orbel\Jobs\JobAttempts;
+use Orbel\Jobs\JobExecution;
 use Orbel\Jobs\JobQueue;
 use Orbel\Jobs\JobRunner;
+use Orbel\Jobs\LateJobs;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Listeners;
 use Orbel\Jobs\PlaceShare;
@@ -49,8 +52,12 @@ final readonly class Workshop
      * @param list<Listen> $listeners
      * @param Closure(Caller, BreadId): void $sale what `SellBread` does
      */
-    public function __construct(public TestDatabase $base, array $listeners, Closure $sale)
-    {
+    public function __construct(
+        public TestDatabase $base,
+        array $listeners,
+        Closure $sale,
+        private ?ServiceChoices $choices = null,
+    ) {
         $heard = array_unique(array_column($listeners, 'event'));
         $events = array_filter(
             [BreadBaked::class, BreadSold::class],
@@ -83,6 +90,11 @@ final readonly class Workshop
         return new self($base, Declared::by($declare), $sale);
     }
 
+    public function choosing(ServiceChoices $choices): self
+    {
+        return clone($this, ['choices' => $choices]);
+    }
+
     /** @param non-empty-list<object>|null $events a sale of this bread when there is none */
     public function record(string $bread, ?array $events = null): void
     {
@@ -107,6 +119,7 @@ final readonly class Workshop
                 $this->runner(signals: $signals),
                 $this->base->actionFiles,
                 $this->queue(),
+                new LateJobs($this->base->transaction, $this->queue(), new SystemClock()),
                 $tracer,
                 new SystemClock(),
             ),
@@ -154,10 +167,15 @@ final readonly class Workshop
             $transaction,
             $reads,
             $this->queue(),
-            $callTime,
-            $jobCalls,
+            new JobExecution(
+                $callTime,
+                $jobCalls,
+                $this->choices ?? new ServiceChoices(new JobCalls(), static fn(): int => 1),
+                $this->queue(),
+                $signals,
+                new SystemClock(),
+            ),
             $signals,
-            new SystemClock(),
         );
     }
 
