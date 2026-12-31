@@ -14,6 +14,7 @@ use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\BusyServer;
 use Orbel\Http\Server\CallerRecognition;
+use Orbel\Http\Server\DirectAnswers;
 use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Origins;
@@ -22,6 +23,8 @@ use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
+use Orbel\OpenApi\Document;
+use Orbel\OpenApi\Service;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Router;
@@ -56,7 +59,7 @@ final readonly class ProjectRequests
             $this->router(),
             $endpoints,
             $runner,
-            $this->readiness(),
+            new DirectAnswers($this->readiness(), $this->documentation()),
             new CallerRecognition(
                 $this->sessions->callers,
                 $this->apiKeys(),
@@ -80,6 +83,25 @@ final readonly class ProjectRequests
             $this->stores->actionFiles,
             new StoredFileReader($this->databases->reads, $this->stores->fileStore),
         );
+    }
+
+    /**
+     * Written even when nobody reads it: a view that it cannot describe stops every start in the same way (E9).
+     *
+     * @return ?string null when the settings keep it closed
+     */
+    private function documentation(): ?string
+    {
+        $service = $this->settings->observation->service();
+        $document = Document::of($this->needs->routes, new Service(
+            $service->name,
+            $service->version,
+            $this->settings->requestsPerMinute(),
+            $this->settings->signInsPerIp(),
+            $this->stores->idempotency !== null,
+        ));
+
+        return $this->settings->documentation->isPublic() ? $document : null;
     }
 
     private function runner(RouteTransaction $transaction): ActionRunner

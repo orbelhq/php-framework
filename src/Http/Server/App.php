@@ -22,7 +22,7 @@ final readonly class App
         private Router $router,
         private Endpoints $endpoints,
         private ActionRunner $runner,
-        private Readiness $readiness,
+        private DirectAnswers $direct,
         private CallerRecognition $callers,
         private RateLimiter $limits,
         private Origins $origins,
@@ -30,13 +30,9 @@ final readonly class App
 
     public function handle(Request $request, Steps $steps): OutgoingResponse
     {
-        return match ($request->path) {
-            '/health/live' => new OutgoingResponse(204),
-            '/health/ready' => $this->readiness->answer(),
-            default => $this->origins->isPreflight($request)
-                ? $this->preflight($request)
-                : $this->route($request, $steps),
-        };
+        return $this->direct->to($request) ?? ($this->origins->isPreflight($request)
+            ? $this->preflight($request)
+            : $this->route($request, $steps));
     }
 
     private function preflight(Request $request): OutgoingResponse

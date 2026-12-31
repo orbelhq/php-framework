@@ -18,24 +18,24 @@ use Orbel\Routing\ActionSignature;
 use Orbel\Routing\Route;
 use Orbel\Validation\Fault;
 use Orbel\Validation\Faults;
+use Orbel\Validation\Field;
 use Orbel\Validation\FieldPath;
 use Orbel\Validation\ObjectReader;
 use Orbel\Validation\TypeReader;
-use Orbel\Validation\ValueReader;
 use stdClass;
 
 /** @internal */
 final readonly class ArgumentResolver
 {
     /**
-     * @param array<string, ValueReader> $address by name, in the order of the address
+     * @param array<string, Field> $address by name, in the order of the address
      * @param array<string, File> $files the fields that receive a file
      */
     private function __construct(
         private Route $route,
         private ActionSignature $signature,
-        private array $address,
-        private ObjectReader $input,
+        public array $address,
+        public ObjectReader $input,
         public array $files,
     ) {}
 
@@ -59,7 +59,7 @@ final readonly class ArgumentResolver
             throw ActionSignature::refusal($call, $route->path);
         }
 
-        return new self($route, $signature, array_map($texts->value(...), $signature->address), $input, $files);
+        return new self($route, $signature, array_map($texts->field(...), $signature->address), $input, $files);
     }
 
     /** @return array<string, File> by field */
@@ -112,8 +112,8 @@ final readonly class ArgumentResolver
         $address = array_combine($this->signature->addressNames, $values);
         $arguments = [];
 
-        foreach ($this->address as $name => $reader) {
-            $arguments[$name] = $reader->read($address[$name] ?? null, $path->in($name));
+        foreach ($this->address as $name => $field) {
+            $arguments[$name] = $field->value->read($address[$name] ?? null, $path->in($name));
         }
 
         $query = QueryString::read($request->query);
@@ -167,7 +167,8 @@ final readonly class ArgumentResolver
         return array_combine($names, $names);
     }
 
-    private static function readsQuery(Route $route): bool
+    /** Whether the fields come after the `?` of the address. */
+    public static function readsQuery(Route $route): bool
     {
         return in_array($route->method, ['GET', 'DELETE'], true);
     }

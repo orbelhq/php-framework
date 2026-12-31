@@ -41,10 +41,12 @@ final class ReflectionTest extends TestCase
         'Jobs/EventFields.php',
         'Jobs/EventReader.php',
         'Notifications/NotificationChannels.php',
+        'OpenApi/ViewSchemas.php',
         'Persistence/Mapping/MappingReader.php',
         'Routing/ActionMethod.php',
         'Routing/ActionSignature.php',
         'Routing/ViewCheck.php',
+        'Validation/FieldNotes.php',
         'Validation/Limits.php',
         'Validation/TypeReader.php',
     ];

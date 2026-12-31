@@ -46,7 +46,8 @@ final class Json
             || array_any($values, static fn(string $value): bool => is_a($type, $value, true));
     }
 
-    private static function plain(mixed $value): mixed
+    /** The same value, only made of what JSON knows. */
+    public static function plain(mixed $value): mixed
     {
         return match (true) {
             $value instanceof Identifier, $value instanceof Decimal, $value instanceof BackedEnum => $value->value,

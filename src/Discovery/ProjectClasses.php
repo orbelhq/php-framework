@@ -13,6 +13,7 @@ use Orbel\Domain\ListOf;
 use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use Orbel\Persistence\Mapping\Mappings;
+use Orbel\Routing\Route;
 use Orbel\Security\SessionView;
 use Orbel\Webhooks\WebhookTarget;
 use ReflectionAttribute;
@@ -26,9 +27,11 @@ final class ProjectClasses
 {
     private const array OF_THE_CORE = [ApiKeyView::class, SessionView::class, WebhookTarget::class];
 
-    public static function mappingsOf(ProjectFolder $project): Mappings
+    /** @param list<Route> $routes the action of a package shows classes that the project does not name */
+    public static function mappingsOf(ProjectFolder $project, array $routes): Mappings
     {
-        $classes = self::andWhatTheyName([...$project->classes(), ...self::OF_THE_CORE]);
+        $actions = array_filter(array_column($routes, 'action'), static fn(?string $action): bool => $action !== null);
+        $classes = self::andWhatTheyName([...$project->classes(), ...self::OF_THE_CORE, ...$actions]);
         self::readAtTheStart($classes);
 
         return new Mappings($classes);

@@ -18,6 +18,8 @@ final readonly class CoreSettings
 
     public ObservationSettings $observation;
 
+    public DocumentationSettings $documentation;
+
     private SettingValues $values;
 
     /** @param array<string> $given */
@@ -27,6 +29,7 @@ final readonly class CoreSettings
         $this->values = new SettingValues($given);
         $this->stores = new StoreSettings($this->values);
         $this->observation = new ObservationSettings($this->values);
+        $this->documentation = new DocumentationSettings($this->values);
     }
 
     /**
@@ -55,6 +58,7 @@ final readonly class CoreSettings
         $this->workerMetricsAddress();
         $this->observation->logger();
         $this->observation->traces();
+        $this->documentation->isPublic();
         $this->connections();
         $this->memoryLimit();
         $this->allowedPrivateHosts();

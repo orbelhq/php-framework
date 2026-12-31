@@ -14,6 +14,8 @@ final readonly class CountKeys
 
     public function run(Caller $caller): KeyCount
     {
-        return new KeyCount(count($this->reads->rows(Statement::of('SELECT code FROM door_keys', []))));
+        $keys = $this->reads->rows(Statement::of('SELECT code FROM door_keys', []));
+
+        return new KeyCount(new KeyTotal(count($keys)));
     }
 }

@@ -24,6 +24,11 @@ final class LimitTest extends TestCase
         self::assertSame([$text, $requests, $seconds], [$limit->name, $limit->requests, $limit->seconds]);
     }
 
+    public function testSaysWhoIsCounted(): void
+    {
+        self::assertSame('5 per hour per ip and email', Limit::read('5 per hour', ['ip', 'email'])->sentence());
+    }
+
     /** @param list<string> $per */
     #[TestDox('Refuses "$text" per $per')]
     #[TestWith(['ten per hour', ['ip']], 'a number in letters')]
