@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
 use InvalidArgumentException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\FileId;
-use Orbel\Http\Client\S3Bucket;
-use Orbel\Http\Client\S3FileStore;
+use Orbel\Filesystem\S3Bucket;
+use Orbel\Filesystem\S3FileStore;
+use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
@@ -71,7 +72,7 @@ final class S3FileStoreTest extends TestCase
 
     public function testStopsTheStartOfTheProject(): void
     {
-        $address = Service::address('bucket.php');
+        $address = Service::address(__DIR__ . '/bucket.php');
         $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::unreachable()->address,
             'TRUSTED_PROXIES' => 'none',
@@ -83,7 +84,7 @@ final class S3FileStoreTest extends TestCase
             'S3_SECRET_ACCESS_KEY' => 'a+secret/=',
             'ALLOWED_PRIVATE_HOSTS' => $address,
         ]);
-        $commands = CompositionRoot::commands($settings, new ProjectFolder(__DIR__ . '/../../Witness/files'));
+        $commands = CompositionRoot::commands($settings, new ProjectFolder(__DIR__ . '/../Witness/files'));
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('S3_BUCKET');

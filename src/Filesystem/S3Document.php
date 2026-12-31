@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http\Client;
+namespace Orbel\Filesystem;
 
+use Orbel\Http\Client\ServiceFailed;
 use SimpleXMLElement;
 
 /**

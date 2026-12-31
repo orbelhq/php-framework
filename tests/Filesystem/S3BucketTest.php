@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
 use Closure;
 use Orbel\Files\FileStoreUnavailable;
-use Orbel\Http\Client\S3Bucket;
+use Orbel\Filesystem\S3Bucket;
 use Orbel\Http\Client\ServiceFailed;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;

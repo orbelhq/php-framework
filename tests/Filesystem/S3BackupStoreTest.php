@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Http\Client\S3BackupStore;
+use Orbel\Filesystem\S3BackupStore;
+use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\TestCase;
@@ -42,7 +43,7 @@ final class S3BackupStoreTest extends TestCase
     public function testReceivesTheBackupsOfAProjectThatAsksForIt(): void
     {
         $bucket = Buckets::named('shop-files');
-        $address = Service::address('bucket.php');
+        $address = Service::address(__DIR__ . '/bucket.php');
         $settings = new CoreSettings([
             'DATABASE_URL' => TestDatabase::withCrates('sqlite:')->address,
             'TRUSTED_PROXIES' => 'none',

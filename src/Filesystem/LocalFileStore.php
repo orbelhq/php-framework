@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Files;
+namespace Orbel\Filesystem;
 
 use Iterator;
 use Orbel\Domain\FileId;
+use Orbel\Files\FilePieces;
+use Orbel\Files\FileStore;
+use Orbel\Files\TemporaryFile;
 use Override;
 use RuntimeException;
 

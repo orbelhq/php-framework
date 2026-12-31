@@ -1,6 +1,6 @@
 {
     "name": "orbel/observability",
-    "description": "Structured logs without the values that must stay hidden, and the metrics that Prometheus reads.",
+    "description": "Logs without the values that must stay hidden, metrics for Prometheus, traces and failures.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",

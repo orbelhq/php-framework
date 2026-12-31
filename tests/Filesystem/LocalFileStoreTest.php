@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Files;
+namespace Orbel\Tests\Filesystem;
 
 use Orbel\Domain\FileId;
-use Orbel\Files\LocalFileStore;
 use Orbel\Files\TemporaryFile;
+use Orbel\Filesystem\LocalFileStore;
 use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

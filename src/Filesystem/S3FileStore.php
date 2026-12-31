@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http\Client;
+namespace Orbel\Filesystem;
 
 use InvalidArgumentException;
 use Iterator;
@@ -11,6 +11,7 @@ use Orbel\Domain\FileId;
 use Orbel\Files\FileStore;
 use Orbel\Files\FileStoreUnavailable;
 use Orbel\Files\TemporaryFile;
+use Orbel\Http\Client\ServiceFailed;
 use Orbel\Observability\Log;
 use Override;
 

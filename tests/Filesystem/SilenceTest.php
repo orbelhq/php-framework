@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Tests\Http\Client;
+namespace Orbel\Tests\Filesystem;
 
 use Orbel\Files\FileStoreUnavailable;
-use Orbel\Http\Client\Silence;
+use Orbel\Filesystem\Silence;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 

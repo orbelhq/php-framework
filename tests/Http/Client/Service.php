@@ -24,7 +24,7 @@ final class Service
     private static array $running = [];
 
     /** @return string such as `127.0.0.1:41873` */
-    public static function address(string $program = 'echo.php'): string
+    public static function address(string $program = __DIR__ . '/echo.php'): string
     {
         self::$running[$program] ??= self::start($program);
 
@@ -35,7 +35,7 @@ final class Service
     private static function start(string $program): array
     {
         $address = self::closed();
-        $command = [PHP_BINARY, '-S', $address, __DIR__ . "/{$program}"];
+        $command = [PHP_BINARY, '-S', $address, $program];
         $process = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         self::wait($address);
 

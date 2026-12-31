@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Orbel\Http\Client;
+namespace Orbel\Filesystem;
 
 use Iterator;
 use Orbel\Persistence\Backup\BackupStore;
