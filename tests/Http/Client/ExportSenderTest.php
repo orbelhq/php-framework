@@ -10,6 +10,11 @@ use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Observability\FailureExport;
 use Orbel\Observability\SentryAddress;
+use Orbel\Observability\ServiceResource;
+use Orbel\Observability\Span;
+use Orbel\Observability\SpanKind;
+use Orbel\Observability\TraceContext;
+use Orbel\Observability\TraceExport;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Observability\Reports;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -35,6 +40,24 @@ final class ExportSenderTest extends TestCase
         self::assertSame('application/x-sentry-envelope', $first?->header('Content-Type'));
         self::assertStringContainsString('sentry_key=k1', $first->header('X-Sentry-Auth'));
         self::assertStringContainsString('{"a":1}', $first->body);
+    }
+
+    public function testSaysThatTwoSilentServicesFailBeforeItsThreadIsStopped(): void
+    {
+        $silent = stream_socket_server('tcp://127.0.0.1:0');
+        $host = $silent === false ? '' : (string) stream_socket_get_name($silent, remote: false);
+        $request = new HttpRequest(Service::client([$host]));
+        $logs = Reader::ofTheLogs();
+        $failures = new FailureExport(SentryAddress::of("http://k1@{$host}/42"));
+        $traces = TraceExport::to("http://{$host}", new ServiceResource());
+        $failures->keep('{"a":1}');
+        $traces->keep([new Span(TraceContext::from(''), 'GET', SpanKind::Client, 0, 5, [])]);
+        $start = hrtime(true);
+
+        new ExportSender([$failures, $traces], $request)->send();
+
+        self::assertLessThan(10.0, (hrtime(true) - $start) / 1_000_000_000);
+        self::assertSame(['sentry.failed', 'otlp.failed'], array_column($logs->lines(), 'event.name'));
     }
 
     #[TestWith([500], 'fails')]

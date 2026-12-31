@@ -83,11 +83,14 @@ final class Route
      */
     public private(set) array $headers = [];
 
-    /** @param class-string $action */
+    /** @internal */
+    public private(set) ?WebhookService $webhook = null;
+
+    /** @param ?class-string $action null when a webhook chooses it by its type */
     private function __construct(
         public readonly string $method,
         public readonly string $path,
-        public readonly string $action,
+        public readonly ?string $action,
         public readonly string $actionMethod,
         public readonly int $status,
         public readonly bool $isRead = false,
@@ -132,6 +135,24 @@ final class Route
     public static function search(string $path, string $action, string $actionMethod): self
     {
         return new self('POST', "{$path}/search", $action, $actionMethod, 200, true);
+    }
+
+    /**
+     * The signature of the service says who calls, so nobody signs in.
+     *
+     * @internal
+     */
+    public static function webhook(string $path, WebhookService $service): void
+    {
+        $route = new self('POST', $path, null, 'run', 204);
+        $route->isPublic = true;
+        $route->webhook = $service;
+    }
+
+    /** @internal the one that always answers, null for a webhook */
+    public function call(): ?ActionMethod
+    {
+        return $this->action === null ? null : ActionMethod::of($this->action, $this->actionMethod);
     }
 
     /**

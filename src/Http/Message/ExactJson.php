@@ -28,6 +28,27 @@ final class ExactJson
         return new self($text)->value();
     }
 
+    /**
+     * @return array<mixed> an object or a list, where a number that is not an int is the text of its digits
+     * @throws JsonException
+     */
+    public static function readArrays(string $text): array
+    {
+        $read = self::inArrays(self::read($text));
+
+        return is_array($read) ? $read : throw new JsonException('Not an object or a list.');
+    }
+
+    private static function inArrays(mixed $read): mixed
+    {
+        return match (true) {
+            $read instanceof stdClass => array_map(self::inArrays(...), get_object_vars($read)),
+            is_array($read) => array_map(self::inArrays(...), $read),
+            $read instanceof JsonNumber => $read->digits,
+            default => $read,
+        };
+    }
+
     private function value(): mixed
     {
         $this->skipSpaces();

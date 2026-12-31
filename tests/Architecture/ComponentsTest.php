@@ -30,15 +30,15 @@ final class ComponentsTest extends TestCase
         'Discovery' => [
             'Application', 'Cache', 'Config', 'Console', 'Domain', 'Http/Client', 'Http/Message', 'Http/Server',
             'Jobs', 'Lock',
-            'Observability', 'Persistence', 'Routing', 'Security',
+            'Observability', 'Persistence', 'Routing', 'Security', 'Webhooks',
         ],
         'Domain' => [],
         'Files' => [],
         'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Observability', 'Validation'],
         'Http/Message' => ['Validation'],
         'Http/Server' => [
-            'Application', 'Cache', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Observability',
-            'Persistence', 'Routing', 'Security', 'Validation',
+            'Application', 'Cache', 'Config', 'Decimal', 'Domain', 'Http/Client', 'Http/Message', 'Lock',
+            'Observability', 'Persistence', 'Routing', 'Security', 'Validation', 'Webhooks',
         ],
         'Jobs' => [
             'Application', 'Clock', 'Domain', 'Http/Client', 'Http/Message', 'Lock', 'Observability', 'Persistence',
@@ -47,7 +47,9 @@ final class ComponentsTest extends TestCase
         'Lock' => ['Cache', 'Clock', 'Observability', 'Persistence'],
         'Observability' => [],
         'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
-        'Routing' => ['Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
+        'Routing' => [
+            'Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security', 'Validation',
+        ],
         'Security' => ['Application', 'Cache', 'Clock', 'Domain', 'Observability', 'Persistence'],
         // A test runs the whole project, so it needs the class that connects the folders.
         'Testing' => [
@@ -55,6 +57,7 @@ final class ComponentsTest extends TestCase
             'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Security',
         ],
         'Validation' => ['Application', 'Decimal', 'Domain'],
+        'Webhooks' => ['Config', 'Http/Message', 'Persistence', 'Routing', 'Validation'],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void

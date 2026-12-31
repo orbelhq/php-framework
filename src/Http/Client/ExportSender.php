@@ -15,7 +15,8 @@ use Orbel\Observability\ExportMessage;
  */
 final readonly class ExportSender
 {
-    private const int SECONDS_FOR_A_SERVICE = 5;
+    /** For two services, less than the 10 seconds that a thread has after an answer. */
+    private const int SECONDS_FOR_A_SERVICE = 4;
 
     /** Of the time that the system gives before it kills the program (P11). */
     private const int SECONDS_BEFORE_THE_END = 2;

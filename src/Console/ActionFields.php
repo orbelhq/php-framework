@@ -6,13 +6,11 @@ namespace Orbel\Console;
 
 use InvalidArgumentException;
 use Orbel\Routing\ActionMethod;
-use Orbel\Routing\ActionSignature;
+use Orbel\Routing\NamedArguments;
 use Orbel\Validation\Fault;
 use Orbel\Validation\Faults;
 use Orbel\Validation\FieldPath;
-use Orbel\Validation\ObjectReader;
 use Orbel\Validation\TypeReader;
-use Orbel\Validation\ValueReader;
 
 /**
  * Reads the fields of an action, written as `name=value`.
@@ -21,22 +19,12 @@ use Orbel\Validation\ValueReader;
  */
 final readonly class ActionFields
 {
-    /**
-     * @param array<string, ValueReader> $values the parameters that hold one value, by name
-     * @param ?ObjectReader $input the fields of the last parameter
-     */
-    private function __construct(private array $values, private ?ObjectReader $input) {}
+    private function __construct(private NamedArguments $fields) {}
 
     /** @param int $maxPage the most items that a page can hold */
     public static function of(ActionMethod $method, int $maxPage): self
     {
-        $signature = ActionSignature::withoutAddress($method);
-        $texts = new TypeReader(true, $maxPage);
-
-        return new self(
-            array_map($texts->value(...), $signature->address),
-            $signature->hasInput() ? $texts->input($signature->input) : null,
-        );
+        return new self(NamedArguments::of($method, new TypeReader(true, $maxPage)));
     }
 
     /**
@@ -46,15 +34,7 @@ final readonly class ActionFields
     public function read(array $sent): array
     {
         $faults = new Faults();
-        $path = new FieldPath($faults);
-        $arguments = $this->values($sent, $path);
-        $others = array_diff_key($sent, $this->values);
-
-        if ($this->input !== null) {
-            $arguments[] = $this->input->read((object) $others, $path);
-        } else {
-            self::refuseUnknown($others, $path);
-        }
+        $arguments = $this->fields->read($sent, new FieldPath($faults));
 
         return $faults->all === [] ? $arguments : throw self::refusal($faults);
     }
@@ -84,33 +64,6 @@ final readonly class ActionFields
         }
 
         return $sent;
-    }
-
-    /**
-     * @param array<string> $sent
-     * @return list<mixed>
-     */
-    private function values(array $sent, FieldPath $path): array
-    {
-        $values = [];
-
-        foreach ($this->values as $name => $reader) {
-            if (isset($sent[$name])) {
-                $values[] = $reader->read($sent[$name], $path->in($name));
-            } else {
-                $path->in($name)->refuse('required', 'is required');
-            }
-        }
-
-        return $values;
-    }
-
-    /** @param array<string> $others */
-    private static function refuseUnknown(array $others, FieldPath $path): void
-    {
-        foreach (array_keys($others) as $name) {
-            $path->in($name)->refuse(Fault::UNKNOWN_FIELD, 'is not known');
-        }
     }
 
     private static function refusal(Faults $faults): InvalidArgumentException

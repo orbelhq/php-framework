@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http\Server;
+
+use Closure;
+use LogicException;
+use Orbel\Config\Settings;
+use Orbel\Routing\ActionMethod;
+use Orbel\Routing\Route;
+use Orbel\Routing\RouteTransaction;
+use Orbel\Routing\WebhookService;
+use Orbel\Webhooks\ReceivedWebhooks;
+use Orbel\Webhooks\WebhookVerifier;
+
+/**
+ * Builds at the start all that a route names, so that no request finds a mistake of the project.
+ *
+ * @internal
+ */
+final readonly class EndpointBuilder
+{
+    /** @param Closure(class-string): object $build gives a class of the project */
+    public function __construct(
+        private Closure $build,
+        private Settings $settings,
+        private ActionRunner $runner,
+        private RouteTransaction $transaction,
+        private ReceivedWebhooks $received,
+    ) {}
+
+    public function of(Route $route): Endpoint
+    {
+        $call = $route->call();
+
+        return match (true) {
+            $call !== null => $this->ofAction($route, $call),
+            $route->webhook !== null => $this->ofWebhook($route, $route->webhook),
+            default => throw new LogicException("{$route->path} has no action."),
+        };
+    }
+
+    public function ofAction(Route $route, ActionMethod $call): ActionEndpoint
+    {
+        return ActionEndpoint::of($route, $call, $this->build, $this->runner);
+    }
+
+    /** @param list<class-string> $names */
+    public function middlewares(array $names): Middlewares
+    {
+        return Middlewares::of($names, $this->build);
+    }
+
+    private function ofWebhook(Route $route, WebhookService $service): WebhookEndpoint
+    {
+        return new WebhookEndpoint(
+            $route,
+            WebhookVerifier::of($service, $this->settings, $this->build),
+            array_map(fn(string $action): WebhookAction => WebhookAction::of($action, $this->build), $service->actions),
+            $this->transaction,
+            $this->received,
+        );
+    }
+}

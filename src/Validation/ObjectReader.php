@@ -9,7 +9,6 @@ use Orbel\Domain\Error\Invalid;
 use Override;
 use ReflectionClass;
 use ReflectionProperty;
-use stdClass;
 
 /** @internal */
 final readonly class ObjectReader implements ValueReader
@@ -35,13 +34,21 @@ final readonly class ObjectReader implements ValueReader
     #[Override]
     public function read(mixed $sent, FieldPath $path): ?object
     {
-        if (!$sent instanceof stdClass) {
+        $fields = $this->sender->objectIn($sent);
+
+        if ($fields === null) {
             $path->refuse('wrong_type', 'must be an object');
 
             return null;
         }
 
-        $given = $this->sender->fieldsOf(get_object_vars($sent), $this->fields);
+        return $this->readFields($fields, $path);
+    }
+
+    /** @param array<mixed> $sent by name */
+    public function readFields(array $sent, FieldPath $path): ?object
+    {
+        $given = $this->sender->fieldsOf($sent, $this->fields);
         $values = $this->values($given, $path);
 
         $ofTheParts = array_column($this->parts, 'fields');

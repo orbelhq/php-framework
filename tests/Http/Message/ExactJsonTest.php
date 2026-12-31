@@ -55,4 +55,18 @@ final class ExactJsonTest extends TestCase
 
         ExactJson::read(str_repeat('[', 5_000) . str_repeat(']', 5_000));
     }
+
+    public function testGivesTheSameThingInArrays(): void
+    {
+        $json = '{"a":{"b":1.50,"c":[2,{"d":null}]}}';
+
+        self::assertSame(['a' => ['b' => '1.50', 'c' => [2, ['d' => null]]]], ExactJson::readArrays($json));
+    }
+
+    public function testRefusesArraysOfASingleValue(): void
+    {
+        $this->expectException(JsonException::class);
+
+        ExactJson::readArrays('"text"');
+    }
 }

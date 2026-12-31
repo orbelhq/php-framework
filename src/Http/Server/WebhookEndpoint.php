@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Http\Server;
+
+use Closure;
+use Orbel\Application\Caller;
+use Orbel\Http\Message\Body;
+use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Http\Message\Problem;
+use Orbel\Observability\RequestStep;
+use Orbel\Routing\Route;
+use Orbel\Routing\RouteTransaction;
+use Orbel\Webhooks\ReceivedWebhook;
+use Orbel\Webhooks\ReceivedWebhooks;
+use Orbel\Webhooks\WebhookRequest;
+use Orbel\Webhooks\WebhookVerifier;
+use Override;
+
+/**
+ * Answers a service: its signature replaces the session (B14).
+ *
+ * @internal
+ */
+final readonly class WebhookEndpoint implements Endpoint
+{
+    /** @param array<string, WebhookAction> $actions by type of webhook */
+    public function __construct(
+        private Route $route,
+        private WebhookVerifier $verifier,
+        private array $actions,
+        private RouteTransaction $transaction,
+        private ReceivedWebhooks $received,
+    ) {}
+
+    #[Override]
+    public function admit(RequestScope $scope, Caller $caller): AdmittedRequest
+    {
+        if (!$this->inTurn($scope, fn(): bool => $this->isSigned($scope, $caller))) {
+            throw self::notSigned();
+        }
+
+        return new AdmittedRequest(
+            Caller::system($caller->now, $caller->address),
+            fn(IncomingRequest $seen): OutgoingResponse => $this->serve($scope, $seen->caller),
+        );
+    }
+
+    private function isSigned(RequestScope $scope, Caller $caller): bool
+    {
+        try {
+            return $this->message($scope, $caller) !== null;
+        } catch (Problem) {
+            // The message is wrong, not its signature: the step that reads it says so.
+            return true;
+        }
+    }
+
+    /** Reads the message again: kept during the middlewares, it would hold its memory out of its turn (M3). */
+    private function serve(RequestScope $scope, Caller $caller): OutgoingResponse
+    {
+        $scope->steps->enter(RequestStep::Input);
+
+        return $this->inTurn($scope, function () use ($scope, $caller): OutgoingResponse {
+            $webhook = $this->message($scope, $caller) ?? throw self::notSigned();
+            $action = $this->actions[$webhook->type] ?? null;
+
+            if ($action !== null) {
+                $work = $action->receiving($webhook, $caller);
+                $scope->steps->enter(RequestStep::Transaction);
+                $this->transaction->run($this->route, fn(): mixed => $this->isNew($webhook, $caller)
+                    ? $scope->inAction($work)
+                    : null);
+            }
+
+            return new OutgoingResponse(204);
+        });
+    }
+
+    private function isNew(ReceivedWebhook $webhook, Caller $caller): bool
+    {
+        return $this->received->add($this->route->path, $webhook->id, $caller->now);
+    }
+
+    private function message(RequestScope $scope, Caller $caller): ?ReceivedWebhook
+    {
+        $request = $scope->request;
+        $body = Body::text($request, $this->route->maxBytes);
+
+        return $this->verifier->verify(new WebhookRequest($body, $caller->now, $request->header(...)));
+    }
+
+    private static function notSigned(): Problem
+    {
+        return Problem::unauthenticated('This webhook is not signed as expected.');
+    }
+
+    /**
+     * @template T
+     * @param Closure(): T $work
+     * @return T
+     */
+    private function inTurn(RequestScope $scope, Closure $work): mixed
+    {
+        return LargeBodies::atOnce()->run($scope->request, $this->route->maxBytes, $work);
+    }
+}

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Closure;
-use Orbel\Application\Caller;
-use Orbel\Http\Message\Accept;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
@@ -70,15 +67,16 @@ final readonly class App
     private function response(RequestScope $scope): OutgoingResponse
     {
         try {
-            $caller = $this->caller($scope);
+            $admitted = $this->admitted($scope);
         } catch (Throwable $error) {
             return self::refusal($error);
         }
 
         $scope->steps->enter(RequestStep::Middlewares);
-        $seen = new IncomingRequest($scope->match->route->path, $caller, $scope->request->header(...));
-        $answer = function () use ($scope, $seen): OutgoingResponse {
-            $response = $this->answer($scope, $seen);
+        $request = $scope->request;
+        $seen = new IncomingRequest($scope->match->route->path, $admitted->caller, $request->header(...));
+        $answer = static function () use ($scope, $seen, $admitted): OutgoingResponse {
+            $response = self::answer($scope, $seen, $admitted);
             $scope->steps->enter(RequestStep::Middlewares);
 
             return $response;
@@ -87,91 +85,29 @@ final readonly class App
         return $this->endpoints->throughMiddlewares($scope->match, $seen, $answer);
     }
 
-    private function caller(RequestScope $scope): Caller
+    private function admitted(RequestScope $scope): AdmittedRequest
     {
         $request = $scope->request;
         $scope->steps->enter(RequestStep::Caller);
-        $caller = $this->callers->caller($request->header('Authorization'), $request->clientIp);
+        $caller = $this->callers->caller($scope->authorization(), $request->clientIp);
         $scope->steps->enter(RequestStep::DefaultLimit);
         $scope->limits->countForEveryRoute($caller);
 
-        if ($caller->id === '' && !$scope->match->route->isPublic) {
-            $asked = ['WWW-Authenticate' => 'Bearer'];
-
-            throw new Problem(401, 'unauthenticated', 'Sign in to use this address.', headers: $asked);
-        }
-
-        return $caller;
+        return $this->endpoints->of($scope->match)->admit($scope, $caller);
     }
 
-    private function answer(RequestScope $scope, IncomingRequest $seen): OutgoingResponse
-    {
+    private static function answer(
+        RequestScope $scope,
+        IncomingRequest $seen,
+        AdmittedRequest $admitted,
+    ): OutgoingResponse {
         try {
-            return $this->serve($scope, $seen);
+            return ($admitted->answer)($seen);
         } catch (Throwable $error) {
             self::logInvalidInput($scope, $seen, $error);
 
             return self::refusal($error);
         }
-    }
-
-    private function serve(RequestScope $scope, IncomingRequest $seen): OutgoingResponse
-    {
-        [$request, $match, $caller] = [$scope->request, $scope->match, $seen->caller];
-        $endpoint = $this->endpoints->of($match);
-
-        $scope->steps->enter(RequestStep::Guards);
-        $endpoint->guards->check($seen);
-
-        $scope->steps->enter(RequestStep::Input);
-        Accept::check($request->header('Accept'));
-
-        return LargeBodies::atOnce()->run(
-            $request,
-            $match->route->maxBytes,
-            fn(): OutgoingResponse => $this->serveInput($scope, $caller),
-        );
-    }
-
-    private function serveInput(RequestScope $scope, Caller $caller): OutgoingResponse
-    {
-        $input = $this->endpoints->of($scope->match)->input->read($scope->request, $scope->match->values);
-        $preconditions = $this->runner->readPreconditions($scope, $caller);
-
-        $scope->steps->enter(RequestStep::RouteLimits);
-        $scope->limits->countForThisRoute($caller, $input->fields());
-
-        $action = $this->action($scope, $caller, $input);
-        $run = function () use ($scope, $preconditions, $action): OutgoingResponse {
-            $scope->steps->enter(RequestStep::Transaction);
-
-            return $this->runner->run($scope->match->route, $preconditions, $action);
-        };
-
-        return $scope->limits->protectAccount($caller, $input->fields(), $run);
-    }
-
-    /** @return Closure(): OutgoingResponse */
-    private function action(RequestScope $scope, Caller $caller, Arguments $input): Closure
-    {
-        $endpoint = $this->endpoints->of($scope->match);
-
-        return static function () use ($scope, $endpoint, $caller, $input): OutgoingResponse {
-            $scope->steps->enter(RequestStep::Action);
-
-            try {
-                $shown = $endpoint->run($caller, $input);
-            } catch (Throwable $error) {
-                // The transaction is undone, and sometimes starts again.
-                $scope->steps->enter(RequestStep::Transaction);
-
-                throw $error;
-            }
-
-            $scope->steps->enter(RequestStep::Response);
-
-            return $endpoint->response($scope->request, $shown);
-        };
     }
 
     /** Only a refusal of the step that reads the request counts here, and a cursor, that the query reads (O12). */

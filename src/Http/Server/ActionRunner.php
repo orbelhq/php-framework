@@ -70,6 +70,8 @@ final readonly class ActionRunner
     /** Only an action with the name of a sign-in can open a session, and its answer holds the token. */
     private function keepsTheAnswerOf(Route $route): bool
     {
-        return $this->idempotency !== null && $route->isInTransaction && SignInMethod::of($route->action) === '';
+        $opensASession = SignInMethod::of((string) $route->action) !== '';
+
+        return $this->idempotency !== null && $route->isInTransaction && !$opensASession;
     }
 }

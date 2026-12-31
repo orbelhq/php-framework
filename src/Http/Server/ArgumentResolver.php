@@ -72,7 +72,7 @@ final readonly class ArgumentResolver
             if (!$isField || $isTaken) {
                 $reason = $isField
                     ? "another field already has the name {$name}"
-                    : "the input of {$route->action} has no field \${$field} that the address leaves free";
+                    : "{$signature->input} has no field \${$field} that the address leaves free";
 
                 throw new LogicException("{$route->path}: ->header('{$name}', '{$field}') is refused: {$reason} (E6).");
             }

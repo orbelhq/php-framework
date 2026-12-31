@@ -76,6 +76,11 @@ final class ProjectNeedsTest extends TestCase
         self::assertNotContains(TableModel::Cache, self::tables('/cache', ['CACHE_STORE' => 'redis']));
     }
 
+    public function testAsksForTheTableOfTheWebhooksWhenAServiceSendsThem(): void
+    {
+        self::assertContains(TableModel::ReceivedWebhooks, self::tables('/webhooks'));
+    }
+
     /**
      * @param array<string, string> $settings
      * @return list<TableModel>

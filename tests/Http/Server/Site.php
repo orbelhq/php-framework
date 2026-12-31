@@ -6,13 +6,14 @@ namespace Orbel\Tests\Http\Server;
 
 use Closure;
 use Orbel\Cache\RedisClient;
+use Orbel\Config\Settings;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
+use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
-use Orbel\Http\Server\Middlewares;
 use Orbel\Http\Server\Origins;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
@@ -27,8 +28,10 @@ use Orbel\Routing\Router;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Counters;
+use Orbel\Security\SignedInUsers;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Webhooks\ReceivedWebhooks;
 
 final readonly class Site
 {
@@ -38,34 +41,61 @@ final readonly class Site
 
     private string $clientIp;
 
-    /** @param Closure(): mixed $routes */
+    /**
+     * @param Closure(): mixed $routes
+     * @param array<string, string> $settings the ones of the project
+     */
     public function __construct(
         Closure $routes,
         ?TestDatabase $database = null,
         ?FeatureState $untouched = null,
         int $requestsPerMinute = 1_000_000,
         ?RedisClient $redis = null,
+        array $settings = [],
+        ?SignedInUsers $users = null,
     ) {
         $base = $database ?? TestDatabase::empty('sqlite:');
         $this->clock = new MovingClock();
         $this->clientIp = '203.0.113.7';
         $all = RouteCollector::in($routes, 'The test')->routes;
-        $build = static fn(string $class): object => new $class($base->database);
+        $idempotency = $redis === null
+            ? new SqlIdempotency($base->transaction, $this->clock)
+            : new RedisIdempotency($redis);
+        $runner = new ActionRunner(self::transaction($base), $idempotency, new CallTime());
+        $endpoints = self::endpoints($base, $runner, new Settings($settings));
+        $features = new Features($base->readSide, $untouched ?? FeatureState::off());
         $this->app = new App(
-            new Router($all, new Features($base->readSide, $untouched ?? FeatureState::off())),
-            new Endpoints($all, $build, Middlewares::of([], $build)),
-            new ActionRunner(
-                new RouteTransaction($base->transaction, $base->readSide),
-                $redis === null
-                    ? new SqlIdempotency($base->transaction, $this->clock)
-                    : new RedisIdempotency($redis),
-                new CallTime(),
-            ),
+            new Router($all, $features),
+            new Endpoints($all, $endpoints, $endpoints->middlewares([])),
+            $runner,
             new Readiness($base->check(), null),
-            new CallerCheck($this->clock, null),
-            new RateLimiter(Counters::inDatabase($base->transaction), $base->transaction, $requestsPerMinute, 12),
+            new CallerCheck($this->clock, $users),
+            self::limits($base, $requestsPerMinute),
             Origins::of(['https://shop.example.com']),
         );
+    }
+
+    private static function endpoints(TestDatabase $base, ActionRunner $runner, Settings $settings): EndpointBuilder
+    {
+        return new EndpointBuilder(
+            static fn(string $class): object => new $class($base->database),
+            $settings,
+            $runner,
+            self::transaction($base),
+            new ReceivedWebhooks($base->transaction),
+        );
+    }
+
+    private static function transaction(TestDatabase $base): RouteTransaction
+    {
+        return new RouteTransaction($base->transaction, $base->readSide);
+    }
+
+    private static function limits(TestDatabase $base, int $requestsPerMinute): RateLimiter
+    {
+        $counters = Counters::inDatabase($base->transaction);
+
+        return new RateLimiter($counters, $base->transaction, $requestsPerMinute, signInsPerIp: 12);
     }
 
     public function from(string $clientIp): self

@@ -88,7 +88,8 @@
         "orbel/routing": "self.version",
         "orbel/security": "self.version",
         "orbel/testing": "self.version",
-        "orbel/validation": "self.version"
+        "orbel/validation": "self.version",
+        "orbel/webhooks": "self.version"
     },
     "provide": {
         "psr/clock-implementation": "1.0",
@@ -121,6 +122,7 @@
             "KeptText\\": "tests/Witness/cache/faults/kept-text/src/",
             "LimitName\\": "tests/Witness/faults/limit-name/src/",
             "LimitText\\": "tests/Witness/faults/limit-text/src/",
+            "Market\\": "tests/Witness/webhooks/src/",
             "Missing\\": "tests/Witness/faults/missing/src/",
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
             "Pricing\\": "tests/Witness/cache/src/",

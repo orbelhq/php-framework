@@ -19,6 +19,11 @@ final class HttpResponseTest extends TestCase
         self::assertSame(['7', ''], [$response->header('X-Request-Id'), $response->header('ETag')]);
     }
 
+    public function testKeepsTheDigitsOfANumberWithAPoint(): void
+    {
+        self::assertSame(['amount' => '12.50'], new HttpResponse(200, '{"amount":12.50}')->json());
+    }
+
     #[TestWith([''], 'nothing')]
     #[TestWith(['<html>'], 'a page')]
     #[TestWith(['"text"'], 'one value')]

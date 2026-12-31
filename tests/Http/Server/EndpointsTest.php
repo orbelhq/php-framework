@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use Closure;
+use LogicException;
+use Orbel\Config\Settings;
+use Orbel\Http\Client\CallTime;
+use Orbel\Http\Server\ActionRunner;
+use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
-use Orbel\Http\Server\Middlewares;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
+use Orbel\Routing\RouteMatch;
+use Orbel\Routing\RouteTransaction;
+use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Library\AddBook;
 use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\RemoveBook;
+use Orbel\Webhooks\ReceivedWebhooks;
 use PHPUnit\Framework\TestCase;
 
 final class EndpointsTest extends TestCase
@@ -29,8 +38,37 @@ final class EndpointsTest extends TestCase
             return new $action();
         };
 
-        new Endpoints($routes, $build, Middlewares::of([], $build));
+        $endpoints = self::building($build);
+
+        new Endpoints($routes, $endpoints, $endpoints->middlewares([]));
 
         self::assertSame([AddBook::class, AddDraft::class, RemoveBook::class], $built);
+    }
+
+    public function testRefusesARouteThatWasNotThereAtTheStart(): void
+    {
+        $endpoints = self::building(static fn(string $action): object => new $action());
+        $declare = static fn(): Route => Route::post('/v1/books', AddBook::class);
+        $late = array_first(RouteCollector::in($declare, 'The test')->routes) ?? self::fail('No route.');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('This route was not there at the start.');
+
+        new Endpoints([], $endpoints, $endpoints->middlewares([]))->of(new RouteMatch($late, true, []));
+    }
+
+    /** @param Closure(class-string): object $build */
+    private static function building(Closure $build): EndpointBuilder
+    {
+        $base = TestDatabase::empty('sqlite:');
+        $transaction = new RouteTransaction($base->transaction, $base->readSide);
+
+        return new EndpointBuilder(
+            $build,
+            new Settings([]),
+            new ActionRunner($transaction, null, new CallTime()),
+            $transaction,
+            new ReceivedWebhooks($base->transaction),
+        );
     }
 }

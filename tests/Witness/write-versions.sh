@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes the versions of the witnesses `jobs` and `schedules`: each one is a copy with one difference.
+# Writes the versions of the witnesses `jobs`, `schedules` and `webhooks`: each one is a copy with one difference.
 set -eu
 cd "$(dirname "$0")"
 
@@ -57,3 +57,14 @@ mkdir schedules/faults
 mv two-schedules schedules/faults/
 
 mv without-statistics without-printing with-note-language in-any-order delayed-printing jobs/
+
+rm -rf webhooks/faults webhook-faults
+mkdir webhook-faults
+fault() {
+    cp -r webhooks "webhook-faults/$1"
+    sed -i "/webhooks.cards/$2" "webhook-faults/$1/src/Orders/EntryPoints/OrderRoutes.php"
+}
+fault no-type 's/->on(.*);$/;/'
+fault type-written-twice 's/\(->on(.*)\);$/\1\1;/'
+fault value-in-address 's#webhooks/cards#webhooks/cards/{shop}#'
+mv webhook-faults webhooks/faults
