@@ -19,7 +19,7 @@ final class SecuritySchemes
         'session' => [
             'type' => 'http',
             'scheme' => 'bearer',
-            'description' => 'The token that a sign in answers.',
+            'description' => 'The token that a user receives by signing in.',
         ],
         'apiKey' => [
             'type' => 'http',

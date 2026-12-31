@@ -18,6 +18,7 @@ use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Security\SignIn\FinishSignIn;
 use Orbel\Security\SignIn\Mfa;
+use Orbel\Security\TokenVerifier;
 use Orbel\Security\UserProvider;
 use Orbel\Tests\Security\Phones;
 use Override;
@@ -92,6 +93,18 @@ final readonly class KeyringPackage implements Package
     public function usesSessions(): bool
     {
         return true;
+    }
+
+    #[Override]
+    public function usesOutsideAccounts(): bool
+    {
+        return false;
+    }
+
+    #[Override]
+    public function tokenVerifier(): ?TokenVerifier
+    {
+        return null;
     }
 
     #[Override]

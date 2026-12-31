@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
+use Orbel\Clock\SystemClock;
+use Orbel\Security\CallerCheck;
+use Orbel\Security\TokenVerifier;
+use Orbel\Testing\TestUsers;
 use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Package\Directory\DirectoryTokens;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Redis\TestRedis;
 use Orbel\Tests\Security\Session\SessionCounter;
@@ -28,6 +33,30 @@ final class CallerCheckTest extends TestCase
         $caller = SessionCounter::on(TestDatabase::withCrates('sqlite:'))->caller();
 
         self::assertSame(['', '203.0.113.7'], [$caller->id, $caller->address]);
+    }
+
+    #[TestWith(['Bearer eyJh.ada==', 'ada'], 'a token of the company')]
+    #[TestWith(['bearer eyJh.ada==', 'ada'], 'the first word has no case')]
+    #[TestWith(['Bearer eyJh.tom==', ''], 'a wrong token')]
+    #[TestWith(['Bearer eyJh.system==', ''], 'the name that the core keeps for itself')]
+    #[TestWith(['Bearer eyJh.ada== eyJh.ada==', ''], 'two tokens')]
+    #[TestWith(['', ''], 'no token')]
+    public function testKnowsAUserWhoHasAnAccountInAnotherService(string $authorization, string $userId): void
+    {
+        $callers = new CallerCheck(new SystemClock(), null, new DirectoryTokens());
+
+        self::assertSame($userId, $callers->authenticate($authorization, '')->caller->id);
+    }
+
+    public function testDoesNotAskTheOtherServiceAboutAUserWhoIsAlreadyKnown(): void
+    {
+        $service = $this->createMock(TokenVerifier::class);
+        $service->expects($this->never())->method('findUserId');
+        $users = new TestUsers();
+
+        $known = new CallerCheck(new SystemClock(), $users, $service)->authenticate($users->signIn('ada'), '');
+
+        self::assertSame('ada', $known->caller->id);
     }
 
     public function testShowsATokenAndWhereItsSessionIs(): void

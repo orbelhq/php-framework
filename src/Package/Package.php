@@ -12,6 +12,7 @@ use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Routing\Route;
 use Orbel\Security\AccountPart;
 use Orbel\Security\SignIn\Mfa;
+use Orbel\Security\TokenVerifier;
 
 /**
  * What an official package adds to a project that writes its lines (K8, K10).
@@ -52,6 +53,12 @@ interface Package
 
     /** @return bool whether one of its actions receives `Sessions`, to open one or to end them */
     public function usesSessions(): bool;
+
+    /** @return bool whether the users have their account in another service, and so no session here */
+    public function usesOutsideAccounts(): bool;
+
+    /** @return ?TokenVerifier null when it does not know the tokens of another service */
+    public function tokenVerifier(): ?TokenVerifier;
 
     /** @return list<PackageTable> */
     public function tables(): array;

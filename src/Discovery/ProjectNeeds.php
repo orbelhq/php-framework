@@ -109,6 +109,13 @@ final readonly class ProjectNeeds
     private function withRoutesOfTheCore(array $routes): array
     {
         ApiKeyRoutes::refuseTwoWays($routes);
+
+        if ($this->packages->useOutsideAccounts()) {
+            OutsideAccountCheck::check($this, $routes);
+
+            return $routes;
+        }
+
         $routes = $this->keepsDevices() ? DeviceRoutes::addTo($routes) : $routes;
 
         if (SessionRoutes::isSignInAmong($routes)) {
@@ -121,7 +128,8 @@ final readonly class ProjectNeeds
         return $routes;
     }
 
-    private function keepsDevices(): bool
+    /** For the push notifications of the project. */
+    public function keepsDevices(): bool
     {
         return $this->pushAddresses === null && $this->channels->pushCompanies() !== null;
     }

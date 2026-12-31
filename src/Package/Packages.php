@@ -13,6 +13,7 @@ use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Routing\Route;
 use Orbel\Security\AccountPart;
 use Orbel\Security\SignIn\Mfa;
+use Orbel\Security\TokenVerifier;
 
 /**
  * The packages that the project uses, by their lines or by a route. The others bring nothing, even installed (K10).
@@ -92,6 +93,18 @@ final readonly class Packages
     public function useSessions(): bool
     {
         return array_any($this->used, static fn(Package $one): bool => $one->usesSessions());
+    }
+
+    public function useOutsideAccounts(): bool
+    {
+        return array_any($this->used, static fn(Package $one): bool => $one->usesOutsideAccounts());
+    }
+
+    public function tokenVerifier(): ?TokenVerifier
+    {
+        $given = array_map(static fn(Package $one): ?TokenVerifier => $one->tokenVerifier(), $this->used);
+
+        return array_find($given, static fn(?TokenVerifier $one): bool => $one !== null);
     }
 
     /** @return list<PackageTable> */
