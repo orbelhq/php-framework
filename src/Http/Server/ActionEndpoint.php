@@ -18,6 +18,7 @@ use Orbel\Http\Message\Request;
 use Orbel\Observability\RequestStep;
 use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
+use Orbel\Security\Authentication;
 use Orbel\Security\NewSession;
 use Override;
 
@@ -46,10 +47,18 @@ final readonly class ActionEndpoint implements Endpoint
     }
 
     #[Override]
-    public function admit(RequestScope $scope, Caller $caller): AdmittedRequest
+    public function admit(RequestScope $scope, Authentication $known): AdmittedRequest
     {
+        $caller = $known->caller;
+
         if ($caller->id === '' && !$this->route->isPublic) {
             throw Problem::unauthenticated('Sign in to use this address.');
+        }
+
+        if ($this->route->asksRecentLogin && !$known->isRecent()) {
+            RefusalLog::forbidden($caller, $this->route->path);
+
+            throw new Problem(403, 'recent_login_required', 'Sign in again to do this.');
         }
 
         return new AdmittedRequest(

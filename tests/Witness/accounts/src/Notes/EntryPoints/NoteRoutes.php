@@ -18,3 +18,4 @@ Route::get('/v1/notes/{noteId}', NoteQueries::class, 'getNote');
 Route::get('/v1/notes/{noteId}/copies', NoteQueries::class, 'getNote')->fromReplica();
 Route::get('/v1/note-counts', NoteQueries::class, 'countNotes')->public();
 Route::post('/v1/greetings', Greet::class, 204)->public();
+Route::post('/v1/recent-greetings', Greet::class, 204)->recentLogin();

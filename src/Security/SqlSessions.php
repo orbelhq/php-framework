@@ -21,7 +21,8 @@ final readonly class SqlSessions implements SessionStore
     private const string ADD = 'INSERT INTO user_sessions '
         . '(token_hash, id, user_id, method, device_name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)';
 
-    private const string HOLDER = 'SELECT user_id FROM user_sessions WHERE token_hash = ? AND ' . self::IS_OPEN;
+    private const string HOLDER = 'SELECT user_id, created_at FROM user_sessions '
+        . 'WHERE token_hash = ? AND ' . self::IS_OPEN;
 
     private const string FIRST_TOO_MANY = 'SELECT id, created_at FROM user_sessions WHERE user_id = ? AND id <> ? '
         . 'ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET ?';
@@ -56,11 +57,11 @@ final readonly class SqlSessions implements SessionStore
     }
 
     #[Override]
-    public function userId(string $tokenHash, DateTimeImmutable $now): string
+    public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser
     {
         $rows = $this->reads->rows(Statement::of(self::HOLDER, [$tokenHash, $now]));
 
-        return $rows === [] ? '' : $rows[0]->text('user_id');
+        return $rows === [] ? null : new SignedInUser($rows[0]->text('user_id'), $rows[0]->time('created_at'));
     }
 
     #[Override]

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Security;
 
 use Orbel\Tests\Cache\TestRedis;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -59,6 +60,46 @@ final class CallerCheckTest extends TestCase
         self::assertSame(401, $site->status('GET /v1/sessions', $token));
         self::assertSame(401, $site->trySignIn('ada', AccountSite::PASSWORD)->status);
         self::assertSame(201, $site->trySignIn('ada', 'the next one of Ada')->status);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testAsksARecentSignIn(string $server): void
+    {
+        $site = AccountSite::withUsers($server, 'ada');
+        $token = $site->signIn('ada');
+        self::assertSame(204, $site->status('POST /v1/recent-greetings', $token));
+
+        $transaction = $site->database->transaction;
+        $old = $site->database->hoursAgo(1);
+        $transaction->run(static fn() => $transaction->execute("UPDATE session_store SET since = '{$old}'"));
+        $transaction->run(static fn() => $transaction->execute("UPDATE user_sessions SET created_at = '{$old}'"));
+
+        $logs = Reader::ofTheLogs();
+        $refused = $site->call('POST /v1/recent-greetings', token: $token);
+        self::assertContains('authz_fail', array_column($logs->lines(), 'event.name'));
+        self::assertSame([403, 'recent_login_required'], [$refused->status, $refused->errorCode]);
+        self::assertSame(204, $site->status('POST /v1/recent-greetings', $site->signIn('ada')));
+        self::assertSame(401, $site->status('POST /v1/recent-greetings'));
+    }
+
+    public function testAsksARecentSignInWithTheSessionsInRedis(): void
+    {
+        $redis = TestRedis::empty();
+        $site = AccountSite::inRedis($redis, 'ada');
+        $token = $site->signIn('ada');
+        self::assertSame(204, $site->status('POST /v1/recent-greetings', $token));
+
+        $transaction = $site->database->transaction;
+        $old = $site->database->hoursAgo(1);
+        $transaction->run(static fn() => $transaction->execute("UPDATE session_store SET since = '{$old}'"));
+        $name = 'session:' . hash('sha256', $token);
+        $stored = $redis->server->get($name);
+        self::assertIsString($stored);
+        $session = (array) json_decode($stored, true);
+        $redis->server->set($name, (string) json_encode(array_replace($session, ['createdAt' => $old])));
+        apcu_clear_cache();
+
+        self::assertSame(403, $site->status('POST /v1/recent-greetings', $token));
     }
 
     public function testKeepsTheSessionsWhenTheActionRefuses(): void

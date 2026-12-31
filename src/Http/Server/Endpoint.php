@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Orbel\Application\Caller;
 use Orbel\Http\Message\Problem;
+use Orbel\Security\Authentication;
 
 /**
  * What answers at one address.
@@ -15,5 +15,5 @@ use Orbel\Http\Message\Problem;
 interface Endpoint
 {
     /** @throws Problem when this address does not accept who calls */
-    public function admit(RequestScope $scope, Caller $caller): AdmittedRequest;
+    public function admit(RequestScope $scope, Authentication $known): AdmittedRequest;
 }

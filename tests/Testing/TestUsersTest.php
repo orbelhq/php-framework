@@ -17,11 +17,11 @@ final class TestUsersTest extends TestCase
 
         $token = BearerToken::in($users->signIn('ann'));
 
-        self::assertSame('ann', $users->userId($token->hash ?? '', new DateTimeImmutable()));
+        self::assertSame('ann', $users->find($token->hash ?? '', new DateTimeImmutable())?->id);
     }
 
     public function testKnowsNobodyElse(): void
     {
-        self::assertSame('', new TestUsers()->userId('other', new DateTimeImmutable()));
+        self::assertNull(new TestUsers()->find('other', new DateTimeImmutable()));
     }
 }

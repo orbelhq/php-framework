@@ -93,7 +93,7 @@ final readonly class SessionCounter
 
     public function caller(): Caller
     {
-        return $this->callers->caller('', '203.0.113.7');
+        return $this->callers->authenticate('', '203.0.113.7')->caller;
     }
 
     public function signIn(string $userId, ?Caller $caller = null): NewSession
@@ -159,7 +159,7 @@ final readonly class SessionCounter
 
     public function holder(string $token): string
     {
-        return $this->callers->caller("bearer {$token}", '203.0.113.7')->id;
+        return $this->callers->authenticate("bearer {$token}", '203.0.113.7')->caller->id;
     }
 
     /** @param int $total how many sessions this user has afterwards */

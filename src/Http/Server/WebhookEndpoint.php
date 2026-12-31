@@ -12,6 +12,7 @@ use Orbel\Http\Message\Problem;
 use Orbel\Observability\RequestStep;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
+use Orbel\Security\Authentication;
 use Orbel\Webhooks\ReceivedWebhook;
 use Orbel\Webhooks\ReceivedWebhooks;
 use Orbel\Webhooks\WebhookRequest;
@@ -35,14 +36,16 @@ final readonly class WebhookEndpoint implements Endpoint
     ) {}
 
     #[Override]
-    public function admit(RequestScope $scope, Caller $caller): AdmittedRequest
+    public function admit(RequestScope $scope, Authentication $known): AdmittedRequest
     {
+        $caller = Caller::system($known->caller->now, $known->caller->address);
+
         if (!$this->inTurn($scope, fn(): bool => $this->isSigned($scope, $caller))) {
             throw self::notSigned();
         }
 
         return new AdmittedRequest(
-            Caller::system($caller->now, $caller->address),
+            $caller,
             fn(IncomingRequest $seen): OutgoingResponse => $this->serve($scope, $seen->caller),
         );
     }

@@ -6,6 +6,7 @@ namespace Orbel\Testing;
 
 use DateTimeImmutable;
 use Orbel\Security\BearerToken;
+use Orbel\Security\SignedInUser;
 use Orbel\Security\SignedInUsers;
 use Override;
 
@@ -29,8 +30,8 @@ final class TestUsers implements SignedInUsers
     }
 
     #[Override]
-    public function userId(string $tokenHash, DateTimeImmutable $now): string
+    public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser
     {
-        return $this->ids[$tokenHash] ?? '';
+        return isset($this->ids[$tokenHash]) ? new SignedInUser($this->ids[$tokenHash], $now) : null;
     }
 }

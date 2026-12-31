@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Routing;
 
+use Orbel\Routing\FeatureState;
 use Orbel\Routing\FeatureStore;
 use Orbel\Routing\Route;
 use Orbel\Tests\Clock\MovingClock;
@@ -11,8 +12,10 @@ use Orbel\Tests\Http\Server\Site;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Library\AddBook;
+use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\BookQueries;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FeaturesTest extends TestCase
@@ -21,6 +24,30 @@ final class FeaturesTest extends TestCase
     protected function setUp(): void
     {
         Reader::ofTheLogs();
+    }
+
+    #[TestWith(['off', 404], 'on a server')]
+    #[TestWith(['on', 201], 'on the machine of a developer')]
+    public function testHidesAnAddressUntilItsFeatureIsOpen(string $state, int $status): void
+    {
+        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
+        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
+
+        self::assertSame($status, $site->call('POST /v1/books', '{"title":"Dune"}')->status);
+    }
+
+    #[TestWith(['off', '/v1/books/draft'], 'on a server')]
+    #[TestWith(['on', '/v1/books/b%201'], 'on the machine of a developer')]
+    public function testLetsAnotherActionAnswerUntilAFeatureIsOpen(string $state, string $location): void
+    {
+        $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)
+            ->public()
+            ->feature('new-books', AddDraft::class);
+        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
+
+        $response = $site->call('POST /v1/books', '{"title":"Dune"}');
+
+        self::assertSame($location, $response->headers['Location'] ?? '');
     }
 
     public function testFollowsAChangeInTwoSeconds(): void

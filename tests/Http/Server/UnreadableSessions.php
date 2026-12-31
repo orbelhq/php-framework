@@ -12,7 +12,7 @@ use Override;
 final readonly class UnreadableSessions implements SignedInUsers
 {
     #[Override]
-    public function userId(string $tokenHash, DateTimeImmutable $now): string
+    public function find(string $tokenHash, DateTimeImmutable $now): never
     {
         throw new SessionsUnavailable();
     }
