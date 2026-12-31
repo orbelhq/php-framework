@@ -15,8 +15,8 @@ final readonly class MigrationFolder
     private string $path;
 
     /**
-     * @param list<TableModel> $needed what the project uses of the core
-     * @param list<TableModel> $lent the ones that the core creates itself when the project does not hold them
+     * @param list<RequiredTable> $needed what the project uses of the core and of its packages
+     * @param list<RequiredTable> $lent the ones that the core creates itself when the project does not hold them
      */
     public function __construct(string $root, private array $needed, private array $lent)
     {
@@ -44,14 +44,20 @@ final readonly class MigrationFolder
      */
     private function lend(array $files): array
     {
-        $isMissing = static fn(TableModel $model): bool
-            => !array_any($files, static fn(string $file): bool => str_ends_with($file, "_{$model->value}"));
+        $isMissing = static fn(RequiredTable $table): bool
+            => !self::hasOneNamed(basename($table->file()), $files);
         $missing = array_filter($this->needed, $isMissing);
-        $refused = array_find($missing, fn(TableModel $model): bool => !in_array($model, $this->lent, true));
+        $refused = array_find($missing, fn(RequiredTable $table): bool => !in_array($table, $this->lent, true));
 
         return $refused === null
-            ? array_values(array_map(static fn(TableModel $model): string => $model->file(), $missing))
+            ? array_values(array_map(static fn(RequiredTable $table): string => $table->file(), $missing))
             : throw new LogicException($refused->advice());
+    }
+
+    /** @param list<string> $files */
+    private static function hasOneNamed(string $stub, array $files): bool
+    {
+        return array_any($files, static fn(string $file): bool => str_ends_with($file, "_{$stub}"));
     }
 
     /** A project made for one database keeps its tables in `migrations/postgresql/`, and starts on no other one. */

@@ -29,7 +29,7 @@ final class EntryPointsTest extends TestCase
         $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
         mkdir("{$root}/src", recursive: true);
 
-        self::assertSame([], new EntryPoints($root)->routeFiles());
+        self::assertSame([], new EntryPoints($root, [])->routeFiles());
     }
 
     public function testReadsTheFilesOfRoutesInTheSameOrderAndNoOther(): void
@@ -58,7 +58,7 @@ final class EntryPointsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage("{$root}/src/Shop/EntryPoints/{$file}: nobody reads this file.");
 
-        new EntryPoints($root);
+        new EntryPoints($root, []);
     }
 
     public function testNamesThePackageThatIsMissing(): void
@@ -69,7 +69,7 @@ final class EntryPointsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('needs the package auth, which is not installed. Run: orbel add auth (K10).');
 
-        new EntryPoints($root);
+        new EntryPoints($root, []);
     }
 
     #[TestWith(['final class'])]
@@ -81,7 +81,7 @@ final class EntryPointsTest extends TestCase
         $code = "<?php namespace Shop\\EntryPoints; {$kind} Language {}";
         $root = NewProject::with('src/Shop/EntryPoints/Headers/Language.php', $code);
 
-        self::assertSame([], new EntryPoints($root)->routeFiles());
+        self::assertSame([], new EntryPoints($root, [])->routeFiles());
     }
 
     public function testReadsAFileThatOnlyHasAGlobalMiddleware(): void
@@ -89,26 +89,26 @@ final class EntryPointsTest extends TestCase
         $code = '<?php Orbel\Routing\Route::globalMiddleware(' . OuterMiddleware::class . '::class);';
         $root = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', $code);
 
-        $files = new EntryPoints($root)->routeFiles();
+        $files = new EntryPoints($root, [])->routeFiles();
 
         self::assertSame([[OuterMiddleware::class]], array_column($files, 'globalMiddlewares'));
     }
 
     public function testReadsTheCompaniesOfTheNotifications(): void
     {
-        $lines = new EntryPoints(__DIR__ . '/../Witness/notifications')->channels()->byMethod;
+        $lines = new EntryPoints(__DIR__ . '/../Witness/notifications', [])->channels()->byMethod;
 
         self::assertSame(['toSms' => 5, 'toWhatsapp' => 1], array_map(count(...), $lines));
     }
 
     public function testNeedsNoCompanyWithoutANotification(): void
     {
-        self::assertSame([], new EntryPoints(__DIR__ . '/../Witness')->channels()->byMethod);
+        self::assertSame([], new EntryPoints(__DIR__ . '/../Witness', [])->channels()->byMethod);
     }
 
     public function testReadsTheListenersWithTheirDomain(): void
     {
-        $listeners = new EntryPoints(__DIR__ . '/../Witness/jobs')->listeners();
+        $listeners = new EntryPoints(__DIR__ . '/../Witness/jobs', [])->listeners();
 
         self::assertSame(
             ['Archives' => 'ArchiveNote', 'Printing' => 'PrintNote', 'Statistics' => 'CountNote'],
@@ -118,7 +118,7 @@ final class EntryPointsTest extends TestCase
 
     public function testReadsTheSchedulesWithTheirDomain(): void
     {
-        $schedules = new EntryPoints(__DIR__ . '/../Witness/schedules')->schedules();
+        $schedules = new EntryPoints(__DIR__ . '/../Witness/schedules', [])->schedules();
 
         self::assertSame(
             [
@@ -139,7 +139,7 @@ final class EntryPointsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('and a schedule in <Name>Schedules.php (F1).');
 
-        new EntryPoints($root)->listeners();
+        new EntryPoints($root, [])->listeners();
     }
 
     public function testRefusesAFolderThatIsNotAProject(): void
@@ -147,13 +147,13 @@ final class EntryPointsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('(L23)');
 
-        new EntryPoints(__DIR__);
+        new EntryPoints(__DIR__, []);
     }
 
     /** @return list<string> */
     private static function paths(string $root): array
     {
-        $routes = array_merge(...array_column(new EntryPoints($root)->routeFiles(), 'routes'));
+        $routes = array_merge(...array_column(new EntryPoints($root, [])->routeFiles(), 'routes'));
 
         return array_map(static fn(Route $route): string => $route->path, $routes);
     }

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b71a442e0a7e03fa1363038921c0f9a6",
+    "content-hash": "fb5d43a2facd2160b61710f091e93c40",
     "packages": [
         {
             "name": "dragonmantank/cron-expression",
@@ -2174,7 +2174,8 @@
         "ext-redis": "*",
         "ext-simplexml": "*",
         "ext-sockets": "*",
-        "ext-uri": "*"
+        "ext-uri": "*",
+        "composer-runtime-api": "^2.0"
     },
     "platform-dev": {
         "ext-tokenizer": "*"

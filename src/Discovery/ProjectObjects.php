@@ -18,11 +18,13 @@ use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Notifications\RegisterDevice;
 use Orbel\Observability\PsrLogger;
+use Orbel\Package\Services;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Outbox;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\SqlUnitOfWork;
+use Orbel\Security\Sessions;
 use Orbel\Webhooks\SendingKeys;
 use Orbel\Webhooks\SendWebhook;
 use Orbel\Webhooks\Webhooks;
@@ -53,7 +55,7 @@ final readonly class ProjectObjects
         $metrics = new EventMetrics($this->databases->metrics);
         $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners, $metrics);
 
-        return [
+        $objects = [
             Database::class => new Database($this->databases->transaction, $mappings, $outbox, $this->stores->files),
             Reads::class => $reads,
             UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
@@ -64,8 +66,20 @@ final readonly class ProjectObjects
             ...($this->needs->sendsWebhooks ? $this->sending($outbox) : []),
             ...($this->needs->acceptsApiKeys ? $this->ofTheApiKeys($reads) : []),
             ...$this->ofTheDevices(),
+        ];
+
+        return [
+            ...$this->needs->packages->addTo($objects, $this->lentToPackages()),
             ...$this->substitutes->objects,
         ];
+    }
+
+    private function lentToPackages(): Services
+    {
+        return new Services(
+            $this->databases->transaction,
+            fn(string $action): Sessions => $this->sessions->factory->sessionsFor($action, null),
+        );
     }
 
     /** @return array<class-string, object> what the addresses of `/v1/api-keys` do, and what a project calls */

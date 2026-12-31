@@ -1,0 +1,4 @@
+CREATE TABLE door_keys (
+    code VARCHAR(50) NOT NULL PRIMARY KEY,
+    user_id VARCHAR(50) NOT NULL
+);

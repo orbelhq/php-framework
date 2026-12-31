@@ -10,6 +10,8 @@ use Orbel\Jobs\JobCollector;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Schedule;
 use Orbel\Notifications\DeclaredChannels;
+use Orbel\Package\Package;
+use Orbel\Package\Packages;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteFile;
 
@@ -30,7 +32,8 @@ final readonly class EntryPoints
 
     private SourceFiles $sources;
 
-    public function __construct(string $root)
+    /** @param list<class-string<Package>> $installed the packages that can read a file of this folder */
+    public function __construct(string $root, private array $installed)
     {
         $this->sources = new SourceFiles($root);
 
@@ -46,7 +49,7 @@ final readonly class EntryPoints
     {
         $read = array_filter(
             $this->sources->ofLayer('EntryPoints'),
-            static fn(string $file): bool => self::isRead($file) || SourceFiles::classIn($file) !== '',
+            fn(string $file): bool => $this->isRead($file) || SourceFiles::classIn($file) !== '',
         );
 
         foreach (array_diff($this->sources->everyFileOf('EntryPoints'), $read) as $file) {
@@ -54,9 +57,14 @@ final readonly class EntryPoints
         }
     }
 
-    private static function isRead(string $file): bool
+    private function isRead(string $file): bool
     {
-        return array_any(
+        $isOfAPackage = array_any(
+            $this->installed,
+            static fn(string $package): bool => Packages::isOf($package, $file),
+        );
+
+        return $isOfAPackage || array_any(
             [self::ROUTES, self::LISTENERS, self::SCHEDULES],
             static fn(string $end): bool => str_ends_with($file, $end),
         );
@@ -74,6 +82,11 @@ final readonly class EntryPoints
     public function routeFiles(): array
     {
         return array_map(self::routesOf(...), $this->filesNamed(self::ROUTES));
+    }
+
+    public function packages(): Packages
+    {
+        return Packages::of($this->installed, $this->sources->ofLayer('EntryPoints'));
     }
 
     /** The project that writes to nobody has no such file. */

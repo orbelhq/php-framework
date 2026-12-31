@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence\Migration;
 
+use Override;
+
 /**
  * The stub that creates a table of the core. `orbel` copies it into the `migrations/` of a project, and only a test
  * runs it from `stubs/`.
  *
  * @internal
  */
-enum TableModel: string
+enum TableModel: string implements RequiredTable
 {
     case TransactionLocks = 'create_transaction_locks.sql';
 
@@ -84,12 +86,13 @@ enum TableModel: string
         self::SessionStore->value => 'orbel add auth',
     ];
 
+    #[Override]
     public function file(): string
     {
         return __DIR__ . "/stubs/{$this->value}";
     }
 
-    /** @return string what a developer reads when the project does not hold it */
+    #[Override]
     public function advice(): string
     {
         [$use, $command] = [self::USES[$this->value], self::COMMANDS[$this->value]];
