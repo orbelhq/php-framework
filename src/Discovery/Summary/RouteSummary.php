@@ -61,9 +61,10 @@ final readonly class RouteSummary
 
     public int $timeoutSeconds;
 
+    public ?DeprecationSummary $deprecation;
+
     public function __construct(Route $route)
     {
-        $files = self::filesOf($route);
         $this->domain = $route->domain;
         $this->method = $route->method;
         $this->path = $route->path;
@@ -79,10 +80,16 @@ final readonly class RouteSummary
         $this->otherwise = $route->feature?->otherwise()?->action;
         $this->limits = array_map(LimitSummary::of(...), $route->limits);
         $this->signInField = $route->signInField;
-        $this->files = FileSummary::listOf($files);
-        $this->maxBodyBytes = AcceptedFiles::maxBytesOfForm($files, $route->maxBytes);
+        $this->files = FileSummary::listOf(self::filesOf($route));
+        $this->maxBodyBytes = self::maxBodyBytesOf($route);
         $this->maxPageSize = $route->call()?->givesAPage() === true ? $route->maxItems : null;
         $this->timeoutSeconds = $route->timeoutSeconds;
+        $this->deprecation = $route->deprecation === null ? null : DeprecationSummary::of($route->deprecation);
+    }
+
+    private static function maxBodyBytesOf(Route $route): int
+    {
+        return AcceptedFiles::maxBytesOfForm(self::filesOf($route), $route->maxBytes);
     }
 
     /** @return array<string, File> by field */

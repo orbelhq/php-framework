@@ -27,7 +27,7 @@ final class RouteSummaryTest extends TestCase
         self::assertSame(['POST', '/v1/users', Access::SignedIn], [$route->method, $route->path, $route->access]);
         self::assertSame([CreateUser::class, 'run', 'Users'], [$route->action, $route->actionMethod, $route->domain]);
         self::assertSame([[], [], []], [$route->guards, $route->accepts, $route->files]);
-        self::assertSame([null, null], [$route->feature, $route->otherwise]);
+        self::assertSame([null, null, null], [$route->feature, $route->otherwise, $route->deprecation]);
         self::assertEquals((object) [], $route->webhookActions);
         self::assertSame([false, false, 30], [$route->recentLogin, $route->withoutMfa, $route->timeoutSeconds]);
     }
@@ -108,6 +108,17 @@ final class RouteSummaryTest extends TestCase
         $route = self::of(static fn(): Route => Route::post('/v1/documents', AddDocument::class)->maxBody('8 MB'));
 
         self::assertSame(9 << 20, $route->maxBodyBytes);
+    }
+
+    public function testShowsTheEndOfAnAddress(): void
+    {
+        $route = self::of(static fn(): Route => Route::post('/v1/users', CreateUser::class)
+            ->deprecated(since: '2026-01-15', until: '2026-06-30', guide: 'https://example.com/v2'));
+
+        self::assertSame(
+            '{"since":"2026-01-15","until":"2026-06-30","guide":"https://example.com/v2"}',
+            json_encode($route->deprecation, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+        );
     }
 
     public function testShowsThatAWebhookIsSigned(): void
