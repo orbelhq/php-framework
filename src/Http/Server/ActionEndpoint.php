@@ -55,6 +55,12 @@ final readonly class ActionEndpoint implements Endpoint
             throw Problem::unauthenticated('Sign in to use this address.');
         }
 
+        if (!$known->isAccepted($this->route->programs)) {
+            RefusalLog::forbidden($caller, $this->route->path);
+
+            throw new Problem(403, 'caller_not_accepted', 'A program cannot use this address. Sign in.');
+        }
+
         if ($this->route->asksRecentLogin && !$known->isRecent()) {
             RefusalLog::forbidden($caller, $this->route->path);
 
@@ -63,11 +69,11 @@ final readonly class ActionEndpoint implements Endpoint
 
         return new AdmittedRequest(
             $caller,
-            fn(IncomingRequest $seen): OutgoingResponse => $this->serve($scope, $seen),
+            fn(IncomingRequest $seen): OutgoingResponse => $this->serve($scope, $seen, $known),
         );
     }
 
-    private function serve(RequestScope $scope, IncomingRequest $seen): OutgoingResponse
+    private function serve(RequestScope $scope, IncomingRequest $seen, Authentication $known): OutgoingResponse
     {
         $scope->steps->enter(RequestStep::Guards);
         $this->guards->check($seen);
@@ -77,23 +83,24 @@ final readonly class ActionEndpoint implements Endpoint
         return LargeBodies::atOnce()->run(
             $scope->request,
             $this->route->maxBytes,
-            fn(): OutgoingResponse => $this->serveInput($scope, $seen->caller),
+            fn(): OutgoingResponse => $this->serveInput($scope, $known),
         );
     }
 
-    private function serveInput(RequestScope $scope, Caller $caller): OutgoingResponse
+    private function serveInput(RequestScope $scope, Authentication $known): OutgoingResponse
     {
+        $caller = $known->caller;
         $input = $this->input->read($scope->request, $scope->match->values);
         $preconditions = $this->runner->readPreconditions($scope, $caller);
         $scope->steps->enter(RequestStep::RouteLimits);
-        $scope->limits->countForThisRoute($caller, $input->fields());
+        $scope->limits->countForThisRoute($known, $input->fields());
         $run = function () use ($scope, $caller, $preconditions, $input): OutgoingResponse {
             $scope->steps->enter(RequestStep::Transaction);
 
             return $this->runner->run($this->route, $preconditions, fn() => $this->act($scope, $caller, $input));
         };
 
-        return $scope->limits->protectAccount($caller, $input->fields(), $run);
+        return $scope->limits->protectAccount($known, $input->fields(), $run);
     }
 
     private function act(RequestScope $scope, Caller $caller, Arguments $input): OutgoingResponse

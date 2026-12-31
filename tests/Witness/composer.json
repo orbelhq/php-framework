@@ -22,6 +22,7 @@
             "Market\\": "src/",
             "Missing\\": "src/",
             "NotAGuard\\": "src/",
+            "Payments\\": "src/",
             "Pricing\\": "src/",
             "Printshop\\": "src/",
             "RequestOrder\\": "src/",
@@ -35,6 +36,7 @@
     "scripts": {
         "post-autoload-dump": [
             "cp -r vendor accounts/",
+            "cp -r vendor api-keys/",
             "cp -r vendor cache/",
             "cp -r vendor cache/faults/kept-text/",
             "cp -r vendor empty/",

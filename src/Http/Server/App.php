@@ -12,7 +12,6 @@ use Orbel\Observability\RequestStep;
 use Orbel\Observability\Steps;
 use Orbel\Persistence\InvalidCursor;
 use Orbel\Routing\Router;
-use Orbel\Security\CallerCheck;
 use Throwable;
 
 /** @internal */
@@ -23,7 +22,7 @@ final readonly class App
         private Endpoints $endpoints,
         private ActionRunner $runner,
         private Readiness $readiness,
-        private CallerCheck $callers,
+        private CallerRecognition $callers,
         private RateLimiter $limits,
         private Origins $origins,
     ) {}
@@ -89,11 +88,14 @@ final readonly class App
     {
         $request = $scope->request;
         $scope->steps->enter(RequestStep::Caller);
-        $known = $this->callers->authenticate($scope->authorization(), $request->clientIp);
+        $known = $this->callers->of($scope->match->route, $scope->authorization(), $request->clientIp);
         $scope->steps->enter(RequestStep::DefaultLimit);
-        $scope->limits->countForEveryRoute($known->caller);
+        $scope->limits->countForEveryRoute($known);
 
-        return $this->endpoints->of($scope->match)->admit($scope, $known);
+        $admitted = $this->endpoints->of($scope->match)->admit($scope, $known);
+        $this->callers->noteUse($known);
+
+        return $admitted;
     }
 
     private static function answer(

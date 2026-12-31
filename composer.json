@@ -68,6 +68,7 @@
         "psr/simple-cache": "^3.0"
     },
     "replace": {
+        "orbel/api-keys": "self.version",
         "orbel/application": "self.version",
         "orbel/cache": "self.version",
         "orbel/clock": "self.version",
@@ -125,6 +126,7 @@
             "Market\\": "tests/Witness/webhooks/src/",
             "Missing\\": "tests/Witness/faults/missing/src/",
             "NotAGuard\\": "tests/Witness/faults/not-a-guard/src/",
+            "Payments\\": "tests/Witness/api-keys/src/",
             "Pricing\\": "tests/Witness/cache/src/",
             "Printshop\\": "tests/Witness/jobs/src/",
             "ScatteredMiddlewares\\": "tests/Witness/faults/scattered-middlewares/src/",

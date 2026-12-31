@@ -29,9 +29,7 @@ final class RouteCheck
             );
         }
 
-        if ($route->isPublic && $route->asksRecentLogin) {
-            throw self::refusal($route, 'nobody has to sign in there. Take ->public() or ->recentLogin() away (J30).');
-        }
+        self::checkCallers($route);
 
         $call = $route->call();
 
@@ -43,6 +41,25 @@ final class RouteCheck
                 'a webhook has an address without a value, and one type at least. '
                 . "Write ->on('payment.succeeded', MarkOrderPaid::class) (B14).",
             );
+        }
+    }
+
+    private static function checkCallers(Route $route): void
+    {
+        if ($route->isPublic && $route->asksRecentLogin) {
+            throw self::refusal($route, 'nobody has to sign in there. Take ->public() or ->recentLogin() away (J30).');
+        }
+
+        if ($route->programs === []) {
+            return;
+        }
+
+        if ($route->isPublic) {
+            throw self::refusal($route, 'anybody can call it. Take ->public() or ->accepts() away (J11).');
+        }
+
+        if ($route->asksRecentLogin) {
+            throw self::refusal($route, 'a program does not sign in. Take ->recentLogin() or ->accepts() away (J11).');
         }
     }
 

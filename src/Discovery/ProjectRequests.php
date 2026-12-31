@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Closure;
+use Orbel\ApiKeys\ApiKeyCallers;
 use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\ActionRunner;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\BusyServer;
+use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Origins;
@@ -20,7 +22,6 @@ use Orbel\Observability\Steps;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Router;
-use Orbel\Security\CallerCheck;
 use Orbel\Webhooks\ReceivedWebhooks;
 
 /**
@@ -37,7 +38,6 @@ final readonly class ProjectRequests
         private ProjectStores $stores,
         private ProjectSessions $sessions,
         private CallTime $callTime,
-        private Substitutes $substitutes,
     ) {}
 
     /** @param Closure(class-string): object $build */
@@ -59,10 +59,17 @@ final readonly class ProjectRequests
             $endpoints,
             $runner,
             $this->readiness(),
-            new CallerCheck($this->substitutes->clock, $this->substitutes->users ?? $this->sessions->stored),
+            new CallerRecognition($this->sessions->callers, $this->apiKeys()),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );
+    }
+
+    private function apiKeys(): ?ApiKeyCallers
+    {
+        return $this->needs->acceptsApiKeys
+            ? new ApiKeyCallers($this->databases->reads, $this->databases->transaction)
+            : null;
     }
 
     public function busyServer(): BusyServer

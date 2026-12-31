@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\ApiKeys\TooManyApiKeys;
 use Orbel\Cache\RedisUnavailable;
 use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\Conflict;
@@ -78,6 +79,7 @@ final class ExceptionMapper
     private static function security(Throwable $error): ?Problem
     {
         return match (true) {
+            $error instanceof TooManyApiKeys => new Problem(409, 'too_many_api_keys', $error->getMessage()),
             $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
             $error instanceof WrongCredentials => self::unauthorized($error),
             $error instanceof ConcurrencyLimitReached, $error instanceof RevocationUnfinished => Problem::busy(),

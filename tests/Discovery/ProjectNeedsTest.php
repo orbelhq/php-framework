@@ -76,6 +76,12 @@ final class ProjectNeedsTest extends TestCase
         self::assertNotContains(TableModel::Cache, self::tables('/cache', ['CACHE_STORE' => 'redis']));
     }
 
+    public function testAsksForTheTableOfTheApiKeysWhenARouteAcceptsThem(): void
+    {
+        self::assertContains(TableModel::ApiKeys, self::tables('/api-keys'));
+        self::assertNotContains(TableModel::ApiKeys, self::tables('/accounts'));
+    }
+
     public function testAsksForTheTableOfTheWebhooksWhenAServiceSendsThem(): void
     {
         self::assertContains(TableModel::ReceivedWebhooks, self::tables('/webhooks'));

@@ -14,6 +14,7 @@ enum SettingName: string
 
     case AllowedOrigins = 'ALLOWED_ORIGINS';
     case AllowedPrivateHosts = 'ALLOWED_PRIVATE_HOSTS';
+    case ApiKeyPrefix = 'API_KEY_PREFIX';
     case CacheStore = 'CACHE_STORE';
     case DatabaseConnections = 'DATABASE_CONNECTIONS';
     case DatabaseReplicaUrl = 'DATABASE_REPLICA_URL';

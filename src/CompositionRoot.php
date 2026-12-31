@@ -143,7 +143,6 @@ final readonly class CompositionRoot
             $this->stores,
             $this->sessions,
             $this->facades->callTime,
-            $this->substitutes,
         );
     }
 

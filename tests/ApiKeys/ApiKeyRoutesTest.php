@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\ApiKeys;
+
+use LogicException;
+use Orbel\ApiKeys\ApiKeyRoutes;
+use Orbel\ApiKeys\ApiKeys;
+use Orbel\Routing\Route;
+use Orbel\Routing\RouteCollector;
+use Orbel\Tests\Routing\Depot\AddCrate;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+
+final class ApiKeyRoutesTest extends TestCase
+{
+    public function testOpensItsAddressesAsSoonAsARouteAcceptsAKey(): void
+    {
+        self::assertSame(
+            ['/v1/crates', '/v1/api-keys', '/v1/api-keys', '/v1/api-keys/revoke-all', '/v1/api-keys/{apiKeyId}'],
+            array_column(ApiKeyRoutes::addTo(self::accepting(ApiKeys::class)), 'path'),
+        );
+    }
+
+    public function testOpensNoAddressWithoutIt(): void
+    {
+        self::assertSame(['/v1/crates'], array_column(ApiKeyRoutes::addTo(self::accepting()), 'path'));
+    }
+
+    public function testRefusesCallersThatNobodyKnows(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The core does not know the callers of stdClass.');
+
+        ApiKeyRoutes::addTo(self::accepting(stdClass::class));
+    }
+
+    /**
+     * @param class-string ...$programs
+     * @return list<Route>
+     */
+    private static function accepting(string ...$programs): array
+    {
+        return RouteCollector::in(static function () use ($programs): void {
+            $route = Route::post('/v1/crates', AddCrate::class, 201);
+            array_map($route->accepts(...), $programs);
+        }, 'The test')->routes;
+    }
+}
