@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 final class ShopTest extends TestCase
 {
-    private const string SHOP = __DIR__ . '/../../examples/shop';
+    private const string SHOP = __DIR__ . '/../../ai/shop';
 
     public function testThePublishedExamplePassesItsOwnTests(): void
     {

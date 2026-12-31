@@ -10,12 +10,12 @@ use RecursiveIteratorIterator;
 use RuntimeException;
 use SplFileInfo;
 
-/** A page of `ai/` that shows files of `examples/shop`, each one under its path. */
+/** A page of `ai/` that shows files of `ai/shop`, each one under its path. */
 final readonly class SkillPage
 {
     private const string PAGES = __DIR__ . '/../../ai';
 
-    private const string SHOP = __DIR__ . '/../../examples/shop/';
+    private const string SHOP = __DIR__ . '/../../ai/shop/';
 
     private const string SHOWN_FILE = '~^(#+ `(?<path>\S+)`\n\n)```(?<language>\w+)\n.*?^```$~ms';
 
