@@ -38,12 +38,12 @@ final class ApiKeyRoutesTest extends TestCase
         self::assertSame(['/v1/crates'], array_column(ApiKeyRoutes::addTo(self::accepting()), 'path'));
     }
 
-    public function testRefusesCallersThatNobodyKnows(): void
+    public function testLeavesTheOtherCallersToTheProject(): void
     {
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The core does not know the callers of stdClass.');
+        $routes = self::accepting(ApiKeys::class, stdClass::class);
 
-        ApiKeyRoutes::addTo(self::accepting(stdClass::class));
+        self::assertSame([stdClass::class], ApiKeyRoutes::callersOfTheProject($routes));
+        self::assertFalse(ApiKeyRoutes::areNeededBy(self::accepting(stdClass::class)));
     }
 
     public function testRefusesASimpleKeyWhereARequestMustBeSigned(): void
@@ -51,7 +51,7 @@ final class ApiKeyRoutesTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('(J57)');
 
-        ApiKeyRoutes::addTo(self::accepting(ApiKeys::class, SignedRequests::class));
+        ApiKeyRoutes::refuseTwoWays(self::accepting(ApiKeys::class, SignedRequests::class));
     }
 
     /**

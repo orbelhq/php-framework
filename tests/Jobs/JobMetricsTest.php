@@ -31,11 +31,11 @@ final class JobMetricsTest extends TestCase
     {
         $workshop = Workshop::selling(TestDatabase::withCrates($server), static function (): void {});
         $workshop->record('b1');
-        usleep(300_000);
+        self::happened($workshop, 'available_at', 2);
         $workshop->record('b2');
 
         self::assertStringContainsString("events_pending 2\n", self::text($workshop->base));
-        self::assertEqualsWithDelta(0.3, self::age($workshop->base), 0.25);
+        self::assertEqualsWithDelta(7_200, self::age($workshop->base), 60);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -44,10 +44,10 @@ final class JobMetricsTest extends TestCase
         $workshop = Workshop::selling(TestDatabase::withCrates($server), static function (): void {});
         $workshop->record('b1');
         $workshop->take();
-        usleep(300_000);
+        self::happened($workshop, 'first_attempt_at', 1);
 
         self::assertStringContainsString("events_pending 1\n", self::text($workshop->base));
-        self::assertEqualsWithDelta(0.3, self::age($workshop->base), 0.25);
+        self::assertEqualsWithDelta(3_600, self::age($workshop->base), 60);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

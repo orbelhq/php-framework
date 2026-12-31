@@ -21,30 +21,23 @@ final class ApiKeyRoutes
      */
     public static function addTo(array $routes): array
     {
-        $programs = array_merge(...array_column($routes, 'programs'));
-        $unknown = array_find(
-            $programs,
-            static fn(string $program): bool => !in_array($program, self::KNOWN, true),
-        );
-
-        if ($unknown !== null) {
-            throw new LogicException(
-                "The core does not know the callers of {$unknown}. "
-                . 'Write ApiKeys::class or SignedRequests::class (J7).',
-            );
-        }
-
-        array_walk($routes, self::refuseTwoWays(...));
-
         return self::areNeededBy($routes) ? [...$routes, ...self::ofTheCore()] : $routes;
     }
 
-    /** A simple key would open a route that asks for a signature. */
-    private static function refuseTwoWays(Route $route): void
+    /**
+     * A simple key would open a route that asks for a signature.
+     *
+     * @param list<Route> $routes the ones of a project
+     */
+    public static function refuseTwoWays(array $routes): void
     {
-        if (self::acceptSignedRequests([$route]) && array_unique($route->programs) !== [SignedRequests::class]) {
+        $isUnclear = static fn(Route $route): bool => self::acceptSignedRequests([$route])
+            && array_unique($route->programs) !== [SignedRequests::class];
+        $unclear = array_find($routes, $isUnclear);
+
+        if ($unclear !== null) {
             throw new LogicException(
-                "{$route->method} {$route->path}: a program signs its requests, or sends a key. "
+                "{$unclear->method} {$unclear->path}: a program signs its requests, or sends another proof. "
                 . 'Keep one ->accepts() (J57).',
             );
         }
@@ -53,13 +46,22 @@ final class ApiKeyRoutes
     /** @param list<Route> $routes the ones of a project */
     public static function areNeededBy(array $routes): bool
     {
-        return array_any($routes, static fn(Route $route): bool => $route->programs !== []);
+        return array_intersect(array_merge(...array_column($routes, 'programs')), self::KNOWN) !== [];
     }
 
     /** @param list<Route> $routes the ones of a project */
     public static function acceptSignedRequests(array $routes): bool
     {
         return in_array(SignedRequests::class, array_merge(...array_column($routes, 'programs')), true);
+    }
+
+    /**
+     * @param list<Route> $routes the ones of a project
+     * @return list<class-string> the other ones, that the core does not know
+     */
+    public static function callersOfTheProject(array $routes): array
+    {
+        return array_values(array_unique(array_diff(array_merge(...array_column($routes, 'programs')), self::KNOWN)));
     }
 
     /** @return list<Route> */

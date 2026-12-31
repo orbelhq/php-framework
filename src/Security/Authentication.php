@@ -31,10 +31,10 @@ final readonly class Authentication
         return $this->program === null || in_array($this->program->kind, $programs, true);
     }
 
-    /** @return string whose requests are counted together: each key has its own limit (J11) */
+    /** @return string whose requests are counted together: only a key has its own limit (J11) */
     public function partition(): string
     {
-        return $this->program === null ? PartitionKey::caller($this->caller) : "program:{$this->program->id}";
+        return $this->program?->id === null ? PartitionKey::caller($this->caller) : "program:{$this->program->id}";
     }
 
     public function isRecent(): bool

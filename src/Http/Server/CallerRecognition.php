@@ -10,7 +10,7 @@ use Orbel\Security\Authentication;
 use Orbel\Security\CallerCheck;
 
 /**
- * Says who calls: a signature, a session or a key.
+ * Says who calls: a signature, a session, a key, or what the project recognizes.
  *
  * @internal
  */
@@ -24,6 +24,7 @@ final readonly class CallerRecognition
         private CallerCheck $sessions,
         private ?ApiKeyCallers $apiKeys,
         private ?SignedRequests $signedRequests,
+        private ProjectCallers $ofTheProject,
     ) {}
 
     public function of(RequestScope $scope): Authentication
@@ -40,18 +41,20 @@ final readonly class CallerRecognition
 
         $known = $this->sessions->authenticate($scope->authorization(), $request->clientIp);
 
-        // A key opens no session, so a public route does not look at it (J11).
+        // Only a session is looked at on a public route (J11).
         if ($known->caller->id !== '' || $route->isPublic) {
             return $known;
         }
 
-        return $this->apiKeys?->authenticate($scope->authorization(), $known->caller) ?? $known;
+        return $this->apiKeys?->authenticate($scope->authorization(), $known->caller)
+            ?? $this->ofTheProject->authenticate($scope, $known->caller)
+            ?? $known;
     }
 
     /** Once the request is admitted: a refused one uses nothing. */
     public function noteUse(RequestScope $scope, Authentication $known): void
     {
-        if ($known->program === null) {
+        if ($known->program?->id === null) {
             return;
         }
 

@@ -44,6 +44,9 @@ final readonly class ProjectNeeds
 
     public bool $acceptsSignedRequests;
 
+    /** @var list<class-string> what recognizes callers in the project */
+    public array $ownCallers;
+
     public AccountClasses $accountClasses;
 
     /** @var ?class-string<PushAddresses> null when the core keeps the devices */
@@ -85,6 +88,7 @@ final readonly class ProjectNeeds
         $this->globalMiddlewares = self::globalMiddlewares($files);
         $this->acceptsApiKeys = ApiKeyRoutes::areNeededBy($routes);
         $this->acceptsSignedRequests = ApiKeyRoutes::acceptSignedRequests($routes);
+        $this->ownCallers = ApiKeyRoutes::callersOfTheProject($routes);
         $this->routes = $this->withRoutesOfTheCore($routes);
         $this->features = Feature::namesIn($this->routes);
         $this->listeners = $this->listeners($entryPoints);
@@ -104,11 +108,17 @@ final readonly class ProjectNeeds
      */
     private function withRoutesOfTheCore(array $routes): array
     {
+        ApiKeyRoutes::refuseTwoWays($routes);
         $routes = $this->keepsDevices() ? DeviceRoutes::addTo($routes) : $routes;
 
-        return SessionRoutes::isSignInAmong($routes)
-            ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
-            : SessionRoutes::refuseUnreachable($routes);
+        if (SessionRoutes::isSignInAmong($routes)) {
+            return SessionRoutes::addTo(ApiKeyRoutes::addTo($routes));
+        }
+
+        $isForSessions = static fn(Route $route): bool => ApiKeyRoutes::callersOfTheProject([$route]) === [];
+        SessionRoutes::refuseUnreachable(array_values(array_filter($routes, $isForSessions)));
+
+        return $routes;
     }
 
     private function keepsDevices(): bool

@@ -17,6 +17,7 @@ use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Origins;
+use Orbel\Http\Server\ProjectCallers;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Observability\StartStep;
@@ -56,7 +57,12 @@ final readonly class ProjectRequests
             $endpoints,
             $runner,
             $this->readiness(),
-            new CallerRecognition($this->sessions->callers, $this->apiKeys(), $this->signedRequests()),
+            new CallerRecognition(
+                $this->sessions->callers,
+                $this->apiKeys(),
+                $this->signedRequests(),
+                ProjectCallers::of($this->needs->ownCallers, $build),
+            ),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
         );

@@ -4,23 +4,20 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
+use DateTimeImmutable;
 use Orbel\ApiKeys\SignedRequests;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\CallerRecognition;
-use Orbel\Http\Server\RateLimiter;
-use Orbel\Http\Server\RequestScope;
-use Orbel\Observability\Steps;
-use Orbel\Routing\Route;
-use Orbel\Routing\RouteCollector;
-use Orbel\Routing\RouteMatch;
+use Orbel\Http\Server\ProjectCallers;
 use Orbel\Security\CallerCheck;
-use Orbel\Security\Counters;
+use Orbel\Security\SignedInUser;
+use Orbel\Security\SignedInUsers;
 use Orbel\Tests\ApiKeys\KeySite;
 use Orbel\Tests\ApiKeys\SigningPartner;
 use Orbel\Tests\Persistence\TestDatabase;
-use Orbel\Tests\Routing\Library\AddBook;
+use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -41,9 +38,30 @@ final class CallerRecognitionTest extends TestCase
             IncomingBody::of(''),
         );
 
-        $known = self::recognition($site->database)->of(self::scope($request, $site->database));
+        $scope = BookRequest::at(SignedRequests::class, $request, $site->database);
+        $known = self::recognition($site->database)->of($scope);
 
         self::assertSame($callerId, $known->caller->id);
+    }
+
+    public function testLooksAtTheSessionFirst(): void
+    {
+        $users = new class implements SignedInUsers {
+            #[Override]
+            public function find(string $tokenHash, DateTimeImmutable $now): SignedInUser
+            {
+                return new SignedInUser('ada', $now, 'password');
+            }
+        };
+        $database = TestDatabase::empty('sqlite:');
+        $token = 'Bearer ' . str_repeat('a', 43);
+        $request = new Request('POST', '/v1/books', ['authorization' => $token], IncomingBody::of(''));
+        $callers = new ProjectCallers([DoorCallers::class => new DoorCallers('tom')]);
+
+        $known = new CallerRecognition(new CallerCheck(new SystemClock(), $users), null, null, $callers)
+            ->of(BookRequest::at(DoorCallers::class, $request, $database));
+
+        self::assertSame('ada', $known->caller->id);
     }
 
     private static function recognition(TestDatabase $database): CallerRecognition
@@ -52,24 +70,7 @@ final class CallerRecognitionTest extends TestCase
             new CallerCheck(new SystemClock(), null),
             null,
             new SignedRequests($database->readSide, $database->transaction),
-        );
-    }
-
-    private static function scope(Request $request, TestDatabase $database): RequestScope
-    {
-        $route = RouteCollector::in(
-            static fn(): Route => Route::post('/v1/books', AddBook::class, 201)
-                ->accepts(SignedRequests::class)
-                ->header('X-Shop', 'shop'),
-            'The test',
-        )->routes[0] ?? self::fail('No route.');
-        $limiter = new RateLimiter(Counters::inDatabase($database->transaction), $database->transaction, 600, 100);
-
-        return new RequestScope(
-            $request,
-            new RouteMatch($route, isOpen: true, values: []),
-            $limiter->forRequest($route),
-            Steps::ofARequest(),
+            new ProjectCallers([]),
         );
     }
 }

@@ -123,6 +123,10 @@ final class RouteCheck
             return;
         }
 
+        if ($route->programs !== []) {
+            throw self::refusal($route, 'only a user opens a session. Take ->accepts() away (J11).');
+        }
+
         // It counts its own tries, and no field names the user.
         if ($call->action === FinishSignIn::class) {
             return;

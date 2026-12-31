@@ -98,6 +98,42 @@ final class ProjectNeedsTest extends TestCase
         new ProjectNeeds(new CoreSettings([]), new ProjectFolder($folder));
     }
 
+    public function testAcceptsAClosedRouteWhenTheProjectRecognizesItsCallers(): void
+    {
+        $folder = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', <<<'PHP'
+            <?php
+            final class OpenShop
+            {
+                public function run(Orbel\Application\Caller $caller): void {}
+            }
+            Orbel\Routing\Route::post('/v1/openings', OpenShop::class, 204)->accepts('StaffCallers');
+            PHP);
+
+        $needs = new ProjectNeeds(new CoreSettings([]), new ProjectFolder($folder));
+
+        self::assertSame(['StaffCallers'], $needs->ownCallers);
+        self::assertSame(['/v1/openings'], array_column($needs->routes, 'path'));
+    }
+
+    public function testRefusesTwoWaysToProveWhoCallsAlsoWhenNobodySignsIn(): void
+    {
+        $folder = NewProject::with('src/Shop/EntryPoints/ShopRoutes.php', <<<'PHP'
+            <?php
+            final class LockShop
+            {
+                public function run(Orbel\Application\Caller $caller): void {}
+            }
+            Orbel\Routing\Route::post('/v1/locks', LockShop::class, 204)
+                ->accepts(Orbel\ApiKeys\SignedRequests::class)
+                ->accepts('StaffCallers');
+            PHP);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('POST /v1/locks: a program signs its requests, or sends another proof.');
+
+        new ProjectNeeds(new CoreSettings([]), new ProjectFolder($folder));
+    }
+
     public function testAsksForTheTableOfTheCacheOnlyWhenTheDatabaseKeepsIt(): void
     {
         self::assertContains(TableModel::Cache, self::tables('/cache', ['CACHE_STORE' => 'database']));

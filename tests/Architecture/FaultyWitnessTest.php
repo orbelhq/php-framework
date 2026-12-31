@@ -9,6 +9,7 @@ use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\Steps;
+use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -35,14 +36,43 @@ final class FaultyWitnessTest extends TestCase
     #[TestWith(['unread-file', 'EntryPoints/Openings.php: nobody reads this file.'], 'a file with a wrong name')]
     public function testStopsTheStart(string $fault, string $sentence): void
     {
-        $settings = new CoreSettings([
-            'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
-            'TRUSTED_PROXIES' => 'none',
-        ]);
         $project = new ProjectFolder((string) realpath(__DIR__ . "/../Witness/faults/{$fault}"));
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($sentence);
+
+        self::start($project);
+    }
+
+    public function testNamesTheClassThatAsksForAnInnerClassOfTheCore(): void
+    {
+        $folder = NewProject::with('src/Doors/EntryPoints/DoorRoutes.php', <<<'PHP'
+            <?php
+            final readonly class DoorKeeper
+            {
+                public function __construct(private Orbel\Security\CallerCheck $callers) {}
+            }
+            final readonly class OpenDoor
+            {
+                public function __construct(private DoorKeeper $keeper) {}
+
+                public function run(Orbel\Application\Caller $caller): void {}
+            }
+            Orbel\Routing\Route::post('/v1/doors', OpenDoor::class, 204)->public();
+            PHP);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('OpenDoor > DoorKeeper > Orbel\Security\CallerCheck.');
+
+        self::start(new ProjectFolder($folder));
+    }
+
+    private static function start(ProjectFolder $project): void
+    {
+        $settings = new CoreSettings([
+            'DATABASE_URL' => TestDatabase::empty('sqlite:')->address,
+            'TRUSTED_PROXIES' => 'none',
+        ]);
 
         new CompositionRoot($settings, $project)->app(Steps::ofAStart());
     }
