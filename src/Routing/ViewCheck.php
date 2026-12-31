@@ -40,7 +40,9 @@ final class ViewCheck
 
     private static function checkIdentifier(Route $route, ActionMethod $call): void
     {
-        if (($route->status !== 201 && !$call->givesAPage()) || $call->shown() === [NewSession::class]) {
+        $isASignIn = in_array(NewSession::class, $call->shown(), true);
+
+        if (($route->status !== 201 && !$call->givesAPage()) || $isASignIn) {
             return;
         }
 

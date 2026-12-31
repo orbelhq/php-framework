@@ -19,46 +19,76 @@ final readonly class SessionFactory
 
     private SessionRevocations $revocations;
 
-    /** @param ?RedisClient $redis null when the database keeps the sessions */
+    private ?SecondProofs $secondProofs;
+
+    /**
+     * @param ?RedisClient $redis null when the database keeps the sessions
+     * @param ?Mfa $mfa null when the project asks no second proof
+     */
     public function __construct(
         private Transaction $transaction,
         ReadSide $reads,
         ClockInterface $clock,
-        private int $days,
-        int $perUser,
+        private SessionLimits $limits,
         public ChosenSessionStore $chosenStore,
         ?RedisClient $redis,
+        ?Mfa $mfa,
     ) {
-        $this->inRedis = $redis === null ? null : new RedisSessions($redis, $transaction, $chosenStore, $perUser);
-        $this->stored = $this->inRedis ?? new SqlSessions($transaction, $reads, $perUser);
+        $this->inRedis = $redis === null
+            ? null
+            : new RedisSessions($redis, $transaction, $chosenStore, $limits->perUser, $mfa?->openers());
+        $this->stored = $this->inRedis ?? new SqlSessions($transaction, $reads, $limits->perUser, $mfa?->openers());
         $this->revocations = new SessionRevocations($transaction, $clock);
+        $this->secondProofs = $mfa === null
+            ? null
+            : new SecondProofs($transaction, $mfa, new MfaEnrollments($transaction));
     }
 
     /** @param string $action the one that receives them: its name says how somebody signs in */
     public function sessionsFor(string $action, ?UserProvider $users): Sessions
     {
-        $method = SignInMethod::of($action);
-
         return new Sessions(
             $this->transaction,
             $this->stored,
             $this->revocations,
-            $this->chosenStore,
-            $this->days,
-            $method,
-            $users,
+            $this->opener($users),
+            $this->secondProofs,
+            $action,
         );
+    }
+
+    /** @return array<class-string, object> what the address of the second proof does, in a project that asks one */
+    public function secondProofAction(?UserProvider $users): array
+    {
+        return $this->secondProofs === null ? [] : [
+            FinishSignIn::class => new FinishSignIn($this->transaction, $this->secondProofs, $this->opener($users)),
+        ];
     }
 
     /** @return array<class-string, object> */
     public function coreActions(Reads $reads): array
     {
-        $list = $this->inRedis === null ? new SqlSessionList($reads) : new RedisSessionList($this->inRedis);
+        $list = $this->inRedis === null
+            ? new SqlSessionList($reads, $this->secondProofs?->mfa->openers())
+            : new RedisSessionList($this->inRedis);
 
         return [
             ListSessions::class => new ListSessions($list),
             SignOut::class => new SignOut($this->stored, $this->transaction),
             EndSession::class => new EndSession($this->stored, $this->transaction),
         ];
+    }
+
+    private function opener(?UserProvider $users): SessionOpener
+    {
+        return new SessionOpener(
+            $this->transaction,
+            $this->stored,
+            $this->revocations,
+            $this->chosenStore,
+            new MfaEnrollments($this->transaction),
+            $this->limits->days,
+            $users,
+        );
     }
 }

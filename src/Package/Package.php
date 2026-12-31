@@ -6,7 +6,9 @@ namespace Orbel\Package;
 
 use Closure;
 use Orbel\Persistence\Migration\RequiredTable;
+use Orbel\Persistence\Transaction;
 use Orbel\Routing\Route;
+use Orbel\Security\Mfa;
 
 /**
  * What an official package adds to a project that writes its lines (K8, K10).
@@ -32,6 +34,9 @@ interface Package
 
     /** @return list<RequiredTable> */
     public function tables(): array;
+
+    /** @return ?Mfa null when its lines ask no second proof */
+    public function mfa(Transaction $transaction): ?Mfa;
 
     /** @return array<class-string, object> the actions of its routes, and what a project can receive from it */
     public function objects(Services $core): array;

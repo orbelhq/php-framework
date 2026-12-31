@@ -8,9 +8,13 @@ use Closure;
 use LogicException;
 use Orbel\Config\CoreSettings;
 use Orbel\Notifications\PushDevices;
+use Orbel\Package\Services;
+use Orbel\Routing\MfaExemptions;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\ChosenSessionStore;
+use Orbel\Security\Mfa;
 use Orbel\Security\SessionFactory;
+use Orbel\Security\SessionLimits;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionStore;
 use Orbel\Security\UserProvider;
@@ -49,10 +53,10 @@ final readonly class ProjectSessions
             $transaction,
             $reads,
             $substitutes->clock,
-            $settings->sessionDays(),
-            $settings->sessionsPerUser(),
+            new SessionLimits($settings->sessionDays(), $settings->sessionsPerUser()),
             new ChosenSessionStore($transaction, $reads, $redis === null ? 'database' : 'redis'),
             $redis,
+            $this->mfa($needs),
         );
         $this->stored = $needs->opensSessions ? $this->factory->stored : null;
         $this->chosenStore = $needs->opensSessions ? $this->factory->chosenStore : null;
@@ -78,11 +82,40 @@ final readonly class ProjectSessions
      */
     public function sessionsFor(string $action, Closure $build): Sessions
     {
-        $users = $this->userProvider === null ? null : self::provider(
+        return $this->factory->sessionsFor($action, $this->users($build));
+    }
+
+    /**
+     * @param Closure(class-string): object $build
+     * @return array<class-string, object>
+     */
+    public function secondProofAction(Closure $build): array
+    {
+        return $this->factory->secondProofAction($this->users($build));
+    }
+
+    public function lentToPackages(): Services
+    {
+        return new Services(
+            $this->databases->transaction,
+            fn(string $action): Sessions => $this->factory->sessionsFor($action, null),
+        );
+    }
+
+    /** @return ?Mfa null when no package asks a second proof */
+    private function mfa(ProjectNeeds $needs): ?Mfa
+    {
+        $mfa = $needs->packages->mfa($this->databases->transaction);
+
+        return $mfa === null ? null : MfaExemptions::addTo($mfa, $needs->routes);
+    }
+
+    /** @param Closure(class-string): object $build */
+    private function users(Closure $build): ?UserProvider
+    {
+        return $this->userProvider === null ? null : self::provider(
             $this->substitutes->objects[UserProvider::class] ?? $build($this->userProvider),
         );
-
-        return $this->factory->sessionsFor($action, $users);
     }
 
     private static function provider(object $users): UserProvider

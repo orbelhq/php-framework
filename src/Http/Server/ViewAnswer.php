@@ -14,6 +14,7 @@ use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Routing\Route;
 use Orbel\Security\NewSession;
+use Orbel\Security\NextStep;
 use Override;
 
 /** @internal */
@@ -29,6 +30,10 @@ final readonly class ViewAnswer implements ActionAnswer
         }
 
         $headers = ['Content-Type' => 'application/json'];
+
+        if ($shown instanceof NextStep) {
+            return new OutgoingResponse(202, Json::write($shown), $headers);
+        }
 
         if ($this->route->etag !== null) {
             $headers['ETag'] = self::version($shown, $this->route->etag);

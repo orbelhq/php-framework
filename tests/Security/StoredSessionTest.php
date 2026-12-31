@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
+use Orbel\Security\Proof;
 use Orbel\Security\Session;
 use Orbel\Security\StoredSession;
 use Orbel\Tests\Clock\MovingClock;
@@ -14,7 +15,7 @@ final class StoredSessionTest extends TestCase
     public function testGivesTwoPlacesToTwoSessionsOfTheSameMoment(): void
     {
         $now = new MovingClock()->now();
-        $session = new Session('ada', 'password', '', $now, $now);
+        $session = new Session('ada', new Proof('password', null), '', $now, $now);
 
         $places = [
             StoredSession::opened($session, $now)->position(),

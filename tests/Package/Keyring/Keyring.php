@@ -14,10 +14,21 @@ final class Keyring
     /** @var list<string> */
     public private(set) array $doors = [];
 
+    public private(set) bool $asksSecondProof = false;
+
+    public static function askSecondProof(): void
+    {
+        self::open()->asksSecondProof = true;
+    }
+
     public static function openFor(string $door): void
     {
-        $open = self::$open ?? throw new LogicException('Write this line in Keyrings.php.');
-        $open->doors[] = $door;
+        self::open()->doors[] = $door;
+    }
+
+    private static function open(): self
+    {
+        return self::$open ?? throw new LogicException('Write this line in Keyrings.php.');
     }
 
     /** @param callable(): mixed $file */

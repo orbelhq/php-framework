@@ -23,7 +23,10 @@ use Orbel\Persistence\ReplicaUnavailable;
 use Orbel\Persistence\StaleObject;
 use Orbel\Security\ConcurrencyLimitReached;
 use Orbel\Security\RevocationUnfinished;
+use Orbel\Security\SecondProofRefusal;
+use Orbel\Security\SecondProofRefused;
 use Orbel\Security\SessionsUnavailable;
+use Orbel\Security\TooManySecondProofs;
 use Orbel\Security\WeakPassword;
 use Orbel\Security\WrongCredentials;
 use Orbel\Validation\ErrorCode;
@@ -85,19 +88,40 @@ final class ExceptionMapper
             $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof FileNotFound => new Problem(404, 'file_not_found', $error->getMessage()),
             $error instanceof TooManyApiKeys => new Problem(409, 'too_many_api_keys', $error->getMessage()),
+            default => self::ofASignIn($error),
+        };
+    }
+
+    private static function ofASignIn(Throwable $error): ?Problem
+    {
+        return match (true) {
             $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
-            $error instanceof WrongCredentials => self::unauthorized($error),
+            $error instanceof WrongCredentials => self::unauthorized('wrong_credentials', $error),
+            $error instanceof SecondProofRefused => self::secondProof($error),
+            $error instanceof TooManySecondProofs
+                => Problem::tooMany('too_many_requests', $error->getMessage(), $error->secondsLeft),
             $error instanceof ConcurrencyLimitReached, $error instanceof RevocationUnfinished => Problem::busy(),
             $error instanceof SessionsUnavailable => Problem::unavailable(SessionsUnavailable::RETRY_AFTER),
             default => null,
         };
     }
 
-    private static function unauthorized(WrongCredentials $error): Problem
+    private static function unauthorized(string $code, Throwable $error): Problem
     {
         $asked = ['WWW-Authenticate' => 'Bearer'];
 
-        return new Problem(401, 'wrong_credentials', $error->getMessage(), headers: $asked);
+        return new Problem(401, $code, $error->getMessage(), headers: $asked);
+    }
+
+    private static function secondProof(SecondProofRefused $error): Problem
+    {
+        return match ($error->refusal) {
+            SecondProofRefusal::SignInExpired,
+            SecondProofRefusal::WrongCode => self::unauthorized($error->refusal->value, $error),
+            SecondProofRefusal::EnrollmentRefused,
+            SecondProofRefusal::WrongEnrollmentCode
+                => new Problem(403, $error->refusal->value, $error->getMessage()),
+        };
     }
 
     private static function stale(StaleObject $error): Problem

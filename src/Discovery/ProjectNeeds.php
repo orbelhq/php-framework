@@ -182,6 +182,8 @@ final readonly class ProjectNeeds
             ...($this->settings->stores->keepsSessionsInRedis() ? [] : [TableModel::UserSessions]),
             TableModel::SessionRevocations,
             TableModel::SessionStore,
+            TableModel::PendingSignIns,
+            TableModel::MfaEnrollments,
         ];
     }
 

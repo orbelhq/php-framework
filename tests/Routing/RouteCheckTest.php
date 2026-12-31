@@ -79,6 +79,10 @@ final class RouteCheckTest extends TestCase
             'J15',
             static fn(): Route => Route::get('/v1/books', Mistakes::class, 'bookOrSession'),
         ];
+        yield 'an exemption for an action that opens no session' => [
+            'J31',
+            static fn(): Route => Route::get('/v1/books', BookQueries::class, 'listBooks')->withoutMfa(),
+        ];
         yield 'a sign in with another name while a feature is closed' => [
             'J15',
             static fn(): Route => Route::post('/v1/badge-sessions', SignInWithBadge::class, 201)

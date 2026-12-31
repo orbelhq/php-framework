@@ -16,12 +16,13 @@ final readonly class SqlSessionList implements SessionList
         . 'CASE WHEN token_hash = ? THEN 1 ELSE 0 END AS is_current '
         . 'FROM user_sessions WHERE user_id = ? AND ' . SqlSessions::IS_OPEN . ' ORDER BY created_at DESC';
 
-    public function __construct(private Reads $reads) {}
+    /** @param ?list<string> $openers null when the project asks no second proof */
+    public function __construct(private Reads $reads, private ?array $openers) {}
 
     #[Override]
     public function page(Caller $caller, ListSessionsInput $input): Page
     {
-        $values = [BearerToken::in($input->authorization)?->hash, $caller->id, $caller->now];
+        $values = [BearerToken::in($input->authorization)?->hash, $caller->id, $caller->now, $this->openers];
 
         return $this->reads->page($input->page)->of(SessionView::class, self::OPEN, ...$values);
     }

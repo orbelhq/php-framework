@@ -19,6 +19,7 @@ use Orbel\Discovery\ProjectStores;
 use Orbel\Discovery\Substitutes;
 use Orbel\Observability\Tracer;
 use Orbel\Security\NewSession;
+use Orbel\Security\NextStep;
 use Orbel\Security\SessionStart;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -81,7 +82,7 @@ final class ProjectSessionsTest extends TestCase
         $caller = Caller::system(new DateTimeImmutable());
         $start = new SessionStart('ada', newPasswordHash: $hash);
 
-        $databases->transaction->run(static fn(): NewSession => $opener->start($caller, $start));
+        $databases->transaction->run(static fn(): NewSession|NextStep => $opener->start($caller, $start));
     }
 
     /** @param string ...$providers the names of the classes that save passwords */

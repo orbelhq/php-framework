@@ -143,7 +143,7 @@ final class PushDevicesTest extends TestCase
             . "SELECT token_hash, user_id, token_hash, 'apns', expires_at FROM user_sessions",
         );
         $reads = new CountedSource($kept->base->readSide);
-        $sessions = new SqlSessions($kept->base->transaction, $reads, 3);
+        $sessions = new SqlSessions($kept->base->transaction, $reads, 3, null);
         $devices = SignedInDevices::devicesOf($kept->base, $reads, $sessions);
 
         return [count($devices->listByUser('ada')), $reads->statements];

@@ -39,7 +39,7 @@ final readonly class ProjectContainer
 
         return new Container(
             $this->project,
-            [...$objects, ...$this->objects->ofTheCache($build)],
+            [...$objects, ...$this->objects->ofTheCache($build), ...$this->sessions->secondProofAction($build)],
             $forAnAction,
         )->get(...);
     }

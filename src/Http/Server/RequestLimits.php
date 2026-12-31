@@ -81,7 +81,7 @@ final class RequestLimits
         } catch (AccountProtected $error) {
             RefusalLog::tooMany($known->caller, $this->route->path);
 
-            throw self::tooMany('account_protected', $error->getMessage(), $error->secondsLeft);
+            throw Problem::tooMany('account_protected', $error->getMessage(), $error->secondsLeft);
         }
     }
 
@@ -134,12 +134,11 @@ final class RequestLimits
         if ($quota->isExceeded()) {
             RefusalLog::tooMany($caller, $this->route->path);
 
-            throw self::tooMany('too_many_requests', 'Too many requests. Wait, then try again.', $quota->secondsLeft);
+            throw Problem::tooMany(
+                'too_many_requests',
+                'Too many requests. Wait, then try again.',
+                $quota->secondsLeft,
+            );
         }
-    }
-
-    private static function tooMany(string $code, string $sentence, int $secondsLeft): Problem
-    {
-        return new Problem(429, $code, $sentence, headers: ['Retry-After' => (string) $secondsLeft]);
     }
 }

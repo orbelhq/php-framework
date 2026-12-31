@@ -11,7 +11,7 @@ final readonly class Session
 {
     public function __construct(
         public string $userId,
-        public string $method,
+        public Proof $proof,
         public string $deviceName,
         public DateTimeImmutable $requestedAt,
         public DateTimeImmutable $expiresAt,

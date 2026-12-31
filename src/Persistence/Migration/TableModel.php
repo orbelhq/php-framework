@@ -46,6 +46,10 @@ enum TableModel: string implements RequiredTable
 
     case SessionStore = 'create_session_store.sql';
 
+    case PendingSignIns = 'create_pending_sign_ins.sql';
+
+    case MfaEnrollments = 'create_mfa_enrollments.sql';
+
     /** Why a project has each table. */
     private const array USES = [
         self::TransactionLocks->value => 'can lock a name during a transaction',
@@ -64,6 +68,8 @@ enum TableModel: string implements RequiredTable
         self::UserSessions->value => 'opens sessions',
         self::SessionRevocations->value => 'opens sessions',
         self::SessionStore->value => 'opens sessions',
+        self::PendingSignIns->value => 'opens sessions',
+        self::MfaEnrollments->value => 'opens sessions',
     ];
 
     /** What writes the file of each table. */
@@ -84,6 +90,8 @@ enum TableModel: string implements RequiredTable
         self::UserSessions->value => 'orbel add auth',
         self::SessionRevocations->value => 'orbel add auth',
         self::SessionStore->value => 'orbel add auth',
+        self::PendingSignIns->value => 'orbel add auth',
+        self::MfaEnrollments->value => 'orbel add auth',
     ];
 
     #[Override]

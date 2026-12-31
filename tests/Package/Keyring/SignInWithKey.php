@@ -8,6 +8,7 @@ use Orbel\Application\Caller;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
 use Orbel\Security\NewSession;
+use Orbel\Security\NextStep;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionStart;
 use Orbel\Security\WrongCredentials;
@@ -17,7 +18,7 @@ final readonly class SignInWithKey
     /** @param list<string> $doors */
     public function __construct(private Transaction $transaction, private Sessions $sessions, private array $doors) {}
 
-    public function run(Caller $caller, SignInWithKeyInput $input): NewSession
+    public function run(Caller $caller, SignInWithKeyInput $input): NewSession|NextStep
     {
         $sql = 'SELECT user_id FROM door_keys WHERE code = ?';
         $owner = $this->transaction->rows(Statement::of($sql, [$input->code]))[0] ?? null;

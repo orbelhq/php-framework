@@ -18,13 +18,11 @@ use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\SqlOutbox;
 use Orbel\Notifications\RegisterDevice;
 use Orbel\Observability\PsrLogger;
-use Orbel\Package\Services;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Outbox;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\SqlUnitOfWork;
-use Orbel\Security\Sessions;
 use Orbel\Webhooks\SendingKeys;
 use Orbel\Webhooks\SendWebhook;
 use Orbel\Webhooks\Webhooks;
@@ -69,17 +67,9 @@ final readonly class ProjectObjects
         ];
 
         return [
-            ...$this->needs->packages->addTo($objects, $this->lentToPackages()),
+            ...$this->needs->packages->addTo($objects, $this->sessions->lentToPackages()),
             ...$this->substitutes->objects,
         ];
-    }
-
-    private function lentToPackages(): Services
-    {
-        return new Services(
-            $this->databases->transaction,
-            fn(string $action): Sessions => $this->sessions->factory->sessionsFor($action, null),
-        );
     }
 
     /** @return array<class-string, object> what the addresses of `/v1/api-keys` do, and what a project calls */

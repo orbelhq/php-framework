@@ -197,7 +197,7 @@ final class RedisSessionsTest extends TestCase
                 $others = array_map(static fn(): string => $counter->signIn('ada')->token, range(1, 3));
             });
 
-            return $counter->sessions->start($counter->caller(), new SessionStart('ada'));
+            return $counter->start($counter->caller(), new SessionStart('ada'));
         });
 
         self::assertSame(['', 'ada', 'ada', 'ada'], array_map($counter->holder(...), [$first->token, ...$others]));
@@ -222,7 +222,7 @@ final class RedisSessionsTest extends TestCase
     {
         $database = TestDatabase::withCrates('sqlite:');
         $chosen = new ChosenSessionStore($database->transaction, $database->readSide, 'redis');
-        $sessions = new RedisSessions(TestRedis::empty()->client(), $database->transaction, $chosen, 3);
+        $sessions = new RedisSessions(TestRedis::empty()->client(), $database->transaction, $chosen, 3, null);
 
         self::assertFalse($sessions->removeOne('ada', SessionId::new()));
     }
