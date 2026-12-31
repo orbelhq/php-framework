@@ -13,6 +13,7 @@ use Orbel\Jobs\SqlOutbox;
 use Orbel\Jobs\StoredJobs;
 use Orbel\Observability\Metrics;
 use Orbel\Observability\Tracer;
+use Orbel\Persistence\Backup\BackupAges;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Backup\BackupFolder;
 use Orbel\Persistence\Connection;
@@ -88,9 +89,17 @@ final readonly class ProjectDatabases
 
     public function backupFiles(ClockInterface $clock): BackupFiles
     {
-        $folder = new BackupFolder("{$this->project->root}/backups");
+        return new BackupFiles($this->main->engine->backup(), $this->backupFolder(), $clock, $this->backupStore());
+    }
 
-        return new BackupFiles($this->main->engine->backup(), $folder, $clock, $this->backupStore());
+    public function backupAges(ClockInterface $clock): BackupAges
+    {
+        return new BackupAges($this->backupFolder(), $this->main->engine->backup(), $clock);
+    }
+
+    private function backupFolder(): BackupFolder
+    {
+        return new BackupFolder("{$this->project->root}/backups");
     }
 
     private function backupStore(): ?S3BackupStore

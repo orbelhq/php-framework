@@ -25,13 +25,10 @@ final readonly class BackupFiles
     {
         $name = "app-{$this->clock->now()->format('Ymd-His')}.{$this->backup->extension()}";
 
-        $copy = $this->folder->add($name, function (string $file): void {
+        return $this->folder->add($name, function (string $file): void {
             $this->backup->save($file);
             $this->backup->check($file);
         });
-        $this->send($copy);
-
-        return $copy;
     }
 
     public function sendsCopies(): bool
@@ -39,7 +36,19 @@ final readonly class BackupFiles
         return $this->store !== null;
     }
 
-    private function send(string $copy): void
+    /** @return bool false when the other place already has it, or when there is no other place */
+    public function sendWhenMissing(string $name): bool
+    {
+        if ($this->store === null || in_array($name, $this->store->names(), true)) {
+            return false;
+        }
+
+        $this->send($this->folder->file($name));
+
+        return true;
+    }
+
+    public function send(string $copy): void
     {
         try {
             $this->store?->put($copy);

@@ -51,7 +51,8 @@ final readonly class PostgreSqlBackup implements Backup
         RestoreTarget::refuseTables($this->server->open(), self::COUNT_TABLES, $this->address->name);
         $wholeOrNothing = ['--single-transaction', '--exit-on-error'];
         $database = "--dbname={$this->address->name}";
-        $this->tool('pg_restore')->run(['--no-password', '--no-owner', ...$wholeOrNothing, $database, $copy]);
+        $this->tool('pg_restore')->withoutLimit()
+            ->run(['--no-password', '--no-owner', ...$wholeOrNothing, $database, $copy]);
     }
 
     private function tool(string $name): Process

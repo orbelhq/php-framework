@@ -168,7 +168,7 @@ final readonly class CompositionRoot
             'serve' => static fn(): Command => $rootWithSharedMemory()->serveCommand(),
             'worker' => static fn(): Command => $rootWithSharedMemory()->workerCommand(),
             'migrate' => static fn(): Command => $root()->commands->migrate($settings),
-            'backup' => static fn(): Command => $root()->commands->backup(),
+            'backup' => static fn(): Command => $root()->commands->backup($settings),
             'restore' => static fn(): Command => $root()->commands->restore(),
             'jobs' => static fn(): Command => $root()->commands->jobs(),
             'feature' => static fn(): Command => $root()->commands->feature(),
