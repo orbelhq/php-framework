@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Http\Server\Endpoint;
 
 use Closure;
-use Orbel\ApiKeys\SignedRequests;
 use Orbel\Application\ActionMethod;
 use Orbel\Application\Caller;
 use Orbel\Application\Page;
@@ -24,6 +23,7 @@ use Orbel\Http\Server\RefusalLog;
 use Orbel\Http\Server\RequestScope;
 use Orbel\Observability\Metrics\RequestStep;
 use Orbel\Routing\Route;
+use Orbel\Security\ApiKeys\SignedRequests;
 use Orbel\Security\Authentication;
 use Override;
 

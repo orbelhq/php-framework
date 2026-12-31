@@ -54,7 +54,7 @@ final readonly class Component
         $contents = static fn(string $file): string => (string) file_get_contents(self::SOURCES . $file);
         $code = implode('', array_map($contents, $this->files()));
         preg_match_all('/\bOrbel((?:\\\\[A-Z]\w*)+)/', $code, $named);
-        $names = array_map(self::folder(...), array_unique($named[1]));
+        $names = [...array_map(self::folder(...), array_unique($named[1])), ...$this->insideNamedIn($code)];
         sort($names);
 
         return array_values(array_diff(array_unique($names), [$this->name]));
@@ -65,7 +65,24 @@ final readonly class Component
         $path = substr(strtr($class, '\\', '/'), 1);
         $holdsIt = static fn(string $name): bool => str_starts_with("{$path}/", "{$name}/");
 
-        return array_find(array_column(self::all(), 'name'), $holdsIt) ?? $path;
+        return array_find(array_reverse(array_column(self::all(), 'name')), $holdsIt) ?? $path;
+    }
+
+    /** @return list<string> the folders inside this one that its code names without an import: `ApiKeys\ApiKeys` */
+    private function insideNamedIn(string $code): array
+    {
+        $isNamed = static fn(string $name): bool
+            => preg_match('/(?<![\\\\\w])' . basename($name) . '\\\\[A-Z]/', $code) === 1;
+
+        return array_values(array_filter($this->inside(), $isNamed));
+    }
+
+    /** @return list<string> the ones that have their own `composer.json`, such as `Security/ApiKeys` for `Security` */
+    private function inside(): array
+    {
+        $names = array_column(self::all(), 'name');
+
+        return array_values(array_filter($names, fn(string $name): bool => str_starts_with($name, "{$this->name}/")));
     }
 
     /** @return list<string> */
@@ -88,6 +105,10 @@ final readonly class Component
             }
         }
 
-        return $files;
+        $inside = $this->inside();
+        $isApart = static fn(string $file): bool
+            => array_any($inside, static fn(string $name): bool => str_starts_with($file, "{$name}/"));
+
+        return array_values(array_filter($files, static fn(string $file): bool => !$isApart($file)));
     }
 }

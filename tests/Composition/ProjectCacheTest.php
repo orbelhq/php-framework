@@ -6,9 +6,9 @@ namespace Orbel\Tests\Composition;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Tests\Cache\TestMemcached;
 use Orbel\Tests\NewProject;

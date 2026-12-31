@@ -6,8 +6,8 @@ namespace Orbel\Composition;
 
 use Closure;
 use LogicException;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Notifications\Notifier;
 use Orbel\Notifications\Push\PushCompanies;
 use Orbel\Notifications\Push\PushSender;

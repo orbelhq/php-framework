@@ -7,8 +7,8 @@ namespace Market\Subscribers\Application;
 use Market\Subscribers\Domain\SubscriberId;
 use Market\Subscribers\Domain\SubscriberRepository;
 use Orbel\Application\Caller;
-use Orbel\Webhooks\Webhooks;
-use Orbel\Webhooks\WebhookTarget;
+use Orbel\Http\Webhooks\Webhooks;
+use Orbel\Http\Webhooks\WebhookTarget;
 
 final readonly class ShowSecret
 {

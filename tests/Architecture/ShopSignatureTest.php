@@ -6,7 +6,7 @@ namespace Orbel\Tests\Architecture;
 
 use App\Invoices\Infrastructure\BankSignature;
 use DateTimeImmutable;
-use Orbel\Webhooks\WebhookRequest;
+use Orbel\Http\Webhooks\WebhookRequest;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

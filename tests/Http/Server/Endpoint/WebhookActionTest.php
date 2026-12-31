@@ -9,7 +9,7 @@ use Orbel\Clock\SystemClock;
 use Orbel\Decimal\Decimal;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Server\Endpoint\WebhookAction;
-use Orbel\Webhooks\ReceivedWebhook;
+use Orbel\Http\Webhooks\ReceivedWebhook;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

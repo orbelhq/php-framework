@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Architecture;
 
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;

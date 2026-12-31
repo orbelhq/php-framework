@@ -6,7 +6,7 @@ namespace App\Subscribers\Application;
 
 use Orbel\Application\Caller;
 use Orbel\Domain\ListOf;
-use Orbel\Webhooks\WebhookTarget;
+use Orbel\Http\Webhooks\WebhookTarget;
 
 interface SubscriberQueries
 {

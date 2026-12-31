@@ -6,6 +6,11 @@ namespace Orbel;
 
 use Closure;
 use Orbel\Clock\SystemClock;
+use Orbel\Composition\Discovery\ProjectClasses;
+use Orbel\Composition\Discovery\ProjectFolder;
+use Orbel\Composition\Discovery\ProjectNeeds;
+use Orbel\Composition\Package\InstalledPackages;
+use Orbel\Composition\Package\Packages;
 use Orbel\Composition\ProjectCleaning;
 use Orbel\Composition\ProjectCommands;
 use Orbel\Composition\ProjectContainer;
@@ -26,9 +31,6 @@ use Orbel\Console\Command;
 use Orbel\Console\Process\SharedMemory;
 use Orbel\Console\RunAction;
 use Orbel\Console\WorkerCommand;
-use Orbel\Discovery\ProjectClasses;
-use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\Server;
 use Orbel\Jobs\Worker\PlaceShare;
@@ -36,8 +38,6 @@ use Orbel\Jobs\Worker\Worker;
 use Orbel\Observability\Metrics\Metrics;
 use Orbel\Observability\Metrics\StartStep;
 use Orbel\Observability\Metrics\Steps;
-use Orbel\Package\InstalledPackages;
-use Orbel\Package\Packages;
 
 /** @internal */
 final readonly class CompositionRoot

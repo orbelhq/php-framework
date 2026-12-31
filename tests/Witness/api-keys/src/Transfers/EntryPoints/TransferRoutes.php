@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Orbel\ApiKeys\SignedRequests;
 use Orbel\Routing\Route;
+use Orbel\Security\ApiKeys\SignedRequests;
 use Payments\Transfers\Application\SendTransfer;
 use Payments\Transfers\Application\TransferQueries;
 

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Orbel\Config\CoreSettings;
-use Orbel\OpenApi\Document;
-use Orbel\OpenApi\Service;
+use Orbel\Http\OpenApi\Document;
+use Orbel\Http\OpenApi\Service;
 use Orbel\Routing\Route;
 
 /**

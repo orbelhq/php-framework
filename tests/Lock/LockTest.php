@@ -6,9 +6,9 @@ namespace Orbel\Tests\Lock;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Lock\Lock;
 use Orbel\Lock\LockTaken;
 use Orbel\Lock\OpenTransactions;

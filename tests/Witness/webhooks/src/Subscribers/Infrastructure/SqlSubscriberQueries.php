@@ -8,8 +8,8 @@ use Market\Subscribers\Application\SubscriberQueries;
 use Market\Subscribers\Application\SubscriberView;
 use Market\Subscribers\Domain\SubscriberId;
 use Orbel\Application\Caller;
+use Orbel\Http\Webhooks\WebhookTarget;
 use Orbel\Persistence\Reads;
-use Orbel\Webhooks\WebhookTarget;
 use Override;
 
 final readonly class SqlSubscriberQueries implements SubscriberQueries

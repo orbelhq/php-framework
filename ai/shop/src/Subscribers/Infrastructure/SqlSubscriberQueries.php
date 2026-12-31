@@ -6,8 +6,8 @@ namespace App\Subscribers\Infrastructure;
 
 use App\Subscribers\Application\SubscriberQueries;
 use Orbel\Application\Caller;
+use Orbel\Http\Webhooks\WebhookTarget;
 use Orbel\Persistence\Reads;
-use Orbel\Webhooks\WebhookTarget;
 use Override;
 
 final readonly class SqlSubscriberQueries implements SubscriberQueries

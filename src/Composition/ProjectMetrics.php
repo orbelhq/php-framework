@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
-use Orbel\Discovery\ProjectNeeds;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;

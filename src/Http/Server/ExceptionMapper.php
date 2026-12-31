@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Orbel\ApiKeys\TooManyApiKeys;
 use Orbel\Decimal\InvalidDecimal;
 use Orbel\Domain\Error\Conflict;
 use Orbel\Domain\Error\DomainError;
@@ -21,6 +20,7 @@ use Orbel\Persistence\NotFound;
 use Orbel\Persistence\Statement\InvalidCursor;
 use Orbel\Persistence\Transaction\StaleObject;
 use Orbel\Redis\RedisUnavailable;
+use Orbel\Security\ApiKeys\TooManyApiKeys;
 use Orbel\Security\Limits\ConcurrencyLimitReached;
 use Orbel\Security\Limits\TooManyRequests;
 use Orbel\Security\Session\RevocationUnfinished;

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\ProjectServers;
 use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Client\Client;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Server\App;

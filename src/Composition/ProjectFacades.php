@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallMetrics;
 use Orbel\Http\Client\CallTime;

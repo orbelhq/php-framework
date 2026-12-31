@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Orbel\Composition;
 
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Files\ActionFiles;
 use Orbel\Files\FileStore;
+use Orbel\Files\Filesystem\LocalFileStore;
+use Orbel\Files\Filesystem\S3Bucket;
+use Orbel\Files\Filesystem\S3Client;
+use Orbel\Files\Filesystem\S3FileStore;
 use Orbel\Files\StoredFiles;
-use Orbel\Filesystem\LocalFileStore;
-use Orbel\Filesystem\S3Bucket;
-use Orbel\Filesystem\S3Client;
-use Orbel\Filesystem\S3FileStore;
 use Orbel\Http\Server\Idempotency\Idempotency;
 use Orbel\Http\Server\Idempotency\RedisIdempotency;
 use Orbel\Http\Server\Idempotency\SqlIdempotency;

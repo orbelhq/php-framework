@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
+use Orbel\Composition\Discovery\ProjectFolder;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Approval;
 use Orbel\Console\BackupCommand;
@@ -17,8 +19,6 @@ use Orbel\Console\RoutesCommand;
 use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\WorkerCommand;
-use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Jobs\Queue\JobDecisions;
 use Orbel\Jobs\Queue\KnownJobs;
 use Orbel\Jobs\Queue\QueueCheck;
