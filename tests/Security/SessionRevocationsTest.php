@@ -35,13 +35,13 @@ final class SessionRevocationsTest extends TestCase
     public function testOpensNothingForARequestThatBeganJustBeforeTheChangeWasStored(string $server): void
     {
         $counter = SessionCounter::on(TestDatabase::withCrates($server));
-        [$caller, $start] = [$counter->caller(), 0];
-        $counter->onAnotherServer()->endAll('ada', static function () use (&$start): void {
+        $counter->clock->run();
+        $caller = null;
+        $counter->onAnotherServer()->endAll('ada', static function () use ($counter, &$caller): void {
             usleep(100_000);
-            $start = hrtime(true);
+            $caller = $counter->caller();
             usleep(100_000);
         });
-        $counter->clock->advance(intdiv(hrtime(true) - $start, 1_000) . ' microseconds');
 
         $this->expectException(WrongCredentials::class);
 
@@ -52,9 +52,9 @@ final class SessionRevocationsTest extends TestCase
     public function testOpensNothingForAnEarlierRequestOnABusyServer(string $server): void
     {
         $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->clock->run();
         $caller = $counter->caller();
         $counter->onAnotherServer()->endAll('ada');
-        $counter->clock->advance('50 milliseconds');
         $counter->clock->stopAroundNextRead(200);
 
         $this->expectException(WrongCredentials::class);

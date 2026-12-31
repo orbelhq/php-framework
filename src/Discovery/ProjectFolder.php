@@ -138,22 +138,8 @@ final readonly class ProjectFolder
     private static function classesIn(array $files): array
     {
         return array_values(array_filter(
-            array_map(self::declaredBy(...), $files),
+            array_map(SourceFiles::classIn(...), $files),
             static fn(string $name): bool => class_exists($name) || interface_exists($name, false),
         ));
-    }
-
-    /** Another file, such as a template or functions, would run if PHP looked for a class in it. */
-    private static function declaredBy(string $file): string
-    {
-        $code = php_strip_whitespace($file);
-        $name = basename($file, '.php');
-        preg_match('/\bnamespace\s+([\w\\\\]+)/', $code, $namespace);
-
-        return match (true) {
-            preg_match("/\b(class|interface|enum)\s+{$name}\b/", $code) !== 1 => '',
-            $namespace === [] => $name,
-            default => "{$namespace[1]}\\{$name}",
-        };
     }
 }

@@ -90,6 +90,7 @@ final class PushDevicesTest extends TestCase
         $kept->add('ada', new PushAddress('phone', 'apns'));
         $kept->add('tom', new PushAddress('watch', 'apns'));
         $kept->base->prepare("UPDATE push_devices SET expires_at = '2026-01-01 00:00:00' WHERE user_id = 'ada'");
+        $kept->base->prepare("UPDATE push_devices SET expires_at = '2099-01-01 00:00:00' WHERE user_id = 'tom'");
 
         PushDevices::oldRows()->removeBatch($kept->base->transaction);
 

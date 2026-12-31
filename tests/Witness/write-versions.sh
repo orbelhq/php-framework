@@ -179,3 +179,17 @@ mv whole-push push
 mv push-faults/two-companies push-faults/own-phones* push/
 mv push-faults push/faults
 rm -r own-phones
+
+# Its class is in a package that is not installed, so no tool can read this file in the repository.
+rm -rf faults/missing-package
+mkdir -p faults/missing-package/src/Users/EntryPoints
+cp faults/unread-file/program faults/missing-package/
+cat > faults/missing-package/src/Users/EntryPoints/SignInMethods.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+use Orbel\SignIn\SignInMethod;
+
+SignInMethod::emailOtp();
+PHP
