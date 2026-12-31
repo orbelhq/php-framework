@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 
 /**
@@ -14,8 +15,15 @@ use Orbel\Http\Message\Request;
  */
 final readonly class DirectAnswers
 {
-    /** @param ?string $documentation null when nobody reads it: its address is then an unknown one */
-    public function __construct(private Readiness $readiness, private ?string $documentation) {}
+    /**
+     * @param ?string $documentation null when nobody reads it: its address is then an unknown one
+     * @param ?string $nextStep what to do in a project without any route, null when nobody has to know it
+     */
+    public function __construct(
+        private Readiness $readiness,
+        private ?string $documentation,
+        private ?string $nextStep,
+    ) {}
 
     /** @return ?OutgoingResponse null for any other address */
     public function to(Request $request): ?OutgoingResponse
@@ -24,8 +32,14 @@ final readonly class DirectAnswers
             '/health/live' => new OutgoingResponse(204),
             '/health/ready' => $this->readiness->answer(),
             '/openapi.json' => $this->documentation(),
+            '/' => $this->home(),
             default => null,
         };
+    }
+
+    private function home(): ?OutgoingResponse
+    {
+        return $this->nextStep === null ? null : new Problem(404, 'route_not_found', $this->nextStep)->response();
     }
 
     private function documentation(): ?OutgoingResponse

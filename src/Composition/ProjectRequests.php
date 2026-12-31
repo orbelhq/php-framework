@@ -58,7 +58,7 @@ final readonly class ProjectRequests
             $this->router(),
             $endpoints,
             $runner,
-            new DirectAnswers($this->readiness(), $this->documentation()),
+            new DirectAnswers($this->readiness(), $this->documentation(), $this->nextStep()),
             new CallerRecognition(
                 $this->sessions->callers,
                 $this->apiKeys(),
@@ -94,6 +94,14 @@ final readonly class ProjectRequests
         $document = ProjectDocument::of($this->needs->routes, $this->settings, $this->stores->idempotency !== null);
 
         return $this->settings->documentation->isPublic() ? $document : null;
+    }
+
+    /** @return ?string null when a route answers, or when the project is not on the machine of its author (L23) */
+    private function nextStep(): ?string
+    {
+        return $this->needs->routes === [] && $this->settings->isLocal()
+            ? 'This project has no address yet. Create its first domain: orbel make domain Invoice'
+            : null;
     }
 
     private function runner(RouteTransaction $transaction): ActionRunner

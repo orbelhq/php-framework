@@ -43,7 +43,7 @@ final class DirectAnswersTest extends TestCase
 
     private static function answers(?string $documentation): DirectAnswers
     {
-        return new DirectAnswers(new Readiness(TestDatabase::empty('sqlite:')->check(), null), $documentation);
+        return new DirectAnswers(new Readiness(TestDatabase::empty('sqlite:')->check(), null), $documentation, null);
     }
 
     private static function request(string $path): Request
