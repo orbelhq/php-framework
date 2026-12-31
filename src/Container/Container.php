@@ -114,7 +114,10 @@ final class Container
         $class = new ReflectionClass($name);
 
         if (!$class->isInstantiable() || $class->isInternal() || str_starts_with($name, 'Orbel\\')) {
-            throw new LogicException("{$name} cannot be built for a constructor (I1).");
+            throw new LogicException(
+                "{$name} cannot be built for a constructor (I1). These classes ask for it, in this order: "
+                . implode(' > ', array_keys($this->open)) . '.',
+            );
         }
 
         $this->state->checkClass($class);

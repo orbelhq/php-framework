@@ -18,6 +18,7 @@ use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\EndpointBuilder;
 use Orbel\Http\Server\Endpoints;
 use Orbel\Http\Server\Origins;
+use Orbel\Http\Server\ProjectCallers;
 use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Http\Server\RedisIdempotency;
@@ -72,7 +73,7 @@ final readonly class Site
             new Endpoints($all, $endpoints, $endpoints->middlewares([])),
             $runner,
             new Readiness($base->check(), null),
-            new CallerRecognition(new CallerCheck($this->clock, $users), null, null),
+            new CallerRecognition(new CallerCheck($this->clock, $users), null, null, new ProjectCallers([])),
             self::limits($base, $requestsPerMinute),
             Origins::of(['https://shop.example.com']),
         );

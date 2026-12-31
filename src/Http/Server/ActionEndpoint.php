@@ -68,7 +68,7 @@ final readonly class ActionEndpoint implements Endpoint
         if (!$known->isAccepted($this->route->programs)) {
             RefusalLog::forbidden($caller, $this->route->path);
 
-            throw new Problem(403, 'caller_not_accepted', 'A program cannot use this address. Sign in.');
+            throw new Problem(403, 'caller_not_accepted', 'This address does not accept this kind of caller. Sign in.');
         }
 
         if ($this->route->asksRecentLogin && !$known->isRecent()) {

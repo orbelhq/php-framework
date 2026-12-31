@@ -7,7 +7,6 @@ namespace Orbel\Tests\Routing;
 use Closure;
 use Desk\Badges\Application\SignInWithBadge;
 use LogicException;
-use Orbel\ApiKeys\ApiKeys;
 use Orbel\Routing\Route;
 use Orbel\Tests\Http\Server\Site;
 use Orbel\Tests\Routing\Library\AddBook;
@@ -17,17 +16,18 @@ use Orbel\Tests\Routing\Library\OldLoans;
 use Orbel\Tests\Routing\Library\OpenShelf;
 use Orbel\Tests\Routing\Library\RemoveBook;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use RequestOrder\Checkpoints\Application\FirstGuard;
 
 final class RouteCheckTest extends TestCase
 {
     #[DataProvider('wrongAddresses')]
     #[DataProvider('wrongActions')]
     #[DataProvider('wrongSignIns')]
-    #[DataProvider('wrongCallers')]
+    #[DataProviderExternal(WrongCallers::class, 'visitors')]
+    #[DataProviderExternal(WrongCallers::class, 'programs')]
     #[DataProvider('wrongLimits')]
     #[DataProvider('wrongIsolations')]
     #[DataProvider('writesOutsideATransaction')]
@@ -87,28 +87,6 @@ final class RouteCheckTest extends TestCase
             'J15',
             static fn(): Route => Route::post('/v1/badge-sessions', SignInWithBadge::class, 201)
                 ->feature('new-badges', OpenShelf::class),
-        ];
-    }
-
-    /** @return iterable<string, array{string, Closure(): mixed}> */
-    public static function wrongCallers(): iterable
-    {
-        yield 'a recent sign in that nobody needs' => [
-            'J30',
-            static fn(): Route => self::listLoans('/v1/loans')->public()->recentLogin(),
-        ];
-        yield 'a guard that a cache never asks' => [
-            'B9',
-            static fn(): Route => Route::file('/v1/covers', Mistakes::class, 'cover')
-                ->public()->guard(FirstGuard::class),
-        ];
-        yield 'a program where anybody can call' => [
-            'J11',
-            static fn(): Route => self::listLoans('/v1/loans')->public()->accepts(ApiKeys::class),
-        ];
-        yield 'a program that would have to sign in' => [
-            'J11',
-            static fn(): Route => self::listLoans('/v1/loans')->accepts(ApiKeys::class)->recentLogin(),
         ];
     }
 

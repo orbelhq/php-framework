@@ -183,7 +183,8 @@ final class Route
     }
 
     /**
-     * Not only the signed in users, but also the programs that they let in: `->accepts(ApiKeys::class)`.
+     * Not only the signed in users, but also these callers: `->accepts(ApiKeys::class)`, or a class that implements
+     * `Callers`.
      *
      * @param class-string $program
      */

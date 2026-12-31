@@ -180,6 +180,59 @@ mv push-faults/two-companies push-faults/own-phones* push/
 mv push-faults push/faults
 rm -r own-phones
 
+# The checks of the repository refuse a class that asks for an inner class of the core.
+rm -rf faults/inner-class
+mkdir -p faults/inner-class/src/Doors/Application faults/inner-class/src/Doors/EntryPoints
+cp faults/unread-file/program faults/inner-class/
+cat > faults/inner-class/src/Doors/Application/DoorKeeper.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace InnerClass\Doors\Application;
+
+use Orbel\Security\CallerCheck;
+
+final readonly class DoorKeeper
+{
+    public function __construct(private CallerCheck $callers) {}
+
+    public function isKnown(string $authorization): bool
+    {
+        return $this->callers->authenticate($authorization, '')->caller->id !== '';
+    }
+}
+PHP
+cat > faults/inner-class/src/Doors/Application/OpenDoor.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace InnerClass\Doors\Application;
+
+use Orbel\Application\Caller;
+
+final readonly class OpenDoor
+{
+    public function __construct(private DoorKeeper $keeper) {}
+
+    public function run(Caller $caller): void
+    {
+        $this->keeper->isKnown('');
+    }
+}
+PHP
+cat > faults/inner-class/src/Doors/EntryPoints/DoorRoutes.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+use InnerClass\Doors\Application\OpenDoor;
+use Orbel\Routing\Route;
+
+Route::post('/v1/doors', OpenDoor::class, 204)->public();
+PHP
+
 # Its class is in a package that is not installed, so no tool can read this file in the repository.
 rm -rf faults/missing-package
 mkdir -p faults/missing-package/src/Users/EntryPoints

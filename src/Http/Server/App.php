@@ -77,7 +77,7 @@ final readonly class App
 
         $scope->steps->enter(RequestStep::Middlewares);
         $request = $scope->request;
-        $seen = new IncomingRequest($scope->match->route->path, $admitted->caller, $request->header(...));
+        $seen = IncomingRequest::forMiddlewares($scope->match->route->path, $admitted->caller, $request->header(...));
         $answer = static function () use ($scope, $seen, $admitted): OutgoingResponse {
             $response = self::answer($scope, $seen, $admitted);
             $scope->steps->enter(RequestStep::Middlewares);
