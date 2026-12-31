@@ -52,6 +52,24 @@ final class StoreSettingsTest extends TestCase
         );
     }
 
+    public function testSendsTheBackupsToS3OnlyWhenTheProjectAsksForIt(): void
+    {
+        $files = self::stores(['FILE_STORE' => 's3', ...self::S3]);
+        $backups = self::stores(['BACKUP_STORE' => 's3', ...self::S3]);
+
+        self::assertSame([false, true], [$files->s3OfTheBackups() !== null, $backups->s3OfTheBackups() !== null]);
+    }
+
+    public function testRefusesBackupsOnS3WithoutItsBucket(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'BACKUP_STORE is "s3", so S3_BUCKET is needed. Write it in .env, such as shop-backups',
+        );
+
+        self::stores(['BACKUP_STORE' => 's3', ...array_diff_key(self::S3, ['S3_BUCKET' => ''])])->check();
+    }
+
     #[TestWith(['S3_URL'])]
     #[TestWith(['S3_REGION'])]
     #[TestWith(['S3_BUCKET'])]
@@ -65,12 +83,14 @@ final class StoreSettingsTest extends TestCase
         self::stores(['FILE_STORE' => 's3', ...array_diff_key(self::S3, [$name => ''])])->check();
     }
 
-    public function testNamesTheStoresOfFiles(): void
+    #[TestWith(['FILE_STORE'])]
+    #[TestWith(['BACKUP_STORE'])]
+    public function testNamesTheStoresOfFiles(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('FILE_STORE is "r2". Write one of these words: local, s3');
+        $this->expectExceptionMessage("{$name} is \"r2\". Write one of these words: local, s3");
 
-        self::stores(['FILE_STORE' => 'r2'])->check();
+        self::stores([$name => 'r2'])->check();
     }
 
     #[TestWith(['RATE_LIMIT_STORE'])]

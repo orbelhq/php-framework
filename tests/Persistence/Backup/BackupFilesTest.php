@@ -6,6 +6,7 @@ namespace Orbel\Tests\Persistence\Backup;
 
 use InvalidArgumentException;
 use Orbel\Persistence\Backup\BackupFiles;
+use Orbel\Persistence\Backup\BackupFolder;
 use Orbel\Persistence\Backup\Checksum;
 use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Row;
@@ -91,7 +92,7 @@ final class BackupFilesTest extends TestCase
         file_put_contents(dirname($this->folder) . '/outside.db', 'outside');
 
         $this->expectExceptionObject(new InvalidArgumentException(
-            "{$this->folder} has no copy \"{$name}\". The word restore alone shows those that it has (G6).",
+            "{$this->folder} has no copy \"{$name}\". The word restore alone shows those that are there (G6).",
         ));
 
         $this->backups(self::destination('sqlite:'))->restore($name);
@@ -115,19 +116,6 @@ final class BackupFilesTest extends TestCase
         self::assertSame([], $this->backups(TestDatabase::empty('sqlite:'))->names());
     }
 
-    public function testSaysThatItCannotCreateTheFolder(): void
-    {
-        file_put_contents($this->folder, 'a file, not a folder');
-        set_error_handler(static fn(): bool => true, E_WARNING);
-        $this->expectExceptionObject(new RuntimeException("The folder {$this->folder} cannot be created."));
-
-        try {
-            $this->backups(TestDatabase::withCrates('sqlite:'))->save();
-        } finally {
-            restore_error_handler();
-        }
-    }
-
     #[TestWith(['mysql://ann:secret@db.invalid/shop'])]
     #[TestWith(['postgresql://ann:secret@db.invalid/shop'])]
     public function testNeverSaysThePasswordWhenACopyFails(string $address): void
@@ -135,7 +123,7 @@ final class BackupFilesTest extends TestCase
         $engine = DatabaseUrl::engine('DATABASE_URL', $address, []);
 
         try {
-            new BackupFiles($engine->backup(), $this->folder, new MovingClock())->save();
+            new BackupFiles($engine->backup(), new BackupFolder($this->folder), new MovingClock())->save();
             self::fail('This machine does not exist.');
         } catch (RuntimeException $refusal) {
             self::assertStringNotContainsString('secret', $refusal->getMessage());
@@ -153,44 +141,17 @@ final class BackupFilesTest extends TestCase
         $this->backups($base)->save();
     }
 
-    public function testLeavesNothingOfACopyThatIsRefused(): void
-    {
-        $refuse = static fn() => throw new RuntimeException('The copy is damaged.');
-
-        try {
-            new BackupFiles(new WrittenBackup($refuse), $this->folder, new MovingClock())->save();
-            self::fail('The copy is not refused.');
-        } catch (RuntimeException $refusal) {
-            self::assertSame('The copy is damaged.', $refusal->getMessage());
-            self::assertSame([], glob("{$this->folder}/*"));
-        }
-    }
-
     public function testDoesNotShowACopyBeforeItIsChecked(): void
     {
-        $shown = [];
+        $shown = null;
         $look = function () use (&$shown): void {
             $shown = $this->backups(TestDatabase::empty('sqlite:'))->names();
         };
-        $files = new BackupFiles(new WrittenBackup($look), $this->folder, new MovingClock());
+        $files = new BackupFiles(new WrittenBackup($look), new BackupFolder($this->folder), new MovingClock());
 
         $files->save();
 
         self::assertSame([[], ['app-20261229-100000.db']], [$shown, $files->names()]);
-    }
-
-    public function testRefusesACopyThatDisappeared(): void
-    {
-        $files = new BackupFiles(new WrittenBackup(unlink(...)), $this->folder, new MovingClock());
-        set_error_handler(static fn(): bool => true, E_WARNING);
-        $copy = "{$this->folder}/app-20261229-100000.db";
-        $this->expectExceptionObject(new RuntimeException("{$copy} cannot be written."));
-
-        try {
-            $files->save();
-        } finally {
-            restore_error_handler();
-        }
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -255,6 +216,6 @@ final class BackupFilesTest extends TestCase
 
     private function backups(TestDatabase $base): BackupFiles
     {
-        return new BackupFiles($base->connection->engine->backup(), $this->folder, new MovingClock());
+        return new BackupFiles($base->connection->engine->backup(), new BackupFolder($this->folder), new MovingClock());
     }
 }

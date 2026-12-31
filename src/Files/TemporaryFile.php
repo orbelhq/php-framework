@@ -62,15 +62,6 @@ final readonly class TemporaryFile
         return $this->stream;
     }
 
-    /** @return string in hexadecimal */
-    public function sha256(): string
-    {
-        $hash = hash_init('sha256');
-        hash_update_stream($hash, $this->fromTheStart());
-
-        return hash_final($hash);
-    }
-
     /** @return string what its first bytes say, whatever the caller says */
     public function type(): string
     {

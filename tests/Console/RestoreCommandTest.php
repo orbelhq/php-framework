@@ -6,6 +6,7 @@ namespace Orbel\Tests\Console;
 
 use Orbel\Console\RestoreCommand;
 use Orbel\Persistence\Backup\BackupFiles;
+use Orbel\Persistence\Backup\BackupFolder;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
@@ -45,7 +46,7 @@ final class RestoreCommandTest extends TestCase
         $backup = TestDatabase::empty('sqlite:')->connection->engine->backup();
         $said = [];
 
-        new RestoreCommand(new BackupFiles($backup, $this->folder, new MovingClock()))->run(
+        new RestoreCommand(new BackupFiles($backup, new BackupFolder($this->folder), new MovingClock()))->run(
             [],
             static function (string $line) use (&$said): void {
                 $said[] = $line;

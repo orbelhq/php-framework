@@ -6,10 +6,13 @@ namespace Orbel\Discovery;
 
 use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
+use Orbel\Http\Client\S3BackupStore;
+use Orbel\Http\Client\S3Bucket;
 use Orbel\Jobs\StoredJobs;
 use Orbel\Observability\Metrics;
 use Orbel\Observability\Tracer;
 use Orbel\Persistence\Backup\BackupFiles;
+use Orbel\Persistence\Backup\BackupFolder;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseCheck;
 use Orbel\Persistence\DatabaseUrl;
@@ -78,7 +81,16 @@ final readonly class ProjectDatabases
 
     public function backupFiles(ClockInterface $clock): BackupFiles
     {
-        return new BackupFiles($this->main->engine->backup(), "{$this->project->root}/backups", $clock);
+        $folder = new BackupFolder("{$this->project->root}/backups");
+
+        return new BackupFiles($this->main->engine->backup(), $folder, $clock, $this->backupStore());
+    }
+
+    private function backupStore(): ?S3BackupStore
+    {
+        $s3 = $this->settings->stores->s3OfTheBackups();
+
+        return $s3 === null ? null : new S3BackupStore(new S3Bucket($s3, $this->settings->allowedPrivateHosts()));
     }
 
     private function open(SettingName $setting, string $url): Connection

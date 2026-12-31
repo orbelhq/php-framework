@@ -26,7 +26,7 @@ final readonly class S3FileStore implements FileStore
     #[Override]
     public function put(string $batch, FileId $id, TemporaryFile $content): void
     {
-        $this->bucket->put("{$batch}/{$id->value}", $content);
+        $this->bucket->put("{$batch}/{$id->value}", $content->fromTheStart());
     }
 
     #[Override]
