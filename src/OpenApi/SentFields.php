@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\OpenApi;
 
+use Orbel\Application\ActionMethod;
 use Orbel\Files\File;
-use Orbel\Http\Server\ArgumentResolver;
-use Orbel\Routing\ActionMethod;
+use Orbel\Http\Server\Endpoint\ArgumentResolver;
 use Orbel\Routing\Route;
 use Orbel\Validation\Field;
-use Orbel\Validation\NamedSchemas;
-use Orbel\Validation\ObjectReader;
-use Orbel\Validation\Schema;
+use Orbel\Validation\Reader\ObjectReader;
+use Orbel\Validation\Schema\NamedSchemas;
+use Orbel\Validation\Schema\Schema;
 
 /**
  * Describes what a caller sends to one address, and where each field goes.

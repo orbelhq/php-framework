@@ -8,7 +8,7 @@ use Orbel\ApiKeys\ApiKeyCallers;
 use Orbel\ApiKeys\ApiKeys;
 use Orbel\Clock\SystemClock;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Security\Program;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;

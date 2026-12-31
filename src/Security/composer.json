@@ -1,6 +1,6 @@
 {
     "name": "orbel/security",
-    "description": "Who calls: sessions, passwords and secrets.",
+    "description": "Who calls: sessions, sign ins, passwords and secrets, and how often one can ask.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -32,11 +32,11 @@
         "ext-openssl": "*",
         "ext-redis": "*",
         "orbel/application": "^4.0",
-        "orbel/cache": "^4.0",
         "orbel/clock": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",
+        "orbel/redis": "^4.0",
         "psr/clock": "^1.0"
     },
     "autoload": {

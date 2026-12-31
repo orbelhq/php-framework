@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use Closure;
-use Orbel\Observability\Span;
-use Orbel\Observability\SpanKind;
-use Orbel\Observability\Tracer;
+use Orbel\Observability\Tracing\Span;
+use Orbel\Observability\Tracing\SpanKind;
+use Orbel\Observability\Tracing\Tracer;
 use Throwable;
 
 /**

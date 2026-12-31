@@ -6,13 +6,13 @@ namespace Orbel\Tests\Package;
 
 use LogicException;
 use Orbel\Clock\SystemClock;
-use Orbel\Discovery\Substitutes;
+use Orbel\Composition\Substitutes;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\UserProvider;
-use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Package\Keyring\MoveKey;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Redis\TestRedis;
 use Orbel\Tests\Security\Users;
 use Override;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;

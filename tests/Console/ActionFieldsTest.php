@@ -6,11 +6,11 @@ namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Application\ActionMethod;
 use Orbel\Application\Caller;
 use Orbel\Application\PageRequest;
 use Orbel\Console\ActionFields;
 use Orbel\Decimal\Decimal;
-use Orbel\Routing\ActionMethod;
 use Orbel\Tests\Persistence\Warehouse\CrateId;
 use Orbel\Tests\Persistence\Warehouse\Label;
 use Orbel\Tests\Routing\Depot\AddCrate;

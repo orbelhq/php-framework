@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Files;
 
 use Orbel\Validation\FieldPath;
-use Orbel\Validation\NamedSchemas;
-use Orbel\Validation\Schema;
-use Orbel\Validation\ValueReader;
+use Orbel\Validation\Reader\ValueReader;
+use Orbel\Validation\Schema\NamedSchemas;
+use Orbel\Validation\Schema\Schema;
 use Override;
 
 /** @internal */

@@ -14,7 +14,7 @@ use Orbel\Domain\ValueFields;
 use Orbel\Domain\ValueObject;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Routing\Route;
-use Orbel\Security\SessionView;
+use Orbel\Security\Session\SessionView;
 use Orbel\Webhooks\WebhookTarget;
 use ReflectionAttribute;
 use ReflectionClass;

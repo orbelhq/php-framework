@@ -6,7 +6,7 @@ namespace Orbel\Files;
 
 use DateTimeImmutable;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 
 /**
  * The lines of a table whose time has come.

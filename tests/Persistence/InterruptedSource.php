@@ -6,7 +6,7 @@ namespace Orbel\Tests\Persistence;
 
 use Closure;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Override;
 
 /** Something else happens just after each answer. */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Engine;
 
 use Closure;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Override;
 use PDO;
 use PDOException;

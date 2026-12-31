@@ -7,7 +7,7 @@ namespace Orbel\Tests\Security;
 use DateTimeImmutable;
 use Orbel\Application\Caller;
 use Orbel\Security\Authentication;
-use Orbel\Security\SignedInUser;
+use Orbel\Security\Session\SignedInUser;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;

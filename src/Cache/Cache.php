@@ -6,8 +6,8 @@ namespace Orbel\Cache;
 
 use Closure;
 use InvalidArgumentException;
-use Orbel\Persistence\ReadSide;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Connection\ReadSide;
+use Orbel\Persistence\Transaction\Transaction;
 
 /** Keeps for a moment what a query read (R4). */
 final readonly class Cache

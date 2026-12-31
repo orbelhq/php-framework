@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Package;
 
-use Orbel\Persistence\Outbox;
+use Orbel\Persistence\Aggregate\Outbox;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Security\CallerCheck;
-use Orbel\Security\Counter;
-use Orbel\Security\SecondProofs;
+use Orbel\Security\Limits\Counter;
+use Orbel\Security\SignIn\SecondProofs;
 
 /**
  * What the core lends to a package.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\OpenApi;
 
-use Orbel\Validation\Schema;
+use Orbel\Validation\Schema\Schema;
 
 /**
  * Describes every refusal: RFC 9457, with a stable `code` (H8).

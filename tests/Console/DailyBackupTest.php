@@ -6,7 +6,7 @@ namespace Orbel\Tests\Console;
 
 use Closure;
 use Orbel\Console\DailyBackup;
-use Orbel\Jobs\WorkerSignals;
+use Orbel\Jobs\Execution\WorkerSignals;
 use Orbel\Persistence\Backup\BackupAges;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Backup\BackupFolder;

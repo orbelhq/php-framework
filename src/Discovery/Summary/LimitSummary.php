@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery\Summary;
 
-use Orbel\Security\Limit;
+use Orbel\Security\Limits\Limit;
 
 /** @internal */
 final readonly class LimitSummary

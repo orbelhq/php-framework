@@ -6,13 +6,13 @@ namespace Orbel\Console;
 
 use Closure;
 use InvalidArgumentException;
+use Orbel\Application\ActionMethod;
 use Orbel\Application\Caller;
 use Orbel\Application\Json;
 use Orbel\Application\Page;
 use Orbel\Application\PageRequest;
 use Orbel\Application\View;
 use Orbel\Files\ActionFiles;
-use Orbel\Routing\ActionMethod;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
 use Override;

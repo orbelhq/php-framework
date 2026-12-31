@@ -7,8 +7,8 @@ namespace Orbel\Webhooks;
 use LogicException;
 use Orbel\Application\Json;
 use Orbel\Domain\Uuid7;
-use Orbel\Jobs\JobQueue;
-use Orbel\Persistence\Transaction;
+use Orbel\Jobs\Queue\JobQueue;
+use Orbel\Persistence\Transaction\Transaction;
 
 /** Tells other programs what happened, in the format of https://www.standardwebhooks.com. */
 final readonly class Webhooks

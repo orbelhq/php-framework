@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Jobs;
 
 use Closure;
-use Orbel\Jobs\ChildProcess;
-use Orbel\Jobs\WorkerSignals;
-use Orbel\Persistence\Statement;
+use Orbel\Jobs\Execution\WorkerSignals;
+use Orbel\Jobs\Worker\ChildProcess;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use RuntimeException;
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Application\Caller;
-use Orbel\Http\Server\IdempotencyKey;
+use Orbel\Http\Server\Idempotency\IdempotencyKey;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Tests\Clock\MovingClock;

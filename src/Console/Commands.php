@@ -6,7 +6,7 @@ namespace Orbel\Console;
 
 use Closure;
 use Orbel\Observability\Log;
-use Orbel\Observability\Logger;
+use Orbel\Observability\Logging\Logger;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;

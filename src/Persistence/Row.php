@@ -7,6 +7,7 @@ namespace Orbel\Persistence;
 use DateTimeImmutable;
 use DateTimeZone;
 use Orbel\Decimal\Decimal;
+use Orbel\Persistence\Statement\StoredDecimal;
 use UnexpectedValueException;
 
 final readonly class Row

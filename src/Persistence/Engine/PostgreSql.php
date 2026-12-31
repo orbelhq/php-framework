@@ -7,11 +7,11 @@ namespace Orbel\Persistence\Engine;
 use Closure;
 use Orbel\Persistence\Backup\Backup;
 use Orbel\Persistence\Backup\PostgreSqlBackup;
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Isolation;
-use Orbel\Persistence\PageCursor;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\PageCursor;
+use Orbel\Persistence\Statement\Statement;
 use Override;
 
 /** @internal */

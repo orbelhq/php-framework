@@ -6,8 +6,17 @@ namespace Orbel\Persistence;
 
 use LogicException;
 use Orbel\Domain\AggregateRoot;
+use Orbel\Persistence\Aggregate\AggregateFiles;
+use Orbel\Persistence\Aggregate\AggregateWriter;
+use Orbel\Persistence\Aggregate\Hydrator;
+use Orbel\Persistence\Aggregate\Outbox;
+use Orbel\Persistence\Aggregate\RecordedEvents;
+use Orbel\Persistence\Aggregate\Snapshot;
+use Orbel\Persistence\Aggregate\UniqueKey;
 use Orbel\Persistence\Mapping\Mapping;
 use Orbel\Persistence\Mapping\Mappings;
+use Orbel\Persistence\Statement\SelectClause;
+use Orbel\Persistence\Transaction\Transaction;
 use ReflectionProperty;
 use WeakMap;
 

@@ -12,23 +12,23 @@ use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Reads;
 use Orbel\Security\AccountParts;
 use Orbel\Security\CallerCheck;
-use Orbel\Security\ChosenSessionStore;
-use Orbel\Security\FinishSignIn;
-use Orbel\Security\FinishSignInInput;
-use Orbel\Security\ListSessions;
-use Orbel\Security\ListSessionsInput;
-use Orbel\Security\Mfa;
-use Orbel\Security\MfaEnrollments;
 use Orbel\Security\NewSession;
 use Orbel\Security\NextStep;
-use Orbel\Security\SecondProofs;
-use Orbel\Security\SessionFactory;
-use Orbel\Security\SessionLimits;
+use Orbel\Security\Session\ChosenSessionStore;
+use Orbel\Security\Session\ListSessions;
+use Orbel\Security\Session\ListSessionsInput;
+use Orbel\Security\Session\SessionFactory;
+use Orbel\Security\Session\SessionLimits;
+use Orbel\Security\Session\SessionView;
 use Orbel\Security\SessionStart;
-use Orbel\Security\SessionView;
-use Orbel\Tests\Cache\TestRedis;
+use Orbel\Security\SignIn\FinishSignIn;
+use Orbel\Security\SignIn\FinishSignInInput;
+use Orbel\Security\SignIn\Mfa;
+use Orbel\Security\SignIn\MfaEnrollments;
+use Orbel\Security\SignIn\SecondProofs;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Redis\TestRedis;
 
 /** A project where a password asks for a second proof, and a badge does not. */
 final readonly class MfaSite

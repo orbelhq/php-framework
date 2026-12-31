@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Closure;
-use Orbel\Jobs\QueueCheck;
+use Orbel\Jobs\Queue\QueueCheck;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Persistence\Migration\Renewal;
-use Orbel\Security\ChosenSessionStore;
+use Orbel\Security\Session\ChosenSessionStore;
 use Override;
 
 /** @internal */

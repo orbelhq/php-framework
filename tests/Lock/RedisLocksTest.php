@@ -6,7 +6,7 @@ namespace Orbel\Tests\Lock;
 
 use Orbel\Lock\LockTaken;
 use Orbel\Lock\RedisLocks;
-use Orbel\Tests\Cache\TestRedis;
+use Orbel\Tests\Redis\TestRedis;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

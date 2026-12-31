@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery\Summary;
 
+use Orbel\Application\ActionSignature;
 use Orbel\Files\AcceptedFiles;
 use Orbel\Files\File;
-use Orbel\Routing\ActionSignature;
 use Orbel\Routing\Route;
 
 /** @internal */

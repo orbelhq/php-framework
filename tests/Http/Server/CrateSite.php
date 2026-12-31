@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server;
 
-use Orbel\Cache\RedisClient;
 use Orbel\Persistence\Row;
+use Orbel\Redis\RedisClient;
 use Orbel\Routing\Route;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Depot\AddCrate;

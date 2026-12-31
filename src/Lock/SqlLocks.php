@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Lock;
 
 use Orbel\Persistence\OldRows;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Override;
 
 /** @internal */

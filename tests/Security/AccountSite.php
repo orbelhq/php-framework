@@ -6,8 +6,8 @@ namespace Orbel\Tests\Security;
 
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Security\Password;
-use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Redis\TestRedis;
 use Orbel\Tests\WitnessSite;
 use RuntimeException;
 

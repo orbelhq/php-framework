@@ -9,8 +9,8 @@ use DateTimeImmutable;
 use Orbel\Decimal\Decimal;
 use Orbel\Domain\FileId;
 use Orbel\Domain\Identifier;
-use Orbel\Persistence\ColumnValue;
 use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement\ColumnValue;
 use Override;
 
 /** @internal */

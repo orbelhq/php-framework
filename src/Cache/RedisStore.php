@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Cache;
 
 use Closure;
+use Orbel\Redis\RedisClient;
+use Orbel\Redis\RedisUnavailable;
 use Override;
 use Redis;
 

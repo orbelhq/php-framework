@@ -8,7 +8,7 @@ use LogicException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;

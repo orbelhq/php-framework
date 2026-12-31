@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Lock;
 
-use Orbel\Cache\RedisUnavailable;
+use Orbel\Redis\RedisUnavailable;
 use RuntimeException;
 
 /** @internal */

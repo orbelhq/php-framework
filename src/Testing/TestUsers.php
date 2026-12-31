@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use DateTimeImmutable;
-use Orbel\Security\BearerToken;
-use Orbel\Security\OpenSessions;
-use Orbel\Security\SignedInUser;
-use Orbel\Security\SignedInUsers;
+use Orbel\Security\Session\BearerToken;
+use Orbel\Security\Session\OpenSessions;
+use Orbel\Security\Session\SignedInUser;
+use Orbel\Security\Session\SignedInUsers;
 use Override;
 
 /**

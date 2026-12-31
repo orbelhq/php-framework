@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Files;
 
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;

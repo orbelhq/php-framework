@@ -10,6 +10,7 @@ use Orbel\Cache\DatabaseStore;
 use Orbel\Cache\ProjectStore;
 use Orbel\Cache\RedisStore;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Redis\TestRedis;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Security\FinishSignIn;
-use Orbel\Security\Mfa;
 use Orbel\Security\NewSession;
 use Orbel\Security\NextStep;
+use Orbel\Security\SignIn\FinishSignIn;
+use Orbel\Security\SignIn\Mfa;
 
 /**
  * The actions whose session opens without a second proof, checked against the routes that name them (J31).

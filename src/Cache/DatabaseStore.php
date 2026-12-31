@@ -6,11 +6,11 @@ namespace Orbel\Cache;
 
 use Closure;
 use Orbel\Observability\Log;
-use Orbel\Persistence\Connection;
+use Orbel\Persistence\Connection\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\OldRows;
-use Orbel\Persistence\Statement;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Statement\Statement;
+use Orbel\Persistence\Transaction\Transaction;
 use Override;
 
 /** @internal */

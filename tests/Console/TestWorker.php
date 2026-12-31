@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Console;
 
+use Orbel\Config\MemoryLimit;
 use Orbel\Console\WorkerCommand;
 use Orbel\Http\Client\ExportSender;
 use Orbel\Http\Client\FakeClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Jobs\ExportProcess;
-use Orbel\Jobs\WorkerHealth;
-use Orbel\Observability\MemoryLimit;
-use Orbel\Observability\MetricsPage;
+use Orbel\Jobs\Worker\ExportProcess;
+use Orbel\Jobs\Worker\WorkerHealth;
+use Orbel\Observability\Metrics\MetricsPage;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\JobsPage;
 use Orbel\Tests\Jobs\Workshop;

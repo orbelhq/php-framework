@@ -12,7 +12,7 @@ use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
 use PhpToken;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -31,6 +31,8 @@ final class ReflectionTest extends TestCase
 
     /** No request comes here: the start does all their work. */
     private const array FILES_OF_THE_START = [
+        'Application/ActionMethod.php',
+        'Application/ActionSignature.php',
         'Application/ViewConstructor.php',
         'Application/ViewField.php',
         'Container/Container.php',
@@ -39,28 +41,26 @@ final class ReflectionTest extends TestCase
         'Discovery/ProjectFolder.php',
         'Discovery/Summary/FieldSummary.php',
         'Files/AcceptedFiles.php',
-        'Jobs/EventFields.php',
-        'Jobs/EventReader.php',
+        'Jobs/Events/EventFields.php',
+        'Jobs/Events/EventReader.php',
         'Notifications/NotificationChannels.php',
         'OpenApi/ViewSchemas.php',
         'Persistence/Mapping/MappingReader.php',
-        'Routing/ActionMethod.php',
-        'Routing/ActionSignature.php',
         'Routing/ViewCheck.php',
-        'Validation/FieldNotes.php',
         'Validation/Limits.php',
-        'Validation/TypeReader.php',
+        'Validation/Reader/TypeReader.php',
+        'Validation/Schema/FieldNotes.php',
     ];
 
     /** The rest of their class answers the requests. */
     private const array FUNCTIONS_OF_THE_START = [
         'Application/ViewFields.php read()',
         'Domain/ValueFields.php readAtTheStart()',
+        'Persistence/Aggregate/RecordedEvents.php __construct()',
         'Persistence/Database.php __construct()',
         'Persistence/Mapping/Mapping.php __construct()',
         'Persistence/Mapping/Mappings.php __construct()',
-        'Persistence/RecordedEvents.php __construct()',
-        'Validation/ObjectReader.php __construct()',
+        'Validation/Reader/ObjectReader.php __construct()',
     ];
 
     public function testReadsAClassOnlyAtTheStart(): void

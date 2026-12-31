@@ -8,7 +8,7 @@ use Closure;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Http\Server\LargeBodies;
+use Orbel\Http\Server\Body\LargeBodies;
 
 final class LargeRequests
 {

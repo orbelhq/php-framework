@@ -8,19 +8,19 @@ use Orbel\Application\ViewFields;
 use Orbel\Domain\ValueFields;
 use Orbel\Files\ActionFiles;
 use Orbel\Files\StoredFiles;
-use Orbel\Observability\Metrics;
-use Orbel\Persistence\Connection;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Persistence\Connection\Connection;
+use Orbel\Persistence\Connection\DatabaseCheck;
+use Orbel\Persistence\Connection\DatabaseUrl;
+use Orbel\Persistence\Connection\ReadSide;
 use Orbel\Persistence\Database;
-use Orbel\Persistence\DatabaseCheck;
-use Orbel\Persistence\DatabaseUrl;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\Reads;
-use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Testing\MemoryFileStore;
 
 final readonly class TestDatabase

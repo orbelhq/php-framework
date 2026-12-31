@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Observability;
 
 use Closure;
-use Orbel\Observability\Metrics;
-use Orbel\Observability\MetricsPage;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Observability\Metrics\MetricsPage;
 
 /** What Prometheus reads about the program that runs the tests. */
 final class ProgramPage

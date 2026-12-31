@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
-use Orbel\Security\EndSession;
-use Orbel\Security\ListSessions;
 use Orbel\Security\NewSession;
-use Orbel\Security\SignOut;
+use Orbel\Security\Session\EndSession;
+use Orbel\Security\Session\ListSessions;
+use Orbel\Security\Session\SignOut;
 
 /** @internal */
 final class SessionRoutes

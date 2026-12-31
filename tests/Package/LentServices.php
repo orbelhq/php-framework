@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace Orbel\Tests\Package;
 
 use Orbel\Clock\SystemClock;
-use Orbel\Jobs\EventMetrics;
-use Orbel\Jobs\Listeners;
-use Orbel\Jobs\SqlOutbox;
-use Orbel\Observability\Metrics;
+use Orbel\Jobs\Events\EventMetrics;
+use Orbel\Jobs\Events\Listeners;
+use Orbel\Jobs\Events\SqlOutbox;
+use Orbel\Observability\Metrics\Metrics;
 use Orbel\Package\ProjectServices;
 use Orbel\Package\Services;
 use Orbel\Security\CallerCheck;
+use Orbel\Security\Limits\SqlCounter;
 use Orbel\Security\Sessions;
-use Orbel\Security\SqlCounter;
 use Orbel\Tests\Persistence\TestDatabase;
-use Orbel\Tests\Security\SessionCounter;
+use Orbel\Tests\Security\Session\SessionCounter;
 
 final class LentServices
 {

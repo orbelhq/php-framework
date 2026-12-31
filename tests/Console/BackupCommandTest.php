@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Orbel\Console\BackupCommand;
 use Orbel\Console\DailyBackup;
 use Orbel\Filesystem\S3BackupStore;
-use Orbel\Jobs\WorkerSignals;
+use Orbel\Jobs\Execution\WorkerSignals;
 use Orbel\Persistence\Backup\BackupAges;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Backup\BackupFolder;

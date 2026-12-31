@@ -8,7 +8,7 @@ use ErrorException;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Jobs\WorkerSignals;
+use Orbel\Jobs\Execution\WorkerSignals;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Jobs\Children;

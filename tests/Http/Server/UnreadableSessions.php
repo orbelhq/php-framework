@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use DateTimeImmutable;
-use Orbel\Security\SessionsUnavailable;
-use Orbel\Security\SignedInUsers;
+use Orbel\Security\Session\SessionsUnavailable;
+use Orbel\Security\Session\SignedInUsers;
 use Override;
 
 final readonly class UnreadableSessions implements SignedInUsers

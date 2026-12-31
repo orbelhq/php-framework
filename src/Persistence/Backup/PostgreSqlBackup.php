@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence\Backup;
 
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\PostgreSql;
 use Override;
 use RuntimeException;

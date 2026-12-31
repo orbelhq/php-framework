@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Lock;
 
 use LogicException;
-use Orbel\Persistence\ReadSide;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Connection\ReadSide;
+use Orbel\Persistence\Transaction\Transaction;
 
 /**
  * Where a lock would not do its work. Each store refuses the same ones, so that a project can change it.

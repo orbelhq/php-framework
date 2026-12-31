@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Notifications;
 
 use LogicException;
-use Orbel\Routing\ActionMethod;
+use Orbel\Application\ActionMethod;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;

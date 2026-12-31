@@ -6,16 +6,16 @@ namespace Orbel\Tests;
 
 use Closure;
 use Orbel\Clock\SystemClock;
+use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\Substitutes;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\App;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
 use Orbel\Testing\MemoryFileStore;
 use Orbel\Tests\Persistence\TestDatabase;
 use RuntimeException;

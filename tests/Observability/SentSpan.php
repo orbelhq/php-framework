@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
-use Orbel\Observability\StepTime;
+use Orbel\Observability\Metrics\StepTime;
 
 /** A span as who receives it reads it. */
 final readonly class SentSpan

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
-use Orbel\Security\SecondStep;
+use Orbel\Security\SignIn\SecondStep;
 use Override;
 
 /** The phones that give the second proofs. */

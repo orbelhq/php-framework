@@ -9,7 +9,7 @@ use Orbel\Files\StoredFiles;
 use Orbel\Files\TemporaryFile;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Security\AccountSite;
 use Orbel\Tests\WitnessSite;

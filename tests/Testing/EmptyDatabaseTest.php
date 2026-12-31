@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Testing;
 
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\ScalarQuery;
 use Orbel\Testing\EmptyDatabase;
 use Orbel\Tests\Persistence\TestDatabase;

@@ -6,7 +6,7 @@ namespace Orbel\Tests\Config;
 
 use InvalidArgumentException;
 use Orbel\Config\CoreSettings;
-use Orbel\Observability\ServiceResource;
+use Orbel\Observability\Export\ServiceResource;
 use Orbel\Tests\Observability\Reader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Mapping;
 
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 
 /** @internal */
 final readonly class ListMapping

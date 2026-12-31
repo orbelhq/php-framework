@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use LogicException;
+use Orbel\Application\ActionMethod;
 use Orbel\Application\View;
 use Orbel\Domain\Identifier;
 use Orbel\Security\NewSession;

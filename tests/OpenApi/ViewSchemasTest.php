@@ -14,7 +14,7 @@ use Orbel\Tests\OpenApi\Shop\OrderStatus;
 use Orbel\Tests\OpenApi\Shop\OrderView;
 use Orbel\Tests\OpenApi\Shop\Priority;
 use Orbel\Tests\OpenApi\Shop\TreeView;
-use Orbel\Validation\NamedSchemas;
+use Orbel\Validation\Schema\NamedSchemas;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\ParcelView;

@@ -17,7 +17,7 @@ use Orbel\Files\TemporaryFile;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Jobs\Bakery\SellBread;

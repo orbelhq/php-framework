@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Orbel\Persistence\Backup\BackupFiles;
 use Orbel\Persistence\Backup\BackupFolder;
 use Orbel\Persistence\Backup\Checksum;
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Row;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;

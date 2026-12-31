@@ -6,10 +6,10 @@ namespace Orbel\Console;
 
 use Closure;
 use InvalidArgumentException;
-use Orbel\Observability\ExceptionFields;
-use Orbel\Observability\Level;
 use Orbel\Observability\Log;
-use Orbel\Observability\LogRecord;
+use Orbel\Observability\Logging\ExceptionFields;
+use Orbel\Observability\Logging\Level;
+use Orbel\Observability\Logging\LogRecord;
 use Orbel\Persistence\Backup\BackupAges;
 use Orbel\Persistence\Backup\BackupFiles;
 use Override;

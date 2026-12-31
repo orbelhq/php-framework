@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\OpenApi;
 
-use Orbel\Routing\ActionMethod;
+use Orbel\Application\ActionMethod;
 use Orbel\Routing\Route;
-use Orbel\Security\Limit;
+use Orbel\Security\Limits\Limit;
+use Orbel\Security\Limits\SignInLimits;
 use Orbel\Security\NextStep;
-use Orbel\Security\SignInLimits;
-use Orbel\Validation\Schema;
+use Orbel\Validation\Schema\Schema;
 
 /**
  * Describes what one address answers.

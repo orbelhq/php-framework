@@ -6,7 +6,7 @@ namespace Orbel\Webhooks;
 
 use DateTimeImmutable;
 use Orbel\Persistence\OldRows;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 
 /**
  * The numbers of the messages that an action did (B15).

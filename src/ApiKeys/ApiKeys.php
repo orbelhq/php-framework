@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\ApiKeys;
 
 use Orbel\Observability\Log;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 
 /** `->accepts(ApiKeys::class)`: a program calls this route in the name of the user who gave it a key. */
 final readonly class ApiKeys

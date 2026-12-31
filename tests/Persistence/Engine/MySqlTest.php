@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Engine;
 
 use LogicException;
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\MySql;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;

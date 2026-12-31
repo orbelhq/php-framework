@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Package\Keyring;
 
-use Orbel\Persistence\Outbox;
+use Orbel\Persistence\Aggregate\Outbox;
 use Orbel\Security\AccountPart;
 use Override;
 

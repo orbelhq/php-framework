@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence\Engine;
 
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use PHPUnit\Framework\Attributes\TestDox;

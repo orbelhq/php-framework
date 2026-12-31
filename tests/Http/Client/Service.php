@@ -13,8 +13,8 @@ use Orbel\Http\Client\HttpClient;
 use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\HttpResponse;
 use Orbel\Http\Client\JobCalls;
-use Orbel\Observability\Metrics;
-use Orbel\Observability\Tracer;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Observability\Tracing\Tracer;
 use RuntimeException;
 
 /** Another service, on this machine: it answers with what it received. */

@@ -6,9 +6,9 @@ namespace Orbel\Testing;
 
 use Closure;
 use LogicException;
-use Orbel\Jobs\Heartbeat;
-use Orbel\Jobs\PlaceShare;
-use Orbel\Jobs\Worker;
+use Orbel\Jobs\Worker\Heartbeat;
+use Orbel\Jobs\Worker\PlaceShare;
+use Orbel\Jobs\Worker\Worker;
 
 /**
  * Does the jobs whose time came, one after the other, until there are none (F23).

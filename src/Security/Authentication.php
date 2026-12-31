@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Security;
 
 use Orbel\Application\Caller;
+use Orbel\Security\Limits\PartitionKey;
+use Orbel\Security\Session\SignedInUser;
+use Orbel\Security\SignIn\SignInMethod;
 
 /**
  * Who calls, and how the core knows it.

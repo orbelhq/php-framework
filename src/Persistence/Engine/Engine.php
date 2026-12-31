@@ -8,8 +8,8 @@ use Closure;
 use Orbel\Persistence\Backup\Backup;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Isolation;
-use Orbel\Persistence\PageCursor;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\PageCursor;
+use Orbel\Persistence\Statement\Statement;
 
 /** @internal */
 interface Engine

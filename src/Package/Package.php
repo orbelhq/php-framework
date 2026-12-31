@@ -6,12 +6,12 @@ namespace Orbel\Package;
 
 use Orbel\Config\Settings;
 use Orbel\Jobs\Listen;
+use Orbel\Persistence\Aggregate\Outbox;
 use Orbel\Persistence\Migration\Renewal;
-use Orbel\Persistence\Outbox;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Routing\Route;
 use Orbel\Security\AccountPart;
-use Orbel\Security\Mfa;
+use Orbel\Security\SignIn\Mfa;
 
 /**
  * What an official package adds to a project that writes its lines (K8, K10).
