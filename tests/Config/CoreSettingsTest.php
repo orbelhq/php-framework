@@ -149,6 +149,21 @@ final class CoreSettingsTest extends TestCase
         );
     }
 
+    public function testRefusesAMailServerWithoutASender(): void
+    {
+        $settings = new CoreSettings([...self::SERVER, 'EMAIL_URL' => 'smtps://mail.example.com']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('EMAIL_FROM');
+
+        $settings->email();
+    }
+
+    public function testSendsNoEmailWithoutAMailServer(): void
+    {
+        self::assertNull(new CoreSettings([...self::SERVER, 'EMAIL_FROM' => 'shop@example.com'])->email());
+    }
+
     #[TestDox('Names $name when its value is $value')]
     #[TestWith(['DATABASE_URL', ''])]
     #[TestWith(['TRUSTED_PROXIES', ''])]

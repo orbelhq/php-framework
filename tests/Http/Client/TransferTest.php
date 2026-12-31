@@ -53,7 +53,7 @@ final class TransferTest extends TestCase
         $failure = Answers::failureOf($call);
 
         self::assertStringContainsString('answered more than 2 MB.', $failure->getMessage());
-        self::assertTrue($failure instanceof ServiceFailed && $failure->isTooLarge);
+        self::assertTrue($failure instanceof ServiceFailed && $failure->isForGood);
     }
 
     public function testCallsTheMachineThatWasChecked(): void

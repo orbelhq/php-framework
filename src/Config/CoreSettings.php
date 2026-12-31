@@ -58,6 +58,7 @@ final readonly class CoreSettings
         $this->trustedProxies();
         $this->stores->check();
         $this->encryptionKeys();
+        $this->email();
         $this->sessionDays();
         $this->sessionsPerUser();
         $this->requestsPerMinute();
@@ -129,9 +130,7 @@ final readonly class CoreSettings
 
     public function databaseUrl(): string
     {
-        $address = $this->values->text(SettingName::DatabaseUrl);
-
-        return $address !== '' ? $address : throw self::missing(
+        return $this->values->required(
             SettingName::DatabaseUrl,
             'the address of the database, such as sqlite:data/app.db',
         );
@@ -188,14 +187,12 @@ final readonly class CoreSettings
     /** @return list<string> */
     public function trustedProxies(): array
     {
-        $given = $this->values->text(SettingName::TrustedProxies, $this->isLocal() ? 'none' : '');
-
-        if ($given === '') {
-            throw self::missing(
+        $given = $this->isLocal()
+            ? $this->values->text(SettingName::TrustedProxies, 'none')
+            : $this->values->required(
                 SettingName::TrustedProxies,
                 'the addresses of your proxies, such as 10.0.0.0/8, or none',
             );
-        }
 
         return $given === 'none' ? [] : self::separated($given);
     }
@@ -218,6 +215,17 @@ final readonly class CoreSettings
         return $keys;
     }
 
+    /** @return ?EmailSettings null when the project gives no mail server */
+    public function email(): ?EmailSettings
+    {
+        $url = $this->values->text(SettingName::EmailUrl);
+
+        return $url === '' ? null : EmailSettings::of(
+            $url,
+            $this->values->required(SettingName::EmailFrom, 'the address that writes the e-mails'),
+        );
+    }
+
     /** @return string empty when it is not given: only a project that sends webhooks needs it */
     public function webhookSendingKey(): string
     {
@@ -228,13 +236,6 @@ final readonly class CoreSettings
     public function apiKeyPrefix(): string
     {
         return $this->values->text(SettingName::ApiKeyPrefix);
-    }
-
-    private static function missing(SettingName $name, string $meaning): InvalidArgumentException
-    {
-        return new InvalidArgumentException(
-            "{$name->value} is missing. Give {$meaning} in an environment variable (P2).",
-        );
     }
 
     private function number(SettingName $name, int $usual, int $max): int

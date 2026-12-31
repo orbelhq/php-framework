@@ -67,13 +67,18 @@ final readonly class Notifier
     private static function missingCompany(Listen $channel): LogicException
     {
         $notification = ShortName::of($channel->action);
-        [$line, $company] = $channel->method === NotificationChannels::SMS
-            ? ['Channel::sms(OrangeSms::class)', 'implements SmsProvider']
-            : ["Channel::add('{$channel->method}', …)", 'has a method send() that receives this message'];
+        [$line, $company] = match ($channel->method) {
+            NotificationChannels::EMAIL => ['Channel::email(ResendEmail::class)', 'implements EmailProvider'],
+            NotificationChannels::SMS => ['Channel::sms(OrangeSms::class)', 'implements SmsProvider'],
+            default => ["Channel::add('{$channel->method}', …)", 'has a method send() that receives this message'],
+        };
+        $mailServer = $channel->method === NotificationChannels::EMAIL
+            ? 'Give your mail server in EMAIL_URL, such as smtps://user:password@mail.example.com:465. Otherwise, write'
+            : 'Write';
 
         return new LogicException(
             "{$notification} has {$channel->method}, and no company carries it. "
-            . "Write in src/Notifications/Infrastructure/Channels.php: {$line}; "
+            . "{$mailServer} in src/Notifications/Infrastructure/Channels.php: {$line}; "
             . "The class goes in src/Notifications/Infrastructure/ and {$company} (B31).",
         );
     }

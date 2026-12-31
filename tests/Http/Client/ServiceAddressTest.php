@@ -50,6 +50,14 @@ final class ServiceAddressTest extends TestCase
         ServiceAddress::of($url, ['127.0.0.1:8080'])->lookUp();
     }
 
+    public function testRefusesAPrivateMailServerThatTheProjectDidNotName(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('is a private address.');
+
+        ServiceAddress::ofMails('smtps://127.0.0.1:465', '127.0.0.1:465', ['127.0.0.1:587'])->lookUp();
+    }
+
     #[TestDox('Refuses $url without https')]
     #[TestWith(['http://1.1.1.1/'])]
     #[TestWith(['http://127.0.0.1:8081/'])]

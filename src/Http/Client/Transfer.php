@@ -15,7 +15,7 @@ final class Transfer
 {
     private const int BYTES_OF_A_MEGABYTE = 1_048_576;
 
-    private const int SECONDS_TO_CONNECT = 3;
+    public const int SECONDS_TO_CONNECT = 3;
 
     private const int FIRST_FINAL_STATUS = 200;
 
@@ -130,7 +130,7 @@ final class Transfer
             return new ServiceFailed(
                 "{$name} answered more than {$this->options->megabytes} MB.",
                 $withoutItsBody,
-                isTooLarge: true,
+                isForGood: true,
             );
         }
 

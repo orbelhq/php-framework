@@ -103,6 +103,16 @@ final class ProjectJobsTest extends TestCase
         self::assertSame(404, $site->call('GET /v1/flowers')->status);
     }
 
+    public function testGivesTheEmailsToTheMailServerOfTheProject(): void
+    {
+        $site = new WitnessSite('emails', TestDatabase::empty('sqlite:'), [
+            'EMAIL_URL' => 'smtps://mail.example.com',
+            'EMAIL_FROM' => 'The Banquet <banquet@example.com>',
+        ]);
+
+        self::assertSame(404, $site->call('GET /v1/letters')->status);
+    }
+
     /** @return array<string, string> the address of each company that the witness `notifications` calls */
     private static function companies(): array
     {

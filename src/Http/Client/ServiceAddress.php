@@ -25,7 +25,7 @@ final readonly class ServiceAddress
     public static function of(string $given, array $privateHosts): self
     {
         $address = self::read($given);
-        $isAllowed = in_array($address->hostAndPort, array_map(strtolower(...), $privateHosts), true);
+        $isAllowed = self::isIn($privateHosts, $address->hostAndPort);
         $scheme = strstr($address->url, ':', before_needle: true);
 
         if ($scheme !== 'https' && !($isAllowed && $scheme === 'http')) {
@@ -36,6 +36,18 @@ final readonly class ServiceAddress
         }
 
         return clone($address, ['isAllowed' => $isAllowed]);
+    }
+
+    /** @param list<string> $privateHosts each `machine:port` of the network of the project */
+    public static function ofMails(string $url, string $hostAndPort, array $privateHosts): self
+    {
+        return new self($url, $hostAndPort, self::isIn($privateHosts, $hostAndPort));
+    }
+
+    /** @param list<string> $privateHosts */
+    private static function isIn(array $privateHosts, string $hostAndPort): bool
+    {
+        return in_array($hostAndPort, array_map(strtolower(...), $privateHosts), true);
     }
 
     public static function read(string $given): self

@@ -8,9 +8,13 @@ use Closure;
 use LogicException;
 use Orbel\Notifications\Channel;
 use Orbel\Notifications\DeclaredChannels;
+use Orbel\Notifications\EmailMessage;
+use Orbel\Notifications\EmailProvider;
+use Orbel\Notifications\SmtpEmail;
 use Orbel\Tests\Notifications\Bakery\AlphaSms;
 use Orbel\Tests\Notifications\Bakery\BetaSms;
 use Orbel\Tests\Notifications\Bakery\LetterPost;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +33,27 @@ final class DeclaredChannelsTest extends TestCase
             [[BetaSms::class], [AlphaSms::class]],
             array_map(static fn(Channel $line): array => $line->companies, $channels->byMethod['toSms'] ?? []),
         );
+    }
+
+    public function testGivesTheEmailsToTheMailServerNextToTheOtherLines(): void
+    {
+        $channels = DeclaredChannels::in(static fn(): Channel => Channel::sms(AlphaSms::class))->withMailServer();
+
+        self::assertSame(
+            ['toSms' => [AlphaSms::class], 'toEmail' => [SmtpEmail::class]],
+            array_map(static fn(array $lines): array => $lines[0]->companies, $channels->byMethod),
+        );
+    }
+
+    public function testKeepsTheEmailCompanyOfTheProject(): void
+    {
+        $company = new class implements EmailProvider {
+            #[Override]
+            public function send(EmailMessage $email): void {}
+        };
+        $channels = DeclaredChannels::in(static fn(): Channel => Channel::email($company::class));
+
+        self::assertSame($channels, $channels->withMailServer());
     }
 
     /** @param Closure(): void $file */

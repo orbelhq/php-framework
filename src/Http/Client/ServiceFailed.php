@@ -13,8 +13,8 @@ final class ServiceFailed extends RuntimeException
     public function __construct(
         string $message,
         public readonly ?HttpResponse $response = null,
-        /** @internal another call would receive the same answer (B40) */
-        public readonly bool $isTooLarge = false,
+        /** @internal another call would receive the same answer (B12, B40) */
+        public readonly bool $isForGood = false,
     ) {
         parent::__construct($message);
     }

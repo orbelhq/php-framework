@@ -30,6 +30,17 @@ final class Channel
     }
 
     /**
+     * `Channel::email(ResendEmail::class)`: this company carries the e-mails, and `EMAIL_URL` has no use.
+     *
+     * @param class-string<EmailProvider> $company
+     * @param class-string<EmailProvider> ...$others
+     */
+    public static function email(string $company, string ...$others): self
+    {
+        return self::ofTheCore(NotificationChannels::EMAIL, EmailProvider::class, [$company, ...array_values($others)]);
+    }
+
+    /**
      * `Channel::sms(OrangeSms::class, TwilioSms::class)`: each company has its turn.
      *
      * @param class-string<SmsProvider> $company
