@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use Closure;
-use Orbel\Config\CoreSettings;
 use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\ItemQuery;
 use Orbel\Jobs\JobAction;
@@ -14,9 +13,6 @@ use Orbel\Jobs\ListItems;
 use Orbel\Jobs\Schedule;
 use Orbel\Jobs\WaitingItems;
 use Orbel\Notifications\NotificationJobs;
-use Orbel\Notifications\Notifier;
-use Orbel\Notifications\ScreenSender;
-use Orbel\Notifications\SmtpEmail;
 
 /**
  * Builds the actions that a worker runs.
@@ -26,10 +22,9 @@ use Orbel\Notifications\SmtpEmail;
 final readonly class ProjectJobs
 {
     public function __construct(
-        private CoreSettings $settings,
         private ProjectNeeds $needs,
         private ProjectDatabases $databases,
-        private ?SmtpEmail $mailServer,
+        private ProjectNotifications $notifications,
     ) {}
 
     /**
@@ -60,15 +55,7 @@ final readonly class ProjectJobs
      */
     private function listeners(Closure $build): array
     {
-        $screen = $this->settings->isLocal() ? new ScreenSender() : null;
-        $mailServer = $this->mailServer;
-        $notifier = $mailServer === null
-            ? new Notifier($this->needs->channels, $build, $screen)
-            : new Notifier(
-                $this->needs->channels->withMailServer(),
-                static fn(string $company): object => $company === SmtpEmail::class ? $mailServer : $build($company),
-                $screen,
-            );
+        $notifier = $this->notifications->notifier($build);
 
         return array_map(static function (Listen $listener) use ($build, $notifier): JobAction {
             $action = JobAction::of($listener, $build);

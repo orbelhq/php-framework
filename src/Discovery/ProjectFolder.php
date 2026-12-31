@@ -74,6 +74,21 @@ final readonly class ProjectFolder
     /**
      * @template T of object
      * @param class-string<T> $contract of the core
+     * @param string $rule the one that asks for a single class
+     * @return ?class-string<T> null when the project does not write it
+     */
+    public function ownClassOf(string $contract, string $rule): ?string
+    {
+        $found = $this->infrastructureOf($contract);
+
+        return count($found) < 2 ? array_first($found) : throw new LogicException(
+            implode(' and ', $found) . ' implement ' . ShortName::of($contract) . ". Keep one ({$rule}).",
+        );
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $contract of the core
      * @return list<class-string<T>>
      */
     public function infrastructureOf(string $contract): array

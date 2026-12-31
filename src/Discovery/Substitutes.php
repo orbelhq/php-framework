@@ -10,6 +10,7 @@ use Orbel\Http\Client\Client;
 use Orbel\Http\Client\HttpClient;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Migration\TableModel;
+use Orbel\Security\OpenSessions;
 use Orbel\Security\SignedInUsers;
 use Psr\Clock\ClockInterface;
 
@@ -23,7 +24,7 @@ final readonly class Substitutes
     /**
      * @param Closure(Engine): Engine $engine
      * @param Closure(HttpClient): Client $calls
-     * @param ?SignedInUsers $users the sessions of the project when there are none
+     * @param (SignedInUsers&OpenSessions)|null $users the sessions of the project when there are none
      * @param list<TableModel> $tables what the core creates when the project does not hold them
      * @param array<class-string, object> $objects by contract
      * @param ?FileStore $fileStore none for the one of the project
@@ -32,7 +33,7 @@ final readonly class Substitutes
         public ClockInterface $clock,
         public Closure $engine,
         public Closure $calls,
-        public ?SignedInUsers $users,
+        public (SignedInUsers&OpenSessions)|null $users,
         public array $tables,
         public array $objects,
         public ?FileStore $fileStore = null,

@@ -7,19 +7,21 @@ namespace Orbel\Http\Client;
 use Closure;
 
 /**
- * The service that each `RoundRobin` of the job in progress called, so that the next try calls the same one (B36). A
- * request has no other try.
+ * What a job already did with the services, so that its next try goes on from there (B32, B36). A request has no other
+ * try.
  *
  * @internal
  */
 final class ServiceChoices
 {
-    /** @var array<int, string> the class of the service, by the number of the call */
+    private const string DONE = 'done';
+
+    /** @var array<string> the class of the service by the number of the call, and the parts already done by name */
     private array $services = [];
 
     private int $number = 0;
 
-    /** @var ?Closure(array<int, string>): void */
+    /** @var ?Closure(array<string>): void */
     private ?Closure $keep = null;
 
     /** @param Closure(string): int $countTurn adds one turn for a group of services, on all the servers together */
@@ -33,8 +35,8 @@ final class ServiceChoices
 
     /**
      * @template T
-     * @param array<int, string> $services what an earlier try chose
-     * @param Closure(array<int, string>): void $keep
+     * @param array<string> $services what an earlier try chose
+     * @param Closure(array<string>): void $keep
      * @param Closure(): T $work
      * @return T
      */
@@ -71,6 +73,19 @@ final class ServiceChoices
         return $this->calls->part("{$call} {$service}", $use);
     }
 
+    /**
+     * Does nothing when an earlier try of the job already did this part.
+     *
+     * @param Closure(): void $use
+     */
+    public function once(string $part, Closure $use): void
+    {
+        if (!isset($this->services[$part])) {
+            $this->calls->part($part, $use);
+            $this->change([$part => self::DONE] + $this->services);
+        }
+    }
+
     public function note(int $call, string $service): void
     {
         $this->change([$call => $service] + $this->services);
@@ -82,7 +97,7 @@ final class ServiceChoices
         $this->change(array_diff_key($this->services, [$call => true]));
     }
 
-    /** @param array<int, string> $services */
+    /** @param array<string> $services */
     private function change(array $services): void
     {
         if ($this->keep !== null) {

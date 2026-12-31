@@ -79,6 +79,12 @@ final readonly class RedisSessions implements SessionStore
     }
 
     #[Override]
+    public function openOf(string $userId, DateTimeImmutable $now): array
+    {
+        return array_map(strval(...), array_keys($this->of($userId, $now)));
+    }
+
+    #[Override]
     public function remove(string $tokenHash): void
     {
         $session = $this->read($tokenHash);

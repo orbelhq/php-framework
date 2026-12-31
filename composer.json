@@ -112,10 +112,16 @@
     "autoload-dev": {
         "psr-4": {
             "Orbel\\Tests\\": "tests/",
-            "Accounts\\": "tests/Witness/accounts/src/",
+            "Accounts\\": [
+                "tests/Witness/accounts/src/",
+                "tests/Witness/own-phones/src/",
+                "tests/Witness/push/src/"
+            ],
             "Desk\\Badges\\": "tests/Witness/badges/src/Badges/",
             "RequestOrder\\": "tests/Witness/request-order/src/",
             "Bookshop\\": "tests/Testing/Bookshop/src/",
+            "Newsroom\\": "tests/Witness/newsroom/src/",
+            "Radio\\": "tests/Witness/radio/src/",
             "Circle\\": "tests/Witness/faults/circle/src/",
             "Banquet\\": "tests/Witness/emails/src/",
             "BothKindsOfKeys\\": "tests/Witness/faults/both-kinds-of-keys/src/",

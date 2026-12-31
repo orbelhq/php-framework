@@ -8,6 +8,7 @@ use Bookshop\Orders\Application\OrderView;
 use Bookshop\Orders\Application\PlaceOrder;
 use Bookshop\Orders\Domain\PaymentGateway;
 use Orbel\Http\Client\Http;
+use Orbel\Http\Client\HttpRequest;
 use Orbel\Testing\TestProject;
 use Orbel\Tests\Observability\Reader;
 use Override;
@@ -27,6 +28,7 @@ final class TestProjectTest extends TestCase
     protected function tearDown(): void
     {
         chdir(self::CORE);
+        putenv('ECHO_PUSH_URL');
         Http::stopFaking();
     }
 
@@ -131,6 +133,23 @@ final class TestProjectTest extends TestCase
         $api->runJobs();
 
         self::assertSame(true, $api->get($address)->body['isArchived'] ?? null);
+    }
+
+    public function testSendsAPushToTheDeviceThatAPersonRegistered(): void
+    {
+        chdir(self::CORE . '/tests/Witness/newsroom');
+        putenv('ECHO_PUSH_URL=https://push.example');
+        $api = new TestProject();
+        Http::fake();
+        $api->as('ada')->post('/v1/devices', ['deviceId' => 'phone']);
+
+        $api->post('/v1/readers/ada/news');
+        $api->runJobs();
+
+        self::assertSame(
+            ['{"to":"phone","title":"News","text":"Something happened."}'],
+            array_map(static fn(HttpRequest $sent): string => $sent->body, Http::sent()),
+        );
     }
 
     public function testStopsWithTheErrorOfAJob(): void

@@ -9,10 +9,13 @@ use Double\Labels\Application\LabelPrinter as Double;
 use LogicException;
 use Missing\Labels\Application\LabelPrinter as Missing;
 use Orbel\Discovery\ProjectFolder;
+use Orbel\Notifications\PushAddresses;
+use Orbel\Notifications\PushProvider;
 use Orbel\Tests\NewProject;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Printshop\Orders\Domain\Events\OrderNoteAdded;
+use Radio\News\Infrastructure\KeptAddresses;
 use Witness\Parcels\Application\ParcelQueries;
 use Witness\Parcels\Application\ParcelView;
 use Witness\Parcels\Domain\Parcel;
@@ -109,6 +112,24 @@ final class ProjectFolderTest extends TestCase
         } finally {
             spl_autoload_unregister($load);
         }
+    }
+
+    public function testKnowsTheOnlyClassThatAProjectWritesForAContract(): void
+    {
+        $radio = new ProjectFolder((string) realpath(__DIR__ . '/../Witness/radio'));
+
+        self::assertSame(KeptAddresses::class, $radio->ownClassOf(PushAddresses::class, 'B33'));
+        self::assertNull(self::accounts()->ownClassOf(PushAddresses::class, 'B33'));
+    }
+
+    public function testRefusesTwoClassesForAContractThatWantsOne(): void
+    {
+        $push = new ProjectFolder((string) realpath(__DIR__ . '/../Witness/push'));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('BetaPush implement PushProvider. Keep one (B33).');
+
+        $push->ownClassOf(PushProvider::class, 'B33');
     }
 
     public function testNamesTheClassesOfEachLayerThatRunsNothing(): void

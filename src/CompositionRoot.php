@@ -61,6 +61,8 @@ final readonly class CompositionRoot
 
     public ProjectExports $exports;
 
+    private ProjectJobs $jobs;
+
     public ProjectWorker $worker;
 
     private ProjectRequests $requests;
@@ -84,6 +86,7 @@ final readonly class CompositionRoot
         $this->container = $this->withObjects();
         $this->facades = new ProjectFacades($settings, $this->needs, $this->databases, $this->stores, $substitutes);
         $this->commands = $this->atTheTerminal();
+        $this->jobs = new ProjectJobs($this->needs, $this->databases, $this->facades->notifications($this->sessions));
         $this->worker = $this->inTheBackground();
         $this->requests = $this->withRequests();
         $this->servers = $this->listening();
@@ -200,7 +203,7 @@ final readonly class CompositionRoot
         $start->enter(StartStep::Assembly);
         $this->facades->start();
         $build = $this->container->building($mappings);
-        new ProjectJobs($this->settings, $this->needs, $this->databases, $this->facades->mailServer())->actions($build);
+        $this->jobs->actions($build);
 
         return $this->requests->app($build, $start);
     }
@@ -217,7 +220,7 @@ final readonly class CompositionRoot
     {
         $this->databases->databaseCheck()->tolerateSilence($this->commands->refuseUnpreparedDatabase(...));
 
-        return $this->worker->command($this->actions(), $this->servers->healthOfTheWorker());
+        return $this->worker->command($this->jobs->actions($this->actions()), $this->servers->healthOfTheWorker());
     }
 
     public function runAction(): RunAction
@@ -228,7 +231,7 @@ final readonly class CompositionRoot
     /** A worker in the process that asks for it. */
     public function workerSharing(PlaceShare $share): Worker
     {
-        return $this->worker->sharing($this->actions(), $share);
+        return $this->worker->sharing($this->jobs->actions($this->actions()), $share);
     }
 
     /** @return Closure(class-string): object gives the actions of a program that answers no request */

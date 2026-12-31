@@ -59,6 +59,14 @@ final class DeclaredChannels
         $this->byMethod[$channel->method][] = $channel;
     }
 
+    /** @return ?PushCompanies null when the project sends no push */
+    public function pushCompanies(): ?PushCompanies
+    {
+        $line = $this->byMethod[NotificationChannels::PUSH][0] ?? null;
+
+        return $line === null ? null : PushCompanies::of($line->companies);
+    }
+
     /** @param non-empty-list<Channel> $lines the ones of the same channel */
     private static function refuseUnclearLines(array $lines, string $method): void
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Security;
 
 /** @internal */
-interface SessionStore extends SignedInUsers
+interface SessionStore extends SignedInUsers, OpenSessions
 {
     /** It also ends the oldest one of a user who has too many. */
     public function add(string $tokenHash, Session $session): void;

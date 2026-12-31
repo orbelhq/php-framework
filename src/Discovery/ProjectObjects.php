@@ -16,6 +16,7 @@ use Orbel\Config\CoreSettings;
 use Orbel\Config\Settings;
 use Orbel\Jobs\EventMetrics;
 use Orbel\Jobs\SqlOutbox;
+use Orbel\Notifications\RegisterDevice;
 use Orbel\Observability\PsrLogger;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
@@ -62,6 +63,7 @@ final readonly class ProjectObjects
             ...$this->sessions->factory->coreActions($reads),
             ...($this->needs->sendsWebhooks ? $this->sending($outbox) : []),
             ...($this->needs->acceptsApiKeys ? $this->ofTheApiKeys($reads) : []),
+            ...$this->ofTheDevices(),
             ...$this->substitutes->objects,
         ];
     }
@@ -85,6 +87,16 @@ final readonly class ProjectObjects
             RevokeApiKey::class => new RevokeApiKey($transaction),
             RevokeApiKeys::class => new RevokeApiKeys($apiKeys),
         ];
+    }
+
+    /** @return array<class-string, object> what `POST /v1/devices` does */
+    private function ofTheDevices(): array
+    {
+        $companies = $this->needs->channels->pushCompanies();
+
+        return $companies === null || $this->needs->pushAddresses !== null
+            ? []
+            : [RegisterDevice::class => new RegisterDevice($this->sessions->devices(), $companies)];
     }
 
     /** @return array<class-string, object> what sends webhooks */

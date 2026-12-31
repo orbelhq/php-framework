@@ -24,4 +24,13 @@ final class TestUsersTest extends TestCase
     {
         self::assertNull(new TestUsers()->find('other', new DateTimeImmutable()));
     }
+
+    public function testNamesTheSessionsOfAPerson(): void
+    {
+        $users = new TestUsers();
+        $token = BearerToken::in($users->signIn('ann'));
+        $users->signIn('tom');
+
+        self::assertSame([$token?->hash], $users->openOf('ann', new DateTimeImmutable()));
+    }
 }
