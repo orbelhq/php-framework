@@ -61,7 +61,7 @@ final class SessionsUnavailableTest extends TestCase
     public function testEndsNothingWhenAFullRedisRefusesTheNewSession(): void
     {
         $redis = TestRedis::empty();
-        $counter = self::counter($redis);
+        $counter = SessionCounter::inRedis(TestDatabase::withCrates('sqlite:'), $redis);
         $token = $counter->signIn('ada')->token;
         $redis->isFull();
 
@@ -73,10 +73,5 @@ final class SessionsUnavailableTest extends TestCase
         } catch (SessionsUnavailable) {
             self::assertSame('ada', $counter->holder($token));
         }
-    }
-
-    private static function counter(TestRedis $redis, string $server = 'sqlite:'): SessionCounter
-    {
-        return SessionCounter::inRedis(TestDatabase::withCrates($server), $redis);
     }
 }
