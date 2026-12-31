@@ -20,23 +20,26 @@ use RuntimeException;
 /** Another service, on this machine: it answers with what it received. */
 final class Service
 {
-    /** @var ?resource */
-    private static mixed $program = null;
-
-    private static string $address = '';
+    /** @var array<string, array{string, resource}> the address and the process, by program */
+    private static array $running = [];
 
     /** @return string such as `127.0.0.1:41873` */
-    public static function address(): string
+    public static function address(string $program = 'echo.php'): string
     {
-        if (self::$program === null) {
-            self::$address = self::closed();
-            $command = [PHP_BINARY, '-S', self::$address, __DIR__ . '/echo.php'];
-            $program = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
-            self::$program = $program === false ? throw new RuntimeException('No service.') : $program;
-            self::wait();
-        }
+        self::$running[$program] ??= self::start($program);
 
-        return self::$address;
+        return self::$running[$program][0];
+    }
+
+    /** @return array{string, resource} */
+    private static function start(string $program): array
+    {
+        $address = self::closed();
+        $command = [PHP_BINARY, '-S', $address, __DIR__ . "/{$program}"];
+        $process = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        self::wait($address);
+
+        return [$address, $process === false ? throw new RuntimeException('No service.') : $process];
     }
 
     /** @return string of a port where nobody answers */
@@ -104,11 +107,11 @@ final class Service
         return $headers;
     }
 
-    private static function wait(): void
+    private static function wait(string $address): void
     {
         for ($try = 0; $try < 200; ++$try) {
             set_error_handler(static fn(): bool => true);
-            $connection = stream_socket_client('tcp://' . self::$address);
+            $connection = stream_socket_client("tcp://{$address}");
             restore_error_handler();
 
             if ($connection !== false) {

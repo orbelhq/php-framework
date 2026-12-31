@@ -11,6 +11,8 @@ use Orbel\Files\ActionFiles;
 use Orbel\Files\FileStore;
 use Orbel\Files\LocalFileStore;
 use Orbel\Files\StoredFiles;
+use Orbel\Http\Client\S3Bucket;
+use Orbel\Http\Client\S3FileStore;
 use Orbel\Http\Server\Idempotency;
 use Orbel\Http\Server\RedisIdempotency;
 use Orbel\Http\Server\SqlIdempotency;
@@ -37,6 +39,9 @@ final readonly class ProjectStores
     /** None in a project that does not activate it. */
     public ?Idempotency $idempotency;
 
+    /** None in a project that keeps its files in its own folder. */
+    private ?S3FileStore $s3;
+
     public FileStore $fileStore;
 
     public StoredFiles $files;
@@ -49,7 +54,10 @@ final readonly class ProjectStores
         Transaction $transaction,
         Substitutes $substitutes,
     ) {
-        $this->fileStore = $substitutes->fileStore ?? new LocalFileStore("{$project->root}/data/files");
+        $this->s3 = self::s3($settings);
+        $this->fileStore = $substitutes->fileStore
+            ?? $this->s3
+            ?? new LocalFileStore("{$project->root}/data/files");
         $this->files = new StoredFiles($transaction, $this->fileStore);
         $this->actionFiles = new ActionFiles($this->files);
 
@@ -68,5 +76,18 @@ final readonly class ProjectStores
             $this->redis !== null && $stores->keepsKeysInRedis() => new RedisIdempotency($this->redis),
             default => null,
         };
+    }
+
+    private static function s3(CoreSettings $settings): ?S3FileStore
+    {
+        $s3 = $settings->stores->s3OfTheFiles();
+
+        return $s3 === null ? null : new S3FileStore(new S3Bucket($s3, $settings->allowedPrivateHosts()));
+    }
+
+    /** At the start, before anybody sends a file (B47). */
+    public function refuseWrongSettings(): void
+    {
+        $this->s3?->refuseWrongSettings();
     }
 }

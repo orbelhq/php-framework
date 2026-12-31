@@ -16,8 +16,6 @@ final readonly class StoreSettings
     /** The words that the core knows for the cache. A project can add its own (K19). */
     public const array OF_THE_CACHE = ['database', 'redis', 'memcached'];
 
-    private const array WORDS = ['database', 'redis'];
-
     public function __construct(private SettingValues $values) {}
 
     public function check(): void
@@ -26,6 +24,7 @@ final readonly class StoreSettings
         $this->keepsSessionsInRedis();
         $this->countsInRedis();
         $this->locksInRedis();
+        $this->s3OfTheFiles();
         $this->refuseWithoutAddress(SettingName::CacheStore, $this->cache());
     }
 
@@ -73,19 +72,47 @@ final readonly class StoreSettings
         return $this->values->text(SettingName::RedisUrl);
     }
 
-    private function isRedis(SettingName $name): bool
+    /** @return ?S3Settings null when the files stay in the folder of this server (B47) */
+    public function s3OfTheFiles(): ?S3Settings
     {
-        $store = $this->values->text($name, 'database');
-
-        if (!in_array($store, self::WORDS, true)) {
-            throw new InvalidArgumentException(
-                "{$name->value} is \"{$store}\". Write one of these words: " . implode(', ', self::WORDS) . ' (K19).',
-            );
+        if ($this->word(SettingName::FileStore, ['local', 's3']) === 'local') {
+            return null;
         }
 
+        return new S3Settings(
+            $this->neededByS3(SettingName::S3Url, 'https://s3.eu-west-3.amazonaws.com'),
+            $this->neededByS3(SettingName::S3Region, 'eu-west-3, or auto for R2'),
+            $this->neededByS3(SettingName::S3Bucket, 'shop-files'),
+            $this->neededByS3(SettingName::S3AccessKeyId, 'AKIA…'),
+            $this->neededByS3(SettingName::S3SecretAccessKey, 'the one that your provider gave'),
+        );
+    }
+
+    private function isRedis(SettingName $name): bool
+    {
+        $store = $this->word($name, ['database', 'redis']);
         $this->refuseWithoutAddress($name, $store);
 
         return $store === 'redis';
+    }
+
+    /** @param non-empty-list<string> $accepted the usual one first */
+    private function word(SettingName $name, array $accepted): string
+    {
+        $given = $this->values->text($name, $accepted[0]);
+
+        return in_array($given, $accepted, true) ? $given : throw new InvalidArgumentException(
+            "{$name->value} is \"{$given}\". Write one of these words: " . implode(', ', $accepted) . ' (K19).',
+        );
+    }
+
+    private function neededByS3(SettingName $name, string $example): string
+    {
+        $given = $this->values->text($name);
+
+        return $given !== '' ? $given : throw new InvalidArgumentException(
+            "FILE_STORE is \"s3\", so {$name->value} is needed. Write it in .env, such as {$example} (B47).",
+        );
     }
 
     private function refuseWithoutAddress(SettingName $name, string $store): void

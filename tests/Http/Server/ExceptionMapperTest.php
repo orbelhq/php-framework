@@ -6,6 +6,7 @@ namespace Orbel\Tests\Http\Server;
 
 use Orbel\Cache\RedisUnavailable;
 use Orbel\Decimal\InvalidDecimal;
+use Orbel\Files\FileStoreUnavailable;
 use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Server\ExceptionMapper;
@@ -32,6 +33,7 @@ use Throwable;
 final class ExceptionMapperTest extends TestCase
 {
     #[DataProvider('refusals')]
+    #[DataProvider('outages')]
     public function testGivesAStatusAndACodeToARefusal(Throwable $error, int $status, string $code): void
     {
         $problem = ExceptionMapper::of($error);
@@ -56,11 +58,17 @@ final class ExceptionMapperTest extends TestCase
         yield 'a work that another program does' => [LockTaken::byAnother('import'), 503, 'busy'];
         yield 'a Redis that does not answer' => [new RedisUnavailable(), 503, 'busy'];
         yield 'too many passwords at once' => [new ConcurrencyLimitReached(), 503, 'busy'];
+    }
+
+    /** @return iterable<string, array{Throwable, int, string}> */
+    public static function outages(): iterable
+    {
         yield 'a line that another request keeps' => [self::failed(Failure::LockTimeout), 503, 'busy'];
         yield 'a transaction that was cancelled' => [self::failed(Failure::Deadlock), 503, 'busy'];
         yield 'a database that does not answer' => [self::failed(Failure::ConnectionLost), 503, 'busy'];
         yield 'a transaction whose end is unknown' => [self::failed(Failure::CommitUnknown), 503, 'busy'];
         yield 'a copy that does not answer' => [new ReplicaUnavailable(), 503, 'busy'];
+        yield 'a store of files that is down' => [new FileStoreUnavailable(''), 503, 'service_unavailable'];
         yield 'another service that did nothing' => [new ServiceUnavailable(''), 503, 'service_unavailable'];
     }
 
@@ -74,6 +82,13 @@ final class ExceptionMapperTest extends TestCase
     public function testAsksToWaitLongerForAnotherService(): void
     {
         $problem = ExceptionMapper::of(new ServiceUnavailable(''));
+
+        self::assertSame('30', $problem?->response()->headers['Retry-After'] ?? '');
+    }
+
+    public function testAsksToWaitAsLongForAStoreOfFiles(): void
+    {
+        $problem = ExceptionMapper::of(new FileStoreUnavailable(''));
 
         self::assertSame('30', $problem?->response()->headers['Retry-After'] ?? '');
     }

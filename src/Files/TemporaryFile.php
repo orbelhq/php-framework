@@ -43,9 +43,7 @@ final readonly class TemporaryFile
             throw new RuntimeException('A file cannot be stored.');
         }
 
-        rewind($this->stream);
-
-        if (stream_copy_to_stream($this->stream, $copy) !== $this->size() || !fsync($copy) || !fclose($copy)) {
+        if (stream_copy_to_stream($this->fromTheStart(), $copy) !== $this->size() || !fsync($copy) || !fclose($copy)) {
             throw new RuntimeException('A file was not stored. Is the disk full?');
         }
     }
@@ -54,6 +52,23 @@ final readonly class TemporaryFile
     public function pieces(): Generator
     {
         return FilePieces::of($this->stream);
+    }
+
+    /** @return resource */
+    public function fromTheStart(): mixed
+    {
+        rewind($this->stream);
+
+        return $this->stream;
+    }
+
+    /** @return string in hexadecimal */
+    public function sha256(): string
+    {
+        $hash = hash_init('sha256');
+        hash_update_stream($hash, $this->fromTheStart());
+
+        return hash_final($hash);
     }
 
     /** @return string what its first bytes say, whatever the caller says */

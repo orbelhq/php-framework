@@ -83,8 +83,11 @@ final readonly class StoredFiles implements AggregateFiles
             return;
         }
 
-        $emptied = array_filter($left, $this->eraseAll(...), ARRAY_FILTER_USE_BOTH);
-        $this->transaction->run(fn() => $this->forget(array_keys($emptied)));
+        $this->eraseInTurn(
+            array_keys($left),
+            fn(string $batch): bool => $this->eraseAll($left[$batch] ?? [], $batch),
+            $this->forget(...),
+        );
     }
 
     /**
@@ -95,14 +98,23 @@ final readonly class StoredFiles implements AggregateFiles
     public function closeAbandoned(array $batches): void
     {
         $found = [];
+        shuffle($batches);
 
-        foreach ($batches as $batch) {
-            self::isDone(function () use (&$found, $batch): void {
-                $found[$batch] = array_column($this->fileStore->list($batch), 'value');
-            });
+        try {
+            foreach ($batches as $batch) {
+                $this->find($batch, $found);
+            }
+        } finally {
+            $this->close($found);
         }
+    }
 
-        $this->close($found);
+    /** @param array<string, list<string>> $found the files of each batch */
+    private function find(string $batch, array &$found): void
+    {
+        self::isDone(function () use ($batch, &$found): void {
+            $found[$batch] = array_column($this->fileStore->list($batch), 'value');
+        });
     }
 
     #[Override]
@@ -142,16 +154,37 @@ final readonly class StoredFiles implements AggregateFiles
             "SELECT id, batch FROM stored_files WHERE state = 'removed' AND id IN (?)",
             $ids,
         ));
-        $erased = array_filter(
-            $removed,
-            fn(Row $row): bool => $this->eraseAll([$row->text('id')], $row->text('batch')),
+        $batches = array_combine(
+            self::idsOf($removed),
+            array_map(static fn(Row $row): string => $row->text('batch'), $removed),
         );
+        $this->eraseInTurn(
+            array_keys($batches),
+            fn(string $id): bool => $this->eraseAll([$id], $batches[$id] ?? ''),
+            fn(array $erased): int => $this->transaction->execute('DELETE FROM stored_files WHERE id IN (?)', $erased),
+        );
+    }
 
-        if ($erased !== []) {
-            $this->transaction->run(fn(): int => $this->transaction->execute(
-                'DELETE FROM stored_files WHERE id IN (?)',
-                self::idsOf($erased),
-            ));
+    /**
+     * What was erased before the store stopped is forgotten too.
+     *
+     * @param list<string> $ids
+     * @param Closure(string): bool $erase
+     * @param Closure(list<string>): mixed $forget
+     */
+    private function eraseInTurn(array $ids, Closure $erase, Closure $forget): void
+    {
+        $isErased = [];
+        // Otherwise a file that the store never erases would always come before the others.
+        shuffle($ids);
+
+        try {
+            foreach ($ids as $id) {
+                $isErased[$id] = $erase($id);
+            }
+        } finally {
+            $erased = array_keys(array_filter($isErased));
+            $this->transaction->run(static fn(): mixed => $erased === [] ? null : $forget($erased));
         }
     }
 
@@ -168,6 +201,7 @@ final readonly class StoredFiles implements AggregateFiles
      * A file that the store refuses does not keep the others.
      *
      * @param Closure(): mixed $work
+     * @throws FileStoreUnavailable at once: each other file would wait in turn
      */
     private static function isDone(Closure $work): bool
     {
@@ -175,6 +209,8 @@ final readonly class StoredFiles implements AggregateFiles
             $work();
 
             return true;
+        } catch (FileStoreUnavailable $error) {
+            throw $error;
         } catch (Throwable $error) {
             Log::exception($error);
 

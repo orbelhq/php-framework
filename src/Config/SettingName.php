@@ -21,6 +21,7 @@ enum SettingName: string
     case DatabaseUrl = 'DATABASE_URL';
     case EncryptionKey = 'ENCRYPTION_KEY';
     case Environment = 'ENVIRONMENT';
+    case FileStore = 'FILE_STORE';
     case IdempotencyStore = 'IDEMPOTENCY_STORE';
     case LockStore = 'LOCK_STORE';
     case LogHiddenFields = 'LOG_HIDDEN_FIELDS';
@@ -35,6 +36,11 @@ enum SettingName: string
     case RateLimitStore = 'RATE_LIMIT_STORE';
     case RedisUrl = 'REDIS_URL';
     case RequestsPerMinute = 'REQUESTS_PER_MINUTE';
+    case S3AccessKeyId = 'S3_ACCESS_KEY_ID';
+    case S3Bucket = 'S3_BUCKET';
+    case S3Region = 'S3_REGION';
+    case S3SecretAccessKey = 'S3_SECRET_ACCESS_KEY';
+    case S3Url = 'S3_URL';
     case SentryDsn = 'SENTRY_DSN';
     case ServiceName = 'SERVICE_NAME';
     case ServiceVersion = 'SERVICE_VERSION';

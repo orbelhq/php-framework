@@ -184,6 +184,7 @@ final readonly class CompositionRoot
         SharedMemory::open();
         $root = self::checked($settings, $project);
         $root->exports->refusePrivateAddress();
+        $root->stores->refuseWrongSettings();
 
         return $root;
     }

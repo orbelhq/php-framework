@@ -11,6 +11,7 @@ use Orbel\Domain\FileId;
 use Orbel\Files\ActionFiles;
 use Orbel\Files\FileContent;
 use Orbel\Files\FileStore;
+use Orbel\Files\FileStoreUnavailable;
 use Orbel\Files\StoredFiles;
 use Orbel\Files\TemporaryFile;
 use Orbel\Persistence\DatabaseError;
@@ -128,6 +129,22 @@ final class ActionFilesTest extends TestCase
         } catch (RuntimeException $error) {
             self::assertSame(['The disk is full.', 1], [$error->getMessage(), count($erased)]);
         }
+    }
+
+    public function testDoesNotCallAgainAStoreThatIsDown(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $down = $this->createMock(FileStore::class);
+        $down->method('put')->willThrowException(new FileStoreUnavailable('S3 is down.'));
+        $down->expects(self::never())->method('remove');
+
+        $this->expectExceptionObject(new FileStoreUnavailable('S3 is down.'));
+
+        self::addDuring(
+            new ActionFiles(new StoredFiles($base->transaction, $down)),
+            $base,
+            static fn(): string => 'done',
+        );
     }
 
     public function testErasesTheFileThatAJobGivesToNoAggregate(): void
