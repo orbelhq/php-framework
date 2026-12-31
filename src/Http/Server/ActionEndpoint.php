@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use LogicException;
+use Orbel\ApiKeys\SignedRequests;
 use Orbel\Application\Caller;
 use Orbel\Application\Json;
 use Orbel\Application\Page;
@@ -52,7 +53,7 @@ final readonly class ActionEndpoint implements Endpoint
         $caller = $known->caller;
 
         if ($caller->id === '' && !$this->route->isPublic) {
-            throw Problem::unauthenticated('Sign in to use this address.');
+            throw Problem::notSignedIn();
         }
 
         if (!$known->isAccepted($this->route->programs)) {
@@ -90,6 +91,11 @@ final readonly class ActionEndpoint implements Endpoint
     private function serveInput(RequestScope $scope, Authentication $known): OutgoingResponse
     {
         $caller = $known->caller;
+
+        if ($known->program?->kind === SignedRequests::class) {
+            SignedRequests::checkBody($scope->request, $this->route->maxBytes, $caller);
+        }
+
         $input = $this->input->read($scope->request, $scope->match->values);
         $preconditions = $this->runner->readPreconditions($scope, $caller);
         $scope->steps->enter(RequestStep::RouteLimits);

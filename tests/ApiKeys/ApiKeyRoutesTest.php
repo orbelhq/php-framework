@@ -7,6 +7,7 @@ namespace Orbel\Tests\ApiKeys;
 use LogicException;
 use Orbel\ApiKeys\ApiKeyRoutes;
 use Orbel\ApiKeys\ApiKeys;
+use Orbel\ApiKeys\SignedRequests;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Tests\Routing\Depot\AddCrate;
@@ -23,6 +24,15 @@ final class ApiKeyRoutesTest extends TestCase
         );
     }
 
+    public function testOpensThemForSignedRequestsToo(): void
+    {
+        $routes = self::accepting(SignedRequests::class);
+
+        self::assertCount(5, ApiKeyRoutes::addTo($routes));
+        self::assertTrue(ApiKeyRoutes::acceptSignedRequests($routes));
+        self::assertFalse(ApiKeyRoutes::acceptSignedRequests(self::accepting(ApiKeys::class)));
+    }
+
     public function testOpensNoAddressWithoutIt(): void
     {
         self::assertSame(['/v1/crates'], array_column(ApiKeyRoutes::addTo(self::accepting()), 'path'));
@@ -34,6 +44,14 @@ final class ApiKeyRoutesTest extends TestCase
         $this->expectExceptionMessage('The core does not know the callers of stdClass.');
 
         ApiKeyRoutes::addTo(self::accepting(stdClass::class));
+    }
+
+    public function testRefusesASimpleKeyWhereARequestMustBeSigned(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('(J57)');
+
+        ApiKeyRoutes::addTo(self::accepting(ApiKeys::class, SignedRequests::class));
     }
 
     /**

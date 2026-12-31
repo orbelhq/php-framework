@@ -68,6 +68,12 @@ final class Problem extends RuntimeException
         return new self(401, 'unauthenticated', $detail, headers: ['WWW-Authenticate' => 'Bearer']);
     }
 
+    /** One sentence for all the reasons: a stranger learns nothing (J62). */
+    public static function notSignedIn(): self
+    {
+        return self::unauthenticated('Sign in to use this address.');
+    }
+
     /** Another request, or the database itself, is in the way for a moment. */
     public static function busy(): self
     {

@@ -75,7 +75,12 @@ final readonly class ProjectObjects
 
         return [
             ApiKeys::class => $apiKeys,
-            CreateApiKey::class => new CreateApiKey($transaction, $this->sessions->callers, $prefix),
+            CreateApiKey::class => new CreateApiKey(
+                $transaction,
+                $this->sessions->callers,
+                $prefix,
+                $this->needs->acceptsSignedRequests,
+            ),
             ListApiKeys::class => new ListApiKeys($reads),
             RevokeApiKey::class => new RevokeApiKey($transaction),
             RevokeApiKeys::class => new RevokeApiKeys($apiKeys),

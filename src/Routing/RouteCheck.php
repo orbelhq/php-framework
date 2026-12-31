@@ -6,12 +6,9 @@ namespace Orbel\Routing;
 
 use LogicException;
 use Orbel\Application\PageRequest;
-use Orbel\Domain\Identifier;
 use Orbel\Security\Limit;
 use Orbel\Security\NewSession;
 use Orbel\Security\SignInMethod;
-use ReflectionNamedType;
-use ReflectionProperty;
 
 /** @internal */
 final class RouteCheck
@@ -69,14 +66,9 @@ final class RouteCheck
             throw self::refusal($route, '->maxPageSize() is for a list, that returns a Page (P22).');
         }
 
-        if ($route->status === 204 && !$call->givesNothing()) {
-            throw self::refusal($route, "204 has no content, so {$call->name()} returns void (H13).");
-        }
-
         self::checkLimits($route, $call);
         self::checkSignIn($route, $call);
-        self::checkVersion($route, $call);
-        self::checkIdentifier($route, $call);
+        ViewCheck::check($route, $call);
         self::checkOtherwise($route, $call);
     }
 
@@ -88,7 +80,7 @@ final class RouteCheck
             return;
         }
 
-        if ([$otherwise->shape(), $otherwise->view()] !== [$call->shape(), $call->view()]) {
+        if ([$otherwise->shape(), $otherwise->views()] !== [$call->shape(), $call->views()]) {
             throw self::refusal($route, "{$otherwise->name()} receives and returns the same as {$call->name()} (E13).");
         }
 
@@ -117,7 +109,7 @@ final class RouteCheck
 
     private static function checkSignIn(Route $route, ActionMethod $call): void
     {
-        if ($call->view() !== NewSession::class) {
+        if (!in_array(NewSession::class, $call->views(), true)) {
             self::refuseLimitWithoutSignIn($route, $call);
 
             return;
@@ -146,41 +138,6 @@ final class RouteCheck
                 . 'Use ->limit() (J5).',
             );
         }
-    }
-
-    private static function checkVersion(Route $route, ActionMethod $call): void
-    {
-        $view = $call->view();
-
-        if ($route->etag !== null && ($call->givesAPage() || self::requiredType($view, $route->etag) !== 'int')) {
-            throw self::refusal(
-                $route,
-                "->etag('{$route->etag}') names a field of the view that is an int, such as 'version' (E11).",
-            );
-        }
-    }
-
-    private static function checkIdentifier(Route $route, ActionMethod $call): void
-    {
-        if (($route->status !== 201 && !$call->givesAPage()) || $call->view() === NewSession::class) {
-            return;
-        }
-
-        $view = $call->view();
-
-        if (!is_subclass_of(self::requiredType($view, 'id'), Identifier::class)) {
-            $rule = $call->givesAPage() ? 'the next page starts after it (E9)' : 'Location ends with it (E11)';
-
-            throw self::refusal($route, "{$view} shows its id, an identifier: {$rule}.");
-        }
-    }
-
-    /** @param class-string $view */
-    private static function requiredType(string $view, string $field): string
-    {
-        $type = property_exists($view, $field) ? new ReflectionProperty($view, $field)->getType() : null;
-
-        return $type instanceof ReflectionNamedType && !$type->allowsNull() ? $type->getName() : '';
     }
 
     private static function refusal(Route $route, string $correction): LogicException

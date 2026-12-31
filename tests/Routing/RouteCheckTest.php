@@ -27,7 +27,6 @@ final class RouteCheckTest extends TestCase
     #[DataProvider('wrongActions')]
     #[DataProvider('wrongSignIns')]
     #[DataProvider('wrongCallers')]
-    #[DataProvider('wrongHeaders')]
     #[DataProvider('wrongLimits')]
     #[DataProvider('wrongIsolations')]
     #[DataProvider('writesOutsideATransaction')]
@@ -61,17 +60,9 @@ final class RouteCheckTest extends TestCase
         yield 'no caller' => ['E6', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'withoutCaller')];
         yield 'a loose text' => ['E6', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'loose')];
         yield 'an array' => ['E9', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'list')];
-        yield 'a page of things without an id' => [
+        yield 'a view or a text' => [
             'E9',
-            static fn(): Route => Route::get('/v1/books', Mistakes::class, 'anonymous'),
-        ];
-        yield 'a view that nobody receives' => [
-            'H13',
-            static fn(): Route => Route::post('/v1/books', AddBook::class, 204),
-        ];
-        yield 'a creation that shows no id' => [
-            'E11',
-            static fn(): Route => Route::post('/v1/books/{bookId}', RemoveBook::class, 201),
+            static fn(): Route => Route::get('/v1/books', Mistakes::class, 'bookOrText'),
         ];
         yield 'an unknown page' => ['E9', static fn(): Route => Route::get('/v1/books', Mistakes::class, 'unlisted')];
     }
@@ -82,6 +73,10 @@ final class RouteCheckTest extends TestCase
         yield 'a sign in with another name' => [
             'J15',
             static fn(): Route => Route::get('/v1/books', Mistakes::class, 'opensASession'),
+        ];
+        yield 'a sign in among other views' => [
+            'J15',
+            static fn(): Route => Route::get('/v1/books', Mistakes::class, 'bookOrSession'),
         ];
         yield 'a sign in with another name while a feature is closed' => [
             'J15',
@@ -105,14 +100,6 @@ final class RouteCheckTest extends TestCase
             'J11',
             static fn(): Route => self::listLoans('/v1/loans')->accepts(ApiKeys::class)->recentLogin(),
         ];
-    }
-
-    /** @return iterable<string, array{string, Closure(): mixed}> */
-    public static function wrongHeaders(): iterable
-    {
-        yield 'an unknown version' => ['E11', static fn(): Route => self::addBook()->etag('edition')];
-        yield 'a version that is not a number' => ['E11', static fn(): Route => self::addBook()->etag('title')];
-        yield 'the version of a page' => ['E11', static fn(): Route => self::listLoans('/v1/loans')->etag('version')];
     }
 
     /** @return iterable<string, array{string, Closure(): mixed}> */

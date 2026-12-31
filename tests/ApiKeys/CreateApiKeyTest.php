@@ -9,13 +9,13 @@ use DateTimeInterface;
 use Orbel\ApiKeys\ApiKeyPrefix;
 use Orbel\ApiKeys\CreateApiKey;
 use Orbel\ApiKeys\CreateApiKeyInput;
-use Orbel\ApiKeys\NewApiKey;
 use Orbel\Application\Caller;
 use Orbel\Clock\SystemClock;
 use Orbel\Http\Message\Problem;
 use Orbel\Security\CallerCheck;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Validation\Fault;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -39,6 +39,16 @@ final class CreateApiKeyTest extends TestCase
         $hash = hash('sha256', $site->field('key', $created));
         self::assertSame([$hash], $site->values('SELECT key_hash AS value FROM api_keys'));
         self::assertSame(['authn_token_created'], array_column($logs->lines(), 'event.name'));
+    }
+
+    public function testShowsASecretThatSigns(): void
+    {
+        $site = KeySite::inMemory();
+
+        $created = $site->call('POST /v1/api-keys', '{"name":"Till","mustSign":true}', $site->signIn('ada'));
+
+        self::assertSame(['id', 'signingSecret', 'name', 'expiresAt'], array_keys($site->fields($created)));
+        self::assertStringStartsWith('acme_', $site->field('signingSecret', $created));
     }
 
     public function testLivesOneYearUnlessItsUserSaysWhen(): void
@@ -123,16 +133,33 @@ final class CreateApiKeyTest extends TestCase
     /** This user was suspended while the action waited for the lock. */
     public function testCreatesNothingWhenTheSessionJustEnded(): void
     {
-        $base = TestDatabase::withCrates('sqlite:');
-        $nobody = new CallerCheck(new SystemClock(), null);
-        $create = new CreateApiKey($base->transaction, $nobody, ApiKeyPrefix::of('acme'));
-        $input = new CreateApiKeyInput();
-        [$input->name, $input->authorization] = ['Till', ''];
-        $ada = new Caller(new SystemClock()->now(), 'ada');
-
         $this->expectException(Problem::class);
         $this->expectExceptionMessage('This session is over.');
 
-        $base->transaction->run(static fn(): NewApiKey => $create->run($ada, $input));
+        self::createWithoutASession(new CreateApiKeyInput());
+    }
+
+    public function testRefusesASecretThatNoRouteAccepts(): void
+    {
+        $input = new CreateApiKeyInput();
+        $input->mustSign = true;
+
+        $this->expectExceptionObject(
+            Problem::invalid([new Fault('mustSign', Fault::UNKNOWN_FIELD, 'is not known here')]),
+        );
+
+        self::createWithoutASession($input);
+    }
+
+    private static function createWithoutASession(CreateApiKeyInput $input): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $nobody = new CallerCheck(new SystemClock(), null);
+        $prefix = ApiKeyPrefix::of('acme');
+        $create = new CreateApiKey($base->transaction, $nobody, $prefix, areSignedRequestsAccepted: false);
+        [$input->name, $input->authorization] = ['Till', ''];
+        $ada = new Caller(new SystemClock()->now(), 'ada');
+
+        $base->transaction->run(static fn() => $create->run($ada, $input));
     }
 }

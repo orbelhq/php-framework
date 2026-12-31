@@ -58,7 +58,13 @@ final readonly class KeySite
     /** @param string $token of a session, or a key */
     public function call(string $request, string $body = '', string $token = ''): OutgoingResponse
     {
-        return $this->site->call($request, $body, $token === '' ? [] : ['authorization' => "Bearer {$token}"]);
+        return $this->send($request, $body, $token === '' ? [] : ['authorization' => "Bearer {$token}"]);
+    }
+
+    /** @param array<string, string> $headers */
+    public function send(string $request, string $body, array $headers): OutgoingResponse
+    {
+        return $this->site->call($request, $body, $headers);
     }
 
     /** @return string whom this token or this key shows, or the code of the refusal */

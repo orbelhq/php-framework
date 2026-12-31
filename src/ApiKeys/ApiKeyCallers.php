@@ -9,6 +9,7 @@ use Orbel\Application\Caller;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\OldRows;
+use Orbel\Persistence\Row;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
@@ -23,7 +24,7 @@ use Orbel\Security\Program;
 final readonly class ApiKeyCallers
 {
     private const string HOLDER = 'SELECT id, user_id, last_used_at FROM api_keys '
-        . 'WHERE key_hash = ? AND expires_at > ?';
+        . 'WHERE key_hash = ? AND expires_at > ? AND signing_secret IS NULL';
 
     /** Writing each use would make a write of each read (J10). */
     private const string BETWEEN_TWO_USES = '-1 hour';
@@ -48,12 +49,16 @@ final readonly class ApiKeyCallers
 
         return new Authentication(
             new Caller($visitor->now, $rows[0]->text('user_id'), $visitor->address),
-            program: new Program(
-                ApiKeys::class,
-                $rows[0]->text('id'),
-                $rows[0]->isEmpty('last_used_at') ? null : $rows[0]->time('last_used_at'),
-            ),
+            program: self::program(ApiKeys::class, $rows[0]),
         );
+    }
+
+    /** @param class-string $kind */
+    public static function program(string $kind, Row $key): Program
+    {
+        $lastUse = $key->isEmpty('last_used_at') ? null : $key->time('last_used_at');
+
+        return new Program($kind, $key->text('id'), $lastUse);
     }
 
     /** The answer does not depend on it, so a failure is only logged. */

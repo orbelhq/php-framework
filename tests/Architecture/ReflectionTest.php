@@ -41,7 +41,7 @@ final class ReflectionTest extends TestCase
         'Persistence/Mapping/MappingReader.php',
         'Routing/ActionMethod.php',
         'Routing/ActionSignature.php',
-        'Routing/RouteCheck.php',
+        'Routing/ViewCheck.php',
         'Validation/Limits.php',
         'Validation/TypeReader.php',
     ];

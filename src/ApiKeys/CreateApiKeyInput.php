@@ -15,5 +15,7 @@ final class CreateApiKeyInput
 
     public ?DateTimeImmutable $expiresAt = null;
 
+    public bool $mustSign = false;
+
     public string $authorization;
 }
