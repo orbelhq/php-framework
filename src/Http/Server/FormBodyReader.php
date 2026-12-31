@@ -6,6 +6,7 @@ namespace Orbel\Http\Server;
 
 use Closure;
 use Orbel\Application\Caller;
+use Orbel\Files\AcceptedFiles;
 use Orbel\Files\File;
 use Orbel\Files\FormReader;
 use Orbel\Files\Multipart;
@@ -32,7 +33,7 @@ final readonly class FormBodyReader implements BodyReader
         private int $maxBytesOfTexts,
         private UploadPlaces $places,
     ) {
-        $this->maxBytes = $maxBytesOfTexts + array_sum(array_column($accepted, 'maxBytes'));
+        $this->maxBytes = AcceptedFiles::maxBytesOfForm($accepted, $maxBytesOfTexts);
     }
 
     #[Override]
