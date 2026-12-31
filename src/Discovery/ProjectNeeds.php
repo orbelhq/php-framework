@@ -14,6 +14,9 @@ use Orbel\Notifications\DeclaredChannels;
 use Orbel\Notifications\DeviceRoutes;
 use Orbel\Notifications\NotificationJobs;
 use Orbel\Notifications\PushAddresses;
+use Orbel\Package\InstalledPackages;
+use Orbel\Package\Packages;
+use Orbel\Persistence\Migration\RequiredTable;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
@@ -57,6 +60,9 @@ final readonly class ProjectNeeds
     /** @var list<class-string> in the order of the request */
     public array $globalMiddlewares;
 
+    /** The ones whose lines the project wrote. */
+    public Packages $packages;
+
     public DeclaredChannels $channels;
 
     /** With one for each channel of a notification. */
@@ -66,7 +72,6 @@ final readonly class ProjectNeeds
 
     public function __construct(private CoreSettings $settings, private ProjectFolder $project)
     {
-        $this->opensSessions = $project->calls('Security', 'Sessions');
         $this->checksPasswords = $project->calls('Security', 'Password');
         $this->sendsWebhooks = $project->calls('Webhooks', 'Webhooks');
         $this->storesFiles = $project->calls('Files', 'Files')
@@ -74,10 +79,12 @@ final readonly class ProjectNeeds
             || $project->calls('Domain', 'FileId');
         $this->userProvider = $project->ownClassOf(UserProvider::class, 'J64');
         $this->pushAddresses = $project->ownClassOf(PushAddresses::class, 'B33');
-        $entryPoints = new EntryPoints($project->root);
+        $entryPoints = new EntryPoints($project->root, InstalledPackages::classes());
+        $this->packages = $entryPoints->packages();
+        $this->opensSessions = $this->packages->openSessions() || $project->calls('Security', 'Sessions');
         $this->channels = $entryPoints->channels();
         $files = $entryPoints->routeFiles();
-        $routes = array_merge(...array_column($files, 'routes'));
+        $routes = [...array_merge(...array_column($files, 'routes')), ...$this->packages->routes()];
         $this->globalMiddlewares = self::globalMiddlewares($files);
         $this->acceptsApiKeys = ApiKeyRoutes::areNeededBy($routes);
         $this->acceptsSignedRequests = ApiKeyRoutes::acceptSignedRequests($routes);
@@ -128,8 +135,14 @@ final readonly class ProjectNeeds
         return $this->sendsWebhooks ? [SendingJob::declared()] : [];
     }
 
-    /** @return list<TableModel> the project holds the tables of the core that it uses, and no other one (K18) */
+    /** @return list<RequiredTable> the project holds the tables that it uses, and no other one (K18) */
     public function tables(): array
+    {
+        return [...$this->tablesOfTheCore(), ...$this->packages->tables()];
+    }
+
+    /** @return list<TableModel> */
+    public function tablesOfTheCore(): array
     {
         return [
             TableModel::TransactionLocks,

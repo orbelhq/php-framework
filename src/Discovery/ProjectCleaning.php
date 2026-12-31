@@ -35,7 +35,7 @@ final readonly class ProjectCleaning
 
     public function cleaning(): Cleaning
     {
-        $oldRows = array_map($this->leftIn(...), $this->needs->tables());
+        $oldRows = array_map($this->leftIn(...), $this->needs->tablesOfTheCore());
 
         return new Cleaning(
             $this->databases->reads,

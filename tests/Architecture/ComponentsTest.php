@@ -33,8 +33,8 @@ final class ComponentsTest extends TestCase
         'Decimal' => [],
         'Discovery' => [
             'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Files', 'Http/Client',
-            'Http/Message', 'Http/Server', 'Jobs', 'Lock', 'Notifications', 'Observability', 'Persistence', 'Routing',
-            'Security', 'Webhooks',
+            'Http/Message', 'Http/Server', 'Jobs', 'Lock', 'Notifications', 'Observability', 'Package', 'Persistence',
+            'Routing', 'Security', 'Webhooks',
         ],
         'Domain' => [],
         'Files' => ['Domain', 'Http/Message', 'Observability', 'Persistence', 'Validation'],
@@ -59,6 +59,7 @@ final class ComponentsTest extends TestCase
             'Routing', 'Security', 'Validation',
         ],
         'Observability' => [],
+        'Package' => ['Persistence', 'Routing', 'Security'],
         'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
         'Routing' => [
             'Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security', 'Validation',

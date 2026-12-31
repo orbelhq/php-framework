@@ -8,6 +8,7 @@ use LogicException;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
 use Orbel\Discovery\ProjectNeeds;
+use Orbel\Persistence\Migration\RequiredTable;
 use Orbel\Persistence\Migration\TableModel;
 use PHPUnit\Framework\TestCase;
 
@@ -128,7 +129,7 @@ final class ProjectNeedsTest extends TestCase
 
     /**
      * @param array<string, string> $settings
-     * @return list<TableModel>
+     * @return list<RequiredTable>
      */
     private static function tables(string $witness, array $settings = []): array
     {
