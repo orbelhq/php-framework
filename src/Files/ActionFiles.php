@@ -81,8 +81,11 @@ final class ActionFiles
 
     private function closeAfter(Throwable $error, FileBatch $batch): void
     {
-        // Nobody knows yet whether the aggregate kept its files: the cleaning looks again later.
-        if ($error instanceof DatabaseError && $error->failure === Failure::CommitUnknown) {
+        // Nobody knows yet whether the aggregate kept its files, or the store would make the caller wait again.
+        $isForLater = $error instanceof FileStoreUnavailable
+            || ($error instanceof DatabaseError && $error->failure === Failure::CommitUnknown);
+
+        if ($isForLater) {
             $this->batch = null;
         } else {
             $this->close($batch);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Config;
 
 use InvalidArgumentException;
+use Orbel\Config\S3Settings;
 use Orbel\Config\SettingValues;
 use Orbel\Config\StoreSettings;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -12,6 +13,14 @@ use PHPUnit\Framework\TestCase;
 
 final class StoreSettingsTest extends TestCase
 {
+    private const array S3 = [
+        'S3_URL' => 'https://s3.example.com',
+        'S3_REGION' => 'auto',
+        'S3_BUCKET' => 'shop-files',
+        'S3_ACCESS_KEY_ID' => 'shop',
+        'S3_SECRET_ACCESS_KEY' => 'a-secret',
+    ];
+
     private const string REDIS = 'redis://cache:6379';
 
     public function testUsesTheDatabaseWhenOnlyTheAddressOfRedisIsGiven(): void
@@ -28,6 +37,40 @@ final class StoreSettingsTest extends TestCase
 
         self::assertTrue($stores->locksInRedis());
         self::assertFalse($stores->countsInRedis());
+    }
+
+    public function testKeepsTheFilesOnTheDiskUntilTheProjectWantsS3(): void
+    {
+        self::assertNull(self::stores(self::S3)->s3OfTheFiles());
+    }
+
+    public function testReadsTheFiveSettingsOfS3(): void
+    {
+        self::assertEquals(
+            new S3Settings('https://s3.example.com', 'auto', 'shop-files', 'shop', 'a-secret'),
+            self::stores(['FILE_STORE' => 's3', ...self::S3])->s3OfTheFiles(),
+        );
+    }
+
+    #[TestWith(['S3_URL'])]
+    #[TestWith(['S3_REGION'])]
+    #[TestWith(['S3_BUCKET'])]
+    #[TestWith(['S3_ACCESS_KEY_ID'])]
+    #[TestWith(['S3_SECRET_ACCESS_KEY'])]
+    public function testNamesTheSettingThatS3Misses(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("FILE_STORE is \"s3\", so {$name} is needed.");
+
+        self::stores(['FILE_STORE' => 's3', ...array_diff_key(self::S3, [$name => ''])])->check();
+    }
+
+    public function testNamesTheStoresOfFiles(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('FILE_STORE is "r2". Write one of these words: local, s3');
+
+        self::stores(['FILE_STORE' => 'r2'])->check();
     }
 
     #[TestWith(['RATE_LIMIT_STORE'])]

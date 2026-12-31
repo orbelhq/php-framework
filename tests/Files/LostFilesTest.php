@@ -6,16 +6,14 @@ namespace Orbel\Tests\Files;
 
 use Orbel\Domain\FileId;
 use Orbel\Files\FileStore;
+use Orbel\Files\FileStoreUnavailable;
 use Orbel\Files\LostFiles;
 use Orbel\Files\ReceivedFile;
 use Orbel\Files\StoredFiles;
 use Orbel\Files\TemporaryFile;
-use Orbel\Files\UploadedFile;
 use Orbel\Observability\Metrics;
 use Orbel\Persistence\Connection;
 use Orbel\Persistence\DatabaseUrl;
-use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
@@ -32,8 +30,8 @@ final class LostFilesTest extends TestCase
     public function testErasesWhatAnActionRemoved(string $server): void
     {
         $base = TestDatabase::withCrates($server);
-        $removed = self::store($base, 'removed')->file->id->value;
-        self::store($base, 'kept');
+        $removed = LeftFiles::store($base, 'removed')->file->id->value;
+        LeftFiles::store($base, 'kept');
         $base->transaction->run(static fn() => $base->files->follow([], [$removed]));
         $base->transaction->run(static fn() => $base->files->remove([$removed]));
 
@@ -47,7 +45,7 @@ final class LostFilesTest extends TestCase
     public function testErasesAfterADayWhatASuddenStopLeft(string $age, int $left): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        self::store($base, 'lost');
+        LeftFiles::store($base, 'lost');
         $base->transaction->run(static fn(): int => $base->transaction->execute(
             'UPDATE file_batches SET close_at = ?',
             $base->transaction->currentTime()->modify('+24 hours')->modify("-{$age}"),
@@ -61,8 +59,8 @@ final class LostFilesTest extends TestCase
     public function testGoesOnAfterTheFilesThatTheDiskRefuses(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        $refused = self::removed($base, 100);
-        self::removed($base, 5);
+        $refused = LeftFiles::removed($base, 100);
+        LeftFiles::removed($base, 5);
         $logs = Reader::ofTheLogs();
         $lost = new LostFiles(new StoredFiles($base->transaction, self::storeThatRefuses($refused)));
 
@@ -71,19 +69,16 @@ final class LostFilesTest extends TestCase
             $lost->removeBatch($base->transaction),
         ]);
 
-        self::assertSame($refused, self::known($base));
+        self::assertSame($refused, LeftFiles::known($base));
         self::assertStringContainsString('This file is locked.', $logs->text());
     }
 
     public function testClosesTheOtherBatchesWhenTheDiskDoesNotShowOne(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        self::store($base, 'lost');
-        self::store($base, 'lost too');
-        $base->transaction->run(static fn(): int => $base->transaction->execute(
-            'UPDATE file_batches SET close_at = ?',
-            $base->transaction->currentTime(),
-        ));
+        LeftFiles::store($base, 'lost');
+        LeftFiles::store($base, 'lost too');
+        LeftFiles::makeEachBatchDue($base);
         $fileStore = self::createStub(FileStore::class);
         $fileStore->method('list')->willReturnOnConsecutiveCalls(
             self::throwException(new RuntimeException('Broken.')),
@@ -93,7 +88,53 @@ final class LostFilesTest extends TestCase
 
         new LostFiles(new StoredFiles($base->transaction, $fileStore))->removeBatch($base->transaction);
 
-        self::assertCount(1, self::known($base));
+        self::assertCount(1, LeftFiles::known($base));
+    }
+
+    public function testTriesAgainSoonWhenTheStoreIsDown(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        LeftFiles::removed($base, 3);
+        $down = $this->createMock(FileStore::class);
+        $down->expects($this->once())->method('remove')->willThrowException(new FileStoreUnavailable('S3 is down.'));
+
+        self::cleanDuringAnOutage(new LostFiles(new StoredFiles($base->transaction, $down)), $base);
+        new LostFiles($base->files)->removeBatch($base->transaction);
+
+        self::assertSame([], LeftFiles::known($base));
+    }
+
+    public function testErasesTheOthersWhenTheStoreNeverErasesOne(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        $stuck = LeftFiles::removed($base, 5)[0] ?? '';
+        $store = self::storeThatRefuses([$stuck], new FileStoreUnavailable('S3 is down.'));
+        $lost = new LostFiles(new StoredFiles($base->transaction, $store));
+
+        for ($cleaning = 0; $cleaning < 100 && count(LeftFiles::known($base)) > 1; ++$cleaning) {
+            self::cleanDuringAnOutage($lost, $base);
+        }
+
+        self::assertSame([$stuck], LeftFiles::known($base));
+    }
+
+    public function testClosesTheOtherBatchesWhenTheStoreNeverListsOne(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        array_map(static fn(): ReceivedFile => LeftFiles::store($base, 'lost'), range(1, 5));
+        LeftFiles::makeEachBatchDue($base);
+        $stuck = array_key_first($base->fileStore->files);
+        $store = self::createStub(FileStore::class);
+        $store->method('list')->willReturnCallback(
+            static fn(string $batch): array => $batch === $stuck ? throw new FileStoreUnavailable('S3 is down.') : [],
+        );
+        $lost = new LostFiles(new StoredFiles($base->transaction, $store));
+
+        for ($cleaning = 0; $cleaning < 100 && count(LeftFiles::known($base)) > 1; ++$cleaning) {
+            self::cleanDuringAnOutage($lost, $base);
+        }
+
+        self::assertCount(1, LeftFiles::known($base));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -102,22 +143,29 @@ final class LostFilesTest extends TestCase
         self::assertSame(self::queriesFor(3, $server), self::queriesFor(50, $server));
     }
 
+    private static function cleanDuringAnOutage(LostFiles $lost, TestDatabase $base): void
+    {
+        try {
+            $lost->removeBatch($base->transaction);
+            self::fail('The outage is hidden.');
+        } catch (FileStoreUnavailable $error) {
+            self::assertSame('S3 is down.', $error->getMessage());
+        }
+    }
+
     private static function queriesFor(int $files, string $server): int
     {
         $base = TestDatabase::withCrates($server);
-        self::removed($base, $files);
-        array_map(static fn(): ReceivedFile => self::store($base, 'lost'), range(1, $files));
-        $base->transaction->run(static fn(): int => $base->transaction->execute(
-            'UPDATE file_batches SET close_at = ?',
-            $base->transaction->currentTime(),
-        ));
+        LeftFiles::removed($base, $files);
+        array_map(static fn(): ReceivedFile => LeftFiles::store($base, 'lost'), range(1, $files));
+        LeftFiles::makeEachBatchDue($base);
         $metrics = Metrics::empty();
         $engine = DatabaseUrl::engine('DATABASE_URL', $base->address, []);
         $transaction = new Transaction(new Connection($engine, $metrics));
 
         new LostFiles(new StoredFiles($transaction, $base->fileStore))->removeBatch($transaction);
 
-        self::assertSame([], self::known($base));
+        self::assertSame([], LeftFiles::known($base));
 
         return self::statements($metrics);
     }
@@ -137,13 +185,15 @@ final class LostFilesTest extends TestCase
     }
 
     /** @param list<string> $refused */
-    private static function storeThatRefuses(array $refused): FileStore
-    {
+    private static function storeThatRefuses(
+        array $refused,
+        RuntimeException $error = new RuntimeException('This file is locked.'),
+    ): FileStore {
         $fileStore = self::createStub(FileStore::class);
         $fileStore->method('remove')->willReturnCallback(
-            static function (string $batch, FileId $id) use ($refused): void {
+            static function (string $batch, FileId $id) use ($refused, $error): void {
                 if (in_array($id->value, $refused, true)) {
-                    throw new RuntimeException('This file is locked.');
+                    throw $error;
                 }
             },
         );
@@ -151,45 +201,15 @@ final class LostFilesTest extends TestCase
         return $fileStore;
     }
 
-    /** @return list<string> */
-    private static function removed(TestDatabase $base, int $count): array
-    {
-        $ids = array_map(static fn(): string => self::store($base, 'removed')->file->id->value, range(1, $count));
-        $base->transaction->run(static fn() => $base->files->remove($ids));
-        sort($ids);
-
-        return $ids;
-    }
-
-    /** @return list<string> the files that the database knows */
-    private static function known(TestDatabase $base): array
-    {
-        $rows = $base->readSide->rows(Statement::of('SELECT id FROM stored_files ORDER BY id', []));
-
-        return array_map(static fn(Row $row): string => $row->text('id'), $rows);
-    }
-
     public function testSaysThatOthersMayBeLeft(): void
     {
         $base = TestDatabase::withCrates('sqlite:');
-        self::removed($base, 101);
+        LeftFiles::removed($base, 101);
         $lost = new LostFiles($base->files);
 
         self::assertTrue($lost->removeBatch($base->transaction));
         self::assertFalse($lost->removeBatch($base->transaction));
         self::assertSame([], self::contents($base));
-    }
-
-    private static function store(TestDatabase $base, string $text): ReceivedFile
-    {
-        $content = TemporaryFile::open();
-        $content->write($text);
-        $received = new ReceivedFile(UploadedFile::of('note.txt', 'text/plain', $content->size()), $content);
-        $batch = FileId::new()->value;
-        $base->files->open($batch, [$received->file]);
-        $base->files->put($batch, $received);
-
-        return $received;
     }
 
     /** @return list<string> */

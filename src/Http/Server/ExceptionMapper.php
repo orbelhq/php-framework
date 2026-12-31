@@ -11,6 +11,7 @@ use Orbel\Domain\Error\Conflict;
 use Orbel\Domain\Error\DomainError;
 use Orbel\Domain\Error\Missing;
 use Orbel\Files\FileNotFound;
+use Orbel\Files\FileStoreUnavailable;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Http\Message\Problem;
 use Orbel\Lock\LockTaken;
@@ -47,6 +48,7 @@ final class ExceptionMapper
     public static function isOutage(Throwable $error): bool
     {
         return $error instanceof ServiceUnavailable
+            || $error instanceof FileStoreUnavailable
             || $error instanceof ReplicaUnavailable
             || ($error instanceof DatabaseError && in_array($error->failure, self::LOST, true));
     }
@@ -66,11 +68,10 @@ final class ExceptionMapper
     {
         return match (true) {
             $error instanceof NotFound => new Problem(404, "{$error->thing}_not_found", $error->getMessage()),
-            $error instanceof InvalidDecimal => new Problem(422, ErrorCode::of($error), $error->getMessage()),
-            $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
             $error instanceof ServiceUnavailable => Problem::unavailable($error->retryAfter),
+            $error instanceof FileStoreUnavailable => Problem::unavailable(FileStoreUnavailable::RETRY_AFTER),
             $error instanceof LockTaken, $error instanceof RedisUnavailable => Problem::busy(),
             self::isOutage($error) => Problem::busy(),
             default => self::ofAFolder($error),
@@ -80,6 +81,8 @@ final class ExceptionMapper
     private static function ofAFolder(Throwable $error): ?Problem
     {
         return match (true) {
+            $error instanceof InvalidDecimal => new Problem(422, ErrorCode::of($error), $error->getMessage()),
+            $error instanceof InvalidCursor => new Problem(422, 'invalid_cursor', $error->getMessage()),
             $error instanceof FileNotFound => new Problem(404, 'file_not_found', $error->getMessage()),
             $error instanceof TooManyApiKeys => new Problem(409, 'too_many_api_keys', $error->getMessage()),
             $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
