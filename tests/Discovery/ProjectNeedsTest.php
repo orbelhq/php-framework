@@ -25,6 +25,8 @@ final class ProjectNeedsTest extends TestCase
                 TableModel::UserSessions,
                 TableModel::SessionRevocations,
                 TableModel::SessionStore,
+                TableModel::PendingSignIns,
+                TableModel::MfaEnrollments,
             ],
             self::tables('/accounts'),
         );

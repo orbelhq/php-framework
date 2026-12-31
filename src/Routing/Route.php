@@ -49,6 +49,9 @@ final class Route
     public private(set) ?string $signInField = null;
 
     /** @internal */
+    public private(set) bool $isWithoutMfa = false;
+
+    /** @internal */
     public private(set) ?Feature $feature = null;
 
     /** @internal */
@@ -225,6 +228,14 @@ final class Route
     public function limitSignInAttempts(string $field): self
     {
         $this->signInField = $field;
+
+        return $this;
+    }
+
+    /** For an action that opens a session: its proof is enough, even in a project that asks a second one. */
+    public function withoutMfa(): self
+    {
+        $this->isWithoutMfa = true;
 
         return $this;
     }

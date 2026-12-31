@@ -79,6 +79,11 @@ final class Problem extends RuntimeException
         return new self(413, 'too_large', 'The body is too large.');
     }
 
+    public static function tooMany(string $code, string $sentence, int $secondsLeft): self
+    {
+        return new self(429, $code, $sentence, headers: ['Retry-After' => (string) $secondsLeft]);
+    }
+
     /** Another request, or the database itself, is in the way for a moment. */
     public static function busy(): self
     {

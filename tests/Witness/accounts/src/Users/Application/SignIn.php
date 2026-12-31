@@ -6,6 +6,7 @@ namespace Accounts\Users\Application;
 
 use Orbel\Application\Caller;
 use Orbel\Security\NewSession;
+use Orbel\Security\NextStep;
 use Orbel\Security\Password;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionStart;
@@ -15,7 +16,7 @@ final readonly class SignIn
 {
     public function __construct(private PasswordHolders $users, private Sessions $sessions) {}
 
-    public function run(Caller $caller, SignInInput $input): NewSession
+    public function run(Caller $caller, SignInInput $input): NewSession|NextStep
     {
         $user = $this->users->find($input->email);
 

@@ -31,11 +31,13 @@ final readonly class RedisSessions implements SessionStore
         if redis.call('TTL', KEYS[1]) < tonumber(ARGV[3]) then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
         LUA;
 
+    /** @param ?list<string> $openers null when the project asks no second proof */
     public function __construct(
         private RedisClient $redis,
         private Transaction $transaction,
         private ChosenSessionStore $chosen,
         private int $perUser,
+        private ?array $openers,
     ) {}
 
     /** Until the list has it, the session is not open. A full Redis refuses it here, before the action ends others. */
@@ -59,7 +61,7 @@ final readonly class RedisSessions implements SessionStore
     {
         $session = $this->read($tokenHash);
 
-        if ($session === null || $session->expiresAt <= $now || $session->createdAt < $this->chosen->since()) {
+        if ($session === null || !$this->isOpen($session, $now, $this->chosen->since())) {
             return null;
         }
 
@@ -73,9 +75,16 @@ final readonly class RedisSessions implements SessionStore
     public function of(string $userId, DateTimeImmutable $now): array
     {
         $since = $this->chosen->since();
-        $isOpen = static fn(StoredSession $one): bool => $one->expiresAt > $now && $one->createdAt >= $since;
 
-        return array_filter($this->listed($userId), $isOpen);
+        return array_filter(
+            $this->listed($userId),
+            fn(StoredSession $one): bool => $this->isOpen($one, $now, $since),
+        );
+    }
+
+    private function isOpen(StoredSession $session, DateTimeImmutable $now, DateTimeImmutable $since): bool
+    {
+        return $session->expiresAt > $now && $session->createdAt >= $since && $session->isOpenedBy($this->openers);
     }
 
     #[Override]

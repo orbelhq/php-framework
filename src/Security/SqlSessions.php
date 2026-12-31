@@ -15,12 +15,13 @@ use Override;
 /** @internal */
 final readonly class SqlSessions implements SessionStore
 {
-    /** The sessions opened before they moved here are over (J12). */
+    /** The sessions opened before they moved here, or before the second proof was asked, are over (J12, J45). */
     public const string IS_OPEN = 'expires_at > ? '
-        . "AND created_at >= (SELECT since FROM session_store WHERE name = 'database')";
+        . "AND created_at >= (SELECT since FROM session_store WHERE name = 'database') [AND opened_by IN (?)]";
 
     private const string ADD = 'INSERT INTO user_sessions '
-        . '(token_hash, id, user_id, method, device_name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)';
+        . '(token_hash, id, user_id, method, opened_by, device_name, created_at, expires_at) '
+        . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
 
     private const string HOLDER = 'SELECT user_id, created_at FROM user_sessions '
         . 'WHERE token_hash = ? AND ' . self::IS_OPEN;
@@ -31,8 +32,16 @@ final readonly class SqlSessions implements SessionStore
     private const string REMOVE_FROM = 'DELETE FROM user_sessions WHERE user_id = ? AND id <> ? '
         . 'AND (created_at < ? OR (created_at = ? AND id <= ?))';
 
-    /** @param Source $reads for a request that is not in a transaction yet */
-    public function __construct(private Transaction $transaction, private Source $reads, private int $perUser) {}
+    /**
+     * @param Source $reads for a request that is not in a transaction yet
+     * @param ?list<string> $openers null when the project asks no second proof
+     */
+    public function __construct(
+        private Transaction $transaction,
+        private Source $reads,
+        private int $perUser,
+        private ?array $openers,
+    ) {}
 
     public static function oldRows(): OldRows
     {
@@ -48,7 +57,8 @@ final readonly class SqlSessions implements SessionStore
             $tokenHash,
             $id,
             $session->userId,
-            $session->method,
+            $session->proof->method,
+            $session->proof->openedBy,
             $session->deviceName === '' ? null : $session->deviceName,
             // Two servers may not have the same time, and session_store has the one of the database.
             $this->transaction->currentTime(),
@@ -60,7 +70,7 @@ final readonly class SqlSessions implements SessionStore
     #[Override]
     public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser
     {
-        $rows = $this->reads->rows(Statement::of(self::HOLDER, [$tokenHash, $now]));
+        $rows = $this->reads->rows(Statement::of(self::HOLDER, [$tokenHash, $now, $this->openers]));
 
         return $rows === [] ? null : new SignedInUser($rows[0]->text('user_id'), $rows[0]->time('created_at'));
     }
@@ -69,7 +79,7 @@ final readonly class SqlSessions implements SessionStore
     public function openOf(string $userId, DateTimeImmutable $now): array
     {
         $open = 'SELECT token_hash FROM user_sessions WHERE user_id = ? AND ' . self::IS_OPEN;
-        $rows = $this->reads->rows(Statement::of($open, [$userId, $now]));
+        $rows = $this->reads->rows(Statement::of($open, [$userId, $now, $this->openers]));
 
         return array_map(static fn(Row $row): string => $row->text('token_hash'), $rows);
     }

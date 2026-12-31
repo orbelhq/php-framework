@@ -31,7 +31,8 @@ final class ProjectCleaningTest extends TestCase
             'rate_limits' => "('ada', 1, '" . self::OLD . "')",
             'locks' => "('import', 'first', '" . self::OLD . "')",
             'idempotency_keys' => "('key', 'request', '{}', '" . self::OLD . "')",
-            'user_sessions' => "('token', '1', 'ada', 'password', NULL, '" . self::OLD . "', '" . self::OLD . "')",
+            'user_sessions' => "('token', '1', 'ada', 'badge', NULL, NULL, '" . self::OLD . "', '" . self::OLD . "')",
+            'pending_sign_ins' => "('token', 'ada', 'password', NULL, NULL, 0, '" . self::OLD . "')",
             'session_revocations' => "('ada', '" . self::OLD . "')",
         ];
         $base = self::baseWith($lines, 'accounts', $server);

@@ -6,6 +6,7 @@ namespace Orbel\Routing;
 
 use LogicException;
 use Orbel\Application\PageRequest;
+use Orbel\Security\FinishSignIn;
 use Orbel\Security\Limit;
 use Orbel\Security\NewSession;
 use Orbel\Security\SignInMethod;
@@ -117,8 +118,13 @@ final class RouteCheck
     private static function checkSignIn(Route $route, ActionMethod $call): void
     {
         if (!in_array(NewSession::class, $call->shown(), true)) {
-            self::refuseLimitWithoutSignIn($route, $call);
+            self::refuseWordsOfASignIn($route, $call);
 
+            return;
+        }
+
+        // It counts its own tries, and no field names the user.
+        if ($call->action === FinishSignIn::class) {
             return;
         }
 
@@ -136,8 +142,12 @@ final class RouteCheck
     }
 
     /** The core remembers where a user signed in: an action that checks no password would tell it something false. */
-    private static function refuseLimitWithoutSignIn(Route $route, ActionMethod $call): void
+    private static function refuseWordsOfASignIn(Route $route, ActionMethod $call): void
     {
+        if ($route->isWithoutMfa) {
+            throw self::refusal($route, '->withoutMfa() is for an action that returns NewSession (J31).');
+        }
+
         if ($route->signInField !== null) {
             throw self::refusal(
                 $route,

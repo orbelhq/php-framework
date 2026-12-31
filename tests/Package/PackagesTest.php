@@ -59,6 +59,22 @@ final class PackagesTest extends TestCase
         self::assertSame(['key'], array_map(static fn(Row $row): string => $row->text('method'), $sessions));
     }
 
+    public function testAsksASecondProofBeforeTheSession(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        Reader::ofTheLogs();
+        $root = self::rootWithTheTables(TestDatabase::empty('sqlite:'), 'KeyringsWithMfa.php');
+
+        $waiting = self::post($root, '/v1/key-sessions', '{"door": "front", "code": "k1"}');
+        preg_match('/"mfaToken":"([^"]+)"/', $waiting->content, $found);
+        $opened = self::post($root, '/v1/mfa-sessions', json_encode([
+            'mfaToken' => $found[1] ?? '',
+            'code' => '123456',
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame([202, 201], [$waiting->status, $opened->status]);
+    }
+
     public function testBringsNothingWithoutALineOfTheProject(): void
     {
         InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
@@ -116,13 +132,13 @@ final class PackagesTest extends TestCase
         $package->addTo([SignInWithKey::class => new stdClass()], $core);
     }
 
-    private static function rootWithTheTables(TestDatabase $database): CompositionRoot
+    private static function rootWithTheTables(TestDatabase $database, string $lines = 'Keyrings.php'): CompositionRoot
     {
-        $folder = self::projectWithTheLines();
+        $folder = self::projectWithTheLines($lines);
         self::addTablesOfTheSessions($folder);
         $migration = (string) file_get_contents(new KeyTable()->file());
         file_put_contents(
-            "{$folder}/migrations/20261231_000003_create_door_keys.sql",
+            "{$folder}/migrations/20261231_000005_create_door_keys.sql",
             "{$migration}INSERT INTO door_keys (code, user_id) VALUES ('k1', 'ada');",
         );
         $root = self::root($folder, $database);
@@ -133,16 +149,22 @@ final class PackagesTest extends TestCase
 
     private static function addTablesOfTheSessions(string $folder): void
     {
-        $tables = [TableModel::UserSessions, TableModel::SessionRevocations, TableModel::SessionStore];
+        $tables = [
+            TableModel::UserSessions,
+            TableModel::SessionRevocations,
+            TableModel::SessionStore,
+            TableModel::PendingSignIns,
+            TableModel::MfaEnrollments,
+        ];
 
         foreach ($tables as $position => $table) {
             copy($table->file(), "{$folder}/migrations/20261231_00000{$position}_{$table->value}");
         }
     }
 
-    private static function projectWithTheLines(): string
+    private static function projectWithTheLines(string $lines = 'Keyrings.php'): string
     {
-        return NewProject::with(self::FILE, (string) file_get_contents(__DIR__ . '/Keyring/Keyrings.php'));
+        return NewProject::with(self::FILE, (string) file_get_contents(__DIR__ . "/Keyring/{$lines}"));
     }
 
     private static function root(string $folder, TestDatabase $database): CompositionRoot

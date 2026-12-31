@@ -50,7 +50,7 @@ final class RegisterDeviceTest extends TestCase
     private static function register(?string $provider, array $companies): array
     {
         $base = TestDatabase::withCrates('sqlite:');
-        $sessions = new SqlSessions($base->transaction, $base->readSide, 3);
+        $sessions = new SqlSessions($base->transaction, $base->readSide, 3, null);
         $devices = new PushDevices($base->transaction, $base->readSide, $sessions, new MovingClock(), 2);
         $action = new RegisterDevice($devices, PushCompanies::of($companies));
         $input = new RegisterDeviceInput();

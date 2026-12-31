@@ -121,6 +121,8 @@ final class MigrationFolderTest extends TestCase
             TableModel::UserSessions,
             TableModel::SessionRevocations,
             TableModel::SessionStore,
+            TableModel::PendingSignIns,
+            TableModel::MfaEnrollments,
         ];
 
         yield 'the project of the tests' => ['Persistence/Warehouse', TableModel::cases()];

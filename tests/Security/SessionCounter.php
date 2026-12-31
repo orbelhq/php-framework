@@ -16,8 +16,10 @@ use Orbel\Security\CallerCheck;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\ListSessions;
 use Orbel\Security\ListSessionsInput;
+use Orbel\Security\MfaEnrollments;
 use Orbel\Security\NewSession;
 use Orbel\Security\RedisSessions;
+use Orbel\Security\SessionOpener;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\Sessions;
 use Orbel\Security\SessionStart;
@@ -47,7 +49,9 @@ final readonly class SessionCounter
         ?UserProvider $users = null,
     ) {
         $revocations = new SessionRevocations($database->transaction, $clock);
-        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $store, 2, 'password', $users);
+        $enrollments = new MfaEnrollments($database->transaction);
+        $opener = new SessionOpener($database->transaction, $stored, $revocations, $store, $enrollments, 2, $users);
+        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $opener, null, 'SignIn');
         $this->callers = new CallerCheck($clock, $stored);
     }
 
@@ -64,14 +68,14 @@ final readonly class SessionCounter
     {
         $store = new ChosenSessionStore($database->transaction, $database->readSide, 'redis');
         $store->note();
-        $stored = new RedisSessions($redis->client(), $database->transaction, $store, 3);
+        $stored = new RedisSessions($redis->client(), $database->transaction, $store, 3, null);
 
         return new self($database, new MovingClock(), $stored, $store);
     }
 
     private static function inDatabase(TestDatabase $database, ?UserProvider $users = null): self
     {
-        $stored = new SqlSessions($database->transaction, $database->readSide, 3);
+        $stored = new SqlSessions($database->transaction, $database->readSide, 3, null);
         $store = new ChosenSessionStore($database->transaction, $database->readSide, 'database');
 
         return new self($database, new MovingClock(), $stored, $store, $users);
@@ -105,7 +109,15 @@ final readonly class SessionCounter
     {
         $asks = $caller ?? $this->caller();
 
-        return $this->database->transaction->run(fn(): NewSession => $this->sessions->start($asks, $start));
+        return $this->database->transaction->run(fn(): NewSession => $this->start($asks, $start));
+    }
+
+    /** Inside of a transaction. */
+    public function start(Caller $caller, SessionStart $start): NewSession
+    {
+        $answer = $this->sessions->start($caller, $start);
+
+        return $answer instanceof NewSession ? $answer : throw new RuntimeException('A second proof is asked.');
     }
 
     /** @param Closure(): void $then what the action does after */
@@ -185,7 +197,9 @@ final readonly class SessionCounter
         $input->authorization = '';
         $caller = new Caller($this->clock->now(), 'ada');
 
-        return [count(new ListSessions(new SqlSessionList($reads))->run($caller, $input)->items), $source->statements];
+        $list = new ListSessions(new SqlSessionList($reads, null));
+
+        return [count($list->run($caller, $input)->items), $source->statements];
     }
 
     /** @return list<string> the column `value` of each line */

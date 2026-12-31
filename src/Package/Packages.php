@@ -6,7 +6,9 @@ namespace Orbel\Package;
 
 use LogicException;
 use Orbel\Persistence\Migration\RequiredTable;
+use Orbel\Persistence\Transaction;
 use Orbel\Routing\Route;
+use Orbel\Security\Mfa;
 
 /**
  * The packages whose lines the project wrote. The others bring nothing, even installed by another package (K10).
@@ -70,6 +72,13 @@ final readonly class Packages
     public function tables(): array
     {
         return array_merge(...array_map(static fn(Package $one): array => $one->tables(), $this->used));
+    }
+
+    public function mfa(Transaction $transaction): ?Mfa
+    {
+        $asked = array_map(static fn(Package $one): ?Mfa => $one->mfa($transaction), $this->used);
+
+        return array_find($asked, static fn(?Mfa $one): bool => $one !== null);
     }
 
     /**

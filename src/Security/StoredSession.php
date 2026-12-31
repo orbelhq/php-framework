@@ -21,7 +21,7 @@ final readonly class StoredSession
     private function __construct(
         public string $userId,
         public SessionId $id,
-        private string $method,
+        private Proof $proof,
         private string $deviceName,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $expiresAt,
@@ -32,7 +32,7 @@ final readonly class StoredSession
         return new self(
             $session->userId,
             SessionId::new(),
-            $session->method,
+            $session->proof,
             $session->deviceName,
             $now,
             $session->expiresAt,
@@ -46,7 +46,7 @@ final readonly class StoredSession
         return new self(
             $kept->text('userId'),
             new SessionId($kept->text('id')),
-            $kept->text('method'),
+            new Proof($kept->text('method'), $kept->isEmpty('openedBy') ? null : $kept->text('openedBy')),
             $kept->text('deviceName'),
             $kept->time('createdAt'),
             $kept->time('expiresAt'),
@@ -58,11 +58,18 @@ final readonly class StoredSession
         return json_encode([
             'userId' => $this->userId,
             'id' => $this->id->value,
-            'method' => $this->method,
+            'method' => $this->proof->method,
+            'openedBy' => $this->proof->openedBy,
             'deviceName' => $this->deviceName,
             'createdAt' => $this->createdAt->format(self::TIME),
             'expiresAt' => $this->expiresAt->format(self::TIME),
         ], self::JSON);
+    }
+
+    /** @param ?list<string> $openers null when the project asks no second proof */
+    public function isOpenedBy(?array $openers): bool
+    {
+        return $openers === null || in_array($this->proof->openedBy, $openers, true);
     }
 
     public function view(bool $isCurrent): SessionView
@@ -72,7 +79,7 @@ final readonly class StoredSession
         return new SessionView(
             $this->id,
             $deviceName,
-            $this->method,
+            $this->proof->method,
             $this->createdAt,
             $this->expiresAt,
             $isCurrent,

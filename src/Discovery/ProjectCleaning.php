@@ -15,6 +15,7 @@ use Orbel\Notifications\PushDevices;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Removable;
+use Orbel\Security\PendingSignIns;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\SqlCounter;
 use Orbel\Security\SqlSessions;
@@ -58,25 +59,28 @@ final readonly class ProjectCleaning
             TableModel::PushDevices => PushDevices::oldRows(),
             TableModel::UserSessions,
             TableModel::SessionRevocations,
+            TableModel::PendingSignIns,
             TableModel::ApiKeys,
             TableModel::SignatureNonces => self::oldRowsOfTheCallers($table),
             TableModel::TransactionLocks,
             TableModel::ScheduledTasks,
             TableModel::FeatureFlags,
             TableModel::BackgroundJobs,
-            TableModel::SessionStore => null,
+            TableModel::SessionStore,
+            TableModel::MfaEnrollments => null,
         };
     }
 
     /**
      * @param TableModel::UserSessions|TableModel::SessionRevocations
-     *     |TableModel::ApiKeys|TableModel::SignatureNonces $table
+     *     |TableModel::PendingSignIns|TableModel::ApiKeys|TableModel::SignatureNonces $table
      */
     private static function oldRowsOfTheCallers(TableModel $table): OldRows
     {
         return match ($table) {
             TableModel::UserSessions => SqlSessions::oldRows(),
             TableModel::SessionRevocations => SessionRevocations::oldRows(),
+            TableModel::PendingSignIns => PendingSignIns::oldRows(),
             TableModel::ApiKeys => ApiKeyCallers::oldRows(),
             TableModel::SignatureNonces => SignedRequests::oldRows(),
         };

@@ -7,15 +7,18 @@ namespace Orbel\Tests\Package\Keyring;
 use Closure;
 use Orbel\Package\Package;
 use Orbel\Package\Services;
+use Orbel\Persistence\Transaction;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
+use Orbel\Security\FinishSignIn;
+use Orbel\Security\Mfa;
+use Orbel\Tests\Security\Phones;
 use Override;
 
 /** An official package as the core sees it: a table, an address and a way to sign in (K8). */
 final readonly class KeyringPackage implements Package
 {
-    /** @param list<string> $doors */
-    private function __construct(private array $doors) {}
+    private function __construct(private Keyring $lines) {}
 
     #[Override]
     public static function file(): string
@@ -26,14 +29,18 @@ final readonly class KeyringPackage implements Package
     #[Override]
     public static function declaredIn(Closure $file, string $name): self
     {
-        return new self(Keyring::readIn($file, $name)->doors);
+        return new self(Keyring::readIn($file, $name));
     }
 
     #[Override]
     public function routes(): array
     {
-        return RouteCollector::in(static function (): void {
+        return RouteCollector::in(function (): void {
             Route::post('/v1/key-sessions', SignInWithKey::class, 201)->public()->limitSignInAttempts('code');
+
+            if ($this->lines->asksSecondProof) {
+                Route::post('/v1/mfa-sessions', FinishSignIn::class, 201)->public()->outsideTransaction();
+            }
         }, self::class)->routes;
     }
 
@@ -50,10 +57,16 @@ final readonly class KeyringPackage implements Package
     }
 
     #[Override]
+    public function mfa(Transaction $transaction): ?Mfa
+    {
+        return $this->lines->asksSecondProof ? new Mfa(new Phones(['ada' => ['123456']]), []) : null;
+    }
+
+    #[Override]
     public function objects(Services $core): array
     {
         $sessions = $core->sessionsFor(SignInWithKey::class);
 
-        return [SignInWithKey::class => new SignInWithKey($core->transaction, $sessions, $this->doors)];
+        return [SignInWithKey::class => new SignInWithKey($core->transaction, $sessions, $this->lines->doors)];
     }
 }
