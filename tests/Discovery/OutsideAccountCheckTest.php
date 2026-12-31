@@ -41,7 +41,9 @@ final class OutsideAccountCheckTest extends TestCase
     public function testRefusesAnActionThatEndsSessions(): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('this project cannot open or end sessions. Keep one of the two');
+        $this->expectExceptionMessage(
+            'cannot open or end sessions. Keep the line OutsideAccounts::from(…), or the actions that receive Sessions',
+        );
 
         self::needs(<<<'PHP'
             final class SuspendMember

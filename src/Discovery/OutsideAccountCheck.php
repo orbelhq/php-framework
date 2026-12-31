@@ -19,7 +19,10 @@ final class OutsideAccountCheck
     public static function check(ProjectNeeds $project, array $routes): void
     {
         if ($project->usesSessions) {
-            throw self::refusal('this project cannot open or end sessions. Keep one of the two (J66)');
+            throw self::refusal(
+                'this project cannot open or end sessions. '
+                . 'Keep the line OutsideAccounts::from(…), or the actions that receive Sessions (J66)',
+            );
         }
 
         if ($project->keepsDevices()) {
