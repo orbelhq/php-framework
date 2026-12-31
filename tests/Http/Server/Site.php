@@ -73,7 +73,7 @@ final readonly class Site
             new Router($all, $features),
             new Endpoints($all, $endpoints, $endpoints->middlewares([])),
             $runner,
-            new DirectAnswers(new Readiness($base->check(), null), null),
+            new DirectAnswers(new Readiness($base->check(), null), null, null),
             new CallerRecognition(new CallerCheck($this->clock, $users), null, null, new ProjectCallers([])),
             self::limits($base, $requestsPerMinute),
             Origins::of(['https://shop.example.com']),
