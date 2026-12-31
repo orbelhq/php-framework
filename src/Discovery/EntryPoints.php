@@ -20,6 +20,14 @@ use Orbel\Routing\RouteFile;
  */
 final readonly class EntryPoints
 {
+    private const string ROUTES = 'Routes.php';
+
+    private const string LISTENERS = 'Listeners.php';
+
+    private const string SCHEDULES = 'Schedules.php';
+
+    private const string FILE_OF_AUTH = 'SignInMethods.php';
+
     private SourceFiles $sources;
 
     public function __construct(string $root)
@@ -29,12 +37,43 @@ final readonly class EntryPoints
         if (!is_dir($this->sources->folder)) {
             throw new LogicException("{$root} has no folder src. Start from the root of a project (L23).");
         }
+
+        $this->refuseUnreadFiles();
+    }
+
+    /** A package that is not there any more would take a protection away in silence (K10). */
+    private function refuseUnreadFiles(): void
+    {
+        $read = array_filter(
+            $this->sources->ofLayer('EntryPoints'),
+            static fn(string $file): bool => self::isRead($file) || SourceFiles::classIn($file) !== '',
+        );
+
+        foreach (array_diff($this->sources->everyFileOf('EntryPoints'), $read) as $file) {
+            throw new LogicException(self::adviceFor($file));
+        }
+    }
+
+    private static function isRead(string $file): bool
+    {
+        return array_any(
+            [self::ROUTES, self::LISTENERS, self::SCHEDULES],
+            static fn(string $end): bool => str_ends_with($file, $end),
+        );
+    }
+
+    private static function adviceFor(string $file): string
+    {
+        return basename($file) === self::FILE_OF_AUTH
+            ? "{$file} needs the package auth, which is not installed. Run: orbel add auth (K10)."
+            : "{$file}: nobody reads this file. Add the package that reads it, or correct its name: "
+                . 'letters and digits, with Routes, Listeners or Schedules at the end, or the name of its class (K10).';
     }
 
     /** @return list<RouteFile> none in a project that has just been created */
     public function routeFiles(): array
     {
-        return array_map(self::routesOf(...), $this->filesNamed('Routes.php'));
+        return array_map(self::routesOf(...), $this->filesNamed(self::ROUTES));
     }
 
     /** The project that writes to nobody has no such file. */
@@ -50,13 +89,13 @@ final readonly class EntryPoints
     /** @return list<Listen> */
     public function listeners(): array
     {
-        return $this->jobsIn('Listeners.php', Listen::class);
+        return $this->jobsIn(self::LISTENERS, Listen::class);
     }
 
     /** @return list<Schedule> */
     public function schedules(): array
     {
-        return $this->jobsIn('Schedules.php', Schedule::class);
+        return $this->jobsIn(self::SCHEDULES, Schedule::class);
     }
 
     /**

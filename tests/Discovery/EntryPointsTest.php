@@ -9,6 +9,7 @@ use Orbel\Discovery\EntryPoints;
 use Orbel\Routing\Route;
 use Orbel\Tests\Jobs\Bakery\CountBread;
 use Orbel\Tests\NewProject;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RequestOrder\Checkpoints\EntryPoints\OuterMiddleware;
 use Witness\Parcels\Application\ParcelQueries;
@@ -34,7 +35,7 @@ final class EntryPointsTest extends TestCase
     public function testReadsTheFilesOfRoutesInTheSameOrderAndNoOther(): void
     {
         $root = sys_get_temp_dir() . '/orbel-' . bin2hex(random_bytes(8));
-        $files = ['Late/OrderRoutes.php', 'BookRoutes.php', '._BookRoutes.php', '.history/BookRoutes.php', 'Notes.php'];
+        $files = ['Late/OrderRoutes.php', 'BookRoutes.php', '._BookRoutes.php', '.history/BookRoutes.php'];
 
         foreach ($files as $position => $file) {
             $path = "{$root}/src/Shop/EntryPoints/{$file}";
@@ -44,6 +45,43 @@ final class EntryPointsTest extends TestCase
         }
 
         self::assertSame(['/v1/1', '/v1/0'], self::paths($root));
+    }
+
+    #[TestWith(['Openings.php'], 'another name')]
+    #[TestWith(['Shop-Routes.php'], 'a sign that no class can have')]
+    #[TestWith(['ShopRoutes.inc'], 'not a file of PHP')]
+    public function testRefusesAFileThatNobodyReads(string $file): void
+    {
+        $code = "<?php Orbel\\Routing\\Route::get('/v1/visits', Queries::class, 'listVisits');";
+        $root = NewProject::with("src/Shop/EntryPoints/{$file}", $code);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("{$root}/src/Shop/EntryPoints/{$file}: nobody reads this file.");
+
+        new EntryPoints($root);
+    }
+
+    public function testNamesThePackageThatIsMissing(): void
+    {
+        $code = '<?php Orbel\SignIn\SignInMethod::emailOtp();';
+        $root = NewProject::with('src/Users/EntryPoints/SignInMethods.php', $code);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('needs the package auth, which is not installed. Run: orbel add auth (K10).');
+
+        new EntryPoints($root);
+    }
+
+    #[TestWith(['final class'])]
+    #[TestWith(['interface'])]
+    #[TestWith(['trait'])]
+    #[TestWith(['enum'])]
+    public function testAcceptsTheClassesOfTheRoutes(string $kind): void
+    {
+        $code = "<?php namespace Shop\\EntryPoints; {$kind} Language {}";
+        $root = NewProject::with('src/Shop/EntryPoints/Headers/Language.php', $code);
+
+        self::assertSame([], new EntryPoints($root)->routeFiles());
     }
 
     public function testReadsAFileThatOnlyHasAGlobalMiddleware(): void
