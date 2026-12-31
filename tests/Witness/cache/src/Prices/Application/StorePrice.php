@@ -6,6 +6,7 @@ namespace Pricing\Prices\Application;
 
 use Orbel\Application\Caller;
 use Pricing\Prices\Domain\Price;
+use Pricing\Prices\Domain\PriceId;
 use Pricing\Prices\Domain\PriceRepository;
 
 final readonly class StorePrice
@@ -14,7 +15,7 @@ final readonly class StorePrice
 
     public function run(Caller $caller, StorePriceInput $input): StoredPriceView
     {
-        $price = Price::of($input->amount);
+        $price = Price::of(PriceId::new(), $input->amount);
         $this->prices->save($price);
 
         return StoredPriceView::of($price);

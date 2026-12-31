@@ -17,7 +17,7 @@ final readonly class ShareFile
     public function run(Caller $caller, DocumentId $documentId, OutcomeInput $input): void
     {
         $document = $this->documents->get($documentId, new OwnerId($caller->id));
-        $this->documents->save(Document::create($document->ownerId, $document->file));
+        $this->documents->save(Document::create(DocumentId::new(), $document->ownerId, $document->file));
         $input->outcome->finish();
     }
 }

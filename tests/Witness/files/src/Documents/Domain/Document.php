@@ -15,9 +15,9 @@ final class Document extends AggregateRoot
         public private(set) FileId $file,
     ) {}
 
-    public static function create(OwnerId $ownerId, FileId $file): self
+    public static function create(DocumentId $id, OwnerId $ownerId, FileId $file): self
     {
-        return new self(DocumentId::new(), $ownerId, $file);
+        return new self($id, $ownerId, $file);
     }
 
     public function replaceFile(FileId $file): void

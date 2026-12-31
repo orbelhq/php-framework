@@ -16,9 +16,9 @@ final class Invitation extends AggregateRoot
         public readonly string $text,
     ) {}
 
-    public static function create(string $email, string $subject, string $text): self
+    public static function create(InvitationId $id, string $email, string $subject, string $text): self
     {
-        $invitation = new self(InvitationId::new(), $email, $subject, $text);
+        $invitation = new self($id, $email, $subject, $text);
         $invitation->record(new InvitationCreated($invitation->id));
 
         return $invitation;

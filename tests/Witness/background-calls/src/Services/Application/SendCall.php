@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Errands\Services\Application;
 
 use Errands\Services\Domain\Answer;
+use Errands\Services\Domain\AnswerId;
 use Errands\Services\Domain\AnswerRepository;
 use Orbel\Application\Caller;
 use Orbel\Application\UnitOfWork;
@@ -32,13 +33,13 @@ final readonly class SendCall
             $this->services->call($input->nextUrl, $input);
         }
 
-        $this->keep(Answer::keep($input->callId, $input->url, $bytes));
+        $this->keep(Answer::keep(AnswerId::new(), $input->callId, $input->url, $bytes));
     }
 
     private function callOnce(string $url, SendCallInput $input): void
     {
         if ($url !== '' && !$this->work->run(fn(): bool => $this->answers->has($input->callId, $url))) {
-            $this->keep(Answer::keep($input->callId, $url, $this->services->call($url, $input)));
+            $this->keep(Answer::keep(AnswerId::new(), $input->callId, $url, $this->services->call($url, $input)));
         }
     }
 

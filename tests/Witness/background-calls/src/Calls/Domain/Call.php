@@ -12,9 +12,9 @@ final class Call extends AggregateRoot
 {
     private function __construct(public readonly CallId $id) {}
 
-    public static function request(RequestedCall $asked): self
+    public static function request(CallId $id, RequestedCall $asked): self
     {
-        $call = new self(CallId::new());
+        $call = new self($id);
         $call->record(new CallRequested(
             $call->id,
             $asked->method,
@@ -27,9 +27,9 @@ final class Call extends AggregateRoot
         return $call;
     }
 
-    public static function requestWithMoreTime(string $url): self
+    public static function requestWithMoreTime(CallId $id, string $url): self
     {
-        $call = new self(CallId::new());
+        $call = new self($id);
         $call->record(new CallRequestedWithMoreTime($call->id, $url));
 
         return $call;

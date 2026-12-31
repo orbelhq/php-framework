@@ -7,6 +7,7 @@ namespace Energy\Meters\Application;
 use DateTimeImmutable;
 use Energy\Meters\Domain\MeterState;
 use Energy\Meters\Domain\Reading;
+use Energy\Meters\Domain\ReadingId;
 use Energy\Meters\Domain\ReadingRepository;
 use Orbel\Application\Caller;
 use Orbel\Observability\Log;
@@ -26,7 +27,7 @@ final readonly class ReadMeter
             MeterState::Broken => self::breakDown(),
         };
 
-        $this->readings->save(Reading::take('main', $scheduledFor, $caller->id));
+        $this->readings->save(Reading::take(ReadingId::new(), 'main', $scheduledFor, $caller->id));
     }
 
     private static function wait(int $seconds): void

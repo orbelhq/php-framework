@@ -19,9 +19,9 @@ final class Order extends AggregateRoot
         public private(set) bool $isArchived,
     ) {}
 
-    public static function place(string $buyerId, string $title): self
+    public static function place(OrderId $id, string $buyerId, string $title): self
     {
-        $order = new self(OrderId::new(), $buyerId, $title, 0, false);
+        $order = new self($id, $buyerId, $title, 0, false);
         $order->record(new OrderPlaced($order->id));
 
         return $order;

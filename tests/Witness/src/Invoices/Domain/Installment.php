@@ -18,11 +18,6 @@ final readonly class Installment
         InstallmentEmpty::when($this->amount < 1);
     }
 
-    public static function of(int $amount): self
-    {
-        return new self(InstallmentId::new(), $amount);
-    }
-
     public function pay(DateTimeImmutable $now): self
     {
         InstallmentAlreadyPaid::when($this->paidAt !== null);

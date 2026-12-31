@@ -6,6 +6,7 @@ namespace Radio\News\Application;
 
 use Orbel\Application\Caller;
 use Radio\News\Domain\News;
+use Radio\News\Domain\NewsId;
 use Radio\News\Domain\NewsRepository;
 
 final readonly class PublishNews
@@ -14,6 +15,6 @@ final readonly class PublishNews
 
     public function run(Caller $caller, string $readerId): void
     {
-        $this->news->save(News::publish($readerId));
+        $this->news->save(News::publish(NewsId::new(), $readerId));
     }
 }

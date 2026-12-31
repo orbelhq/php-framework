@@ -7,6 +7,7 @@ namespace Printshop\Archives\Application;
 use Orbel\Application\Caller;
 use Orbel\Observability\Log;
 use Printshop\Archives\Domain\ArchivedNote;
+use Printshop\Archives\Domain\ArchivedNoteId;
 use Printshop\Archives\Domain\ArchivedNoteRepository;
 
 final readonly class ArchiveNote
@@ -20,6 +21,6 @@ final readonly class ArchiveNote
             sleep(4);
         }
 
-        $this->archivedNotes->save(ArchivedNote::archive($orderId, $text));
+        $this->archivedNotes->save(ArchivedNote::archive(ArchivedNoteId::new(), $orderId, $text));
     }
 }

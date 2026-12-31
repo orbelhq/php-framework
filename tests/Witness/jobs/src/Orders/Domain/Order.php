@@ -11,9 +11,9 @@ final class Order extends AggregateRoot
 {
     private function __construct(public readonly OrderId $id, public private(set) int $noteCount) {}
 
-    public static function place(): self
+    public static function place(OrderId $id): self
     {
-        return new self(OrderId::new(), 0);
+        return new self($id, 0);
     }
 
     public function addNote(string $text): void

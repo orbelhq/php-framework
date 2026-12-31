@@ -11,9 +11,9 @@ final class News extends AggregateRoot
 {
     private function __construct(public readonly NewsId $id) {}
 
-    public static function publish(string $readerId): self
+    public static function publish(NewsId $id, string $readerId): self
     {
-        $news = new self(NewsId::new());
+        $news = new self($id);
         $news->record(new NewsPublished($news->id, $readerId));
 
         return $news;

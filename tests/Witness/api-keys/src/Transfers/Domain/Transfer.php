@@ -15,10 +15,10 @@ final class Transfer extends AggregateRoot
         public readonly int $amount,
     ) {}
 
-    public static function send(string $userId, int $amount): self
+    public static function send(TransferId $id, string $userId, int $amount): self
     {
         EmptyTransfer::when($amount < 1);
 
-        return new self(TransferId::new(), $userId, $amount);
+        return new self($id, $userId, $amount);
     }
 }

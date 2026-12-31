@@ -10,9 +10,9 @@ final class Price extends AggregateRoot
 {
     private function __construct(public readonly PriceId $id, public private(set) int $amount) {}
 
-    public static function of(int $amount): self
+    public static function of(PriceId $id, int $amount): self
     {
-        return new self(PriceId::new(), $amount);
+        return new self($id, $amount);
     }
 
     public function changeTo(int $amount): void
