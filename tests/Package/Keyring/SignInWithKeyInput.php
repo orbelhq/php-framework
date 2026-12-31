@@ -9,4 +9,6 @@ final class SignInWithKeyInput
     public string $door;
 
     public string $code;
+
+    public ?string $newPassword = null;
 }

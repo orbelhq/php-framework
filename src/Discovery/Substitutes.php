@@ -50,4 +50,14 @@ final readonly class Substitutes
             [],
         );
     }
+
+    /**
+     * @param class-string $contract
+     * @param ?class-string $own the class of the project that follows this contract, null when it wrote none
+     * @param Closure(class-string): object $build
+     */
+    public function insteadOf(string $contract, ?string $own, Closure $build): ?object
+    {
+        return $this->objects[$contract] ?? ($own === null ? null : $build($own));
+    }
 }

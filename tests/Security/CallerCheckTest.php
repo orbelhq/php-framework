@@ -62,6 +62,29 @@ final class CallerCheckTest extends TestCase
         self::assertSame(201, $site->trySignIn('ada', 'the next one of Ada')->status);
     }
 
+    public function testSaysWhatOpenedASessionOfTheDatabase(): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
+
+        self::assertSame([true, false], self::proofsOfTwoSessions($counter));
+    }
+
+    public function testSaysWhatOpenedASessionOfRedis(): void
+    {
+        $counter = SessionCounter::inRedis(TestDatabase::withCrates('sqlite:'), TestRedis::empty());
+
+        self::assertSame([true, false], self::proofsOfTwoSessions($counter));
+    }
+
+    /** @return list<bool> whether the password opened the first one, then the second one */
+    private static function proofsOfTwoSessions(SessionCounter $counter): array
+    {
+        return [
+            $counter->isByPassword($counter->signIn('ada')->token),
+            $counter->isByPassword($counter->signInWithBadge('ada')),
+        ];
+    }
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testAsksARecentSignIn(string $server): void
     {
@@ -80,6 +103,18 @@ final class CallerCheckTest extends TestCase
         self::assertSame([403, 'recent_login_required'], [$refused->status, $refused->errorCode]);
         self::assertSame(204, $site->status('POST /v1/recent-greetings', $site->signIn('ada')));
         self::assertSame(401, $site->status('POST /v1/recent-greetings'));
+    }
+
+    public function testSaysThatAPinIsNotEnough(): void
+    {
+        $site = AccountSite::withUsers('sqlite:', 'ada');
+        $token = $site->signIn('ada');
+        $site->database->prepare("UPDATE user_sessions SET method = 'pin'");
+
+        $refused = $site->call('POST /v1/recent-greetings', token: $token);
+
+        self::assertSame('recent_login_required', $refused->errorCode);
+        self::assertStringContainsString('A PIN is not enough to do this. Sign in another way.', $refused->content);
     }
 
     public function testAsksARecentSignInWithTheSessionsInRedis(): void

@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Orbel\Discovery;
 
 use LogicException;
+use Orbel\Config\CoreSettings;
 use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\JobCollector;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Schedule;
 use Orbel\Notifications\DeclaredChannels;
+use Orbel\Package\DeclaredFile;
 use Orbel\Package\Package;
 use Orbel\Package\Packages;
+use Orbel\Package\ProjectLines;
+use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteFile;
 
@@ -84,9 +88,15 @@ final readonly class EntryPoints
         return array_map(self::routesOf(...), $this->filesNamed(self::ROUTES));
     }
 
-    public function packages(): Packages
+    /** @param list<Route> $routes the ones of the project */
+    public function packages(CoreSettings $settings, array $routes): Packages
     {
-        return Packages::of($this->installed, $this->sources->ofLayer('EntryPoints'));
+        $files = array_map(
+            static fn(string $file): DeclaredFile => new DeclaredFile($file),
+            $this->sources->ofLayer('EntryPoints'),
+        );
+
+        return Packages::of($this->installed, new ProjectLines($files, $routes, $settings->ofTheProject));
     }
 
     /** The project that writes to nobody has no such file. */

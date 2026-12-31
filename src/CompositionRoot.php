@@ -37,6 +37,8 @@ use Orbel\Jobs\Worker;
 use Orbel\Observability\Metrics;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
+use Orbel\Package\InstalledPackages;
+use Orbel\Package\Packages;
 
 /** @internal */
 final readonly class CompositionRoot
@@ -176,7 +178,7 @@ final readonly class CompositionRoot
 
     private static function checked(CoreSettings $settings, ProjectFolder $project): self
     {
-        $settings->warnAboutMisspelledNames();
+        $settings->warnAboutMisspelledNames(Packages::settingNames(InstalledPackages::classes()));
         ProjectServers::checkSettings($settings);
 
         return new self($settings, $project);

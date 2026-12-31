@@ -21,7 +21,7 @@ use Orbel\Persistence\StaleObject;
 use Orbel\Security\ConcurrencyLimitReached;
 use Orbel\Security\RevocationUnfinished;
 use Orbel\Security\SecondProofRefusal;
-use Orbel\Security\TooManySecondProofs;
+use Orbel\Security\TooManyRequests;
 use Orbel\Security\WeakPassword;
 use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Domain\Parcels\CountryCodeInvalid;
@@ -61,7 +61,7 @@ final class ExceptionMapperTest extends TestCase
         yield 'a mailbox alone' => [SecondProofRefusal::EnrollmentRefused->error(), 403, 'mfa_enrollment_refused'];
         yield 'another code than the one of the team'
             => [SecondProofRefusal::WrongEnrollmentCode->error(), 403, 'wrong_enrollment_code'];
-        yield 'too many second proofs' => [new TooManySecondProofs(60), 429, 'too_many_requests'];
+        yield 'an action asked too often' => [new TooManyRequests('Wait.', 60), 429, 'too_many_requests'];
         yield 'sessions that somebody ends now' => [new RevocationUnfinished(), 503, 'busy'];
         yield 'a work that another program does' => [LockTaken::byAnother('import'), 503, 'busy'];
         yield 'a Redis that does not answer' => [new RedisUnavailable(), 503, 'busy'];
@@ -85,6 +85,13 @@ final class ExceptionMapperTest extends TestCase
         $problem = ExceptionMapper::of(self::failed(Failure::LockTimeout));
 
         self::assertSame('1', $problem?->response()->headers['Retry-After'] ?? '');
+    }
+
+    public function testSaysWhatWasAskedTooOften(): void
+    {
+        $problem = ExceptionMapper::of(new TooManyRequests('Too many codes were asked.', 60));
+
+        self::assertStringContainsString('Too many codes were asked.', $problem?->response()->content ?? '');
     }
 
     public function testAsksToWaitLongerForAnotherService(): void

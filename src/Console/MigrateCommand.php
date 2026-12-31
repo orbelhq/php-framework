@@ -7,16 +7,19 @@ namespace Orbel\Console;
 use Closure;
 use Orbel\Jobs\QueueCheck;
 use Orbel\Persistence\Migration\Migrations;
+use Orbel\Persistence\Migration\Renewal;
 use Orbel\Security\ChosenSessionStore;
 use Override;
 
 /** @internal */
 final readonly class MigrateCommand implements Command
 {
+    /** @param list<Renewal> $renewals */
     public function __construct(
         private QueueCheck $queue,
         private Migrations $migrations,
         private ?ChosenSessionStore $sessionStore,
+        private array $renewals,
     ) {}
 
     #[Override]
@@ -25,6 +28,11 @@ final readonly class MigrateCommand implements Command
         $this->queue->refuseLostJob();
         $this->migrations->run(static fn(string $file) => $say("{$file} is applied."));
         $this->sessionStore?->note();
+
+        foreach ($this->renewals as $renewal) {
+            $renewal->run();
+        }
+
         $say('The tables are up to date.');
     }
 }

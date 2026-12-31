@@ -19,7 +19,8 @@ final readonly class SessionFactory
 
     private SessionRevocations $revocations;
 
-    private ?SecondProofs $secondProofs;
+    /** None when the project asks no second proof. */
+    public ?SecondProofs $secondProofs;
 
     /**
      * @param ?RedisClient $redis null when the database keeps the sessions
@@ -45,23 +46,22 @@ final readonly class SessionFactory
     }
 
     /** @param string $action the one that receives them: its name says how somebody signs in */
-    public function sessionsFor(string $action, ?UserProvider $users): Sessions
+    public function sessionsFor(string $action, ?UserProvider $users, AccountParts $parts): Sessions
     {
-        return new Sessions(
-            $this->transaction,
-            $this->stored,
-            $this->revocations,
-            $this->opener($users),
-            $this->secondProofs,
-            $action,
-        );
+        $access = $this->access($parts);
+
+        return new Sessions($this->opener($users, $access), $access, $this->secondProofs, $action);
     }
 
     /** @return array<class-string, object> what the address of the second proof does, in a project that asks one */
-    public function secondProofAction(?UserProvider $users): array
+    public function secondProofAction(?UserProvider $users, AccountParts $parts): array
     {
         return $this->secondProofs === null ? [] : [
-            FinishSignIn::class => new FinishSignIn($this->transaction, $this->secondProofs, $this->opener($users)),
+            FinishSignIn::class => new FinishSignIn(
+                $this->transaction,
+                $this->secondProofs,
+                $this->opener($users, $this->access($parts)),
+            ),
         ];
     }
 
@@ -79,7 +79,12 @@ final readonly class SessionFactory
         ];
     }
 
-    private function opener(?UserProvider $users): SessionOpener
+    private function access(AccountParts $parts): OpenAccess
+    {
+        return new OpenAccess($this->transaction, $this->stored, $this->revocations, $this->secondProofs, $parts);
+    }
+
+    private function opener(?UserProvider $users, OpenAccess $access): SessionOpener
     {
         return new SessionOpener(
             $this->transaction,
@@ -88,7 +93,7 @@ final readonly class SessionFactory
             $this->chosenStore,
             new MfaEnrollments($this->transaction),
             $this->limits->days,
-            $users,
+            $users === null ? null : new NewPasswords($users, $access),
         );
     }
 }

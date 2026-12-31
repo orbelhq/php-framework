@@ -56,7 +56,7 @@ final class CoreSettingsTest extends TestCase
         $logs = Reader::ofTheLogs();
 
         new CoreSettings([...self::SERVER, 'SESION_STORE' => 'database', 'PATH' => '/bin', '123' => ''])
-            ->warnAboutMisspelledNames();
+            ->warnAboutMisspelledNames([]);
 
         $lines = $logs->lines();
         self::assertSame(['settings.unknown'], array_column($lines, 'event.name'));

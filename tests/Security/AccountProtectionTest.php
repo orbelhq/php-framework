@@ -48,6 +48,15 @@ final class AccountProtectionTest extends TestCase
         self::assertSame(['signed in', AccountProtected::class], [$atHome, $attempts->succeed(self::ELSEWHERE)]);
     }
 
+    public function testLetsAUserInFromThePlaceWhereItsMailboxWasProved(): void
+    {
+        $attempts = new SignInAttempts(TestDatabase::withCrates('sqlite:'));
+        $attempts->proveMailbox('Ada@example.com', self::HOME);
+        $attempts->fail(100);
+
+        self::assertSame('signed in', $attempts->succeed(self::HOME));
+    }
+
     public function testCountsOnlyTheWrongPasswords(): void
     {
         $attempts = new SignInAttempts(TestDatabase::withCrates('sqlite:'));

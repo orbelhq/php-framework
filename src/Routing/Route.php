@@ -107,8 +107,10 @@ final class Route
     /** @param class-string $action */
     public static function post(string $path, string $action, int $status = 200): self
     {
-        if (!in_array($status, [200, 201, 204], true)) {
-            throw new LogicException("{$path}: a POST succeeds with 200, 201 when it creates, or 204 (H13).");
+        if (!in_array($status, [200, 201, 202, 204], true)) {
+            throw new LogicException(
+                "{$path}: a POST succeeds with 200, 201 when it creates, 202 when the rest comes later, or 204 (H13).",
+            );
         }
 
         return new self('POST', $path, $action, 'run', $status);

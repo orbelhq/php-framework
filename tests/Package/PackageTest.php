@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Package;
+
+use LogicException;
+use Orbel\CompositionRoot;
+use Orbel\Config\CoreSettings;
+use Orbel\Discovery\ProjectFolder;
+use Orbel\Discovery\ProjectNeeds;
+use Orbel\Http\Message\IncomingBody;
+use Orbel\Http\Message\Request;
+use Orbel\Jobs\PlaceShare;
+use Orbel\Observability\Steps;
+use Orbel\Routing\Route;
+use Orbel\Tests\Jobs\Workshop;
+use Orbel\Tests\NewProject;
+use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Package\Keyring\LoseKey;
+use Orbel\Tests\Persistence\TestDatabase;
+use Override;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+/** Composer remembers what it found, so each test has its own process. */
+#[RunTestsInSeparateProcesses]
+final class PackageTest extends TestCase
+{
+    #[Override]
+    protected function setUp(): void
+    {
+        Reader::ofTheLogs();
+    }
+
+    public function testAddsATableAnAddressAndAWayToSignIn(): void
+    {
+        $opened = self::project()->signIn();
+
+        self::assertSame(201, $opened->status);
+        self::assertStringContainsString('"token":', $opened->content);
+    }
+
+    public function testNamesTheWayToSignInAsTheActionOfThePackage(): void
+    {
+        $project = self::project();
+
+        $project->signIn();
+
+        $sql = 'SELECT method AS found FROM user_sessions';
+        self::assertSame(['key'], KeyringProject::texts($project->database, $sql));
+    }
+
+    public function testAsksASecondProofBeforeTheSession(): void
+    {
+        $folder = KeyringProject::folder('KeyringsWithMfa.php');
+        $project = new KeyringProject(TestDatabase::empty('sqlite:'), $folder);
+
+        $waiting = $project->signIn();
+        preg_match('/"mfaToken":"([^"]+)"/', $waiting->content, $found);
+        $token = $found[1] ?? '';
+        $opened = $project->post('/v1/mfa-sessions', "{\"mfaToken\": \"{$token}\", \"code\": \"123456\"}");
+
+        self::assertSame([202, 201], [$waiting->status, $opened->status]);
+    }
+
+    public function testBringsNothingWithoutALineOfTheProject(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $settings = new CoreSettings(KeyringProject::settings('sqlite::memory:'));
+        $app = new CompositionRoot($settings, new ProjectFolder(NewProject::empty()))->app(Steps::ofAStart());
+        $request = new Request('POST', '/v1/key-sessions', [], IncomingBody::of('{}'));
+
+        self::assertSame(404, $app->handle($request, Steps::ofARequest())->status);
+    }
+
+    public function testAsksForTheTableOfThePackage(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $settings = new CoreSettings(KeyringProject::settings('sqlite::memory:'));
+        $root = new CompositionRoot($settings, new ProjectFolder(KeyringProject::folder()));
+
+        $this->expectExceptionObject(new LogicException(
+            'This project needs the table of create_door_keys.sql, which is not in migrations/. '
+            . 'Run: orbel add keyring (K18)',
+        ));
+
+        $root->commands->migrate()->run([], static function (): void {});
+    }
+
+    public function testDoesTheWorkThatThePackageAsksForLater(): void
+    {
+        $project = self::project();
+
+        $project->runLoseKey();
+        $share = new PlaceShare(Workshop::folder(), 2);
+        $project->root->workerSharing($share)->workOnce(Workshop::heartbeat());
+
+        self::assertSame([], $project->keys('code'));
+    }
+
+    public function testRevokesWhatThePackageGaveWithTheSessions(): void
+    {
+        $project = self::project();
+
+        $project->runLoseKey();
+
+        $revoked = 'SELECT code AS found FROM door_keys WHERE is_revoked = TRUE';
+        self::assertSame(['k1'], KeyringProject::texts($project->database, $revoked));
+    }
+
+    public function testAsksARecentSignInForAnActionOfThePackage(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $folder = KeyringProject::folder();
+        copy(__DIR__ . '/Keyring/DoorRoutes.php', "{$folder}/src/Shop/EntryPoints/DoorRoutes.php");
+        $settings = new CoreSettings(KeyringProject::settings('sqlite::memory:'));
+
+        $routes = new ProjectNeeds($settings, new ProjectFolder($folder))->routes;
+
+        $lost = array_find($routes, static fn(Route $route): bool => $route->action === LoseKey::class);
+        self::assertTrue($lost?->asksRecentLogin);
+    }
+
+    public function testServesTheRoutesThatNameItsActionsWithoutAnyLine(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $file = 'src/Shop/EntryPoints/DoorRoutes.php';
+        $folder = NewProject::with($file, (string) file_get_contents(__DIR__ . '/Keyring/DoorRoutes.php'));
+        $settings = new CoreSettings(KeyringProject::settings('sqlite::memory:'));
+
+        $needs = new ProjectNeeds($settings, new ProjectFolder($folder));
+
+        self::assertSame([LoseKey::class], $needs->packages->teamActions());
+    }
+
+    /** @param array<string, string> $settings */
+    #[TestWith([[], 'gold'], 'the usual one')]
+    #[TestWith([['KEYRING_COLOR' => ''], 'gold'], 'an empty one')]
+    #[TestWith([['KEYRING_COLOR' => 'red'], 'red'], 'the one of the project')]
+    public function testRenewsItsLinesEachTimeThatTheTablesAreUpdated(array $settings, string $color): void
+    {
+        self::assertSame([$color], self::project($settings)->keys('color'));
+    }
+
+    public function testCorrectsTheNameOfASettingOfThePackage(): void
+    {
+        InstalledPackage::in('orbel/keyring', __DIR__ . '/Keyring');
+        $logs = Reader::ofTheLogs();
+        $settings = new CoreSettings([...KeyringProject::settings('sqlite::memory:'), 'KEYRING_COLOUR' => 'red']);
+
+        $command = CompositionRoot::commands($settings, new ProjectFolder(NewProject::empty()))['migrate'] ?? null;
+        $command === null ? self::fail('Nothing prepares the database.') : $command();
+
+        self::assertSame(['KEYRING_COLOUR'], array_column($logs->lines(), 'setting.given'));
+    }
+
+    /** @param array<string, string> $settings */
+    private static function project(array $settings = []): KeyringProject
+    {
+        return new KeyringProject(TestDatabase::empty('sqlite:'), KeyringProject::folder(), $settings);
+    }
+}

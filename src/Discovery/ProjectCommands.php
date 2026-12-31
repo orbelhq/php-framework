@@ -55,6 +55,7 @@ final readonly class ProjectCommands
             new QueueCheck($this->databases->storedJobs(), KnownJobs::of($this->needs->jobs())),
             $this->databases->migrations(),
             $this->sessions->chosenStore,
+            $this->needs->packages->renewals($this->databases->transaction),
         );
     }
 
@@ -94,7 +95,9 @@ final readonly class ProjectCommands
     public function run(Closure $build): RunAction
     {
         $this->refuseUnpreparedDatabase();
-        $action = fn(string $name): object => $build($this->project->action($name));
+        $action = fn(string $name): object => $build(
+            $this->project->action($name, $this->needs->packages->teamActions()),
+        );
 
         return new RunAction(
             $action,

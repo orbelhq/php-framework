@@ -48,6 +48,27 @@ final class SqlCounterTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testSaysWhatOneMoreRequestWouldReceiveWithoutCountingIt(string $server): void
+    {
+        $database = TestDatabase::withCrates($server);
+        $clock = new MovingClock();
+        $before = self::look($database, $clock);
+        self::ask($database, $clock);
+        self::ask($database, $clock);
+        $clock->advance('1 minute');
+
+        $lastOne = self::look($database, $clock);
+        self::ask($database, $clock);
+        $refused = self::look($database, $clock);
+        $clock->advance('59 minutes');
+
+        self::assertSame([1, 3_600], [$before->requests, $before->secondsLeft]);
+        self::assertSame([3, 3_540, false], [$lastOne->requests, $lastOne->secondsLeft, $lastOne->isExceeded()]);
+        self::assertTrue($refused->isExceeded());
+        self::assertSame(1, self::look($database, $clock)->requests);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testCountsEveryoneWhoAsksAtOnce(string $server): void
     {
         $database = TestDatabase::withCrates($server);
@@ -71,6 +92,11 @@ final class SqlCounterTest extends TestCase
 
         $rows = $database->readSide->rows(Statement::of('SELECT name FROM rate_limits', []));
         self::assertSame(['ada'], array_map(static fn(Row $row): string => $row->text('name'), $rows));
+    }
+
+    private static function look(TestDatabase $database, MovingClock $clock): Quota
+    {
+        return new SqlCounter($database->transaction)->look(Limit::read('3 per hour', ['ip']), 'ada', $clock->now());
     }
 
     private static function ask(TestDatabase $database, MovingClock $clock): Quota

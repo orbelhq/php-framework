@@ -7,6 +7,7 @@ namespace Orbel\Security;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Persistence\OldRows;
+use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
 use Override;
@@ -40,10 +41,20 @@ final readonly class SqlCounter implements Counter
             $this->add($key, $now, $now->modify("+{$limit->seconds} seconds"));
             $rows = $this->transaction->rows(Statement::of(self::TOTAL, [$key]));
             $row = $rows[0] ?? throw new LogicException('Nothing was counted.');
-            $milliseconds = (int) $row->time('ends_at')->format('Uv') - (int) $now->format('Uv');
 
-            return new Quota($limit, $row->integer('total'), max(1, (int) ceil($milliseconds / 1_000)));
+            return new Quota($limit, $row->integer('total'), self::secondsUntil($row, $now));
         });
+    }
+
+    /** @return Quota what one more request would receive, without counting it */
+    public function look(Limit $limit, string $key, DateTimeImmutable $now): Quota
+    {
+        $rows = $this->transaction->run(fn(): array => $this->transaction->rows(Statement::of(self::TOTAL, [$key])));
+        $isCounting = $rows !== [] && $rows[0]->time('ends_at') > $now;
+
+        return $isCounting
+            ? new Quota($limit, $rows[0]->integer('total') + 1, self::secondsUntil($rows[0], $now))
+            : new Quota($limit, 1, $limit->seconds);
     }
 
     /**
@@ -58,6 +69,13 @@ final readonly class SqlCounter implements Counter
             $key,
             $now->modify("+{$limit->seconds} seconds"),
         );
+    }
+
+    private static function secondsUntil(Row $row, DateTimeImmutable $now): int
+    {
+        $milliseconds = (int) $row->time('ends_at')->format('Uv') - (int) $now->format('Uv');
+
+        return max(1, (int) ceil($milliseconds / 1_000));
     }
 
     private function add(string $key, DateTimeImmutable $now, DateTimeImmutable $end): void

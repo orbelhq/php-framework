@@ -42,7 +42,7 @@ final readonly class ProjectCleaning
             $this->databases->reads,
             $this->databases->main->engine,
             $this->databases->transaction,
-            array_values(array_filter($oldRows)),
+            [...array_values(array_filter($oldRows)), ...$this->needs->packages->oldRows()],
         );
     }
 

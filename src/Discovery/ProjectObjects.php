@@ -14,15 +14,16 @@ use Orbel\ApiKeys\RevokeApiKeys;
 use Orbel\Application\UnitOfWork;
 use Orbel\Config\CoreSettings;
 use Orbel\Config\Settings;
-use Orbel\Jobs\EventMetrics;
-use Orbel\Jobs\SqlOutbox;
 use Orbel\Notifications\RegisterDevice;
 use Orbel\Observability\PsrLogger;
+use Orbel\Package\ProjectServices;
+use Orbel\Package\Services;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Outbox;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\SqlUnitOfWork;
+use Orbel\Security\Sessions;
 use Orbel\Webhooks\SendingKeys;
 use Orbel\Webhooks\SendWebhook;
 use Orbel\Webhooks\Webhooks;
@@ -50,10 +51,9 @@ final readonly class ProjectObjects
     public function by(Mappings $mappings): array
     {
         $reads = new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
-        $metrics = new EventMetrics($this->databases->metrics);
-        $outbox = new SqlOutbox($this->databases->transaction, $this->needs->listeners, $metrics);
+        $outbox = $this->databases->outbox();
 
-        $objects = [
+        return [
             Database::class => new Database($this->databases->transaction, $mappings, $outbox, $this->stores->files),
             Reads::class => $reads,
             UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
@@ -64,12 +64,45 @@ final readonly class ProjectObjects
             ...($this->needs->sendsWebhooks ? $this->sending($outbox) : []),
             ...($this->needs->acceptsApiKeys ? $this->ofTheApiKeys($reads) : []),
             ...$this->ofTheDevices(),
-        ];
-
-        return [
-            ...$this->needs->packages->addTo($objects, $this->sessions->lentToPackages()),
             ...$this->substitutes->objects,
         ];
+    }
+
+    /**
+     * @param array<class-string, object> $objects the ones of the core
+     * @param Closure(class-string): object $build gives a class of the project
+     * @return array<class-string, object>
+     */
+    public function withPackages(array $objects, Closure $build): array
+    {
+        $ofTheTest = $this->substitutes->objects;
+        $services = new Services(
+            $this->databases->transaction,
+            $this->databases->reads,
+            $this->databases->outbox(),
+            $this->stores->counters->routes,
+            $this->sessions->callers,
+            $this->sessions->factory->secondProofs,
+            $this->services($build),
+        );
+
+        return [
+            ...$this->needs->packages->addObjectsTo(array_diff_key($objects, $ofTheTest), $services),
+            ...$ofTheTest,
+        ];
+    }
+
+    /** @param Closure(class-string): object $build */
+    private function services(Closure $build): ProjectServices
+    {
+        return new ProjectServices(
+            fn(string $action): Sessions => $this->sessions->sessionsFor($action, $build),
+            fn(string $contract, string $rule): ?object => $this->substitutes->insteadOf(
+                $contract,
+                $this->project->ownClassOf($contract, $rule),
+                $build,
+            ),
+        );
     }
 
     /** @return array<class-string, object> what the addresses of `/v1/api-keys` do, and what a project calls */

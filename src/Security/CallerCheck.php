@@ -20,6 +20,6 @@ final readonly class CallerCheck
         $token = BearerToken::in($authorization);
         $user = $token === null ? null : $this->users?->find($token->hash, $now);
 
-        return new Authentication(new Caller($now, $user->id ?? '', $address), $user?->since);
+        return new Authentication(new Caller($now, $user->id ?? '', $address), $user);
     }
 }

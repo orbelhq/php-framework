@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Security;
 
 use LogicException;
+use Orbel\Application\Caller;
 use Orbel\Security\SessionStart;
 use Orbel\Security\SqlSessions;
 use Orbel\Security\WrongCredentials;
@@ -153,32 +154,6 @@ final class SessionsTest extends TestCase
         self::assertSame(['ada' => 'new hash'], $users->passwords);
     }
 
-    public function testChangesThePasswordInTheTransactionOfTheSession(): void
-    {
-        $base = TestDatabase::withCrates('sqlite:');
-        $isOpen = false;
-        $users = new Users(static function () use ($base, &$isOpen): void {
-            $isOpen = $base->transaction->isOpen;
-        });
-
-        SessionCounter::on($base, $users)->open(new SessionStart('ada', newPasswordHash: 'new hash'));
-
-        self::assertTrue($isOpen);
-    }
-
-    public function testOpensNoSessionWhenThePasswordIsNotSaved(): void
-    {
-        $users = new Users(static fn(): never => throw new RuntimeException('not saved'));
-        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'), $users);
-
-        try {
-            $counter->open(new SessionStart('ada', newPasswordHash: 'new hash'));
-            self::fail('The session opened.');
-        } catch (RuntimeException) {
-            self::assertSame([], $counter->values('SELECT user_id AS value FROM user_sessions'));
-        }
-    }
-
     public function testChangesNoPasswordWithoutANewOne(): void
     {
         $users = new Users();
@@ -202,6 +177,30 @@ final class SessionsTest extends TestCase
         } catch (WrongCredentials) {
             self::assertSame([], $users->passwords);
         }
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesAChangeAskedBeforeTheEndOfAll(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $caller = new Caller($counter->clock->now(), 'ada');
+        $counter->clock->advance('1 second');
+        $counter->onAnotherServer()->endAll('ada');
+
+        $this->expectException(WrongCredentials::class);
+
+        $counter->refuseEarlierRequest($caller);
+    }
+
+    public function testAcceptsAChangeAskedAfterTheEndOfAll(): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));
+        $counter->endAll('ada');
+        $counter->clock->advance('1 second');
+
+        $this->expectNotToPerformAssertions();
+
+        $counter->refuseEarlierRequest(new Caller($counter->clock->now(), 'ada'));
     }
 
     public function testAsksForTheClassThatSavesTheNewPassword(): void

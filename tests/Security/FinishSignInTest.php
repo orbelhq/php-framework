@@ -11,7 +11,7 @@ use Orbel\Security\PendingSignIn;
 use Orbel\Security\SecondProofRefusal;
 use Orbel\Security\SecondProofRefused;
 use Orbel\Security\SessionStart;
-use Orbel\Security\TooManySecondProofs;
+use Orbel\Security\TooManyRequests;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -98,8 +98,13 @@ final class FinishSignInTest extends TestCase
 
         self::assertRefused(SecondProofRefusal::WrongCode, static fn(): string => $site->finish($site->begin('tom')));
         $site->clock->advance('59 minutes');
-        $this->expectException(TooManySecondProofs::class);
-        $site->finish($site->begin('ada'));
+
+        try {
+            $site->finish($site->begin('ada'));
+            self::fail('This user can still try.');
+        } catch (TooManyRequests $error) {
+            self::assertSame(60, $error->secondsLeft);
+        }
     }
 
     public function testAcceptsTheUserAgainAfterAnHour(): void
@@ -181,6 +186,18 @@ final class FinishSignInTest extends TestCase
         $site->finish($answer->mfaToken);
 
         self::assertSame(['ada' => 'new hash'], $site->users->passwords);
+    }
+
+    public function testEndsTheOtherSignInsThatWaitWithANewPassword(): void
+    {
+        $site = MfaSite::on(TestDatabase::withCrates('sqlite:'));
+        $other = $site->begin('ada');
+        $answer = $site->firstProof(new SessionStart('ada', newPasswordHash: 'new hash'));
+        self::assertInstanceOf(NextStep::class, $answer);
+
+        $site->finish($answer->mfaToken);
+
+        self::assertRefused(SecondProofRefusal::SignInExpired, static fn(): string => $site->finish($other));
     }
 
     private static function giveFiveWrongCodes(MfaSite $site, string $waiting): void

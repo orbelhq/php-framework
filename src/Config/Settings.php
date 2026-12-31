@@ -15,6 +15,17 @@ final readonly class Settings
      */
     public function __construct(private array $given) {}
 
+    /**
+     * For a package, whose settings can be absent.
+     *
+     * @internal
+     * @param array<string, string> $usual by name
+     */
+    public function withUsual(array $usual): self
+    {
+        return new self(array_filter($this->given, static fn(string $value): bool => $value !== '') + $usual);
+    }
+
     /** Without it the project does not start. */
     public function text(string $name): string
     {

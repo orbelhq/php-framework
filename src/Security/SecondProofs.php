@@ -51,7 +51,7 @@ final readonly class SecondProofs
      * Outside of a transaction: a try counts even when its code is wrong.
      *
      * @throws SecondProofRefused when this sign in is over
-     * @throws TooManySecondProofs whatever the number of sign ins of this user
+     * @throws TooManyRequests whatever the number of sign ins of this user
      */
     public function countTry(string $token, DateTimeImmutable $now): PendingSignIn
     {
@@ -59,7 +59,9 @@ final readonly class SecondProofs
         $account = hash('sha256', "second proof {$signIn->start->userId}");
         $quota = new SqlCounter($this->transaction)->count($this->limit, $account, $now);
 
-        return $quota->isExceeded() ? throw new TooManySecondProofs($quota->secondsLeft) : $signIn;
+        return $quota->isExceeded()
+            ? throw new TooManyRequests('Too many codes on this account. Wait, then try again.', $quota->secondsLeft)
+            : $signIn;
     }
 
     /** Inside of the transaction that opens the session. */

@@ -33,7 +33,7 @@ final class TestUsers implements SignedInUsers, OpenSessions
     #[Override]
     public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser
     {
-        return isset($this->ids[$tokenHash]) ? new SignedInUser($this->ids[$tokenHash], $now) : null;
+        return isset($this->ids[$tokenHash]) ? new SignedInUser($this->ids[$tokenHash], $now, 'password') : null;
     }
 
     #[Override]

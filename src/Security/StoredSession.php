@@ -66,6 +66,11 @@ final readonly class StoredSession
         ], self::JSON);
     }
 
+    public function user(): SignedInUser
+    {
+        return new SignedInUser($this->userId, $this->createdAt, $this->proof->method);
+    }
+
     /** @param ?list<string> $openers null when the project asks no second proof */
     public function isOpenedBy(?array $openers): bool
     {

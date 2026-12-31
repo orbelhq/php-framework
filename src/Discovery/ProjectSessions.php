@@ -8,8 +8,9 @@ use Closure;
 use LogicException;
 use Orbel\Config\CoreSettings;
 use Orbel\Notifications\PushDevices;
-use Orbel\Package\Services;
 use Orbel\Routing\MfaExemptions;
+use Orbel\Security\AccountPart;
+use Orbel\Security\AccountParts;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\Mfa;
@@ -37,12 +38,9 @@ final readonly class ProjectSessions
     /** Says who has a session. */
     public CallerCheck $callers;
 
-    /** @var ?class-string<UserProvider> */
-    private ?string $userProvider;
-
     public function __construct(
         private CoreSettings $settings,
-        ProjectNeeds $needs,
+        private ProjectNeeds $needs,
         private ProjectDatabases $databases,
         ProjectStores $stores,
         private Substitutes $substitutes,
@@ -56,12 +54,11 @@ final readonly class ProjectSessions
             new SessionLimits($settings->sessionDays(), $settings->sessionsPerUser()),
             new ChosenSessionStore($transaction, $reads, $redis === null ? 'database' : 'redis'),
             $redis,
-            $this->mfa($needs),
+            $this->mfa(),
         );
-        $this->stored = $needs->opensSessions ? $this->factory->stored : null;
-        $this->chosenStore = $needs->opensSessions ? $this->factory->chosenStore : null;
+        $this->stored = $needs->usesSessions ? $this->factory->stored : null;
+        $this->chosenStore = $needs->usesSessions ? $this->factory->chosenStore : null;
         $this->callers = new CallerCheck($substitutes->clock, $substitutes->users ?? $this->stored);
-        $this->userProvider = $needs->userProvider;
     }
 
     /** The ones that the users registered. */
@@ -82,7 +79,7 @@ final readonly class ProjectSessions
      */
     public function sessionsFor(string $action, Closure $build): Sessions
     {
-        return $this->factory->sessionsFor($action, $this->users($build));
+        return $this->factory->sessionsFor($action, $this->users($build), $this->accountParts($build));
     }
 
     /**
@@ -91,37 +88,51 @@ final readonly class ProjectSessions
      */
     public function secondProofAction(Closure $build): array
     {
-        return $this->factory->secondProofAction($this->users($build));
-    }
-
-    public function lentToPackages(): Services
-    {
-        return new Services(
-            $this->databases->transaction,
-            fn(string $action): Sessions => $this->factory->sessionsFor($action, null),
-        );
+        return $this->factory->secondProofAction($this->users($build), $this->accountParts($build));
     }
 
     /** @return ?Mfa null when no package asks a second proof */
-    private function mfa(ProjectNeeds $needs): ?Mfa
+    private function mfa(): ?Mfa
     {
-        $mfa = $needs->packages->mfa($this->databases->transaction);
+        $mfa = $this->needs->packages->mfa($this->databases->transaction);
 
-        return $mfa === null ? null : MfaExemptions::addTo($mfa, $needs->routes);
+        return $mfa === null ? null : MfaExemptions::addTo($mfa, $this->needs->routes);
     }
 
     /** @param Closure(class-string): object $build */
     private function users(Closure $build): ?UserProvider
     {
-        return $this->userProvider === null ? null : self::provider(
-            $this->substitutes->objects[UserProvider::class] ?? $build($this->userProvider),
-        );
-    }
+        $own = $this->needs->accountClasses->userProvider;
+        $users = $this->substitutes->insteadOf(UserProvider::class, $own, $build);
 
-    private static function provider(object $users): UserProvider
-    {
+        if ($users === null) {
+            return null;
+        }
+
         return $users instanceof UserProvider
             ? $users
             : throw new LogicException($users::class . ' is not a UserProvider.');
+    }
+
+    /** @param Closure(class-string): object $build */
+    private function accountParts(Closure $build): AccountParts
+    {
+        [$transaction, $packages] = [$this->databases->transaction, $this->needs->packages];
+        $own = array_map(
+            static fn(string $class): AccountPart => self::part($build($class)),
+            $this->needs->accountClasses->parts,
+        );
+
+        return new AccountParts(
+            [...$own, ...$packages->accountParts($transaction)],
+            $packages->partsEndedByNewPassword($transaction, $this->databases->outbox()),
+        );
+    }
+
+    private static function part(object $part): AccountPart
+    {
+        return $part instanceof AccountPart
+            ? $part
+            : throw new LogicException($part::class . ' is not an AccountPart.');
     }
 }

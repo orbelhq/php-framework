@@ -12,13 +12,19 @@ use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Statement;
+use Orbel\Security\AccountParts;
+use Orbel\Security\BearerToken;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\ListSessions;
 use Orbel\Security\ListSessionsInput;
 use Orbel\Security\MfaEnrollments;
+use Orbel\Security\NewPasswords;
 use Orbel\Security\NewSession;
+use Orbel\Security\OpenAccess;
+use Orbel\Security\Proof;
 use Orbel\Security\RedisSessions;
+use Orbel\Security\Session;
 use Orbel\Security\SessionOpener;
 use Orbel\Security\SessionRevocations;
 use Orbel\Security\Sessions;
@@ -50,8 +56,10 @@ final readonly class SessionCounter
     ) {
         $revocations = new SessionRevocations($database->transaction, $clock);
         $enrollments = new MfaEnrollments($database->transaction);
-        $opener = new SessionOpener($database->transaction, $stored, $revocations, $store, $enrollments, 2, $users);
-        $this->sessions = new Sessions($database->transaction, $stored, $revocations, $opener, null, 'SignIn');
+        $access = new OpenAccess($database->transaction, $stored, $revocations, null, new AccountParts());
+        $passwords = $users === null ? null : new NewPasswords($users, $access);
+        $opener = new SessionOpener($database->transaction, $stored, $revocations, $store, $enrollments, 2, $passwords);
+        $this->sessions = new Sessions($opener, $access, null, 'SignIn');
         $this->callers = new CallerCheck($clock, $stored);
     }
 
@@ -64,13 +72,13 @@ final readonly class SessionCounter
         return self::inDatabase($database, $users);
     }
 
-    public static function inRedis(TestDatabase $database, TestRedis $redis): self
+    public static function inRedis(TestDatabase $database, TestRedis $redis, ?UserProvider $users = null): self
     {
         $store = new ChosenSessionStore($database->transaction, $database->readSide, 'redis');
         $store->note();
         $stored = new RedisSessions($redis->client(), $database->transaction, $store, 3, null);
 
-        return new self($database, new MovingClock(), $stored, $store);
+        return new self($database, new MovingClock(), $stored, $store, $users);
     }
 
     private static function inDatabase(TestDatabase $database, ?UserProvider $users = null): self
@@ -112,12 +120,28 @@ final readonly class SessionCounter
         return $this->database->transaction->run(fn(): NewSession => $this->start($asks, $start));
     }
 
+    /** @return string the token */
+    public function signInWithBadge(string $userId): string
+    {
+        $token = BearerToken::random();
+        $now = $this->clock->now();
+        $session = new Session($userId, new Proof('badge', null), '', $now, $now->modify('+2 days'));
+        $this->database->transaction->run(fn() => $this->stored->add($token->hash, $session));
+
+        return $token->value;
+    }
+
     /** Inside of a transaction. */
     public function start(Caller $caller, SessionStart $start): NewSession
     {
         $answer = $this->sessions->start($caller, $start);
 
         return $answer instanceof NewSession ? $answer : throw new RuntimeException('A second proof is asked.');
+    }
+
+    public function refuseEarlierRequest(Caller $caller): void
+    {
+        $this->database->transaction->run(fn() => $this->sessions->refuseEarlierRequest($caller));
     }
 
     /** @param Closure(): void $then what the action does after */
@@ -172,6 +196,11 @@ final readonly class SessionCounter
     public function holder(string $token): string
     {
         return $this->callers->authenticate("bearer {$token}", '203.0.113.7')->caller->id;
+    }
+
+    public function isByPassword(string $token): bool
+    {
+        return $this->callers->authenticate("Bearer {$token}", '203.0.113.7')->isByPassword();
     }
 
     /** @param int $total how many sessions this user has afterwards */

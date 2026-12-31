@@ -18,7 +18,7 @@ final class SettingNameTest extends TestCase
     #[TestWith(['session_store'])]
     public function testUnderstandsANameThatIsAlmostRight(string $given): void
     {
-        self::assertSame(SettingName::SessionStore, SettingName::meantBy($given));
+        self::assertSame('SESSION_STORE', SettingName::meantBy($given, []));
     }
 
     #[TestDox('Says nothing about "$given"')]
@@ -28,6 +28,6 @@ final class SettingNameTest extends TestCase
     #[TestWith([''], 'an empty name')]
     public function testSaysNothingAboutAnotherName(string $given): void
     {
-        self::assertNull(SettingName::meantBy($given));
+        self::assertNull(SettingName::meantBy($given, []));
     }
 }

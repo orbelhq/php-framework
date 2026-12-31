@@ -26,7 +26,7 @@ use Orbel\Security\RevocationUnfinished;
 use Orbel\Security\SecondProofRefusal;
 use Orbel\Security\SecondProofRefused;
 use Orbel\Security\SessionsUnavailable;
-use Orbel\Security\TooManySecondProofs;
+use Orbel\Security\TooManyRequests;
 use Orbel\Security\WeakPassword;
 use Orbel\Security\WrongCredentials;
 use Orbel\Validation\ErrorCode;
@@ -98,7 +98,7 @@ final class ExceptionMapper
             $error instanceof WeakPassword => new Problem(422, 'weak_password', $error->getMessage()),
             $error instanceof WrongCredentials => self::unauthorized('wrong_credentials', $error),
             $error instanceof SecondProofRefused => self::secondProof($error),
-            $error instanceof TooManySecondProofs
+            $error instanceof TooManyRequests
                 => Problem::tooMany('too_many_requests', $error->getMessage(), $error->secondsLeft),
             $error instanceof ConcurrencyLimitReached, $error instanceof RevocationUnfinished => Problem::busy(),
             $error instanceof SessionsUnavailable => Problem::unavailable(SessionsUnavailable::RETRY_AFTER),
