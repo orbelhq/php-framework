@@ -73,6 +73,51 @@ final class ProjectJobsTest extends TestCase
         self::assertSame([], $left);
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testGivesEachCompanyItsTurnToSendTheNotifications(string $server): void
+    {
+        Reader::ofTheLogs();
+        $database = TestDatabase::empty($server);
+        $site = new WitnessSite('notifications', $database, [
+            ...self::companies(),
+            'METRICS_WORKER_PORT' => substr(Service::closed(), 10),
+        ]);
+        array_map(static fn(int $person) => self::ship($site, "+2280{$person}"), [1, 2, 3, 4]);
+        $database->readSide->close();
+        $stop = Children::stopWhenEmpty($database, 'SELECT id FROM background_jobs LIMIT 1');
+
+        $site->command('worker');
+        pcntl_waitpid($stop, $status);
+
+        $turns = $database->connection->rows(Statement::of(
+            "SELECT total FROM rate_limits WHERE name LIKE 'turn %' ORDER BY total",
+            [],
+        ));
+        self::assertSame([4], array_map(static fn(Row $row): int => $row->integer('total'), $turns));
+    }
+
+    public function testNeedsNoCompanyOnTheMachineOfADeveloper(): void
+    {
+        $site = new WitnessSite('faults/no-sms-company', TestDatabase::empty('sqlite:'), ['ENVIRONMENT' => 'local']);
+
+        self::assertSame(404, $site->call('GET /v1/flowers')->status);
+    }
+
+    /** @return array<string, string> the address of each company that the witness `notifications` calls */
+    private static function companies(): array
+    {
+        $names = ['ALPHA_SMS_URL', 'BETA_SMS_URL', 'DELTA_SMS_URL', 'GAMMA_SMS_URL', 'META_WHATSAPP_URL'];
+
+        return [...array_fill_keys($names, Service::url()), 'ALLOWED_PRIVATE_HOSTS' => Service::address()];
+    }
+
+    private static function ship(WitnessSite $site, string $phone): void
+    {
+        $answer = $site->call('POST /v1/orders', "{\"phone\":\"{$phone}\"}");
+        $id = (string) preg_replace('/.*"id":"([^"]+)".*/', '$1', $answer->content);
+        $site->call("POST /v1/orders/{$id}/shipments");
+    }
+
     public function testRefusesToStartWithoutTheKeyOfTheWebhooks(): void
     {
         $this->expectException(InvalidArgumentException::class);

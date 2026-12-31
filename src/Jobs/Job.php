@@ -14,12 +14,15 @@ use Orbel\Persistence\Row;
  */
 final readonly class Job
 {
+    /** @param array<int, string> $services the ones that an earlier try called, by the number of the call */
     private function __construct(
         public string $id,
         public string $event,
         public string $payload,
         public string $trace,
         public Attempt $attempt,
+        public DateTimeImmutable $occurredAt,
+        public array $services,
     ) {}
 
     /** @param Row $row as it was before this attempt */
@@ -31,6 +34,20 @@ final readonly class Job
             $row->text('payload'),
             $row->text('trace'),
             Attempt::after($row, $now),
+            $row->time('occurred_at'),
+            $row->isEmpty('called_services') ? [] : self::services($row->text('called_services')),
         );
+    }
+
+    /** @return array<int, string> */
+    private static function services(string $json): array
+    {
+        $services = [];
+
+        foreach ((array) json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR) as $call => $service) {
+            $services[(int) $call] = is_string($service) ? $service : '';
+        }
+
+        return $services;
     }
 }

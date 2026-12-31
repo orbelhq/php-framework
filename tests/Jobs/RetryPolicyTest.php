@@ -188,6 +188,8 @@ final class RetryPolicyTest extends TestCase
             'failures' => $failures,
             'unfinished_attempts' => 0,
             'first_attempt_at' => null,
+            'occurred_at' => self::START,
+            'called_services' => null,
         ]), $start);
 
         return RetryPolicy::of($job, $error, $start->modify("+{$seconds} seconds"));

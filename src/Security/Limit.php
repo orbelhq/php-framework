@@ -20,9 +20,11 @@ final readonly class Limit
 
     private const int SECONDS_IN_A_MINUTE = 60;
 
+    private const int SECONDS_IN_A_YEAR = 31_536_000;
+
     private const string FORM = '/\A([1-9]\d{0,8}) per ((\d+ )?.+)\z/';
 
-    /** @param non-empty-list<string> $per what is counted: the caller, its address, or fields that it sends */
+    /** @param list<string> $per what is counted: the caller, its address, or fields that it sends */
     private function __construct(
         public string $name,
         public int $requests,
@@ -52,6 +54,12 @@ final readonly class Limit
     public static function perMinute(int $requests): self
     {
         return new self('default', $requests, self::SECONDS_IN_A_MINUTE, [self::CALLER]);
+    }
+
+    /** Nothing is refused: the total says whose turn it is (B36). */
+    public static function turns(): self
+    {
+        return new self('turn', PHP_INT_MAX, self::SECONDS_IN_A_YEAR, []);
     }
 
     /** What one server accepts, when each one only sees its own callers. */

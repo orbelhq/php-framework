@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Jobs;
 
-use Orbel\Application\Caller;
-use Orbel\Http\Client\CallTime;
-use Orbel\Http\Client\JobCalls;
 use Orbel\Persistence\ReadSide;
 use Orbel\Persistence\Transaction;
-use Psr\Clock\ClockInterface;
 
 /**
  * Runs an action for one job, with the limits that the project declares.
@@ -22,10 +18,8 @@ final readonly class JobRunner
         private Transaction $transaction,
         private ReadSide $reads,
         private JobQueue $queue,
-        private CallTime $callTime,
-        private JobCalls $jobCalls,
+        private JobExecution $execution,
         private WorkerSignals $signals,
-        private ClockInterface $clock,
     ) {}
 
     /** @return bool false when another worker took this job in the meantime */
@@ -56,7 +50,7 @@ final readonly class JobRunner
             $isMine = $this->queue->remove($job);
 
             if ($isMine) {
-                $this->work($action, $job);
+                $this->execution->run($action, $job);
             }
 
             return $isMine;
@@ -66,20 +60,8 @@ final readonly class JobRunner
     /** The action can run twice, when the worker dies before the end (F7). */
     private function alone(JobAction $action, Job $job): bool
     {
-        $this->work($action, $job);
+        $this->execution->run($action, $job);
 
         return $this->transaction->run(fn(): bool => $this->queue->remove($job));
-    }
-
-    private function work(JobAction $action, Job $job): void
-    {
-        $caller = Caller::system($this->clock->now());
-        $run = static fn() => $action->run($caller, $job->payload);
-
-        $this->jobCalls->during($job->id, fn() => $this->callTime->during(
-            $action->declared->timeoutSeconds,
-            null,
-            fn() => $this->signals->interruptible($run),
-        ));
     }
 }

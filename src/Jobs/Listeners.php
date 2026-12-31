@@ -28,7 +28,7 @@ final readonly class Listeners
             $event = $classes[$listener->event] ?? throw new LogicException(
                 "{$listener->action} listens to {$listener->event}, that no domain has in Domain/Events (F3).",
             );
-            ListenedFields::refuseUnknown($listener->action, $event);
+            ListenedFields::refuseUnknown($listener->actionMethod(), $event);
             $byEvent[$event][] = $listener;
         }
 

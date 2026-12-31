@@ -10,6 +10,8 @@ use Orbel\Config\CoreSettings;
 use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\Listeners;
 use Orbel\Jobs\Schedules;
+use Orbel\Notifications\DeclaredChannels;
+use Orbel\Notifications\NotificationJobs;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
@@ -50,6 +52,9 @@ final readonly class ProjectNeeds
     /** @var list<class-string> in the order of the request */
     public array $globalMiddlewares;
 
+    public DeclaredChannels $channels;
+
+    /** With one for each channel of a notification. */
     public Listeners $listeners;
 
     public Schedules $schedules;
@@ -73,9 +78,20 @@ final readonly class ProjectNeeds
             ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
             : SessionRoutes::refuseUnreachable($routes);
         $this->features = Feature::namesIn($this->routes);
-        $eventsOfTheCore = $this->sendsWebhooks ? [WebhookGone::class] : [];
-        $this->listeners = Listeners::of($entryPoints->listeners(), $project->events(), $eventsOfTheCore);
+        $this->channels = $entryPoints->channels();
+        $this->listeners = $this->listeners($entryPoints);
         $this->schedules = Schedules::of($entryPoints->schedules(), $this->listeners);
+    }
+
+    private function listeners(EntryPoints $entryPoints): Listeners
+    {
+        $eventsOfTheCore = $this->sendsWebhooks ? [WebhookGone::class] : [];
+
+        return Listeners::of(
+            NotificationJobs::of($entryPoints->listeners()),
+            $this->project->events(),
+            $eventsOfTheCore,
+        );
     }
 
     /** @return list<DeclaredJob> what the queue can hold */

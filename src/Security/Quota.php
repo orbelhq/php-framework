@@ -11,7 +11,7 @@ namespace Orbel\Security;
  */
 final readonly class Quota
 {
-    public function __construct(public Limit $limit, private int $requests, public int $secondsLeft) {}
+    public function __construct(public Limit $limit, public int $requests, public int $secondsLeft) {}
 
     public function isExceeded(): bool
     {

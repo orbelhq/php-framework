@@ -56,6 +56,55 @@ final class ListenTest extends TestCase
         Declared::by(static fn(): Listen => Listen::to('BreadBaked', WrapBread::class)->after($delay));
     }
 
+    public function testIsUselessSomeTimeAfterItsEvent(): void
+    {
+        [$listener] = Declared::by(static fn(): Listen => Listen::to('BreadBaked', WrapBread::class)->within('1 hour'));
+
+        self::assertSame(3_600, $listener->usefulSeconds);
+    }
+
+    public function testRefusesAnEndThatIsNotADuration(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("WrapBread: write within() as '10 minutes', '1 hour' or '3 days' (B34).");
+
+        Declared::by(static fn(): Listen => Listen::to('BreadBaked', WrapBread::class)->within('tonight'));
+    }
+
+    public function testRefusesAMessageThatBeginsTooLate(): void
+    {
+        [$listener] = Declared::by(
+            static fn(): Listen => Listen::to('BreadBaked', WrapBread::class)->after('1 hour')->within('1 hour'),
+        );
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('it is always too late for within() (B34).');
+
+        $listener->onChannel('toSms');
+    }
+
+    public function testGivesItsChoicesToEachChannel(): void
+    {
+        [$listener] = Declared::by(
+            static fn(): Listen => Listen::to('BreadBaked', WrapBread::class)->concurrency(2)->within('1 hour'),
+        );
+
+        $channel = $listener->onChannel('toSms');
+
+        self::assertSame(
+            ['WrapBread.toSms', 'Shipping.toSms', 'toSms', 2, 3_600, false],
+            [
+                $channel->name,
+                $channel->domain,
+                $channel->method,
+                $channel->mostAtOnce,
+                $channel->usefulSeconds,
+                $channel->isInTransaction,
+            ],
+        );
+        self::assertSame('WrapBread', $listener->name);
+    }
+
     public function testRunsInAShortTransactionByDefault(): void
     {
         [$listener] = Declared::by(static fn(): Listen => Listen::to('BreadBaked', WrapBread::class));

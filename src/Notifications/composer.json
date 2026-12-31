@@ -1,0 +1,51 @@
+{
+    "name": "orbel/notifications",
+    "description": "Writes to people, by the companies that the project chooses.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://orbelhq.com",
+    "authors": [
+        {
+            "name": "Hassane Dao",
+            "homepage": "https://github.com/daohassane"
+        },
+        {
+            "name": "Houssene Dao",
+            "homepage": "https://github.com/houssenedao"
+        },
+        {
+            "name": "Orbel contributors",
+            "homepage": "https://github.com/orbelhq/php-framework/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/orbelhq/php-framework/issues",
+        "source": "https://github.com/orbelhq/php-framework",
+        "docs": "https://orbelhq.com/docs",
+        "rss": "https://orbelhq.com/blog/feed.xml",
+        "security": "https://github.com/orbelhq/.github/blob/main/SECURITY.md"
+    },
+    "require": {
+        "php": ">=8.5",
+        "orbel/application": "^4.0",
+        "orbel/domain": "^4.0",
+        "orbel/http-client": "^4.0",
+        "orbel/jobs": "^4.0",
+        "orbel/observability": "^4.0",
+        "orbel/routing": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Orbel\\Notifications\\": ""
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "5.0.x-dev",
+            "4.x-dev": "4.0.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

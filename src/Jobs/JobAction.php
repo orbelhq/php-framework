@@ -6,7 +6,6 @@ namespace Orbel\Jobs;
 
 use Closure;
 use Orbel\Application\Caller;
-use Orbel\Routing\ActionMethod;
 
 /**
  * An action that is ready to do its jobs.
@@ -21,9 +20,17 @@ final readonly class JobAction
     /** @param Closure(class-string): object $build gives the action */
     public static function of(DeclaredJob $declared, Closure $build): self
     {
-        $method = ActionMethod::of($declared->action, 'run');
+        $method = $declared->actionMethod();
 
         return new self($declared, EventReader::of($method), $method->on($build($declared->action)));
+    }
+
+    /** @param Closure(mixed): void $use receives what the action gives back */
+    public function then(Closure $use): self
+    {
+        $action = $this->action;
+
+        return new self($this->declared, $this->fields, static fn(mixed ...$given) => $use($action(...$given)));
     }
 
     public function run(Caller $caller, string $payload): void

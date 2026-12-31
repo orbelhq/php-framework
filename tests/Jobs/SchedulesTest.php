@@ -17,6 +17,7 @@ use Orbel\Tests\Jobs\Bakery\Domain\Events\BreadSold;
 use Orbel\Tests\Jobs\Bakery\Rival\WrapBread as RivalWrapBread;
 use Orbel\Tests\Jobs\Bakery\ThrowBread;
 use Orbel\Tests\Jobs\Bakery\WrapBread;
+use Orbel\Tests\Notifications\Bakery\BreadSoldNotification;
 use PHPUnit\Framework\TestCase;
 
 final class SchedulesTest extends TestCase
@@ -55,6 +56,17 @@ final class SchedulesTest extends TestCase
         $this->expectExceptionMessage('have the same name. Rename one (F32).');
 
         Schedules::of([$schedule], Listeners::of($listeners, [BreadSold::class]));
+    }
+
+    /** It has no `run()`: a notification always follows an event (F1). */
+    public function testRefusesANotification(): void
+    {
+        $file = static fn(): Schedule => Schedule::daily('03:00', BreadSoldNotification::class);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('BreadSoldNotification has no method run()');
+
+        Schedules::of([Declared::schedule($file)], Listeners::of([], []));
     }
 
     public function testRefusesAFieldThatNoScheduleGives(): void

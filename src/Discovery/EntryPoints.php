@@ -9,6 +9,7 @@ use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\JobCollector;
 use Orbel\Jobs\Listen;
 use Orbel\Jobs\Schedule;
+use Orbel\Notifications\DeclaredChannels;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteFile;
 
@@ -34,6 +35,16 @@ final readonly class EntryPoints
     public function routeFiles(): array
     {
         return array_map(self::routesOf(...), $this->filesNamed('Routes.php'));
+    }
+
+    /** The project that writes to nobody has no such file. */
+    public function channels(): DeclaredChannels
+    {
+        $file = "{$this->sources->folder}Notifications/Infrastructure/Channels.php";
+
+        return is_file($file)
+            ? DeclaredChannels::in(static fn(): mixed => require $file)
+            : new DeclaredChannels();
     }
 
     /** @return list<Listen> */

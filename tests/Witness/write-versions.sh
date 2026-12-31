@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes the versions of the witnesses `jobs`, `schedules` and `webhooks`: each one is a copy with one difference.
+# Writes the versions of some witnesses: each one is a copy with one difference.
 set -eu
 cd "$(dirname "$0")"
 
@@ -68,3 +68,49 @@ fault no-type 's/->on(.*);$/;/'
 fault type-written-twice 's/\(->on(.*)\);$/\1\1;/'
 fault value-in-address 's#webhooks/cards#webhooks/cards/{shop}#'
 mv webhook-faults webhooks/faults
+
+# Writes in the file `Channels` the lines of this fault for the SMS.
+rm -rf notifications/faults notification-faults
+mkdir notification-faults
+channels() {
+    cp -r notifications "notification-faults/$1"
+    file="notification-faults/$1/src/Notifications/Infrastructure/Channels.php"
+    sed -i '/^Channel::sms/d' "$file"
+    printf '%s\n' "$2" >> "$file"
+}
+channels no-company ''
+channels two-lines 'Channel::sms(AlphaSms::class); Channel::sms(BetaSms::class);'
+channels too-many-weights 'Channel::sms(AlphaSms::class, BetaSms::class)->weights(3, 2, 1);'
+channels too-few-weights 'Channel::sms(AlphaSms::class, BetaSms::class)->weights(3);'
+channels failover-and-weights 'Channel::sms(AlphaSms::class, BetaSms::class)->failover()->weights(1, 1);'
+channels failover-and-sticky 'Channel::sms(AlphaSms::class, BetaSms::class)->failover()->sticky();'
+channels sticky-and-weights 'Channel::sms(AlphaSms::class, BetaSms::class)->sticky()->weights(1, 1);'
+channels prefix-on-last-line "Channel::sms(AlphaSms::class)->forPrefix('+225');"
+channels wrong-company 'Channel::sms(MetaWhatsapp::class);'
+cp -r notifications notification-faults/scheduled-notification
+cat > notification-faults/scheduled-notification/src/Orders/Application/ShopOpeningNotification.php <<'PHP'
+<?php
+
+namespace Florist\Orders\Application;
+
+use Orbel\Application\Caller;
+use Orbel\Notifications\Notification;
+use Orbel\Notifications\SmsMessage;
+
+final readonly class ShopOpeningNotification extends Notification
+{
+    public function toSms(Caller $caller): SmsMessage
+    {
+        return new SmsMessage('+22890000000', 'The shop is open.');
+    }
+}
+PHP
+cat > notification-faults/scheduled-notification/src/Orders/EntryPoints/OrderSchedules.php <<'PHP'
+<?php
+
+use Florist\Orders\Application\ShopOpeningNotification;
+use Orbel\Jobs\Schedule;
+
+Schedule::daily('08:00', ShopOpeningNotification::class);
+PHP
+mv notification-faults notifications/faults

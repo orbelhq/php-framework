@@ -100,8 +100,8 @@ final class RequestedRunsTest extends TestCase
         $workshop->record('b1');
         $workshop->base->prepare(
             'INSERT INTO background_jobs SELECT slot, event_id, event, action, payload, trace, domain, aggregate, '
-            . 'position, occurred_at, available_at, attempts, failures, unfinished_attempts, first_attempt_at '
-            . 'FROM transaction_locks, background_jobs',
+            . 'position, occurred_at, available_at, attempts, failures, unfinished_attempts, first_attempt_at, '
+            . 'called_services FROM transaction_locks, background_jobs',
         );
 
         self::assertSame(1_025, self::of($workshop)->start('SellBread'));

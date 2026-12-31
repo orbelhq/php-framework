@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Jobs;
 
-use Orbel\Routing\ActionMethod;
-
 /**
  * The jobs that this version of the program can do.
  *
@@ -22,8 +20,7 @@ final readonly class KnownJobs
         $readers = [];
 
         foreach ($jobs as $job) {
-            $method = ActionMethod::of($job->action, 'run');
-            $readers[self::key($job->name, $job->event)] = EventReader::of($method);
+            $readers[self::key($job->name, $job->event)] = EventReader::of($job->actionMethod());
         }
 
         return new self($readers);

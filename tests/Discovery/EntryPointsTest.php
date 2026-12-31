@@ -56,6 +56,18 @@ final class EntryPointsTest extends TestCase
         self::assertSame([[OuterMiddleware::class]], array_column($files, 'globalMiddlewares'));
     }
 
+    public function testReadsTheCompaniesOfTheNotifications(): void
+    {
+        $lines = new EntryPoints(__DIR__ . '/../Witness/notifications')->channels()->byMethod;
+
+        self::assertSame(['toSms' => 4, 'toWhatsapp' => 1], array_map(count(...), $lines));
+    }
+
+    public function testNeedsNoCompanyWithoutANotification(): void
+    {
+        self::assertSame([], new EntryPoints(__DIR__ . '/../Witness')->channels()->byMethod);
+    }
+
     public function testReadsTheListenersWithTheirDomain(): void
     {
         $listeners = new EntryPoints(__DIR__ . '/../Witness/jobs')->listeners();

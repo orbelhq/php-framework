@@ -44,8 +44,8 @@ final readonly class Schedules
     private static function refuseUnknownFields(Schedule $schedule): void
     {
         $item = $schedule->items === null ? [] : [$schedule->items->field];
-        ListenedFields::refuseOthers($schedule->action, ['scheduledFor', ...$item], 'its schedule');
-        ListenedFields::refuseOtherType($schedule->action, 'scheduledFor', DateTimeImmutable::class);
+        ListenedFields::refuseOthers($schedule->actionMethod(), ['scheduledFor', ...$item], 'its schedule');
+        ListenedFields::refuseOtherType($schedule->actionMethod(), 'scheduledFor', DateTimeImmutable::class);
     }
 
     /** @return list<DeclaredJob> what the queue can hold for them */
