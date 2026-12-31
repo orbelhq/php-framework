@@ -1,0 +1,9 @@
+{
+    "name": "orbel/directory",
+    "description": "A package that only exists in the tests: a company knows its people.",
+    "type": "orbel-package",
+    "license": "MIT",
+    "extra": {
+        "orbel": "Orbel\\Tests\\Composition\\Package\\Directory\\DirectoryPackage"
+    }
+}

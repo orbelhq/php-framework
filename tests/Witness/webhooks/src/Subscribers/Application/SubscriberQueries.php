@@ -6,7 +6,7 @@ namespace Market\Subscribers\Application;
 
 use Market\Subscribers\Domain\SubscriberId;
 use Orbel\Application\Caller;
-use Orbel\Webhooks\WebhookTarget;
+use Orbel\Http\Webhooks\WebhookTarget;
 
 interface SubscriberQueries
 {

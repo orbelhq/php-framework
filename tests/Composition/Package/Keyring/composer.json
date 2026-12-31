@@ -1,0 +1,9 @@
+{
+    "name": "orbel/keyring",
+    "description": "A package that only exists in the tests: a person signs in with a key.",
+    "type": "orbel-package",
+    "license": "MIT",
+    "extra": {
+        "orbel": "Orbel\\Tests\\Composition\\Package\\Keyring\\KeyringPackage"
+    }
+}

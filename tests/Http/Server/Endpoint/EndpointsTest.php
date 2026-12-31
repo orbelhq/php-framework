@@ -12,6 +12,7 @@ use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
+use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Routing\Matching\RouteMatch;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
@@ -20,7 +21,6 @@ use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Library\AddBook;
 use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\RemoveBook;
-use Orbel\Webhooks\ReceivedWebhooks;
 use PHPUnit\Framework\TestCase;
 
 final class EndpointsTest extends TestCase

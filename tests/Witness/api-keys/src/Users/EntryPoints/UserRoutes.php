@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Orbel\ApiKeys\ApiKeys;
 use Orbel\Routing\Route;
+use Orbel\Security\ApiKeys\ApiKeys;
 use Payments\Users\Application\AdminOnly;
 use Payments\Users\Application\ChangeRole;
 use Payments\Users\Application\CloseProfile;

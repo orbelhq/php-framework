@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel;
 
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\ProjectServers;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Observability\Log;
 use Orbel\Observability\Metrics\StartStep;
 use Orbel\Observability\Metrics\Steps;

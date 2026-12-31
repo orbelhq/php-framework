@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Http\Webhooks\Webhook;
+use Orbel\Tests\Http\Webhooks\BankSignature;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Depot\AddCrate;
 use Orbel\Tests\Routing\Depot\RemoveCrate;
-use Orbel\Tests\Webhooks\BankSignature;
-use Orbel\Webhooks\Webhook;
 
 /** A site where a supplier says what it sends. */
 final readonly class WebhookSite

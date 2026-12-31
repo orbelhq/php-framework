@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Console;
 
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Fingerprint;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;

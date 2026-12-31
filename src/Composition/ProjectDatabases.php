@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Composition;
 
+use Orbel\Composition\Discovery\ProjectFolder;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
 use Orbel\Config\SettingName;
-use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectNeeds;
-use Orbel\Filesystem\S3BackupStore;
-use Orbel\Filesystem\S3Bucket;
-use Orbel\Filesystem\S3Client;
+use Orbel\Files\Filesystem\S3BackupStore;
+use Orbel\Files\Filesystem\S3Bucket;
+use Orbel\Files\Filesystem\S3Client;
 use Orbel\Jobs\Events\EventMetrics;
 use Orbel\Jobs\Events\SqlOutbox;
 use Orbel\Jobs\Queue\StoredJobs;

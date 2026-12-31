@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Composition;
 
 use InvalidArgumentException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;

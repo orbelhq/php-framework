@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Composition;
 
 use APCUIterator;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Jobs\Execution\WorkerSignals;
 use Orbel\Jobs\Worker\WorkerGroup;
 use Orbel\Tests\Persistence\TestDatabase;

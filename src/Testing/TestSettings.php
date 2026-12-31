@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Testing;
 
+use Orbel\Composition\Package\InstalledPackages;
+use Orbel\Composition\Package\Packages;
 use Orbel\Config\CoreSettings;
-use Orbel\Package\InstalledPackages;
-use Orbel\Package\Packages;
 use Orbel\Persistence\Migration\TableModel;
 
 /**

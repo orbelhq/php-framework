@@ -8,8 +8,8 @@ use App\Subscribers\Domain\Subscriber;
 use App\Subscribers\Domain\SubscriberId;
 use App\Subscribers\Domain\SubscriberRepository;
 use Orbel\Application\Caller;
-use Orbel\Webhooks\Webhooks;
-use Orbel\Webhooks\WebhookTarget;
+use Orbel\Http\Webhooks\Webhooks;
+use Orbel\Http\Webhooks\WebhookTarget;
 
 final readonly class AddSubscriber
 {

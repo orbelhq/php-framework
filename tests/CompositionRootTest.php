@@ -6,10 +6,10 @@ namespace Orbel\Tests;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Decimal\Decimal;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;

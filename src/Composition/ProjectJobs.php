@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
-use Orbel\Discovery\ProjectNeeds;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\Execution\JobAction;
 use Orbel\Jobs\Listen;

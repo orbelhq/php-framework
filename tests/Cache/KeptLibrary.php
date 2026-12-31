@@ -6,7 +6,7 @@ namespace Orbel\Tests\Cache;
 
 use Orbel\Cache\Cache;
 use Orbel\Cache\ProjectStore;
-use Orbel\Discovery\ProjectClasses;
+use Orbel\Composition\Discovery\ProjectClasses;
 use Orbel\Tests\Cache\Library\PagesView;
 use Orbel\Tests\Cache\Library\TitleView;
 use Orbel\Tests\Persistence\TestDatabase;

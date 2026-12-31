@@ -23,6 +23,7 @@ use Orbel\Http\Server\Idempotency\SqlIdempotency;
 use Orbel\Http\Server\Limits\RateLimiter;
 use Orbel\Http\Server\ProjectCallers;
 use Orbel\Http\Server\Readiness;
+use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Observability\Metrics\RequestStep;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Redis\RedisClient;
@@ -36,7 +37,6 @@ use Orbel\Security\Limits\Counters;
 use Orbel\Security\Session\SignedInUsers;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
-use Orbel\Webhooks\ReceivedWebhooks;
 
 final readonly class Site
 {

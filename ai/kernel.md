@@ -3,18 +3,6 @@
 Written from the code of the core: you do not need to open `vendor/`. Search for a word, such as `Password`.
 `->` is called on an object, `::` on the class. `T` is the class that you give.
 
-## ApiKeys
-
-### `Orbel\ApiKeys\ApiKeys`
-
-`->accepts(ApiKeys::class)`: a program calls this route in the name of the user who gave it a key.
-
-- `->revokeAll(string $userId): void` With `endAll()` when a user is suspended: a key does not end with a session.
-
-### `Orbel\ApiKeys\SignedRequests`
-
-`->accepts(SignedRequests::class)`: a program signs each request with a secret that it never sends.
-
 ## Application
 
 ### `Orbel\Application\Caller`
@@ -299,6 +287,58 @@ What a middleware goes on with: the next middleware, the guards, then the action
 
 - `->handle(IncomingRequest $request): OutgoingResponse` Asked twice, it gives the same answer: the action runs once.
 
+## Http/Webhooks
+
+### `Orbel\Http\Webhooks\ReceivedWebhook`
+
+A message whose signature is right.
+
+- `new ReceivedWebhook(mixed $id, mixed $type, mixed $data)` Give what the service wrote: a wrong value is refused. `$id`: the number that the service gives to the message, that the core does once. `$data`: what the action receives, by name.
+- Fields: `mixed $id`, `string $type`, `mixed $data`.
+
+### `Orbel\Http\Webhooks\Webhook`
+
+Receives what another service announces.
+
+- `::receive(string $path, string $secret): Webhook` `$secret`: the name of the setting that holds it, such as `PAYMENT_WEBHOOK_SECRET`.
+- `->signedBy(class-string $signature): Webhook` For a service that does not sign as https://www.standardwebhooks.com says.
+- `->on(string $type, class-string $action): Webhook` `->on('payment.succeeded', MarkOrderPaid::class)`: the other types are ignored.
+
+### `Orbel\Http\Webhooks\WebhookGone`
+
+An event of the core: this target answered 410, and does not want the webhooks any more.
+
+- Fields: `string $targetId`.
+
+### `Orbel\Http\Webhooks\WebhookRequest`
+
+What arrived, before the core knows who sent it.
+
+- `->header(string $name): string` Empty when the service did not send it.
+- `->isRecent(string $time): bool` `$time`: in seconds since 1970: five minutes ago at most, or ahead.
+- `->json(): array<mixed>` A number with a point is a text, `'12.5'`, that keeps its digits.
+- Fields: `string $body`.
+
+### `Orbel\Http\Webhooks\WebhookSignature`, an interface
+
+How a service signs, when it does not follow Standard Webhooks.
+
+- `->verify(WebhookRequest $request, string $secret): ?ReceivedWebhook` Compare the signature before you read the message. Gives null when the signature is wrong or too old.
+
+### `Orbel\Http\Webhooks\WebhookTarget`
+
+Who receives the webhooks of a project.
+
+- `new WebhookTarget(string $id, string $url, int $secretNumber = 1)` `$id`: its secret comes from it. `$secretNumber`: add one to change its secret: the one before still signs, until the next change.
+- Fields: `string $id`, `string $url`, `int $secretNumber`.
+
+### `Orbel\Http\Webhooks\Webhooks`
+
+Tells other programs what happened, in the format of https://www.standardwebhooks.com.
+
+- `->send(list<WebhookTarget> $targets, string $type, array<string, mixed> $data): void` Each target receives it soon after the action, and never when the action is refused. `$data`: what you want to make public.
+- `->secretFor(WebhookTarget $target): string` `whsec_…`, that the target needs to check what it receives. Show it to nobody else.
+
 ## Jobs
 
 ### `Orbel\Jobs\Listen`
@@ -564,6 +604,18 @@ What the core and the package `auth` ask of the domain of the users. One class o
 
 Say the same for an unknown email and for a wrong password.
 
+## Security/ApiKeys
+
+### `Orbel\Security\ApiKeys\ApiKeys`
+
+`->accepts(ApiKeys::class)`: a program calls this route in the name of the user who gave it a key.
+
+- `->revokeAll(string $userId): void` With `endAll()` when a user is suspended: a key does not end with a session.
+
+### `Orbel\Security\ApiKeys\SignedRequests`
+
+`->accepts(SignedRequests::class)`: a program signs each request with a secret that it never sends.
+
 ## Testing
 
 ### `Orbel\Testing\TestAnswer`
@@ -617,55 +669,3 @@ The characters of a text, or the items of a list.
 ### `Orbel\Validation\OneOf`, an attribute
 
 - `new OneOf(string ...$texts)`
-
-## Webhooks
-
-### `Orbel\Webhooks\ReceivedWebhook`
-
-A message whose signature is right.
-
-- `new ReceivedWebhook(mixed $id, mixed $type, mixed $data)` Give what the service wrote: a wrong value is refused. `$id`: the number that the service gives to the message, that the core does once. `$data`: what the action receives, by name.
-- Fields: `mixed $id`, `string $type`, `mixed $data`.
-
-### `Orbel\Webhooks\Webhook`
-
-Receives what another service announces.
-
-- `::receive(string $path, string $secret): Webhook` `$secret`: the name of the setting that holds it, such as `PAYMENT_WEBHOOK_SECRET`.
-- `->signedBy(class-string $signature): Webhook` For a service that does not sign as https://www.standardwebhooks.com says.
-- `->on(string $type, class-string $action): Webhook` `->on('payment.succeeded', MarkOrderPaid::class)`: the other types are ignored.
-
-### `Orbel\Webhooks\WebhookGone`
-
-An event of the core: this target answered 410, and does not want the webhooks any more.
-
-- Fields: `string $targetId`.
-
-### `Orbel\Webhooks\WebhookRequest`
-
-What arrived, before the core knows who sent it.
-
-- `->header(string $name): string` Empty when the service did not send it.
-- `->isRecent(string $time): bool` `$time`: in seconds since 1970: five minutes ago at most, or ahead.
-- `->json(): array<mixed>` A number with a point is a text, `'12.5'`, that keeps its digits.
-- Fields: `string $body`.
-
-### `Orbel\Webhooks\WebhookSignature`, an interface
-
-How a service signs, when it does not follow Standard Webhooks.
-
-- `->verify(WebhookRequest $request, string $secret): ?ReceivedWebhook` Compare the signature before you read the message. Gives null when the signature is wrong or too old.
-
-### `Orbel\Webhooks\WebhookTarget`
-
-Who receives the webhooks of a project.
-
-- `new WebhookTarget(string $id, string $url, int $secretNumber = 1)` `$id`: its secret comes from it. `$secretNumber`: add one to change its secret: the one before still signs, until the next change.
-- Fields: `string $id`, `string $url`, `int $secretNumber`.
-
-### `Orbel\Webhooks\Webhooks`
-
-Tells other programs what happened, in the format of https://www.standardwebhooks.com.
-
-- `->send(list<WebhookTarget> $targets, string $type, array<string, mixed> $data): void` Each target receives it soon after the action, and never when the action is refused. `$data`: what you want to make public.
-- `->secretFor(WebhookTarget $target): string` `whsec_…`, that the target needs to check what it receives. Show it to nobody else.

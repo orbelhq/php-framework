@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 namespace Orbel\Composition;
 
-use Orbel\ApiKeys\ApiKeyCallers;
-use Orbel\ApiKeys\SignedRequests;
 use Orbel\Cache\DatabaseStore;
-use Orbel\Discovery\ProjectNeeds;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Files\LostFiles;
 use Orbel\Http\Server\Idempotency\SqlIdempotency;
+use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Jobs\Worker\Cleaning;
 use Orbel\Lock\SqlLocks;
 use Orbel\Notifications\Push\PushDevices;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Removable;
+use Orbel\Security\ApiKeys\ApiKeyCallers;
+use Orbel\Security\ApiKeys\SignedRequests;
 use Orbel\Security\Limits\SqlCounter;
 use Orbel\Security\Session\SessionRevocations;
 use Orbel\Security\Session\SqlSessions;
 use Orbel\Security\SignIn\PendingSignIns;
-use Orbel\Webhooks\ReceivedWebhooks;
 
 /**
  * Cleans the tables of the core that the project activated, and no other one (P21).

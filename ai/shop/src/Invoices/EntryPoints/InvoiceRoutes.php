@@ -8,8 +8,8 @@ use App\Invoices\Application\PayInstallment;
 use App\Invoices\Application\RecordPayment;
 use App\Invoices\Infrastructure\BankSignature;
 use App\Users\Application\TeamOnly;
+use Orbel\Http\Webhooks\Webhook;
 use Orbel\Routing\Route;
-use Orbel\Webhooks\Webhook;
 
 Route::post('/v1/invoices', IssueInvoice::class, 201)->guard(TeamOnly::class);
 Route::get('/v1/invoices/{invoiceId}', InvoiceQueries::class, 'getInvoice')->guard(TeamOnly::class);

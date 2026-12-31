@@ -6,8 +6,8 @@ namespace Orbel\Tests\Routing;
 
 use Closure;
 use Desk\Badges\Application\SignInWithBadge;
-use Orbel\ApiKeys\ApiKeys;
 use Orbel\Routing\Route;
+use Orbel\Security\ApiKeys\ApiKeys;
 use Orbel\Tests\Routing\Library\BookQueries;
 use Orbel\Tests\Routing\Library\Mistakes;
 use RequestOrder\Checkpoints\Application\FirstGuard;

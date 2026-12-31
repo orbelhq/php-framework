@@ -6,7 +6,7 @@ namespace App\Subscribers\Application;
 
 use App\Subscribers\Domain\OrderId;
 use Orbel\Application\Caller;
-use Orbel\Webhooks\Webhooks;
+use Orbel\Http\Webhooks\Webhooks;
 
 final readonly class NotifySubscribers
 {

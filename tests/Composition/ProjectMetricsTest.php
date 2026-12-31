@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Tests\Composition;
 
 use Orbel\Clock\SystemClock;
+use Orbel\Composition\Discovery\ProjectFolder;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Composition\ProjectDatabases;
 use Orbel\Composition\ProjectMetrics;
 use Orbel\Composition\Substitutes;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\ServiceNames;
 use Orbel\Http\Message\IncomingBody;

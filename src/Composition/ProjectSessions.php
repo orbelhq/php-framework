@@ -6,8 +6,8 @@ namespace Orbel\Composition;
 
 use Closure;
 use LogicException;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Notifications\Push\PushDevices;
 use Orbel\Routing\MfaExemptions;
 use Orbel\Security\AccountPart;

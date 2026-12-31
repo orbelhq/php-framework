@@ -17,38 +17,44 @@ final class ComponentsTest extends TestCase
 
     /** Each line is a decision: does this folder need the other one, by its name and by what it is for? */
     private const array ALLOWED = [
-        'ApiKeys' => [
-            'Application', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Routing', 'Security',
-            'Validation',
-        ],
         'Application' => ['Decimal', 'Domain'],
         'Cache' => ['Application', 'Observability', 'Persistence', 'Redis'],
         'Clock' => [],
         'Composition' => [
-            'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Container', 'Discovery', 'Files', 'Filesystem',
-            'Http/Client', 'Http/Message', 'Http/Server', 'Jobs', 'Lock', 'Notifications', 'Observability', 'OpenApi',
-            'Package', 'Persistence', 'Redis', 'Routing', 'Security', 'Webhooks',
+            'Application', 'Cache', 'Composition/Container', 'Composition/Discovery', 'Composition/Package', 'Config',
+            'Console', 'Files', 'Files/Filesystem', 'Http/Client', 'Http/Message', 'Http/OpenApi', 'Http/Server',
+            'Http/Webhooks', 'Jobs', 'Lock', 'Notifications', 'Observability', 'Persistence', 'Redis', 'Routing',
+            'Security', 'Security/ApiKeys',
         ],
+        'Composition/Container' => ['Application', 'Composition/Discovery'],
+        'Composition/Discovery' => [
+            'Application', 'Composition/Package', 'Config', 'Domain', 'Files', 'Http/Webhooks', 'Jobs',
+            'Notifications', 'Persistence', 'Routing', 'Security', 'Security/ApiKeys',
+        ],
+        'Composition/Package' => ['Config', 'Jobs', 'Persistence', 'Routing', 'Security'],
         'Config' => ['Observability'],
         'Console' => [
             'Application', 'Config', 'Files', 'Http/Message', 'Jobs', 'Observability', 'Persistence', 'Routing',
             'Security', 'Validation',
         ],
-        'Container' => ['Application', 'Discovery'],
         'Decimal' => [],
-        'Discovery' => [
-            'ApiKeys', 'Application', 'Config', 'Domain', 'Files', 'Jobs', 'Notifications', 'Package', 'Persistence',
-            'Routing', 'Security', 'Webhooks',
-        ],
         'Domain' => [],
         'Files' => ['Domain', 'Http/Message', 'Observability', 'Persistence', 'Validation'],
         // The disk or S3 keeps the files of a project, and S3 the copies of its database.
-        'Filesystem' => ['Config', 'Domain', 'Files', 'Http/Client', 'Observability', 'Persistence'],
+        'Files/Filesystem' => ['Config', 'Domain', 'Files', 'Http/Client', 'Observability', 'Persistence'],
         'Http/Client' => ['Application', 'Clock', 'Files', 'Http/Message', 'Observability', 'Validation'],
         'Http/Message' => ['Validation'],
+        'Http/OpenApi' => [
+            'Application', 'Decimal', 'Domain', 'Files', 'Http/Server', 'Routing', 'Security', 'Security/ApiKeys',
+            'Validation',
+        ],
         'Http/Server' => [
-            'ApiKeys', 'Application', 'Config', 'Decimal', 'Domain', 'Files', 'Http/Client', 'Http/Message', 'Lock',
-            'Observability', 'Persistence', 'Redis', 'Routing', 'Security', 'Validation', 'Webhooks',
+            'Application', 'Config', 'Decimal', 'Domain', 'Files', 'Http/Client', 'Http/Message', 'Http/Webhooks',
+            'Lock', 'Observability', 'Persistence', 'Redis', 'Routing', 'Security', 'Security/ApiKeys', 'Validation',
+        ],
+        'Http/Webhooks' => [
+            'Application', 'Config', 'Domain', 'Http/Client', 'Http/Message', 'Jobs', 'Persistence', 'Routing',
+            'Validation',
         ],
         'Jobs' => [
             'Application', 'Clock', 'Config', 'Domain', 'Files', 'Http/Client', 'Http/Message', 'Lock',
@@ -61,24 +67,21 @@ final class ComponentsTest extends TestCase
             'Routing', 'Security', 'Validation',
         ],
         'Observability' => [],
-        'OpenApi' => [
-            'ApiKeys', 'Application', 'Decimal', 'Domain', 'Files', 'Http/Server', 'Routing', 'Security', 'Validation',
-        ],
-        'Package' => ['Config', 'Jobs', 'Persistence', 'Routing', 'Security'],
         'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
         'Redis' => ['Observability'],
         'Routing' => ['Application', 'Clock', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Security'],
         'Security' => ['Application', 'Clock', 'Domain', 'Observability', 'Persistence', 'Redis'],
-        // A test runs the whole project, so it needs the class that connects the folders.
-        'Testing' => [
-            'Application', 'Clock', 'Composition', 'CompositionRoot', 'Config', 'Discovery', 'Domain', 'Files',
-            'Http/Client', 'Http/Message', 'Http/Server', 'Jobs', 'Observability', 'Package', 'Persistence', 'Security',
-        ],
-        'Validation' => ['Application', 'Decimal', 'Domain'],
-        'Webhooks' => [
-            'Application', 'Config', 'Domain', 'Http/Client', 'Http/Message', 'Jobs', 'Persistence', 'Routing',
+        'Security/ApiKeys' => [
+            'Application', 'Domain', 'Http/Message', 'Observability', 'Persistence', 'Routing', 'Security',
             'Validation',
         ],
+        // A test runs the whole project, so it needs the class that connects the folders.
+        'Testing' => [
+            'Application', 'Clock', 'Composition', 'Composition/Discovery', 'Composition/Package', 'CompositionRoot',
+            'Config', 'Domain', 'Files', 'Http/Client', 'Http/Message', 'Http/Server', 'Jobs', 'Observability',
+            'Persistence', 'Security',
+        ],
+        'Validation' => ['Application', 'Decimal', 'Domain'],
     ];
 
     public function testAFolderUsesOnlyTheFoldersThatItNeeds(): void

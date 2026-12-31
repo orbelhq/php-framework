@@ -7,8 +7,8 @@ use Market\Orders\Application\MarkOrderPaid;
 use Market\Orders\Application\OrderQueries;
 use Market\Orders\Application\PlaceOrder;
 use Market\Orders\Infrastructure\BankSignature;
+use Orbel\Http\Webhooks\Webhook;
 use Orbel\Routing\Route;
-use Orbel\Webhooks\Webhook;
 
 Route::post('/v1/orders', PlaceOrder::class, 201)->public();
 Route::get('/v1/orders/{orderId}', OrderQueries::class, 'getOrder')->public();

@@ -6,11 +6,11 @@ namespace Orbel\Tests;
 
 use Closure;
 use Orbel\Clock\SystemClock;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;

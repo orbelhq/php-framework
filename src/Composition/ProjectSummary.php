@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel\Composition;
 
+use Orbel\Composition\Discovery\ProjectFolder;
+use Orbel\Composition\Discovery\ProjectNeeds;
+use Orbel\Composition\Discovery\Summary\EventSummary;
+use Orbel\Composition\Discovery\Summary\ListenerSummary;
+use Orbel\Composition\Discovery\Summary\RouteSummary;
+use Orbel\Composition\Discovery\Summary\ScheduleSummary;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectNeeds;
-use Orbel\Discovery\Summary\EventSummary;
-use Orbel\Discovery\Summary\ListenerSummary;
-use Orbel\Discovery\Summary\RouteSummary;
-use Orbel\Discovery\Summary\ScheduleSummary;
 use Orbel\Jobs\Events\Listeners;
 use Orbel\Jobs\Schedule;
 use Orbel\Routing\Route;

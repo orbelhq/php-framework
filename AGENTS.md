@@ -35,9 +35,10 @@ never changes a type that PHPStan found: check the value, and refuse it when it 
 
 ## Where things go
 - `src/<Capability>/`, one class per file: `Domain`, `Decimal`, `Application`, `Routing`, `Validation`,
-  `Http/Message`, `Http/Server`, `Http/Client`, `OpenApi`, `Persistence`, `Cache`, `Redis`, `Lock`, `Clock`, `Jobs`,
-  `Security`, `Observability`, `Files`, `Filesystem`, `Notifications`, `Webhooks`, `ApiKeys`, `Container`, `Discovery`,
-  `Composition`, `Package`, `Config`, `Console`, `Testing`. A new folder is a decision: ask.
+  `Http/Message`, `Http/Server`, `Http/Client`, `Http/OpenApi`, `Http/Webhooks`, `Persistence`, `Cache`, `Redis`,
+  `Lock`, `Clock`, `Jobs`, `Security`, `Security/ApiKeys`, `Observability`, `Files`, `Files/Filesystem`,
+  `Notifications`, `Composition`, `Composition/Container`, `Composition/Discovery`, `Composition/Package`, `Config`,
+  `Console`, `Testing`. A new folder is a decision: ask.
 - Only `Orbel`, which a project starts, and `CompositionRoot`, which connects the folders, are outside of a folder.
 - `Domain` and `Decimal` are what the business of a project uses. They know only PHP: no database, no HTTP, no clock, no
   chance, and nothing else of the core.

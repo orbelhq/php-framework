@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Payments\Users\Application;
 
-use Orbel\ApiKeys\ApiKeys;
 use Orbel\Application\Caller;
+use Orbel\Security\ApiKeys\ApiKeys;
 use Orbel\Security\Sessions;
 use Payments\Users\Domain\Errors\SuspensionRefused;
 use Payments\Users\Domain\UserId;

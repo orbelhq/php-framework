@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Console;
 
 use ErrorException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Jobs\Execution\WorkerSignals;
 use Orbel\Security\PrivateFolder;
 use Orbel\Tests\Http\Client\Service;

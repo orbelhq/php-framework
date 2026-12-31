@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
-use Orbel\ApiKeys\ApiKeyCallers;
-use Orbel\ApiKeys\SignedRequests;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectNeeds;
 use Orbel\Files\StoredFileReader;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\App;
@@ -22,13 +20,15 @@ use Orbel\Http\Server\Exchange\Origins;
 use Orbel\Http\Server\Limits\RateLimiter;
 use Orbel\Http\Server\ProjectCallers;
 use Orbel\Http\Server\Readiness;
+use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Observability\Metrics\StartStep;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Routing\Features\Features;
 use Orbel\Routing\Features\FeatureState;
 use Orbel\Routing\Router;
 use Orbel\Routing\RouteTransaction;
-use Orbel\Webhooks\ReceivedWebhooks;
+use Orbel\Security\ApiKeys\ApiKeyCallers;
+use Orbel\Security\ApiKeys\SignedRequests;
 
 /**
  * Answers the requests of a project.

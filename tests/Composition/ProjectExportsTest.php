@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Composition;
 
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\ProjectExports;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Jobs\Worker\PlaceShare;

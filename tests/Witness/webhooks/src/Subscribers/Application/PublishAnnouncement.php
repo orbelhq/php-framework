@@ -6,7 +6,7 @@ namespace Market\Subscribers\Application;
 
 use Market\Subscribers\Domain\Errors\AnnouncementRefused;
 use Orbel\Application\Caller;
-use Orbel\Webhooks\Webhooks;
+use Orbel\Http\Webhooks\Webhooks;
 
 final readonly class PublishAnnouncement
 {

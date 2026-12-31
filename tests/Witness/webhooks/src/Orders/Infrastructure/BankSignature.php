@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Market\Orders\Infrastructure;
 
-use Orbel\Webhooks\ReceivedWebhook;
-use Orbel\Webhooks\WebhookRequest;
-use Orbel\Webhooks\WebhookSignature;
+use Orbel\Http\Webhooks\ReceivedWebhook;
+use Orbel\Http\Webhooks\WebhookRequest;
+use Orbel\Http\Webhooks\WebhookSignature;
 use Override;
 use SensitiveParameter;
 

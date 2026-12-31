@@ -15,8 +15,8 @@ use Orbel\Cache\MemcachedStore;
 use Orbel\Cache\MemcachedUrl;
 use Orbel\Cache\ProjectStore;
 use Orbel\Cache\RedisStore;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Config\StoreSettings;
-use Orbel\Discovery\ProjectFolder;
 
 /**
  * The cache of the project, in the place that CACHE_STORE names.

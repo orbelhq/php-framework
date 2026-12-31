@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
-use Orbel\ApiKeys\ApiKeyCallers;
-use Orbel\ApiKeys\SignedRequests;
+use Orbel\Security\ApiKeys\ApiKeyCallers;
+use Orbel\Security\ApiKeys\SignedRequests;
 use Orbel\Security\Authentication;
 use Orbel\Security\CallerCheck;
 

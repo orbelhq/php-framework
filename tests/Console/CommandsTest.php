@@ -6,10 +6,10 @@ namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Tests\NewProject;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;

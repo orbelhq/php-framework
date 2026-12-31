@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
-use Orbel\Container\Container;
-use Orbel\Discovery\ProjectFolder;
+use Orbel\Composition\Container\Container;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Files\Files;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Security\Sessions;

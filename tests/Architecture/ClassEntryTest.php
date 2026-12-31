@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Architecture;
 
 use Orbel\Decimal\Decimal;
+use Orbel\Http\Webhooks\WebhookRequest;
+use Orbel\Http\Webhooks\WebhookTarget;
 use Orbel\Persistence\Reads;
 use Orbel\Security\Password;
-use Orbel\Webhooks\WebhookRequest;
-use Orbel\Webhooks\WebhookTarget;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 

@@ -6,9 +6,9 @@ namespace Orbel\Tests\Architecture;
 
 use FilesystemIterator;
 use Orbel\Application\ViewFields;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Domain\ValueFields;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
@@ -35,16 +35,16 @@ final class ReflectionTest extends TestCase
         'Application/ActionSignature.php',
         'Application/ViewConstructor.php',
         'Application/ViewField.php',
-        'Container/Container.php',
-        'Container/StateCheck.php',
-        'Discovery/ProjectClasses.php',
-        'Discovery/ProjectFolder.php',
-        'Discovery/Summary/FieldSummary.php',
+        'Composition/Container/Container.php',
+        'Composition/Container/StateCheck.php',
+        'Composition/Discovery/ProjectClasses.php',
+        'Composition/Discovery/ProjectFolder.php',
+        'Composition/Discovery/Summary/FieldSummary.php',
         'Files/AcceptedFiles.php',
         'Jobs/Events/EventFields.php',
         'Jobs/Events/EventReader.php',
         'Notifications/NotificationChannels.php',
-        'OpenApi/ViewSchemas.php',
+        'Http/OpenApi/ViewSchemas.php',
         'Persistence/Mapping/MappingReader.php',
         'Routing/ViewCheck.php',
         'Validation/Limits.php',

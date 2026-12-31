@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Orbel\Tests\Composition;
 
 use InvalidArgumentException;
+use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\ProjectStores;
 use Orbel\Composition\Substitutes;
 use Orbel\Config\CoreSettings;
-use Orbel\Discovery\ProjectFolder;
 use Orbel\Http\Server\Idempotency\RedisIdempotency;
 use Orbel\Http\Server\Idempotency\SqlIdempotency;
 use Orbel\Security\Limits\Limit;
