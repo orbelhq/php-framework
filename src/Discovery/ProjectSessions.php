@@ -7,6 +7,7 @@ namespace Orbel\Discovery;
 use Closure;
 use LogicException;
 use Orbel\Config\CoreSettings;
+use Orbel\Notifications\PushDevices;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\ChosenSessionStore;
 use Orbel\Security\SessionFactory;
@@ -36,9 +37,9 @@ final readonly class ProjectSessions
     private ?string $userProvider;
 
     public function __construct(
-        CoreSettings $settings,
+        private CoreSettings $settings,
         ProjectNeeds $needs,
-        ProjectDatabases $databases,
+        private ProjectDatabases $databases,
         ProjectStores $stores,
         private Substitutes $substitutes,
     ) {
@@ -57,6 +58,18 @@ final readonly class ProjectSessions
         $this->chosenStore = $needs->opensSessions ? $this->factory->chosenStore : null;
         $this->callers = new CallerCheck($substitutes->clock, $substitutes->users ?? $this->stored);
         $this->userProvider = $needs->userProvider;
+    }
+
+    /** The ones that the users registered. */
+    public function devices(): PushDevices
+    {
+        return new PushDevices(
+            $this->databases->transaction,
+            $this->databases->reads,
+            $this->substitutes->users ?? $this->factory->stored,
+            $this->substitutes->clock,
+            $this->settings->sessionDays(),
+        );
     }
 
     /**

@@ -61,7 +61,8 @@ final readonly class RetryPolicy
         return $response?->retryAfter() ?? 0;
     }
 
-    private static function isHopeless(Throwable $error): bool
+    /** @return bool whether another try would end in the same way */
+    public static function isHopeless(Throwable $error): bool
     {
         return $error instanceof DomainError
             || $error instanceof UnreadableEvent

@@ -29,6 +29,9 @@ enum TableModel: string
     case SignatureNonces = 'create_signature_nonces.sql';
 
     case StoredFiles = 'create_stored_files.sql';
+
+    case PushDevices = 'create_push_devices.sql';
+
     case Cache = 'create_cache.sql';
 
     case FeatureFlags = 'create_feature_flags.sql';
@@ -52,6 +55,7 @@ enum TableModel: string
         self::ApiKeys->value => 'accepts API keys',
         self::SignatureNonces->value => 'accepts signed requests',
         self::StoredFiles->value => 'receives or makes files',
+        self::PushDevices->value => 'sends pushes',
         self::Cache->value => 'keeps its cache in the database',
         self::FeatureFlags->value => 'has a route with ->feature(…)',
         self::BackgroundJobs->value => 'works in the background',
@@ -71,6 +75,7 @@ enum TableModel: string
         self::ApiKeys->value => 'orbel add api-keys',
         self::SignatureNonces->value => 'orbel add api-keys',
         self::StoredFiles->value => 'orbel add files',
+        self::PushDevices->value => 'orbel add push',
         self::Cache->value => 'orbel add cache',
         self::FeatureFlags->value => 'orbel add feature-flags',
         self::BackgroundJobs->value => 'orbel add jobs',

@@ -103,6 +103,13 @@ final class ProjectNeedsTest extends TestCase
         self::assertContains(TableModel::ReceivedWebhooks, self::tables('/webhooks'));
     }
 
+    public function testAsksForTheTableOfTheDevicesUnlessTheProjectKeepsThem(): void
+    {
+        self::assertContains(TableModel::PushDevices, self::tables('/newsroom'));
+        self::assertNotContains(TableModel::PushDevices, self::tables('/radio'));
+        self::assertNotContains(TableModel::PushDevices, self::tables('/notifications'));
+    }
+
     public function testAsksForTheTablesOfTheFilesWhenAnActionReceivesOne(): void
     {
         self::assertContains(TableModel::StoredFiles, self::tables('/files'));

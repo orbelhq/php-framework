@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Discovery;
 
-use Closure;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\WorkerCommand;
 use Orbel\Jobs\ExportProcess;
+use Orbel\Jobs\JobAction;
 use Orbel\Jobs\JobAttempts;
 use Orbel\Jobs\JobExecution;
 use Orbel\Jobs\JobQueue;
@@ -41,8 +41,8 @@ final readonly class ProjectWorker
         private ClockInterface $clock,
     ) {}
 
-    /** @param Closure(class-string): object $build gives an action */
-    public function command(Closure $build, WorkerHealth $health): WorkerCommand
+    /** @param list<JobAction> $actions what the jobs do */
+    public function command(array $actions, WorkerHealth $health): WorkerCommand
     {
         // Only one worker has this address, so the next one takes the same files.
         $files = PrivateFolder::in(sys_get_temp_dir()) . '/worker-' . hash('xxh128', $health->address);
@@ -50,7 +50,7 @@ final readonly class ProjectWorker
         $share = new PlaceShare($files, max(1, intdiv($places, 2)));
 
         return new WorkerCommand(
-            $this->sharing($build, $share),
+            $this->sharing($actions, $share),
             $health,
             $files,
             $places,
@@ -69,11 +69,9 @@ final readonly class ProjectWorker
         return new TimedWork($scheduler, $cleaning, $this->clock);
     }
 
-    /** @param Closure(class-string): object $build gives an action */
-    public function sharing(Closure $build, PlaceShare $share): Worker
+    /** @param list<JobAction> $actions what the jobs do */
+    public function sharing(array $actions, PlaceShare $share): Worker
     {
-        $mailServer = $this->facades->mailServer();
-        $actions = new ProjectJobs($this->settings, $this->needs, $this->databases, $mailServer)->actions($build);
         $waiting = new WaitingJobs($this->databases->reads, $this->databases->main->engine, $actions);
         $queue = new JobQueue($this->databases->transaction);
         $signals = new WorkerSignals();

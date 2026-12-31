@@ -9,7 +9,9 @@ use LogicException;
 use Orbel\Notifications\Channel;
 use Orbel\Notifications\DeclaredChannels;
 use Orbel\Tests\NewProject;
+use Orbel\Tests\Notifications\Bakery\AlphaPush;
 use Orbel\Tests\Notifications\Bakery\AlphaSms;
+use Orbel\Tests\Notifications\Bakery\BetaPush;
 use Orbel\Tests\Notifications\Bakery\BetaSms;
 use Orbel\Tests\Notifications\Bakery\LetterPost;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -92,6 +94,31 @@ final class ChannelTest extends TestCase
         $channel = self::declared(static fn(): Channel => Channel::sms(AlphaSms::class));
 
         self::assertTrue($channel->isForEverybody());
+    }
+
+    public function testLetsEachDeviceChooseItsPushCompany(): void
+    {
+        $push = self::declared(static fn(): Channel => Channel::push(AlphaPush::class, BetaPush::class));
+
+        self::assertSame(['toPush', [AlphaPush::class, BetaPush::class]], [$push->method, $push->companies]);
+    }
+
+    /** @param Closure(Channel): Channel $choose */
+    #[DataProvider('waysToShare')]
+    public function testRefusesToShareThePushes(Closure $choose): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('each device says which one is its own (B32).');
+
+        self::declared(static fn(): Channel => $choose(Channel::push(AlphaPush::class, BetaPush::class)));
+    }
+
+    /** @return iterable<string, array{Closure(Channel): Channel}> */
+    public static function waysToShare(): iterable
+    {
+        yield 'failover' => [static fn(Channel $push): Channel => $push->failover()];
+        yield 'weights' => [static fn(Channel $push): Channel => $push->weights(1, 1)];
+        yield 'sticky' => [static fn(Channel $push): Channel => $push->sticky()];
     }
 
     /** @param list<string> $prefixes */

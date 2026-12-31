@@ -114,7 +114,7 @@ final readonly class JobQueue
     /**
      * Before each call, so that a worker that dies does not make another service do the same thing (B37).
      *
-     * @param array<int, string> $services by the number of the call
+     * @param array<string> $services by the number or the name of the call
      */
     public function noteServices(Job $job, array $services): void
     {

@@ -114,3 +114,40 @@ use Orbel\Jobs\Schedule;
 Schedule::daily('08:00', ShopOpeningNotification::class);
 PHP
 mv notification-faults notifications/faults
+
+# `push` only holds what it adds to `accounts`.
+rm -rf push/faults push/two-companies push/own-phones*
+cp -r accounts whole-push
+cp -r push/. whole-push/
+rm -rf push push-faults
+mkdir push-faults
+devices() {
+    cp -r whole-push "push-faults/$1"
+    file="push-faults/$1/src/Notifications/Infrastructure/Channels.php"
+    sed -i -e '/^Channel::push/d' -e 's/^use .*AlphaPush;/&\nuse Accounts\\Notifications\\Infrastructure\\BetaPush;/' "$file"
+    printf '%s\n' "$2" >> "$file"
+}
+# The project `own-phones` keeps the phones itself: without the table of the core, it has its own.
+keepsPhones() {
+    devices "$1" "$2"
+    cp -r own-phones/. "push-faults/$1/"
+    rm "push-faults/$1/"migrations/*_create_push_devices.sql
+}
+keepsPhones own-phones 'Channel::push(AlphaPush::class);'
+keepsPhones own-phones-and-two-companies 'Channel::push(AlphaPush::class, BetaPush::class);'
+devices two-companies 'Channel::push(AlphaPush::class, BetaPush::class);'
+devices no-company ''
+rm push-faults/no-company/src/Notifications/Infrastructure/Channels.php
+devices failover 'Channel::push(AlphaPush::class, BetaPush::class)->failover();'
+devices weights 'Channel::push(AlphaPush::class, BetaPush::class)->weights(1, 1);'
+devices sticky 'Channel::push(AlphaPush::class, BetaPush::class)->sticky();'
+devices for-prefix "Channel::push(AlphaPush::class, BetaPush::class)->forPrefix('+225');"
+devices wrong-company 'Channel::push(AlphaSms::class);'
+cp notifications/src/Notifications/Infrastructure/AlphaSms.php push-faults/wrong-company/src/Notifications/Infrastructure/
+sed -i 's/Florist/Accounts/' push-faults/wrong-company/src/Notifications/Infrastructure/AlphaSms.php
+sed -i 's/^use .*BetaPush;/use Accounts\\Notifications\\Infrastructure\\AlphaSms;/' \
+    push-faults/wrong-company/src/Notifications/Infrastructure/Channels.php
+mv whole-push push
+mv push-faults/two-companies push-faults/own-phones* push/
+mv push-faults push/faults
+rm -r own-phones

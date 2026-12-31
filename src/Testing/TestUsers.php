@@ -6,6 +6,7 @@ namespace Orbel\Testing;
 
 use DateTimeImmutable;
 use Orbel\Security\BearerToken;
+use Orbel\Security\OpenSessions;
 use Orbel\Security\SignedInUser;
 use Orbel\Security\SignedInUsers;
 use Override;
@@ -15,7 +16,7 @@ use Override;
  *
  * @internal
  */
-final class TestUsers implements SignedInUsers
+final class TestUsers implements SignedInUsers, OpenSessions
 {
     /** @var array<string, string> the identifiers by hash of a token */
     private array $ids = [];
@@ -33,5 +34,11 @@ final class TestUsers implements SignedInUsers
     public function find(string $tokenHash, DateTimeImmutable $now): ?SignedInUser
     {
         return isset($this->ids[$tokenHash]) ? new SignedInUser($this->ids[$tokenHash], $now) : null;
+    }
+
+    #[Override]
+    public function openOf(string $userId, DateTimeImmutable $now): array
+    {
+        return array_map(strval(...), array_keys($this->ids, $userId, strict: true));
     }
 }

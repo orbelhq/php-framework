@@ -13,12 +13,15 @@ use Orbel\Notifications\Channel;
 use Orbel\Notifications\DeclaredChannels;
 use Orbel\Notifications\NotificationJobs;
 use Orbel\Notifications\Notifier;
+use Orbel\Notifications\PushMessage;
 use Orbel\Notifications\ScreenSender;
 use Orbel\Notifications\SmsMessage;
 use Orbel\Tests\Jobs\Declared;
+use Orbel\Tests\Notifications\Bakery\AlphaPush;
 use Orbel\Tests\Notifications\Bakery\AlphaSms;
 use Orbel\Tests\Notifications\Bakery\BetaSms;
 use Orbel\Tests\Notifications\Bakery\BreadMailNotification;
+use Orbel\Tests\Notifications\Bakery\BreadPushNotification;
 use Orbel\Tests\Notifications\Bakery\BreadSoldNotification;
 use Orbel\Tests\Notifications\Bakery\Letter;
 use Orbel\Tests\Notifications\Bakery\LetterPost;
@@ -141,6 +144,16 @@ final class NotifierTest extends TestCase
         new Notifier($channels, static fn(): never => throw new LogicException('ALPHA_SMS_URL is missing.'), null);
     }
 
+    public function testGivesThePushesToTheirOwnSender(): void
+    {
+        $channels = DeclaredChannels::in(static fn(): Channel => Channel::push(AlphaPush::class));
+        $notifier = new Notifier($channels, self::builds(...), null, new ScreenSender());
+
+        $this->expectOutputString("to: ada\ntitle: Bread\ntext: It is warm.\n");
+
+        $notifier->sending(self::job('toPush'))(new PushMessage('ada', 'Bread', 'It is warm.'));
+    }
+
     public function testShowsAMessageOfTheCoreThatNoCompanyCarries(): void
     {
         $notifier = new Notifier(new DeclaredChannels(), self::builds(...), new ScreenSender());
@@ -152,6 +165,7 @@ final class NotifierTest extends TestCase
 
     #[TestWith(['toEmail', 'Give your mail server in EMAIL_URL'], 'an e-mail')]
     #[TestWith(['toSms', 'Channels.php: Channel::sms(OrangeSms::class);'], 'an SMS')]
+    #[TestWith(['toPush', 'Channels.php: Channel::push(FirebasePush::class);'], 'a push')]
     #[TestWith(['toLetter', "Channels.php: Channel::add('toLetter', …);"], 'a channel that the project adds')]
     public function testSaysWhereToWriteTheCompanyThatIsMissing(string $method, string $sentence): void
     {
@@ -203,6 +217,7 @@ final class NotifierTest extends TestCase
             static function (): void {
                 Listen::to('BreadSold', BreadSoldNotification::class);
                 Listen::to('BreadSold', BreadMailNotification::class);
+                Listen::to('BreadSold', BreadPushNotification::class);
             },
         ));
         $job = array_find($jobs, static fn(Listen $one): bool => $one->method === $method);

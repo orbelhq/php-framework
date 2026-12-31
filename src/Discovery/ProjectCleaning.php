@@ -11,6 +11,7 @@ use Orbel\Files\LostFiles;
 use Orbel\Http\Server\SqlIdempotency;
 use Orbel\Jobs\Cleaning;
 use Orbel\Lock\SqlLocks;
+use Orbel\Notifications\PushDevices;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Removable;
@@ -54,6 +55,7 @@ final readonly class ProjectCleaning
             TableModel::ReceivedWebhooks => ReceivedWebhooks::oldRows(),
             TableModel::StoredFiles => new LostFiles($this->stores->files),
             TableModel::Cache => DatabaseStore::oldRows(),
+            TableModel::PushDevices => PushDevices::oldRows(),
             TableModel::UserSessions,
             TableModel::SessionRevocations,
             TableModel::ApiKeys,

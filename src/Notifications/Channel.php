@@ -52,6 +52,17 @@ final class Channel
     }
 
     /**
+     * `Channel::push(FirebasePush::class, ApnsPush::class)`: each device says which one is its own.
+     *
+     * @param class-string<PushProvider> $company
+     * @param class-string<PushProvider> ...$others
+     */
+    public static function push(string $company, string ...$others): self
+    {
+        return self::ofTheCore(NotificationChannels::PUSH, PushProvider::class, [$company, ...array_values($others)]);
+    }
+
+    /**
      * @param class-string $contract
      * @param non-empty-list<string> $companies
      */
@@ -96,25 +107,19 @@ final class Channel
     /** Always the first company. The next ones are there for when it does not work. */
     public function failover(): self
     {
-        $this->balancing = $this->balancing->failover();
-
-        return $this;
+        return $this->sharedBy($this->balancing->failover());
     }
 
     /** Not the same quantity for each company: `->weights(70, 30)`. */
     public function weights(int ...$weights): self
     {
-        $this->balancing = $this->balancing->weights(array_values($weights));
-
-        return $this;
+        return $this->sharedBy($this->balancing->weights(array_values($weights)));
     }
 
     /** The same person always has the same company, as long as it works. */
     public function sticky(): self
     {
-        $this->balancing = $this->balancing->sticky();
-
-        return $this;
+        return $this->sharedBy($this->balancing->sticky());
     }
 
     /** Only the phone numbers that begin so: `->forPrefix('+225', '+226')`. The first line that fits is used. */
@@ -130,6 +135,19 @@ final class Channel
 
         $this->prefixes = $prefixes;
         $this->balancing = $this->balancing->apartFor(implode(' ', $prefixes));
+
+        return $this;
+    }
+
+    private function sharedBy(LoadBalancing $balancing): self
+    {
+        if ($this->method === NotificationChannels::PUSH) {
+            throw new LogicException(
+                'Channel::push() only names the companies: each device says which one is its own (B32).',
+            );
+        }
+
+        $this->balancing = $balancing;
 
         return $this;
     }

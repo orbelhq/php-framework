@@ -52,7 +52,11 @@ final class ComponentsTest extends TestCase
             'Persistence', 'Routing', 'Validation',
         ],
         'Lock' => ['Cache', 'Clock', 'Observability', 'Persistence'],
-        'Notifications' => ['Application', 'Config', 'Domain', 'Http/Client', 'Jobs', 'Observability', 'Routing'],
+        // A device lasts as long as its session.
+        'Notifications' => [
+            'Application', 'Config', 'Domain', 'Http/Client', 'Http/Message', 'Jobs', 'Observability', 'Persistence',
+            'Routing', 'Security', 'Validation',
+        ],
         'Observability' => [],
         'Persistence' => ['Application', 'Decimal', 'Domain', 'Observability'],
         'Routing' => [

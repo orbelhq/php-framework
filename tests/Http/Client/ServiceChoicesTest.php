@@ -44,6 +44,26 @@ final class ServiceChoicesTest extends TestCase
         );
     }
 
+    public function testDoesAPartOnceInAllTheTriesOfAJob(): void
+    {
+        $choices = self::choices();
+        $done = [];
+        $keep = static function (array $services) use (&$kept): void {
+            $kept = $services;
+        };
+        $phone = static function () use ($choices, &$done): void {
+            $choices->once('phone', static function () use (&$done): void {
+                $done[] = 'phone';
+            });
+        };
+
+        $choices->during([], $keep, $phone);
+        self::assertSame(['phone' => 'done'], $kept);
+        $choices->during($kept, $keep, $phone);
+
+        self::assertSame(['phone'], $done);
+    }
+
     public function testRemembersNothingOutsideOfAJob(): void
     {
         $choices = self::choices();

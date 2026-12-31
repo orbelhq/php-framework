@@ -23,16 +23,17 @@ final readonly class Notifier
     /**
      * @param Closure(class-string): object $build gives a company, the same one each time
      * @param ?Sender $otherwise for a channel of the core that no company carries
+     * @param ?Sender $pushes null when no company carries them
      */
     public function __construct(
         private DeclaredChannels $channels,
         Closure $build,
         private ?Sender $otherwise,
+        ?Sender $pushes = null,
     ) {
-        $this->senders = array_map(
-            static fn(array $lines): Sender => new ProviderSender($lines, $build),
-            $channels->byMethod,
-        );
+        $others = array_diff_key($channels->byMethod, [NotificationChannels::PUSH => true]);
+        $this->senders = array_filter([NotificationChannels::PUSH => $pushes])
+            + array_map(static fn(array $lines): Sender => new ProviderSender($lines, $build), $others);
     }
 
     /** @return Closure(mixed): void what to do with each message of this channel */
@@ -69,6 +70,7 @@ final readonly class Notifier
         $notification = ShortName::of($channel->action);
         [$line, $company] = match ($channel->method) {
             NotificationChannels::EMAIL => ['Channel::email(ResendEmail::class)', 'implements EmailProvider'],
+            NotificationChannels::PUSH => ['Channel::push(FirebasePush::class)', 'implements PushProvider'],
             NotificationChannels::SMS => ['Channel::sms(OrangeSms::class)', 'implements SmsProvider'],
             default => ["Channel::add('{$channel->method}', …)", 'has a method send() that receives this message'],
         };

@@ -11,7 +11,9 @@ use Orbel\Jobs\DeclaredJob;
 use Orbel\Jobs\Listeners;
 use Orbel\Jobs\Schedules;
 use Orbel\Notifications\DeclaredChannels;
+use Orbel\Notifications\DeviceRoutes;
 use Orbel\Notifications\NotificationJobs;
+use Orbel\Notifications\PushAddresses;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Routing\Feature;
 use Orbel\Routing\Route;
@@ -43,6 +45,9 @@ final readonly class ProjectNeeds
     /** @var ?class-string<UserProvider> the class that saves the new passwords */
     public ?string $userProvider;
 
+    /** @var ?class-string<PushAddresses> null when the core keeps the devices */
+    public ?string $pushAddresses;
+
     /** @var list<Route> with the ones that the core adds */
     public array $routes;
 
@@ -67,20 +72,37 @@ final readonly class ProjectNeeds
         $this->storesFiles = $project->calls('Files', 'Files')
             || $project->calls('Files', 'UploadedFile')
             || $project->calls('Domain', 'FileId');
-        $this->userProvider = self::userProvider($project->infrastructureOf(UserProvider::class));
+        $this->userProvider = $project->ownClassOf(UserProvider::class, 'J64');
+        $this->pushAddresses = $project->ownClassOf(PushAddresses::class, 'B33');
         $entryPoints = new EntryPoints($project->root);
+        $this->channels = $entryPoints->channels();
         $files = $entryPoints->routeFiles();
         $routes = array_merge(...array_column($files, 'routes'));
         $this->globalMiddlewares = self::globalMiddlewares($files);
         $this->acceptsApiKeys = ApiKeyRoutes::areNeededBy($routes);
         $this->acceptsSignedRequests = ApiKeyRoutes::acceptSignedRequests($routes);
-        $this->routes = $this->opensSessions
-            ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
-            : SessionRoutes::refuseUnreachable($routes);
+        $this->routes = $this->withRoutesOfTheCore($routes);
         $this->features = Feature::namesIn($this->routes);
-        $this->channels = $entryPoints->channels();
         $this->listeners = $this->listeners($entryPoints);
         $this->schedules = Schedules::of($entryPoints->schedules(), $this->listeners);
+    }
+
+    /**
+     * @param list<Route> $routes the ones of the project
+     * @return list<Route>
+     */
+    private function withRoutesOfTheCore(array $routes): array
+    {
+        $routes = $this->keepsDevices() ? DeviceRoutes::addTo($routes) : $routes;
+
+        return $this->opensSessions
+            ? SessionRoutes::addTo(ApiKeyRoutes::addTo($routes))
+            : SessionRoutes::refuseUnreachable($routes);
+    }
+
+    private function keepsDevices(): bool
+    {
+        return $this->pushAddresses === null && $this->channels->pushCompanies() !== null;
     }
 
     private function listeners(EntryPoints $entryPoints): Listeners
@@ -121,8 +143,17 @@ final readonly class ProjectNeeds
             ...($this->acceptsApiKeys ? [TableModel::ApiKeys] : []),
             ...($this->acceptsSignedRequests ? [TableModel::SignatureNonces] : []),
             ...($this->storesFiles ? [TableModel::StoredFiles] : []),
-            ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
+            ...$this->tablesOfTheJobs(),
             ...($this->opensSessions ? $this->tablesOfTheSessions() : []),
+        ];
+    }
+
+    /** @return list<TableModel> */
+    private function tablesOfTheJobs(): array
+    {
+        return [
+            ...($this->jobs() === [] ? [] : [TableModel::BackgroundJobs]),
+            ...($this->keepsDevices() ? [TableModel::PushDevices] : []),
         ];
     }
 
@@ -173,16 +204,5 @@ final readonly class ProjectNeeds
         }
 
         return $found[0]->globalMiddlewares ?? [];
-    }
-
-    /**
-     * @param list<class-string<UserProvider>> $found
-     * @return ?class-string<UserProvider>
-     */
-    private static function userProvider(array $found): ?string
-    {
-        return count($found) < 2 ? array_first($found) : throw new LogicException(
-            implode(' and ', $found) . ' implement UserProvider. Keep one (J64).',
-        );
     }
 }

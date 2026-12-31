@@ -22,7 +22,9 @@ final readonly class NotificationChannels
 
     public const string SMS = 'toSms';
 
-    private const array OF_THE_CORE = [self::EMAIL, self::SMS];
+    public const string PUSH = 'toPush';
+
+    private const array OF_THE_CORE = [self::EMAIL, self::SMS, self::PUSH];
 
     public static function isAName(string $method): bool
     {

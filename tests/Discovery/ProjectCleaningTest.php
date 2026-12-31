@@ -63,6 +63,17 @@ final class ProjectCleaningTest extends TestCase
         self::assertSame([], self::tablesWithALine($base, ['api_keys', 'signature_nonces']));
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEmptiesTheDevicesWhoseSessionIsOver(string $server): void
+    {
+        $line = "('token', 'ada', 'phone', 'echo', '" . self::OLD . "')";
+        $base = self::baseWith(['push_devices' => $line], 'newsroom', $server);
+
+        self::cleaning('newsroom', ['DATABASE_URL' => $base->address])->runWhenDue();
+
+        self::assertSame([], self::tablesWithALine($base, ['push_devices']));
+    }
+
     /** The clock of the server that cleans can be ahead. */
     public function testKeepsANonceThatJustEnded(): void
     {

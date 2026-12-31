@@ -6,6 +6,7 @@ namespace Orbel\Security;
 
 use DateTimeImmutable;
 use Orbel\Persistence\OldRows;
+use Orbel\Persistence\Row;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement;
 use Orbel\Persistence\Transaction;
@@ -62,6 +63,15 @@ final readonly class SqlSessions implements SessionStore
         $rows = $this->reads->rows(Statement::of(self::HOLDER, [$tokenHash, $now]));
 
         return $rows === [] ? null : new SignedInUser($rows[0]->text('user_id'), $rows[0]->time('created_at'));
+    }
+
+    #[Override]
+    public function openOf(string $userId, DateTimeImmutable $now): array
+    {
+        $open = 'SELECT token_hash FROM user_sessions WHERE user_id = ? AND ' . self::IS_OPEN;
+        $rows = $this->reads->rows(Statement::of($open, [$userId, $now]));
+
+        return array_map(static fn(Row $row): string => $row->text('token_hash'), $rows);
     }
 
     #[Override]

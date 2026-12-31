@@ -18,7 +18,7 @@ use Throwable;
 
 final class RoundRobinTest extends TestCase
 {
-    /** @var array<int, string> what the job in progress keeps */
+    /** @var array<string> what the job in progress keeps */
     private array $kept = [];
 
     #[Override]

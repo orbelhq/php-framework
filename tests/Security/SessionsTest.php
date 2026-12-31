@@ -29,6 +29,19 @@ final class SessionsTest extends TestCase
         self::assertSame('', $counter->holder($session->token));
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testNamesTheOpenSessionsOfAUser(string $server): void
+    {
+        $counter = SessionCounter::on(TestDatabase::withCrates($server));
+        $counter->signIn('ada');
+        $counter->clock->advance('1 day');
+        $last = $counter->signIn('ada')->token;
+        $counter->signIn('tom');
+        $counter->clock->advance('1 day');
+
+        self::assertSame([hash('sha256', $last)], $counter->stored->openOf('ada', $counter->clock->now()));
+    }
+
     public function testDrawsATokenOf256Bits(): void
     {
         $counter = SessionCounter::on(TestDatabase::withCrates('sqlite:'));

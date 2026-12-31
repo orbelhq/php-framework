@@ -42,7 +42,7 @@ final readonly class SessionCounter
     private function __construct(
         private TestDatabase $database,
         public MovingClock $clock,
-        SessionStore $stored,
+        public SessionStore $stored,
         ChosenSessionStore $store,
         ?UserProvider $users = null,
     ) {
