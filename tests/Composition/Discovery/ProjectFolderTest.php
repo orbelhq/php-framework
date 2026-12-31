@@ -181,7 +181,7 @@ final class ProjectFolderTest extends TestCase
     #[TestWith(['use Orbel\Http\{Webhooks\Webhook};', false], 'in a group, beside it')]
     #[TestWith(['use Orbel\Http; Http\Webhooks\Webhook::receive($address);', false], 'by the folder above, beside it')]
     #[TestWith(['use Orbel\Http; use App\Webhooks;', false], 'another class with its name')]
-    #[TestWith(['use Orbel\Http\{Webhooks}; Webhooks\Webhook::receive($address);', false], 'beside it, by its folder in a group')]
+    #[TestWith(['use Orbel\Http\{Webhooks}; Webhooks\Webhook::receive($address);', false], 'beside it, by a group')]
     public function testFindsAClassInsideTwoFolders(string $code, bool $calls): void
     {
         $project = NewProject::with('src/Shop/Application/SendOrder.php', "<?php {$code}");
