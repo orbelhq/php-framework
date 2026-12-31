@@ -1,6 +1,6 @@
 {
     "name": "orbel/discovery",
-    "description": "Finds the classes of a project in its folders, and what they use of the core.",
+    "description": "Finds what a project wrote in its folders, and what it uses of the core.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",
@@ -29,26 +29,16 @@
         "php": ">=8.5",
         "orbel/api-keys": "^4.0",
         "orbel/application": "^4.0",
-        "orbel/cache": "^4.0",
         "orbel/config": "^4.0",
-        "orbel/console": "^4.0",
         "orbel/domain": "^4.0",
         "orbel/files": "^4.0",
-        "orbel/filesystem": "^4.0",
-        "orbel/http-client": "^4.0",
-        "orbel/http-message": "^4.0",
-        "orbel/http-server": "^4.0",
         "orbel/jobs": "^4.0",
-        "orbel/lock": "^4.0",
         "orbel/notifications": "^4.0",
-        "orbel/observability": "^4.0",
-        "orbel/open-api": "^4.0",
         "orbel/package": "^4.0",
         "orbel/persistence": "^4.0",
         "orbel/routing": "^4.0",
         "orbel/security": "^4.0",
-        "orbel/webhooks": "^4.0",
-        "psr/clock": "^1.0"
+        "orbel/webhooks": "^4.0"
     },
     "autoload": {
         "psr-4": {

@@ -6,7 +6,7 @@ namespace Orbel\Tests\Console;
 
 use InvalidArgumentException;
 use Orbel\Console\FeatureCommand;
-use Orbel\Routing\FeatureStore;
+use Orbel\Routing\Features\FeatureStore;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;

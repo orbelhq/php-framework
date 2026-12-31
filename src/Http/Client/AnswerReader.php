@@ -7,8 +7,8 @@ namespace Orbel\Http\Client;
 use Orbel\Validation\Fault;
 use Orbel\Validation\Faults;
 use Orbel\Validation\FieldPath;
-use Orbel\Validation\ObjectReader;
-use Orbel\Validation\TypeReader;
+use Orbel\Validation\Reader\ObjectReader;
+use Orbel\Validation\Reader\TypeReader;
 use SensitiveParameter;
 
 /**

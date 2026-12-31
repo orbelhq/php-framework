@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
-use Orbel\Observability\FailureExport;
+use Orbel\Observability\Export\FailureExport;
+use Orbel\Observability\Export\SentryAddress;
 use Orbel\Observability\Log;
-use Orbel\Observability\Logger;
-use Orbel\Observability\SentryAddress;
+use Orbel\Observability\Logging\Logger;
 
 /** What waits for Sentry in the program that runs the tests. */
 final readonly class Reports

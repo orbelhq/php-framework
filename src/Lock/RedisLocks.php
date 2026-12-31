@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Lock;
 
-use Orbel\Cache\RedisClient;
-use Orbel\Cache\RedisUnavailable;
+use Orbel\Redis\RedisClient;
+use Orbel\Redis\RedisUnavailable;
 use Override;
 use Redis;
 

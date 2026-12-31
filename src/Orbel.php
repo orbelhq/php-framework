@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Orbel;
 
+use Orbel\Composition\ProjectServers;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Commands;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectServers;
 use Orbel\Observability\Log;
-use Orbel\Observability\StartStep;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\StartStep;
+use Orbel\Observability\Metrics\Steps;
 
 final class Orbel
 {

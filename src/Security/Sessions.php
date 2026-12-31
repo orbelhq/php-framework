@@ -6,6 +6,12 @@ namespace Orbel\Security;
 
 use LogicException;
 use Orbel\Application\Caller;
+use Orbel\Security\Session\OpenAccess;
+use Orbel\Security\Session\SessionOpener;
+use Orbel\Security\SignIn\PendingSignIn;
+use Orbel\Security\SignIn\Proof;
+use Orbel\Security\SignIn\SecondProofs;
+use Orbel\Security\SignIn\SignInMethod;
 
 final readonly class Sessions
 {

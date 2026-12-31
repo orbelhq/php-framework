@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Engine\Sqlite;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;

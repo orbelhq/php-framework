@@ -11,8 +11,8 @@ use Orbel\Application\Caller;
 use Orbel\Container\Container;
 use Orbel\Decimal\Decimal;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Security\ListSessions;
-use Orbel\Security\SessionList;
+use Orbel\Security\Session\ListSessions;
+use Orbel\Security\Session\SessionList;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Witness\Parcels\Application\RemoveParcel;
@@ -130,7 +130,7 @@ final class ContainerTest extends TestCase
         $container = new Container(new ProjectFolder(__DIR__ . '/Workshop'), [], inner: [ListSessions::class => $list]);
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Spy asks for Orbel\Security\ListSessions, that the core keeps');
+        $this->expectExceptionMessage('Spy asks for Orbel\Security\Session\ListSessions, that the core keeps');
 
         $container->get(self::classAsking('Spy', ListSessions::class));
     }

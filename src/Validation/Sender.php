@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Validation;
 
 use Orbel\Domain\SnakeCase;
+use Orbel\Validation\Reader\DigitsReader;
+use Orbel\Validation\Reader\TextReader;
+use Orbel\Validation\Reader\ValueReader;
 use stdClass;
 
 /**

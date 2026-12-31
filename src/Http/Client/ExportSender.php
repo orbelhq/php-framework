@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use LogicException;
-use Orbel\Observability\Export;
-use Orbel\Observability\ExportMessage;
+use Orbel\Observability\Export\Export;
+use Orbel\Observability\Export\ExportMessage;
 
 /**
  * Sends what observes the program, away from the threads that answer (O25). What a service refuses is lost.

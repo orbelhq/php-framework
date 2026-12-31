@@ -6,7 +6,7 @@ namespace Orbel\Files;
 
 use Closure;
 use Orbel\Persistence\Removable;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Override;
 
 /**

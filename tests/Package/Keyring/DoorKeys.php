@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Package\Keyring;
 
 use Orbel\Persistence\Migration\Renewal;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Security\AccountPart;
 use Override;
 

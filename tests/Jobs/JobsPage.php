@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Jobs;
 
-use Orbel\Jobs\JobMetrics;
-use Orbel\Observability\Metrics;
-use Orbel\Observability\MetricsPage;
+use Orbel\Jobs\Queue\JobMetrics;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Observability\Metrics\MetricsPage;
 use Orbel\Tests\Persistence\TestDatabase;
 
 final class JobsPage

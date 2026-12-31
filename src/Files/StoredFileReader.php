@@ -6,7 +6,7 @@ namespace Orbel\Files;
 
 use Orbel\Domain\FileId;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 
 /** @internal */
 final readonly class StoredFileReader

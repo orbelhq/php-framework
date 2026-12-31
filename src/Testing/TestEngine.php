@@ -11,8 +11,8 @@ use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Isolation;
-use Orbel\Persistence\PageCursor;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\PageCursor;
+use Orbel\Persistence\Statement\Statement;
 use Override;
 use Psr\Clock\ClockInterface;
 

@@ -6,6 +6,10 @@ namespace Orbel\Routing;
 
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
+use Orbel\Routing\Features\Features;
+use Orbel\Routing\Matching\NodeMatch;
+use Orbel\Routing\Matching\RouteMatch;
+use Orbel\Routing\Matching\RouteNode;
 
 /** @internal */
 final readonly class Router

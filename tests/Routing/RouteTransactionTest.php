@@ -6,7 +6,7 @@ namespace Orbel\Tests\Routing;
 
 use Closure;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteTransaction;

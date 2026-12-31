@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Jobs;
 
 use LogicException;
+use Orbel\Application\ActionMethod;
 use Orbel\Clock\Duration;
 use Orbel\Domain\ShortName;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Isolation;
-use Orbel\Routing\ActionMethod;
 
 /** What a project says about an action that no caller asks for. */
 abstract class DeclaredJob

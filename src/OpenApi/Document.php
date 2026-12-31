@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\OpenApi;
 
-use Orbel\Routing\ActionMethod;
+use Orbel\Application\ActionMethod;
 use Orbel\Routing\Route;
-use Orbel\Validation\NamedSchemas;
+use Orbel\Validation\Schema\NamedSchemas;
 
 /**
  * Writes the documentation of a project from its routes, with OpenAPI 3.1 (H11).

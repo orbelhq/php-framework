@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
-use Orbel\Persistence\Outbox;
+use Orbel\Persistence\Aggregate\Outbox;
 use Override;
 
 final class SentEvents implements Outbox

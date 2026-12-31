@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use APCUIterator;
-use Orbel\Observability\Metric;
-use Orbel\Observability\Metrics;
+use Orbel\Observability\Metrics\Metric;
+use Orbel\Observability\Metrics\Metrics;
 
 /**
  * Stops calling a service that does not work, for all the threads of this server (B24).

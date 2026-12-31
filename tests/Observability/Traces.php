@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Observability;
 
-use Orbel\Observability\ServiceResource;
-use Orbel\Observability\TraceExport;
-use Orbel\Observability\Tracer;
+use Orbel\Observability\Export\ServiceResource;
+use Orbel\Observability\Export\TraceExport;
+use Orbel\Observability\Tracing\Tracer;
 use RuntimeException;
 
 /** What waits for the service that receives the traces of the program that runs the tests. */

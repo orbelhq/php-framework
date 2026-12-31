@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Message\Request;
-use Orbel\Http\Server\RateLimiter;
+use Orbel\Http\Server\Limits\RateLimiter;
 use Orbel\Http\Server\RequestScope;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
+use Orbel\Routing\Matching\RouteMatch;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
-use Orbel\Routing\RouteMatch;
-use Orbel\Security\Counters;
+use Orbel\Security\Limits\Counters;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Routing\Library\AddBook;
 use RuntimeException;

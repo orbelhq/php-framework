@@ -33,6 +33,7 @@
         "orbel/application": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",
+        "orbel/redis": "^4.0",
         "psr/simple-cache": "^3.0"
     },
     "autoload": {

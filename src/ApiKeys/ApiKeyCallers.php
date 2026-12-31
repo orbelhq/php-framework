@@ -11,8 +11,8 @@ use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Row;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Statement;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Statement\Statement;
+use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Security\Authentication;
 use Orbel\Security\Program;
 

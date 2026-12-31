@@ -9,7 +9,7 @@ use Orbel\Files\ReceivedFile;
 use Orbel\Files\TemporaryFile;
 use Orbel\Files\UploadedFile;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 
 /** What an action or a sudden stop leaves in a database. */

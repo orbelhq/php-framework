@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Package\Keyring;
 
 use Orbel\Application\Caller;
-use Orbel\Persistence\Outbox;
+use Orbel\Persistence\Aggregate\Outbox;
 use Orbel\Security\Sessions;
 
 final readonly class LoseKey

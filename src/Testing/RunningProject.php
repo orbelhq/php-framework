@@ -10,7 +10,7 @@ use Orbel\Application\View;
 use Orbel\Domain\ShortName;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
 
 /**
  * Does what the callers of a test ask, and fails when the project calls a real service.

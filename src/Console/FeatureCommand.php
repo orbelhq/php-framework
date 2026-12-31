@@ -6,8 +6,8 @@ namespace Orbel\Console;
 
 use Closure;
 use InvalidArgumentException;
-use Orbel\Routing\FeatureChange;
-use Orbel\Routing\FeatureStore;
+use Orbel\Routing\Features\FeatureChange;
+use Orbel\Routing\Features\FeatureStore;
 use Override;
 use Psr\Clock\ClockInterface;
 

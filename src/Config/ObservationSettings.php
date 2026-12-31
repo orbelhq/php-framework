@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Config;
 
-use Orbel\Observability\FailureExport;
-use Orbel\Observability\HiddenFields;
-use Orbel\Observability\Level;
-use Orbel\Observability\Logger;
-use Orbel\Observability\Output;
-use Orbel\Observability\SentryAddress;
-use Orbel\Observability\ServiceResource;
-use Orbel\Observability\TraceExport;
+use Orbel\Observability\Export\FailureExport;
+use Orbel\Observability\Export\SentryAddress;
+use Orbel\Observability\Export\ServiceResource;
+use Orbel\Observability\Export\TraceExport;
+use Orbel\Observability\Logging\HiddenFields;
+use Orbel\Observability\Logging\Level;
+use Orbel\Observability\Logging\Logger;
+use Orbel\Observability\Logging\Output;
 
 /**
  * What the program tells about itself.

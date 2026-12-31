@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Orbel\Tests\Package\Keyring;
 
 use Orbel\Application\Caller;
-use Orbel\Persistence\Transaction;
-use Orbel\Security\Counter;
-use Orbel\Security\Limit;
-use Orbel\Security\SecondProofs;
-use Orbel\Security\TooManyRequests;
+use Orbel\Persistence\Transaction\Transaction;
+use Orbel\Security\Limits\Counter;
+use Orbel\Security\Limits\Limit;
+use Orbel\Security\Limits\TooManyRequests;
+use Orbel\Security\SignIn\SecondProofs;
 
 /** What a package does before somebody adds a first second proof. */
 final readonly class AddSecondKey

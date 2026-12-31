@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence\Engine;
 
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Override;
 use PgSql\Connection as Link;
 use PgSql\Result as Answer;

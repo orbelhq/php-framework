@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Client;
 
-use Orbel\Observability\Metric;
-use Orbel\Observability\Metrics;
+use Orbel\Observability\Metrics\Metric;
+use Orbel\Observability\Metrics\Metrics;
 
 /**
  * Measures how long each service takes to answer (B26).

@@ -7,10 +7,10 @@ namespace Orbel\Files;
 use Closure;
 use Orbel\Domain\FileId;
 use Orbel\Observability\Log;
-use Orbel\Persistence\AggregateFiles;
+use Orbel\Persistence\Aggregate\AggregateFiles;
+use Orbel\Persistence\Aggregate\TableWriter;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\TableWriter;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 use Override;
 use Throwable;
 

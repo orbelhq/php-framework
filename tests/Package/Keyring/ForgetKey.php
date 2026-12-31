@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Package\Keyring;
 
 use Orbel\Application\Caller;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 
 final readonly class ForgetKey
 {

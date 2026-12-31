@@ -7,7 +7,7 @@ namespace Orbel\Tests\Persistence\Engine;
 use Closure;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;

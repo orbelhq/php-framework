@@ -6,6 +6,7 @@ namespace Orbel\Notifications;
 
 use Closure;
 use LogicException;
+use Orbel\Notifications\Push\PushCompanies;
 
 /**
  * The lines of the file `Channels.php` of a project.

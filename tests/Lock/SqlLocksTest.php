@@ -6,7 +6,7 @@ namespace Orbel\Tests\Lock;
 
 use Orbel\Lock\SqlLocks;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;

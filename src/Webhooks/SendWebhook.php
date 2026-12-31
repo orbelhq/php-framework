@@ -7,8 +7,8 @@ namespace Orbel\Webhooks;
 use Orbel\Application\Caller;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Client\ServiceFailed;
-use Orbel\Persistence\Outbox;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Aggregate\Outbox;
+use Orbel\Persistence\Transaction\Transaction;
 
 /** @internal */
 final readonly class SendWebhook

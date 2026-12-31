@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Orbel\Tests\Http\Server\Body;
+
+use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Http\Message\Problem;
+use Orbel\Tests\Http\Server\LargeRequests;
+use Orbel\Tests\Http\Server\Site;
+use Orbel\Tests\Http\Server\WebhookSite;
+use PHPUnit\Framework\TestCase;
+
+final class LargeBodiesTest extends TestCase
+{
+    private const int USUAL = 65_536;
+
+    public function testServesEightLargeBodiesAtOnce(): void
+    {
+        self::assertSame(200, LargeRequests::atOnce(8, self::USUAL + 1)->status);
+    }
+
+    public function testRefusesOneMoreAfterThreeSeconds(): void
+    {
+        $site = new Site(static fn(): mixed => require __DIR__ . '/../../../Routing/Library/BookRoutes.php');
+        $body = '{"title":"' . str_repeat('a', self::USUAL) . '"}';
+        $start = hrtime(true);
+
+        $response = LargeRequests::atOnce(8, self::USUAL + 1, static fn(): OutgoingResponse
+            => $site->call('POST /v1/books', $body));
+
+        self::assertSame([503, '1'], [$response->status, $response->headers['Retry-After'] ?? '']);
+        self::assertEqualsWithDelta(3, (hrtime(true) - $start) / 1e9, 0.5);
+    }
+
+    public function testMakesALargeWebhookWaitBeforeItsSignatureIsChecked(): void
+    {
+        $webhooks = WebhookSite::inMemory();
+        $body = str_repeat('a', self::USUAL + 1);
+
+        $response = LargeRequests::atOnce(8, self::USUAL + 1, static fn(): OutgoingResponse
+            => $webhooks->site->call('POST /v1/webhooks/crates', $body));
+
+        self::assertSame(503, $response->status);
+    }
+
+    public function testKeepsThePlaceOfALargeWebhookDuringItsAction(): void
+    {
+        $body = '{"type":"crate.moved","data":{"note":"Up"},"others":"' . str_repeat('a', self::USUAL) . '"}';
+
+        self::assertSame(503, WebhookSite::inMemory()->send($body)->status);
+    }
+
+    public function testNeverCountsAUsualBody(): void
+    {
+        self::assertSame(200, LargeRequests::atOnce(20, self::USUAL)->status);
+    }
+
+    public function testRefusesABodyThatIsTooLargeBeforeItWaits(): void
+    {
+        try {
+            LargeRequests::atOnce(1, LargeRequests::LARGEST + 1);
+            self::fail('It is served.');
+        } catch (Problem $refusal) {
+            self::assertSame('too_large', $refusal->errorCode);
+        }
+    }
+}

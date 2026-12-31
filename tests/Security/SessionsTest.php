@@ -6,11 +6,12 @@ namespace Orbel\Tests\Security;
 
 use LogicException;
 use Orbel\Application\Caller;
+use Orbel\Security\Session\SqlSessions;
 use Orbel\Security\SessionStart;
-use Orbel\Security\SqlSessions;
 use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Security\Session\SessionCounter;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

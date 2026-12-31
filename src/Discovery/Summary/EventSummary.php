@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Discovery\Summary;
 
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Jobs\EventFields;
+use Orbel\Jobs\Events\EventFields;
 
 /** @internal */
 final readonly class EventSummary

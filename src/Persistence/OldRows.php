@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence;
 
+use Orbel\Persistence\Transaction\Transaction;
 use Override;
 
 /**

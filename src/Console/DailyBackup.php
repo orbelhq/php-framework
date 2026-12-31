@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use Closure;
-use Orbel\Jobs\WorkerSignals;
+use Orbel\Jobs\Execution\WorkerSignals;
 use Orbel\Persistence\Backup\BackupAges;
 use Throwable;
 

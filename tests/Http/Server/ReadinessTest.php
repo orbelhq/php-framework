@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server;
 
 use Orbel\Http\Server\Readiness;
-use Orbel\Observability\Metrics;
-use Orbel\Persistence\Connection;
-use Orbel\Persistence\DatabaseCheck;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Persistence\Connection\Connection;
+use Orbel\Persistence\Connection\DatabaseCheck;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Routing\Route;

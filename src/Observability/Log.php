@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Observability;
 
 use Closure;
+use Orbel\Observability\Export\FailureReport;
+use Orbel\Observability\Logging\ExceptionFields;
+use Orbel\Observability\Logging\FatalErrorFields;
+use Orbel\Observability\Logging\Level;
+use Orbel\Observability\Logging\Logger;
+use Orbel\Observability\Logging\LogRecord;
+use Orbel\Observability\Logging\Output;
 use Throwable;
 
 /**

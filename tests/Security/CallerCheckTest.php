@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Security;
 
-use Orbel\Tests\Cache\TestRedis;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Redis\TestRedis;
+use Orbel\Tests\Security\Session\SessionCounter;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;

@@ -1,6 +1,6 @@
 {
     "name": "orbel/application",
-    "description": "What the actions and the reads of a project receive and give back.",
+    "description": "The actions of a project: their method, and what they receive and give back.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",

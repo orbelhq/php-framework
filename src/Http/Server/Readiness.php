@@ -7,8 +7,8 @@ namespace Orbel\Http\Server;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
 use Orbel\Observability\Log;
-use Orbel\Persistence\DatabaseCheck;
-use Orbel\Security\ChosenSessionStore;
+use Orbel\Persistence\Connection\DatabaseCheck;
+use Orbel\Security\Session\ChosenSessionStore;
 use Throwable;
 
 /** @internal */

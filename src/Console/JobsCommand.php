@@ -6,13 +6,13 @@ namespace Orbel\Console;
 
 use Closure;
 use InvalidArgumentException;
-use Orbel\Jobs\JobDecisions;
-use Orbel\Jobs\JobGroup;
-use Orbel\Jobs\KnownJobs;
-use Orbel\Jobs\RequestedRuns;
+use Orbel\Jobs\Queue\JobDecisions;
+use Orbel\Jobs\Queue\JobGroup;
+use Orbel\Jobs\Queue\KnownJobs;
+use Orbel\Jobs\Queue\StoredJob;
+use Orbel\Jobs\Queue\StoredJobs;
 use Orbel\Jobs\Schedule;
-use Orbel\Jobs\StoredJob;
-use Orbel\Jobs\StoredJobs;
+use Orbel\Jobs\Scheduling\RequestedRuns;
 use Override;
 
 /** @internal */

@@ -6,12 +6,12 @@ namespace Orbel\Tests\Observability;
 
 use DateTimeImmutable;
 use LogicException;
-use Orbel\Observability\HiddenFields;
-use Orbel\Observability\Level;
+use Orbel\Observability\Export\ServiceResource;
 use Orbel\Observability\Log;
-use Orbel\Observability\Logger;
-use Orbel\Observability\Output;
-use Orbel\Observability\ServiceResource;
+use Orbel\Observability\Logging\HiddenFields;
+use Orbel\Observability\Logging\Level;
+use Orbel\Observability\Logging\Logger;
+use Orbel\Observability\Logging\Output;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;

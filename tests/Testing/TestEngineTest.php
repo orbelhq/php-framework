@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Orbel\Tests\Testing;
 
 use Closure;
-use Orbel\Persistence\DatabaseUrl;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Engine\ScalarQuery;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
-use Orbel\Persistence\OrderByClause;
-use Orbel\Persistence\PageCursor;
 use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement\OrderByClause;
+use Orbel\Persistence\Statement\PageCursor;
 use Orbel\Testing\TestClock;
 use Orbel\Testing\TestEngine;
 use Orbel\Tests\Persistence\TestDatabase;

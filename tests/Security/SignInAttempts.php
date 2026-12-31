@@ -6,7 +6,7 @@ namespace Orbel\Tests\Security;
 
 use Closure;
 use Orbel\Application\Caller;
-use Orbel\Security\AccountProtection;
+use Orbel\Security\SignIn\AccountProtection;
 use Orbel\Security\WrongCredentials;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;

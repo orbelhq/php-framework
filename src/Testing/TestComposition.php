@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Orbel\Testing;
 
 use LogicException;
+use Orbel\Composition\ProjectServers;
+use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\ProjectServers;
-use Orbel\Discovery\Substitutes;
 use Orbel\Http\Client\Client;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Server\App;
 use Orbel\Observability\Log;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
 use Orbel\Persistence\Engine\Engine;
 use Psr\Clock\ClockInterface;
 

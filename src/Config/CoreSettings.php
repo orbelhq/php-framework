@@ -6,7 +6,6 @@ namespace Orbel\Config;
 
 use InvalidArgumentException;
 use Orbel\Observability\Log;
-use Orbel\Observability\MemoryLimit;
 
 /** @internal */
 final readonly class CoreSettings

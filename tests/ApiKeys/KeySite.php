@@ -6,7 +6,7 @@ namespace Orbel\Tests\ApiKeys;
 
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Persistence\Row;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
 use RuntimeException;

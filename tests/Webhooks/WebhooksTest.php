@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Webhooks;
 
 use LogicException;
-use Orbel\Jobs\EventReader;
+use Orbel\Application\ActionMethod;
+use Orbel\Jobs\Events\EventReader;
 use Orbel\Persistence\Row;
-use Orbel\Routing\ActionMethod;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Webhooks\SendingKeys;
 use Orbel\Webhooks\SendWebhook;

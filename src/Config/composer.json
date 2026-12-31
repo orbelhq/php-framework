@@ -1,6 +1,6 @@
 {
     "name": "orbel/config",
-    "description": "The settings of a program, read and checked when it starts.",
+    "description": "The settings of a program and its memory, read and checked when it starts.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://orbelhq.com",

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Console;
 
 use InvalidArgumentException;
-use Orbel\Routing\ActionMethod;
-use Orbel\Routing\NamedArguments;
+use Orbel\Application\ActionMethod;
 use Orbel\Validation\Fault;
 use Orbel\Validation\Faults;
 use Orbel\Validation\FieldPath;
-use Orbel\Validation\TypeReader;
+use Orbel\Validation\NamedArguments;
+use Orbel\Validation\Reader\TypeReader;
 
 /**
  * Reads the fields of an action, written as `name=value`.

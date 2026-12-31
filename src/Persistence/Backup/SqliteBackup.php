@@ -8,7 +8,7 @@ use Orbel\Persistence\Engine\PdoConnection;
 use Orbel\Persistence\Engine\ScalarQuery;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Engine\Sqlite;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 use Override;
 use PDO;
 use Pdo\Sqlite as Driver;

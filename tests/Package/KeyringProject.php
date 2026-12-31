@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Package;
 
+use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
 use Orbel\Discovery\ProjectFolder;
-use Orbel\Discovery\Substitutes;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
-use Orbel\Observability\Steps;
+use Orbel\Observability\Metrics\Steps;
 use Orbel\Persistence\Migration\TableModel;
 use Orbel\Persistence\Row;
 use Orbel\Tests\NewProject;

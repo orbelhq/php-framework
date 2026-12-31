@@ -9,7 +9,7 @@ use Bookshop\Orders\Application\OrderView;
 use Bookshop\Orders\Application\PlaceOrder;
 use LogicException;
 use Orbel\Http\Client\Http;
-use Orbel\Jobs\JobTimedOut;
+use Orbel\Jobs\Execution\JobTimedOut;
 use Orbel\Testing\RunningProject;
 use Orbel\Testing\TestComposition;
 use Orbel\Tests\Observability\Reader;

@@ -6,6 +6,7 @@ namespace Orbel\Tests\Cache;
 
 use Orbel\Cache\RedisStore;
 use Orbel\Tests\Observability\Reader;
+use Orbel\Tests\Redis\TestRedis;
 use PHPUnit\Framework\TestCase;
 
 final class RedisStoreTest extends TestCase

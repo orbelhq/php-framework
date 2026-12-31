@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Testing;
 
 use DateTimeImmutable;
-use Orbel\Security\BearerToken;
+use Orbel\Security\Session\BearerToken;
 use Orbel\Testing\TestUsers;
 use PHPUnit\Framework\TestCase;
 

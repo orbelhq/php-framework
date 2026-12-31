@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Orbel\Security;
 
 use Orbel\Application\Caller;
+use Orbel\Security\Session\BearerToken;
+use Orbel\Security\Session\SignedInUsers;
 use Psr\Clock\ClockInterface;
 
 /** @internal */

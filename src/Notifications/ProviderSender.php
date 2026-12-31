@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Notifications;
 
 use Closure;
+use Orbel\Application\ActionMethod;
 use Orbel\Http\Client\RoundRobin;
 use Orbel\Observability\Log;
-use Orbel\Routing\ActionMethod;
 use Override;
 
 /**

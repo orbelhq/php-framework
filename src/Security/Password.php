@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Security;
 
+use Orbel\Security\Limits\ConcurrencyLimit;
 use RuntimeException;
 use SensitiveParameter;
 

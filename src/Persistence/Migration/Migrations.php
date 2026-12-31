@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Migration;
 
 use Closure;
-use Orbel\Persistence\Connection;
+use Orbel\Persistence\Connection\Connection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Failure;
-use Orbel\Persistence\Retry;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
+use Orbel\Persistence\Transaction\Retry;
 use RuntimeException;
 
 /** @internal */

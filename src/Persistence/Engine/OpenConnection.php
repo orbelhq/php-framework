@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Persistence\Engine;
 
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 
 /**
  * What a driver of PHP gives, with the same words and the same error for each database.

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Routing;
 
 use Closure;
+use Orbel\Persistence\Connection\ReadSide;
 use Orbel\Persistence\Isolation;
-use Orbel\Persistence\ReadSide;
-use Orbel\Persistence\Transaction;
+use Orbel\Persistence\Transaction\Transaction;
 
 /**
  * Runs an action with the limit of time and the isolation that its route says.

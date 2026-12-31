@@ -6,7 +6,7 @@ namespace Orbel\Tests\Package\Keyring;
 
 use Orbel\Application\Caller;
 use Orbel\Persistence\Source;
-use Orbel\Persistence\Statement;
+use Orbel\Persistence\Statement\Statement;
 
 final readonly class CountKeys
 {
