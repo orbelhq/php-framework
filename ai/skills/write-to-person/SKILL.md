@@ -19,9 +19,9 @@ Code to follow: [example.md](example.md). It is in this skill, not in the projec
 | SMS, push | One class per company in `src/Notifications/Infrastructure/`, and one line beside them, in `Channels.php`. For a push, first `orbel add push`, which writes the table of the phones |
 
 6. In `Channels.php`, `Channel::sms(OrangeSms::class, MtnSms::class);` gives each its turn, and one that is stopped gives its message to the other. `->failover()` always begins with the first. `->forPrefix('+33')` keeps a line for the numbers that begin so; the last line has no `forPrefix`.
-7. Each new setting has a line in `.env.example`, and its value for the tests in `phpunit.xml`. On your machine, a channel without a company is shown in the terminal, and nothing leaves. On a server, it stops the start.
+7. Each new setting has a line in `.env.example`, and its value for the tests in `phpunit.xml`, except `EMAIL_URL` and `EMAIL_FROM`. On your machine, a channel without a company is shown in the terminal, and nothing leaves. On a server, it stops the start.
 
-Test what leaves with `Http::fake()` and `Http::sent()`, at the end of [example.md](example.md). An e-mail does not go through `Http`: without `EMAIL_URL` in `phpunit.xml`, the test finds it in what `runJobs()` prints. Then `orbel check` until `check: OK`.
+Test what leaves with `Http::fake()` and `Http::sent()`, at the end of [example.md](example.md). The e-mail of `EMAIL_URL` does not go through `Http`: do not put `EMAIL_URL` in `phpunit.xml`, and the test finds the e-mail in what `runJobs()` prints. The e-mail of a class of the project, `Channel::email(…)`, is in `Http::sent()`. Then `orbel check` until `check: OK`.
 
 ## Traps
 

@@ -15,7 +15,7 @@ Read the entity and its tests first. A word keeps the meaning that it already ha
 | A form that is the same everywhere, such as a phone number | A class of the domain that extends `ValueObject`, below | 422, its own code |
 | It can never be accepted, whatever the state | In the entity: a refusal that extends `Invalid` | 422, its own code |
 | The state or the time forbids it | In the entity: a refusal that extends `Conflict` | 409, its own code |
-| At most a number among many: three loans per person | The action counts with its repository, and gives the number to the entity, which refuses with a `Conflict`. The route ends with `->serializable()`: otherwise two requests can count at the same time | 409, its own code |
+| At most a number among many: three loans per person | The repository also receives `Reads`, and counts with `$this->reads->rows('SELECT COUNT(*) AS total FROM …', $borrowerId)`. The action gives the number to the entity, which refuses with a `Conflict`. Every line that can add one, route, listener or schedule, ends with `->serializable()`: otherwise two requests at once both count two, and both add the third | 409, its own code |
 | One only among many: one account per e-mail, one order per locker | A unique key in a migration, and a refusal that extends `Conflict`, below | 409, its own code |
 
 Write a limit in one place. The same number in the field and in the entity will differ one day.

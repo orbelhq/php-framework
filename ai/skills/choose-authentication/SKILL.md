@@ -22,7 +22,7 @@ The core keeps the session. The project keeps the people, in `src/Users/`: their
 | No second code after a PIN | `SignInMethod::mfa()->exceptAfter(SignInWithPin::class);` | the word of the person |
 | Anybody can open an account | `->createsAccount()` on the line | the word of the person, and a class of `src/Users/Infrastructure/` that implements `UserCreator`: its method `create(?string $email): string` saves the person and gives their identifier |
 
-4. No address creates an account: `orbel run CreateUser` does, and shows a temporary password once. When the person wants an address for it, `CreateUser` takes any role, `admin` included: only `->guard(AdminOnly::class)`, or an `Input` of its own without a role.
+4. Unless a line has `->createsAccount()`, no address creates an account: `orbel run CreateUser` does, and shows a temporary password once. When the person wants an address for it, it always has a guard and never `->public()`, because the answer holds the password. `CreateUser` accepts any role, `admin` included: `->guard(AdminOnly::class)`. For another guard, such as `TeamOnly`, write another action whose `Input` has no role. People who register alone need `->createsAccount()`.
 5. `AUTH_KEY` is a secret of 32 characters or more, only in the environment of the server.
 6. `orbel check`, then `orbel start`. A choice that cannot work stops the start, with a sentence that says what to write.
 

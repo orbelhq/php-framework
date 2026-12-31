@@ -17,7 +17,7 @@ Code to follow: [example.md](example.md), the receipts: written after each order
 | When an order is placed | `Listen::to('OrderPlaced', WriteReceipt::class);` in `ReceiptListeners.php` |
 | 24 hours later, if it is not paid | the same with `->after('24 hours')`. When it is paid in the meantime, the gesture of the entity changes nothing. A refusal there sets the work aside, as a failure that somebody must look at |
 | Every night | `Schedule::daily('03:00', SendReport::class)->timeZone('Europe/Paris');` in `ReceiptSchedules.php` |
-| Every night, for each old receipt | `Schedule::daily('03:00', ArchiveReceipt::class)->each(ReceiptQueries::class, 'listOldReceipts');` The query receives `Caller $caller` and gives identifiers, with `$this->reads->ids(…)` |
+| Every night, for each old receipt | `Schedule::daily('03:00', ArchiveReceipt::class)->each(ReceiptQueries::class, 'listOldReceipts');` The query receives only `Caller $caller`, has `#[ListOf(ReceiptId::class)]`, and gives identifiers with `$this->reads->ids(…)` |
 | Every 10 minutes, each Monday | `Schedule::every('10 minutes', …)`, `Schedule::cron('0 8 * * 1', …)` |
 
 5. **It calls a service**: an interface `ReceiptGateway` in `Application/`, its class `HttpReceiptGateway` with `Http::post(…)` in `Infrastructure/`, and `->outsideTransaction()` on the line that starts it. Its address is a setting: `$settings->text('RECEIPT_SERVICE_URL')`, a line in `.env.example`, and its value for the tests in `phpunit.xml`. Let a failure go up: the core tries again.

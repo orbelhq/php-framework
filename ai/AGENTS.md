@@ -17,7 +17,7 @@ A layer starts flat. Past about ten files, sort it by subject of the business, `
 - `migrations/`: the tables, those that the core needs too: `orbel new`, `orbel add` and `orbel update` write them. Never change a file that is there.
 - `tests/`: the same folders as `src/`. The classes are in `App\Tests\…`.
 - `.env.example`: the settings that the project needs, without a secret. The tests do not read it: a setting without which the start is refused has its value for the tests in `phpunit.xml`, `<env name="RECEIPT_SERVICE_URL" value="https://receipts.example.com"/>`.
-- `copied-code.json`: what `orbel add` copied, such as `src/Users`, and its version. The command writes it, and never you.
+- `copied-code.json`: what `orbel add` copied, such as `src/Users`, and its version. Only the command writes it: never change it.
 
 ## Rules
 - A layer uses only what is under it: entrypoints, then application, then domain. The domain uses PHP and the domain words of the core (`AggregateRoot`, `ValueObject`, `Identifier`, `Decimal`, `FileId`, `ListOf`, `Invalid`, `Conflict`, `Missing`): no SQL, no HTTP, no clock, no chance. It receives them as parameters.
