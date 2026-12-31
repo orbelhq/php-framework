@@ -94,6 +94,7 @@ final class SessionsTest extends TestCase
         $counter->signIn('tom');
         $counter->change("UPDATE user_sessions SET expires_at = '2026-01-01 00:00:00'");
         $counter->signIn('ada');
+        $counter->change("UPDATE user_sessions SET expires_at = '2099-01-01 00:00:00' WHERE user_id = 'ada'");
 
         SqlSessions::oldRows()->removeBatch($base->transaction);
 
