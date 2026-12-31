@@ -84,7 +84,7 @@ final class S3FileStoreTest extends TestCase
             'S3_SECRET_ACCESS_KEY' => 'a+secret/=',
             'ALLOWED_PRIVATE_HOSTS' => $address,
         ]);
-        $commands = CompositionRoot::commands($settings, new ProjectFolder(__DIR__ . '/../Witness/files'));
+        $commands = CompositionRoot::commands($settings, new ProjectFolder(dirname(__DIR__) . '/Witness/files'));
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('S3_BUCKET');
