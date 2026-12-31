@@ -66,6 +66,8 @@ final class TestComposition
         ProjectServers::checkSettings($this->settings->core);
         Log::start($this->settings->core->observation->logger());
         Http::stopFaking();
+        // The limits and the paused services of one test never reach the next one.
+        apcu_clear_cache();
     }
 
     /** @param class-string $contract */

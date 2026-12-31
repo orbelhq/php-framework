@@ -22,6 +22,10 @@ final readonly class CronRecurrence implements Recurrence
     #[Override]
     public string $text;
 
+    /** @var array<string, string> */
+    #[Override]
+    public array $written;
+
     private CronExpression $hours;
 
     private WallClock $clock;
@@ -29,6 +33,7 @@ final readonly class CronRecurrence implements Recurrence
     public function __construct(private string $fields, DateTimeZone $zone)
     {
         $this->text = "{$fields} {$zone->getName()}";
+        $this->written = ['cron' => $fields, 'timeZone' => $zone->getName()];
         $this->clock = new WallClock($zone);
 
         try {

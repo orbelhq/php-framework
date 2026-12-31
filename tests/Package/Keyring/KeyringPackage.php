@@ -40,6 +40,12 @@ final readonly class KeyringPackage implements Package
     }
 
     #[Override]
+    public static function testSettings(): array
+    {
+        return ['KEYRING_COLOR' => 'silver'];
+    }
+
+    #[Override]
     public static function routeActions(): array
     {
         return [LoseKey::class];

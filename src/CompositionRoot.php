@@ -9,7 +9,6 @@ use Orbel\Clock\SystemClock;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\Command;
 use Orbel\Console\RunAction;
-use Orbel\Console\ServeCommand;
 use Orbel\Console\SharedMemory;
 use Orbel\Console\WorkerCommand;
 use Orbel\Container\ProjectContainer;
@@ -165,7 +164,11 @@ final readonly class CompositionRoot
         $rootWithSharedMemory = static fn(): self => self::withSharedMemory($settings, $project);
 
         return [
-            'serve' => static fn(): Command => $rootWithSharedMemory()->serveCommand(),
+            'serve' => static function () use ($settings, $rootWithSharedMemory): Command {
+                $root = $rootWithSharedMemory();
+
+                return $root->commands->serve($settings, $root->workerCommand(...));
+            },
             'worker' => static fn(): Command => $rootWithSharedMemory()->workerCommand(),
             'migrate' => static fn(): Command => $root()->commands->migrate($settings),
             'backup' => static fn(): Command => $root()->commands->backup($settings),
@@ -173,6 +176,7 @@ final readonly class CompositionRoot
             'jobs' => static fn(): Command => $root()->commands->jobs(),
             'feature' => static fn(): Command => $root()->commands->feature(),
             'run' => static fn(): Command => $root()->runAction(),
+            'routes' => static fn(): Command => ProjectCommands::routes($project),
         ];
     }
 
@@ -211,11 +215,6 @@ final readonly class CompositionRoot
         $this->jobs->actions($build);
 
         return $this->requests->app($build, $start);
-    }
-
-    private function serveCommand(): ServeCommand
-    {
-        return $this->commands->serve($this->settings, $this->workerCommand(...));
     }
 
     private function workerCommand(): WorkerCommand

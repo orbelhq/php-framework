@@ -11,7 +11,7 @@ use Orbel\Domain\ShortName;
 final readonly class Listeners
 {
     /** @param array<class-string, list<Listen>> $byEvent */
-    private function __construct(private array $byEvent) {}
+    private function __construct(public array $byEvent) {}
 
     /**
      * @param list<Listen> $listeners

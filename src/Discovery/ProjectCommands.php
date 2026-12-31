@@ -13,9 +13,11 @@ use Orbel\Console\FeatureCommand;
 use Orbel\Console\JobsCommand;
 use Orbel\Console\MigrateCommand;
 use Orbel\Console\RestoreCommand;
+use Orbel\Console\RoutesCommand;
 use Orbel\Console\RunAction;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\WorkerCommand;
+use Orbel\Discovery\Summary\ProjectSummary;
 use Orbel\Jobs\JobDecisions;
 use Orbel\Jobs\KnownJobs;
 use Orbel\Jobs\QueueCheck;
@@ -116,6 +118,12 @@ final readonly class ProjectCommands
             $this->stores->actionFiles,
             $this->clock,
         );
+    }
+
+    /** It needs no other object: a project without its settings answers too. */
+    public static function routes(ProjectFolder $project): RoutesCommand
+    {
+        return new RoutesCommand(static fn(): string => ProjectSummary::written($project));
     }
 
     public function refuseUnpreparedDatabase(): void

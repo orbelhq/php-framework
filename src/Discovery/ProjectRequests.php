@@ -23,8 +23,6 @@ use Orbel\Http\Server\RateLimiter;
 use Orbel\Http\Server\Readiness;
 use Orbel\Observability\StartStep;
 use Orbel\Observability\Steps;
-use Orbel\OpenApi\Document;
-use Orbel\OpenApi\Service;
 use Orbel\Routing\Features;
 use Orbel\Routing\FeatureState;
 use Orbel\Routing\Router;
@@ -92,14 +90,7 @@ final readonly class ProjectRequests
      */
     private function documentation(): ?string
     {
-        $service = $this->settings->observation->service();
-        $document = Document::of($this->needs->routes, new Service(
-            $service->name,
-            $service->version,
-            $this->settings->requestsPerMinute(),
-            $this->settings->signInsPerIp(),
-            $this->stores->idempotency !== null,
-        ));
+        $document = ProjectDocument::of($this->needs->routes, $this->settings, $this->stores->idempotency !== null);
 
         return $this->settings->documentation->isPublic() ? $document : null;
     }

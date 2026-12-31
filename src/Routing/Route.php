@@ -13,6 +13,12 @@ final class Route
     use RouteBounds;
     use RouteIsolation;
 
+    /**
+     * @internal
+     * @var ?string null for a route of the core or of a package
+     */
+    public readonly ?string $domain;
+
     /** @internal */
     public private(set) bool $isPublic = false;
 
@@ -83,7 +89,9 @@ final class Route
         public readonly bool $isRead = false,
     ) {
         $this->isInTransaction = !$isRead;
-        RouteCollector::add($this);
+        $file = RouteCollector::opened($path);
+        $this->domain = $file->domain;
+        $file->add($this);
     }
 
     /** @param class-string $action */

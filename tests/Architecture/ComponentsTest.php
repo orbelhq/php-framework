@@ -69,7 +69,7 @@ final class ComponentsTest extends TestCase
         // A test runs the whole project, so it needs the class that connects the folders.
         'Testing' => [
             'Application', 'Clock', 'CompositionRoot', 'Config', 'Discovery', 'Domain', 'Files', 'Http/Client',
-            'Http/Message', 'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Security',
+            'Http/Message', 'Http/Server', 'Jobs', 'Observability', 'Package', 'Persistence', 'Security',
         ],
         'Validation' => ['Application', 'Decimal', 'Domain'],
         'Webhooks' => [
