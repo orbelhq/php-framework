@@ -29,7 +29,7 @@ final class ComponentsTest extends TestCase
             'Application', 'Config', 'Files', 'Http/Message', 'Jobs', 'Observability', 'Persistence', 'Routing',
             'Security', 'Validation',
         ],
-        'Container' => ['Discovery', 'Files', 'Persistence', 'Security'],
+        'Container' => ['Application', 'Discovery', 'Files', 'Persistence', 'Security'],
         'Decimal' => [],
         'Discovery' => [
             'ApiKeys', 'Application', 'Cache', 'Config', 'Console', 'Domain', 'Files', 'Http/Client',

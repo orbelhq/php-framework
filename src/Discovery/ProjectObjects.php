@@ -20,7 +20,6 @@ use Orbel\Package\ProjectServices;
 use Orbel\Package\Services;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
-use Orbel\Persistence\Outbox;
 use Orbel\Persistence\Reads;
 use Orbel\Persistence\SqlUnitOfWork;
 use Orbel\Security\Sessions;
@@ -50,22 +49,44 @@ final readonly class ProjectObjects
     /** @return array<class-string, object> */
     public function by(Mappings $mappings): array
     {
-        $reads = new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
+        $transaction = $this->databases->transaction;
         $outbox = $this->databases->outbox();
 
         return [
-            Database::class => new Database($this->databases->transaction, $mappings, $outbox, $this->stores->files),
-            Reads::class => $reads,
-            UnitOfWork::class => new SqlUnitOfWork($this->databases->transaction),
+            Database::class => new Database($transaction, $mappings, $outbox, $this->stores->files),
+            Reads::class => $this->reads($mappings),
+            UnitOfWork::class => new SqlUnitOfWork($transaction),
             Settings::class => $this->settings->ofTheProject,
             ClockInterface::class => $this->substitutes->clock,
             LoggerInterface::class => new PsrLogger(),
-            ...$this->sessions->factory->coreActions($reads),
-            ...($this->needs->sendsWebhooks ? $this->sending($outbox) : []),
-            ...($this->needs->acceptsApiKeys ? $this->ofTheApiKeys($reads) : []),
-            ...$this->ofTheDevices(),
+            ...($this->needs->sendsWebhooks ? $this->webhooks() : []),
+            ...($this->needs->acceptsApiKeys ? [ApiKeys::class => new ApiKeys($transaction)] : []),
             ...$this->substitutes->objects,
         ];
+    }
+
+    /** @return array<class-string, object> what the core calls, and gives to no class of the project */
+    public function inner(Mappings $mappings): array
+    {
+        $reads = $this->reads($mappings);
+
+        return [
+            ...$this->sessions->factory->coreActions($reads),
+            ...($this->needs->sendsWebhooks ? $this->sending() : []),
+            ...($this->needs->acceptsApiKeys ? $this->ofTheApiKeys($reads) : []),
+            ...$this->ofTheDevices(),
+        ];
+    }
+
+    private function reads(Mappings $mappings): Reads
+    {
+        return new Reads($this->databases->reads, $this->databases->main->engine, $mappings);
+    }
+
+    /** @return list<class-string> */
+    public function receivedFromPackages(): array
+    {
+        return $this->needs->packages->received();
     }
 
     /**
@@ -73,7 +94,7 @@ final readonly class ProjectObjects
      * @param Closure(class-string): object $build gives a class of the project
      * @return array<class-string, object>
      */
-    public function withPackages(array $objects, Closure $build): array
+    public function ofPackages(array $objects, Closure $build): array
     {
         $ofTheTest = $this->substitutes->objects;
         $services = new Services(
@@ -86,10 +107,9 @@ final readonly class ProjectObjects
             $this->services($build),
         );
 
-        return [
-            ...$this->needs->packages->addObjectsTo(array_diff_key($objects, $ofTheTest), $services),
-            ...$ofTheTest,
-        ];
+        $new = $this->needs->packages->objects(array_diff_key($objects, $ofTheTest), $services);
+
+        return array_diff_key($new, $ofTheTest);
     }
 
     /** @param Closure(class-string): object $build */
@@ -105,15 +125,13 @@ final readonly class ProjectObjects
         );
     }
 
-    /** @return array<class-string, object> what the addresses of `/v1/api-keys` do, and what a project calls */
+    /** @return array<class-string, object> what the addresses of `/v1/api-keys` do */
     private function ofTheApiKeys(Reads $reads): array
     {
         $transaction = $this->databases->transaction;
-        $apiKeys = new ApiKeys($transaction);
         $prefix = ApiKeyPrefix::of($this->settings->apiKeyPrefix());
 
         return [
-            ApiKeys::class => $apiKeys,
             CreateApiKey::class => new CreateApiKey(
                 $transaction,
                 $this->sessions->callers,
@@ -122,7 +140,7 @@ final readonly class ProjectObjects
             ),
             ListApiKeys::class => new ListApiKeys($reads),
             RevokeApiKey::class => new RevokeApiKey($transaction),
-            RevokeApiKeys::class => new RevokeApiKeys($apiKeys),
+            RevokeApiKeys::class => new RevokeApiKeys(new ApiKeys($transaction)),
         ];
     }
 
@@ -136,16 +154,27 @@ final readonly class ProjectObjects
             : [RegisterDevice::class => new RegisterDevice($this->sessions->devices(), $companies)];
     }
 
-    /** @return array<class-string, object> what sends webhooks */
-    private function sending(Outbox $outbox): array
+    /** @return array<class-string, object> */
+    private function webhooks(): array
     {
-        $keys = SendingKeys::of($this->settings->webhookSendingKey());
-        $transaction = $this->databases->transaction;
+        return [Webhooks::class => new Webhooks($this->databases->transaction, $this->sendingKeys())];
+    }
 
+    /** @return array<class-string, object> what sends webhooks */
+    private function sending(): array
+    {
         return [
-            Webhooks::class => new Webhooks($transaction, $keys),
-            SendWebhook::class => new SendWebhook($keys, $transaction, $outbox),
+            SendWebhook::class => new SendWebhook(
+                $this->sendingKeys(),
+                $this->databases->transaction,
+                $this->databases->outbox(),
+            ),
         ];
+    }
+
+    private function sendingKeys(): SendingKeys
+    {
+        return SendingKeys::of($this->settings->webhookSendingKey());
     }
 
     /**

@@ -149,15 +149,23 @@ final readonly class Packages
         return array_merge(...array_map(static fn(Package $one): array => $one->renewals($transaction), $this->used));
     }
 
+    /** @return list<class-string> */
+    public function received(): array
+    {
+        return array_merge(...array_map(static fn(Package $one): array => $one->received(), $this->used));
+    }
+
     /**
-     * @param array<class-string, object> $objects the ones of the core, that no package replaces
+     * @param array<class-string, object> $objectsOfTheCore that no package replaces
      * @return array<class-string, object>
      */
-    public function addObjectsTo(array $objects, Services $core): array
+    public function objects(array $objectsOfTheCore, Services $core): array
     {
+        $objects = [];
+
         foreach ($this->used as $package) {
             $new = $package->objects($core);
-            $twice = array_key_first(array_intersect_key($new, $objects));
+            $twice = array_key_first(array_intersect_key($new, [...$objectsOfTheCore, ...$objects]));
             $twice === null || throw new LogicException(
                 $package::class . " gives {$twice}, which is already there (K8).",
             );
