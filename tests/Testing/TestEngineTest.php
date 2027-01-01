@@ -56,6 +56,7 @@ final class TestEngineTest extends TestCase
         self::assertSame($real->steps('SELECT 1'), $engine->steps('SELECT 1'));
         self::assertSame($real->unsafeReason($real->open()), $engine->unsafeReason($engine->open()));
         self::assertSame($real->canDropTables($real->open()), $engine->canDropTables($engine->open()));
+        self::assertSame($real->tableNames(), $engine->tableNames());
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
