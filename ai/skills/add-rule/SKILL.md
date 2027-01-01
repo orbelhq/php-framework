@@ -79,7 +79,7 @@ final readonly class PhoneNumber extends ValueObject
 }
 ```
 
-With one field, it is a plain value in the JSON and one column. With several, like `Money`, it is an object and one column for each field. To compare two values, compare their fields with `===`. A weight or a rate has a field `Decimal`, see `.agents/kernel.md`. `orbel check` cannot guess a phone number: put `#[Example('+33612345678')]` on the field of the `Input`. An e-mail address of the users is already in `src/Users/Domain/UserEmail.php`.
+With one field, it is a plain value in the JSON and one column. With several, like `Money`, it is an object and one column for each field. To compare two values, compare their fields with `===`. A weight or a rate has a field `Decimal`, see `.agents/kernel.md`. Nobody can guess the form of a phone number: put `#[Example('+33612345678')]` on the field of the `Input`. An e-mail address of the users is already in `src/Users/Domain/UserEmail.php`.
 
 ## 4. On a field
 

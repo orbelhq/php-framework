@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to prepare, such as 4.0.0-beta.1
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  checks:
+    name: Checks
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci.yml
+
+  release:
+    name: Release
+    needs: checks
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: orbelhq/.github/.github/workflows/release-php.yml@66586a8fb09a132e9e16c618a1912934d5fa7d58
+    with:
+      version: ${{ inputs.version }}
+      branch: 4.x
