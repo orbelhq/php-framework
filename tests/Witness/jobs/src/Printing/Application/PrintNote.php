@@ -28,6 +28,7 @@ final readonly class PrintNote
             'slow' => self::work(4),
             'endless' => self::work($state === PrinterState::Ready ? 0 : 600),
             'deadly' => self::breakDown(),
+            'missing' => $this->printedTexts->get(PrintedTextId::new()),
             default => null,
         };
 
