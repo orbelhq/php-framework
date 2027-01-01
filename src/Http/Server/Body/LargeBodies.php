@@ -41,21 +41,32 @@ final readonly class LargeBodies
     public function run(Request $request, int $maxBytes, Closure $work): mixed
     {
         // Received before it takes a place: a slow caller would keep it from the others.
-        $places = self::placesFor(Body::text($request, $maxBytes));
+        $places = self::placesFor(Body::pieces($request, $maxBytes));
 
         return $places === null
             ? $work()
             : new ConcurrencyLimit('large-body', $places, self::SECONDS_TO_WAIT)->run($work);
     }
 
-    /** @return ?int null when it does not wait */
-    private static function placesFor(string $text): ?int
+    /**
+     * @param iterable<string> $pieces never the whole body: it has no place yet
+     * @return ?int null when it does not wait
+     */
+    private static function placesFor(iterable $pieces): ?int
     {
-        if (strlen($text) <= self::USUAL_BYTES) {
-            return null;
+        $bytes = 0;
+        $memory = 0;
+
+        foreach ($pieces as $piece) {
+            $bytes += strlen($piece);
+            $memory += self::memoryOf($piece);
         }
 
-        return self::memoryOf($text) > self::USUAL_MEMORY ? 1 : self::PLACES;
+        return match (true) {
+            $bytes <= self::USUAL_BYTES => null,
+            $memory > self::USUAL_MEMORY => 1,
+            default => self::PLACES,
+        };
     }
 
     private static function memoryOf(string $json): int

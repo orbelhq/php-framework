@@ -66,6 +66,18 @@ final class LargeBodiesTest extends TestCase
         self::assertLessThan($before + 1_000_000, $during);
     }
 
+    public function testNeverHoldsTheWholeTextBeforeItsTurn(): void
+    {
+        $request = new Request('POST', '/v1/books', [], IncomingBody::of(str_repeat('a', 20_000_000)));
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        LargeBodies::atOnce()->run($request, 20_000_000, static fn(): null => null);
+
+        // The played body of the test takes its own 20 MB once.
+        self::assertLessThan($before + 21_000_000, memory_get_peak_usage());
+    }
+
     public function testMakesALargeWebhookWaitBeforeItsSignatureIsChecked(): void
     {
         $webhooks = WebhookSite::inMemory();

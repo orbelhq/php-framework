@@ -57,15 +57,6 @@ final readonly class IncomingBody
         }
     }
 
-    /**
-     * @throws Problem when it has more bytes than that
-     * @throws UnfinishedBody
-     */
-    public function text(int $maxBytes): string
-    {
-        return implode('', iterator_to_array($this->pieces($maxBytes), preserve_keys: false));
-    }
-
     private static function piece(SplFileObject $body): string
     {
         try {
