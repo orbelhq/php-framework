@@ -37,7 +37,7 @@ final class JsonValuesTest extends TestCase
     {
         $this->expectException(JsonException::class);
 
-        JsonValues::refuseTooMany(1_048_576, str_repeat($sign, $times));
+        JsonValues::refuseTooMany(1_048_576, str_repeat($sign, $times), 65);
     }
 
     public function testIgnoresTheSignsOfALongText(): void

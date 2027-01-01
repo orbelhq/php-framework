@@ -15,6 +15,8 @@ use stdClass;
  */
 final class ExactJson
 {
+    public const int DEEPEST = 512;
+
     private int $position = 0;
 
     private function __construct(private readonly string $text) {}
@@ -23,7 +25,7 @@ final class ExactJson
     public static function read(string $text): mixed
     {
         // Once PHP accepted the text, no sign of it needs another check.
-        json_decode($text, flags: JSON_THROW_ON_ERROR);
+        json_decode($text, depth: self::DEEPEST, flags: JSON_THROW_ON_ERROR);
 
         return new self($text)->value();
     }

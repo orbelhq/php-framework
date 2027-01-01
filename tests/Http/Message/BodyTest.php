@@ -33,6 +33,19 @@ final class BodyTest extends TestCase
         self::assertCount(60_000, (array) (self::read(60_000, megabytes: 2)->numbers ?? null));
     }
 
+    public function testSaysFirstThatABodyOfManyValuesIsTooDeep(): void
+    {
+        $json = '{"a":' . str_repeat('[', 64) . str_repeat('1,', 60_000) . '1' . str_repeat(']', 64) . '}';
+        $headers = ['content-type' => 'application/json'];
+
+        try {
+            Body::read(new Request('POST', '/v1/books', $headers, IncomingBody::of($json)), 1_048_576);
+            self::fail('It is read.');
+        } catch (Problem $refusal) {
+            self::assertSame('invalid_json', $refusal->errorCode);
+        }
+    }
+
     /** The object and the list are two values too. */
     private static function read(int $numbers, int $megabytes = 1): stdClass
     {

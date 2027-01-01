@@ -18,13 +18,14 @@ final class JsonValues
     private const int USUAL_BYTES = 1 << 20;
 
     /**
+     * @param positive-int $depth how many levels are read
      * @throws Problem above 50,000 values for each MB that the route accepts
      * @throws JsonException when such a body is not JSON, or too deep to be read (H6)
      */
-    public static function refuseTooMany(int $maxBytes, string $json): void
+    public static function refuseTooMany(int $maxBytes, string $json, int $depth): void
     {
         if (self::areMoreThan(self::mostIn($maxBytes), $json)) {
-            throw json_validate($json) ? Problem::tooLarge() : new JsonException('Not JSON.');
+            throw json_validate($json, $depth) ? Problem::tooLarge() : new JsonException('Not JSON.');
         }
     }
 
