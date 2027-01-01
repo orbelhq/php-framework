@@ -81,6 +81,6 @@ final class WebhookVerifierTest extends TestCase
     {
         $signature = hash_hmac('sha256', '{}', $secret);
 
-        return new WebhookRequest('{}', new DateTimeImmutable(), static fn(): string => $signature);
+        return new WebhookRequest('{}', new DateTimeImmutable(), static fn(): string => $signature, 1_048_576);
     }
 }

@@ -59,7 +59,8 @@ final readonly class ConcurrencyLimit
     {
         $folder = PrivateFolder::in(sys_get_temp_dir());
 
-        foreach (range(1, $this->places) as $number) {
+        // The first place is taken last: it is the only one of the works that are done one at a time.
+        foreach (range($this->places, 1) as $number) {
             $file = fopen("{$folder}/" . getmypid() . "-{$this->name}-{$number}", 'c');
 
             if ($file !== false && flock($file, LOCK_EX | LOCK_NB)) {

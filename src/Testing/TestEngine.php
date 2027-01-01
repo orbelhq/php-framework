@@ -117,6 +117,12 @@ final readonly class TestEngine implements Engine
     }
 
     #[Override]
+    public function tableNames(): string
+    {
+        return $this->engine->tableNames();
+    }
+
+    #[Override]
     public function canDropTables(OpenConnection $server): bool
     {
         return $this->engine->canDropTables($server);

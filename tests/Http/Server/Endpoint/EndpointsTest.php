@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Orbel\Tests\Http\Server\Endpoint;
 
 use Closure;
+use DateTimeImmutable;
 use LogicException;
+use Orbel\Application\Caller;
 use Orbel\Config\Settings;
 use Orbel\Files\StoredFileReader;
 use Orbel\Http\Client\CallTime;
@@ -13,11 +15,14 @@ use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
 use Orbel\Http\Webhooks\ReceivedWebhooks;
+use Orbel\Routing\Features\Features;
+use Orbel\Routing\Features\FeatureState;
 use Orbel\Routing\Matching\RouteMatch;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Routing\Features\Guards;
 use Orbel\Tests\Routing\Library\AddBook;
 use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\RemoveBook;
@@ -41,7 +46,7 @@ final class EndpointsTest extends TestCase
 
         $endpoints = self::building($build);
 
-        new Endpoints($routes, $endpoints, $endpoints->middlewares([]));
+        new Endpoints($routes, $endpoints, $endpoints->middlewares([]), self::features());
 
         self::assertSame([AddBook::class, AddDraft::class, RemoveBook::class], $built);
     }
@@ -55,7 +60,13 @@ final class EndpointsTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('This route was not there at the start.');
 
-        new Endpoints([], $endpoints, $endpoints->middlewares([]))->of(new RouteMatch($late, true, []));
+        new Endpoints([], $endpoints, $endpoints->middlewares([]), self::features())
+            ->of(new RouteMatch($late, []), new Caller(new DateTimeImmutable()));
+    }
+
+    private static function features(): Features
+    {
+        return new Features(TestDatabase::unreachable()->readSide, FeatureState::off(), Guards::of());
     }
 
     /** @param Closure(class-string): object $build */

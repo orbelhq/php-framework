@@ -46,6 +46,7 @@ final class ShopSignatureTest extends TestCase
             self::BODY,
             new DateTimeImmutable('@' . self::NOW),
             static fn(string $name): string => $headers[$name] ?? '',
+            1_048_576,
         );
     }
 }

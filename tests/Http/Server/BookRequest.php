@@ -32,7 +32,7 @@ final class BookRequest
 
         return new RequestScope(
             $request,
-            new RouteMatch($route, isOpen: true, values: []),
+            new RouteMatch($route, []),
             $limiter->forRequest($route),
             Steps::ofARequest(),
         );

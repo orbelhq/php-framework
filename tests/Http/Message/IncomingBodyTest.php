@@ -14,7 +14,7 @@ final class IncomingBodyTest extends TestCase
     {
         $body = IncomingBody::of('Paid');
 
-        self::assertSame(['Paid', 'Paid'], [$body->text(4), $body->text(4)]);
+        self::assertSame([['Paid'], ['Paid']], [[...$body->pieces(4)], [...$body->pieces(4)]]);
     }
 
     public function testGivesALargeBodyPieceByPiece(): void
@@ -29,6 +29,6 @@ final class IncomingBodyTest extends TestCase
     {
         $this->expectExceptionObject(Problem::tooLarge());
 
-        IncomingBody::of('Paid')->text(3);
+        IncomingBody::of('Paid')->pieces(3)->current();
     }
 }

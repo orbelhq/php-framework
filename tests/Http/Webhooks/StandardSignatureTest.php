@@ -124,6 +124,7 @@ final class StandardSignatureTest extends TestCase
             $body,
             new DateTimeImmutable($now),
             static fn(string $name): string => $headers[$name] ?? '',
+            1_048_576,
         );
     }
 }

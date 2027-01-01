@@ -79,6 +79,17 @@ final class SendingQueueTest extends TestCase
         self::assertSame('b', $queue->take());
     }
 
+    public function testWaitsOnceForAllThatDeadProcessesDidNotFinish(): void
+    {
+        $queue = new SendingQueue('letters');
+        apcu_inc('orbel:to-send:letters:last', 20);
+        $queue->add('b');
+        $start = hrtime(true);
+
+        self::assertSame('b', $queue->take());
+        self::assertEqualsWithDelta(0.1, (hrtime(true) - $start) / 1e9, 0.09);
+    }
+
     public function testGivesEachItemOnceToSeveralProcesses(): void
     {
         $queue = new SendingQueue('letters');

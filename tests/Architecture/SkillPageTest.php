@@ -11,7 +11,7 @@ final class SkillPageTest extends TestCase
 {
     private const array GIVEN_BY_THE_PACKAGE_AUTH = [
         '::emailOtp(', '::smsOtp(', '::pin(', '::passkey(', '::google(', '::apple(', '::mfa(',
-        '->exceptAfter(', '->createsAccount(',
+        '->exceptAfter(', '->createsAccount(', '->removeAll(',
     ];
 
     #[DataProvider('pages')]

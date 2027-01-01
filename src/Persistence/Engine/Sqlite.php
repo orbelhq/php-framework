@@ -158,6 +158,12 @@ final readonly class Sqlite implements Engine
         return '';
     }
 
+    #[Override]
+    public function tableNames(): string
+    {
+        return "SELECT name FROM sqlite_master WHERE type = 'table'";
+    }
+
     /** A file has no accounts. */
     #[Override]
     public function canDropTables(OpenConnection $server): bool

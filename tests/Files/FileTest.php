@@ -33,8 +33,8 @@ final class FileTest extends TestCase
     public function testAcceptsTenMegabytesUnlessItsFieldSaysAnotherSize(): void
     {
         self::assertSame(
-            [10_485_760, 5_242_880],
-            [new File(['image/png'])->maxBytes, new File(['image/png'], maxMegabytes: 5)->maxBytes],
+            [10_485_760, 52_428_800],
+            [new File(['image/png'])->maxBytes, new File(['image/png'], maxMegabytes: 50)->maxBytes],
         );
     }
 
@@ -43,6 +43,7 @@ final class FileTest extends TestCase
     #[TestWith([['image/*'], 5], 'a family of types')]
     #[TestWith([['png'], 5], 'an extension')]
     #[TestWith([['image/png'], 0], 'no byte')]
+    #[TestWith([['image/png'], 51], 'more than a body can have')]
     public function testRefusesAWrongMark(array $types, int $maxMegabytes): void
     {
         $this->expectException(LogicException::class);

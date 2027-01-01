@@ -26,6 +26,8 @@
 			# It counts about 300 000 callers in the same minute. When it is full, they all start again.
 			apc.shm_size 64M
 			expose_php off
+			# An error would keep what the caller sent, so its memory, until the answer is ready.
+			zend.exception_ignore_args on
 			enable_post_data_reading off
 		}
 		worker {

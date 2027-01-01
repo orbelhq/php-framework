@@ -41,6 +41,19 @@ final class SignatureInputTest extends TestCase
         self::assertSame([null, null], [$input->number('expires'), $input->text('alg')]);
     }
 
+    public function testRefusesALongHeaderInATimeThatFollowsItsLength(): void
+    {
+        $header = 'a=(' . str_repeat(' ', 60_000) . '!)';
+        $start = hrtime(true);
+
+        try {
+            SignatureInput::of($header);
+            self::fail('It is read.');
+        } catch (SignatureRefused) {
+            self::assertLessThan(0.1, (hrtime(true) - $start) / 1e9);
+        }
+    }
+
     #[TestWith([''], 'nothing')]
     #[TestWith(['a="@method"'], 'no list')]
     #[TestWith(['a=("@method"), b=("@method")'], 'two signatures')]

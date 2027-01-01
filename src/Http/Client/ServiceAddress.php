@@ -55,7 +55,8 @@ final readonly class ServiceAddress
         $url = Url::parse($given);
         $host = $url?->getAsciiHost() ?? '';
 
-        if ($url === null || $host === '' || $url->getUsername() !== null) {
+        // curl reads a name that starts with a dash as the order to forget the address that was checked.
+        if ($url === null || $host === '' || $host[0] === '-' || $url->getUsername() !== null) {
             throw new LogicException(
                 'The address of a service is written like https://api.example.com/orders. '
                 . 'A password goes in withBasicAuth() (P16).',

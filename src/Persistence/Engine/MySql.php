@@ -72,7 +72,7 @@ final readonly class MySql implements Engine
             PDO::ATTR_TIMEOUT => 2,
             Driver::ATTR_FOUND_ROWS => true,
             Driver::ATTR_MULTI_STATEMENTS => false,
-        ] + $this->encryption();
+        ] + MySqlEncryption::optionsFor($this->address);
         $open = static fn(): PDO => new PDO($dsn, $credentials->user, $credentials->password, $options);
         $server = PdoConnection::open($open);
         self::refuseMariaDb(ScalarQuery::value($server, 'SELECT version()'));
@@ -156,6 +156,12 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
+    public function tableNames(): string
+    {
+        return 'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE()';
+    }
+
+    #[Override]
     public function canDropTables(OpenConnection $server): bool
     {
         $grants = $server->query(Statement::of('SHOW GRANTS', []))->firstColumn();
@@ -234,20 +240,5 @@ final readonly class MySql implements Engine
         if (str_contains($version, 'MariaDB')) {
             throw new LogicException('This database cannot be used: MariaDB is not MySQL (D11).');
         }
-    }
-
-    /** @return string the file of the authorities that this machine trusts */
-    public static function authorities(): string
-    {
-        return openssl_get_cert_locations()['default_cert_file'] ?? '';
-    }
-
-    /** @return array<int, bool|string> */
-    private function encryption(): array
-    {
-        return $this->address->isPrivate ? [] : [
-            Driver::ATTR_SSL_CA => self::authorities(),
-            Driver::ATTR_SSL_VERIFY_SERVER_CERT => true,
-        ];
     }
 }

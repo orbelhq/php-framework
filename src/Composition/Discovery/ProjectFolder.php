@@ -6,6 +6,7 @@ namespace Orbel\Composition\Discovery;
 
 use LogicException;
 use Orbel\Domain\ShortName;
+use Orbel\Security\Guard;
 use ReflectionClass;
 
 /** @internal */
@@ -97,6 +98,16 @@ final readonly class ProjectFolder
         return array_values(array_filter(
             $this->classesOf('Infrastructure'),
             static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
+        ));
+    }
+
+    /** @return list<class-string<Guard>> */
+    public function guards(): array
+    {
+        return array_values(array_filter(
+            $this->classes(),
+            static fn(string $one): bool => is_subclass_of($one, Guard::class)
+                && !new ReflectionClass($one)->isAbstract(),
         ));
     }
 

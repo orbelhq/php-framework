@@ -18,3 +18,4 @@ Route::post('/v1/users', CreateUser::class, 201)->guard(AdminOnly::class)->limit
 Route::post('/v1/team-greetings', Greet::class, 204)->guard(TeamOnly::class);
 Route::post('/v1/team-admin-greetings', Greet::class, 204)->guard(TeamOnly::class)->guard(AdminOnly::class);
 Route::post('/v1/admin-team-greetings', Greet::class, 204)->guard(AdminOnly::class)->guard(TeamOnly::class);
+Route::post('/v1/preview-greetings', Greet::class, 204)->feature('preview');

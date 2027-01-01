@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Security\Limits;
 
+use IntlChar;
+use Normalizer;
 use Orbel\Application\Caller;
 
 /**
@@ -37,10 +39,21 @@ final class PartitionKey
     /** Two ways to write the same email, or the same phone number, count as one (H21). */
     public static function field(string $text): string
     {
-        $digits = preg_match_all('/[0-9]/', $text);
+        $phone = self::withUsualSigns($text);
+        $digits = preg_match_all('/[0-9]/', $phone);
         $isPhone = $digits >= self::DIGITS_OF_A_PHONE && preg_match('/\p{L}/u', $text) !== 1;
 
-        return 'field:' . ($isPhone ? self::phone($text) : mb_strtolower(mb_trim($text)));
+        return 'field:' . ($isPhone ? self::phone($phone) : mb_strtolower(mb_trim($text)));
+    }
+
+    /** A phone can be written with the digits of each alphabet, and with the wide signs of Asia. */
+    private static function withUsualSigns(string $text): string
+    {
+        return (string) preg_replace_callback(
+            '/(?![0-9])\p{Nd}/u',
+            static fn(array $digit): string => (string) IntlChar::charDigitValue($digit[0]),
+            (string) normalizer_normalize($text, Normalizer::FORM_KC),
+        );
     }
 
     /** `00` can replace `+`, and a `(0)` after the country is not dialled. */

@@ -43,7 +43,7 @@ final readonly class WitnessSite
             ...$given,
         ];
         $settings = new CoreSettings($chosen);
-        $project = new ProjectFolder(__DIR__ . "/Witness/{$witness}");
+        $project = new ProjectFolder(rtrim(__DIR__ . "/Witness/{$witness}", '/'));
         $ofADeveloper = new CoreSettings([...$chosen, 'ENVIRONMENT' => 'local']);
         $this->commands = [
             ...CompositionRoot::commands($settings, $project),

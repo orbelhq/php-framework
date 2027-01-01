@@ -12,7 +12,7 @@ use Orbel\Http\Server\Body\LargeBodies;
 
 final class LargeRequests
 {
-    public const int LARGEST = 100_000;
+    public const int LARGEST = 1_000_000;
 
     /**
      * Each request is served during the one before.
@@ -21,7 +21,12 @@ final class LargeRequests
      */
     public static function atOnce(int $requests, int $bytes, ?Closure $last = null): OutgoingResponse
     {
-        $body = str_repeat('a', $bytes);
+        return self::withBody(str_repeat('a', $bytes), $requests, $last);
+    }
+
+    /** @param ?Closure(): OutgoingResponse $last */
+    public static function withBody(string $body, int $requests, ?Closure $last = null): OutgoingResponse
+    {
         $request = new Request('POST', '/v1/books', [], IncomingBody::of($body));
         $serve = $last ?? static fn(): OutgoingResponse => new OutgoingResponse(200);
 

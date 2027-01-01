@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Server\Body;
 
+use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
+use Orbel\Http\Message\Request;
+use Orbel\Http\Server\Body\LargeBodies;
+use Orbel\Security\Limits\ConcurrencyLimitReached;
 use Orbel\Tests\Http\Server\LargeRequests;
 use Orbel\Tests\Http\Server\Site;
 use Orbel\Tests\Http\Server\WebhookSite;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class LargeBodiesTest extends TestCase
@@ -31,6 +36,46 @@ final class LargeBodiesTest extends TestCase
 
         self::assertSame([503, '1'], [$response->status, $response->headers['Retry-After'] ?? '']);
         self::assertEqualsWithDelta(3, (hrtime(true) - $start) / 1e9, 0.5);
+    }
+
+    public function testServesABodyOfManyObjectsBesideTheOthers(): void
+    {
+        $objects = static fn(): OutgoingResponse => LargeRequests::withBody(self::many('{"a":1},'), 1);
+
+        self::assertSame(200, LargeRequests::atOnce(7, self::USUAL + 1, $objects)->status);
+    }
+
+    #[TestWith(['{"a":1},'], 'objects')]
+    #[TestWith(['[1],'], 'lists')]
+    #[TestWith(['"a":1,'], 'keys')]
+    #[TestWith(['"ab",'], 'short texts')]
+    public function testServesOneBodyOfManyPiecesAtATime(string $piece): void
+    {
+        $this->expectException(ConcurrencyLimitReached::class);
+
+        LargeRequests::withBody(self::many($piece), 2);
+    }
+
+    public function testDoesNotKeepTheTextDuringTheWork(): void
+    {
+        $request = new Request('POST', '/v1/books', [], IncomingBody::of(str_repeat('a', 4_000_000)));
+        $before = memory_get_usage();
+
+        $during = LargeBodies::atOnce()->run($request, 5_000_000, memory_get_usage(...));
+
+        self::assertLessThan($before + 1_000_000, $during);
+    }
+
+    public function testNeverHoldsTheWholeTextBeforeItsTurn(): void
+    {
+        $request = new Request('POST', '/v1/books', [], IncomingBody::of(str_repeat('a', 20_000_000)));
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        LargeBodies::atOnce()->run($request, 20_000_000, static fn(): null => null);
+
+        // The played body of the test takes its own 20 MB once.
+        self::assertLessThan($before + 21_000_000, memory_get_peak_usage());
     }
 
     public function testMakesALargeWebhookWaitBeforeItsSignatureIsChecked(): void
@@ -64,5 +109,10 @@ final class LargeBodiesTest extends TestCase
         } catch (Problem $refusal) {
             self::assertSame('too_large', $refusal->errorCode);
         }
+    }
+
+    private static function many(string $piece): string
+    {
+        return str_repeat($piece, intdiv(LargeRequests::LARGEST, strlen($piece)) - 1);
     }
 }

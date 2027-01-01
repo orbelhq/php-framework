@@ -22,6 +22,7 @@ use Witness\Parcels\Domain\Parcel;
 use Witness\Parcels\Domain\ParcelCounts;
 use Witness\Parcels\Infrastructure\Counting\SqlParcelCounts;
 use Witness\Parcels\Infrastructure\SqlParcelQueries;
+use Witness\Previews\Application\OfficeOnly;
 
 final class ProjectFolderTest extends TestCase
 {
@@ -140,6 +141,13 @@ final class ProjectFolderTest extends TestCase
         self::assertContains(ParcelView::class, $classes);
         self::assertContains(SqlParcelCounts::class, $classes);
         self::assertSame([], preg_grep('/EntryPoints/', $classes));
+    }
+
+    public function testFindsTheGuardsOfTheProject(): void
+    {
+        $project = new ProjectFolder((string) realpath(__DIR__ . '/../../Witness'));
+
+        self::assertSame([OfficeOnly::class], $project->guards());
     }
 
     /** @param class-string $contract */

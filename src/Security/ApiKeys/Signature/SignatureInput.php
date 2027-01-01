@@ -27,7 +27,7 @@ final readonly class SignatureInput
     /** @throws SignatureRefused when it is not one signature, written as RFC 9651 asks */
     public static function of(string $header): self
     {
-        $list = '\( *((?:' . self::COMPONENT . ' +)*(?:' . self::COMPONENT . ')?) *\)';
+        $list = '\( *+((?:' . self::COMPONENT . '(?: ++' . self::COMPONENT . ')*+)?+) *+\)';
         $parameters = '(?:; *' . self::LABEL . '=(?:' . self::VALUE . '))*';
 
         if (preg_match('/\A(' . self::LABEL . ")={$list}({$parameters})\\z/", $header, $found) !== 1) {

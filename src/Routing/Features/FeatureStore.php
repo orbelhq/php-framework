@@ -13,13 +13,19 @@ use Psr\Clock\ClockInterface;
 /** @internal */
 final readonly class FeatureStore
 {
+    private const int MAX_LENGTH = 100;
+
     private const string ALL = 'SELECT name, state, changed_at FROM feature_flags';
 
     private const string ADD = 'INSERT INTO feature_flags (name, state, changed_at) VALUES (?, ?, ?)';
 
     private const string CHANGE = 'UPDATE feature_flags SET state = ?, changed_at = ? WHERE name = ? AND state <> ?';
 
-    public function __construct(private Transaction $transaction, private ClockInterface $clock) {}
+    public function __construct(
+        private Transaction $transaction,
+        private ClockInterface $clock,
+        private FeatureGuards $guards,
+    ) {}
 
     /** @return array<string, FeatureChange> the last change of each feature, by name */
     public function changes(): array
@@ -36,10 +42,11 @@ final readonly class FeatureStore
 
     public function change(string $name, string $state): void
     {
-        if (FeatureState::read($state) === null) {
+        if (strlen($state) > self::MAX_LENGTH || FeatureState::read($state, $this->guards) === null) {
             throw new InvalidArgumentException(
                 "\"{$state}\" is not a state. "
-                . 'Write on for everybody, off for nobody, or a share from 1% to 99% (E15).',
+                . 'Write on for everybody, off for nobody, a share from 1% to 99%, '
+                . 'or the name of one guard of the project, of 100 characters at most (E15).',
             );
         }
 

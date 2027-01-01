@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Config\CoreSettings;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
+use Orbel\Http\Server\Exchange\BusyServer;
 use Orbel\Http\Server\Exchange\Exchanges;
 use Orbel\Http\Server\Exchange\Origins;
 use Orbel\Http\Server\Exchange\Proxies;
@@ -80,7 +81,9 @@ final readonly class ProjectServers
 
     public function ofTheRequestsThatWaitedTooLong(): Server
     {
-        return $this->answering($this->requests->busyServer()->refuse(...), static function (): void {});
+        $busy = new BusyServer($this->requests->addresses());
+
+        return $this->answering($busy->refuse(...), static function (): void {});
     }
 
     /** The server calls itself each second, and this thread sends what the others kept (O25). */

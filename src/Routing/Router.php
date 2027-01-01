@@ -9,31 +9,20 @@ use Orbel\Http\Message\Request;
 use Orbel\Routing\Features\Features;
 use Orbel\Routing\Matching\NodeMatch;
 use Orbel\Routing\Matching\RouteMatch;
-use Orbel\Routing\Matching\RouteNode;
+use Orbel\Routing\Matching\RouteTree;
 
 /** @internal */
 final readonly class Router
 {
-    private RouteNode $root;
-
-    /** @param list<Route> $routes */
-    public function __construct(array $routes, private Features $features)
-    {
-        $this->root = new RouteNode();
-
-        foreach ($routes as $route) {
-            RouteCheck::check($route);
-            $this->root->add($route, explode('/', $route->path));
-        }
-    }
+    public function __construct(private RouteTree $tree, private Features $features) {}
 
     public function find(Request $request): RouteMatch
     {
         $allowed = [];
-        $asked = self::methodOf($request);
+        $asked = RouteTree::methodOf($request);
 
-        foreach ($this->root->find(explode('/', $request->path)) as $match) {
-            $answering = $this->answering($match, $request->clientIp);
+        foreach ($this->tree->find($request) as $match) {
+            $answering = $this->answering($match);
 
             if (isset($answering[$asked])) {
                 return $answering[$asked];
@@ -45,43 +34,24 @@ final readonly class Router
         throw self::refusal(array_keys($allowed));
     }
 
-    /** @return string the address as its route writes it, even a closed one, without reading the database */
-    public function pathOf(Request $request): string
-    {
-        foreach ($this->root->find(explode('/', $request->path)) as $match) {
-            $route = $match->node->routes[self::methodOf($request)] ?? null;
-
-            if ($route !== null) {
-                return $route->path;
-            }
-        }
-
-        return '';
-    }
-
     /** @return list<Route> without the closed ones that nothing else answers */
     public function routesAt(Request $request): array
     {
         $routes = [];
 
-        foreach ($this->root->find(explode('/', $request->path)) as $match) {
-            $answering = $this->answering($match, $request->clientIp);
+        foreach ($this->tree->find($request) as $match) {
+            $answering = $this->answering($match);
             $routes += array_map(static fn(RouteMatch $one): Route => $one->route, $answering);
         }
 
         return $routes === [] ? throw self::refusal([]) : array_values($routes);
     }
 
-    private static function methodOf(Request $request): string
-    {
-        return $request->method === 'HEAD' ? 'GET' : $request->method;
-    }
-
     /** @param list<string> $methods the ones that this address takes */
     private static function refusal(array $methods): Problem
     {
         if ($methods === []) {
-            return new Problem(404, 'route_not_found', 'No route matches.');
+            return self::notFound();
         }
 
         $all = in_array('GET', $methods, true) ? [...$methods, 'HEAD'] : $methods;
@@ -90,15 +60,24 @@ final readonly class Router
         return new Problem(405, 'method_not_allowed', 'This address does not take this method.', headers: $headers);
     }
 
-    /** @return array<string, RouteMatch> by method, without the closed ones that nothing else answers */
-    private function answering(NodeMatch $match, string $clientIp): array
+    /** The answer too of an address that a feature hides from this caller. */
+    public static function notFound(): Problem
     {
-        return array_filter(array_map(function (Route $route) use ($match, $clientIp): ?RouteMatch {
-            $isOpen = $route->feature === null || $this->features->isOpen($route->feature->name, $clientIp);
+        return new Problem(404, 'route_not_found', 'No route matches.');
+    }
 
-            return $isOpen || $route->feature?->isAnsweredWhenClosed()
-                ? new RouteMatch($route, $isOpen, $match->values)
-                : null;
-        }, $match->node->routes));
+    /** @return array<string, RouteMatch> by method, without the ones that a feature hides from everybody */
+    private function answering(NodeMatch $match): array
+    {
+        $visible = array_filter($match->node->routes, fn(Route $route): bool => !$this->isHidden($route));
+
+        return array_map(static fn(Route $route): RouteMatch => new RouteMatch($route, $match->values), $visible);
+    }
+
+    private function isHidden(Route $route): bool
+    {
+        $feature = $route->feature;
+
+        return $feature !== null && !$feature->isAnsweredWhenClosed() && $this->features->isOff($feature->name);
     }
 }

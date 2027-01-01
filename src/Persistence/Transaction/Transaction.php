@@ -109,6 +109,14 @@ final class Transaction implements Source
         return new LogicException("The table transaction_locks has no line {$slot}, so nothing is locked.");
     }
 
+    /** @return list<string> */
+    public function tableNames(): array
+    {
+        $names = Statement::of($this->connection->engine->tableNames(), []);
+
+        return array_map(static fn(Row $row): string => $row->text('name'), $this->rows($names));
+    }
+
     /** @return list<Row> */
     public function rowsForUpdate(string $sql, mixed ...$values): array
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Message;
 
+use Generator;
 use JsonException;
 use stdClass;
 
@@ -22,16 +23,31 @@ final class Body
             throw new Problem(415, 'unsupported_media_type', 'The body must be application/json.');
         }
 
-        return self::json($text);
+        return self::json($text, $maxBytes);
     }
 
-    /** @throws Problem when it is too large, or when the caller did not finish it */
     public static function text(Request $request, int $maxBytes): string
+    {
+        $text = '';
+
+        // A list of all the pieces would take the memory of the body a second time.
+        foreach (self::pieces($request, $maxBytes) as $piece) {
+            $text .= $piece;
+        }
+
+        return $text;
+    }
+
+    /**
+     * @return Generator<string>
+     * @throws Problem when it is too large, or when the caller did not finish it
+     */
+    public static function pieces(Request $request, int $maxBytes): Generator
     {
         self::refuseAnnouncedAbove($maxBytes, $request);
 
         try {
-            return $request->body->text($maxBytes);
+            yield from $request->body->pieces($maxBytes);
         } catch (UnfinishedBody $error) {
             throw new Problem(400, 'invalid_json', $error->getMessage());
         }
@@ -47,9 +63,11 @@ final class Body
         }
     }
 
-    private static function json(string $text): stdClass
+    private static function json(string $text, int $maxBytes): stdClass
     {
         try {
+            JsonValues::refuseTooMany($maxBytes, $text, JsonBody::DEEPEST);
+
             return JsonBody::read($text);
         } catch (JsonException) {
             throw new Problem(

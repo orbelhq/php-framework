@@ -23,6 +23,7 @@ final class ProjectNeedsTest extends TestCase
                 TableModel::RateLimits,
                 TableModel::Locks,
                 TableModel::ScheduledTasks,
+                TableModel::FeatureFlags,
                 TableModel::UserSessions,
                 TableModel::SessionRevocations,
                 TableModel::SessionStore,

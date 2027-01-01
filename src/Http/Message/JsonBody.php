@@ -15,7 +15,7 @@ use stdClass;
 final class JsonBody
 {
     /** PHP counts one level more than the brackets. */
-    private const int DEEPEST = 65;
+    public const int DEEPEST = 65;
 
     /** @var list<array<string, true>> the keys of each object or list that is open */
     private array $open = [];

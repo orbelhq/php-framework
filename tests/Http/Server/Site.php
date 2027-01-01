@@ -29,6 +29,7 @@ use Orbel\Observability\Metrics\Steps;
 use Orbel\Redis\RedisClient;
 use Orbel\Routing\Features\Features;
 use Orbel\Routing\Features\FeatureState;
+use Orbel\Routing\Matching\RouteTree;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\Router;
 use Orbel\Routing\RouteTransaction;
@@ -37,6 +38,8 @@ use Orbel\Security\Limits\Counters;
 use Orbel\Security\Session\SignedInUsers;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Routing\Features\AnnOnly;
+use Orbel\Tests\Routing\Features\Guards;
 
 final readonly class Site
 {
@@ -68,10 +71,10 @@ final readonly class Site
             : new RedisIdempotency($redis);
         $runner = new ActionRunner(self::transaction($base), $idempotency, new CallTime(), $base->actionFiles);
         $endpoints = self::endpoints($base, $runner, new Settings($settings));
-        $features = new Features($base->readSide, $untouched ?? FeatureState::off());
+        $features = new Features($base->readSide, $untouched ?? FeatureState::off(), Guards::of(AnnOnly::class));
         $this->app = new App(
-            new Router($all, $features),
-            new Endpoints($all, $endpoints, $endpoints->middlewares([])),
+            new Router(new RouteTree($all), $features),
+            new Endpoints($all, $endpoints, $endpoints->middlewares([]), $features),
             $runner,
             new DirectAnswers(new Readiness($base->check(), null), null, null),
             new CallerRecognition(new CallerCheck($this->clock, $users), null, null, new ProjectCallers([])),

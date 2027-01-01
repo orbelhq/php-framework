@@ -247,6 +247,34 @@ use Orbel\SignIn\SignInMethod;
 SignInMethod::emailOtp();
 PHP
 
+# The largest limits that a route and a file can say, then one more.
+rm -rf largest-limits files/largest-limits faults/page-size faults/body-size faults/route-timeout
+parcels=src/Parcels/EntryPoints/ParcelRoutes.php
+trials=src/Trials/EntryPoints/TrialRoutes.php
+archive=src/Documents/Application/AddArchiveInput.php
+page_size() { sed -i "/'listParcels'/s/;\$/->maxPageSize($2);/" "$1/$parcels"; }
+body_size() { sed -i "/note-counts/s/'5 MB'/'$2 MB'/" "$1/$trials"; }
+route_timeout() { sed -i "/long-pauses/s/'40 seconds'/'$2 seconds'/" "$1/$trials"; }
+file_size() { sed -i "s/\['application\/zip'\]/&, maxMegabytes: $2/" "$1/$archive"; }
+mkdir largest-limits
+cp -r composer.json migrations program public src vendor largest-limits/
+page_size largest-limits 1000
+body_size largest-limits 50
+route_timeout largest-limits 300
+for fault in page-size body-size route-timeout; do
+    mkdir "faults/$fault"
+    cp -r faults/limit-text/program src "faults/$fault/"
+done
+page_size faults/page-size 1001
+body_size faults/body-size 51
+route_timeout faults/route-timeout 301
+cp -r files largest-files
+rm -r largest-files/faults
+cp -r largest-files files/faults/file-size
+mv largest-files files/largest-limits
+file_size files/largest-limits 50
+file_size files/faults/file-size 51
+
 # The approval of the first one is no longer the one of its code. The second one has none.
 rm -rf approvals/changed-code approvals/never-approved
 cp -r approvals/approved-code approvals/changed-code
