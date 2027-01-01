@@ -74,7 +74,7 @@ final class TestComposition
         $this->mailServer = new TestMailServer();
         $this->calls = new UnexpectedCalls();
         ProjectServers::checkSettings($this->settings->core);
-        Log::start($this->settings->core->observation->logger());
+        Log::start($this->settings->core->observation->loggerTo(TestLogs::output()));
         Http::stopFaking();
         // The limits and the paused services of one test never reach the next one.
         apcu_clear_cache();

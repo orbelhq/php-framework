@@ -110,6 +110,9 @@
         "ext-tokenizer": "*",
         "phpunit/phpunit": "^13.5"
     },
+    "suggest": {
+        "phpunit/phpunit": "For the tests of a project, Orbel\\Testing\\LogsOnFailure"
+    },
     "autoload": {
         "psr-4": {
             "Orbel\\": "src/"

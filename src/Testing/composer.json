@@ -49,6 +49,9 @@
         "orbel/security": "^4.0",
         "psr/clock": "^1.0"
     },
+    "suggest": {
+        "phpunit/phpunit": "For the tests of a project, Orbel\\Testing\\LogsOnFailure"
+    },
     "autoload": {
         "psr-4": {
             "Orbel\\Testing\\": ""

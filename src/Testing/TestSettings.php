@@ -19,7 +19,6 @@ final readonly class TestSettings
     /** The usual limits would never end for a clock that does not move. */
     private const array USUAL = [
         'ENVIRONMENT' => 'local',
-        'LOG_LEVEL' => 'error',
         'REQUESTS_PER_MINUTE' => '1000000',
         'SIGN_INS_PER_IP' => '1000000',
         'TRUSTED_PROXIES' => 'none',
@@ -48,6 +47,7 @@ final readonly class TestSettings
         $this->lentTables = array_values(array_filter(array_intersect_key(self::TABLES, $elsewhere)));
         $this->core = new CoreSettings([
             ...self::USUAL,
+            'LOG_LEVEL' => TestLogs::level(),
             'ENCRYPTION_KEY' => base64_encode(random_bytes(32)),
             'API_KEY_PREFIX' => 'test',
             'WEBHOOK_SENDING_KEY' => bin2hex(random_bytes(32)),
