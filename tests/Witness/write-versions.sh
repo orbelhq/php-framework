@@ -257,7 +257,7 @@ body_size() { sed -i "/note-counts/s/'5 MB'/'$2 MB'/" "$1/$trials"; }
 route_timeout() { sed -i "/long-pauses/s/'40 seconds'/'$2 seconds'/" "$1/$trials"; }
 file_size() { sed -i "s/\['application\/zip'\]/&, maxMegabytes: $2/" "$1/$archive"; }
 mkdir largest-limits
-cp -r composer.json migrations program public src vendor largest-limits/
+cp -r migrations program public src vendor largest-limits/
 page_size largest-limits 1000
 body_size largest-limits 50
 route_timeout largest-limits 300
