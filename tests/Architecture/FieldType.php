@@ -22,7 +22,9 @@ final readonly class FieldType
     {
         $type = ltrim((string) $field->getType(), '?');
 
-        return !str_starts_with($type, 'Orbel\\') || KernelPage::isShown($type);
+        $isOfTheCore = str_contains((string) $field->getDocComment(), '@internal');
+
+        return !$isOfTheCore && (!str_starts_with($type, 'Orbel\\') || KernelPage::isShown($type));
     }
 
     /** `Page` for `Orbel\Application\Page`: the title of each class gives its full name. */

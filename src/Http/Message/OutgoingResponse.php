@@ -32,6 +32,8 @@ final readonly class OutgoingResponse
         public array $headers = [],
         public string $errorCode = '',
         public ?Iterator $pieces = null,
+        /** @internal Why it is an error: only the logs say it. */
+        public string $reason = '',
     ) {}
 
     public function withHeader(string $name, string $value): self

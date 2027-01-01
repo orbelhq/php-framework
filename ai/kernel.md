@@ -245,13 +245,13 @@ Shares the calls between several services that do the same thing.
 
 The service refused, or nobody knows what it did.
 
-- Fields: `?HttpResponse $response`, `bool $isForGood`.
+- Fields: `?HttpResponse $response`.
 
 ### `Orbel\Http\Client\ServiceUnavailable`, an error
 
 The service did nothing, for sure: the same call can be sent again.
 
-- Fields: `?HttpResponse $response`, `int $retryAfter`, `bool $isPaused`.
+- Fields: `?HttpResponse $response`.
 
 ## Http/Message
 

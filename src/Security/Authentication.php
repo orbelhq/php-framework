@@ -21,11 +21,13 @@ final readonly class Authentication
     /**
      * @param ?SignedInUser $user null when nobody is signed in
      * @param ?Program $program null when the user calls without one
+     * @param string $refusal why another service does not know this token, or empty
      */
     public function __construct(
         public Caller $caller,
         private ?SignedInUser $user = null,
         public ?Program $program = null,
+        public string $refusal = '',
     ) {}
 
     /** @param list<class-string> $programs the kinds that a route accepts */

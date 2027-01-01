@@ -98,6 +98,7 @@ final readonly class Exchange
             'duration_ms' => $this->steps->milliseconds(),
             'http.route' => $this->steps->route,
             'error.type' => $response->errorCode,
+            'event.reason' => $response->reason,
             ...$this->steps->slowFields(),
         ];
 
