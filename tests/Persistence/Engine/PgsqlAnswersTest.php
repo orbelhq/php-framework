@@ -37,7 +37,7 @@ final class PgsqlAnswersTest extends TestCase
     private const array LONG = [
         'sqlite' => 'SELECT 1',
         'mysql' => 'SELECT sleep(3)',
-        'postgresql' => 'SELECT pg_sleep(3)',
+        'postgresql' => 'SELECT pg_sleep(4)',
     ];
 
     #[Override]
@@ -97,6 +97,25 @@ final class PgsqlAnswersTest extends TestCase
         self::endsBadly(static fn() => $connection->query($long));
 
         self::assertLessThan(1.0, $told === 0 ? 0.0 : self::secondsSince($told));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testFreesItsLocksSoonAfterItStopsWaiting(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $long = self::long($server);
+        self::afterOneSecond(static fn(): never => throw new RuntimeException('Stopped'));
+        self::endsBadly(static fn() => $base->transaction->run(static function () use ($base, $long): void {
+            $base->transaction->lock('crates');
+            $base->transaction->rows($long);
+            usleep(1_000_000);
+        }));
+        $start = hrtime(true);
+
+        $other = $base->again()->transaction;
+        $other->run(static fn() => $other->lock('crates'));
+
+        self::assertLessThan(1.0, self::secondsSince($start));
     }
 
     private static function open(string $server): OpenConnection

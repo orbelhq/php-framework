@@ -33,9 +33,9 @@ final readonly class Statement
      */
     public static function of(string $sql, array $values): self
     {
-        $given = [];
-        $expand = static function (array $part) use ($sql, &$values, &$given): string {
-            $value = $values === [] ? throw self::wrongCount($sql) : array_shift($values);
+        [$left, $given] = [array_reverse($values), []];
+        $expand = static function (array $part) use ($sql, &$left, &$given): string {
+            $value = $left === [] ? throw self::wrongCount($sql) : array_pop($left);
 
             if (isset($part['after']) && $value === null) {
                 return '';
@@ -53,7 +53,7 @@ final readonly class Statement
             throw new LogicException("A part between brackets holds one ?, and no other bracket: \"{$sql}\".");
         }
 
-        return $values === [] ? new self($text, $given) : throw self::wrongCount($sql);
+        return $left === [] ? new self($text, $given) : throw self::wrongCount($sql);
     }
 
     /** PostgreSQL names its places `$1` and `$2`, and `??` is there its operator `?`. */

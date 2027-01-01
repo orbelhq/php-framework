@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Jobs\Worker;
 
+use DateTimeImmutable;
 use Orbel\Jobs\Worker\Cleaning;
 use Orbel\Persistence\OldRows;
 use Orbel\Persistence\Source;
@@ -42,6 +43,20 @@ final class CleaningTest extends TestCase
         $base = TestDatabase::withCrates($server);
         self::cleaning($base)->runWhenDue();
         self::endTheMinute($base);
+        self::addAnOldLock($base);
+
+        self::cleaning($base)->runWhenDue();
+
+        self::assertSame(0, self::countLocks($base));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testCleansAfterTheClockOfTheDatabaseWasAhead(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        self::cleaning($base)->runWhenDue();
+        $tooFar = new DateTimeImmutable('+3 minutes')->format('Y-m-d H:i:s');
+        $base->prepare("UPDATE scheduled_tasks SET next_at = '{$tooFar}'");
         self::addAnOldLock($base);
 
         self::cleaning($base)->runWhenDue();

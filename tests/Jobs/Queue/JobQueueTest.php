@@ -8,8 +8,6 @@ use Closure;
 use Orbel\Jobs\Execution\Job;
 use Orbel\Jobs\Execution\NextAttempt;
 use Orbel\Jobs\Listen;
-use Orbel\Persistence\DatabaseError;
-use Orbel\Persistence\Failure;
 use Orbel\Tests\Jobs\Bakery\BreadId;
 use Orbel\Tests\Jobs\Bakery\Domain\Events\BreadSold;
 use Orbel\Tests\Jobs\Bakery\SellBread;
@@ -163,25 +161,35 @@ final class JobQueueTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testCountsTheJobsOfAListenerOneWorkerAfterTheOther(string $server): void
+    public function testDoesNotWaitForTheLockOfAListener(string $server): void
     {
         $workshop = self::atMostOnce($server);
         $workshop->record('b1');
-        $other = $workshop->base->again()->transaction;
+        $slot = crc32('concurrency of SellBread BreadSold') % 1_024;
+        $isTaken = false;
+        $start = hrtime(true);
 
-        $error = $other->run(static function () use ($other, $workshop): ?DatabaseError {
-            $other->lock('concurrency of SellBread BreadSold');
+        $workshop->base->whileAnotherHolds(
+            "SELECT slot FROM transaction_locks WHERE slot = {$slot}",
+            static function () use ($workshop, &$isTaken): void {
+                $isTaken = $workshop->tryToTake() !== null;
+            },
+        );
 
-            try {
-                $workshop->tryToTake();
-            } catch (DatabaseError $error) {
-                return $error;
-            }
+        self::assertSame($workshop->base->connection->engine->hasOneWriter(), $isTaken);
+        self::assertLessThan(1_000_000_000, hrtime(true) - $start);
+    }
 
-            return null;
-        });
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testNamesTheLockThatTheDatabaseDoesNotHave(string $server): void
+    {
+        $workshop = self::atMostOnce($server);
+        $workshop->record('b1');
+        $workshop->base->prepare('DELETE FROM transaction_locks');
 
-        self::assertSame(Failure::LockTimeout, $error?->failure);
+        $this->expectExceptionMessage('The table transaction_locks has no line');
+
+        $workshop->tryToTake();
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

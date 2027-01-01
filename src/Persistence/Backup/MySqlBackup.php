@@ -40,6 +40,7 @@ final readonly class MySqlBackup implements Backup
             $this->address->name,
         ]));
 
+        Definers::remove($copy);
         Checksum::append($copy);
     }
 

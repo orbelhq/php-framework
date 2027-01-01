@@ -53,7 +53,17 @@ final readonly class Scheduler
 
     private static function isToChange(Row $task, Schedule $schedule, DateTimeImmutable $now): bool
     {
-        return $task->text('recurrence') !== $schedule->recurrence->text || $task->time('next_at') <= $now;
+        return $task->text('recurrence') !== $schedule->recurrence->text
+            || $task->time('next_at') <= $now
+            || self::isTooFar($task, $schedule, $now);
+    }
+
+    /** The clock of the database was ahead, then went back. By less than one time, it would run twice (F13). */
+    private static function isTooFar(Row $task, Schedule $schedule, DateTimeImmutable $now): bool
+    {
+        $next = $schedule->recurrence->nextAfter($now);
+
+        return $task->time('next_at') > $schedule->recurrence->nextAfter($next);
     }
 
     /** A new task begins with its next time: the ones before it are not missed. */

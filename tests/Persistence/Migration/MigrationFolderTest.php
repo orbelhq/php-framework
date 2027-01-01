@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Migration;
 
 use LogicException;
+use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Migration\Migration;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\TableModel;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class MigrationFolderTest extends TestCase
 {
@@ -97,6 +99,17 @@ final class MigrationFolderTest extends TestCase
         $folder = new MigrationFolder($this->root, [TableModel::FeatureFlags], []);
 
         self::assertCount(1, $folder->read(TestDatabase::empty('sqlite:')->connection->engine));
+    }
+
+    public function testNamesTheFileThatItCannotRead(): void
+    {
+        $this->write('20990101_000000_add_notes.sql', "SELECT '" . str_repeat("''", 2_000_000) . "'");
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('20990101_000000_add_notes.sql: A text of this migration is too long');
+
+        new MigrationFolder($this->root, [], [])
+            ->read(DatabaseUrl::engine('DATABASE_URL', 'postgresql://ann@127.0.0.1/orbel', ['127.0.0.1:5432']));
     }
 
     /** @param list<TableModel> $used */

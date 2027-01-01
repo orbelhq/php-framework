@@ -191,12 +191,11 @@ final readonly class MySql implements Engine
     #[Override]
     public function steps(string $migration): array
     {
-        $words = ['/\bTIMESTAMPTZ\b/', '/\bTEXT\b/', '/^\s*--.*$/m'];
-        $adapted = (string) preg_replace($words, ['DATETIME', 'MEDIUMTEXT', ''], $migration);
-        $statements = (array) preg_split('/;[ \t]*(?:--[^\n]*)?(?:\r?\n|\z)/', $adapted);
-        $texts = array_map(static fn(mixed $one): string => trim((string) $one), $statements);
-
-        return array_values(array_filter($texts, static fn(string $one): bool => $one !== ''));
+        return new MigrationText($migration)
+            ->withoutLineComments()
+            ->withType(MigrationText::TIME, 'DATETIME')
+            ->withType(MigrationText::LONG_TEXT, 'MEDIUMTEXT')
+            ->statements();
     }
 
     #[Override]
