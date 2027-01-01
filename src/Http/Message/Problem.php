@@ -45,6 +45,7 @@ final class Problem extends RuntimeException
      * @param key-of<self::TITLES> $status
      * @param list<Fault> $faults
      * @param array<string, string> $headers
+     * @param string $reason what only the logs say
      */
     public function __construct(
         private readonly int $status,
@@ -52,6 +53,7 @@ final class Problem extends RuntimeException
         string $detail,
         private readonly array $faults = [],
         private readonly array $headers = [],
+        private readonly string $reason = '',
     ) {
         parent::__construct($detail);
     }
@@ -63,15 +65,17 @@ final class Problem extends RuntimeException
     }
 
     /** The status 401 asks for this header (RFC 9110, section 11.6.1). */
-    public static function unauthenticated(string $detail): self
+    public static function unauthenticated(string $detail, string $reason = ''): self
     {
-        return new self(401, 'unauthenticated', $detail, headers: ['WWW-Authenticate' => 'Bearer']);
+        $headers = ['WWW-Authenticate' => 'Bearer'];
+
+        return new self(401, 'unauthenticated', $detail, headers: $headers, reason: $reason);
     }
 
     /** One sentence for all the reasons: a stranger learns nothing (J62). */
-    public static function notSignedIn(): self
+    public static function notSignedIn(string $reason = ''): self
     {
-        return self::unauthenticated('Sign in to use this address.');
+        return self::unauthenticated('Sign in to use this address.', $reason);
     }
 
     public static function tooLarge(): self
@@ -136,7 +140,7 @@ final class Problem extends RuntimeException
 
         $headers = ['Content-Type' => 'application/problem+json', ...$this->headers];
 
-        return new OutgoingResponse($this->status, $body, $headers, $this->errorCode);
+        return new OutgoingResponse($this->status, $body, $headers, $this->errorCode, reason: $this->reason);
     }
 
     /** @return array<string, int|string|list<int|string>> */

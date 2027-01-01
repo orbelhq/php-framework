@@ -32,7 +32,12 @@ final readonly class CallerCheck
         $now = $this->clock->now();
         $token = BearerToken::in($authorization);
         $user = $token === null ? null : $this->users?->find($token->hash, $now);
-        $userId = $user->id ?? $this->outsideUserId($authorization, $now);
+
+        try {
+            $userId = $user->id ?? $this->outsideUserId($authorization, $now);
+        } catch (TokenRefused $refused) {
+            return new Authentication(new Caller($now, '', $address), refusal: $refused->reason);
+        }
 
         return new Authentication(new Caller($now, $userId, $address), $user);
     }
@@ -44,8 +49,8 @@ final readonly class CallerCheck
             return '';
         }
 
-        $userId = $this->outsideAccounts?->findUserId($found[1], $now) ?? '';
+        $userId = $this->outsideAccounts?->userIdIn($found[1], $now) ?? '';
 
-        return $userId === Caller::SYSTEM ? '' : $userId;
+        return $userId === Caller::SYSTEM ? throw new TokenRefused(TokenRefused::INVALID) : $userId;
     }
 }

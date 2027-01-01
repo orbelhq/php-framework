@@ -70,7 +70,7 @@ final readonly class ActionEndpoint implements Endpoint
         $caller = $known->caller;
 
         if ($caller->id === '' && !$this->route->isPublic) {
-            throw Problem::notSignedIn();
+            throw Problem::notSignedIn($known->refusal);
         }
 
         if (!$known->isAccepted($this->route->programs)) {

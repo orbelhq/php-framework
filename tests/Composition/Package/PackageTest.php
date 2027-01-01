@@ -188,9 +188,9 @@ final class PackageTest extends TestCase
         self::assertSame([$color], self::project($settings)->keys('color'));
     }
 
-    #[TestWith(['Bearer eyJh.ada==', 204])]
-    #[TestWith(['Bearer eyJh.tom==', 401])]
-    public function testOpensTheProjectToTheAccountsOfAnotherService(string $authorization, int $status): void
+    #[TestWith(['Bearer eyJh.ada==', 204, ''])]
+    #[TestWith(['Bearer eyJh.tom==', 401, 'token_expired'])]
+    public function testAcceptsTheAccountsOfAnotherService(string $authorization, int $status, string $reason): void
     {
         InstalledPackage::in('orbel/directory', __DIR__ . '/Directory');
         $folder = NewProject::with('src/Shop/EntryPoints/Directory.php', '<?php');
@@ -207,7 +207,8 @@ final class PackageTest extends TestCase
         $app = new CompositionRoot($settings, new ProjectFolder($folder))->app(Steps::ofAStart());
         $request = new Request('GET', '/v1/shelves', ['authorization' => $authorization], IncomingBody::of(''));
 
-        self::assertSame($status, $app->handle($request, Steps::ofARequest())->status);
+        $answer = $app->handle($request, Steps::ofARequest());
+        self::assertSame([$status, $reason], [$answer->status, $answer->reason]);
     }
 
     public function testCorrectsTheNameOfASettingOfThePackage(): void

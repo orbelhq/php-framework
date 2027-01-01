@@ -48,10 +48,21 @@ final class CallerCheckTest extends TestCase
         self::assertSame($userId, $callers->authenticate($authorization, '')->caller->id);
     }
 
+    #[TestWith(['Bearer eyJh.ada==', ''], 'a token of the company')]
+    #[TestWith(['Bearer eyJh.tom==', 'token_expired'], 'a token that the service refuses')]
+    #[TestWith(['Bearer eyJh.system==', 'invalid_token'], 'the name that the core keeps for itself')]
+    #[TestWith(['', ''], 'no token')]
+    public function testSaysWhyTheOtherServiceDoesNotKnowAToken(string $authorization, string $reason): void
+    {
+        $callers = new CallerCheck(new SystemClock(), null, new DirectoryTokens());
+
+        self::assertSame($reason, $callers->authenticate($authorization, '')->refusal);
+    }
+
     public function testDoesNotAskTheOtherServiceAboutAUserWhoIsAlreadyKnown(): void
     {
         $service = $this->createMock(TokenVerifier::class);
-        $service->expects($this->never())->method('findUserId');
+        $service->expects($this->never())->method('userIdIn');
         $users = new TestUsers();
 
         $known = new CallerCheck(new SystemClock(), $users, $service)->authenticate($users->signIn('ada'), '');

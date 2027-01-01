@@ -14,6 +14,6 @@ use SensitiveParameter;
  */
 interface TokenVerifier
 {
-    /** @return ?string null when this token proves nobody */
-    public function findUserId(#[SensitiveParameter] string $token, DateTimeImmutable $now): ?string;
+    /** @throws TokenRefused when it proves nobody */
+    public function userIdIn(#[SensitiveParameter] string $token, DateTimeImmutable $now): string;
 }

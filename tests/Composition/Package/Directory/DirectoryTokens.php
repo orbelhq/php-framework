@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Tests\Composition\Package\Directory;
 
 use DateTimeImmutable;
+use Orbel\Security\TokenRefused;
 use Orbel\Security\TokenVerifier;
 use Override;
 
@@ -12,8 +13,9 @@ use Override;
 final readonly class DirectoryTokens implements TokenVerifier
 {
     #[Override]
-    public function findUserId(string $token, DateTimeImmutable $now): ?string
+    public function userIdIn(string $token, DateTimeImmutable $now): string
     {
-        return ['eyJh.ada==' => 'ada', 'eyJh.system==' => 'system'][$token] ?? null;
+        return ['eyJh.ada==' => 'ada', 'eyJh.system==' => 'system'][$token]
+            ?? throw new TokenRefused('token_expired');
     }
 }
