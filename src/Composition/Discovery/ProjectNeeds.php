@@ -172,10 +172,7 @@ final readonly class ProjectNeeds
     public function tablesOfTheCore(): array
     {
         return [
-            TableModel::TransactionLocks,
-            TableModel::RateLimits,
-            TableModel::Locks,
-            TableModel::ScheduledTasks,
+            ...TableModel::OF_EVERY_PROJECT,
             ...($this->settings->stores->keepsKeysInDatabase() ? [TableModel::IdempotencyKeys] : []),
             ...($this->settings->stores->cache() === 'database' ? [TableModel::Cache] : []),
             ...($this->features === [] ? [] : [TableModel::FeatureFlags]),

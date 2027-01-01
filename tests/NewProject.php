@@ -6,7 +6,7 @@ namespace Orbel\Tests;
 
 final class NewProject
 {
-    private const string STUBS = __DIR__ . '/../src/Persistence/Migration/stubs';
+    private const string STUBS = __DIR__ . '/../src/Persistence/Migration/stubs/every-project';
 
     public const string LOCKS = '20261229_000000_create_transaction_locks.sql';
 

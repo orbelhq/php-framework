@@ -50,6 +50,14 @@ enum TableModel: string implements RequiredTable
 
     case MfaEnrollments = 'create_mfa_enrollments.sql';
 
+    /** The same files as in `stubs/every-project/`, that `orbel update` copies. */
+    public const array OF_EVERY_PROJECT = [
+        self::TransactionLocks,
+        self::RateLimits,
+        self::Locks,
+        self::ScheduledTasks,
+    ];
+
     /** Why a project has each table. */
     private const array USES = [
         self::TransactionLocks->value => 'can lock a name during a transaction',
@@ -97,7 +105,9 @@ enum TableModel: string implements RequiredTable
     #[Override]
     public function file(): string
     {
-        return __DIR__ . "/stubs/{$this->value}";
+        $folder = in_array($this, self::OF_EVERY_PROJECT, true) ? 'stubs/every-project' : 'stubs';
+
+        return __DIR__ . "/{$folder}/{$this->value}";
     }
 
     #[Override]

@@ -116,19 +116,17 @@ final class MigrationFolderTest extends TestCase
     #[DataProvider('projects')]
     public function testAProjectHoldsTheFilesOfTheCoreAsTheyAre(string $project, array $used): void
     {
-        $stubs = __DIR__ . '/../../../src/Persistence/Migration/stubs';
-
         foreach ($used as $model) {
             $copies = (array) glob(__DIR__ . "/../../{$project}/migrations/*_{$model->value}");
 
-            self::assertFileEquals("{$stubs}/{$model->value}", implode('', $copies));
+            self::assertFileEquals($model->file(), implode('', $copies));
         }
     }
 
     /** @return iterable<string, array{string, list<TableModel>}> */
     public static function projects(): iterable
     {
-        $always = [TableModel::TransactionLocks, TableModel::RateLimits, TableModel::Locks, TableModel::ScheduledTasks];
+        $always = TableModel::OF_EVERY_PROJECT;
         $withSessions = [
             ...$always,
             TableModel::UserSessions,
