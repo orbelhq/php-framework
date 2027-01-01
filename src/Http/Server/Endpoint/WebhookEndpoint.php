@@ -22,6 +22,7 @@ use Orbel\Observability\Metrics\RequestStep;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\Authentication;
+use Orbel\Security\Limits\PartitionKey;
 use Override;
 
 /**
@@ -46,7 +47,7 @@ final readonly class WebhookEndpoint implements Endpoint
     {
         $caller = Caller::system($known->caller->now, $known->caller->address);
 
-        if (!$this->inTurn($scope, fn(): bool => $this->isSigned($scope, $caller))) {
+        if (!$this->inTurn($scope, $caller, fn(): bool => $this->isSigned($scope, $caller))) {
             throw self::notSigned();
         }
 
@@ -71,7 +72,7 @@ final readonly class WebhookEndpoint implements Endpoint
     {
         $scope->steps->enter(RequestStep::Input);
 
-        return $this->inTurn($scope, function () use ($scope, $caller): OutgoingResponse {
+        return $this->inTurn($scope, $caller, function () use ($scope, $caller): OutgoingResponse {
             $webhook = $this->message($scope, $caller) ?? throw self::notSigned();
             $action = $this->actions[$webhook->type] ?? null;
 
@@ -113,8 +114,10 @@ final readonly class WebhookEndpoint implements Endpoint
      * @param Closure(): T $work
      * @return T
      */
-    private function inTurn(RequestScope $scope, Closure $work): mixed
+    private function inTurn(RequestScope $scope, Caller $caller, Closure $work): mixed
     {
-        return LargeBodies::atOnce()->run($scope->request, $this->route->maxBytes, $work);
+        $bodies = new LargeBodies(PartitionKey::ip($caller->address));
+
+        return $bodies->run($scope->request, $this->route->maxBytes, $work);
     }
 }

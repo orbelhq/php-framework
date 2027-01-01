@@ -37,6 +37,17 @@ final class ConcurrencyLimitTest extends TestCase
         }
     }
 
+    public function testGivesThePlaceBackWhileAProgramThatTheWorkStartedStillRuns(): void
+    {
+        $limit = new ConcurrencyLimit('started', places: 1, seconds: 0.05);
+        $program = $limit->run(static fn(): mixed => proc_open(['sleep', '5'], [], $pipes));
+        self::assertIsResource($program);
+
+        self::assertSame(3, $limit->run(static fn(): int => 3));
+
+        proc_terminate($program);
+    }
+
     private static function limit(): ConcurrencyLimit
     {
         return new ConcurrencyLimit('test', places: 2, seconds: 0.05);
