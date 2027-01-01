@@ -98,7 +98,7 @@ final class ViewSchemasTest extends TestCase
     /** @param class-string $view */
     private static function described(string $view): WrittenJson
     {
-        $named = new NamedSchemas(ShortName::of(...));
+        $named = new NamedSchemas(ShortName::of(...), '#/components/schemas/');
         new ViewSchemas($named)->of($view);
 
         return WrittenJson::of($named->all());

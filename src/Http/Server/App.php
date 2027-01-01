@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Orbel\Http\Server;
 
 use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\Endpoints;
 use Orbel\Http\Server\Exchange\Origins;
-use Orbel\Http\Server\Limits\RateLimiter;
-use Orbel\Observability\Log;
+use Orbel\Http\Server\Tools\ToolServer;
 use Orbel\Observability\Metrics\RequestStep;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Persistence\Statement\InvalidCursor;
+use Orbel\Routing\Matching\RouteMatch;
+use Orbel\Routing\Route;
 use Orbel\Routing\Router;
 use Orbel\Security\Limits\TooManyRequests;
 use Throwable;
@@ -22,21 +22,24 @@ use Throwable;
 /** @internal */
 final readonly class App
 {
+    /** @param ?ToolServer $tools null when no route is a tool */
     public function __construct(
         private Router $router,
         private Endpoints $endpoints,
         private ActionRunner $runner,
         private DirectAnswers $direct,
-        private CallerRecognition $callers,
-        private RateLimiter $limits,
+        private Admission $admission,
         private Origins $origins,
+        private ?ToolServer $tools,
     ) {}
 
     public function handle(Request $request, Steps $steps): OutgoingResponse
     {
-        return $this->direct->to($request) ?? ($this->origins->isPreflight($request)
-            ? $this->preflight($request)
-            : $this->route($request, $steps));
+        $call = fn(Request $one, Route $expected): OutgoingResponse => $this->route($one, $steps, $expected);
+
+        return $this->direct->to($request)
+            ?? $this->tools?->answer($request, $steps, $call)
+            ?? ($this->origins->isPreflight($request) ? $this->preflight($request) : $this->route($request, $steps));
     }
 
     private function preflight(Request $request): OutgoingResponse
@@ -44,20 +47,21 @@ final readonly class App
         try {
             return Origins::preflight($this->router->routesAt($request));
         } catch (Throwable $error) {
-            return self::refusal($error);
+            return ErrorAnswer::to($error);
         }
     }
 
-    private function route(Request $request, Steps $steps): OutgoingResponse
+    /** @param ?Route $expected null when any route can answer */
+    private function route(Request $request, Steps $steps, ?Route $expected = null): OutgoingResponse
     {
         try {
-            $match = $this->router->find($request);
+            $match = $this->matching($request, $expected);
         } catch (Throwable $error) {
-            return self::refusal($error);
+            return ErrorAnswer::to($error);
         }
 
         $steps->nameRoute($match->route->path);
-        $limits = $this->limits->forRequest($match->route);
+        $limits = $this->admission->limitsOf($match->route);
         $scope = new RequestScope($request, $match, $limits, $steps);
         $response = $this->runner->inTime($match->route, fn(): OutgoingResponse => $this->response($scope));
 
@@ -67,12 +71,20 @@ final readonly class App
         return $end === null ? $announced : DeprecationHeaders::addTo($announced, $end);
     }
 
+    private function matching(Request $request, ?Route $expected): RouteMatch
+    {
+        $match = $this->router->find($request);
+
+        // `/v1/orders/export` is another route than `/v1/orders/{orderId}`, and perhaps not a tool.
+        return $expected === null || $match->route === $expected ? $match : throw Router::notFound();
+    }
+
     private function response(RequestScope $scope): OutgoingResponse
     {
         try {
-            $admitted = $this->admitted($scope);
+            $admitted = $this->admission->of($scope);
         } catch (Throwable $error) {
-            return self::refusal($error);
+            return ErrorAnswer::to($error);
         }
 
         $scope->steps->enter(RequestStep::Middlewares);
@@ -88,19 +100,6 @@ final readonly class App
         return $this->endpoints->throughMiddlewares($scope->match, $seen, $answer);
     }
 
-    private function admitted(RequestScope $scope): AdmittedRequest
-    {
-        $scope->steps->enter(RequestStep::Caller);
-        $known = $this->callers->of($scope);
-        $scope->steps->enter(RequestStep::DefaultLimit);
-        $scope->limits->countForEveryRoute($known);
-
-        $admitted = $this->endpoints->of($scope->match, $known->caller)->admit($scope, $known);
-        $this->callers->noteUse($scope, $known);
-
-        return $admitted;
-    }
-
     private static function answer(
         RequestScope $scope,
         IncomingRequest $seen,
@@ -111,7 +110,7 @@ final readonly class App
         } catch (Throwable $error) {
             self::logRefusal($scope, $seen, $error);
 
-            return self::refusal($error);
+            return ErrorAnswer::to($error);
         }
     }
 
@@ -135,16 +134,5 @@ final readonly class App
         if ($problem !== null && $problem->isAboutInput()) {
             RefusalLog::invalid($seen, $problem->errorCode, $isCursor ? ['cursor'] : $problem->knownWrongFields());
         }
-    }
-
-    private static function refusal(Throwable $error): OutgoingResponse
-    {
-        $problem = ExceptionMapper::of($error);
-
-        if ($problem === null || ExceptionMapper::isOutage($error)) {
-            Log::exception($error);
-        }
-
-        return ($problem ?? Problem::internal())->response();
     }
 }

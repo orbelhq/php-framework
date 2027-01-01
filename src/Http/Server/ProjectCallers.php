@@ -36,14 +36,16 @@ final readonly class ProjectCallers
         }, $names)));
     }
 
-    /** @return ?Authentication null when none of them knows who calls */
-    public function authenticate(RequestScope $scope, Caller $visitor): ?Authentication
+    /**
+     * @param list<class-string> $programs the ones that the address accepts
+     * @return ?Authentication null when none of them knows who calls
+     */
+    public function authenticate(IncomingRequest $request, array $programs): ?Authentication
     {
-        $route = $scope->match->route;
-        $request = new IncomingRequest($route->path, $visitor, $scope->request->header(...));
-        $accepted = array_intersect_key($this->callers, array_flip($route->programs));
+        $visitor = $request->caller;
+        $accepted = array_intersect_key($this->callers, array_flip($programs));
 
-        // The other ones only say that this route refuses a caller that the project knows.
+        // The other ones only say that this address refuses a caller that the project knows.
         foreach ([...$accepted, ...$this->callers] as $name => $callers) {
             $userId = $callers->findUserId($request) ?? '';
 

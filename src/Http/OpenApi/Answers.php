@@ -57,7 +57,7 @@ final readonly class Answers
 
         if ($usual !== []) {
             $schema = $this->oneOf($usual);
-            $content = self::json($call->givesAPage() ? self::page($schema) : $schema);
+            $content = self::json($call->givesAPage() ? ViewSchemas::page($schema) : $schema);
             $answers[$route->status] = self::answer($route->status, $content, $route);
         }
 
@@ -81,18 +81,6 @@ final readonly class Answers
         $schemas = array_map($this->views->of(...), array_values($views));
 
         return count($schemas) === 1 ? $schemas[0] : new Schema(['anyOf' => $schemas]);
-    }
-
-    private static function page(Schema $item): Schema
-    {
-        return new Schema([
-            'type' => 'object',
-            'properties' => [
-                'items' => ['type' => 'array', 'items' => $item],
-                'nextCursor' => ['type' => ['string', 'null']],
-            ],
-            'required' => ['items', 'nextCursor'],
-        ]);
     }
 
     /** @return array<string, mixed> */

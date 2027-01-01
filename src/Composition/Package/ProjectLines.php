@@ -37,4 +37,9 @@ final readonly class ProjectLines
     {
         return array_any($this->routes, static fn(Route $route): bool => in_array($route->action, $actions, true));
     }
+
+    public function hasTool(): bool
+    {
+        return array_any($this->routes, static fn(Route $route): bool => $route->tool !== null);
+    }
 }

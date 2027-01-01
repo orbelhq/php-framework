@@ -6,19 +6,24 @@ namespace Orbel\Composition;
 
 use Closure;
 use Orbel\Composition\Discovery\ProjectNeeds;
+use Orbel\Composition\Package\ToolServices;
 use Orbel\Config\CoreSettings;
 use Orbel\Files\StoredFileReader;
 use Orbel\Http\Client\CallTime;
+use Orbel\Http\Server\Admission;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\DirectAnswers;
 use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
+use Orbel\Http\Server\Endpoint\Guards;
 use Orbel\Http\Server\Exchange\Origins;
 use Orbel\Http\Server\Limits\RateLimiter;
 use Orbel\Http\Server\ProjectCallers;
 use Orbel\Http\Server\Readiness;
+use Orbel\Http\Server\Tools\ToolAccess;
+use Orbel\Http\Server\Tools\ToolServer;
 use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Observability\Metrics\StartStep;
 use Orbel\Observability\Metrics\Steps;
@@ -30,6 +35,7 @@ use Orbel\Routing\Router;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\ApiKeys\ApiKeyCallers;
 use Orbel\Security\ApiKeys\SignedRequests;
+use Orbel\Security\Guard;
 
 /**
  * Answers the requests of a project.
@@ -53,20 +59,59 @@ final readonly class ProjectRequests
         $transaction = $this->databases->routeTransaction();
         $runner = $this->runner($transaction);
         $features = $this->features($build);
-        $builder = $this->builder($build, $runner, $transaction);
-        $middlewares = $builder->middlewares($this->needs->globalMiddlewares);
-        $endpoints = new Endpoints($this->needs->routes, $builder, $middlewares, $features);
+        $endpoints = $this->endpoints($this->builder($build, $runner, $transaction), $features);
         $start->enter(StartStep::Checks);
+        $callers = $this->callers($build);
+        $limits = $this->rateLimiter();
+        $access = new ToolAccess($callers, $limits, $features, $this->guardsOfTheTools($build), $this->needs->tools());
 
         return new App(
             new Router($this->addresses(), $features),
             $endpoints,
             $runner,
-            new DirectAnswers($this->readiness(), $this->documentation(), $this->nextStep()),
-            $this->callers($build),
-            $this->rateLimiter(),
-            Origins::of($this->settings->allowedOrigins()),
+            $this->directAnswers(),
+            new Admission($callers, $limits, $endpoints),
+            $this->origins(),
+            $this->toolServer($access),
         );
+    }
+
+    private function directAnswers(): DirectAnswers
+    {
+        return new DirectAnswers($this->readiness(), $this->documentation(), $this->nextStep());
+    }
+
+    private function endpoints(EndpointBuilder $builder, Features $features): Endpoints
+    {
+        $middlewares = $builder->middlewares($this->needs->globalMiddlewares);
+
+        return new Endpoints($this->needs->routes, $builder, $middlewares, $features);
+    }
+
+    private function origins(): Origins
+    {
+        return Origins::of($this->settings->allowedOrigins());
+    }
+
+    private function toolServer(ToolAccess $access): ?ToolServer
+    {
+        return $this->needs->packages->toolServer(new ToolServices(
+            $access,
+            $this->origins(),
+            $this->settings->observation->service(),
+            $this->needs->packages->tokenVerifier(),
+        ));
+    }
+
+    /**
+     * @param Closure(class-string): object $build
+     * @return array<class-string, Guard>
+     */
+    private function guardsOfTheTools(Closure $build): array
+    {
+        $named = array_merge(...array_column($this->needs->tools(), 'guards'));
+
+        return Guards::named(array_values(array_unique($named)), $build);
     }
 
     /** @param Closure(class-string): object $build */

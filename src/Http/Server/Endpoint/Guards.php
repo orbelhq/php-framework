@@ -23,7 +23,17 @@ final readonly class Guards
      */
     public static function of(array $names, Closure $build): self
     {
-        return new self(array_map(static function (string $name) use ($build): Guard {
+        return new self(array_values(self::named($names, $build)));
+    }
+
+    /**
+     * @param list<class-string> $names
+     * @param Closure(class-string): object $build
+     * @return array<class-string, Guard>
+     */
+    public static function named(array $names, Closure $build): array
+    {
+        return array_combine($names, array_map(static function (string $name) use ($build): Guard {
             $guard = $build($name);
 
             return $guard instanceof Guard

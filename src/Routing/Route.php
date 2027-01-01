@@ -81,6 +81,12 @@ final class Route
     /** @internal */
     public private(set) bool $sendsFile = false;
 
+    /**
+     * @internal
+     * @var ?string what an AI reads to choose it, null for a route that no AI sees
+     */
+    public private(set) ?string $tool = null;
+
     /** @param ?class-string $action null when a webhook chooses it by its type */
     private function __construct(
         public readonly string $method,
@@ -289,6 +295,14 @@ final class Route
     public function header(string $name, string $field): self
     {
         $this->headers[$field] = $name;
+
+        return $this;
+    }
+
+    /** `->tool('Places an order.')`: an AI can use this route, and chooses it by this sentence. */
+    public function tool(string $description): self
+    {
+        $this->tool = $description;
 
         return $this;
     }

@@ -135,6 +135,12 @@ final readonly class ProjectNeeds
         return $this->features === [] ? [] : $this->project->guards();
     }
 
+    /** @return list<Route> the ones that an AI can use */
+    public function tools(): array
+    {
+        return array_values(array_filter($this->routes, static fn(Route $route): bool => $route->tool !== null));
+    }
+
     /** For the push notifications of the project. */
     public function keepsDevices(): bool
     {
