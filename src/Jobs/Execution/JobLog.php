@@ -10,6 +10,7 @@ use Orbel\Observability\Log;
 use Orbel\Observability\Logging\ExceptionFields;
 use Orbel\Observability\Logging\Level;
 use Orbel\Observability\Logging\LogRecord;
+use Orbel\Persistence\NotFound;
 use Throwable;
 
 /**
@@ -47,7 +48,7 @@ final readonly class JobLog
     {
         $fields = [...$this->duration(), 'error.type' => self::errorType($error)];
 
-        if ($next->countsAFailure && !$error instanceof DomainError) {
+        if ($next->countsAFailure && self::refusalCode($error) === null) {
             $this->isNews($next) ? Log::exception($error) : Log::write(LogRecord::failure(ExceptionFields::of($error)));
         }
 
@@ -61,7 +62,12 @@ final readonly class JobLog
     /** The sentence of a refusal can quote a person: only its code is written. */
     public static function errorType(Throwable $error): string
     {
-        return $error instanceof DomainError ? $error->errorCode() : $error::class;
+        return self::refusalCode($error) ?? $error::class;
+    }
+
+    private static function refusalCode(Throwable $error): ?string
+    {
+        return $error instanceof DomainError || $error instanceof NotFound ? $error->errorCode() : null;
     }
 
     /** A person hears about the first failure of a job, then about the one after which it waits for them (O23). */
