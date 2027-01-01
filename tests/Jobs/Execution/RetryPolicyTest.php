@@ -16,8 +16,10 @@ use Orbel\Jobs\Execution\JobTimedOut;
 use Orbel\Jobs\Execution\NextAttempt;
 use Orbel\Jobs\Execution\RetryPolicy;
 use Orbel\Lock\LockTaken;
+use Orbel\Persistence\NotFound;
 use Orbel\Persistence\Row;
 use Orbel\Tests\Jobs\Bakery\BreadIsStale;
+use Orbel\Tests\Jobs\Bakery\SellBread;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -95,6 +97,7 @@ final class RetryPolicyTest extends TestCase
     public static function hopelessErrors(): iterable
     {
         yield 'a refusal of the business' => [new BreadIsStale()];
+        yield 'a thing that does not exist' => [NotFound::of(SellBread::class)];
         yield 'an event that cannot be read' => [new UnreadableEvent()];
         yield 'a job that stops the worker each time' => [new DeadlyJob()];
         yield 'a wrong request to a service' => [new ServiceFailed('', new HttpResponse(400))];

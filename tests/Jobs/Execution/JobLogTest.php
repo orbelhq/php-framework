@@ -6,11 +6,14 @@ namespace Orbel\Tests\Jobs\Execution;
 
 use Orbel\Jobs\Listen;
 use Orbel\Lock\LockTaken;
+use Orbel\Persistence\NotFound;
 use Orbel\Tests\Jobs\Bakery\BreadIsStale;
+use Orbel\Tests\Jobs\Bakery\SellBread;
 use Orbel\Tests\Jobs\Workshop;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Observability\Reports;
 use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
@@ -64,6 +67,15 @@ final class JobLogTest extends TestCase
         self::assertSame([], $nothing);
     }
 
+    public function testGivesTheCodeOfAThingThatDoesNotExist(): void
+    {
+        [$end, $nothing] = self::linesAfter(NotFound::of(SellBread::class));
+
+        self::assertSame(['job.set_aside', 'error'], [$end['event.name'] ?? '', $end['level'] ?? '']);
+        self::assertSame('sell_bread_not_found', $end['error.type'] ?? '');
+        self::assertSame([], $nothing);
+    }
+
     public function testSaysThatAJobWaitsForALock(): void
     {
         [$end, $nothing] = self::linesAfter(LockTaken::byAnother('import'));
@@ -108,18 +120,23 @@ final class JobLogTest extends TestCase
         self::assertSame([1, ...array_fill(0, 14, 0), 1], $sent);
     }
 
-    public function testReportsNoRefusal(): void
+    #[DataProvider('refusals')]
+    public function testReportsNoRefusal(Throwable $refusal): void
     {
         $reports = Reports::ofTheLogs();
-        $workshop = Workshop::selling(
-            TestDatabase::withCrates('sqlite:'),
-            static fn() => throw new BreadIsStale('The bread is stale.'),
-        );
+        $workshop = Workshop::selling(TestDatabase::withCrates('sqlite:'), static fn() => throw $refusal);
         $workshop->record('b1');
 
         $workshop->work();
 
         self::assertSame([], $reports->messages());
+    }
+
+    /** @return iterable<string, array{Throwable}> */
+    public static function refusals(): iterable
+    {
+        yield 'a refusal of the business' => [new BreadIsStale('The bread is stale.')];
+        yield 'a thing that does not exist' => [NotFound::of(SellBread::class)];
     }
 
     /** @return array{array<mixed>, array<mixed>} the two first lines */

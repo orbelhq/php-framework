@@ -70,7 +70,7 @@ final class ExceptionMapper
     private static function technical(Throwable $error): ?Problem
     {
         return match (true) {
-            $error instanceof NotFound => new Problem(404, "{$error->thing}_not_found", $error->getMessage()),
+            $error instanceof NotFound => new Problem(404, $error->errorCode(), $error->getMessage()),
             $error instanceof StaleObject => self::stale($error),
             $error instanceof DatabaseError && self::isBusy($error) => Problem::busy(),
             $error instanceof ServiceUnavailable => Problem::unavailable($error->retryAfter),

@@ -25,4 +25,10 @@ final class NotFound extends RuntimeException
 
         return new self('This ' . str_replace('_', ' ', $thing) . ' does not exist.', $thing);
     }
+
+    /** @internal */
+    public function errorCode(): string
+    {
+        return "{$this->thing}_not_found";
+    }
 }
