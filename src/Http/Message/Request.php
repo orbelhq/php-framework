@@ -30,12 +30,14 @@ final readonly class Request
     /**
      * What two requests have in common when they ask for the same thing.
      *
+     * @param list<string> $headers the ones that give a field
      * @param iterable<string> $content what the body says, whatever its form
      */
-    public function fingerprint(iterable $content): string
+    public function fingerprint(array $headers, iterable $content): string
     {
         $hash = hash_init('sha256');
-        hash_update($hash, implode("\n", [$this->method, $this->path, $this->query, '']));
+        $fields = array_map(fn(string $name): string => "{$name}:{$this->header($name)}", $headers);
+        hash_update($hash, implode("\n", [$this->method, $this->path, $this->query, ...$fields, '']));
 
         foreach ($content as $piece) {
             hash_update($hash, $piece);

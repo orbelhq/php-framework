@@ -75,6 +75,7 @@ final class ServiceAddressTest extends TestCase
     #[TestWith(['/orders'])]
     #[TestWith(['file:///etc/passwd'])]
     #[TestWith(['https://'])]
+    #[TestWith(['https://-orders.example.com/'])]
     #[TestWith(['https://ada:sk_1@1.1.1.1/'])]
     #[TestWith(['https://ada@1.1.1.1/'])]
     public function testRefusesWhatIsNotAnAddress(string $url): void

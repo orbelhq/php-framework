@@ -57,6 +57,9 @@ interface Engine
     /** Empty when the core can trust this database. */
     public function unsafeReason(OpenConnection $server): string;
 
+    /** Gives the `name` of each table that this account sees. */
+    public function tableNames(): string;
+
     public function canDropTables(OpenConnection $server): bool;
 
     /** @param Closure(): void $work */

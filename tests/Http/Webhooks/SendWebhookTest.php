@@ -61,7 +61,7 @@ final class SendWebhookTest extends TestCase
         $target = new WebhookTarget('t1', $request->url, $secretNumber);
 
         $webhook = new StandardSignature()->verify(
-            new WebhookRequest($request->body, new DateTimeImmutable(self::TIME), $request->header(...)),
+            new WebhookRequest($request->body, new DateTimeImmutable(self::TIME), $request->header(...), 1_048_576),
             SendingKeys::of(self::KEY)->secretFor($target),
         );
 

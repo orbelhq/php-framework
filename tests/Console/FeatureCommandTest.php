@@ -10,6 +10,7 @@ use Orbel\Routing\Features\FeatureStore;
 use Orbel\Tests\Clock\MovingClock;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\Routing\Features\Guards;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -67,7 +68,7 @@ final class FeatureCommandTest extends TestCase
         array $names,
         MovingClock $clock = new MovingClock(),
     ): FeatureCommand {
-        return new FeatureCommand(new FeatureStore($base->transaction, $clock), $names, $clock);
+        return new FeatureCommand(new FeatureStore($base->transaction, $clock, Guards::of()), $names, $clock);
     }
 
     /** @return list<string> */

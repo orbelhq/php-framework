@@ -63,11 +63,14 @@ final readonly class ActionRunner
 
         $version = $route->checksIfMatch ? IfMatch::read($request) : null;
 
-        $key = IdempotencyKey::isIn($request)
-            ? new IdempotencyKey($request->header('Idempotency-Key'), $caller, $request->fingerprint($content), $route)
-            : null;
+        $headers = array_values($route->headers);
 
-        return new Preconditions($version, $key);
+        return new Preconditions($version, IdempotencyKey::isIn($request) ? new IdempotencyKey(
+            $request->header('Idempotency-Key'),
+            $caller,
+            $request->fingerprint($headers, $content),
+            $route,
+        ) : null);
     }
 
     /** @param Closure(): OutgoingResponse $action */

@@ -15,7 +15,6 @@ use Orbel\Http\Server\DirectAnswers;
 use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
-use Orbel\Http\Server\Exchange\BusyServer;
 use Orbel\Http\Server\Exchange\Origins;
 use Orbel\Http\Server\Limits\RateLimiter;
 use Orbel\Http\Server\ProjectCallers;
@@ -23,8 +22,10 @@ use Orbel\Http\Server\Readiness;
 use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Observability\Metrics\StartStep;
 use Orbel\Observability\Metrics\Steps;
+use Orbel\Routing\Features\FeatureGuards;
 use Orbel\Routing\Features\Features;
 use Orbel\Routing\Features\FeatureState;
+use Orbel\Routing\Matching\RouteTree;
 use Orbel\Routing\Router;
 use Orbel\Routing\RouteTransaction;
 use Orbel\Security\ApiKeys\ApiKeyCallers;
@@ -51,22 +52,31 @@ final readonly class ProjectRequests
     {
         $transaction = $this->databases->routeTransaction();
         $runner = $this->runner($transaction);
-        $endpoints = $this->endpoints($this->builder($build, $runner, $transaction));
+        $features = $this->features($build);
+        $builder = $this->builder($build, $runner, $transaction);
+        $middlewares = $builder->middlewares($this->needs->globalMiddlewares);
+        $endpoints = new Endpoints($this->needs->routes, $builder, $middlewares, $features);
         $start->enter(StartStep::Checks);
 
         return new App(
-            $this->router(),
+            new Router($this->addresses(), $features),
             $endpoints,
             $runner,
             new DirectAnswers($this->readiness(), $this->documentation(), $this->nextStep()),
-            new CallerRecognition(
-                $this->sessions->callers,
-                $this->apiKeys(),
-                $this->signedRequests(),
-                ProjectCallers::of($this->needs->ownCallers, $build),
-            ),
+            $this->callers($build),
             $this->rateLimiter(),
             Origins::of($this->settings->allowedOrigins()),
+        );
+    }
+
+    /** @param Closure(class-string): object $build */
+    private function callers(Closure $build): CallerRecognition
+    {
+        return new CallerRecognition(
+            $this->sessions->callers,
+            $this->apiKeys(),
+            $this->signedRequests(),
+            ProjectCallers::of($this->needs->ownCallers, $build),
         );
     }
 
@@ -128,26 +138,22 @@ final readonly class ProjectRequests
             : null;
     }
 
-    public function busyServer(): BusyServer
+    public function addresses(): RouteTree
     {
-        return new BusyServer($this->router());
+        return new RouteTree($this->needs->routes);
     }
 
-    private function router(): Router
+    /** @param Closure(class-string): object $build */
+    private function features(Closure $build): Features
     {
         $usualState = $this->settings->isLocal() ? FeatureState::on() : FeatureState::off();
 
-        return new Router($this->needs->routes, new Features($this->databases->reads, $usualState));
+        return new Features($this->databases->reads, $usualState, new FeatureGuards($this->needs->guards(), $build));
     }
 
     public function readiness(): Readiness
     {
         return new Readiness($this->databases->databaseCheck(), $this->sessions->chosenStore);
-    }
-
-    private function endpoints(EndpointBuilder $build): Endpoints
-    {
-        return new Endpoints($this->needs->routes, $build, $build->middlewares($this->needs->globalMiddlewares));
     }
 
     private function rateLimiter(): RateLimiter

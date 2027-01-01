@@ -38,6 +38,8 @@ final readonly class SendingQueue
     /** @return ?string the oldest one, that nobody else receives, or null when nothing waits */
     public function take(): ?string
     {
+        $settled = 0;
+
         do {
             $before = $this->count('taken');
 
@@ -50,6 +52,7 @@ final readonly class SendingQueue
 
             apcu_add($this->key('taken'), 0);
             $isMine = apcu_cas($this->key('taken'), $before, $before + 1);
+            $settled = $isMine ? $this->waitFor($before + 1, $settled) : $settled;
             $item = $isMine ? $this->read($before + 1) : null;
         } while ($item === null);
 
@@ -61,16 +64,28 @@ final readonly class SendingQueue
         return $this->count('taken') >= $this->count('last');
     }
 
-    /** Its number comes just before it, so it can be missing for a moment, or for ever when its process died there. */
+    /**
+     * Its number comes just before an item, so it can be missing for a moment, or for ever when its process died there.
+     *
+     * @param int $settled the last number that one wait was already enough for
+     * @return int the same, after this item
+     */
+    private function waitFor(int $number, int $settled): int
+    {
+        if ($number <= $settled || apcu_exists($this->key((string) $number))) {
+            return $settled;
+        }
+
+        $last = $this->count('last');
+        usleep(self::MICROSECONDS_TO_STORE);
+
+        return $last;
+    }
+
     private function read(int $number): ?string
     {
         $key = $this->key((string) $number);
         $item = apcu_fetch($key);
-
-        if (!is_string($item)) {
-            usleep(self::MICROSECONDS_TO_STORE);
-            $item = apcu_fetch($key);
-        }
 
         if (!is_string($item)) {
             return null;

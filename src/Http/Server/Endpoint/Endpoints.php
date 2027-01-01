@@ -6,11 +6,15 @@ namespace Orbel\Http\Server\Endpoint;
 
 use Closure;
 use LogicException;
+use Orbel\Application\Caller;
 use Orbel\Http\Message\OutgoingResponse;
+use Orbel\Http\Message\Problem;
 use Orbel\Http\Server\IncomingRequest;
 use Orbel\Http\Server\Middlewares;
+use Orbel\Routing\Features\Features;
 use Orbel\Routing\Matching\RouteMatch;
 use Orbel\Routing\Route;
+use Orbel\Routing\Router;
 
 /** @internal */
 final readonly class Endpoints
@@ -25,8 +29,12 @@ final readonly class Endpoints
     private array $middlewares;
 
     /** @param list<Route> $routes */
-    public function __construct(array $routes, EndpointBuilder $build, private Middlewares $globalMiddlewares)
-    {
+    public function __construct(
+        array $routes,
+        EndpointBuilder $build,
+        private Middlewares $globalMiddlewares,
+        private Features $features,
+    ) {
         [$open, $closed, $middlewares] = [[], [], []];
 
         foreach ($routes as $route) {
@@ -43,11 +51,15 @@ final readonly class Endpoints
         [$this->open, $this->closed, $this->middlewares] = [$open, $closed, $middlewares];
     }
 
-    public function of(RouteMatch $match): Endpoint
+    /** @throws Problem when a feature hides this address from who calls */
+    public function of(RouteMatch $match, Caller $caller): Endpoint
     {
-        $endpoints = $match->isOpen ? $this->open : $this->closed;
+        $route = $match->route;
+        $name = self::name($route);
 
-        return $endpoints[self::name($match->route)] ?? throw self::unknownRoute();
+        return $route->feature === null || $this->features->isOpenFor($route->feature->name, $caller)
+            ? $this->open[$name] ?? throw self::unknownRoute()
+            : $this->closed[$name] ?? throw Router::notFound();
     }
 
     /**

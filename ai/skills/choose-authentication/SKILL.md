@@ -99,7 +99,8 @@ In an action, the person who calls is `Caller $caller`, whatever the way.
 ## The people are a domain like another
 
 - Add a field, a role or a rule as in any domain: the skills `add-rule` and `add-action`. The name of a role is a word of the person.
-- Whoever loses their access loses it at once: `$this->sessions->endAll($userId->value)`, in the action that suspends somebody or changes a password. When the project has API keys, `$this->apiKeys->revokeAll($userId->value)` beside it when somebody is suspended: a key does not end with a session.
+- Whoever loses their access loses it at once: `$this->sessions->endAll($userId->value)`, in the action that suspends somebody. After a new password, `$this->sessions->endAllForNewPassword($userId->value)`: a thief may have added a passkey. When the project has API keys, `$this->apiKeys->revokeAll($userId->value)` beside it when somebody is suspended: a key does not end with a session.
+- The action that erases somebody calls `$this->credentials->removeAll($userId->value)`, from `Orbel\SignIn\Credentials`: in the same transaction, the package erases what it keeps of them.
 - A password is only seen by `Password::hash` and `Password::verify`. A secret to read again, such as the key of a partner, goes through `Crypt::encrypt`.
 - An unknown e-mail and a wrong password give the same answer: `throw new WrongCredentials()`.
 - The other domains keep the identifier only, with their own word, such as `CustomerId`. They never read the role: the guard on their route does.

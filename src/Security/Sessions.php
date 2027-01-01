@@ -60,17 +60,13 @@ final readonly class Sessions
         $this->opener->refuseEarlierRequest($caller->id, $caller);
     }
 
-    /** Such as after a new password. The transaction of the action also ends the sessions that open at this moment. */
+    /** Such as for a suspended user. The transaction of the action also ends the sessions that open at this moment. */
     public function endAll(string $userId): void
     {
         $this->access->endAll($userId);
     }
 
-    /**
-     * Also what a thief may have added to come back, such as a passkey (J32).
-     *
-     * @internal
-     */
+    /** Also ends what a thief may have added to come back: a passkey, an account of Google or of Apple (J32). */
     public function endAllForNewPassword(string $userId): void
     {
         $this->access->endAllForNewPassword($userId);

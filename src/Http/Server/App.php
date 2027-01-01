@@ -95,7 +95,7 @@ final readonly class App
         $scope->steps->enter(RequestStep::DefaultLimit);
         $scope->limits->countForEveryRoute($known);
 
-        $admitted = $this->endpoints->of($scope->match)->admit($scope, $known);
+        $admitted = $this->endpoints->of($scope->match, $known->caller)->admit($scope, $known);
         $this->callers->noteUse($scope, $known);
 
         return $admitted;

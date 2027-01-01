@@ -15,6 +15,7 @@ use Orbel\Tests\Routing\Library\AddBook;
 use Orbel\Tests\Routing\Library\AddDraft;
 use Orbel\Tests\Routing\Library\BookQueries;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +32,7 @@ final class FeaturesTest extends TestCase
     public function testHidesAnAddressUntilItsFeatureIsOpen(string $state, int $status): void
     {
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
-        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
+        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state, Guards::of()));
 
         self::assertSame($status, $site->call('POST /v1/books', '{"title":"Dune"}')->status);
     }
@@ -43,7 +44,7 @@ final class FeaturesTest extends TestCase
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)
             ->public()
             ->feature('new-books', AddDraft::class);
-        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state));
+        $site = new Site($route, TestDatabase::withCrates('sqlite:'), FeatureState::read($state, Guards::of()));
 
         $response = $site->call('POST /v1/books', '{"title":"Dune"}');
 
@@ -86,6 +87,32 @@ final class FeaturesTest extends TestCase
         self::assertEqualsWithDelta(50, count(array_keys($statuses, 201, true)), 20);
     }
 
+    /** @return iterable<string, array{string, int, string}> */
+    public static function callers(): iterable
+    {
+        yield 'the person that the guard allows' => ['ann', 201, '/v2/books/b%201'];
+        yield 'another person' => ['bob', 404, '/v2/books/draft'];
+        yield 'nobody' => ['', 404, '/v2/books/draft'];
+    }
+
+    #[DataProvider('callers')]
+    public function testOpensAnAddressToThoseThatAGuardAllows(string $person, int $status, string $location): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        self::change($base, 'AnnOnly');
+        $routes = static fn(): array => [
+            Route::post('/v1/books', AddBook::class, 201)->feature('new-books'),
+            Route::post('/v2/books', AddBook::class, 201)->public()->feature('new-books', AddDraft::class),
+        ];
+        $site = new Site($routes, $base, users: new NamedUsers());
+        $headers = ['authorization' => NamedUsers::tokenOf($person)];
+
+        $hidden = $site->call('POST /v1/books', '{"title":"Dune"}', $headers);
+        $replaced = $site->call('POST /v2/books', '{"title":"Dune"}', $headers);
+
+        self::assertSame([$status, $location], [$hidden->status, $replaced->headers['Location'] ?? '']);
+    }
+
     private static function site(TestDatabase $base): Site
     {
         $route = static fn(): Route => Route::post('/v1/books', AddBook::class, 201)->public()->feature('new-books');
@@ -100,6 +127,7 @@ final class FeaturesTest extends TestCase
 
     private static function change(TestDatabase $base, string $state): void
     {
-        new FeatureStore($base->transaction, new MovingClock())->change('new-books', $state);
+        $store = new FeatureStore($base->transaction, new MovingClock(), Guards::of(AnnOnly::class));
+        $store->change('new-books', $state);
     }
 }

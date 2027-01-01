@@ -28,6 +28,7 @@
     "require": {
         "php": ">=8.5",
         "ext-apcu": "*",
+        "ext-intl": "*",
         "ext-mbstring": "*",
         "ext-openssl": "*",
         "ext-redis": "*",

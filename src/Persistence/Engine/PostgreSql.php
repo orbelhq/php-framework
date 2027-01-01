@@ -172,6 +172,12 @@ final readonly class PostgreSql implements Engine
         };
     }
 
+    #[Override]
+    public function tableNames(): string
+    {
+        return 'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema()';
+    }
+
     /** The owner of a table or of its schema can delete it, and nobody else, except a superuser. */
     #[Override]
     public function canDropTables(OpenConnection $server): bool

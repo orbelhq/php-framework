@@ -151,7 +151,7 @@ A value without an identity: two with the same fields are the same, such as two 
 
 ### `Orbel\Files\File`, an attribute
 
-What a field accepts: `#[File(types: ['application/pdf'], maxMegabytes: 5)]`.
+What a field accepts: `#[File(types: ['application/pdf'], maxMegabytes: 5)]`, 50 at most.
 
 - `new File(non-empty-list<string> $types, int $maxMegabytes = 10)`
 
@@ -585,7 +585,8 @@ Who signs in, on which device, and the password that replaces a temporary one.
 ### `Orbel\Security\Sessions`
 
 - `->start(Caller $caller, SessionStart $start): NewSession|NextStep` Call it once the action knows who this user is. A new password is saved with the session, or not at all. When the project asks a second proof, the session opens after it. Throws `WrongCredentials` when `endAll()` ended the sessions of this user during this request.
-- `->endAll(string $userId): void` Such as after a new password. The transaction of the action also ends the sessions that open at this moment.
+- `->endAll(string $userId): void` Such as for a suspended user. The transaction of the action also ends the sessions that open at this moment.
+- `->endAllForNewPassword(string $userId): void` Also ends what a thief may have added to come back: a passkey, an account of Google or of Apple (J32).
 
 ### `Orbel\Security\UserProvider`, an interface
 

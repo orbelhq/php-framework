@@ -29,7 +29,7 @@ final class FeatureStoreTest extends TestCase
         $clock = new MovingClock();
         $features = self::features(TestDatabase::withCrates($server), $clock);
 
-        $features->change('refund', '10%');
+        $features->change('refund', 'AnnOnly');
         $clock->advance('1 day');
         $features->change('refund', '20%');
 
@@ -50,6 +50,7 @@ final class FeatureStoreTest extends TestCase
     }
 
     #[TestWith(['maybe', '"maybe"'], 'an unknown state')]
+    #[TestWith(['BobOnly', 'the name of one guard of the project'], 'a guard that the project does not have')]
     #[TestWith(['100%', 'Write on for everybody'], 'a share that has a word')]
     public function testRefusesAStateThatDoesNotExist(string $state, string $says): void
     {
@@ -59,8 +60,41 @@ final class FeatureStoreTest extends TestCase
         self::features(TestDatabase::withCrates('sqlite:'))->change('refund', $state);
     }
 
-    private static function features(TestDatabase $base, MovingClock $clock = new MovingClock()): FeatureStore
+    public function testKeepsTheNameOfAGuardOf100Characters(): void
     {
-        return new FeatureStore($base->transaction, $clock);
+        $name = self::guardOf(100);
+        $features = self::features(TestDatabase::withCrates('sqlite:'), guard: $name);
+
+        $features->change('refund', $name);
+
+        self::assertSame($name, $features->changes()['refund']->state ?? '');
+    }
+
+    public function testRefusesTheNameOfAGuardOf101Characters(): void
+    {
+        $name = self::guardOf(101);
+        $features = self::features(TestDatabase::withCrates('sqlite:'), guard: $name);
+
+        $this->expectExceptionMessage('of 100 characters at most');
+
+        $features->change('refund', $name);
+    }
+
+    /** @return class-string<AnnOnly> */
+    private static function guardOf(int $characters): string
+    {
+        $name = str_repeat('A', $characters);
+        class_alias(AnnOnly::class, $name);
+
+        return is_a($name, AnnOnly::class, true) ? $name : self::fail('There is no alias.');
+    }
+
+    /** @param class-string<AnnOnly> $guard */
+    private static function features(
+        TestDatabase $base,
+        MovingClock $clock = new MovingClock(),
+        string $guard = AnnOnly::class,
+    ): FeatureStore {
+        return new FeatureStore($base->transaction, $clock, Guards::of($guard));
     }
 }

@@ -68,6 +68,8 @@ final class Server
         while (frankenphp_handle_request($this->serve(...))) {
             // The time limit of a request does not count while nobody asks.
             set_time_limit(0);
+            // PHP would keep the memory of a large request for the next one, in each thread (M3).
+            gc_mem_caches();
         }
     }
 

@@ -97,9 +97,10 @@ final readonly class WebhookEndpoint implements Endpoint
     private function message(RequestScope $scope, Caller $caller): ?ReceivedWebhook
     {
         $request = $scope->request;
-        $body = Body::text($request, $this->route->maxBytes);
+        $maxBytes = $this->route->maxBytes;
+        $body = Body::text($request, $maxBytes);
 
-        return $this->verifier->verify(new WebhookRequest($body, $caller->now, $request->header(...)));
+        return $this->verifier->verify(new WebhookRequest($body, $caller->now, $request->header(...), $maxBytes));
     }
 
     private static function notSigned(): Problem

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Composition;
 
 use Closure;
+use Orbel\Composition\Discovery\ProjectClasses;
 use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
@@ -23,6 +24,7 @@ use Orbel\Jobs\Queue\JobDecisions;
 use Orbel\Jobs\Queue\KnownJobs;
 use Orbel\Jobs\Queue\QueueCheck;
 use Orbel\Jobs\Scheduling\RequestedRuns;
+use Orbel\Routing\Features\FeatureGuards;
 use Orbel\Routing\Features\FeatureStore;
 use Psr\Clock\ClockInterface;
 
@@ -40,6 +42,7 @@ final readonly class ProjectCommands
         private ProjectStores $stores,
         private ProjectSessions $sessions,
         private ClockInterface $clock,
+        private ProjectContainer $container,
     ) {}
 
     /** @param Closure(): WorkerCommand $worker */
@@ -99,7 +102,9 @@ final readonly class ProjectCommands
     public function feature(): FeatureCommand
     {
         $this->databases->databaseCheck()->refuseMissingTable();
-        $store = new FeatureStore($this->databases->transaction, $this->clock);
+        $build = $this->container->building(ProjectClasses::mappingsOf($this->project, $this->needs->routes));
+        $guards = new FeatureGuards($this->needs->guards(), $build);
+        $store = new FeatureStore($this->databases->transaction, $this->clock, $guards);
 
         return new FeatureCommand($store, $this->needs->features, $this->clock);
     }

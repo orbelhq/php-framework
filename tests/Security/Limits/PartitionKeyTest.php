@@ -46,6 +46,8 @@ final class PartitionKeyTest extends TestCase
     #[TestWith(['(+33) 6/12.34.56 (78)', '+33612345678'], 'a phone number with other signs')]
     #[TestWith(["\u{202a}+3361234\u{200b}5678\u{202c}", '+33612345678'], 'a phone number with invisible signs')]
     #[TestWith(['12-34-567', '1234567'], 'the shortest phone number')]
+    #[TestWith(['+٣٣ ٦ ١٢ ٣٤ ٥٦ ٧٨', '+33612345678'], 'a phone number in Arabic digits')]
+    #[TestWith(['＋３３（０）６１２３４５６７８', '+33612345678'], 'a phone number in wide signs')]
     #[TestWith(['06 12 34 56 78', '0612345678'], 'a phone number without its country')]
     #[TestWith([' Éva@Example.com', 'éva@example.com'], 'an email')]
     public function testCountsTwoWritingsTogether(string $text, string $other): void

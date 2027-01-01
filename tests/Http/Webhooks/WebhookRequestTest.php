@@ -76,8 +76,23 @@ final class WebhookRequestTest extends TestCase
         }
     }
 
+    #[TestWith([50_000, null], 'as many as a body of 1 MB can hold')]
+    #[TestWith([50_001, 'too_large'], 'one more')]
+    public function testReadsFiftyThousandValues(int $values, ?string $refused): void
+    {
+        $code = null;
+
+        try {
+            self::request('[' . str_repeat('1,', $values - 2) . '1]')->exactJson();
+        } catch (Problem $refusal) {
+            $code = $refusal->errorCode;
+        }
+
+        self::assertSame($refused, $code);
+    }
+
     private static function request(string $body = ''): WebhookRequest
     {
-        return new WebhookRequest($body, new DateTimeImmutable(self::NOW), static fn(): string => '');
+        return new WebhookRequest($body, new DateTimeImmutable(self::NOW), static fn(): string => '', 1_048_576);
     }
 }

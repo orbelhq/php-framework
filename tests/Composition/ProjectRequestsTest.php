@@ -12,6 +12,7 @@ use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Tests\Persistence\TestDatabase;
+use Orbel\Tests\WitnessSite;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -49,6 +50,16 @@ final class ProjectRequestsTest extends TestCase
 
         self::assertSame(404, $answer->status);
         self::assertStringContainsString('"code":"route_not_found"', $answer->content);
+    }
+
+    public function testOpensAnAddressToThoseThatAGuardOfTheProjectAllows(): void
+    {
+        $site = new WitnessSite('', TestDatabase::empty('sqlite:'));
+
+        $said = $site->command('feature', 'preview', 'OfficeOnly');
+
+        self::assertStringStartsWith('preview: OfficeOnly since', $said[0] ?? '');
+        self::assertSame(200, $site->call('GET /v1/previews')->status);
     }
 
     public function testSaysWhatToDoFirstInANewProject(): void

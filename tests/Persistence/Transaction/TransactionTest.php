@@ -24,6 +24,18 @@ use Throwable;
 final class TransactionTest extends TestCase
 {
     #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testNamesTheTablesThatAreThere(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $base->prepare('DROP TABLE box_seals');
+
+        $names = $base->transaction->run($base->transaction->tableNames(...));
+
+        self::assertContains('crates', $names);
+        self::assertNotContains('box_seals', $names);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testStoresAllOrNothing(string $server): void
     {
         $base = self::withNames($server);

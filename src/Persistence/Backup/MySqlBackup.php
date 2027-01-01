@@ -7,6 +7,7 @@ namespace Orbel\Persistence\Backup;
 use Closure;
 use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\MySql;
+use Orbel\Persistence\Engine\MySqlEncryption;
 use Override;
 use RuntimeException;
 
@@ -103,7 +104,7 @@ final readonly class MySqlBackup implements Backup
     {
         return $this->address->isPrivate
             ? ['ssl-mode' => 'PREFERRED']
-            : ['ssl-mode' => 'VERIFY_IDENTITY', 'ssl-ca' => MySql::authorities()];
+            : ['ssl-mode' => 'VERIFY_IDENTITY', 'ssl-ca' => MySqlEncryption::authorities()];
     }
 
     private static function tool(string $name): Process

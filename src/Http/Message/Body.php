@@ -22,6 +22,8 @@ final class Body
             throw new Problem(415, 'unsupported_media_type', 'The body must be application/json.');
         }
 
+        JsonValues::refuseTooMany($maxBytes, $text);
+
         return self::json($text);
     }
 

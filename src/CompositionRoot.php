@@ -114,6 +114,7 @@ final readonly class CompositionRoot
             $this->stores,
             $this->sessions,
             $this->substitutes->clock,
+            $this->container,
         );
     }
 

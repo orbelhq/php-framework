@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use JsonException;
 use Orbel\Http\Message\ExactJson;
+use Orbel\Http\Message\JsonValues;
 use Orbel\Http\Message\Problem;
 use stdClass;
 
@@ -25,6 +26,7 @@ final readonly class WebhookRequest
         public string $body,
         private DateTimeImmutable $now,
         private Closure $headers,
+        private int $maxBytes,
     ) {}
 
     /** Empty when the service did not send it. */
@@ -47,7 +49,7 @@ final readonly class WebhookRequest
      */
     public function json(): array
     {
-        return self::orRefuse(fn(): array => ExactJson::readArrays($this->body));
+        return $this->orRefuse(fn(): array => ExactJson::readArrays($this->body));
     }
 
     /**
@@ -56,7 +58,7 @@ final readonly class WebhookRequest
      */
     public function exactJson(): array
     {
-        return self::orRefuse(function (): array {
+        return $this->orRefuse(function (): array {
             $read = ExactJson::read($this->body);
 
             return match (true) {
@@ -71,8 +73,10 @@ final readonly class WebhookRequest
      * @param Closure(): array<mixed> $read
      * @return array<mixed>
      */
-    private static function orRefuse(Closure $read): array
+    private function orRefuse(Closure $read): array
     {
+        JsonValues::refuseTooMany($this->maxBytes, $this->body);
+
         try {
             return $read();
         } catch (JsonException) {

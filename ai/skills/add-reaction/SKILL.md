@@ -94,5 +94,5 @@ In `tests/Receipts/EntryPoints/ReceiptJobsTest.php`, through the API. Nothing le
 
 - Never a big `UPDATE` for many things: a query lists the identifiers, and the action changes one, through its entity.
 - The list and the entity use the same limit: one method, `Receipt::oldBefore($now)`, for both.
-- The core does each work once, tries again, waits longer each time, and sets it aside after fifteen tries: `orbel jobs` shows them. Never write that yourself.
+- The core does each work once, tries again, waits longer each time, and sets it aside when fifteen new tries failed: `orbel jobs` shows them. Never write that yourself.
 - `Http` in an action that a route starts is refused: the caller would wait for the service. Record an event. Only when the caller needs the answer of the service, `->outsideTransaction()` on its `POST`.

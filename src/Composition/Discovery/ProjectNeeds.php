@@ -24,6 +24,7 @@ use Orbel\Routing\Route;
 use Orbel\Routing\RouteFile;
 use Orbel\Routing\SessionRoutes;
 use Orbel\Security\ApiKeys\ApiKeyRoutes;
+use Orbel\Security\Guard;
 
 /**
  * What a project uses of the core, and so what it must have.
@@ -126,6 +127,12 @@ final readonly class ProjectNeeds
         SessionRoutes::refuseUnreachable(array_values(array_filter($routes, $isForSessions)));
 
         return $routes;
+    }
+
+    /** @return list<class-string<Guard>> what can choose the callers of a feature, when a route has one (E15) */
+    public function guards(): array
+    {
+        return $this->features === [] ? [] : $this->project->guards();
     }
 
     /** For the push notifications of the project. */
