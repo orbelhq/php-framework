@@ -47,7 +47,7 @@ final class SignedRequestsTest extends TestCase
         self::assertSame(401, $site->send(self::SEND, self::AMOUNT, $signed)->status);
 
         self::assertCount(1, $site->values(self::SENT));
-        self::assertContains('The nonce was already used', array_column($logs->lines(), 'reason'));
+        self::assertContains('The nonce was already used', array_column($logs->lines(), 'event.reason'));
     }
 
     public function testRefusesAWriteAgainEvenWhenItsActionRefusedIt(): void
@@ -160,9 +160,9 @@ final class SignedRequestsTest extends TestCase
 
         self::assertSame('unauthenticated', $site->send(self::SEND, '{"amount":99}', $signed)->errorCode);
 
-        $refusals = array_filter($logs->lines(), static fn(array $line): bool => isset($line['reason']));
+        $refusals = array_filter($logs->lines(), static fn(array $line): bool => isset($line['event.reason']));
         self::assertSame(['signature.refused'], array_column($refusals, 'event.name'));
-        self::assertSame(['The body is not the one of its Content-Digest'], array_column($refusals, 'reason'));
+        self::assertSame(['The body is not the one of its Content-Digest'], array_column($refusals, 'event.reason'));
     }
 
     #[TestWith(['DELETE FROM api_keys'], 'a key that was revoked')]
