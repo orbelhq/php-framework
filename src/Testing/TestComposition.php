@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Testing;
 
+use DateTimeImmutable;
 use LogicException;
 use Orbel\Composition\Discovery\ProjectFolder;
+use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Composition\ProjectServers;
 use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
@@ -13,6 +15,9 @@ use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\Client;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Server\App;
+use Orbel\Notifications\EmailMessage;
+use Orbel\Notifications\EmailProvider;
+use Orbel\Notifications\NotificationChannels;
 use Orbel\Observability\Log;
 use Orbel\Observability\Metrics\Steps;
 use Orbel\Persistence\Engine\Engine;
@@ -33,6 +38,8 @@ final class TestComposition
 
     private readonly MemoryFileStore $fileStore;
 
+    private readonly TestMailServer $mailServer;
+
     private TestClock|GivenClock $clock;
 
     private readonly TestSettings $settings;
@@ -45,6 +52,8 @@ final class TestComposition
     private ?CompositionRoot $root = null;
 
     private ?App $app = null;
+
+    private ?ProjectNeeds $needs = null;
 
     private bool $isPrepared = false;
 
@@ -62,6 +71,7 @@ final class TestComposition
         $this->users = new TestUsers();
         $this->clock = new TestClock();
         $this->fileStore = new MemoryFileStore();
+        $this->mailServer = new TestMailServer();
         $this->calls = new UnexpectedCalls();
         ProjectServers::checkSettings($this->settings->core);
         Log::start($this->settings->core->observation->logger());
@@ -106,6 +116,31 @@ final class TestComposition
         $this->clock->advance($duration);
     }
 
+    public function now(): DateTimeImmutable
+    {
+        return $this->clock->now();
+    }
+
+    public function webhooks(): TestWebhooks
+    {
+        return new TestWebhooks($this->needs()->routes, $this->settings->core->ofTheProject);
+    }
+
+    /** @return list<EmailMessage> */
+    public function sentEmails(): array
+    {
+        return isset($this->needs()->channels->byMethod[NotificationChannels::EMAIL])
+            ? throw new LogicException(
+                'Channels.php gives the e-mails to a company, and a test reads them in Http::sent() (B31).',
+            )
+            : $this->mailServer->emails;
+    }
+
+    private function needs(): ProjectNeeds
+    {
+        return $this->needs ??= new ProjectNeeds($this->settings->core, $this->folder);
+    }
+
     public function app(): App
     {
         return $this->app ??= $this->root()->app(Steps::ofAStart());
@@ -143,7 +178,7 @@ final class TestComposition
             static fn(): Client => $calls,
             $this->users,
             $this->settings->lentTables,
-            $this->replaced,
+            [...$this->replaced, EmailProvider::class => $this->mailServer],
             $this->fileStore,
         ));
     }

@@ -46,12 +46,20 @@ final class DeclaredChannels
         );
     }
 
-    /** Without a line for the e-mails, the mail server of the project carries them. */
-    public function withMailServer(): self
+    /**
+     * Without a line for the e-mails, the mail server of the project carries them.
+     *
+     * @param class-string<EmailProvider> $mailServer
+     */
+    public function withMailServer(string $mailServer): self
     {
-        return isset($this->byMethod[NotificationChannels::EMAIL]) ? $this : self::in(function (): void {
+        if (isset($this->byMethod[NotificationChannels::EMAIL])) {
+            return $this;
+        }
+
+        return self::in(function () use ($mailServer): void {
             array_walk_recursive($this->byMethod, static fn(Channel $line) => self::opened()->add($line));
-            Channel::email(SmtpEmail::class);
+            Channel::email($mailServer);
         });
     }
 

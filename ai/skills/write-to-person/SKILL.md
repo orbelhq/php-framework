@@ -21,7 +21,7 @@ Code to follow: [example.md](example.md). It is in this skill, not in the projec
 6. In `Channels.php`, `Channel::sms(OrangeSms::class, MtnSms::class);` gives each its turn, and one that is stopped gives its message to the other. `->failover()` always begins with the first. `->forPrefix('+33')` keeps a line for the numbers that begin so; the last line has no `forPrefix`.
 7. Each new setting has a line in `.env.example`, and its value for the tests in `phpunit.xml`, except `EMAIL_URL` and `EMAIL_FROM`. On your machine, a channel without a company is shown in the terminal, and nothing leaves. On a server, it stops the start.
 
-Test what leaves with `Http::fake()` and `Http::sent()`, at the end of [example.md](example.md). The e-mail of `EMAIL_URL` does not go through `Http`: do not put `EMAIL_URL` in `phpunit.xml`, and the test finds the e-mail in what `runJobs()` prints. The e-mail of a class of the project, `Channel::email(…)`, is in `Http::sent()`. Then `orbel check` until `check: OK`.
+Test what leaves with `Http::fake()` and `Http::sent()`, at the end of [example.md](example.md). The e-mails of `EMAIL_URL` do not go through `Http`: after `runJobs()`, `$api->sentEmails()` gives them, the oldest first, and no test writes to anybody. The ones of a class of the project, `Channel::email(…)`, are in `Http::sent()`. Then `orbel check` until `check: OK`.
 
 ## Traps
 

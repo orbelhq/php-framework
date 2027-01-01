@@ -6,6 +6,7 @@ namespace Orbel\Testing;
 
 use Orbel\Application\Page;
 use Orbel\Application\View;
+use Orbel\Notifications\EmailMessage;
 
 /** Runs the whole API of a project on an empty database, without a server or a network. */
 final readonly class TestProject
@@ -75,6 +76,26 @@ final readonly class TestProject
     public function delete(string $address): TestAnswer
     {
         return $this->nobody->delete($address);
+    }
+
+    /**
+     * Sends a new webhook each time, signed as its service does, with the secret of the tests.
+     *
+     * @param array<string, mixed> $data what the action receives, by name
+     */
+    public function postWebhook(string $address, string $type, array $data): TestAnswer
+    {
+        return TestAnswer::of($this->project->receiveWebhook($address, $type, $data));
+    }
+
+    /**
+     * The e-mails that `runJobs()` sent, the oldest first. The ones of `Channel::email()` are in `Http::sent()`.
+     *
+     * @return list<EmailMessage>
+     */
+    public function sentEmails(): array
+    {
+        return $this->composition->sentEmails();
     }
 
     /** Moves the time of the API, of the database and of the jobs: `advanceClock('24 hours')`. */

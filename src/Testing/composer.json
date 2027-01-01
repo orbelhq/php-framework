@@ -40,9 +40,12 @@
         "orbel/http-client": "^4.0",
         "orbel/http-message": "^4.0",
         "orbel/http-server": "^4.0",
+        "orbel/http-webhooks": "^4.0",
         "orbel/jobs": "^4.0",
+        "orbel/notifications": "^4.0",
         "orbel/observability": "^4.0",
         "orbel/persistence": "^4.0",
+        "orbel/routing": "^4.0",
         "orbel/security": "^4.0",
         "psr/clock": "^1.0"
     },

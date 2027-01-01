@@ -86,6 +86,7 @@ In `tests/Receipts/EntryPoints/ReceiptJobsTest.php`, through the API. Nothing le
 | After an event | the request, then `$api->runJobs();`, then look at the result |
 | After a delay | `$api->advanceClock('23 hours'); $api->runJobs();` changes nothing; one hour more, and it is done |
 | On a schedule | `$api->advanceClock('1 day'); $api->runJobs();` does it once its time came |
+| A webhook received | `$api->postWebhook('/v1/webhooks/payments', 'payment.succeeded', ['orderId' => $order, …])->status` is 204, signed with the secret of `phpunit.xml`; then look at the result. For a service with `->signedBy(…)`, test the action with `$api->run(…)`: this does not check the signature |
 | A service that is stopped | `Http::fake(503);`: the request of the user still succeeds. `runJobs()` gives the error of a reaction that fails |
 
 `orbel check` until `check: OK`. Then the skill `review`.

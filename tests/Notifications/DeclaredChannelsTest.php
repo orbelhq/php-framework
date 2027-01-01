@@ -37,7 +37,8 @@ final class DeclaredChannelsTest extends TestCase
 
     public function testGivesTheEmailsToTheMailServerNextToTheOtherLines(): void
     {
-        $channels = DeclaredChannels::in(static fn(): Channel => Channel::sms(AlphaSms::class))->withMailServer();
+        $channels = DeclaredChannels::in(static fn(): Channel => Channel::sms(AlphaSms::class))
+            ->withMailServer(SmtpEmail::class);
 
         self::assertSame(
             ['toSms' => [AlphaSms::class], 'toEmail' => [SmtpEmail::class]],
@@ -53,7 +54,7 @@ final class DeclaredChannelsTest extends TestCase
         };
         $channels = DeclaredChannels::in(static fn(): Channel => Channel::email($company::class));
 
-        self::assertSame($channels, $channels->withMailServer());
+        self::assertSame($channels, $channels->withMailServer(SmtpEmail::class));
     }
 
     /** @param Closure(): void $file */

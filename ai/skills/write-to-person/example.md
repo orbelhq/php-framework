@@ -246,7 +246,6 @@ final class PickupListenersTest extends TestCase
         self::assertStringContainsString('the locker A1.', $sms->body);
     }
 
-    /** Without `EMAIL_URL`, an e-mail is shown in the terminal and nothing leaves. */
     public function testTheCustomerReceivesAnEmail(): void
     {
         $ann = $this->api->run(CreateUser::class, email: 'ann@example.com', role: 'team')->id->value;
@@ -256,12 +255,11 @@ final class PickupListenersTest extends TestCase
         $order = $this->api->as($ann)->post('/v1/orders', ['lines' => $lines])->body['id'];
         $this->api->run(PreparePickup::class, orderId: $order, locker: 'B2', phone: '+33612345678');
 
-        ob_start();
         $this->api->runJobs();
-        $shown = (string) ob_get_clean();
 
-        self::assertStringContainsString('ann@example.com', $shown);
-        self::assertStringContainsString('the locker B2.', $shown);
+        $email = $this->api->sentEmails()[0];
+        self::assertSame('ann@example.com', $email->to);
+        self::assertStringContainsString('the locker B2.', $email->text);
     }
 
     public function testACustomerWhoAlreadyHasTheOrderReceivesNothing(): void

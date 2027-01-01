@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
+use Orbel\Notifications\EmailProvider;
 use Orbel\Notifications\Notifier;
 use Orbel\Notifications\Push\PushCompanies;
 use Orbel\Notifications\Push\PushSender;
@@ -45,15 +46,22 @@ final readonly class ProjectNotifications
         return $mailServer === null
             ? new Notifier($channels, $build, $screen, $pushes)
             : new Notifier(
-                $channels->withMailServer(),
-                static fn(string $company): object => $company === SmtpEmail::class ? $mailServer : $build($company),
+                $channels->withMailServer($mailServer::class),
+                static fn(string $company): object => $company === $mailServer::class ? $mailServer : $build($company),
                 $screen,
                 $pushes,
             );
     }
 
-    /** @return ?SmtpEmail null when the project gives no mail server */
-    private function mailServer(): ?SmtpEmail
+    /** @return ?EmailProvider null when the project gives no mail server */
+    private function mailServer(): ?EmailProvider
+    {
+        $substitute = $this->substitutes->objects[EmailProvider::class] ?? null;
+
+        return $substitute instanceof EmailProvider ? $substitute : $this->smtpServer();
+    }
+
+    private function smtpServer(): ?SmtpEmail
     {
         $settings = $this->settings->email();
 

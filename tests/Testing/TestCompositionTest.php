@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Testing;
 
+use Banquet\Invitations\Application\InviteGuest;
 use Bookshop\Orders\Application\OrderView;
 use Bookshop\Orders\Application\PlaceOrder;
 use Bookshop\Orders\Domain\PaymentGateway;
@@ -14,10 +15,13 @@ use Orbel\Domain\Uuid7;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
+use Orbel\Notifications\EmailProvider;
 use Orbel\Security\UserProvider;
 use Orbel\Testing\RunningProject;
 use Orbel\Testing\TestClock;
 use Orbel\Testing\TestComposition;
+use Orbel\Testing\TestMailServer;
+use Orbel\Tests\NewProject;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -176,6 +180,29 @@ final class TestCompositionTest extends TestCase
         $this->expectExceptionMessage('has no folder src. Start the tests from the folder of the project.');
 
         new TestComposition(__DIR__, []);
+    }
+
+    public function testKeepsTheEmailsWhenATestGivesItsOwnProvider(): void
+    {
+        $composition = new TestComposition(dirname(__DIR__) . '/Witness/emails', []);
+        $project = new RunningProject($composition);
+        $composition->replace(EmailProvider::class, new TestMailServer());
+        $project->run(InviteGuest::class, ['email' => 'ann@example.com', 'subject' => 'Dinner', 'text' => 'At eight.']);
+
+        $project->runJobs();
+
+        self::assertCount(1, $composition->sentEmails());
+    }
+
+    public function testSaysWhereTheEmailsOfACompanyAre(): void
+    {
+        $channels = '<?php Orbel\Notifications\Channel::email(Orbel\Testing\TestMailServer::class);';
+        $folder = NewProject::with('src/Notifications/Infrastructure/Channels.php', $channels);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a test reads them in Http::sent() (B31).');
+
+        new TestComposition($folder, [])->sentEmails();
     }
 
     private static function assertArchivesAnOrder(RunningProject $project): void
