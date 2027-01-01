@@ -10,6 +10,7 @@ use Orbel\Http\Client\ServiceFailed;
 use Orbel\Http\Client\ServiceUnavailable;
 use Orbel\Jobs\Events\UnreadableEvent;
 use Orbel\Lock\LockTaken;
+use Orbel\Persistence\NotFound;
 use Throwable;
 
 /**
@@ -66,6 +67,7 @@ final readonly class RetryPolicy
     public static function isHopeless(Throwable $error): bool
     {
         return $error instanceof DomainError
+            || $error instanceof NotFound
             || $error instanceof UnreadableEvent
             || $error instanceof DeadlyJob
             || ($error instanceof ServiceFailed
