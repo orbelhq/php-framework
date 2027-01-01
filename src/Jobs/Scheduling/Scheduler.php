@@ -21,8 +21,16 @@ final readonly class Scheduler
 {
     private const string TASKS = 'SELECT name, recurrence, next_at FROM scheduled_tasks WHERE name IN (?)';
 
+    private DecidingVersion $version;
+
     /** @param list<Schedule> $schedules */
-    public function __construct(private Source $database, private Transaction $transaction, private array $schedules) {}
+    public function __construct(
+        private Source $database,
+        private Transaction $transaction,
+        private array $schedules,
+    ) {
+        $this->version = new DecidingVersion();
+    }
 
     public function queueDue(DateTimeImmutable $now): void
     {
@@ -37,7 +45,14 @@ final readonly class Scheduler
 
             if ($task === null) {
                 $this->transaction->run(fn() => $this->register($schedule));
-            } elseif (self::isToChange($task, $schedule, $now)) {
+                continue;
+            }
+
+            self::hasItsTimes($task, $schedule)
+                ? $this->version->seesItsTimes($schedule->name)
+                : $this->version->seesOtherTimes($schedule->name, $now);
+
+            if ($this->isToChange($task, $schedule, $now)) {
                 $this->transaction->run(fn() => $this->change($schedule));
             }
         }
@@ -51,11 +66,16 @@ final readonly class Scheduler
         return array_column(array_map(static fn(Row $row): array => [$row->text('name'), $row], $rows), 1, 0);
     }
 
-    private static function isToChange(Row $task, Schedule $schedule, DateTimeImmutable $now): bool
+    private function isToChange(Row $task, Schedule $schedule, DateTimeImmutable $now): bool
     {
-        return $task->text('recurrence') !== $schedule->recurrence->text
-            || $task->time('next_at') <= $now
-            || self::isTooFar($task, $schedule, $now);
+        return self::hasItsTimes($task, $schedule)
+            ? $task->time('next_at') <= $now || self::isTooFar($task, $schedule, $now)
+            : $this->version->decides($schedule->name);
+    }
+
+    private static function hasItsTimes(Row $task, Schedule $schedule): bool
+    {
+        return $task->text('recurrence') === $schedule->recurrence->text;
     }
 
     /** The clock of the database was ahead, then went back. By less than one time, it would run twice (F13). */
@@ -83,7 +103,7 @@ final readonly class Scheduler
         $task = array_first($this->transaction->rowsForUpdateSkipLocked(self::TASKS, [$schedule->name]));
 
         // Another worker does it, or has just done it.
-        if ($task === null || !self::isToChange($task, $schedule, $now)) {
+        if ($task === null || !$this->isToChange($task, $schedule, $now)) {
             return;
         }
 
@@ -93,6 +113,7 @@ final readonly class Scheduler
             $schedule->recurrence->nextAfter($now),
             $schedule->name,
         );
+        $this->transaction->afterCommit(fn() => $this->version->seesItsTimes($schedule->name));
 
         if ($task->time('next_at') <= $now) {
             $this->queue($schedule, self::lastTime($task, $schedule, $now));
@@ -102,7 +123,7 @@ final readonly class Scheduler
     /** @return DateTimeImmutable for a schedule that changed, the only time of the old one that is known */
     private static function lastTime(Row $task, Schedule $schedule, DateTimeImmutable $now): DateTimeImmutable
     {
-        return $task->text('recurrence') === $schedule->recurrence->text
+        return self::hasItsTimes($task, $schedule)
             ? $schedule->recurrence->lastUntil($now)
             : $task->time('next_at');
     }

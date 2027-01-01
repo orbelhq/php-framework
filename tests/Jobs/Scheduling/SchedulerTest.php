@@ -112,6 +112,35 @@ final class SchedulerTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testLeavesTheTimesOfTheVersionThatStartedLast(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $former = self::scheduler($base, '1 hour');
+        $former->queueDue(new DateTimeImmutable());
+        $former->queueDue(new DateTimeImmutable());
+        self::look($base, '2 hours');
+        self::missADay($base);
+
+        $former->queueDue(new DateTimeImmutable('+1 hour'));
+
+        self::assertSame('2 hours', self::task($base)->text('recurrence'));
+        self::assertSame([], self::jobs($base));
+    }
+
+    public function testLeavesTheTimesOfAVersionThatStartedAtTheSameMoment(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        self::look($base, '3 hours');
+        $first = self::scheduler($base, '1 hour');
+        $first->queueDue(new DateTimeImmutable());
+        self::look($base, '2 hours');
+
+        $first->queueDue(new DateTimeImmutable());
+
+        self::assertSame('2 hours', self::task($base)->text('recurrence'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testSkipsTheTimeOfATaskThatStillRunsAndSaysIt(string $server): void
     {
         $base = TestDatabase::withCrates($server);
@@ -171,8 +200,12 @@ final class SchedulerTest extends TestCase
 
     private static function look(TestDatabase $base, string $interval): void
     {
-        new Scheduler($base->readSide, $base->transaction, [self::schedule($interval)])
-            ->queueDue(new DateTimeImmutable());
+        self::scheduler($base, $interval)->queueDue(new DateTimeImmutable());
+    }
+
+    private static function scheduler(TestDatabase $base, string $interval): Scheduler
+    {
+        return new Scheduler($base->readSide, $base->transaction, [self::schedule($interval)]);
     }
 
     private static function schedule(string $interval): Schedule

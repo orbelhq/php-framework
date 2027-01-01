@@ -44,6 +44,22 @@ final class MySqlTest extends TestCase
         self::assertSame($isTemporary, $engine->isTemporary(new SqlError('HY000', $sentence, $number)));
     }
 
+    public function testLeavesAServerThatAcceptsThenNeverAnswers(): void
+    {
+        $silent = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertNotFalse($silent);
+        $url = 'mysql://ann:pw@' . stream_socket_get_name($silent, remote: false) . '/crates';
+        $engine = DatabaseUrl::engine('DATABASE_URL', $url, [])->withStatementLimit(1);
+        $start = hrtime(true);
+
+        try {
+            $engine->open();
+            self::fail('It waited for a server that says nothing.');
+        } catch (SqlError) {
+            self::assertLessThan(4.0, (hrtime(true) - $start) / 1e9);
+        }
+    }
+
     public function testRefusesMariaDb(): void
     {
         $this->expectExceptionObject(
