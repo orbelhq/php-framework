@@ -25,6 +25,7 @@ final readonly class Reads
      *
      * @template T of object
      * @param class-string<T> $view
+     * @param literal-string $sql
      * @return T
      * @throws NotFound
      */
@@ -36,12 +37,13 @@ final readonly class Reads
     /**
      * @template T of object
      * @param class-string<T> $view
+     * @param literal-string $sql
      * @return list<T>
      */
     public function list(string $view, string $sql, mixed ...$values): array
     {
         $mapping = $this->mappings->of($view);
-        $rows = $this->rows(SelectClause::of($mapping, $sql), ...$values);
+        $rows = $this->found(SelectClause::of($mapping, $sql), $values);
 
         return new Hydrator($this->source, $mapping)->views($view, $rows);
     }
@@ -57,6 +59,7 @@ final readonly class Reads
      *
      * @template T of Identifier
      * @param class-string<T> $identifier
+     * @param literal-string $sql
      * @return list<T>
      */
     public function ids(string $identifier, string $sql, mixed ...$values): array
@@ -69,9 +72,19 @@ final readonly class Reads
     /**
      * For what is not a view, such as a sum.
      *
+     * @param literal-string $sql
      * @return list<Row>
      */
     public function rows(string $sql, mixed ...$values): array
+    {
+        return $this->found($sql, $values);
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return list<Row>
+     */
+    private function found(string $sql, array $values): array
     {
         return $this->source->rows(Statement::of($sql, array_values($values)));
     }

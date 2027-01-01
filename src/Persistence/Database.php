@@ -46,6 +46,7 @@ final readonly class Database
      *
      * @template T of AggregateRoot
      * @param class-string<T> $class
+     * @param literal-string $sql
      * @return T
      * @throws NotFound
      */
@@ -63,6 +64,7 @@ final readonly class Database
     /**
      * `save('products', $product, searchable: ['name'])` also fills `name_search`, for `Search::contains()`.
      *
+     * @param literal-string $table
      * @param list<string> $searchable the fields that people search as they type them
      */
     public function save(string $table, AggregateRoot $aggregate, array $searchable = []): void
@@ -85,6 +87,7 @@ final readonly class Database
         $this->events->send("{$table} {$now->id}", $aggregate);
     }
 
+    /** @param literal-string $table */
     public function remove(string $table, AggregateRoot $aggregate): void
     {
         $mapping = $this->mappings->of($aggregate::class);

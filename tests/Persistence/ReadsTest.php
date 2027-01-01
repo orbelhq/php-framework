@@ -127,6 +127,7 @@ final class ReadsTest extends TestCase
         $base->reads()->list(CrateView::class, self::ALL);
     }
 
+    /** @param literal-string $direction */
     #[TestDox('Shows each crate once when many are equal, $direction')]
     #[DataProvider('directions')]
     public function testShowsEachCrateOnceWhenManyAreEqual(string $server, string $direction): void
