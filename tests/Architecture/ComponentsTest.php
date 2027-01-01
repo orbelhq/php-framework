@@ -151,6 +151,19 @@ final class ComponentsTest extends TestCase
         self::assertEqualsCanonicalizing(Manifest::read('composer.json')->requirements(), array_values($outside));
     }
 
+    public function testOnlyTheFolderOfTheTestsUsesPhpunit(): void
+    {
+        $users = array_filter(
+            self::sources(),
+            static fn(string $file): bool => str_contains((string) file_get_contents(self::ROOT . $file), 'PHPUnit\\'),
+        );
+
+        self::assertSame(['src/Testing/'], array_values(array_unique(array_map(
+            static fn(string $file): string => substr($file, 0, strlen('src/Testing/')),
+            $users,
+        ))));
+    }
+
     /** @return list<string> such as `src/Decimal/Decimal.php` */
     private static function sources(): array
     {

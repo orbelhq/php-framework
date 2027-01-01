@@ -24,10 +24,15 @@ final readonly class ObservationSettings
 
     public function logger(): Logger
     {
+        return $this->loggerTo(Output::standard());
+    }
+
+    public function loggerTo(Output $output): Logger
+    {
         $lowest = Level::lowest($this->values->text(SettingName::LogLevel, 'info'));
         $hidden = new HiddenFields($this->values->text(SettingName::LogHiddenFields));
 
-        return new Logger(Output::standard(), $this->service(), $lowest, $hidden, $this->failures());
+        return new Logger($output, $this->service(), $lowest, $hidden, $this->failures());
     }
 
     /** @return ?FailureExport null when the failures stay in the logs */

@@ -619,6 +619,14 @@ Say the same for an unknown email and for a wrong password.
 
 ## Testing
 
+### `Orbel\Testing\LogsOnFailure`
+
+Shows the logs of a test only when it fails. `phpunit.xml` names it.
+
+- `new LogsOnFailure()`
+- `->bootstrap(Configuration $configuration, Facade $facade, ParameterCollection $parameters): void`
+- `->trace(Event $event): void`
+
 ### `Orbel\Testing\TestAnswer`
 
 What the API answered to a test.
