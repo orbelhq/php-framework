@@ -18,7 +18,7 @@ final readonly class Request
     public function __construct(
         public string $method,
         string $url,
-        private array $headers,
+        public array $headers,
         public IncomingBody $body,
         public string $clientIp = '',
     ) {

@@ -21,8 +21,8 @@ use Orbel\Security\TokenVerifier;
  */
 interface Package
 {
-    /** @return string the file of `EntryPoints` that holds its lines, such as `SignInMethods.php` */
-    public static function file(): string;
+    /** @return ?string the file of `EntryPoints` that holds its lines, such as `SignInMethods.php`, if it has one */
+    public static function file(): ?string;
 
     /** @return list<string> the names of its settings, to correct one that is almost right (L9) */
     public static function settingNames(): array;

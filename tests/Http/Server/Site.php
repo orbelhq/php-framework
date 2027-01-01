@@ -11,6 +11,7 @@ use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
+use Orbel\Http\Server\Admission;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\DirectAnswers;
@@ -18,6 +19,7 @@ use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
 use Orbel\Http\Server\Exchange\Origins;
+use Orbel\Http\Server\Idempotency\Idempotency;
 use Orbel\Http\Server\Idempotency\RedisIdempotency;
 use Orbel\Http\Server\Idempotency\SqlIdempotency;
 use Orbel\Http\Server\Limits\RateLimiter;
@@ -66,21 +68,33 @@ final readonly class Site
         $this->clock = new MovingClock();
         $this->clientIp = '203.0.113.7';
         $all = RouteCollector::in($routes, 'The test')->routes;
-        $idempotency = $redis === null
-            ? new SqlIdempotency($base->transaction, $this->clock)
-            : new RedisIdempotency($redis);
+        $idempotency = $this->idempotency($base, $redis);
         $runner = new ActionRunner(self::transaction($base), $idempotency, new CallTime(), $base->actionFiles);
         $endpoints = self::endpoints($base, $runner, new Settings($settings));
         $features = new Features($base->readSide, $untouched ?? FeatureState::off(), Guards::of(AnnOnly::class));
+        $router = new Router(new RouteTree($all), $features);
+        $answers = new Endpoints($all, $endpoints, $endpoints->middlewares([]), $features);
         $this->app = new App(
-            new Router(new RouteTree($all), $features),
-            new Endpoints($all, $endpoints, $endpoints->middlewares([]), $features),
+            $router,
+            $answers,
             $runner,
             new DirectAnswers(new Readiness($base->check(), null), null, null),
-            new CallerRecognition(new CallerCheck($this->clock, $users), null, null, new ProjectCallers([])),
-            self::limits($base, $requestsPerMinute),
+            new Admission($this->callers($users), self::limits($base, $requestsPerMinute), $answers),
             Origins::of(['https://shop.example.com']),
+            null,
         );
+    }
+
+    private function idempotency(TestDatabase $base, ?RedisClient $redis): Idempotency
+    {
+        return $redis === null
+            ? new SqlIdempotency($base->transaction, $this->clock)
+            : new RedisIdempotency($redis);
+    }
+
+    private function callers(?SignedInUsers $users): CallerRecognition
+    {
+        return new CallerRecognition(new CallerCheck($this->clock, $users), null, null, new ProjectCallers([]));
     }
 
     private static function endpoints(TestDatabase $base, ActionRunner $runner, Settings $settings): EndpointBuilder

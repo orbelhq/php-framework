@@ -522,6 +522,7 @@ The message never changes: the values go in the fields.
 - `->deprecated(string $since, string $until, string $guide): Route` `->deprecated(since: '2026-01-15', until: '2026-06-30', guide: 'https://example.com/v2')`: the answers say that this address ends. It still answers after this day.
 - `->etag(string $field): Route` `->etag('version')`: the header `ETag` repeats this field of the view.
 - `->header(string $name, string $field): Route` `->header('X-Shop', 'shop')`: this field of the input comes from the header.
+- `->tool(string $description): Route` `->tool('Places an order.')`: an AI can use this route, and chooses it by this sentence.
 - `->maxPageSize(int $items): self`
 - `->maxBody(string $size): self` `->maxBody('5 MB')`: 50 MB at most.
 - `->timeout(string $duration): self` `->timeout('2 minutes')`: 5 minutes at most.

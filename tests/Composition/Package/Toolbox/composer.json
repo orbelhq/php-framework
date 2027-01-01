@@ -1,0 +1,9 @@
+{
+    "name": "orbel/toolbox",
+    "description": "A package that only exists in the tests: an AI uses the routes that are tools.",
+    "type": "orbel-package",
+    "license": "MIT",
+    "extra": {
+        "orbel": "Orbel\\Tests\\Composition\\Package\\Toolbox\\ToolboxPackage"
+    }
+}

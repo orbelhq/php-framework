@@ -13,16 +13,17 @@ use Closure;
  */
 final class NamedSchemas
 {
-    private const string PLACE = '#/components/schemas/';
-
     /** @var array<string, Schema> by name */
     private array $known = [];
 
     /** @var array<class-string, bool> the ones in progress, and whether they hold themselves */
     private array $open = [];
 
-    /** @param Closure(class-string): string $name */
-    public function __construct(private readonly Closure $name) {}
+    /**
+     * @param Closure(class-string): string $name
+     * @param string $place where the document keeps them, such as `#/components/schemas/`
+     */
+    public function __construct(private readonly Closure $name, private readonly string $place) {}
 
     /**
      * @param class-string $class
@@ -61,7 +62,7 @@ final class NamedSchemas
 
         $this->open[$class] = true;
 
-        return self::reference(($this->name)($class));
+        return $this->reference(($this->name)($class));
     }
 
     /**
@@ -86,12 +87,12 @@ final class NamedSchemas
         $this->known[$name] ??= $schema;
 
         // The same class can receive other fields from another address: the first one keeps the name.
-        return json_encode($this->known[$name]) === json_encode($schema) ? self::reference($name) : $schema;
+        return json_encode($this->known[$name]) === json_encode($schema) ? $this->reference($name) : $schema;
     }
 
-    private static function reference(string $name): Schema
+    private function reference(string $name): Schema
     {
-        return new Schema(['$ref' => self::PLACE . $name]);
+        return new Schema(['$ref' => $this->place . $name]);
     }
 
     /** @return array<string, Schema> by name */

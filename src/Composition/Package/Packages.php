@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Composition\Package;
 
 use LogicException;
+use Orbel\Http\Server\Tools\ToolServer;
 use Orbel\Jobs\Listen;
 use Orbel\Persistence\Aggregate\Outbox;
 use Orbel\Persistence\Migration\Renewal;
@@ -30,6 +31,12 @@ final readonly class Packages
     {
         $used = array_map(static fn(string $package): ?Package => self::declared($package, $project), $installed);
 
+        if ($project->hasTool() && !array_any($installed, self::answersTools(...))) {
+            throw new LogicException(
+                '->tool() needs the package mcp, which is not installed. Run: orbel add mcp (U2).',
+            );
+        }
+
         return new self(array_values(array_filter($used, static fn(?Package $one): bool => $one !== null)));
     }
 
@@ -38,7 +45,10 @@ final readonly class Packages
     {
         $its = $project->filesOf($package);
 
-        if ($its === [] && !$project->hasRouteTo($package::routeActions())) {
+        $isOnARoute = $project->hasRouteTo($package::routeActions())
+            || ($project->hasTool() && self::answersTools($package));
+
+        if ($its === [] && !$isOnARoute) {
             return null;
         }
 
@@ -46,6 +56,12 @@ final readonly class Packages
             implode(' and ', array_column($its, 'name')) . ' hold the lines of the same package. '
             . 'Write them all in one file (K10).',
         );
+    }
+
+    /** @param class-string<Package> $package */
+    private static function answersTools(string $package): bool
+    {
+        return is_subclass_of($package, ToolPackage::class);
     }
 
     /** @param class-string<Package> $package */
@@ -105,6 +121,13 @@ final readonly class Packages
         $given = array_map(static fn(Package $one): ?TokenVerifier => $one->tokenVerifier(), $this->used);
 
         return array_find($given, static fn(?TokenVerifier $one): bool => $one !== null);
+    }
+
+    /** @return ?ToolServer null when no route is a tool */
+    public function toolServer(ToolServices $core): ?ToolServer
+    {
+        return array_find($this->used, static fn(Package $one): bool => $one instanceof ToolPackage)
+            ?->toolServer($core);
     }
 
     /** @return list<PackageTable> */

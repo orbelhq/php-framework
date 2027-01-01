@@ -103,7 +103,7 @@ final class NamedSchemasTest extends TestCase
 
     private static function named(): NamedSchemas
     {
-        return new NamedSchemas(static fn(): string => 'Visit');
+        return new NamedSchemas(static fn(): string => 'Visit', '#/components/schemas/');
     }
 
     private static function written(mixed $schema): string

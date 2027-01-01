@@ -51,6 +51,14 @@ final class RouteSummaryTest extends TestCase
         self::assertSame([true, 'new-users'], [$route->recentLogin, $route->feature]);
     }
 
+    public function testShowsWhatAnAiReadsToChooseATool(): void
+    {
+        $tool = self::of(static fn(): Route => Route::post('/v1/users', CreateUser::class)->tool('Adds a user.'));
+        $other = self::of(static fn(): Route => Route::post('/v1/users', CreateUser::class));
+
+        self::assertSame(['Adds a user.', null], [$tool->tool, $other->tool]);
+    }
+
     public function testShowsASignInWithoutASecondProof(): void
     {
         $route = self::of(static fn(): Route => Route::post('/v1/users', CreateUser::class)->withoutMfa());

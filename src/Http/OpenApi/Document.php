@@ -17,6 +17,8 @@ final readonly class Document
 {
     private const string VERSION = '3.1.0';
 
+    private const string SCHEMAS = '#/components/schemas/';
+
     private NamedSchemas $named;
 
     private Answers $answers;
@@ -27,7 +29,7 @@ final readonly class Document
 
     private function __construct(private Service $service)
     {
-        $this->named = new NamedSchemas(DocumentNames::ofClass(...));
+        $this->named = new NamedSchemas(DocumentNames::ofClass(...), self::SCHEMAS);
         $this->answers = new Answers($service, new ViewSchemas($this->named));
         $this->security = new SecuritySchemes();
         $this->names = new DocumentNames();

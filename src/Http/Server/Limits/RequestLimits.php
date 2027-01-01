@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Http\Server\Limits;
 
 use Closure;
-use Orbel\Application\Caller;
 use Orbel\Application\Json;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
@@ -45,7 +44,7 @@ final class RequestLimits
     public function countForEveryRoute(Authentication $known): void
     {
         $this->everyRoute = $this->default->count($known);
-        $this->refuseExcess($this->everyRoute, $known->caller);
+        ExceededQuota::refuse($this->everyRoute, $known->caller, $this->route->path);
     }
 
     /** @param array<mixed> $fields what the caller sent, by name */
@@ -59,7 +58,7 @@ final class RequestLimits
                 $this->thisRoute[] = $quota;
             }
 
-            $this->refuseExcess($quota, $known->caller);
+            ExceededQuota::refuse($quota, $known->caller, $this->route->path);
         }
     }
 
@@ -128,18 +127,5 @@ final class RequestLimits
                 ? PartitionKey::field(Json::text($fields[$name]))
                 : $known->partition(),
         };
-    }
-
-    private function refuseExcess(Quota $quota, Caller $caller): void
-    {
-        if ($quota->isExceeded()) {
-            RefusalLog::tooMany($caller, $this->route->path);
-
-            throw Problem::tooMany(
-                'too_many_requests',
-                'Too many requests. Wait, then try again.',
-                $quota->secondsLeft,
-            );
-        }
     }
 }

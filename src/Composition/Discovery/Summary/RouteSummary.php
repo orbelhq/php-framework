@@ -63,13 +63,14 @@ final readonly class RouteSummary
 
     public ?DeprecationSummary $deprecation;
 
+    /** @var ?string what an AI reads to choose it, null when no AI sees it */
+    public ?string $tool;
+
     public function __construct(Route $route)
     {
         $this->domain = $route->domain;
-        $this->method = $route->method;
-        $this->path = $route->path;
-        $this->action = $route->action;
-        $this->actionMethod = $route->actionMethod;
+        [$this->method, $this->path] = [$route->method, $route->path];
+        [$this->action, $this->actionMethod] = [$route->action, $route->actionMethod];
         $this->webhookActions = (object) ($route->webhook->actions ?? []);
         $this->access = Access::to($route);
         $this->guards = $route->guards;
@@ -85,6 +86,7 @@ final readonly class RouteSummary
         $this->maxPageSize = $route->call()?->givesAPage() === true ? $route->maxItems : null;
         $this->timeoutSeconds = $route->timeoutSeconds;
         $this->deprecation = $route->deprecation === null ? null : DeprecationSummary::of($route->deprecation);
+        $this->tool = $route->tool;
     }
 
     private static function maxBodyBytesOf(Route $route): int

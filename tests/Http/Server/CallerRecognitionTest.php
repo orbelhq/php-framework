@@ -10,6 +10,8 @@ use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\CallerRecognition;
 use Orbel\Http\Server\ProjectCallers;
+use Orbel\Security\ApiKeys\ApiKeyCallers;
+use Orbel\Security\ApiKeys\ApiKeys;
 use Orbel\Security\ApiKeys\SignedRequests;
 use Orbel\Security\CallerCheck;
 use Orbel\Security\Session\SignedInUser;
@@ -62,6 +64,40 @@ final class CallerRecognitionTest extends TestCase
             ->of(BookRequest::at(DoorCallers::class, $request, $database));
 
         self::assertSame('ada', $known->caller->id);
+    }
+
+    public function testFindsTheUserOfAKeyAtAnAddressThatIsNotARoute(): void
+    {
+        $site = KeySite::inMemory();
+        $token = $site->signIn($site->field('id', $site->call('POST /v1/users', '{"role":"seller"}')));
+        $request = new Request('POST', '/mcp', ['authorization' => "Bearer {$site->createKey($token)}"], self::none());
+        $keys = new ApiKeyCallers($site->database->readSide, $site->database->transaction);
+        $recognition = new CallerRecognition(
+            new CallerCheck(new SystemClock(), null),
+            $keys,
+            null,
+            new ProjectCallers([]),
+        );
+
+        $known = $recognition->withoutRoute($request, '/mcp', [ApiKeys::class]);
+
+        self::assertTrue($known->caller->id !== '' && $known->isAccepted([ApiKeys::class]));
+    }
+
+    public function testFindsNobodyBehindASignatureAtAnAddressThatIsNotARoute(): void
+    {
+        $site = KeySite::inMemory();
+        $signed = ['content-type' => 'application/json', ...SigningPartner::of($site)->sign('POST /mcp')];
+        $request = new Request('POST', '/mcp', $signed, self::none());
+
+        $known = self::recognition($site->database)->withoutRoute($request, '/mcp', [SignedRequests::class]);
+
+        self::assertSame('', $known->caller->id);
+    }
+
+    private static function none(): IncomingBody
+    {
+        return IncomingBody::of('');
     }
 
     private static function recognition(TestDatabase $database): CallerRecognition

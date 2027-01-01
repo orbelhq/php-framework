@@ -41,6 +41,18 @@ final readonly class ViewSchemas
         return $this->named->of($view, fn(): Schema => $this->fields($view));
     }
 
+    public static function page(Schema $item): Schema
+    {
+        return new Schema([
+            'type' => 'object',
+            'properties' => [
+                'items' => ['type' => 'array', 'items' => $item],
+                'nextCursor' => ['type' => ['string', 'null']],
+            ],
+            'required' => ['items', 'nextCursor'],
+        ]);
+    }
+
     /**
      * A new field breaks no client, so nothing says that there are no others.
      *

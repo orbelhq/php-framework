@@ -71,10 +71,18 @@ final readonly class Origins
     {
         $ofTheRoutes = array_map(array_values(...), array_column($routes, 'headers'));
 
+        return self::preflightFor(array_column($routes, 'method'), array_merge(...$ofTheRoutes));
+    }
+
+    /**
+     * @param list<string> $methods
+     * @param list<string> $headers the ones that this address reads, with the ones of the core
+     */
+    public static function preflightFor(array $methods, array $headers): OutgoingResponse
+    {
         return new OutgoingResponse(204, headers: [
-            'Access-Control-Allow-Methods' => implode(', ', array_column($routes, 'method')),
-            'Access-Control-Allow-Headers'
-                => implode(', ', array_unique(array_merge(self::REQUEST_HEADERS, ...$ofTheRoutes))),
+            'Access-Control-Allow-Methods' => implode(', ', $methods),
+            'Access-Control-Allow-Headers' => implode(', ', array_unique([...self::REQUEST_HEADERS, ...$headers])),
             'Access-Control-Max-Age' => (string) self::PREFLIGHT_SECONDS,
         ]);
     }
@@ -111,7 +119,7 @@ final readonly class Origins
         return implode(', ', [...self::READABLE_HEADERS, ...$added]);
     }
 
-    private function allows(Request $request): bool
+    public function allows(Request $request): bool
     {
         return in_array($request->header('Origin'), $this->allowed, true);
     }

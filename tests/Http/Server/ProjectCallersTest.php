@@ -7,13 +7,11 @@ namespace Orbel\Tests\Http\Server;
 use DateTimeImmutable;
 use LogicException;
 use Orbel\Application\Caller;
-use Orbel\Http\Message\IncomingBody;
 use Orbel\Http\Message\OutgoingResponse;
-use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Callers;
+use Orbel\Http\Server\IncomingRequest;
 use Orbel\Http\Server\ProjectCallers;
 use Orbel\Security\Authentication;
-use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\Security\ApiKeys\KeySite;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -122,11 +120,10 @@ final class ProjectCallersTest extends TestCase
     /** @param array<string, Callers> $callers */
     private static function knownBy(array $callers): ?Authentication
     {
-        $request = new Request('POST', '/v1/books', [], IncomingBody::of(''));
         $visitor = new Caller(new DateTimeImmutable(), '', '203.0.113.7');
+        $request = new IncomingRequest('/v1/books', $visitor, static fn(): string => '');
 
-        return new ProjectCallers($callers)
-            ->authenticate(BookRequest::at(DoorCallers::class, $request, TestDatabase::empty('sqlite:')), $visitor);
+        return new ProjectCallers($callers)->authenticate($request, [DoorCallers::class]);
     }
 
     private static function user(KeySite $site, string $role): string

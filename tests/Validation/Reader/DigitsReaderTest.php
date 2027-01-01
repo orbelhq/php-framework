@@ -12,7 +12,7 @@ final class DigitsReaderTest extends TestCase
 {
     public function testSaysThatAServiceWritesANumberOrAText(): void
     {
-        $schema = new DigitsReader()->schema(new NamedSchemas(static fn(string $class): string => $class));
+        $schema = new DigitsReader()->schema(new NamedSchemas(static fn(string $class): string => $class, '#/$defs/'));
 
         self::assertSame('{"type":["number","string"]}', json_encode($schema));
     }

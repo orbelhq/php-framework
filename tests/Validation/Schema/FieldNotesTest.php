@@ -33,7 +33,7 @@ final class FieldNotesTest extends TestCase
     {
         $room = new TypeReader()->object(BookRoomInput::class);
         $code = $room->fields['code'] ?? self::fail('No code.');
-        $schema = $code->schema(new NamedSchemas(static fn(string $class): string => $class));
+        $schema = $code->schema(new NamedSchemas(static fn(string $class): string => $class, '#/$defs/'));
 
         self::assertSame(
             '{"type":"string","minLength":5,"maxLength":5,"examples":["REF-1"]}',
@@ -72,7 +72,7 @@ final class FieldNotesTest extends TestCase
     /** @return array<string, string> by field */
     private static function notes(ObjectReader $input): array
     {
-        $named = new NamedSchemas(static fn(string $class): string => $class);
+        $named = new NamedSchemas(static fn(string $class): string => $class, '#/$defs/');
 
         return array_map(static function (Field $field) use ($named): string {
             $schema = (array) $field->schema($named)->jsonSerialize();

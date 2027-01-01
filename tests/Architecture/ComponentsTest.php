@@ -31,7 +31,10 @@ final class ComponentsTest extends TestCase
             'Application', 'Composition/Package', 'Config', 'Domain', 'Files', 'Http/Webhooks', 'Jobs',
             'Notifications', 'Persistence', 'Routing', 'Security', 'Security/ApiKeys',
         ],
-        'Composition/Package' => ['Config', 'Jobs', 'Persistence', 'Routing', 'Security'],
+        // A package that serves tools receives what finds the routes of a caller.
+        'Composition/Package' => [
+            'Config', 'Http/Server', 'Jobs', 'Observability', 'Persistence', 'Routing', 'Security',
+        ],
         'Config' => ['Observability'],
         'Console' => [
             'Application', 'Config', 'Files', 'Http/Message', 'Jobs', 'Observability', 'Persistence', 'Routing',

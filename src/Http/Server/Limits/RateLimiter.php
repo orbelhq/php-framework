@@ -6,8 +6,10 @@ namespace Orbel\Http\Server\Limits;
 
 use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Routing\Route;
+use Orbel\Security\Authentication;
 use Orbel\Security\Limits\Counters;
 use Orbel\Security\Limits\DefaultLimit;
+use Orbel\Security\Limits\Quota;
 use Orbel\Security\Limits\SignInLimits;
 use Orbel\Security\SignIn\AccountProtection;
 
@@ -36,5 +38,11 @@ final readonly class RateLimiter
         $signIns = $route->signInField === null ? [] : $this->signIns->of($route->signInField);
 
         return new RequestLimits($route, $signIns, $this->default, $this->counters->routes, $this->accounts);
+    }
+
+    /** For an address that is not a route. */
+    public function count(Authentication $known): Quota
+    {
+        return $this->default->count($known);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server;
 
+use Orbel\Http\Message\Request;
 use Orbel\Security\ApiKeys\ApiKeyCallers;
 use Orbel\Security\ApiKeys\SignedRequests;
 use Orbel\Security\Authentication;
@@ -46,9 +47,32 @@ final readonly class CallerRecognition
             return $known;
         }
 
-        return $this->apiKeys?->authenticate($scope->authorization(), $known->caller)
-            ?? $this->ofTheProject->authenticate($scope, $known->caller)
-            ?? $known;
+        return $this->program(
+            new IncomingRequest($route->path, $known->caller, $request->header(...)),
+            $route->programs,
+        ) ?? $known;
+    }
+
+    /**
+     * For an address that is not a route. A signature opens nothing there: it covers this address, and not the ones
+     * of the routes that it leads to.
+     *
+     * @param list<class-string> $programs
+     */
+    public function withoutRoute(Request $request, string $address, array $programs): Authentication
+    {
+        $known = $this->sessions->authenticate($request->header('Authorization'), $request->clientIp);
+
+        return $known->caller->id === ''
+            ? $this->program(new IncomingRequest($address, $known->caller, $request->header(...)), $programs) ?? $known
+            : $known;
+    }
+
+    /** @param list<class-string> $programs the ones that the address accepts */
+    private function program(IncomingRequest $request, array $programs): ?Authentication
+    {
+        return $this->apiKeys?->authenticate($request->header('Authorization'), $request->caller)
+            ?? $this->ofTheProject->authenticate($request, $programs);
     }
 
     /** Once the request is admitted: a refused one uses nothing. */

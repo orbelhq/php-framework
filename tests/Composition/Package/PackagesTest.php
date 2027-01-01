@@ -9,6 +9,9 @@ use Orbel\Composition\Package\DeclaredFile;
 use Orbel\Composition\Package\Packages;
 use Orbel\Composition\Package\ProjectLines;
 use Orbel\Config\Settings;
+use Orbel\Routing\Route;
+use Orbel\Routing\RouteCollector;
+use Orbel\Tests\Composition\Package\Keyring\CountKeys;
 use Orbel\Tests\Composition\Package\Keyring\KeyringPackage;
 use Orbel\Tests\Composition\Package\Keyring\SignInWithKey;
 use Orbel\Tests\NewProject;
@@ -32,6 +35,18 @@ final class PackagesTest extends TestCase
         $packages = Packages::of([KeyringPackage::class], self::lines('/a/OtherKeyrings.php'));
 
         self::assertSame([], $packages->addRoutesTo([]));
+    }
+
+    public function testAsksForThePackageThatAToolNeeds(): void
+    {
+        $route = static fn(): Route => Route::get('/v1/keys', CountKeys::class)->tool('Counts the keys.');
+        $project = new ProjectLines([], RouteCollector::in($route, 'The test')->routes, new Settings([]));
+
+        $this->expectExceptionObject(new LogicException(
+            '->tool() needs the package mcp, which is not installed. Run: orbel add mcp (U2).',
+        ));
+
+        Packages::of([KeyringPackage::class], $project);
     }
 
     public function testNamesTheFileWithoutALine(): void
