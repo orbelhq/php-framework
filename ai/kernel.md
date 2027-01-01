@@ -646,6 +646,8 @@ Runs the whole API of a project on an empty database, without a server or a netw
 - `->post(string $address, array<string, mixed> $fields = []): TestAnswer`
 - `->patch(string $address, array<string, mixed> $fields): TestAnswer`
 - `->delete(string $address): TestAnswer`
+- `->postWebhook(string $address, string $type, array<string, mixed> $data): TestAnswer` Sends a new webhook each time, signed as its service does, with the secret of the tests. `$data`: what the action receives, by name.
+- `->sentEmails(): list<EmailMessage>` The e-mails that `runJobs()` sent, the oldest first. The ones of `Channel::email()` are in `Http::sent()`.
 - `->advanceClock(string $duration): void` Moves the time of the API, of the database and of the jobs: `advanceClock('24 hours')`.
 - `->runJobs(): void` Does the jobs and the schedules whose time came.
 

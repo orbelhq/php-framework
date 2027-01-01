@@ -48,6 +48,21 @@ final class RunningProjectTest extends TestCase
         self::assertStringContainsString('"receiptCount":1,"isArchived":true', $order);
     }
 
+    public function testAnswersWhatIsWrongInAWebhook(): void
+    {
+        $answer = self::market('whsec_Y2FyZHM=')->receiveWebhook('/v1/webhooks/cards', 'payment.succeeded', []);
+
+        self::assertSame(422, $answer->status);
+        self::assertStringContainsString('"orderId"', $answer->content);
+    }
+
+    public function testNamesTheSettingOfAWrongSecret(): void
+    {
+        $this->expectExceptionMessage('CARD_WEBHOOK_SECRET is wrong.');
+
+        self::market('cards')->receiveWebhook('/v1/webhooks/cards', 'payment.succeeded', []);
+    }
+
     public function testFailsWhenAJobHidesACall(): void
     {
         $composition = new TestComposition(self::BOOKSHOP, []);
@@ -140,5 +155,14 @@ final class RunningProjectTest extends TestCase
     private static function get(string $address): Request
     {
         return new Request('GET', $address, [], IncomingBody::of(''));
+    }
+
+    private static function market(string $secret): RunningProject
+    {
+        return new RunningProject(new TestComposition(dirname(__DIR__) . '/Witness/webhooks', [
+            'CARD_WEBHOOK_SECRET' => $secret,
+            'WALLET_WEBHOOK_SECRET' => 'whsec_d2FsbGV0cw==',
+            'BANK_WEBHOOK_SECRET' => 'bank',
+        ]));
     }
 }

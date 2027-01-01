@@ -10,6 +10,7 @@ use Orbel\Application\View;
 use Orbel\Domain\ShortName;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
+use Orbel\Http\Webhooks\ReceivedWebhook;
 use Orbel\Observability\Metrics\Steps;
 
 /**
@@ -41,6 +42,18 @@ final readonly class RunningProject
             // A route gives its limit to the whole program.
             set_time_limit($usual);
         }
+    }
+
+    /** @param array<string, mixed> $data */
+    public function receiveWebhook(string $address, string $type, array $data): OutgoingResponse
+    {
+        // The core does once two messages that have the same number (B15).
+        $webhook = new ReceivedWebhook('msg_' . bin2hex(random_bytes(12)), $type, (object) $data);
+
+        // The start names the setting of a wrong secret.
+        $this->composition->app();
+
+        return $this->answer($this->composition->webhooks()->request($address, $webhook, $this->composition->now()));
     }
 
     /**
