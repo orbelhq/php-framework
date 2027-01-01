@@ -14,8 +14,6 @@ use Orbel\Persistence\Isolation;
 use Orbel\Persistence\Statement\PageCursor;
 use Orbel\Persistence\Statement\Statement;
 use Override;
-use PDO;
-use Pdo\Mysql as Driver;
 use RuntimeException;
 
 /** @internal */
@@ -38,6 +36,9 @@ final readonly class MySql implements Engine
 
     /** So that MySQL itself ends a statement, before PHP stops to listen to it. */
     private const int MARGIN = 2;
+
+    /** A server that is frozen does not end a statement either. */
+    private const int SECONDS_TO_END = 2;
 
     public function __construct(private DatabaseUrl $address, private int $seconds = self::STATEMENT_SECONDS) {}
 
@@ -62,26 +63,17 @@ final readonly class MySql implements Engine
     #[Override]
     public function open(): OpenConnection
     {
-        // The driver keeps the limit that it finds here for the whole connection.
-        ini_set('mysqlnd.net_read_timeout', (string) ($this->seconds + self::MARGIN));
-        $dsn = "mysql:host={$this->address->host};port={$this->address->port};dbname={$this->address->name}"
-            . ';charset=utf8mb4';
-        $credentials = $this->address->credentials;
-        $options = [
-            PDO::ATTR_EMULATE_PREPARES => false,
-            PDO::ATTR_TIMEOUT => 2,
-            Driver::ATTR_FOUND_ROWS => true,
-            Driver::ATTR_MULTI_STATEMENTS => false,
-        ] + MySqlEncryption::optionsFor($this->address);
-        $open = static fn(): PDO => new PDO($dsn, $credentials->user, $credentials->password, $options);
-        $server = PdoConnection::open($open);
+        $waiting = $this->seconds + self::MARGIN;
+        $server = MySqlDriver::connect($this->address, $waiting);
         self::refuseMariaDb(ScalarQuery::value($server, 'SELECT version()'));
         $server->run('SET NAMES utf8mb4 COLLATE ' . self::COLLATION);
         $server->run(self::LIMITS);
         $server->run('SET SESSION max_execution_time = ' . $this->seconds * 1_000);
         $server->run('SET SESSION TRANSACTION READ ONLY');
 
-        return $server;
+        $another = fn(): OpenConnection => MySqlDriver::connect($this->address, self::SECONDS_TO_END);
+
+        return new MySqlConnection($server, $waiting, $another);
     }
 
     #[Override]
