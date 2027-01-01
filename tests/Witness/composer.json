@@ -37,6 +37,7 @@
             "RequestOrder\\": "src/",
             "ScatteredMiddlewares\\": "src/",
             "SessionsOutsideAction\\": "src/",
+            "ToolWithoutPackage\\": "src/",
             "Unbuilt\\": "src/",
             "UnlimitedSignIn\\": "src/",
             "UnreadFile\\": "src/",

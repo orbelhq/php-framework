@@ -162,6 +162,7 @@
             "ScatteredMiddlewares\\": "tests/Witness/faults/scattered-middlewares/src/",
             "SessionsOutsideAction\\": "tests/Witness/faults/sessions-outside-action/src/",
             "StaticVariable\\": "tests/Witness/faults/static-variable/src/",
+            "ToolWithoutPackage\\": "tests/Witness/faults/tool-without-package/src/",
             "Unbuilt\\": "tests/Witness/faults/unbuilt-listener/src/",
             "UnlimitedSignIn\\": "tests/Witness/faults/unlimited-sign-in/src/",
             "UnreadFile\\": "tests/Witness/faults/unread-file/src/",
