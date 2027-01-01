@@ -106,6 +106,13 @@ final readonly class PostgreSql implements Engine
             . "; SET LOCAL idle_in_transaction_session_timeout = {$idle}";
     }
 
+    /** What a project checks at the end lasts: once it began, it ends, even when nobody waits for its answer. */
+    #[Override]
+    public function commit(): string
+    {
+        return 'SET LOCAL client_connection_check_interval = 0; COMMIT';
+    }
+
     #[Override]
     public function read(OpenConnection $server, Closure $work): mixed
     {

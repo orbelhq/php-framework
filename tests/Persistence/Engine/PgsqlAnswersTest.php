@@ -40,6 +40,17 @@ final class PgsqlAnswersTest extends TestCase
         'postgresql' => 'SELECT pg_sleep(4)',
     ];
 
+    /** PostgreSQL alone can check something at the end, which takes time. */
+    private const array SLOW_COMMIT = [
+        'sqlite' => 'DELETE FROM tariffs',
+        'mysql' => 'DELETE FROM tariffs',
+        'postgresql' => <<<'SQL'
+            CREATE FUNCTION wait() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(3); RETURN NULL; END';
+            CREATE CONSTRAINT TRIGGER slow AFTER INSERT ON tariffs DEFERRABLE INITIALLY DEFERRED
+            FOR EACH ROW EXECUTE FUNCTION wait()
+            SQL,
+    ];
+
     #[Override]
     protected function tearDown(): void
     {
@@ -116,6 +127,23 @@ final class PgsqlAnswersTest extends TestCase
         $other->run(static fn() => $other->lock('crates'));
 
         self::assertLessThan(1.0, self::secondsSince($start));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEndsACommitWhoseAnswerNobodyWaitsFor(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $base->prepare(self::SLOW_COMMIT[$base->connection->engine->name()] ?? '');
+        self::afterOneSecond(static fn(): never => throw new RuntimeException('Stopped'));
+        self::endsBadly(static fn() => $base->transaction->run(static function () use ($base): void {
+            $base->transaction->lock('crates');
+            $base->transaction->execute("INSERT INTO tariffs (id, version) VALUES ('t1', 1)");
+        }));
+
+        $other = $base->again()->transaction;
+        $other->run(static fn() => $other->lock('crates'));
+
+        self::assertCount(1, $base->again()->connection->rows(Statement::of('SELECT id FROM tariffs', [])));
     }
 
     private static function open(string $server): OpenConnection

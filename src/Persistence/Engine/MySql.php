@@ -98,6 +98,12 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
+    public function commit(): string
+    {
+        return 'COMMIT';
+    }
+
+    #[Override]
     public function read(OpenConnection $server, Closure $work): mixed
     {
         return $work();

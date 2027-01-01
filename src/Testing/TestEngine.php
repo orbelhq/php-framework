@@ -69,6 +69,12 @@ final readonly class TestEngine implements Engine
         return $this->engine->begin($isolation);
     }
 
+    #[Override]
+    public function commit(): string
+    {
+        return $this->engine->commit();
+    }
+
     /**
      * @template T
      * @param Closure(): T $work

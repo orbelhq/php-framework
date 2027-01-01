@@ -30,6 +30,8 @@ interface Engine
     /** @return list<string> */
     public function begin(Isolation $isolation): array;
 
+    public function commit(): string;
+
     /**
      * Runs a read that is alone.
      *
