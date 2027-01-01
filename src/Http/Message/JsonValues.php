@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Message;
 
+use JsonException;
+
 /**
  * Tiny values take much more memory than their text: 1 MB can become 60 MB (M3).
  *
@@ -15,11 +17,14 @@ final class JsonValues
 
     private const int USUAL_BYTES = 1 << 20;
 
-    /** @throws Problem above 50,000 values for each MB that the route accepts */
+    /**
+     * @throws Problem above 50,000 values for each MB that the route accepts
+     * @throws JsonException when such a body is not JSON, or too deep to be read (H6)
+     */
     public static function refuseTooMany(int $maxBytes, string $json): void
     {
         if (self::areMoreThan(self::mostIn($maxBytes), $json)) {
-            throw Problem::tooLarge();
+            throw json_validate($json) ? Problem::tooLarge() : new JsonException('Not JSON.');
         }
     }
 

@@ -22,9 +22,7 @@ final class Body
             throw new Problem(415, 'unsupported_media_type', 'The body must be application/json.');
         }
 
-        JsonValues::refuseTooMany($maxBytes, $text);
-
-        return self::json($text);
+        return self::json($text, $maxBytes);
     }
 
     /** @throws Problem when it is too large, or when the caller did not finish it */
@@ -49,9 +47,11 @@ final class Body
         }
     }
 
-    private static function json(string $text): stdClass
+    private static function json(string $text, int $maxBytes): stdClass
     {
         try {
+            JsonValues::refuseTooMany($maxBytes, $text);
+
             return JsonBody::read($text);
         } catch (JsonException) {
             throw new Problem(

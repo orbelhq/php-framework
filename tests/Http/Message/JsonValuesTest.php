@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Http\Message;
 
+use JsonException;
 use Orbel\Http\Message\JsonValues;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -28,6 +29,15 @@ final class JsonValuesTest extends TestCase
     {
         self::assertFalse(JsonValues::areMoreThan($values, $json));
         self::assertTrue(JsonValues::areMoreThan($values - 1, $json));
+    }
+
+    #[TestWith(['[', 100_000], 'too deep')]
+    #[TestWith(['1,', 60_000], 'not JSON')]
+    public function testSaysFirstThatABodyCannotBeRead(string $sign, int $times): void
+    {
+        $this->expectException(JsonException::class);
+
+        JsonValues::refuseTooMany(1_048_576, str_repeat($sign, $times));
     }
 
     public function testIgnoresTheSignsOfALongText(): void
