@@ -53,6 +53,12 @@ final readonly class SqliteBackup implements Backup
             }
         }
 
+        $folder = dirname($this->file);
+
+        if (!is_dir($folder) && !mkdir($folder, recursive: true) && !is_dir($folder)) {
+            throw new RuntimeException("The folder {$folder} cannot be created.");
+        }
+
         // The database appears whole or not at all.
         if (!Checksum::copyContent($copy, "{$this->file}.part") || !rename("{$this->file}.part", $this->file)) {
             throw new RuntimeException("{$this->file} cannot be written.");
