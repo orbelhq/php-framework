@@ -13,6 +13,7 @@ use Orbel\Composition\Discovery\Summary\ScheduleSummary;
 use Orbel\Config\CoreSettings;
 use Orbel\Jobs\Events\Listeners;
 use Orbel\Jobs\Schedule;
+use Orbel\Routing\Matching\RouteTree;
 use Orbel\Routing\Route;
 
 /**
@@ -41,10 +42,12 @@ final readonly class ProjectSummary
     {
         $noSetting = new CoreSettings([]);
         $needs = new ProjectNeeds($noSetting, $project);
-        $document = ProjectDocument::of($needs->routes, $noSetting, acceptsIdempotencyKeys: false);
+        // The tree refuses what the start would refuse, such as two routes with the same address.
+        $routes = new RouteTree($needs->routes)->routes;
+        $document = ProjectDocument::of($routes, $noSetting, acceptsIdempotencyKeys: false);
 
         $this->openapi = json_decode($document, flags: JSON_THROW_ON_ERROR);
-        $this->routes = array_map(static fn(Route $one): RouteSummary => new RouteSummary($one), $needs->routes);
+        $this->routes = array_map(static fn(Route $one): RouteSummary => new RouteSummary($one), $routes);
         $this->listeners = self::listeners($needs->listeners, $project);
         $this->schedules = array_map(
             static fn(Schedule $one): ScheduleSummary => ScheduleSummary::of($one, $project),

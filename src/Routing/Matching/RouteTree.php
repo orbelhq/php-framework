@@ -18,7 +18,7 @@ final readonly class RouteTree
     private RouteNode $root;
 
     /** @param list<Route> $routes */
-    public function __construct(array $routes)
+    public function __construct(public array $routes)
     {
         $this->root = new RouteNode();
 
