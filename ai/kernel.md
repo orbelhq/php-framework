@@ -463,9 +463,9 @@ The message never changes: the values go in the fields.
 
 ### `Orbel\Persistence\Database`
 
-- `->get(class-string<T> $class, string $sql, mixed ...$values): T` `get(Order::class, 'FROM orders WHERE id = ?', $id)`: the core names the columns, and the others wait. Throws `NotFound`.
-- `->save(string $table, AggregateRoot $aggregate, list<string> $searchable = []): void` `save('products', $product, searchable: ['name'])` also fills `name_search`, for `Search::contains()`. `$searchable`: the fields that people search as they type them.
-- `->remove(string $table, AggregateRoot $aggregate): void`
+- `->get(class-string<T> $class, literal-string $sql, mixed ...$values): T` `get(Order::class, 'FROM orders WHERE id = ?', $id)`: the core names the columns, and the others wait. Throws `NotFound`.
+- `->save(literal-string $table, AggregateRoot $aggregate, list<string> $searchable = []): void` `save('products', $product, searchable: ['name'])` also fills `name_search`, for `Search::contains()`. `$searchable`: the fields that people search as they type them.
+- `->remove(literal-string $table, AggregateRoot $aggregate): void`
 - `->lock(string $name): void` Only one action at a time holds this name, until its transaction ends. The others wait 5 seconds at most.
 
 ### `Orbel\Persistence\NotFound`, an error
@@ -476,15 +476,15 @@ The message never changes: the values go in the fields.
 
 ### `Orbel\Persistence\PageReader`
 
-- `->of(class-string<T> $view, string $sql, mixed ...$values): Page<T>` The text begins with FROM, or with SELECT when it joins several tables. It can end with one column to sort by.
+- `->of(class-string<T> $view, literal-string $sql, mixed ...$values): Page<T>` The text begins with FROM, or with SELECT when it joins several tables. It can end with one column to sort by.
 
 ### `Orbel\Persistence\Reads`
 
-- `->get(class-string<T> $view, string $sql, mixed ...$values): T` `get(OrderView::class, 'FROM orders WHERE id = ?', $orderId)`: the core names the columns. Throws `NotFound`.
-- `->list(class-string<T> $view, string $sql, mixed ...$values): list<T>`
+- `->get(class-string<T> $view, literal-string $sql, mixed ...$values): T` `get(OrderView::class, 'FROM orders WHERE id = ?', $orderId)`: the core names the columns. Throws `NotFound`.
+- `->list(class-string<T> $view, literal-string $sql, mixed ...$values): list<T>`
 - `->page(PageRequest $page): PageReader` `page($input->page)->of(OrderView::class, 'FROM orders WHERE customer_id = ?', $input->customerId)`.
-- `->ids(class-string<T> $identifier, string $sql, mixed ...$values): list<T>` For `Schedule::…->each(…)`: `ids(ReceiptId::class, 'FROM receipts WHERE archived_at IS NULL')`, the oldest first.
-- `->rows(string $sql, mixed ...$values): list<Row>` For what is not a view, such as a sum.
+- `->ids(class-string<T> $identifier, literal-string $sql, mixed ...$values): list<T>` For `Schedule::…->each(…)`: `ids(ReceiptId::class, 'FROM receipts WHERE archived_at IS NULL')`, the oldest first.
+- `->rows(literal-string $sql, mixed ...$values): list<Row>` For what is not a view, such as a sum.
 
 ### `Orbel\Persistence\Row`
 

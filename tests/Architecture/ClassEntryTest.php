@@ -18,7 +18,7 @@ final class ClassEntryTest extends TestCase
     #[TestWith([Password::class, '- `::hash(string $text): string` Throws `WeakPassword`.'], 'an error')]
     #[TestWith([
         Reads::class,
-        '- `->list(class-string<T> $view, string $sql, mixed ...$values): list<T>`',
+        '- `->list(class-string<T> $view, literal-string $sql, mixed ...$values): list<T>`',
     ], 'a type that PHP cannot write')]
     #[TestWith([
         Decimal::class,

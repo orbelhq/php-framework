@@ -96,6 +96,7 @@ final class ReadSideTest extends TestCase
         }
     }
 
+    /** @param literal-string $sql */
     #[TestWith(['INSERT INTO names (name) SELECT name FROM names'], 'an addition')]
     #[TestWith(['WITH gone AS (DELETE FROM names) SELECT 1'], 'a deletion inside of a read')]
     #[TestWith(['SELECT name INTO copies FROM names'], 'a new table')]
@@ -108,6 +109,7 @@ final class ReadSideTest extends TestCase
         $base->transaction->run(static fn(): array => $base->reads()->rows($sql));
     }
 
+    /** @param literal-string $sql */
     #[TestWith(["-- DELETE nothing\nSELECT name FROM names WHERE name <> 'DROP'"], 'a text or a comment')]
     #[TestWith(['/* the last update */ SELECT name AS "update" FROM names'], 'a name or a long comment')]
     #[TestWith(['WITH some AS (SELECT name FROM names) SELECT name FROM some'], 'no such word')]

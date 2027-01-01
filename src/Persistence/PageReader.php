@@ -32,6 +32,7 @@ final readonly class PageReader
      *
      * @template T of View
      * @param class-string<T> $view
+     * @param literal-string $sql
      * @return Page<T>
      */
     public function of(string $view, string $sql, mixed ...$values): Page

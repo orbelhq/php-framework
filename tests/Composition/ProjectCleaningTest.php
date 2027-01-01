@@ -152,7 +152,7 @@ final class ProjectCleaningTest extends TestCase
     }
 
     /**
-     * @param list<string> $tables
+     * @param list<literal-string> $tables
      * @return list<string>
      */
     private static function tablesWithALine(TestDatabase $base, array $tables): array

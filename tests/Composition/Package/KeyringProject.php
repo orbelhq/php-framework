@@ -107,13 +107,19 @@ final readonly class KeyringProject
         $this->root->runAction()->result('LoseKey', ['userId' => 'ada']);
     }
 
-    /** @return list<string> the texts of this column in the table of the package */
+    /**
+     * @param literal-string $column
+     * @return list<string> the texts of this column in the table of the package
+     */
     public function keys(string $column): array
     {
         return self::texts($this->database, "SELECT {$column} AS found FROM door_keys");
     }
 
-    /** @return list<string> */
+    /**
+     * @param literal-string $sql
+     * @return list<string>
+     */
     public static function texts(TestDatabase $database, string $sql): array
     {
         return array_map(static fn(Row $row): string => $row->text('found'), $database->reads()->rows($sql));
