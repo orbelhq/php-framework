@@ -18,6 +18,10 @@ final class StatementName
 
     public static function of(string $sql): string
     {
+        if (str_ends_with($sql, '; COMMIT')) {
+            return 'COMMIT';
+        }
+
         $word = strtoupper(substr($sql, 0, strcspn($sql, " \n\t(;")));
 
         return in_array($word, self::KNOWN, true) ? $word : '_OTHER';
