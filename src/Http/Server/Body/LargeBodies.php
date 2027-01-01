@@ -7,6 +7,7 @@ namespace Orbel\Http\Server\Body;
 use Closure;
 use Orbel\Http\Message\Body;
 use Orbel\Http\Message\Request;
+use Orbel\Security\Limits\CallerShare;
 use Orbel\Security\Limits\ConcurrencyLimit;
 
 /**
@@ -20,6 +21,8 @@ final readonly class LargeBodies
 
     private const int PLACES = 8;
 
+    private const int PLACES_OF_A_CALLER = 4;
+
     private const int SECONDS_TO_WAIT = 3;
 
     /** What PHP takes for an object, a list, a key and one more value, measured with `JsonBody::read`. */
@@ -28,10 +31,8 @@ final readonly class LargeBodies
     /** Above, one body is read at a time, in one of the eight places. */
     private const int USUAL_MEMORY = 8_388_608;
 
-    public static function atOnce(): self
-    {
-        return new self();
-    }
+    /** @param string $caller the one of `PartitionKey` */
+    public function __construct(private string $caller) {}
 
     /**
      * @template T
@@ -43,9 +44,13 @@ final readonly class LargeBodies
         // Received before it takes a place: a slow caller would keep it from the others.
         $places = self::placesFor(Body::pieces($request, $maxBytes));
 
-        return $places === null
-            ? $work()
-            : new ConcurrencyLimit('large-body', $places, self::SECONDS_TO_WAIT)->run($work);
+        if ($places === null) {
+            return $work();
+        }
+
+        $share = new CallerShare($this->caller, self::PLACES_OF_A_CALLER, self::PLACES);
+
+        return new ConcurrencyLimit('large-body', $places, self::SECONDS_TO_WAIT, $share)->run($work);
     }
 
     /**

@@ -38,6 +38,31 @@ final class LargeBodiesTest extends TestCase
         self::assertEqualsWithDelta(3, (hrtime(true) - $start) / 1e9, 0.5);
     }
 
+    #[TestWith(['203.0.113.7', 503], 'the same caller')]
+    #[TestWith(['203.0.113.8', 422], 'another caller, whose title is too long')]
+    public function testKeepsFourPlacesForTheOtherCallers(string $ip, int $status): void
+    {
+        $site = new Site(static fn(): mixed => require __DIR__ . '/../../../Routing/Library/BookRoutes.php')->from($ip);
+        $body = '{"title":"' . str_repeat('a', self::USUAL) . '"}';
+
+        $response = LargeRequests::duringTheOnesOf('ip:203.0.113.7', static fn(): OutgoingResponse
+            => $site->call('POST /v1/books', $body));
+
+        self::assertSame($status, $response->status);
+    }
+
+    #[TestWith(['203.0.113.7', 503], 'the same service')]
+    #[TestWith(['203.0.113.8', 401], 'another service')]
+    public function testKeepsFourPlacesForTheOtherServices(string $ip, int $status): void
+    {
+        $webhooks = WebhookSite::inMemory()->site->from($ip);
+
+        $response = LargeRequests::duringTheOnesOf('ip:203.0.113.7', static fn(): OutgoingResponse
+            => $webhooks->call('POST /v1/webhooks/crates', str_repeat('a', self::USUAL + 1)));
+
+        self::assertSame($status, $response->status);
+    }
+
     public function testServesABodyOfManyObjectsBesideTheOthers(): void
     {
         $objects = static fn(): OutgoingResponse => LargeRequests::withBody(self::many('{"a":1},'), 1);
@@ -61,7 +86,7 @@ final class LargeBodiesTest extends TestCase
         $request = new Request('POST', '/v1/books', [], IncomingBody::of(str_repeat('a', 4_000_000)));
         $before = memory_get_usage();
 
-        $during = LargeBodies::atOnce()->run($request, 5_000_000, memory_get_usage(...));
+        $during = new LargeBodies('user:ann')->run($request, 5_000_000, memory_get_usage(...));
 
         self::assertLessThan($before + 1_000_000, $during);
     }
@@ -72,7 +97,7 @@ final class LargeBodiesTest extends TestCase
         memory_reset_peak_usage();
         $before = memory_get_usage();
 
-        LargeBodies::atOnce()->run($request, 20_000_000, static fn(): null => null);
+        new LargeBodies('user:ann')->run($request, 20_000_000, static fn(): null => null);
 
         // The played body of the test takes its own 20 MB once.
         self::assertLessThan($before + 21_000_000, memory_get_peak_usage());

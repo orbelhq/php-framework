@@ -14,7 +14,12 @@ use Orbel\Security\PrivateFolder;
  */
 final readonly class ConcurrencyLimit
 {
-    public function __construct(private string $name, private int $places, private float $seconds) {}
+    public function __construct(
+        private string $name,
+        private int $places,
+        private float $seconds,
+        private ?CallerShare $share = null,
+    ) {}
 
     /**
      * @template T
@@ -47,7 +52,16 @@ final readonly class ConcurrencyLimit
             usleep(random_int(5_000, 20_000));
         } while (hrtime(true) < $end);
 
-        throw new ConcurrencyLimitReached("{$this->places} works of the kind {$this->name} already run.");
+        throw new ConcurrencyLimitReached("No place for the work {$this->name} after {$this->seconds} seconds.");
+    }
+
+    /** @return ?resource */
+    private function take(): mixed
+    {
+        $files = PrivateFolder::in(sys_get_temp_dir()) . '/' . getmypid() . "-{$this->name}-";
+        $free = fn(): mixed => $this->free($files);
+
+        return $this->share === null ? $free() : $this->share->take($files, $free);
     }
 
     /**
@@ -55,13 +69,12 @@ final readonly class ConcurrencyLimit
      *
      * @return ?resource
      */
-    private function take(): mixed
+    private function free(string $files): mixed
     {
-        $folder = PrivateFolder::in(sys_get_temp_dir());
-
         // The first place is taken last: it is the only one of the works that are done one at a time.
         foreach (range($this->places, 1) as $number) {
-            $file = fopen("{$folder}/" . getmypid() . "-{$this->name}-{$number}", 'c');
+            // With `e`, a program that the work starts does not keep the place.
+            $file = fopen("{$files}{$number}", 'ce');
 
             if ($file !== false && flock($file, LOCK_EX | LOCK_NB)) {
                 return $file;

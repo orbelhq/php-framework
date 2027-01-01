@@ -15,7 +15,7 @@ final class LargeRequests
     public const int LARGEST = 1_000_000;
 
     /**
-     * Each request is served during the one before.
+     * Each request is served during the one before, and comes from another caller.
      *
      * @param ?Closure(): OutgoingResponse $last
      */
@@ -27,22 +27,36 @@ final class LargeRequests
     /** @param ?Closure(): OutgoingResponse $last */
     public static function withBody(string $body, int $requests, ?Closure $last = null): OutgoingResponse
     {
-        $request = new Request('POST', '/v1/books', [], IncomingBody::of($body));
-        $serve = $last ?? static fn(): OutgoingResponse => new OutgoingResponse(200);
+        $callers = array_map(static fn(int $number): string => "ip:10.0.0.{$number}", range(1, $requests));
 
-        for ($left = $requests; $left > 0; --$left) {
-            $serve = self::serving($request, $serve);
-        }
-
-        return $serve();
+        return self::by($callers, $body, $last)();
     }
 
     /**
-     * @param Closure(): OutgoingResponse $work
+     * The last request is served while this caller has all the places that one caller can have.
+     *
+     * @param Closure(): OutgoingResponse $last
+     */
+    public static function duringTheOnesOf(string $caller, Closure $last): OutgoingResponse
+    {
+        return self::by(array_fill(0, 4, $caller), str_repeat('a', 65_537), $last)();
+    }
+
+    /**
+     * @param list<string> $callers
+     * @param ?Closure(): OutgoingResponse $last
      * @return Closure(): OutgoingResponse
      */
-    private static function serving(Request $request, Closure $work): Closure
+    private static function by(array $callers, string $body, ?Closure $last): Closure
     {
-        return static fn(): OutgoingResponse => LargeBodies::atOnce()->run($request, self::LARGEST, $work);
+        $request = new Request('POST', '/v1/books', [], IncomingBody::of($body));
+        $serve = $last ?? static fn(): OutgoingResponse => new OutgoingResponse(200);
+
+        foreach ($callers as $caller) {
+            $bodies = new LargeBodies($caller);
+            $serve = static fn(): OutgoingResponse => $bodies->run($request, self::LARGEST, $serve);
+        }
+
+        return $serve;
     }
 }

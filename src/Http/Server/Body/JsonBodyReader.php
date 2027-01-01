@@ -8,6 +8,7 @@ use Closure;
 use Orbel\Application\Caller;
 use Orbel\Http\Message\Body;
 use Orbel\Http\Message\Request;
+use Orbel\Security\Limits\PartitionKey;
 use Override;
 
 /** @internal */
@@ -21,7 +22,7 @@ final readonly class JsonBodyReader implements BodyReader
     #[Override]
     public function inTurn(Request $request, Caller $caller, Closure $work): mixed
     {
-        return LargeBodies::atOnce()->run($request, $this->maxBytes, $work);
+        return new LargeBodies(PartitionKey::caller($caller))->run($request, $this->maxBytes, $work);
     }
 
     #[Override]
