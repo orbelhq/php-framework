@@ -134,7 +134,7 @@ final readonly class SignedRequests
     private static function log(SignatureRefused $refusal, Caller $caller): void
     {
         Log::warn('signature.refused', 'A signed request was refused', [
-            'reason' => $refusal->getMessage(),
+            'event.reason' => $refusal->getMessage(),
             'client.address' => $caller->address,
         ]);
     }
