@@ -94,7 +94,11 @@ final readonly class JobQueue
             return false;
         }
 
-        $this->transaction->lock("concurrency of {$declared->name} {$declared->event}");
+        // Another worker counts, or the project holds this slot: the other listeners do not wait for it (F18).
+        if (!$this->transaction->tryToLock("concurrency of {$declared->name} {$declared->event}")) {
+            return true;
+        }
+
         $now = $this->transaction->currentTime();
         $running = Statement::of(
             self::RUNNING,

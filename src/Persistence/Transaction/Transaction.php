@@ -82,12 +82,31 @@ final class Transaction implements Source
 
     public function lock(string $name): void
     {
-        $slot = crc32($name) % self::SLOTS;
+        $slot = self::slot($name);
 
         // PostgreSQL only sees a change: one that reads an older moment then starts again.
         if ($this->execute('UPDATE transaction_locks SET slot = slot WHERE slot = ?', $slot) === 0) {
-            throw new LogicException("The table transaction_locks has no line {$slot}, so nothing is locked.");
+            throw self::withoutLine($slot);
         }
+    }
+
+    /** @return bool false at once when another transaction holds it. `SERIALIZABLE` needs the change of `lock`. */
+    public function tryToLock(string $name): bool
+    {
+        [$sql, $slot] = ['SELECT slot FROM transaction_locks WHERE slot = ?', self::slot($name)];
+        $isMine = $this->rowsForUpdateSkipLocked($sql, $slot) !== [];
+
+        return $isMine || $this->rows(Statement::of($sql, [$slot])) !== [] ? $isMine : throw self::withoutLine($slot);
+    }
+
+    private static function slot(string $name): int
+    {
+        return crc32($name) % self::SLOTS;
+    }
+
+    private static function withoutLine(int $slot): LogicException
+    {
+        return new LogicException("The table transaction_locks has no line {$slot}, so nothing is locked.");
     }
 
     /** @return list<Row> */

@@ -141,7 +141,8 @@ final class Connection implements Source
 
     public function commit(): void
     {
-        $this->script('COMMIT');
+        $commit = fn(OpenConnection $server) => $server->run($this->engine->commit());
+        $this->withDatabaseErrors('COMMIT', $commit);
         $this->held->endTransaction();
     }
 

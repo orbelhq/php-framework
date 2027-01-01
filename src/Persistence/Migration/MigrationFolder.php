@@ -6,6 +6,7 @@ namespace Orbel\Persistence\Migration;
 
 use LogicException;
 use Orbel\Persistence\Engine\Engine;
+use RuntimeException;
 
 /** @internal */
 final readonly class MigrationFolder
@@ -33,10 +34,21 @@ final readonly class MigrationFolder
         $files = array_values(array_filter(self::files($folder), $isForIt));
         $lent = $this->lend(str_replace(".{$name}.sql", '.sql', $files));
 
-        return array_map(static fn(string $file): Migration => new Migration(
-            basename($file),
-            $engine->steps((string) file_get_contents($file)),
-        ), [...$lent, ...$files]);
+        return array_map(
+            static fn(string $file): Migration => self::migration($file, $engine),
+            [...$lent, ...$files],
+        );
+    }
+
+    private static function migration(string $file, Engine $engine): Migration
+    {
+        $name = basename($file);
+
+        try {
+            return new Migration($name, $engine->steps((string) file_get_contents($file)));
+        } catch (RuntimeException $error) {
+            throw new RuntimeException("{$name}: {$error->getMessage()}", previous: $error);
+        }
     }
 
     /**

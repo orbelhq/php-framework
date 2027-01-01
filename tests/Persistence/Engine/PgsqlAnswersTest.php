@@ -37,7 +37,18 @@ final class PgsqlAnswersTest extends TestCase
     private const array LONG = [
         'sqlite' => 'SELECT 1',
         'mysql' => 'SELECT sleep(3)',
-        'postgresql' => 'SELECT pg_sleep(3)',
+        'postgresql' => 'SELECT pg_sleep(4)',
+    ];
+
+    /** PostgreSQL alone can check something at the end, which takes time. */
+    private const array SLOW_COMMIT = [
+        'sqlite' => 'DELETE FROM tariffs',
+        'mysql' => 'DELETE FROM tariffs',
+        'postgresql' => <<<'SQL'
+            CREATE FUNCTION wait() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(3); RETURN NULL; END';
+            CREATE CONSTRAINT TRIGGER slow AFTER INSERT ON tariffs DEFERRABLE INITIALLY DEFERRED
+            FOR EACH ROW EXECUTE FUNCTION wait()
+            SQL,
     ];
 
     #[Override]
@@ -97,6 +108,42 @@ final class PgsqlAnswersTest extends TestCase
         self::endsBadly(static fn() => $connection->query($long));
 
         self::assertLessThan(1.0, $told === 0 ? 0.0 : self::secondsSince($told));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testFreesItsLocksSoonAfterItStopsWaiting(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $long = self::long($server);
+        self::afterOneSecond(static fn(): never => throw new RuntimeException('Stopped'));
+        self::endsBadly(static fn() => $base->transaction->run(static function () use ($base, $long): void {
+            $base->transaction->lock('crates');
+            $base->transaction->rows($long);
+            usleep(1_000_000);
+        }));
+        $start = hrtime(true);
+
+        $other = $base->again()->transaction;
+        $other->run(static fn() => $other->lock('crates'));
+
+        self::assertLessThan(1.0, self::secondsSince($start));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testEndsACommitWhoseAnswerNobodyWaitsFor(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        $base->prepare(self::SLOW_COMMIT[$base->connection->engine->name()] ?? '');
+        self::afterOneSecond(static fn(): never => throw new RuntimeException('Stopped'));
+        self::endsBadly(static fn() => $base->transaction->run(static function () use ($base): void {
+            $base->transaction->lock('crates');
+            $base->transaction->execute("INSERT INTO tariffs (id, version) VALUES ('t1', 1)");
+        }));
+
+        $other = $base->again()->transaction;
+        $other->run(static fn() => $other->lock('crates'));
+
+        self::assertCount(1, $base->again()->connection->rows(Statement::of('SELECT id FROM tariffs', [])));
     }
 
     private static function open(string $server): OpenConnection

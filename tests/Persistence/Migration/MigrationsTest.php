@@ -115,6 +115,36 @@ final class MigrationsTest extends TestCase
         self::assertSame([], $base->reads()->rows('SELECT id FROM shelves'));
     }
 
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testStoresTheTextsOfAFileAsTheyAreWritten(string $server): void
+    {
+        $base = TestDatabase::empty($server);
+        $text = "Send TEXT now;\n-- Ann";
+        $this->write(self::FIRST, "CREATE TABLE notes (body TEXT);\nINSERT INTO notes (body) VALUES ('{$text}');");
+
+        $this->apply($base);
+
+        self::assertSame($text, array_first($base->reads()->rows('SELECT body FROM notes'))?->text('body'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testSortsInTheSameWayATypeWrittenInSmallLetters(string $server): void
+    {
+        $base = TestDatabase::empty($server);
+        $this->write(self::FIRST, <<<'SQL'
+            CREATE TABLE towns (name varchar(20), note VARCHAR(20));
+            INSERT INTO towns (name, note) VALUES ('b', 'b'), ('Z', 'Z');
+            SQL);
+        $this->apply($base);
+        $order = static fn(string $sql): array => array_map(
+            static fn(Row $row): string => $row->text('name'),
+            $base->reads()->rows($sql),
+        );
+
+        self::assertSame(['Z', 'b'], $order('SELECT name FROM towns ORDER BY name'));
+        self::assertSame(['Z', 'b'], $order('SELECT name FROM towns ORDER BY note'));
+    }
+
     public function testHasALineForEachSlot(): void
     {
         $rows = TestDatabase::withCrates('sqlite:')->reads()->rows('SELECT slot FROM transaction_locks ORDER BY slot');

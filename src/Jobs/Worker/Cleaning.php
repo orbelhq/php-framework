@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Orbel\Jobs\Worker;
 
+use DateTimeImmutable;
 use Orbel\Observability\Log;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Removable;
+use Orbel\Persistence\Row;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement\Statement;
 use Orbel\Persistence\Transaction\Transaction;
@@ -23,6 +25,8 @@ final readonly class Cleaning
     private const string NAME = 'cleaning';
 
     private const string INTERVAL = '1 minute';
+
+    private const string FARTHEST = '+2 minutes';
 
     /** With the batch that began just before, it stays under the interval: two programs never clean together. */
     private const int MOST_SECONDS = 10;
@@ -93,9 +97,16 @@ final readonly class Cleaning
     private function isDue(): bool
     {
         $now = $this->engine->currentTime();
-        $later = Statement::of("SELECT name FROM scheduled_tasks WHERE name = ? AND next_at > {$now}", [self::NAME]);
+        $question = "SELECT next_at, {$now} AS looked_at FROM scheduled_tasks WHERE name = ?";
+        $task = array_first($this->database->rows(Statement::of($question, [self::NAME])));
 
-        return $this->database->rows($later) === [];
+        return $task === null || self::isItsTime($task, $task->time('looked_at'));
+    }
+
+    /** A time too far away comes from a clock that was ahead. */
+    private static function isItsTime(Row $task, DateTimeImmutable $now): bool
+    {
+        return $task->time('next_at') <= $now || $task->time('next_at') > $now->modify(self::FARTHEST);
     }
 
     /** @return bool false when another program does it */
@@ -111,10 +122,11 @@ final readonly class Cleaning
                 self::INTERVAL,
                 $next,
             ) || $this->transaction->execute(
-                'UPDATE scheduled_tasks SET next_at = ? WHERE name = ? AND next_at <= ?',
+                'UPDATE scheduled_tasks SET next_at = ? WHERE name = ? AND (next_at <= ? OR next_at > ?)',
                 $next,
                 self::NAME,
                 $now,
+                $now->modify(self::FARTHEST),
             ) === 1;
         });
     }

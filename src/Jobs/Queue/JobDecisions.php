@@ -23,7 +23,9 @@ final readonly class JobDecisions
     private const string RETRY = 'UPDATE background_jobs SET available_at = ?, failures = 0, unfinished_attempts = 0, '
         . 'first_attempt_at = NULL WHERE id IN (?) AND attempts > 0 AND ' . self::NOT_IN_PROGRESS;
 
-    private const string DISCARD = 'DELETE FROM background_jobs WHERE id = ? AND ' . self::NOT_IN_PROGRESS;
+    private const string DISCARD = 'DELETE FROM background_jobs WHERE id IN (?) AND ' . self::NOT_IN_PROGRESS;
+
+    private const string THESE = 'SELECT id FROM background_jobs WHERE id IN (?)';
 
     private const string NEXT = <<<'SQL'
         SELECT id FROM background_jobs
@@ -55,7 +57,11 @@ final readonly class JobDecisions
     public function discard(string $id): bool
     {
         return $this->transaction->run(
-            fn(): int => $this->transaction->execute(self::DISCARD, $id, $this->transaction->currentTime()),
+            fn(): int => $this->transaction->execute(
+                self::DISCARD,
+                $this->withoutThoseOfAWorker([$id]),
+                $this->transaction->currentTime(),
+            ),
         ) === 1;
     }
 
@@ -64,7 +70,27 @@ final readonly class JobDecisions
     {
         $next = Statement::of(self::NEXT, [$group->action, $group->event, $id, self::JOBS_AT_ONCE]);
 
-        return array_map(static fn(Row $row): string => $row->text('id'), $this->transaction->rows($next));
+        return self::ids($this->transaction->rows($next));
+    }
+
+    /**
+     * A worker holds the line of its job until the end.
+     *
+     * @param non-empty-list<string> $ids
+     * @return list<string>
+     */
+    private function withoutThoseOfAWorker(array $ids): array
+    {
+        return self::ids($this->transaction->rowsForUpdateSkipLocked(self::THESE, $ids));
+    }
+
+    /**
+     * @param list<Row> $rows
+     * @return list<string>
+     */
+    private static function ids(array $rows): array
+    {
+        return array_map(static fn(Row $row): string => $row->text('id'), $rows);
     }
 
     /** @param non-empty-list<string> $ids */
@@ -72,6 +98,6 @@ final readonly class JobDecisions
     {
         $now = $this->transaction->currentTime();
 
-        return $this->transaction->execute(self::RETRY, $now, $ids, $now);
+        return $this->transaction->execute(self::RETRY, $now, $this->withoutThoseOfAWorker($ids), $now);
     }
 }

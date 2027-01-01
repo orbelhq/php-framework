@@ -53,10 +53,10 @@ final class SchedulerTest extends TestCase
 
     /**
      * @param string $change what another worker does between the look and the lock
-     * @param list<string> $years of the next times that are left
+     * @param list<string> $left the next times
      */
     #[DataProvider('changes')]
-    public function testLeavesATimeThatAnotherWorkerTook(string $server, string $change, array $years): void
+    public function testLeavesATimeThatAnotherWorkerTook(string $server, string $change, array $left): void
     {
         $base = TestDatabase::withCrates($server);
         self::look($base, '1 hour');
@@ -67,17 +67,18 @@ final class SchedulerTest extends TestCase
 
         self::assertSame([], self::jobs($base));
         $times = $base->connection->rows(Statement::of('SELECT next_at FROM scheduled_tasks', []));
-        $left = array_map(static fn(Row $task): string => $task->time('next_at')->format('Y'), $times);
-        self::assertSame($years, $left);
+        $next = array_map(static fn(Row $task): string => $task->time('next_at')->format('Y-m-d H:i:s'), $times);
+        self::assertSame($left, $next);
     }
 
     /** @return iterable<string, array{string, string, list<string>}> */
     public static function changes(): iterable
     {
-        $done = "UPDATE scheduled_tasks SET next_at = '2100-01-01 00:00:00.000'";
+        $soon = new DateTimeImmutable('+30 minutes')->format('Y-m-d H:i:s');
+        $done = "UPDATE scheduled_tasks SET next_at = '{$soon}.000'";
 
         foreach (TestDatabase::servers() as $name => [$server]) {
-            yield "{$name}, already done" => [$server, $done, ['2100']];
+            yield "{$name}, already done" => [$server, $done, [$soon]];
             yield "{$name}, no line to lock" => [$server, 'DELETE FROM scheduled_tasks', []];
         }
     }
@@ -128,6 +129,31 @@ final class SchedulerTest extends TestCase
         $lines = $logs->lines();
         self::assertSame(['schedule.skipped'], array_column($lines, 'event.name'));
         self::assertSame(['CountBread'], array_column($lines, 'job.action'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testComesBackAfterTheClockOfTheDatabaseWasAhead(string $server): void
+    {
+        $base = TestDatabase::withCrates($server);
+        self::look($base, '1 hour');
+        self::change($base, 'UPDATE scheduled_tasks SET next_at = ?', new DateTimeImmutable('+1 year'));
+
+        self::look($base, '1 hour');
+
+        self::assertLessThanOrEqual(new DateTimeImmutable('+1 hour'), self::task($base)->time('next_at'));
+        self::assertSame([], self::jobs($base));
+    }
+
+    public function testDoesNotRunTwiceWhenTheClockGoesBackALittle(): void
+    {
+        $base = TestDatabase::withCrates('sqlite:');
+        self::look($base, '1 hour');
+        $next = self::task($base)->time('next_at')->modify('+1 hour');
+        self::change($base, 'UPDATE scheduled_tasks SET next_at = ?', $next);
+
+        self::look($base, '1 hour');
+
+        self::assertEquals($next, self::task($base)->time('next_at'));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

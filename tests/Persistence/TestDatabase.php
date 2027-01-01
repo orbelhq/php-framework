@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence;
 
+use Closure;
 use Orbel\Application\ViewFields;
 use Orbel\Domain\ValueFields;
 use Orbel\Files\ActionFiles;
@@ -142,6 +143,26 @@ final readonly class TestDatabase
     public function again(): self
     {
         return new self($this->address);
+    }
+
+    /**
+     * Another program holds these lines during the work. SQLite has one writer, so there nobody holds them.
+     *
+     * @param Closure(): mixed $work
+     */
+    public function whileAnotherHolds(string $lines, Closure $work): void
+    {
+        if ($this->connection->engine->hasOneWriter()) {
+            $work();
+
+            return;
+        }
+
+        $other = $this->again()->transaction;
+        $other->run(static function () use ($other, $lines, $work): void {
+            $other->rowsForUpdate($lines);
+            $work();
+        });
     }
 
     public function reads(?Source $source = null): Reads

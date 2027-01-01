@@ -72,6 +72,27 @@ final class JobDecisionsTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testDoesNotWaitForAJobThatAWorkerHolds(string $server): void
+    {
+        $workshop = Workshop::selling(TestDatabase::withCrates($server), static function (): void {});
+        $workshop->record('b1');
+        [$id, $decisions] = [$workshop->firstJob()->text('id'), self::decisions($workshop)];
+        $isTriedAgain = true;
+        $start = hrtime(true);
+
+        $workshop->base->whileAnotherHolds(
+            'SELECT id FROM background_jobs',
+            static function () use ($decisions, $id, &$isTriedAgain): void {
+                $isTriedAgain = $decisions->retry($id);
+                $decisions->discard($id);
+            },
+        );
+
+        self::assertFalse($isTriedAgain);
+        self::assertLessThan(1_000_000_000, hrtime(true) - $start);
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testDecidesOfAJobWhoseWorkerStopped(string $server): void
     {
         $workshop = self::workshopWithJobsSetAside($server, 1);

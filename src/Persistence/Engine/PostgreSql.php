@@ -17,10 +17,14 @@ use Override;
 /** @internal */
 final readonly class PostgreSql implements Engine
 {
-    /** A server such as PgBouncer gives another session to each transaction, so each one says it again (P18). */
+    /**
+     * A server such as PgBouncer gives another session to each transaction, so each one says it again (P18).
+     * On Windows, PostgreSQL cannot look whether somebody still waits for its answer.
+     */
     private const string LIMITS = <<<'SQL'
         ; SET LOCAL timezone = 'UTC'; SET LOCAL datestyle = 'ISO, YMD'; SET LOCAL synchronous_commit = on;
-        SET LOCAL lock_timeout = 5000
+        SET LOCAL lock_timeout = 5000;
+        SELECT set_config('client_connection_check_interval', '500', true) WHERE version() !~ 'windows|Visual C|mingw'
         SQL;
 
     /** A machine that no longer answers is noticed. */
@@ -100,6 +104,13 @@ final readonly class PostgreSql implements Engine
 
         return self::LIMITS . '; SET LOCAL statement_timeout = ' . $this->seconds * 1_000
             . "; SET LOCAL idle_in_transaction_session_timeout = {$idle}";
+    }
+
+    /** What a project checks at the end lasts: once it began, it ends, even when nobody waits for its answer. */
+    #[Override]
+    public function commit(): string
+    {
+        return 'SET LOCAL client_connection_check_interval = 0; COMMIT';
     }
 
     #[Override]
@@ -195,9 +206,7 @@ final readonly class PostgreSql implements Engine
     #[Override]
     public function steps(string $migration): array
     {
-        $text = '/(?<!\bAS )\b(VARCHAR\(\d+\)|TEXT)(?=[\s,;)]|$)/';
-
-        return [(string) preg_replace($text, '$1 COLLATE "C"', $migration)];
+        return [new MigrationText($migration)->sortedByBytes()->sql];
     }
 
     #[Override]

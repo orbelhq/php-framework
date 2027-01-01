@@ -108,6 +108,12 @@ final readonly class Sqlite implements Engine
     }
 
     #[Override]
+    public function commit(): string
+    {
+        return 'COMMIT';
+    }
+
+    #[Override]
     public function read(OpenConnection $server, Closure $work): mixed
     {
         $server->run('PRAGMA query_only = ON');
