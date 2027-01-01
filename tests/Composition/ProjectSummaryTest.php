@@ -25,6 +25,23 @@ final class ProjectSummaryTest extends TestCase
         self::assertStringEndsWith('"routes":[],"listeners":[],"schedules":[],"events":[]}', $summary);
     }
 
+    public function testRefusesTwoRoutesWithTheSameAddress(): void
+    {
+        $folder = NewProject::with('src/Bells/EntryPoints/BellRoutes.php', <<<'PHP'
+            <?php
+            final readonly class RingBell
+            {
+                public function run(Orbel\Application\Caller $caller): void {}
+            }
+            Orbel\Routing\Route::post('/v1/bells', RingBell::class, 204)->public();
+            Orbel\Routing\Route::post('/v1/bells', RingBell::class, 204)->public();
+            PHP);
+
+        $this->expectExceptionMessage('POST /v1/bells and /v1/bells are the same address. Keep one (E1).');
+
+        ProjectSummary::written(new ProjectFolder($folder));
+    }
+
     public function testGivesTheWholeDocumentAlsoWhenTheApiKeepsItClosed(): void
     {
         $document = self::part('openapi', 'jobs');
