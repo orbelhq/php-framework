@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Composition;
 
+use Orbel\Application\UnitOfWork;
 use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Config\CoreSettings;
@@ -11,6 +12,9 @@ use Orbel\Config\SettingName;
 use Orbel\Files\Filesystem\S3BackupStore;
 use Orbel\Files\Filesystem\S3Bucket;
 use Orbel\Files\Filesystem\S3Client;
+use Orbel\Http\Client\CallTime;
+use Orbel\Http\Server\Endpoint\RouteTime;
+use Orbel\Http\Server\Endpoint\UninterruptedUnitOfWork;
 use Orbel\Jobs\Events\EventMetrics;
 use Orbel\Jobs\Events\SqlOutbox;
 use Orbel\Jobs\Queue\StoredJobs;
@@ -25,6 +29,7 @@ use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Connection\ReadSide;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
+use Orbel\Persistence\Transaction\SqlUnitOfWork;
 use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Routing\RouteTransaction;
 use Psr\Clock\ClockInterface;
@@ -40,6 +45,10 @@ final readonly class ProjectDatabases
 
     public Metrics $metrics;
 
+    public CallTime $callTime;
+
+    public RouteTime $routeTime;
+
     public function __construct(
         private CoreSettings $settings,
         private ProjectFolder $project,
@@ -48,6 +57,8 @@ final readonly class ProjectDatabases
         public Tracer $tracer,
     ) {
         $this->metrics = Metrics::ofTheProgram();
+        $this->callTime = new CallTime();
+        $this->routeTime = new RouteTime($this->callTime);
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
         $this->transaction = new Transaction($this->main);
         $this->reads = new ReadSide($this->main, $this->replica(), $this->transaction);
@@ -66,6 +77,11 @@ final readonly class ProjectDatabases
     public function routeTransaction(): RouteTransaction
     {
         return new RouteTransaction($this->transaction, $this->reads);
+    }
+
+    public function unitOfWork(): UnitOfWork
+    {
+        return new UninterruptedUnitOfWork(new SqlUnitOfWork($this->transaction), $this->routeTime);
     }
 
     public function migrations(): Migrations

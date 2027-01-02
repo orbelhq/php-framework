@@ -8,7 +8,6 @@ use Closure;
 use Orbel\Application\Caller;
 use Orbel\Files\ActionFiles;
 use Orbel\Files\ReceivedFile;
-use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\IfMatch;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Problem;
@@ -25,16 +24,14 @@ final readonly class ActionRunner
     public function __construct(
         private RouteTransaction $transaction,
         private ?Idempotency $idempotency,
-        private CallTime $callTime,
+        private RouteTime $time,
         private ActionFiles $files,
     ) {}
 
     /** @param Closure(): OutgoingResponse $work */
     public function inTime(Route $route, Closure $work): OutgoingResponse
     {
-        set_time_limit($route->timeoutSeconds);
-
-        return $this->callTime->during($route->timeoutSeconds, $route->callSeconds, $work);
+        return $this->time->during($route->timeoutSeconds, $route->callSeconds, $work);
     }
 
     /**

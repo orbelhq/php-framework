@@ -7,6 +7,7 @@ namespace Orbel\Tests\Http\Server\Endpoint;
 use Orbel\Http\Client\CallTime;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Server\Endpoint\ActionRunner;
+use Orbel\Http\Server\Endpoint\RouteTime;
 use Orbel\Routing\Route;
 use Orbel\Routing\RouteCollector;
 use Orbel\Routing\RouteTransaction;
@@ -145,7 +146,7 @@ final class ActionRunnerTest extends TestCase
         $base = TestDatabase::empty('sqlite:');
         $time = new CallTime();
         $transaction = new RouteTransaction($base->transaction, $base->readSide);
-        $runner = new ActionRunner($transaction, null, $time, $base->actionFiles);
+        $runner = new ActionRunner($transaction, null, new RouteTime($time), $base->actionFiles);
         $slow = static fn(): Route => Route::get('/v1/books', BookQueries::class, 'listBooks')->timeout('40 seconds');
         $route = RouteCollector::in($slow, 'The test')->routes[0] ?? self::fail('No route.');
         $end = 0;

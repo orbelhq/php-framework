@@ -122,6 +122,8 @@ final class Server
             return;
         }
 
+        // An interrupted statement of PostgreSQL leaves one, which would turn a warning of this answer into an error.
+        set_error_handler(null);
         self::discardOutput();
         ($this->stopWaiting)();
 

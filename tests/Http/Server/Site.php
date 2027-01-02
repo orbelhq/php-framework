@@ -18,6 +18,7 @@ use Orbel\Http\Server\DirectAnswers;
 use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
+use Orbel\Http\Server\Endpoint\RouteTime;
 use Orbel\Http\Server\Exchange\Origins;
 use Orbel\Http\Server\Idempotency\Idempotency;
 use Orbel\Http\Server\Idempotency\RedisIdempotency;
@@ -69,7 +70,8 @@ final readonly class Site
         $this->clientIp = '203.0.113.7';
         $all = RouteCollector::in($routes, 'The test')->routes;
         $idempotency = $this->idempotency($base, $redis);
-        $runner = new ActionRunner(self::transaction($base), $idempotency, new CallTime(), $base->actionFiles);
+        $time = new RouteTime(new CallTime());
+        $runner = new ActionRunner(self::transaction($base), $idempotency, $time, $base->actionFiles);
         $endpoints = self::endpoints($base, $runner, new Settings($settings));
         $features = new Features($base->readSide, $untouched ?? FeatureState::off(), Guards::of(AnnOnly::class));
         $router = new Router(new RouteTree($all), $features);

@@ -8,12 +8,14 @@ use Orbel\Observability\Metrics\Metrics;
 use Orbel\Observability\Tracing\Span;
 use Orbel\Observability\Tracing\SpanKind;
 use Orbel\Observability\Tracing\TraceContext;
+use Orbel\Observability\Tracing\Tracer;
 use Orbel\Persistence\Connection\Connection;
 use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Connection\MeasuredConnection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Statement\Statement;
 use Orbel\Persistence\Transaction\Transaction;
+use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Observability\SentSpan;
 use Orbel\Tests\Observability\Traces;
 use Orbel\Tests\Persistence\BusyServer;
@@ -77,6 +79,18 @@ final class MeasuredConnectionTest extends TestCase
         $measured->run('UPDATE crates SET name = 1');
 
         self::assertSame('_OTHER', $traces->sent()->span('UPDATE')->attributes['error.type'] ?? '');
+    }
+
+    public function testHidesTheValuesOfASlowMigration(): void
+    {
+        $logs = Reader::ofTheLogs();
+        $server = new BusyServer();
+        $server->stop = static fn() => usleep(500_000);
+
+        new MeasuredConnection($server, 'sqlite', Metrics::ofTheProgram(), new Tracer())
+            ->run("UPDATE users SET role = 'member'");
+
+        self::assertSame(['UPDATE users SET role = …'], array_column($logs->lines(), 'db.query.text'));
     }
 
     /**

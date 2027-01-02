@@ -21,7 +21,6 @@ use Orbel\Observability\Logging\PsrLogger;
 use Orbel\Persistence\Database;
 use Orbel\Persistence\Mapping\Mappings;
 use Orbel\Persistence\Reads;
-use Orbel\Persistence\Transaction\SqlUnitOfWork;
 use Orbel\Security\ApiKeys\ApiKeyPrefix;
 use Orbel\Security\ApiKeys\ApiKeys;
 use Orbel\Security\ApiKeys\CreateApiKey;
@@ -58,7 +57,7 @@ final readonly class ProjectObjects
         return [
             Database::class => new Database($transaction, $mappings, $outbox, $this->stores->files),
             Reads::class => $this->reads($mappings),
-            UnitOfWork::class => new SqlUnitOfWork($transaction),
+            UnitOfWork::class => $this->databases->unitOfWork(),
             Settings::class => $this->settings->ofTheProject,
             ClockInterface::class => $this->substitutes->clock,
             LoggerInterface::class => new PsrLogger(),

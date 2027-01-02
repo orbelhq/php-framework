@@ -28,4 +28,6 @@ interface ParcelQueries
     public function countTwiceRepeatably(Caller $caller, CountParcelsInput $input): ParcelCountView;
 
     public function getParcelThatChanges(Caller $caller, ParcelId $parcelId): ParcelView;
+
+    public function readDuring(int $seconds): void;
 }

@@ -31,6 +31,21 @@ final class MigrationTextTest extends TestCase
         self::assertSame($sql, new MigrationText($sql)->withType(MigrationText::LONG_TEXT, 'LONG')->sql);
     }
 
+    #[TestDox('Shows only the beginning of $sql')]
+    #[TestWith(["UPDATE users SET role = 'member' WHERE id = ?", 'UPDATE users SET role = …'])]
+    #[TestWith(['UPDATE users SET role = "member"', 'UPDATE users SET role = …'])]
+    #[TestWith(['UPDATE users SET role = $$member$$', 'UPDATE users SET role = …'])]
+    #[TestWith(['UPDATE users SET name1 = 0x416E6E', 'UPDATE users SET name1 = …'])]
+    #[TestWith(["DELETE FROM users # Ann's\nWHERE name = 'Ann'", 'DELETE FROM users …'])]
+    #[TestWith(["DELETE FROM users -- Ann's", 'DELETE FROM users …'])]
+    #[TestWith(['DELETE FROM users /* Ann */', 'DELETE FROM users …'])]
+    #[TestWith(["-- Ann's\n# Tom\n/* Eve */ DELETE FROM users", 'DELETE FROM users'])]
+    #[TestWith(['/* a /* b */ Ann */ DELETE FROM users', '…'])]
+    public function testShowsNoValue(string $sql, string $shown): void
+    {
+        self::assertSame($shown, new MigrationText($sql)->beforeItsValues());
+    }
+
     #[TestDox('Finds "$word" in $sql')]
     #[TestWith(['BEGIN; DELETE FROM a; COMMIT;', 'BEGIN'])]
     #[TestWith(['begin immediate', 'begin'])]

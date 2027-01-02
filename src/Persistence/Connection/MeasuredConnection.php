@@ -11,6 +11,7 @@ use Orbel\Observability\Metrics\StepTime;
 use Orbel\Observability\Tracing\Span;
 use Orbel\Observability\Tracing\SpanKind;
 use Orbel\Observability\Tracing\Tracer;
+use Orbel\Persistence\Engine\MigrationText;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;
 use Orbel\Persistence\Engine\SqlError;
@@ -41,13 +42,17 @@ final class MeasuredConnection implements OpenConnection
     #[Override]
     public function run(string $sql): void
     {
-        $this->timed($sql, fn() => $this->server->run($sql));
+        $this->timed($sql, new MigrationText($sql)->beforeItsValues(), fn() => $this->server->run($sql));
     }
 
     #[Override]
     public function query(Statement $statement): Result
     {
-        return $this->timed($statement->sql, fn(): Result => $this->server->query($statement));
+        return $this->timed(
+            $statement->sql,
+            $statement->sql,
+            fn(): Result => $this->server->query($statement),
+        );
     }
 
     /** A program that is stopped ends no other way: PHP then runs no `finally`. */
@@ -63,9 +68,9 @@ final class MeasuredConnection implements OpenConnection
      * @param Closure(): T $work
      * @return T
      */
-    private function timed(string $sql, Closure $work): mixed
+    private function timed(string $sql, string $shown, Closure $work): mixed
     {
-        $this->running = new RunningStatement($sql, hrtime(true));
+        $this->running = new RunningStatement($sql, $shown, hrtime(true));
         $failure = '';
 
         try {
@@ -93,7 +98,7 @@ final class MeasuredConnection implements OpenConnection
         $name = StatementName::of($statement->sql);
         $this->metrics->observe(Metric::StatementDuration, $duration / 1e9, [$this->database, $name]);
         $this->trace(new StepTime($name, $statement->start, $end), $failure);
-        SlowStatement::notice($statement->sql, $duration / 1e6);
+        SlowStatement::notice($statement->shown, $duration / 1e6);
     }
 
     /** https://opentelemetry.io/docs/specs/semconv/database/database-spans/ */

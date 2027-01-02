@@ -43,7 +43,7 @@ final readonly class ProjectFacades
         private ProjectStores $stores,
         private Substitutes $substitutes,
     ) {
-        $this->callTime = new CallTime();
+        $this->callTime = $databases->callTime;
         $this->jobCalls = new JobCalls();
         $this->choices = new ServiceChoices($this->jobCalls, self::turns($stores, $substitutes->clock));
     }

@@ -16,7 +16,6 @@ use Orbel\Notifications\PushAddresses;
 use Orbel\Notifications\PushProvider;
 use Orbel\Notifications\ScreenSender;
 use Orbel\Notifications\SmtpEmail;
-use Orbel\Persistence\Transaction\SqlUnitOfWork;
 
 /**
  * Builds what carries the notifications of a project.
@@ -81,7 +80,7 @@ final readonly class ProjectNotifications
             $companies,
             array_filter(array_map($build, $companies->byName), static fn(object $one) => $one instanceof PushProvider),
             $this->addresses($build),
-            new SqlUnitOfWork($this->databases->transaction),
+            $this->databases->unitOfWork(),
             $this->facades->choices,
         );
     }

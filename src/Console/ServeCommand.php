@@ -42,6 +42,8 @@ final readonly class ServeCommand implements Command
         FreePort::check($this->settings->metricsAddress(), 'METRICS_PORT or METRICS_HOST');
         $this->database->tolerateSilence($this->checkDatabase(...));
         $this->database->refuseUnsupportedCopy();
+        // The server takes the place of this process, and would keep its connections to MySQL open.
+        $this->database->close();
 
         $words === [] ? $this->serve() : ($this->worker)()->runWithServer($this->serve(...));
     }

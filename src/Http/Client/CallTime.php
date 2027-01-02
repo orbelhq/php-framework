@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orbel\Http\Client;
 
 use Closure;
+use LogicException;
 
 /**
  * When a call to a service must end, with the calls that repeat it (B21).
@@ -35,7 +36,7 @@ final class CallTime
     {
         $before = [$this->seconds, $this->endOfTheRequest];
         $this->seconds = $callSeconds ?? self::USUAL_SECONDS;
-        $this->endOfTheRequest = hrtime(true) + ($requestSeconds - self::SECONDS_TO_ANSWER) * 1_000_000_000;
+        $this->endOfTheRequest = hrtime(true) + $requestSeconds * 1_000_000_000;
 
         try {
             return $work();
@@ -51,12 +52,25 @@ final class CallTime
     public function end(?int $asked = null): int
     {
         $now = hrtime(true);
+        $this->refuseAfterTheRequest($now);
+        $endOfTheCalls = $this->endOfTheRequest - self::SECONDS_TO_ANSWER * 1_000_000_000;
 
-        return $this->endOfTheRequest > $now
-            ? min($now + ($asked ?? $this->seconds) * 1_000_000_000, $this->endOfTheRequest)
+        return $endOfTheCalls > $now
+            ? min($now + ($asked ?? $this->seconds) * 1_000_000_000, $endOfTheCalls)
             : throw new ServiceUnavailable(
                 'No time is left to call a service. Give more to the route or the background work, '
                 . 'with ->timeout(…) (P22, F12).',
             );
+    }
+
+    /** Only what the action stored lasted longer: this call is a mistake of the code, and waiting changes nothing. */
+    private function refuseAfterTheRequest(int $now): void
+    {
+        if ($now >= $this->endOfTheRequest) {
+            throw new LogicException(
+                'The time of the route or the background work is over, so nothing more is called. '
+                . 'Give it more with ->timeout(…) (T15, F12).',
+            );
+        }
     }
 }

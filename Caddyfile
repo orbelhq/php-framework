@@ -15,9 +15,9 @@
 			read_body_idle 15s 1000000000
 			# A caller that reads nothing does not keep its thread (P5).
 			write_idle 30s
-			# It counts from the start of the request: 15 seconds to receive it, 5 to wait for a thread, 5 minutes at most
-			# to prepare the answer, and 5 to send it. PHP stops first, and says why.
-			write 11m
+			# It counts from the start of the request: 15 seconds to receive it, 5 to wait for a thread, 300 at most
+			# for the route, 320 to finish what it writes and answer (T15), and 300 to send. PHP stops first, and says why.
+			write 17m
 			idle 2m
 		}
 	}
