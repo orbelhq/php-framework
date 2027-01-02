@@ -14,11 +14,13 @@ use Orbel\Persistence\Connection\Connection;
 use Orbel\Persistence\Connection\DatabaseCheck;
 use Orbel\Persistence\Connection\ReadSide;
 use Orbel\Persistence\Connection\ReplicaUnavailable;
+use Orbel\Persistence\Connection\ThreadConnection;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Security\Session\ChosenSessionStore;
 use Orbel\Tests\Http\Client\Service;
+use Orbel\Tests\Observability\ProgramPage;
 use Orbel\Tests\Observability\Reader;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
@@ -135,6 +137,22 @@ final class ServeCommandTest extends TestCase
         $this->expectExceptionMessage('Run this command with frankenphp php-cli');
 
         self::serve($check, sessionStore: $store);
+    }
+
+    /** MySQL would count them until the server stops, in addition to the ones of its workers. */
+    public function testClosesItsConnectionsBeforeTheServerTakesItsPlace(): void
+    {
+        apcu_clear_cache();
+        $check = TestDatabase::empty('sqlite:')->withCopy(TestDatabase::empty('sqlite:'))->check();
+
+        try {
+            self::serve($check);
+            self::fail('The server does not start in a test.');
+        } catch (RuntimeException) {
+            $text = ProgramPage::text(ThreadConnection::measure(...));
+        }
+
+        self::assertStringContainsString('db_client_connection_count{db_client_connection_state="idle"} 0', $text);
     }
 
     public function testRefusesAnotherWord(): void

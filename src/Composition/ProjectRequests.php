@@ -9,7 +9,6 @@ use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Composition\Package\ToolServices;
 use Orbel\Config\CoreSettings;
 use Orbel\Files\StoredFileReader;
-use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\Admission;
 use Orbel\Http\Server\App;
 use Orbel\Http\Server\CallerRecognition;
@@ -50,7 +49,6 @@ final readonly class ProjectRequests
         private ProjectDatabases $databases,
         private ProjectStores $stores,
         private ProjectSessions $sessions,
-        private CallTime $callTime,
     ) {}
 
     /** @param Closure(class-string): object $build */
@@ -164,7 +162,7 @@ final readonly class ProjectRequests
         return new ActionRunner(
             $transaction,
             $this->stores->idempotency,
-            $this->callTime,
+            $this->databases->routeTime,
             $this->stores->actionFiles,
         );
     }

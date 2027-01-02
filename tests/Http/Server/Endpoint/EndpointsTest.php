@@ -14,6 +14,7 @@ use Orbel\Http\Client\CallTime;
 use Orbel\Http\Server\Endpoint\ActionRunner;
 use Orbel\Http\Server\Endpoint\EndpointBuilder;
 use Orbel\Http\Server\Endpoint\Endpoints;
+use Orbel\Http\Server\Endpoint\RouteTime;
 use Orbel\Http\Webhooks\ReceivedWebhooks;
 use Orbel\Routing\Features\Features;
 use Orbel\Routing\Features\FeatureState;
@@ -78,7 +79,7 @@ final class EndpointsTest extends TestCase
         return new EndpointBuilder(
             $build,
             new Settings([]),
-            new ActionRunner($transaction, null, new CallTime(), $base->actionFiles),
+            new ActionRunner($transaction, null, new RouteTime(new CallTime()), $base->actionFiles),
             $transaction,
             new ReceivedWebhooks($base->transaction),
             $base->actionFiles,

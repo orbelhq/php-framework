@@ -15,6 +15,7 @@ use Witness\Parcels\Application\ParcelQueries;
 use Witness\Parcels\Application\RegisterParcel;
 use Witness\Parcels\Application\RemoveParcel;
 use Witness\Parcels\Application\RepackParcel;
+use Witness\Parcels\Application\StoreInTimedUnit;
 use Witness\Parcels\Application\StoreInUnit;
 use Witness\Parcels\Application\StoreInUnitInside;
 use Witness\Parcels\Application\WeighParcel;
@@ -44,6 +45,10 @@ Route::post('/v1/parcels/{parcelId}/serializable-closings', CloseParcelSerializa
     ->public()
     ->serializable();
 Route::post('/v1/parcels/{parcelId}/units', StoreInUnit::class, 204)->public()->outsideTransaction();
+Route::post('/v1/parcels/{parcelId}/timed-units', StoreInTimedUnit::class)
+    ->public()
+    ->outsideTransaction()
+    ->timeout('5 seconds');
 Route::post('/v1/parcels/{parcelId}/units-inside', StoreInUnitInside::class, 204)->public();
 Route::post('/v1/parcels/{parcelId}/calls', CallCarrier::class, 204)->public()->outsideTransaction();
 Route::post('/v1/parcels/{parcelId}/calls-inside', CallCarrierInside::class, 204)->public();

@@ -56,6 +56,11 @@ final readonly class DatabaseCheck
         }
     }
 
+    public function close(): void
+    {
+        $this->reads->close();
+    }
+
     /** A server starts without them, and says that it is not ready. */
     public function hasPendingMigrations(): bool
     {

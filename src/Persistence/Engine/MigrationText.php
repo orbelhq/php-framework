@@ -52,6 +52,21 @@ final readonly class MigrationText
         return '';
     }
 
+    /** @return string its beginning, for the logs: after it, a value could be the email of a person */
+    public function beforeItsValues(): string
+    {
+        $comments = '(?:\s|--[^\n]*+|#[^\n]*+|\/\*(?:[^*\/]|\*(?!\/)|\/(?!\*))*+\*\/)*+';
+        $value = '[\'"#$]|--|\/\*|(?<!\w)\d';
+        $found = preg_match("/\A{$comments}(.*?)(?:{$value}|\z)/s", $this->sql, $parts) === 1 ? $parts : ['', ''];
+
+        return $found[0] === $this->sql ? $found[1] : "{$found[1]}…";
+    }
+
+    private function withoutComments(): self
+    {
+        return $this->replaced('(?:' . self::QUOTED . ')(*SKIP)(*FAIL)|' . self::COMMENT, ' ');
+    }
+
     private function withoutTexts(): string
     {
         return $this->replaced(self::QUOTED . '|' . self::COMMENT, ' ')->sql;
@@ -81,7 +96,7 @@ final readonly class MigrationText
 
     private static function withSortedColumns(string $statement): string
     {
-        $bare = new self($statement)->replaced('(?:' . self::QUOTED . ')(*SKIP)(*FAIL)|' . self::COMMENT, ' ');
+        $bare = new self($statement)->withoutComments();
         $types = TextColumns::typesIn($bare->sql);
 
         return $types === '' ? $statement : $bare->withType($types, '$0 COLLATE "C"')->sql;

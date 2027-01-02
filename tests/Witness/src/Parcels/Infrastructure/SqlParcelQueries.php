@@ -24,6 +24,11 @@ final readonly class SqlParcelQueries implements ParcelQueries
         . ' handling_status AS status, insurance_amount, insurance_currency, floor,'
         . ' sending_registered_at AS registered_at, version FROM parcels';
 
+    private const string MILLION = 'WITH digits AS (SELECT 0 AS digit UNION ALL SELECT 1 UNION ALL SELECT 2'
+        . ' UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7'
+        . ' UNION ALL SELECT 8 UNION ALL SELECT 9) SELECT COUNT(*) AS total FROM digits a CROSS JOIN digits b'
+        . ' CROSS JOIN digits c CROSS JOIN digits d CROSS JOIN digits e CROSS JOIN digits f';
+
     public function __construct(private Reads $reads) {}
 
     #[Override]
@@ -85,6 +90,16 @@ final readonly class SqlParcelQueries implements ParcelQueries
         $this->reads->rows('UPDATE parcels SET handling_grams = 999 WHERE id = ?', $parcelId);
 
         return $this->getParcel($caller, $parcelId);
+    }
+
+    #[Override]
+    public function readDuring(int $seconds): void
+    {
+        $end = hrtime(true) + $seconds * 1_000_000_000;
+
+        while (hrtime(true) < $end) {
+            $this->reads->rows(self::MILLION);
+        }
     }
 
     private function count(string $sender): int
