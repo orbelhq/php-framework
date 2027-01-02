@@ -17,6 +17,9 @@ use Orbel\Observability\Metrics\Steps;
 /** @internal */
 final class Server
 {
+    /** `Sending` stops before. This one is for what it cannot stop, such as a disk that does not answer. */
+    private const int MOST_SECONDS_TO_SEND = 360;
+
     /** Not the limit of the route, whose caller already has its answer. */
     private const int MOST_SECONDS_AFTER_AN_ANSWER = 10;
 
@@ -96,6 +99,7 @@ final class Server
             ob_start();
             $response = ($this->response)($exchange->request, $exchange->steps);
             self::discardOutput();
+            set_time_limit(self::MOST_SECONDS_TO_SEND);
             $exchange->send($response);
             // The caller has its answer now, before the log is written.
             fastcgi_finish_request();
