@@ -27,7 +27,7 @@ final class UninterruptedUnitOfWorkTest extends TestCase
                 $base->database->save('crates', Crates::new('Books'), searchable: ['label']);
                 usleep(1_050_000);
                 // Here PHP does not count the time that it sleeps, so only its limit shows that it would go on.
-                self::assertSame('311', ini_get('max_execution_time'));
+                self::assertSame('30', ini_get('max_execution_time'));
             });
 
             return count($base->reads()->rows('SELECT id FROM crates'));

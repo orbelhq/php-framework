@@ -104,7 +104,7 @@ final class UploadPlacesTest extends TestCase
 
     private static function places(): UploadPlaces
     {
-        return new UploadPlaces(timeoutSeconds: 10);
+        return new UploadPlaces(mostSeconds: 10);
     }
 
     private static function caller(string $account): Caller

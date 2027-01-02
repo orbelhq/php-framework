@@ -105,7 +105,7 @@ final class RedisIdempotencyTest extends TestCase
         }
     }
 
-    public function testRefusesTheOthersForTheTimeOfItsRoute(): void
+    public function testRefusesTheOthersUntilItsRequestCannotRunAnyMore(): void
     {
         $redis = TestRedis::empty();
 
@@ -114,7 +114,7 @@ final class RedisIdempotencyTest extends TestCase
             static fn(): OutgoingResponse => new OutgoingResponse(200, implode(' ', $redis->lives())),
         );
 
-        self::assertEqualsWithDelta(35, (int) $lives->content, 1);
+        self::assertEqualsWithDelta(30 + 10 + 10 + 5, (int) $lives->content, 1);
     }
 
     public function testRefusesTheOthersForADayWhenNobodyKnowsWhatIsStored(): void

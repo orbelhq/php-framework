@@ -60,7 +60,7 @@ final readonly class ProjectDatabases
         $this->callTime = new CallTime();
         $this->routeTime = new RouteTime($this->callTime);
         $this->main = $this->open(SettingName::DatabaseUrl, $settings->databaseUrl());
-        $this->transaction = new Transaction($this->main);
+        $this->transaction = new Transaction($this->main, $this->routeTime->duringCommit(...));
         $this->reads = new ReadSide($this->main, $this->replica(), $this->transaction);
     }
 

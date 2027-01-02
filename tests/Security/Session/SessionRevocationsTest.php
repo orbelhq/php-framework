@@ -76,14 +76,14 @@ final class SessionRevocationsTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testOpensAgainSixMinutesAfterAProgramWasKilled(string $server): void
+    public function testOpensAgainElevenMinutesAfterAProgramWasKilled(string $server): void
     {
         $counter = SessionCounter::on(TestDatabase::withCrates($server));
         $counter->endAllInAProgramThatIsKilled('ada');
         $end = $counter->values('SELECT revoked_at AS value FROM session_revocations')[0] ?? '';
         $minutes = (new DateTimeImmutable("{$end} UTC")->getTimestamp() - time()) / 60;
 
-        self::assertEqualsWithDelta(6, $minutes, 0.5);
+        self::assertEqualsWithDelta(11, $minutes, 0.5);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

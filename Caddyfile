@@ -16,8 +16,9 @@
 			# A caller that reads nothing does not keep its thread (P5).
 			write_idle 30s
 			# It counts from the start of the request: 15 seconds to receive it, 5 to wait for a thread, 300 at most
-			# for the route, 320 to finish what it writes and answer (T15), and 300 to send. PHP stops first, and says why.
-			write 17m
+			# for the route, 300 for a write that begins at its end, 302 for the commit, 10 to answer and 300 to send.
+			# PHP stops first, and says why.
+			write 21m
 			idle 2m
 		}
 	}

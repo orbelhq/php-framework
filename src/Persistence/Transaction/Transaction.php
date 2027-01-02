@@ -42,8 +42,12 @@ final class Transaction implements Source
 
     private readonly TransactionHooks $hooks;
 
-    public function __construct(private readonly Connection $connection)
+    private readonly Commit $commit;
+
+    /** @param ?Closure(Closure(): void): void $withoutInterruption */
+    public function __construct(private readonly Connection $connection, ?Closure $withoutInterruption = null)
     {
+        $this->commit = new Commit($connection, $withoutInterruption);
         $this->hooks = new TransactionHooks();
     }
 
@@ -273,18 +277,7 @@ final class Transaction implements Source
         $this->hooks->committing();
 
         if ($this->hasBegun) {
-            $this->store();
-        }
-    }
-
-    private function store(): void
-    {
-        try {
-            $this->connection->commit();
-        } catch (DatabaseError $error) {
-            throw $error->failure === Failure::ConnectionLost
-                ? new DatabaseError(Failure::CommitUnknown, $error->cause, 'COMMIT')
-                : $error;
+            $this->commit->run();
         }
     }
 }

@@ -19,7 +19,7 @@ use Psr\Clock\ClockInterface;
 final class SessionRevocations
 {
     /** Longer than the longest request, so the transaction that revokes has ended. */
-    private const string UNFINISHED = '+6 minutes';
+    private const string UNFINISHED = '+11 minutes';
 
     private const int MEASURES = 5;
 
