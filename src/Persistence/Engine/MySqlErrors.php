@@ -18,7 +18,7 @@ final class MySqlErrors
             1062 => Failure::Duplicate,
             1146 => Failure::MissingTable,
             1213 => Failure::Deadlock,
-            1292, 1525 => Failure::WrongValue,
+            1292, 1525, 3988 => Failure::WrongValue,
             1205, 3572 => Failure::LockTimeout,
             1053, 2002, 2003, 2006, 2013, 4031 => Failure::ConnectionLost,
             default => Failure::Other,

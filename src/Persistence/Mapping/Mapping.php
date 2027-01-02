@@ -66,8 +66,13 @@ final readonly class Mapping
     public function refuseEmptyOrder(string $column): void
     {
         if ($this->isOptional($column)) {
-            throw new LogicException("A page of {$this->class->getName()} follows {$column}, which can be empty (H5).");
+            throw $this->emptyOrder($column);
         }
+    }
+
+    public function emptyOrder(string $column): LogicException
+    {
+        return new LogicException("A page of {$this->class->getName()} follows {$column}, which can be empty (H5).");
     }
 
     /**

@@ -237,7 +237,7 @@ final readonly class PostgreSql implements Engine
             '23505' => Failure::Duplicate,
             '42P01' => Failure::MissingTable,
             '40001', '40P01' => Failure::Deadlock,
-            '22007', '22008', '22P02', '22003' => Failure::WrongValue,
+            '22003', '22007', '22008', '22009', '22023', '22P02' => Failure::WrongValue,
             '55P03' => Failure::LockTimeout,
             '08006', '08003', '08001', '57P01', '57P02', '57P03', '25P03' => Failure::ConnectionLost,
             default => Failure::Other,
