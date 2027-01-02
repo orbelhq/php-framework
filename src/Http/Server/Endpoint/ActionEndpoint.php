@@ -50,6 +50,7 @@ final readonly class ActionEndpoint implements Endpoint
     ): self {
         $input = ArgumentResolver::of($route, $call);
         $action = $build($call->action);
+        $places = new UploadPlaces(RouteTime::mostSecondsOf($route));
 
         return new self(
             $route,
@@ -59,7 +60,7 @@ final readonly class ActionEndpoint implements Endpoint
             $runner,
             $input->files === []
                 ? new JsonBodyReader($route->maxBytes)
-                : new FormBodyReader($input->files, $route->maxBytes, new UploadPlaces($route->timeoutSeconds)),
+                : new FormBodyReader($input->files, $route->maxBytes, $places),
             $answer,
         );
     }

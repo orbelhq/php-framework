@@ -7,6 +7,7 @@ namespace Orbel\Http\Server\Idempotency;
 use Orbel\Application\Caller;
 use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
+use Orbel\Http\Server\Endpoint\RouteTime;
 use Orbel\Routing\Route;
 use Orbel\Security\Encrypter;
 use Orbel\Validation\Fault;
@@ -36,7 +37,7 @@ final readonly class IdempotencyKey
         $this->hash = hash('sha256', "{$key}\n{$caller->id}");
         $this->requestHash = hash_hmac('sha256', $fingerprint, $key);
         $this->encrypter = new Encrypter($key, 'orbel idempotency');
-        $this->secondsToAnswer = $route->timeoutSeconds + self::SECONDS_TO_STOP;
+        $this->secondsToAnswer = RouteTime::mostSecondsOf($route) + self::SECONDS_TO_STOP;
     }
 
     public static function isIn(Request $request): bool

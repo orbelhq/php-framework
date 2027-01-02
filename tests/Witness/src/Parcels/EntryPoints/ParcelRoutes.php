@@ -27,6 +27,10 @@ Route::get('/v1/parcels/{parcelId}', ParcelQueries::class, 'getParcel')->public(
 Route::patch('/v1/parcels/{parcelId}', CorrectParcel::class)->public()->etag('version');
 Route::delete('/v1/parcels/{parcelId}', RemoveParcel::class)->public();
 Route::post('/v1/parcels/{parcelId}/weighings', WeighParcel::class)->public()->etag('version');
+Route::post('/v1/parcels/{parcelId}/timed-weighings', WeighParcel::class)
+    ->public()
+    ->etag('version')
+    ->timeout('5 seconds');
 Route::post('/v1/parcels/{parcelId}/repack', RepackParcel::class)->public()->etag('version');
 Route::post('/v1/parcels/{parcelId}/closings', CloseParcel::class)->public()->etag('version');
 Route::post('/v1/parcels/{parcelId}/breakages', BreakParcel::class, 204)->public();
@@ -49,6 +53,10 @@ Route::post('/v1/parcels/{parcelId}/timed-units', StoreInTimedUnit::class)
     ->public()
     ->outsideTransaction()
     ->timeout('5 seconds');
+Route::post('/v1/parcels/{parcelId}/long-timed-units', StoreInTimedUnit::class)
+    ->public()
+    ->outsideTransaction()
+    ->timeout('40 seconds');
 Route::post('/v1/parcels/{parcelId}/units-inside', StoreInUnitInside::class, 204)->public();
 Route::post('/v1/parcels/{parcelId}/calls', CallCarrier::class, 204)->public()->outsideTransaction();
 Route::post('/v1/parcels/{parcelId}/calls-inside', CallCarrierInside::class, 204)->public();

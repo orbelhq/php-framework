@@ -11,7 +11,7 @@ final class TimedUnitInput
     #[Between(0, 20)]
     public int $secondsBefore = 0;
 
-    #[Between(0, 20)]
+    #[Between(0, 60)]
     public int $secondsInside = 0;
 
     #[Between(0, 20)]

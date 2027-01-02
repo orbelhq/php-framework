@@ -23,8 +23,8 @@ final readonly class UploadPlaces
     /** PHP stops a request that is too long a little after its limit. */
     private const int SECONDS_TO_STOP = 5;
 
-    /** @param int $timeoutSeconds the most that a request takes: then its place is free again, even if it was killed */
-    public function __construct(private int $timeoutSeconds) {}
+    /** @param int $mostSeconds the most that a request takes: then its place is free again, even if it was killed */
+    public function __construct(private int $mostSeconds) {}
 
     /**
      * @template T
@@ -46,7 +46,7 @@ final readonly class UploadPlaces
      */
     private function ofAnAccount(string $account, Closure $work): mixed
     {
-        $mostSeconds = $this->timeoutSeconds + self::SECONDS_TO_STOP;
+        $mostSeconds = $this->mostSeconds + self::SECONDS_TO_STOP;
         $names = array_map(
             static fn(int $number): string => "orbel:upload:{$number}:" . hash('xxh128', $account),
             range(1, self::PLACES_OF_AN_ACCOUNT),
