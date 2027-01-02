@@ -69,10 +69,21 @@ final class FromTextTest extends TestCase
         new TypeReader(isText: true)->object(PlanVisitInput::class);
     }
 
-    private static function read(string $query): ?ListVisitsInput
+    #[TestWith(['floor=2', 'unknown_choice'], 'a number that is not there')]
+    #[TestWith(['floor=x', 'wrong_type'], 'not a number')]
+    public function testSaysWhatIsWrongWithAChoiceOfNumbers(string $query, string $code): void
+    {
+        $faults = new Faults();
+
+        self::read($query, $faults);
+
+        self::assertSame($code, $faults->all[0]->code ?? null);
+    }
+
+    private static function read(string $query, Faults $faults = new Faults()): ?ListVisitsInput
     {
         $reader = new TypeReader(isText: true)->object(ListVisitsInput::class);
-        $input = $reader->read(QueryString::read($query), new FieldPath(new Faults()));
+        $input = $reader->read(QueryString::read($query), new FieldPath($faults));
 
         return $input instanceof ListVisitsInput ? $input : null;
     }

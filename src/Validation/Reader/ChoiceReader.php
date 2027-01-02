@@ -19,6 +19,12 @@ final readonly class ChoiceReader implements ValueReader
     #[Override]
     public function read(mixed $sent, FieldPath $path): BackedEnum|string|null
     {
+        if (get_debug_type($sent) !== $this->type()) {
+            $path->refuse('wrong_type', $this->type() === 'int' ? 'must be a whole number' : 'must be a text');
+
+            return null;
+        }
+
         $choice = array_find($this->choices, static fn(BackedEnum|string $one): bool => self::written($one) === $sent);
 
         if ($choice === null) {
@@ -27,6 +33,14 @@ final readonly class ChoiceReader implements ValueReader
         }
 
         return $choice;
+    }
+
+    /** @return 'int'|'string' the choices all have the same one */
+    private function type(): string
+    {
+        $first = array_first($this->choices);
+
+        return $first instanceof BackedEnum && is_int($first->value) ? 'int' : 'string';
     }
 
     private static function written(BackedEnum|string $choice): int|string
@@ -39,6 +53,6 @@ final readonly class ChoiceReader implements ValueReader
     {
         $written = array_map(self::written(...), $this->choices);
 
-        return new Schema(['type' => is_int(array_first($written)) ? 'integer' : 'string', 'enum' => $written]);
+        return new Schema(['type' => $this->type() === 'int' ? 'integer' : 'string', 'enum' => $written]);
     }
 }

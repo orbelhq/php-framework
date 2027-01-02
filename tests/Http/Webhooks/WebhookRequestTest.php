@@ -78,12 +78,13 @@ final class WebhookRequestTest extends TestCase
 
     #[TestWith([50_000, null], 'as many as a body of 1 MB can hold')]
     #[TestWith([50_001, 'too_large'], 'one more')]
-    public function testReadsFiftyThousandValues(int $values, ?string $refused): void
+    #[TestWith([50_001, 'too_large', ''], 'one more, in a list that never ends')]
+    public function testReadsFiftyThousandValues(int $values, ?string $refused, string $end = ']'): void
     {
         $code = null;
 
         try {
-            self::request('[' . str_repeat('1,', $values - 2) . '1]')->exactJson();
+            self::request('[' . str_repeat('1,', $values - 2) . "1{$end}")->exactJson();
         } catch (Problem $refusal) {
             $code = $refusal->errorCode;
         }

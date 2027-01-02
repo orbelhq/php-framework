@@ -15,7 +15,7 @@ use stdClass;
  */
 final class ExactJson
 {
-    public const int DEEPEST = 512;
+    private const int DEEPEST = 512;
 
     private int $position = 0;
 
