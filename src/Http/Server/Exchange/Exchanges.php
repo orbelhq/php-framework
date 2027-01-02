@@ -36,6 +36,7 @@ final readonly class Exchanges
             $this->origins,
             $this->metrics,
             RequestTrace::begin($this->tracer, $request->header('traceparent')),
+            new Sending(static fn(): bool => connection_aborted() === 1),
         );
     }
 

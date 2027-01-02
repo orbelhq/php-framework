@@ -13,8 +13,11 @@
 			# 15 seconds for the whole body. The second number, in bytes per second, gives almost no more to a large one.
 			# read_body also stops a long answer, once PHP has read the body.
 			read_body_idle 15s 1000000000
-			# PHP ends an answer after 30 seconds, or after the time that its route accepts, 5 minutes at most.
-			write 5m10s
+			# A caller that reads nothing does not keep its thread (P5).
+			write_idle 30s
+			# It counts from the start of the request: 15 seconds to receive it, 5 to wait for a thread, 5 minutes at most
+			# to prepare the answer, and 5 to send it. PHP stops first, and says why.
+			write 11m
 			idle 2m
 		}
 	}

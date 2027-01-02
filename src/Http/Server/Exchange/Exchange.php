@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Orbel\Http\Server\Exchange;
 
-use ArrayIterator;
-use Iterator;
 use Orbel\Http\Message\OutgoingResponse;
 use Orbel\Http\Message\Request;
 use Orbel\Observability\Log;
@@ -27,6 +25,7 @@ final readonly class Exchange
         private Origins $origins,
         private RequestMetrics $metrics,
         private RequestTrace $trace,
+        private Sending $sending,
     ) {
         $this->id = RequestId::from($request->header('X-Request-Id'))->value;
     }
@@ -48,23 +47,21 @@ final readonly class Exchange
         // PHP adds this one to each text, and nobody knows it for a file.
         ini_set('default_charset', '');
 
-        $headers = [...$this->headers(), ...$response->headers];
+        $headers = [...$this->headers(), ...$response->headers, ...self::length($response->content)];
 
         foreach ($this->origins->addTo($headers, $this->request) as $name => $value) {
             header("{$name}: {$value}");
         }
 
         if ($this->request->method !== 'HEAD') {
-            self::write($response->pieces ?? new ArrayIterator([$response->content]));
+            $this->sending->pieces($response->pieces ?? [$response->content]);
         }
     }
 
-    /** @param Iterator<string> $pieces the rest is not read when the caller leaves */
-    private static function write(Iterator $pieces): void
+    /** @return array<string, string> so that a caller knows that a part is missing */
+    private static function length(string $content): array
     {
-        for ($pieces->rewind(); $pieces->valid() && connection_aborted() === 0; $pieces->next()) {
-            file_put_contents('php://output', $pieces->current());
-        }
+        return $content === '' ? [] : ['Content-Length' => (string) strlen($content)];
     }
 
     public function report(OutgoingResponse $response): void
@@ -98,7 +95,7 @@ final readonly class Exchange
             'duration_ms' => $this->steps->milliseconds(),
             'http.route' => $this->steps->route,
             'error.type' => $response->errorCode,
-            'event.reason' => $response->reason,
+            'event.reason' => $this->sending->reason === '' ? $response->reason : $this->sending->reason,
             ...$this->steps->slowFields(),
         ];
 
