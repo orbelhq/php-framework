@@ -16,6 +16,8 @@ interface Engine
 {
     public const int STATEMENT_SECONDS = 10;
 
+    public const string ANOTHER_MIGRATE = 'Another migrate has been running for an hour. Look at it first (L4).';
+
     public function name(): string;
 
     /** Whether each transaction that writes waits for the end of all the others. */

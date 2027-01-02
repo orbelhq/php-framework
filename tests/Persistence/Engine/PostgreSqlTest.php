@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Orbel\Tests\Persistence\Engine;
 
 use Orbel\Persistence\Connection\DatabaseUrl;
+use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\SqlError;
 use Orbel\Persistence\Failure;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class PostgreSqlTest extends TestCase
 {
@@ -47,6 +49,24 @@ final class PostgreSqlTest extends TestCase
         $engine = DatabaseUrl::engine('DATABASE_URL', 'postgresql://ann@db/shop', []);
 
         self::assertSame($isTemporary, $engine->isTemporary(new SqlError('08006', $sentence)));
+    }
+
+    #[TestDox('Says why the lock of a migrate gives $state')]
+    #[TestWith(['55P03', 'Another migrate has been running for an hour.'])]
+    #[TestWith(['57P01', 'SQL error 57P01'])]
+    public function testDoesNotMigrateWithoutItsLock(string $state, string $sentence): void
+    {
+        $server = self::createStub(OpenConnection::class);
+        $isLock = static fn(string $sql): bool => str_contains($sql, 'pg_advisory_xact_lock');
+        $server->method('run')->willReturnCallback(
+            static fn(string $sql): null => $isLock($sql) ? throw new SqlError($state, 'It failed.') : null,
+        );
+        $engine = DatabaseUrl::engine('DATABASE_URL', 'postgresql://ann@db/shop', []);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($sentence);
+
+        $engine->migrate($server, static fn() => self::fail('It started.'));
     }
 
     #[TestDox('Sorts the texts of $column as the two other databases do')]

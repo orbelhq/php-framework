@@ -6,6 +6,7 @@ namespace Orbel\Persistence\Migration;
 
 use LogicException;
 use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Engine\MigrationText;
 use RuntimeException;
 
 /** @internal */
@@ -43,11 +44,24 @@ final readonly class MigrationFolder
     private static function migration(string $file, Engine $engine): Migration
     {
         $name = basename($file);
+        $sql = (string) file_get_contents($file);
 
         try {
-            return new Migration($name, $engine->steps((string) file_get_contents($file)));
+            self::refuseATransaction(new MigrationText($sql)->transaction());
+
+            return new Migration($name, $engine->steps($sql));
         } catch (RuntimeException $error) {
             throw new RuntimeException("{$name}: {$error->getMessage()}", previous: $error);
+        }
+    }
+
+    private static function refuseATransaction(string $word): void
+    {
+        if ($word !== '') {
+            throw new RuntimeException(
+                "Take \"{$word}\" away. The command migrate begins and ends the transaction itself, "
+                . 'so that an error undoes everything (L4).',
+            );
         }
     }
 

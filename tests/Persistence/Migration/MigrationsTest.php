@@ -7,6 +7,7 @@ namespace Orbel\Tests\Persistence\Migration;
 use Orbel\Persistence\Migration\MigrationFolder;
 use Orbel\Persistence\Migration\Migrations;
 use Orbel\Persistence\Row;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -22,6 +23,22 @@ final class MigrationsTest extends TestCase
     private const string SECOND = '20990102_000000_create_labels.sql';
 
     private const string FULL = 'CREATE TABLE migrations (name VARCHAR(255), steps BIGINT CHECK (steps < 1));';
+
+    /** The database waits for a table during five seconds, and closes this connection one second later. */
+    private const array SIX_SECONDS = [
+        'mysql' => ['SET SESSION wait_timeout = 6', 'START TRANSACTION', 'SELECT id FROM shelves'],
+        'postgresql' => ['BEGIN', 'SET idle_in_transaction_session_timeout = 6000', 'SELECT id FROM shelves'],
+    ];
+
+    private const array TRIGGER = [
+        'sqlite' => "CREATE TRIGGER copy AFTER INSERT ON shelves\nBEGIN\n" . self::COPY . "END;\n",
+        'mysql' => "CREATE TRIGGER copy AFTER INSERT ON shelves FOR EACH ROW\nBEGIN\n" . self::COPY . "END;\n",
+        'postgresql' => "CREATE FUNCTION copy() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n" . self::COPY
+            . "RETURN NEW;\nEND;\n$$;\n"
+            . 'CREATE TRIGGER copy AFTER INSERT ON shelves FOR EACH ROW EXECUTE FUNCTION copy();',
+    ];
+
+    private const string COPY = "INSERT INTO labels (id) VALUES (NEW.id);\nINSERT INTO labels (id) VALUES ('b');\n";
 
     private string $root = '';
 
@@ -46,6 +63,29 @@ final class MigrationsTest extends TestCase
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testNamesEachFileWhenItWaitedForATable(string $server): void
+    {
+        $base = TestDatabase::empty($server)->prepare(self::SHELVES);
+        $this->write(self::FIRST, 'CREATE TABLE labels (id VARCHAR(36) PRIMARY KEY);');
+        $this->write(self::SECOND, 'ALTER TABLE shelves ADD COLUMN height BIGINT;');
+        $other = $base->connection->engine->open();
+        array_map($other->run(...), self::SIX_SECONDS[$base->connection->engine->name()] ?? []);
+
+        self::assertSame([self::FIRST, self::SECOND], $this->apply($base));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testChangesNothingWhenAFileEndsItsTransaction(string $server): void
+    {
+        $base = TestDatabase::empty($server);
+        $this->write(self::FIRST, self::SHELVES);
+        $this->write(self::SECOND, 'CREATE TABLE labels (id BIGINT); COMMIT; an error;');
+
+        self::assertStringStartsWith(self::SECOND . ': Take "COMMIT" away.', $this->refusal($base));
+        self::assertSame([], $base->connection->rows(Statement::of($base->connection->engine->tableNames(), [])));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testNamesABrokenFileThenGoesOnOnceItIsRepaired(string $server): void
     {
         $base = TestDatabase::empty($server);
@@ -56,6 +96,18 @@ final class MigrationsTest extends TestCase
 
         self::assertContains(self::FIRST, $this->apply($base));
         self::assertSame([], $base->reads()->rows('SELECT shelves.id FROM shelves, labels'));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testAcceptsATriggerOnSeveralLines(string $server): void
+    {
+        $base = TestDatabase::empty($server)->prepare(self::SHELVES)->prepare('CREATE TABLE labels (id VARCHAR(36))');
+        $this->write(self::FIRST, self::TRIGGER[$base->connection->engine->name()] ?? '');
+        $this->write(self::SECOND, "INSERT INTO shelves (id) VALUES ('a');");
+
+        $this->apply($base);
+
+        self::assertCount(2, $base->reads()->rows('SELECT id FROM labels'));
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
