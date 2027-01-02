@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Orbel\Persistence\Engine;
 
 use Closure;
-use LogicException;
 use Orbel\Persistence\Backup\Backup;
 use Orbel\Persistence\Backup\MySqlBackup;
 use Orbel\Persistence\Connection\DatabaseUrl;
@@ -135,16 +134,20 @@ final readonly class MySql implements Engine
     }
 
     #[Override]
-    public function unsafeReason(OpenConnection $server): string
+    public function unsupportedReason(OpenConnection $server): string
     {
         $version = ScalarQuery::value($server, 'SELECT version()');
-        $flushes = ScalarQuery::value($server, 'SELECT @@innodb_flush_log_at_trx_commit');
+        $isOld = version_compare($version, self::OLDEST, '<');
 
-        return match (true) {
-            version_compare($version, self::OLDEST, '<') => "MySQL {$version} is older than " . self::OLDEST . ' (D11)',
-            $flushes !== '1' => 'innodb_flush_log_at_trx_commit is not 1, so it can lose what it said it stored (D8)',
-            default => '',
-        };
+        return $isOld ? "MySQL {$version} is older than " . self::OLDEST . ' (D11)' : '';
+    }
+
+    #[Override]
+    public function unsafeReason(OpenConnection $server): string
+    {
+        return ScalarQuery::value($server, 'SELECT @@innodb_flush_log_at_trx_commit') === '1'
+            ? ''
+            : 'innodb_flush_log_at_trx_commit is not 1, so it can lose what it said it stored (D8)';
     }
 
     #[Override]
@@ -230,7 +233,7 @@ final readonly class MySql implements Engine
     public static function refuseMariaDb(string $version): void
     {
         if (str_contains($version, 'MariaDB')) {
-            throw new LogicException('This database cannot be used: MariaDB is not MySQL (D11).');
+            throw new UnsupportedServer('MariaDB is not MySQL (D11)');
         }
     }
 }

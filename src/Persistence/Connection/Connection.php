@@ -7,7 +7,6 @@ namespace Orbel\Persistence\Connection;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
-use LogicException;
 use Orbel\Observability\Metrics\Metrics;
 use Orbel\Observability\Tracing\Tracer;
 use Orbel\Persistence\DatabaseError;
@@ -151,18 +150,14 @@ final class Connection implements Source
         $this->withDatabaseErrors($sql, static fn(OpenConnection $server) => $server->run($sql));
     }
 
-    public function refuseUnsafeServer(): void
+    /**
+     * @template T
+     * @param Closure(OpenConnection): T $question about the server itself
+     * @return T
+     */
+    public function ask(string $name, Closure $question): mixed
     {
-        $danger = $this->withDatabaseErrors('SELECT version()', $this->engine->unsafeReason(...));
-
-        if ($danger !== '') {
-            throw new LogicException("This database cannot be used: {$danger}.");
-        }
-    }
-
-    public function canDropTables(): bool
-    {
-        return $this->withDatabaseErrors('the rights of the account', $this->engine->canDropTables(...));
+        return $this->withDatabaseErrors($name, $question);
     }
 
     /** @param Closure(): void $work */

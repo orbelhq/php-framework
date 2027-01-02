@@ -111,6 +111,12 @@ final readonly class TestEngine implements Engine
     }
 
     #[Override]
+    public function unsupportedReason(OpenConnection $server): string
+    {
+        return $this->engine->unsupportedReason($server);
+    }
+
+    #[Override]
     public function unsafeReason(OpenConnection $server): string
     {
         return $this->engine->unsafeReason($server);

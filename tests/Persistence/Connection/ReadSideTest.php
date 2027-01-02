@@ -6,10 +6,15 @@ namespace Orbel\Tests\Persistence\Connection;
 
 use InvalidArgumentException;
 use LogicException;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Persistence\Connection\Connection;
+use Orbel\Persistence\Connection\ReadSide;
 use Orbel\Persistence\Connection\ReplicaUnavailable;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\Engine;
 use Orbel\Persistence\Isolation;
 use Orbel\Persistence\Statement\Statement;
+use Orbel\Persistence\Transaction\Transaction;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -105,6 +110,17 @@ final class ReadSideTest extends TestCase
         } catch (ReplicaUnavailable) {
             self::assertSame(1, self::total($base));
         }
+    }
+
+    public function testAsksNothingOfTheMainDatabaseWhenThereIsNoCopy(): void
+    {
+        $engine = $this->createMock(Engine::class);
+        $engine->expects(self::never())->method('unsupportedReason');
+        $main = new Connection($engine, Metrics::ofTheProgram());
+
+        $reads = new ReadSide($main, $main, new Transaction($main));
+
+        self::assertSame('read', $reads->fromReplica(static fn(): string => 'read'));
     }
 
     /** @param literal-string $sql */

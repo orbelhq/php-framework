@@ -41,6 +41,7 @@ final readonly class ServeCommand implements Command
         FreePort::check("0.0.0.0:{$this->settings->port()}", 'PORT');
         FreePort::check($this->settings->metricsAddress(), 'METRICS_PORT or METRICS_HOST');
         $this->database->tolerateSilence($this->checkDatabase(...));
+        $this->database->refuseUnsupportedCopy();
 
         $words === [] ? $this->serve() : ($this->worker)()->runWithServer($this->serve(...));
     }
