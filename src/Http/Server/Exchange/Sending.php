@@ -28,9 +28,13 @@ final class Sending
     /** Empty while the server takes everything. */
     public private(set) string $reason = '';
 
-    /** @param Closure(): bool $isCut says if the connection is closed */
+    /**
+     * @param Closure(): bool $isCut says if the connection is closed
+     * @param Closure(): bool $isStopping says if the server has no more time
+     */
     public function __construct(
         private readonly Closure $isCut,
+        private readonly Closure $isStopping,
         private readonly int $mostSeconds = self::MOST_SECONDS,
         private readonly int $secondsOfSilence = self::SECONDS_OF_SILENCE,
     ) {}
@@ -40,9 +44,14 @@ final class Sending
     {
         $end = hrtime(true) + $this->mostSeconds * self::NANOSECONDS;
 
-        foreach (self::cut($pieces) as $piece) {
+        foreach (self::cut($pieces) as $index => $piece) {
             $start = hrtime(true);
-            $this->reason = $start >= $end ? self::TOO_SLOW : $this->send($piece, $start);
+            $this->reason = match (true) {
+                $start >= $end => self::TOO_SLOW,
+                // The first piece always leaves: most answers have only one.
+                $index > 0 && ($this->isStopping)() => 'server_shutdown',
+                default => $this->send($piece, $start),
+            };
 
             if ($this->reason !== '') {
                 return;
@@ -54,7 +63,7 @@ final class Sending
      * The server counts its time of silence again at each 64 KB: a larger piece could wait several times longer.
      *
      * @param iterable<string> $pieces
-     * @return Generator<string>
+     * @return Generator<int, string>
      */
     private static function cut(iterable $pieces): Generator
     {
