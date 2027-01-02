@@ -48,13 +48,17 @@ sed -i '/^Listen::to/s/;$/->anyOrder();/' in-any-order/src/Printing/EntryPoints/
 copy delayed-printing
 sed -i "/^Listen::to/s/;\$/->after('2 seconds');/" delayed-printing/src/Printing/EntryPoints/PrintingListeners.php
 
-rm -rf schedules/faults two-schedules
+rm -rf schedules/faults schedules/on-even-minutes two-schedules on-even-minutes
 cp -r schedules two-schedules
+cp -r schedules on-even-minutes
+sed -i "s/every('1 minute', ReadMeter/cron('*\/2 * * * *', ReadMeter/" \
+    on-even-minutes/src/Meters/EntryPoints/MeterSchedules.php
 cat >> two-schedules/src/Meters/EntryPoints/MeterSchedules.php <<'PHP'
 Schedule::every('2 minutes', ReadMeter::class);
 PHP
 mkdir schedules/faults
 mv two-schedules schedules/faults/
+mv on-even-minutes schedules/
 
 mv without-statistics without-printing with-note-language in-any-order delayed-printing jobs/
 
