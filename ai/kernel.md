@@ -57,6 +57,16 @@ Gives what the query reads, or what the cache still keeps of it.
 - `->list(class-string<T> $view): list<T>`
 - `->page(class-string<T> $view): Page<T>`
 
+## Composition
+
+### `Orbel\Composition\Bind`
+
+Says which class serves, in `src/<Domain>/Infrastructure/Bindings.php`, when several classes implement an interface.
+
+- `::interface(class-string<I> $contract): self<I>` `Bind::interface(ExchangeRates::class)->to(CachedExchangeRates::class)`: an interface of the same domain.
+- `->to(class-string<T> $class): void` Always this class. Its constructor can ask for another one by its name, to add something to it, such as a cache.
+- `->bySetting(string $setting, array<string, class-string<T>> $classes): void` The word of a setting chooses: `->bySetting('PAYMENT_GATEWAY', ['stripe' => StripePaymentGateway::class])`. When a class asks for this interface, the project does not start without one of these words. `$classes`: by word.
+
 ## Config
 
 ### `Orbel\Config\Settings`

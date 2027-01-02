@@ -33,25 +33,45 @@ final readonly class ProjectFolder
      */
     public function implementation(string $contract): string
     {
-        $file = (string) new ReflectionClass($contract)->getFileName();
-
-        if (!$this->sources->holds($file)) {
-            throw new LogicException(
-                "{$contract} is not in {$this->sources->folder}, so the core does not know which class to build (I4).",
-            );
-        }
-
-        $domain = $this->sources->domainOf($file);
-        $found = array_values(array_filter(
-            self::classesIn(SourceFiles::in("{$this->sources->folder}{$domain}/Infrastructure")),
-            static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
-        ));
+        $found = $this->implementations($contract);
+        $folder = "src/{$this->domainOf($contract)}/Infrastructure";
 
         return match (count($found)) {
             1 => $found[0],
-            0 => throw new LogicException("No class of src/{$domain}/Infrastructure implements {$contract} (I4)."),
-            default => throw new LogicException(implode(' and ', $found) . " implement {$contract}. Keep one (I4)."),
+            0 => throw new LogicException("No class of {$folder} implements {$contract} (I4)."),
+            default => throw new LogicException(
+                implode(' and ', $found) . " implement {$contract}. Keep one, or say which one serves in "
+                . "{$folder}/Bindings.php: Bind::interface(" . ShortName::of($contract) . '::class)->to(…); (I4).',
+            ),
         };
+    }
+
+    /**
+     * @param class-string $contract
+     * @return list<class-string>
+     */
+    public function implementations(string $contract): array
+    {
+        $domain = $this->domainOf($contract) ?? throw new LogicException(
+            "{$contract} is not in {$this->sources->folder}, so the core does not know which class to build (I4).",
+        );
+
+        return array_values(array_filter(
+            self::classesIn(SourceFiles::in("{$this->sources->folder}{$domain}/Infrastructure")),
+            static fn(string $one): bool => is_subclass_of($one, $contract) && !new ReflectionClass($one)->isAbstract(),
+        ));
+    }
+
+    /** @return array<string, string> by domain: most of them have none */
+    public function bindingFiles(): array
+    {
+        $files = array_filter(
+            $this->sources->ofLayer('Infrastructure'),
+            fn(string $file): bool
+                => str_ends_with($file, "/{$this->sources->domainOf($file)}/Infrastructure/Bindings.php"),
+        );
+
+        return array_combine(array_map($this->sources->domainOf(...), $files), $files);
     }
 
     /**

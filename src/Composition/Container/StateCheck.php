@@ -51,7 +51,7 @@ final readonly class StateCheck
         if ($changing !== null) {
             throw new LogicException(
                 "{$changing->class} would keep \${$changing->getName()} from one request to the next. "
-                . 'Make its class readonly (I3).',
+                . $this->adviceFor($changing->getDeclaringClass(), 'Make its class readonly (I3).'),
             );
         }
 
@@ -62,7 +62,7 @@ final readonly class StateCheck
             );
         }
 
-        array_map(self::refuseStaticVariables(...), self::methods($class));
+        array_map($this->refuseStaticVariables(...), self::methods($class));
     }
 
     /** @param list<object> $received the ones of its constructor, that are already checked */
@@ -100,14 +100,22 @@ final readonly class StateCheck
         return array_any(self::CHANGING, static fn(string $one): bool => is_a($class->getName(), $one, true));
     }
 
-    private static function refuseStaticVariables(ReflectionMethod $method): void
+    private function refuseStaticVariables(ReflectionMethod $method): void
     {
         foreach (array_keys($method->getStaticVariables()) as $variable) {
             throw new LogicException(
                 "{$method->class}::{$method->name}() would keep \${$variable} from one request to the next. "
-                . 'Use a variable that is not static (I3).',
+                . $this->adviceFor($method->getDeclaringClass(), 'Use a variable that is not static (I3).'),
             );
         }
+    }
+
+    /** @param ReflectionClass<object> $class */
+    private function adviceFor(ReflectionClass $class, string $ofTheProject): string
+    {
+        return $this->project->holds($class)
+            ? $ofTheProject
+            : 'It is the class of a library: create it in the constructor of a class of Infrastructure (I3).';
     }
 
     private static function changes(ReflectionProperty $property): bool

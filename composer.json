@@ -142,6 +142,7 @@
             "Double\\": "tests/Witness/faults/double/src/",
             "Energy\\": "tests/Witness/schedules/src/",
             "Errands\\": "tests/Witness/background-calls/src/",
+            "Exchange\\": "tests/Witness/bindings/src/",
             "FeatureAnswer\\": "tests/Witness/faults/feature-answer/src/",
             "FeatureInput\\": "tests/Witness/faults/feature-input/src/",
             "Florist\\": "tests/Witness/notifications/src/",

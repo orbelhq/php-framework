@@ -1,0 +1,4 @@
+CREATE TABLE session_store (
+  name VARCHAR(20) PRIMARY KEY,
+  since TIMESTAMPTZ(3) NOT NULL
+);

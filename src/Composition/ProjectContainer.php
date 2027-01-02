@@ -28,9 +28,11 @@ final readonly class ProjectContainer
     /** @return Closure(class-string): object */
     public function building(Mappings $mappings): Closure
     {
+        $bindings = $this->objects->bindings();
         $objects = $this->objects->by($mappings);
-        $objects += $this->objects->ofTheCache(new Container($this->project, $objects)->get(...));
-        $build = new Container($this->project, $objects)->get(...);
+        $ofTheCache = new Container($this->project, $objects, bindings: $bindings)->get(...);
+        $objects += $this->objects->ofTheCache($ofTheCache);
+        $build = new Container($this->project, $objects, bindings: $bindings)->get(...);
         $forAnAction = [
             Files::class => $this->stores->actionFiles->of(...),
             Sessions::class => $this->sessions->sessionsFor(...),
@@ -45,6 +47,7 @@ final readonly class ProjectContainer
             [...$objects, ...$received],
             $forAnAction,
             [...$inner, ...array_diff_key($ofPackages, $received)],
+            $bindings,
         )->get(...);
     }
 }

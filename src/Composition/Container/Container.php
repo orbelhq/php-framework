@@ -28,12 +28,14 @@ final class Container
      * @param array<class-string, object> $built what the core gives to a project
      * @param array<class-string, OwnObject> $own what each action receives for itself
      * @param array<class-string, object> $inner what the core calls, such as its actions, and gives to nobody
+     * @param ?Bindings $bindings null when nothing chooses between two classes
      */
     public function __construct(
         private readonly ProjectFolder $project,
         private array $built,
         private readonly array $own = [],
         private readonly array $inner = [],
+        private readonly ?Bindings $bindings = null,
     ) {
         $this->state = new StateCheck($project);
     }
@@ -55,7 +57,9 @@ final class Container
         }
 
         $this->open[$type] = true;
-        $object = interface_exists($type) ? $this->get($this->project->implementation($type)) : $this->build($type);
+        $object = interface_exists($type)
+            ? $this->get($this->bindings?->classFor($type) ?? $this->project->implementation($type))
+            : $this->build($type);
         unset($this->open[$type]);
 
         return $this->built[$type] = $object;

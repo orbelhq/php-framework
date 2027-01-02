@@ -21,6 +21,7 @@ Code to follow: [example.md](example.md), the receipts: written after each order
 | Every 10 minutes, each Monday | `Schedule::every('10 minutes', …)`, `Schedule::cron('0 8 * * 1', …)` |
 
 5. **It calls a service**: an interface `ReceiptGateway` in `Application/`, its class `HttpReceiptGateway` with `Http::post(…)` in `Infrastructure/`, and `->outsideTransaction()` on the line that starts it. Its address is a setting: `$settings->text('RECEIPT_SERVICE_URL')`, a line in `.env.example`, and its value for the tests in `phpunit.xml`. Let a failure go up: the core tries again.
+   Two classes for this interface, such as a real service and a simulated one: a line of `src/Receipts/Infrastructure/Bindings.php` says which one serves, `Bind::interface(ReceiptGateway::class)->bySetting('RECEIPT_GATEWAY', ['http' => HttpReceiptGateway::class, 'simulated' => SimulatedReceiptGateway::class]);`. The setting has a line in `.env.example`, and its value for the tests in `phpunit.xml`. Only the chosen class is built, and another word stops the start. Without a choice, `->to(CachedReceiptGateway::class)`: to add something to a class, such as a cache, this one asks for `HttpReceiptGateway` by its name in its constructor.
 6. **It writes to a person**: the skill `write-to-person`.
 7. **Several domains, one after the other, that can be undone**: an entity holds the state, such as `Purchase`. It records each request, listens to each answer, and has a deadline with `->after('30 minutes')`. To cancel, it records one event, and each domain undoes its part.
 
