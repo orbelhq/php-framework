@@ -26,7 +26,8 @@ final class ComponentsTest extends TestCase
             'Http/Webhooks', 'Jobs', 'Lock', 'Notifications', 'Observability', 'Persistence', 'Redis', 'Routing',
             'Security', 'Security/ApiKeys',
         ],
-        'Composition/Container' => ['Application', 'Composition/Discovery'],
+        // A setting of the project can choose the class that an interface receives.
+        'Composition/Container' => ['Application', 'Composition/Discovery', 'Config'],
         'Composition/Discovery' => [
             'Application', 'Composition/Package', 'Config', 'Domain', 'Files', 'Http/Webhooks', 'Jobs',
             'Notifications', 'Persistence', 'Routing', 'Security', 'Security/ApiKeys',

@@ -51,13 +51,24 @@ final class ContainerTest extends TestCase
     }
 
     /** @param class-string $class */
+    #[TestWith([WeighParcelInput::class], 'a property that changes')]
+    #[TestWith([CordlessDrill::class], 'a static variable')]
+    public function testSaysWhereToCreateTheClassOfALibrary(string $class): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('the class of a library: create it in the constructor of a class of Infrastruct');
+
+        new Container(new ProjectFolder(__DIR__), [])->get($class);
+    }
+
+    /** @param class-string $class */
     #[TestWith([CordlessDrill::class, 'Drill::count() would keep $drills'], 'a private method of a parent')]
     #[TestWith([HandSaw::class, 'Saw::__construct() would keep $saws'], 'a method of a parent that its child replaces')]
     #[TestWith([ToolBox::class, 'ToolBox::$tools holds an object of ArrayObject'], 'a collection')]
     #[TestWith([Basket::class, 'Basket extends a class of PHP that can change'], 'a class that is a collection')]
     #[TestWith([Scale::class, 'Scale::$weight::get() would keep $weighings'], 'a property that is calculated')]
-    #[TestWith([Shelf::class, 'Counter would keep $total'], 'an object that changes')]
-    #[TestWith([Bench::class, 'Drill::count() would keep $drills'], 'an object with a static variable')]
+    #[TestWith([Shelf::class, 'the next. Make its class readonly'], 'an object that changes')]
+    #[TestWith([Bench::class, 'the next. Use a variable that is not static'], 'an object with a static variable')]
     public function testRefusesAnObjectThatRemembersARequest(string $class, string $sentence): void
     {
         $this->expectException(LogicException::class);

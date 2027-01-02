@@ -19,7 +19,7 @@ final class FaultyWitnessTest extends TestCase
     /** @param string $sentence what the developer reads */
     #[TestWith(['closed-route', 'POST /v1/secrets is for a signed in user'], 'a route that nobody can open')]
     #[TestWith(['circle', 'These classes need each other'], 'a circle')]
-    #[TestWith(['double', 'Keep one (I4)'], 'two classes for an interface')]
+    #[TestWith(['double', 'Keep one, or say which one serves'], 'two classes for an interface')]
     #[TestWith(['feature-answer', 'returns the same'], 'two answers for one address')]
     #[TestWith(['feature-input', 'receives and returns the same'], 'two inputs for one address')]
     #[TestWith(['hidden', 'would keep $total from one request to the next.'], 'a parent that remembers')]

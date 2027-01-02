@@ -8,7 +8,7 @@ The core is a package: it reads the request, checks the data, opens the transact
 Example: `src/Orders/`, for orders. A new project has no domain yet: `src/` is empty.
 - `Domain/`: the business: the entity `Order`, its values like `OrderLine`, its refusals in `Errors/`, `Events/`, the interface `OrderRepository`.
 - `Application/`: one action per file for each change, as `PlaceOrder.php`. What the caller sends is an `Input`, `PlaceOrderInput.php`. What it receives is a `View`, `OrderView.php`. The reads are the methods of one interface, `OrderQueries.php`: a read goes from there to the SQL, and never through the domain.
-- `Infrastructure/`: the SQL, `SqlOrderRepository.php` to write, `SqlOrderQueries.php` to read; and the external services, `HttpReceiptGateway.php`. The core finds by itself the class of an interface.
+- `Infrastructure/`: the SQL, `SqlOrderRepository.php` to write, `SqlOrderQueries.php` to read; and the external services, `HttpReceiptGateway.php`. The core finds by itself the class of an interface. When two classes do what it says, such as a real service and a simulated one, `Bindings.php` says which one serves.
 - `EntryPoints/`: what starts an action, one line each. `OrderRoutes.php` for an address, `ReceiptListeners.php` for an event of another domain, `ReceiptSchedules.php` for a time. No logic, no array, no function. The core finds these files by itself: write only those that you need.
 
 A layer starts flat. Past about ten files, sort it by subject of the business, `Application/Shipping/`, never by type, `Inputs/`. When the project already has its own order, follow it. No subfolder has the name of a layer. The namespace follows the folder. `Domain/Errors/` and `Domain/Events/` stay where they are.

@@ -6,6 +6,7 @@ namespace Orbel\Composition;
 
 use Closure;
 use Orbel\Application\UnitOfWork;
+use Orbel\Composition\Container\Bindings;
 use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\Discovery\ProjectNeeds;
 use Orbel\Composition\Package\ProjectServices;
@@ -65,6 +66,11 @@ final readonly class ProjectObjects
             ...($this->needs->acceptsApiKeys ? [ApiKeys::class => new ApiKeys($transaction)] : []),
             ...$this->substitutes->objects,
         ];
+    }
+
+    public function bindings(): Bindings
+    {
+        return Bindings::of($this->project, $this->settings->ofTheProject);
     }
 
     /** @return array<class-string, object> what the core calls, and gives to no class of the project */
