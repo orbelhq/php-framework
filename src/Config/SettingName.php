@@ -69,6 +69,15 @@ enum SettingName: string
             : array_find($names, static fn(string $name): bool => self::isClose($name, strtoupper($given)));
     }
 
+    public function isAddress(): bool
+    {
+        return match ($this) {
+            self::DatabaseReplicaUrl, self::DatabaseUrl, self::EmailUrl, self::MemcachedUrl, self::OtlpEndpoint,
+            self::RedisUrl, self::S3Url, self::SentryDsn => true,
+            default => false,
+        };
+    }
+
     private static function isClose(string $name, string $given): bool
     {
         return strlen($name) >= self::SHORTEST_TO_GUESS && levenshtein($name, $given) <= self::MOST_WRONG_LETTERS;

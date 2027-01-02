@@ -188,7 +188,7 @@ final class WorkerCommandTest extends TestCase
         $port = substr(Service::address(), 10);
         $site = new WitnessSite('jobs', TestDatabase::empty('sqlite:'), ['METRICS_WORKER_PORT' => $port]);
 
-        $this->expectExceptionMessage("127.0.0.1:{$port}: Address already in use.");
+        $this->expectExceptionMessage('Change METRICS_WORKER_PORT or METRICS_HOST');
 
         $site->command('worker');
     }

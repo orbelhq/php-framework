@@ -26,7 +26,7 @@ final class DocumentationSettingsTest extends TestCase
     public function testRefusesAnotherWordAtTheStart(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('OPENAPI is off or public, not "on" (P2).');
+        $this->expectExceptionMessageIs('OPENAPI is wrong. Write off or public (P2).');
 
         new CoreSettings(['OPENAPI' => 'on'])->check();
     }

@@ -17,10 +17,22 @@ final class FreePortTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessageIs(
-            "The server cannot listen at {$address}: Address already in use. Change METRICS_PORT.",
+            'The server cannot listen: another program has this port, or this machine refuses this address. '
+            . 'Change METRICS_PORT.',
         );
 
         FreePort::check($address, 'METRICS_PORT');
+    }
+
+    public function testNeverShowsTheNameOfAMachineThatDoesNotExist(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs(
+            'The server cannot listen: another program has this port, or this machine refuses this address. '
+            . 'Change METRICS_PORT or METRICS_HOST.',
+        );
+
+        FreePort::check('secret.invalid:9464', 'METRICS_PORT or METRICS_HOST');
     }
 
     public function testLeavesTheFreePortToTheServer(): void

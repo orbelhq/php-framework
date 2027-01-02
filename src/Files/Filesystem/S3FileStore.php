@@ -61,7 +61,11 @@ final readonly class S3FileStore implements FileStore
         } catch (ServiceFailed $error) {
             throw new InvalidArgumentException(self::advice($error), previous: $error);
         } catch (LogicException $error) {
-            throw new InvalidArgumentException("S3_URL is wrong (B47). {$error->getMessage()}", previous: $error);
+            throw new InvalidArgumentException(
+                'S3_URL is wrong. Write an address with https, such as https://s3.eu-west-3.amazonaws.com. '
+                . 'If it is a service of your network, write its machine:port in ALLOWED_PRIVATE_HOSTS (B47).',
+                previous: $error,
+            );
         }
     }
 

@@ -33,7 +33,7 @@ final readonly class DatabaseUrl
     public static function engine(string $setting, string $url, array $allowedPrivateHosts): Engine
     {
         if (str_starts_with($url, 'sqlite:')) {
-            return new Sqlite((string) preg_replace('#\Asqlite:(?://)?#', '', $url));
+            return new Sqlite((string) preg_replace('#\Asqlite:(?://)?#', '', $url), $setting);
         }
 
         $scheme = (string) strstr($url, '://', before_needle: true);
@@ -59,7 +59,7 @@ final readonly class DatabaseUrl
         $parts = parse_url($url);
         $host = trim($parts['host'] ?? '', '[]');
         $port = $parts['port'] ?? $usualPort;
-        $name = ltrim($parts['path'] ?? '', '/');
+        $name = rawurldecode(ltrim($parts['path'] ?? '', '/'));
 
         if ($host === '' || $name === '' || !isset($parts['user'])) {
             return null;

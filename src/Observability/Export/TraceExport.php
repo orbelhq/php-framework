@@ -26,6 +26,9 @@ final readonly class TraceExport implements Export
 
     private const int JSON = JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES;
 
+    /** The name of the one that gives the address. */
+    public string $setting;
+
     private SendingQueue $waiting;
 
     private function __construct(
@@ -33,6 +36,7 @@ final readonly class TraceExport implements Export
         public string $url,
         private ServiceResource $service,
     ) {
+        $this->setting = 'OTEL_EXPORTER_OTLP_ENDPOINT';
         $this->waiting = new SendingQueue('traces');
     }
 
@@ -83,7 +87,7 @@ final readonly class TraceExport implements Export
     #[Override]
     public function logLoss(string $errorType): void
     {
-        Log::warn('otlp.failed', 'OTEL_EXPORTER_OTLP_ENDPOINT did not receive traces', ['error.type' => $errorType]);
+        Log::warn('otlp.failed', "{$this->setting} did not receive traces", ['error.type' => $errorType]);
     }
 
     private function message(string $spans): string

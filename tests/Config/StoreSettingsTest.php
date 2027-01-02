@@ -88,7 +88,7 @@ final class StoreSettingsTest extends TestCase
     public function testNamesTheStoresOfFiles(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("{$name} is \"r2\". Write one of these words: local, s3");
+        $this->expectExceptionMessageIs("{$name} is wrong. Write one of these words: local, s3 (K19).");
 
         self::stores([$name => 'r2'])->check();
     }
@@ -100,7 +100,7 @@ final class StoreSettingsTest extends TestCase
     public function testNamesTheWordsThatAStoreAccepts(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("{$name} is \"memcached\". Write one of these words: database, redis");
+        $this->expectExceptionMessageIs("{$name} is wrong. Write one of these words: database, redis (K19).");
 
         self::stores([$name => 'memcached'])->check();
     }

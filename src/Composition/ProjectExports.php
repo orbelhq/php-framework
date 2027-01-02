@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Orbel\Composition;
 
+use InvalidArgumentException;
+use LogicException;
 use Orbel\Config\CoreSettings;
 use Orbel\Http\Client\Breaker;
 use Orbel\Http\Client\CallMetrics;
@@ -15,7 +17,8 @@ use Orbel\Http\Client\HttpRequest;
 use Orbel\Http\Client\JobCalls;
 use Orbel\Http\Client\ServiceAddress;
 use Orbel\Http\Client\ServiceUnavailable;
-use Orbel\Observability\Export\Export;
+use Orbel\Observability\Export\FailureExport;
+use Orbel\Observability\Export\TraceExport;
 use Orbel\Observability\Metrics\Metrics;
 use Orbel\Observability\Tracing\Tracer;
 
@@ -30,7 +33,7 @@ final readonly class ProjectExports
 
     public Tracer $tracer;
 
-    /** @var list<Export> */
+    /** @var list<FailureExport|TraceExport> */
     private array $exports;
 
     public function __construct(private CoreSettings $settings, Metrics $metrics)
@@ -53,13 +56,22 @@ final readonly class ProjectExports
     public function refusePrivateAddress(): void
     {
         foreach ($this->exports as $export) {
-            $address = ServiceAddress::of($export->url, $this->settings->allowedPrivateHosts());
-
             try {
-                $address->lookUp();
+                ServiceAddress::of($export->url, $this->settings->allowedPrivateHosts())->lookUp();
             } catch (ServiceUnavailable) {
                 continue;
+            } catch (LogicException $error) {
+                throw self::refusal($export->setting, $error);
             }
         }
+    }
+
+    private static function refusal(string $setting, LogicException $error): InvalidArgumentException
+    {
+        return new InvalidArgumentException(
+            "{$setting} is wrong. Write an address with https. If it is a service of your network, "
+            . 'write its machine:port in ALLOWED_PRIVATE_HOSTS (P16).',
+            previous: $error,
+        );
     }
 }

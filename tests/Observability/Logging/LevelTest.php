@@ -32,7 +32,7 @@ final class LevelTest extends TestCase
     public function testRefusesAnUnknownLevel(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('LOG_LEVEL is debug, info, warn or error, not "none".');
+        $this->expectExceptionMessageIs('LOG_LEVEL is wrong. Write debug, info, warn or error (P2).');
 
         Level::lowest('none');
     }

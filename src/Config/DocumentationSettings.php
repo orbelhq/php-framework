@@ -23,7 +23,7 @@ final readonly class DocumentationSettings
         return match ($given) {
             'public' => true,
             'off' => false,
-            default => throw new InvalidArgumentException("OPENAPI is off or public, not \"{$given}\" (P2)."),
+            default => throw new InvalidArgumentException('OPENAPI is wrong. Write off or public (P2).'),
         };
     }
 }

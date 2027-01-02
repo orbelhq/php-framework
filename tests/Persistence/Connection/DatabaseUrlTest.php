@@ -6,6 +6,8 @@ namespace Orbel\Tests\Persistence\Connection;
 
 use InvalidArgumentException;
 use Orbel\Persistence\Connection\DatabaseUrl;
+use Orbel\Tests\Persistence\TestDatabase;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +21,16 @@ final class DatabaseUrlTest extends TestCase
     public function testChoosesTheDatabase(string $address, string $engine): void
     {
         self::assertSame($engine, DatabaseUrl::engine('DATABASE_URL', $address, [])->name());
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testOpensADatabaseWhoseNameHasASpace(string $server): void
+    {
+        $base = TestDatabase::withASpaceInItsName($server)->prepare('CREATE TABLE parcels (id INT)');
+
+        self::assertSame(0, $base->transaction->run(
+            static fn(): int => count($base->transaction->rowsForUpdate('SELECT id FROM parcels')),
+        ));
     }
 
     #[TestWith(['oracle://ann:secret@db/shop'], 'another database')]

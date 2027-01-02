@@ -19,11 +19,15 @@ final readonly class FailureExport implements Export
 
     private SendingQueue $waiting;
 
+    /** The name of the one that gives the address. */
+    public string $setting;
+
     #[Override]
     public string $url;
 
     public function __construct(private SentryAddress $address)
     {
+        $this->setting = 'SENTRY_DSN';
         $this->url = $address->url;
         $this->waiting = new SendingQueue('failures');
     }
@@ -56,7 +60,7 @@ final readonly class FailureExport implements Export
     #[Override]
     public function logLoss(string $errorType): void
     {
-        Log::warn('sentry.failed', 'SENTRY_DSN did not receive a failure', ['error.type' => $errorType]);
+        Log::warn('sentry.failed', "{$this->setting} did not receive a failure", ['error.type' => $errorType]);
     }
 
     /** Sentry compares the time of this message with its own clock. */

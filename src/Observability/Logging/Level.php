@@ -21,7 +21,7 @@ enum Level: string
             'info' => self::Info,
             'warn', 'error' => self::Warn,
             default => throw new InvalidArgumentException(
-                "LOG_LEVEL is debug, info, warn or error, not \"{$setting}\".",
+                'LOG_LEVEL is wrong. Write debug, info, warn or error (P2).',
             ),
         };
     }

@@ -9,7 +9,7 @@ use RuntimeException;
 
 final readonly class Fail
 {
-    private const int CALLS = 40;
+    private const int CALLS = 200;
 
     public function run(Caller $caller, FailureInput $input): void
     {

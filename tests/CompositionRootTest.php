@@ -75,14 +75,6 @@ final class CompositionRootTest extends TestCase
         self::assertStringNotContainsString('DATABASE_REPLICA_URL', serialize($reader->lines()));
     }
 
-    public function testReadsTheFileOfTheProjectFromAnyFolder(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('/tests/Witness/nowhere/app.db" does not exist.');
-
-        self::start('migrate', ['DATABASE_URL' => 'sqlite://nowhere/app.db']);
-    }
-
     /** Without this, the database that does not answer hides a wrong port. */
     #[TestWith(['DATABASE_REPLICA_URL', 'nowhere'], 'the address of the copy')]
     #[TestWith(['DATABASE_REPLICA_URL', 'mysql://ann:secret@127.0.0.1/shop'], 'a copy of another type')]

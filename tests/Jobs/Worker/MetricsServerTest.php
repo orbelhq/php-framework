@@ -68,9 +68,23 @@ final class MetricsServerTest extends TestCase
         $address = Service::address();
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("The worker cannot show its health at {$address}: Address already in use.");
+        $this->expectExceptionMessageIs(
+            'The worker cannot show its health: another program has this port, or this machine refuses this address. '
+            . 'Change METRICS_WORKER_PORT or METRICS_HOST (O17).',
+        );
 
         MetricsServer::listen($address);
+    }
+
+    public function testNeverShowsTheNameOfAMachineThatDoesNotExist(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs(
+            'The worker cannot show its health: another program has this port, or this machine refuses this address. '
+            . 'Change METRICS_WORKER_PORT or METRICS_HOST (O17).',
+        );
+
+        MetricsServer::listen('secret.invalid:9465');
     }
 
     public function testLeavesThePortBeforeAnotherWork(): void
