@@ -75,9 +75,9 @@ final readonly class WebhookRequest
      */
     private function orRefuse(Closure $read): array
     {
-        try {
-            JsonValues::refuseTooMany($this->maxBytes, $this->body, ExactJson::DEEPEST);
+        JsonValues::refuseTooMany($this->maxBytes, $this->body);
 
+        try {
             return $read();
         } catch (JsonException) {
             throw new Problem(400, 'invalid_json', 'The body must be JSON.');

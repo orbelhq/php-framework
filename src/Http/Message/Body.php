@@ -65,9 +65,9 @@ final class Body
 
     private static function json(string $text, int $maxBytes): stdClass
     {
-        try {
-            JsonValues::refuseTooMany($maxBytes, $text, JsonBody::DEEPEST);
+        JsonValues::refuseTooMany($maxBytes, $text);
 
+        try {
             return JsonBody::read($text);
         } catch (JsonException) {
             throw new Problem(
