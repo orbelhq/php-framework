@@ -20,6 +20,12 @@ final class ServerProcess
 {
     private const int MICROSECONDS_BETWEEN_TWO_LOOKS = 50_000;
 
+    /**
+     * The server needs 60: 5 of `SHUTDOWN_DELAY`, then 25 of `grace_period` and 30 of `write_idle` in the Caddyfile.
+     * A container has 65, and must not be killed first.
+     */
+    private const int SECONDS_TO_STOP = 63;
+
     /** The time of `hrtime()` when it is killed, 0 as long as nobody asked it to stop. */
     private int $limit = 0;
 
@@ -35,10 +41,12 @@ final class ServerProcess
      * An order to stop during this start waits, so neither of the two programs loses it.
      *
      * @param Closure(): void $serve becomes the server
-     * @param int $secondsToStop more than the Caddyfile gives to the requests
      */
-    public static function start(Closure $serve, WorkerSignals $signals, int $secondsToStop = 35): self
-    {
+    public static function start(
+        Closure $serve,
+        WorkerSignals $signals,
+        int $secondsToStop = self::SECONDS_TO_STOP,
+    ): self {
         $signals->listen();
         pcntl_sigprocmask(SIG_BLOCK, WorkerSignals::ORDERS_TO_STOP);
         $process = ChildProcess::start(static fn() => self::become($serve));

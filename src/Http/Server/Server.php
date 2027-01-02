@@ -11,6 +11,7 @@ use Orbel\Http\Message\Problem;
 use Orbel\Http\Message\Request;
 use Orbel\Http\Server\Exchange\Exchange;
 use Orbel\Http\Server\Exchange\Exchanges;
+use Orbel\Http\Server\Exchange\Shutdown;
 use Orbel\Observability\Log;
 use Orbel\Observability\Metrics\Steps;
 
@@ -74,6 +75,8 @@ final class Server
             // PHP would keep the memory of a large request for the next one, in each thread (M3).
             gc_mem_caches();
         }
+
+        new Shutdown()->begin();
     }
 
     /**

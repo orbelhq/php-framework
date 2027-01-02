@@ -18,15 +18,15 @@ jobs:
     name: Common
     permissions:
       contents: read
-    uses: orbelhq/.github/.github/workflows/common.yml@b60f8ff634fc56c3966289721535032f96d34b56
+    uses: orbelhq/.github/.github/workflows/common.yml@1afeebc15e5e4270bae55a76dc508f7d7f7e30c9
 
   php:
     name: PHP
     permissions:
       contents: read
-    uses: orbelhq/.github/.github/workflows/php.yml@b60f8ff634fc56c3966289721535032f96d34b56
+    uses: orbelhq/.github/.github/workflows/php.yml@1afeebc15e5e4270bae55a76dc508f7d7f7e30c9
     with:
       databases: true
       coverage: true
-      conformance: 3b360fa57e4ee577534015c28fe40149e2df1ab2
+      conformance: 33d86df1de565bbe5016115175a3134712dce8ed
       conformance-step: 13

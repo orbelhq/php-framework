@@ -36,7 +36,7 @@ final class ExchangeTest extends TestCase
 
     public function testKeepsTheStatusOfAnAnswerThatTheCallerDidNotWaitFor(): void
     {
-        $cut = new Sending(static fn(): bool => true);
+        $cut = new Sending(static fn(): bool => true, static fn(): bool => false);
         ob_start();
         $cut->pieces(['a parcel']);
         ob_end_clean();
@@ -58,7 +58,7 @@ final class ExchangeTest extends TestCase
 
     private static function sending(): Sending
     {
-        return new Sending(static fn(): bool => false);
+        return new Sending(static fn(): bool => false, static fn(): bool => false);
     }
 
     /** @return array<mixed> */
