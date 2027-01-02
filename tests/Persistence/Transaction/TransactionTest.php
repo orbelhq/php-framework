@@ -68,6 +68,25 @@ final class TransactionTest extends TestCase
         self::assertSame([], self::names($base));
     }
 
+    /** A deadlock is such an error, and then MySQL has left the transaction: it would keep the next line alone. */
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testSendsNothingMoreAfterAnError(string $server): void
+    {
+        $base = self::withNames($server);
+        [$first, $second] = [null, null];
+
+        $work = static function () use ($base, &$first, &$second): void {
+            self::add($base, 'Ada');
+            $first = self::failureOf(static fn() => self::add($base, 'Ada'));
+            $second = self::failureOf(static fn() => self::add($base, 'Grace'));
+        };
+
+        self::failureOf(static fn() => $base->transaction->run($work));
+
+        self::assertInstanceOf(DatabaseError::class, $first);
+        self::assertSame($first, $second);
+    }
+
     #[DataProviderExternal(TestDatabase::class, 'servers')]
     public function testSaysWhetherALineIsNew(string $server): void
     {
