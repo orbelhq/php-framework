@@ -55,6 +55,15 @@ final class ReplicaTest extends TestCase
         self::assertSame(self::TOO_OLD, self::refusal($replica, static fn(): null => null));
     }
 
+    public function testKeepsAnErrorThatIsNotASilence(): void
+    {
+        $wrong = new DatabaseError(Failure::Other, new SqlError('42P01', 'No such table.'), 'SELECT 1');
+
+        $this->expectExceptionObject($wrong);
+
+        self::replica([''])->during(static fn(): never => throw $wrong);
+    }
+
     public function testReadsACopyThatCanLoseWhatItStored(): void
     {
         $engine = self::createStub(Engine::class);
