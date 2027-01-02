@@ -33,7 +33,7 @@ final class Transaction implements Source
 
     private Isolation $isolation = Isolation::ReadCommitted;
 
-    /** After an error nothing is stored, even when the code goes on: MySQL would store half of it. */
+    /** After an error nothing more is sent nor stored, even when the code goes on: MySQL would store half of it. */
     private ?DatabaseError $broken = null;
 
     private ?string $changed = null;
@@ -197,6 +197,10 @@ final class Transaction implements Source
             throw new LogicException(
                 'A repository works inside of an action that writes. A read uses the queries of its domain (T1).',
             );
+        }
+
+        if ($this->broken !== null) {
+            throw $this->broken;
         }
 
         try {
