@@ -138,7 +138,10 @@ final readonly class TestDatabase
 
     public function prepare(string $sql): self
     {
-        $this->connection->migrate(fn() => $this->connection->script($sql));
+        $steps = $this->connection->engine->steps($sql);
+        $this->connection->migrate(function () use ($steps): void {
+            array_map($this->connection->script(...), $steps);
+        });
 
         return $this;
     }
