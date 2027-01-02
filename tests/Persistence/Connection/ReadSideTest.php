@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use LogicException;
 use Orbel\Persistence\Connection\ReplicaUnavailable;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Isolation;
+use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Persistence\TestDatabase;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -39,7 +41,16 @@ final class ReadSideTest extends TestCase
         $base = self::withNames($server);
         $this->expectException(DatabaseError::class);
 
-        $base->reads()->rows("INSERT INTO names (name) VALUES ('Eve')");
+        $base->connection->read(Statement::of("INSERT INTO names (name) VALUES ('Eve')", []));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testRefusesToOpenTheConnectionToChanges(string $server): void
+    {
+        $base = self::withNames($server);
+        $this->expectException(LogicException::class);
+
+        $base->reads()->rows('SET SESSION TRANSACTION READ WRITE');
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]
@@ -126,9 +137,7 @@ final class ReadSideTest extends TestCase
         $base = self::withNames($server);
         $this->expectException(DatabaseError::class);
 
-        $base->readSide->repeatableRead(
-            static fn(): array => $base->reads()->rows("INSERT INTO names (name) VALUES ('Eve')"),
-        );
+        $base->transaction->run(static fn() => self::add($base, 'Eve'), Isolation::RepeatableRead);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

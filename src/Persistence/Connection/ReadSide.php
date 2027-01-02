@@ -49,18 +49,19 @@ final class ReadSide implements Source
     #[Override]
     public function rows(Statement $statement): array
     {
-        if (!$this->action->isOpen) {
-            return $this->moment?->rows($statement) ?? $this->connection->read($statement);
-        }
-
-        // This connection can write, and a second one for each action would block them all when they are many (D2).
+        // An action reads on the connection that writes: a second one for each would block them all when they are many.
+        // Elsewhere the database refuses a change, but MySQL lets a read allow the next one (D2).
         if (self::writes((string) preg_replace(self::TEXTS, '', $statement->sql))) {
             throw new LogicException(
                 "A read changes nothing: \"{$statement->sql}\". Change a thing through its repository (D2).",
             );
         }
 
-        return $this->action->rows($statement);
+        return match (true) {
+            $this->action->isOpen => $this->action->rows($statement),
+            $this->moment !== null => $this->moment->rows($statement),
+            default => $this->connection->read($statement),
+        };
     }
 
     /**

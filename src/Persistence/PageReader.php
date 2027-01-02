@@ -40,6 +40,12 @@ final readonly class PageReader
         $mapping = $this->mappings->of($view);
         $order = OrderByClause::in($sql);
         $rows = $this->rows($mapping, $order, array_values($values));
+        $emptyLine = 'SELECT id FROM ' . self::source($mapping, $order) . " WHERE {$order->column} IS NULL LIMIT 1";
+
+        if ($this->losesALine($order, $rows, Statement::of($emptyLine, array_values($values)))) {
+            throw $mapping->emptyOrder($order->column);
+        }
+
         $shown = array_slice($rows, 0, $this->page->limit);
         $items = new Hydrator($this->source, $mapping)->views($view, $shown);
         $last = count($rows) > count($shown) ? array_last($shown) : null;
@@ -59,10 +65,10 @@ final readonly class PageReader
         $cursor = $this->page->cursor === '' ? null : PageCursor::read($this->page->cursor, $order);
         $after = $cursor === null ? null : $this->engine->after($order->column, $order->side(), $cursor);
         // The conditions of the project stay inside: an OR does not go around the page.
-        $source = SelectClause::of($mapping, $order->source, 'id', $order->column);
+        $source = self::source($mapping, $order);
         $where = $after === null ? '' : "WHERE {$after->sql} ";
         $columns = SelectClause::columns($mapping, 'id', $order->column);
-        $sql = "SELECT {$columns} FROM ({$source}\n) page_lines {$where}ORDER BY {$order->sql()} LIMIT ?";
+        $sql = "SELECT {$columns} FROM {$source} {$where}ORDER BY {$order->sql()} LIMIT ?";
 
         try {
             $all = [...$values, ...($after->values ?? []), $this->page->limit + 1];
@@ -71,5 +77,25 @@ final readonly class PageReader
         } catch (DatabaseError $error) {
             throw $cursor !== null && $error->failure === Failure::WrongValue ? new InvalidCursor() : $error;
         }
+    }
+
+    private static function source(Mapping $mapping, OrderByClause $order): string
+    {
+        return '(' . SelectClause::of($mapping, $order->source, 'id', $order->column) . "\n) page_lines";
+    }
+
+    /**
+     * The view does not always show this column, so only the lines say that it can be empty. After a cursor, the
+     * database leaves them out: the last page looks for one.
+     *
+     * @param list<Row> $rows
+     */
+    private function losesALine(OrderByClause $order, array $rows, Statement $emptyLine): bool
+    {
+        $isEmpty = static fn(Row $row): bool => $row->isEmpty($order->column);
+        $isLast = $this->page->cursor !== '' && count($rows) <= $this->page->limit;
+
+        return array_any($rows, $isEmpty)
+            || $isLast && $order->column !== 'id' && $this->source->rows($emptyLine) !== [];
     }
 }
