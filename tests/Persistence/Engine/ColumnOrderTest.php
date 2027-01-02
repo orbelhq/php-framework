@@ -19,6 +19,8 @@ final class ColumnOrderTest extends TestCase
         CREATE DOMAIN word AS text;
         CREATE TABLE old (note text, size text, day BIGINT) PARTITION BY RANGE (day);
         CREATE TABLE plain (note text);
+        CREATE VIEW shown AS SELECT note FROM plain;
+        CREATE TABLE sorted (note text COLLATE "C", day BIGINT);
         COMMIT
         SQL;
 
@@ -27,6 +29,9 @@ final class ColumnOrderTest extends TestCase
         "CREATE TABLE a AS SELECT 'x'::varchar(20) AS b, 'x'::char(2) AS \"C\"" => 'a.b, a."C"',
         "CREATE TABLE a AS SELECT ARRAY['x'] AS b" => 'a.b',
         "CREATE MATERIALIZED VIEW a AS SELECT 'x' AS b" => 'a.b',
+        'CREATE VIEW a AS SELECT day::text AS b, note FROM sorted' => 'a.b',
+        'CREATE VIEW a AS SELECT note FROM plain' => 'a.note',
+        'CREATE OR REPLACE VIEW shown AS SELECT note, 1::text AS b FROM plain' => 'shown.b',
         'DO $$ BEGIN CREATE TABLE a (b text) PARTITION BY LIST (b); END $$' => 'a.b',
         'DO $$ BEGIN CREATE SCHEMA s; CREATE TABLE s.a (b text); END $$' => 's.a.b',
         'DO $$ BEGIN ALTER TABLE old ADD b text; END $$' => 'old.b',
@@ -40,6 +45,10 @@ final class ColumnOrderTest extends TestCase
     private const array ACCEPTED = [
         'CREATE TABLE a AS SELECT 1::text COLLATE "C" AS b',
         'DO $$ BEGIN CREATE TABLE a (b text COLLATE "POSIX"); END $$',
+        'CREATE VIEW a AS SELECT day::text COLLATE "C" AS b, note FROM sorted',
+        'CREATE EXTENSION citext; CREATE VIEW a AS SELECT note::citext AS b FROM plain',
+        'CREATE EXTENSION citext; CREATE VIEW a AS SELECT 1::text AS b; ALTER EXTENSION citext ADD VIEW a',
+        'CREATE OR REPLACE VIEW shown AS SELECT note, 1 AS b FROM plain',
         'CREATE EXTENSION citext; CREATE DOMAIN c AS citext; CREATE TABLE a (b citext, c citext[], d c)',
         'CREATE EXTENSION citext; CREATE TABLE a AS SELECT 1::text AS b; ALTER EXTENSION citext ADD TABLE a',
         'ALTER TABLE old ADD b BIGINT; CREATE INDEX notes ON plain (note); ALTER TABLE old RENAME TO older',

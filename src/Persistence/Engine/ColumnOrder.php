@@ -29,7 +29,7 @@ final readonly class ColumnOrder
             SELECT attrelid, attnum, attrelid::regclass || '.' || quote_ident(attname) AS name, atttypid AS type
             FROM pg_attribute JOIN pg_class ON pg_class.oid = attrelid
             WHERE attcollation = 'pg_catalog.default'::regcollation AND attinhcount = 0
-              AND relkind IN ('r', 'p', 'm', 'f') AND relpersistence <> 't'
+              AND relkind IN ('r', 'p', 'm', 'f', 'v') AND relpersistence <> 't'
               AND attrelid IN (SELECT relation FROM pg_locks WHERE pid = pg_backend_pid())
               AND NOT EXISTS (
                   SELECT 1 FROM unnest(?::text[]) AS before
