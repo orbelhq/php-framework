@@ -42,7 +42,16 @@ final readonly class Migrations
      */
     public function run(Closure $say): void
     {
-        array_map($say, new Retry(Failure::LockTimeout, self::TRIES, self::MAX_WAIT)->run($this->applyAll(...)));
+        $applied = [];
+        $retry = new Retry(Failure::LockTimeout, self::TRIES, self::MAX_WAIT);
+        $retry->run(function () use (&$applied): void {
+            $this->applyAll(static function (string $name) use (&$applied): void {
+                $applied[] = $name;
+            });
+        });
+
+        // MySQL keeps the files of a try that stopped, and PostgreSQL begins them again.
+        array_map($say, array_unique($applied));
     }
 
     public function arePending(Source $source): bool
@@ -56,31 +65,23 @@ final readonly class Migrations
         return $this->waiting($done) !== [];
     }
 
-    /** @return list<string> */
-    private function applyAll(): array
+    /** @param Closure(string): void $note receives the name of each file, which a failure can still undo */
+    private function applyAll(Closure $note): void
     {
         $this->connection->refuseUnsafeServer();
-
-        $applied = [];
-        $this->connection->migrate(function () use (&$applied): void {
-            $applied = $this->applyNew();
-        });
-
-        return $applied;
+        $this->connection->migrate(fn() => $this->applyNew($note));
     }
 
-    /** @return list<string> */
-    private function applyNew(): array
+    /** @param Closure(string): void $note */
+    private function applyNew(Closure $note): void
     {
         $this->connection->script(self::TABLE);
         $done = self::done($this->connection);
-        $new = $this->waiting($done);
 
-        foreach ($new as $file) {
+        foreach ($this->waiting($done) as $file) {
             $this->apply($file, $done[$file->name] ?? 0);
+            $note($file->name);
         }
-
-        return array_column($new, 'name');
     }
 
     /**

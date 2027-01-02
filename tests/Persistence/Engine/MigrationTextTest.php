@@ -31,25 +31,73 @@ final class MigrationTextTest extends TestCase
         self::assertSame($sql, new MigrationText($sql)->withType(MigrationText::LONG_TEXT, 'LONG')->sql);
     }
 
-    #[TestDox('Writes $sql as $changed')]
-    #[TestWith(['CREATE TABLE towns (name VARCHAR(20))', 'CREATE TABLE towns (name VARCHAR(20) COLLATE "C")'])]
-    #[TestWith(['CREATE TABLE towns (name varchar(20))', 'CREATE TABLE towns (name varchar(20) COLLATE "C")'])]
-    #[TestWith(['CREATE TABLE towns (name TEXT)', 'CREATE TABLE towns (name TEXT COLLATE "C")'])]
-    #[TestWith(["a varchar(2) DEFAULT 'x'::varchar(2)", "a varchar(2) COLLATE \"C\" DEFAULT 'x'::varchar(2)"])]
-    public function testSortsAColumnByItsBytes(string $sql, string $changed): void
+    #[TestDox('Finds "$word" in $sql')]
+    #[TestWith(['BEGIN; DELETE FROM a; COMMIT;', 'BEGIN'])]
+    #[TestWith(['begin immediate', 'begin'])]
+    #[TestWith(['START TRANSACTION', 'START TRANSACTION'])]
+    #[TestWith(["DELETE FROM a;\n-- the end\nCOMMIT", 'COMMIT'])]
+    #[TestWith(["DELETE FROM a WHERE b = ';'; /* all */ END;", 'END'])]
+    #[TestWith(['DELETE FROM a;ROLLBACK', 'ROLLBACK'])]
+    #[TestWith(['ABORT', 'ABORT'])]
+    #[TestWith(['CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b; END; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE TABLE event (begin BIGINT); COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE VIEW v AS SELECT begin starts FROM event; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b WHERE begin < 3; END; END', 'END'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN DECLARE EXIT HANDLER FOR 1062 BEGIN END; SELECT 1; END; COMMIT', 'COMMIT'])]
+    #[TestWith(["SELECT E'it\\'s'; COMMIT; SELECT 'a'", 'COMMIT'])]
+    #[TestWith(["SELECT `it's`; COMMIT; SELECT `it's`", 'COMMIT'])]
+    #[TestWith(['CREATE FUNCTION f(begin BIGINT) RETURNS BIGINT AS $$$$; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE TRIGGER t AFTER INSERT ON a BEGIN SELECT begin COLLATE NOCASE; END; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE TRIGGER t AFTER UPDATE OF begin ON a EXECUTE FUNCTION f(); COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE PROCEDURE p() DELETE FROM a WHERE begin IS NULL; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE PROCEDURE p() SELECT begin AS b FROM a; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE PROCEDURE p() SELECT a.begin b FROM a; COMMIT', 'COMMIT'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN SELECT CASE WHEN 1 THEN begin ELSE 1 END; END; COMMIT', 'COMMIT'])]
+    public function testFindsATransaction(string $sql, string $word): void
     {
-        self::assertSame($changed, new MigrationText($sql)->sortedByBytes()->sql);
+        self::assertSame($word, new MigrationText($sql)->transaction());
     }
 
-    #[TestDox('Does not sort $sql')]
-    #[TestWith(['CREATE TABLE notes (body TEXT COLLATE "POSIX")'])]
-    #[TestWith(['CREATE TABLE notes (body varchar(20) collate "POSIX")'])]
-    #[TestWith(['SELECT CAST(id AS TEXT) FROM notes'])]
-    #[TestWith(["select cast(id as\n varchar(20))"])]
-    #[TestWith(['create or replace function one(a varchar(20)) returns varchar(20) as $$select a$$'])]
-    public function testSortsNothingThatIsNotAColumn(string $sql): void
+    #[TestWith(['AND'])]
+    #[TestWith(['OR'])]
+    #[TestWith(['IN'])]
+    #[TestWith(['NOT'])]
+    #[TestWith(['LIKE'])]
+    #[TestWith(['BETWEEN'])]
+    public function testFindsATransactionAfterAColumnNamedBegin(string $word): void
     {
-        self::assertSame($sql, new MigrationText($sql)->sortedByBytes()->sql);
+        $sql = new MigrationText("CREATE PROCEDURE p() DELETE FROM a WHERE begin {$word} 1; COMMIT");
+
+        self::assertSame('COMMIT', $sql->transaction());
+    }
+
+    #[TestDox('Finds no transaction in $sql')]
+    #[TestWith(["DELETE FROM a; -- COMMIT;\n/* ; COMMIT; */ INSERT INTO a VALUES ('; COMMIT;')"])]
+    #[TestWith(['CREATE TABLE a (begin BIGINT, commit_at BIGINT)'])]
+    #[TestWith(['CREATE TRIGGER t AFTER INSERT ON a BEGIN SELECT CASE WHEN 1 THEN 2 END; SELECT 1; END;'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN IF 1 THEN BEGIN DELETE FROM a; END; END IF; COMMIT; END'])]
+    #[TestWith(['CREATE FUNCTION f() RETURNS BIGINT BEGIN ATOMIC SELECT 1; END;'])]
+    #[TestWith(['CREATE FUNCTION f() RETURNS trigger AS $$ BEGIN; RETURN NEW; END; $$ LANGUAGE plpgsql'])]
+    #[TestWith(['CREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW IF NEW.b THEN SET NEW.b = 0; END IF;'])]
+    #[TestWith(['CREATE PROCEDURE p() WHILE f() DO DELETE FROM a; END WHILE;'])]
+    #[TestWith(['CREATE PROCEDURE p() l: LOOP LEAVE l; END LOOP;'])]
+    #[TestWith(['CREATE PROCEDURE p() CASE f() WHEN 1 THEN SELECT 1; END CASE;'])]
+    #[TestWith(['CREATE EVENT e ON SCHEDULE EVERY 1 DAY DO BEGIN DELETE FROM a; COMMIT; END;'])]
+    #[TestWith(['CREATE TRIGGER t AFTER INSERT ON a WHEN CASE WHEN 1 THEN 1 END BEGIN SELECT 1; SELECT 2; END;'])]
+    #[TestWith(['CREATE TRIGGER t AFTER INSERT ON a BEGIN UPDATE b SET end = NEW.end, c = NEW.begin; SELECT 2; END;'])]
+    #[TestWith(['CREATE DEFINER = CURRENT_USER() TRIGGER t AFTER INSERT ON a FOR EACH ROW BEGIN SELECT 1; END;'])]
+    #[TestWith(['ALTER EVENT e DO BEGIN SELECT 1; SELECT 2; END;'])]
+    #[TestWith(['SAVEPOINT one; ROLLBACK TO one; ROLLBACK TRANSACTION TO SAVEPOINT one; RELEASE one'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN l: BEGIN WHILE f() DO SELECT 1; END WHILE; COMMIT; END; COMMIT; END;'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN DECLARE EXIT HANDLER FOR 1062 BEGIN ROLLBACK; END; COMMIT; END;'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN LOOP SELECT 1; END LOOP; COMMIT; END;'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN CASE 1 WHEN 1 THEN SELECT 1; END CASE; COMMIT; END;'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN IF 1 THEN SELECT 1; ELSE BEGIN SELECT 2; END; END IF; COMMIT; END;'])]
+    #[TestWith(['CREATE PROCEDURE p() BEGIN WHILE f() DO BEGIN SELECT 1; END; END WHILE; COMMIT; END;'])]
+    #[TestWith(['ROLLBACK WORK TO one'])]
+    public function testFindsNoTransaction(string $sql): void
+    {
+        self::assertSame('', new MigrationText($sql)->transaction());
     }
 
     /** @param list<string> $statements */
@@ -59,6 +107,22 @@ final class MigrationTextTest extends TestCase
     #[TestWith(["INSERT INTO a VALUES ('Dear;\nAnn');", ["INSERT INTO a VALUES ('Dear;\nAnn')"]])]
     #[TestWith(["-- Ann's notes;\nDELETE FROM a;\n", ['DELETE FROM a']])]
     #[TestWith(["INSERT INTO a VALUES ('x\n-- y\nz')", ["INSERT INTO a VALUES ('x\n-- y\nz')"]])]
+    #[TestWith([
+        "CREATE PROCEDURE p() BEGIN\nDECLARE EXIT HANDLER FOR 1062 BEGIN END;\nDELETE FROM c;\nEND;\nDELETE FROM d;",
+        ["CREATE PROCEDURE p() BEGIN\nDECLARE EXIT HANDLER FOR 1062 BEGIN END;\nDELETE FROM c;\nEND", 'DELETE FROM d'],
+    ])]
+    #[TestWith([
+        "CREATE PROCEDURE p(begin BIGINT)\nDELETE FROM a WHERE b = begin;\nDELETE FROM d;",
+        ["CREATE PROCEDURE p(begin BIGINT)\nDELETE FROM a WHERE b = begin", 'DELETE FROM d'],
+    ])]
+    #[TestWith([
+        "CREATE PROCEDURE p() BEGIN\nIF f() THEN BEGIN\nDELETE FROM c;\nEND;\nEND IF;\nEND;\nDELETE FROM d;",
+        ["CREATE PROCEDURE p() BEGIN\nIF f() THEN BEGIN\nDELETE FROM c;\nEND;\nEND IF;\nEND", 'DELETE FROM d'],
+    ])]
+    #[TestWith([
+        "CREATE TRIGGER t AFTER INSERT ON a BEGIN\nDELETE FROM b;\nDELETE FROM c;\nEND;\nDELETE FROM d;",
+        ["CREATE TRIGGER t AFTER INSERT ON a BEGIN\nDELETE FROM b;\nDELETE FROM c;\nEND", 'DELETE FROM d'],
+    ])]
     public function testSeparatesTheStatements(string $sql, array $statements): void
     {
         self::assertSame($statements, new MigrationText($sql)->withoutLineComments()->statements());
@@ -75,7 +139,7 @@ final class MigrationTextTest extends TestCase
     #[TestWith(['statements'])]
     public function testRefusesWhatPhpCannotRead(string $method): void
     {
-        $sql = new MigrationText("INSERT INTO a VALUES ('" . str_repeat("''", 2_000_000) . "')");
+        $sql = new MigrationText('INSERT INTO a VALUES ($$' . str_repeat('a', 2_000_000) . '$$)');
 
         $this->expectExceptionMessage('too long');
 

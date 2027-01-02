@@ -167,7 +167,7 @@ final readonly class MySql implements Engine
         $server->run('SET SESSION TRANSACTION READ WRITE');
 
         if (ScalarQuery::value($server, 'SELECT GET_LOCK(' . self::LOCK . ', 3600)') !== '1') {
-            throw new RuntimeException('Another migrate has been running for an hour. Look at it first (L4).');
+            throw new RuntimeException(self::ANOTHER_MIGRATE);
         }
 
         // This change waits for every open transaction and stops the reads behind it: only when it is needed.

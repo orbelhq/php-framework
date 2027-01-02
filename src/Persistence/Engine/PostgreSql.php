@@ -13,6 +13,7 @@ use Orbel\Persistence\Isolation;
 use Orbel\Persistence\Statement\PageCursor;
 use Orbel\Persistence\Statement\Statement;
 use Override;
+use RuntimeException;
 
 /** @internal */
 final readonly class PostgreSql implements Engine
@@ -47,9 +48,6 @@ final readonly class PostgreSql implements Engine
     private const int LONGEST_SILENCE = 70;
 
     private const int OLDEST = 160_000;
-
-    private const string NOT_READY = '/starting up|shutting down|recovery mode|not yet accepting|too many'
-        . '|slots are|terminating connection/';
 
     /** They speak as PostgreSQL does, and do not keep all its promises (D11). */
     private const array OTHERS = ['CockroachDB', '-YB-'];
@@ -193,12 +191,25 @@ final readonly class PostgreSql implements Engine
     public function migrate(OpenConnection $server, Closure $work): void
     {
         $server->run('BEGIN READ WRITE' . $this->limits());
-        // The lock ends with the transaction, on any server.
-        $server->run("SET LOCAL lock_timeout = '1h'");
-        $server->run("SELECT pg_advisory_xact_lock(hashtext('orbel migrations'))");
-        $server->run('SET LOCAL lock_timeout = 5000');
+        $this->waitForAnotherMigrate($server);
         $work();
         $server->run('COMMIT');
+    }
+
+    /** The lock ends with the transaction, on any server. */
+    private function waitForAnotherMigrate(OpenConnection $server): void
+    {
+        $server->run("SET LOCAL lock_timeout = '1h'");
+
+        try {
+            $server->run("SELECT pg_advisory_xact_lock(hashtext('orbel migrations'))");
+        } catch (SqlError $error) {
+            $isTooLong = $this->failure($error) === Failure::LockTimeout;
+
+            throw $isTooLong ? new RuntimeException(self::ANOTHER_MIGRATE, previous: $error) : $error;
+        }
+
+        $server->run('SET LOCAL lock_timeout = 5000');
     }
 
     /** The migrations are already in one transaction. */
@@ -221,27 +232,16 @@ final readonly class PostgreSql implements Engine
         return new PostgreSqlBackup($this, $this->address);
     }
 
-    /** `FATAL` begins what the server itself says, and PHP does not give the state of a connection that failed. */
     #[Override]
     public function isTemporary(SqlError $error): bool
     {
-        $isAnswer = str_contains($error->sentence, 'FATAL:') && preg_match(self::NOT_READY, $error->sentence) !== 1;
-
-        return $this->failure($error) === Failure::ConnectionLost && !$isAnswer && !$error->isAboutEncryption();
+        return PostgreSqlErrors::isTemporary($error);
     }
 
     #[Override]
     public function failure(SqlError $error): Failure
     {
-        return match ($error->state) {
-            '23505' => Failure::Duplicate,
-            '42P01' => Failure::MissingTable,
-            '40001', '40P01' => Failure::Deadlock,
-            '22003', '22007', '22008', '22009', '22023', '22P02' => Failure::WrongValue,
-            '55P03' => Failure::LockTimeout,
-            '08006', '08003', '08001', '57P01', '57P02', '57P03', '25P03' => Failure::ConnectionLost,
-            default => Failure::Other,
-        };
+        return PostgreSqlErrors::failure($error);
     }
 
     #[Override]

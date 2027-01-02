@@ -103,7 +103,7 @@ final class MigrationFolderTest extends TestCase
 
     public function testNamesTheFileThatItCannotRead(): void
     {
-        $this->write('20990101_000000_add_notes.sql', "SELECT '" . str_repeat("''", 2_000_000) . "'");
+        $this->write('20990101_000000_add_notes.sql', 'SELECT $$' . str_repeat('a', 2_000_000) . '$$');
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('20990101_000000_add_notes.sql: A text of this migration is too long');

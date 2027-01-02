@@ -14,29 +14,55 @@ use RuntimeException;
 final readonly class MigrationText
 {
     /** Only in capital letters: `text` is also a good name for a column. */
-    public const string LONG_TEXT = '\bTEXT(?=[\s,;)]|$)';
+    public const string LONG_TEXT = '\bTEXT(?=[\s,;)]|--|\/\*|$)';
 
     public const string TIME = '(?i:\bTIMESTAMPTZ\b)';
 
-    private const string SHORT_TEXT = '(?i:\bVARCHAR\(\d+\)(?=[\s,;)]|$))';
+    /** An apostrophe that is written twice ends a text and begins the next one. */
+    private const string QUOTED = '\b[Ee]\'(?:[^\'\\\\]++|\\\\.|\'\')*+\'|\'[^\']*+\'|"[^"]*+"|`[^`]*+`'
+        . '|(?<tag>\$\w*+\$).*?\k<tag>';
 
-    /** A type after `AS` or `::`, and the ones before the body of a function. */
-    private const string NOT_A_COLUMN = '(?i:(?:\bAS\s+|::\s*)(?:VARCHAR|TEXT)\b'
-        . '|\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\b[^$\';]*+)(*SKIP)(*FAIL)';
-
-    private const string QUOTED = '\'[^\']*+(?:\'\'[^\']*+)*+\'|"[^"]*+"|(?<tag>\$\w*+\$).*?\k<tag>'
-        . '|\/\*[^*]*+(?:\*(?!\/)[^*]*+)*+\*\/';
+    private const string BLOCK_COMMENT = '\/\*[^*]*+(?:\*(?!\/)[^*]*+)*+\*\/';
 
     private const string LINE_COMMENT = '--[^\n]*+';
 
-    private const string SKIPPED = '(?:' . self::QUOTED . '|' . self::LINE_COMMENT . ')(*SKIP)(*FAIL)';
+    private const string COMMENT = self::BLOCK_COMMENT . '|' . self::LINE_COMMENT;
+
+    private const string SKIPPED = '(?:' . self::QUOTED . '|' . self::COMMENT . ')(*SKIP)(*FAIL)';
+
+    /** `ROLLBACK TO` only goes back to a savepoint, and `END IF` ends no transaction. */
+    private const string TRANSACTION = '/\A\s*(?:BEGIN|START\s+TRANSACTION|COMMIT|ABORT'
+        . '|END(?!\s+(?:IF|CASE|LOOP|WHILE)\b)|ROLLBACK(?!\s+(?:(?:WORK|TRANSACTION)\s+)?TO\b))\b/i';
 
     public function __construct(public string $sql) {}
+
+    /** @return string the word that begins or ends a transaction, or nothing */
+    public function transaction(): string
+    {
+        $blocks = new SqlBlocks();
+
+        foreach (explode(';', $this->withoutTexts()) as $statement) {
+            if (!$blocks->areOpen() && preg_match(self::TRANSACTION, $statement, $found) === 1) {
+                return trim($found[0]);
+            }
+
+            $blocks->read($statement);
+        }
+
+        return '';
+    }
+
+    private function withoutTexts(): string
+    {
+        return $this->replaced(self::QUOTED . '|' . self::COMMENT, ' ')->sql;
+    }
 
     /** MySQL refuses a statement that is only a comment. */
     public function withoutLineComments(): self
     {
-        return $this->replaced('(?:' . self::QUOTED . ')(*SKIP)(*FAIL)|' . self::LINE_COMMENT, '');
+        $kept = '(?:' . self::QUOTED . '|' . self::BLOCK_COMMENT . ')(*SKIP)(*FAIL)';
+
+        return $this->replaced("{$kept}|" . self::LINE_COMMENT, '');
     }
 
     /** @param string $type the pattern of a type, such as `LONG_TEXT` */
@@ -47,18 +73,37 @@ final readonly class MigrationText
 
     public function sortedByBytes(): self
     {
-        $column = '(?:' . self::SHORT_TEXT . '|' . self::LONG_TEXT . ')(?i:(?!\s+COLLATE\b))';
+        $statements = preg_split('/' . self::SKIPPED . '|;/s', $this->sql);
+        $sorted = array_map(self::withSortedColumns(...), $statements === false ? throw self::tooLong() : $statements);
 
-        return $this->replaced(self::NOT_A_COLUMN . "|{$column}|" . self::SKIPPED, '$0 COLLATE "C"');
+        return new self(implode(';', $sorted));
+    }
+
+    private static function withSortedColumns(string $statement): string
+    {
+        $bare = new self($statement)->replaced('(?:' . self::QUOTED . ')(*SKIP)(*FAIL)|' . self::COMMENT, ' ');
+        $types = TextColumns::typesIn($bare->sql);
+
+        return $types === '' ? $statement : $bare->withType($types, '$0 COLLATE "C"')->sql;
     }
 
     /** @return list<string> */
     public function statements(): array
     {
         $parts = preg_split('/' . self::SKIPPED . '|;[ \t]*(?:\r?\n|\z)/s', $this->sql);
-        $statements = array_map(trim(...), $parts === false ? throw self::tooLong() : $parts);
+        $blocks = new SqlBlocks();
+        $statements = [];
+        $wasOpen = false;
 
-        return array_values(array_filter($statements, static fn(string $one): bool => $one !== ''));
+        foreach ($parts === false ? throw self::tooLong() : $parts as $part) {
+            $statements[] = $wasOpen ? array_pop($statements) . ";\n{$part}" : $part;
+            $blocks->read(new self($part)->withoutTexts());
+            $wasOpen = $blocks->areOpen();
+        }
+
+        $trimmed = array_map(trim(...), $statements);
+
+        return array_values(array_filter($trimmed, static fn(string $one): bool => $one !== ''));
     }
 
     private function replaced(string $pattern, string $replacement): self
