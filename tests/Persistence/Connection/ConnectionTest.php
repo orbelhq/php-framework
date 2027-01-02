@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence\Connection;
 
-use LogicException;
 use Orbel\Observability\Metrics\Metrics;
 use Orbel\Persistence\Connection\Connection;
 use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\DatabaseError;
-use Orbel\Persistence\Engine\Engine;
-use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Statement\Statement;
 use Orbel\Tests\Observability\ProgramPage;
@@ -132,25 +129,6 @@ final class ConnectionTest extends TestCase
             self::assertSame(Failure::ConnectionLost, $error->failure);
             self::assertLessThan(5, (hrtime(true) - $start) / 1e9);
         }
-    }
-
-    public function testRefusesAServerThatLosesWhatItStored(): void
-    {
-        $engine = self::createStub(Engine::class);
-        $engine->method('open')->willReturn(self::createStub(OpenConnection::class));
-        $engine->method('unsafeReason')->willReturn('fsync is off');
-
-        $this->expectExceptionObject(new LogicException('This database cannot be used: fsync is off.'));
-
-        new Connection($engine, Metrics::ofTheProgram())->refuseUnsafeServer();
-    }
-
-    #[DataProviderExternal(TestDatabase::class, 'servers')]
-    public function testSeesAnAccountThatCanDeleteATable(string $server): void
-    {
-        $connection = TestDatabase::withCrates($server)->connection;
-
-        self::assertSame($connection->engine->name() !== 'sqlite', $connection->canDropTables());
     }
 
     public function testKeepsTheConnectionOfADatabaseWithoutALimit(): void

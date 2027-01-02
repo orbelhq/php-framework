@@ -9,8 +9,14 @@ use LogicException;
 use Orbel\Config\CoreSettings;
 use Orbel\Console\ServeCommand;
 use Orbel\Console\WorkerCommand;
+use Orbel\Observability\Metrics\Metrics;
+use Orbel\Persistence\Connection\Connection;
 use Orbel\Persistence\Connection\DatabaseCheck;
+use Orbel\Persistence\Connection\ReadSide;
+use Orbel\Persistence\Connection\ReplicaUnavailable;
 use Orbel\Persistence\DatabaseError;
+use Orbel\Persistence\Engine\Engine;
+use Orbel\Persistence\Migration\Migrations;
 use Orbel\Security\Session\ChosenSessionStore;
 use Orbel\Tests\Http\Client\Service;
 use Orbel\Tests\Observability\Reader;
@@ -57,6 +63,53 @@ final class ServeCommandTest extends TestCase
         $this->expectException(DatabaseError::class);
 
         self::serve($check);
+    }
+
+    /** The main database does not answer: it does not hide what is wrong with its copy. */
+    public function testStopsWhenTheCopyIsTooOld(): void
+    {
+        Reader::ofTheLogs();
+        $engine = self::createStub(Engine::class);
+        $engine->method('name')->willReturn('postgresql');
+        $engine->method('unsupportedReason')->willReturn('it is older than PostgreSQL 16 (D11)');
+        $base = TestDatabase::unreachable();
+        $copy = new Connection($engine, Metrics::ofTheProgram());
+        $reads = new ReadSide($base->connection, $copy, $base->transaction);
+        $migrations = Migrations::of($base->connection, TestDatabase::folder());
+
+        $this->expectExceptionObject(new ReplicaUnavailable(
+            'The copy of DATABASE_REPLICA_URL cannot be used: it is older than PostgreSQL 16 (D11).',
+        ));
+
+        self::serve(new DatabaseCheck($base->connection, $reads, $migrations));
+    }
+
+    #[DataProviderExternal(TestDatabase::class, 'servers')]
+    public function testStopsWhenTheCopyRefusesItsAddress(string $server): void
+    {
+        $check = TestDatabase::empty($server)->withCopy(TestDatabase::refused($server))->check();
+
+        $this->expectException(ReplicaUnavailable::class);
+        $this->expectExceptionMessage('The copy refuses the address of DATABASE_REPLICA_URL.');
+
+        self::serve($check);
+    }
+
+    public function testStartsWithACopyThatDoesNotAnswer(): void
+    {
+        $logs = Reader::ofTheLogs();
+        $check = TestDatabase::unreachable()->withCopy(TestDatabase::unreachable())->check();
+
+        try {
+            self::serve($check);
+        } catch (RuntimeException $end) {
+            self::assertStringContainsString('Run this command with frankenphp php-cli', $end->getMessage());
+        }
+
+        $messages = array_column($logs->lines(), 'exception.message');
+        $message = $messages[1] ?? null;
+        self::assertIsString($message);
+        self::assertStringStartsWith('The copy of DATABASE_REPLICA_URL does not answer.', $message);
     }
 
     public function testStopsWhenTheSessionsMovedWithoutTheWordMigrate(): void

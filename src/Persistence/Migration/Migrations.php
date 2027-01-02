@@ -6,6 +6,7 @@ namespace Orbel\Persistence\Migration;
 
 use Closure;
 use Orbel\Persistence\Connection\Connection;
+use Orbel\Persistence\Connection\ServerCheck;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Failure;
 use Orbel\Persistence\Source;
@@ -68,7 +69,7 @@ final readonly class Migrations
     /** @param Closure(string): void $note receives the name of each file, which a failure can still undo */
     private function applyAll(Closure $note): void
     {
-        $this->connection->refuseUnsafeServer();
+        new ServerCheck($this->connection)->refuseUnsafe();
         $this->connection->migrate(fn() => $this->applyNew($note));
     }
 

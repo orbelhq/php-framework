@@ -154,6 +154,12 @@ final readonly class Sqlite implements Engine
     }
 
     #[Override]
+    public function unsupportedReason(OpenConnection $server): string
+    {
+        return '';
+    }
+
+    #[Override]
     public function unsafeReason(OpenConnection $server): string
     {
         return '';

@@ -47,11 +47,6 @@ final readonly class PostgreSql implements Engine
     /** In seconds: longer than a route or a job that asks for nothing. */
     private const int LONGEST_SILENCE = 70;
 
-    private const int OLDEST = 160_000;
-
-    /** They speak as PostgreSQL does, and do not keep all its promises (D11). */
-    private const array OTHERS = ['CockroachDB', '-YB-'];
-
     public function __construct(private DatabaseUrl $address, private int $seconds = self::STATEMENT_SECONDS) {}
 
     #[Override]
@@ -155,19 +150,15 @@ final readonly class PostgreSql implements Engine
     }
 
     #[Override]
+    public function unsupportedReason(OpenConnection $server): string
+    {
+        return PostgreSqlServer::unsupportedReason($server);
+    }
+
+    #[Override]
     public function unsafeReason(OpenConnection $server): string
     {
-        $name = ScalarQuery::value($server, 'SELECT version()');
-        $version = (int) ScalarQuery::value($server, 'SHOW server_version_num');
-        $syncs = ScalarQuery::value($server, 'SHOW fsync');
-        $isAnother = array_any(self::OTHERS, static fn(string $other): bool => str_contains($name, $other));
-
-        return match (true) {
-            $isAnother => 'it is not PostgreSQL itself (D11)',
-            $version < self::OLDEST => 'it is older than PostgreSQL 16 (D11)',
-            $syncs !== 'on' => 'fsync is off, so it can lose what it said it stored (D8)',
-            default => '',
-        };
+        return PostgreSqlServer::unsafeReason($server);
     }
 
     #[Override]

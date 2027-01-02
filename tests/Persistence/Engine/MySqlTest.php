@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Persistence\Engine;
 
-use LogicException;
 use Orbel\Persistence\Connection\DatabaseUrl;
 use Orbel\Persistence\Engine\MySql;
 use Orbel\Persistence\Engine\OpenConnection;
 use Orbel\Persistence\Engine\Result;
 use Orbel\Persistence\Engine\SqlError;
+use Orbel\Persistence\Engine\UnsupportedServer;
 use Orbel\Persistence\Failure;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -62,9 +62,7 @@ final class MySqlTest extends TestCase
 
     public function testRefusesMariaDb(): void
     {
-        $this->expectExceptionObject(
-            new LogicException('This database cannot be used: MariaDB is not MySQL (D11).'),
-        );
+        $this->expectExceptionObject(new UnsupportedServer('MariaDB is not MySQL (D11)'));
 
         MySql::refuseMariaDb('5.5.5-11.4.2-MariaDB-ubu2404');
     }

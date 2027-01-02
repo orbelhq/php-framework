@@ -56,7 +56,10 @@ interface Engine
 
     public function insertOrIgnore(string $insert): string;
 
-    /** Empty when the core can trust this database. */
+    /** Empty when the core is made for this server (D11). */
+    public function unsupportedReason(OpenConnection $server): string;
+
+    /** Empty when it keeps what it said it stored (D8). */
     public function unsafeReason(OpenConnection $server): string;
 
     /** Gives the `name` of each table that this account sees. */

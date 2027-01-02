@@ -9,14 +9,13 @@ use LogicException;
 use Orbel\Observability\Log;
 use Orbel\Persistence\DatabaseError;
 use Orbel\Persistence\Migration\Migrations;
-use Orbel\Persistence\Source;
 
 /** @internal */
 final readonly class DatabaseCheck
 {
     public function __construct(
         private Connection $connection,
-        private Source $reads,
+        private ReadSide $reads,
         private Migrations $migrations,
     ) {}
 
@@ -40,7 +39,21 @@ final readonly class DatabaseCheck
 
     public function refuseUnsafeServer(): void
     {
-        $this->connection->refuseUnsafeServer();
+        new ServerCheck($this->connection)->refuseUnsafe();
+    }
+
+    /** A copy that does not answer stops no start (D17). */
+    public function refuseUnsupportedCopy(): void
+    {
+        try {
+            $this->reads->refuseUnsupportedCopy();
+        } catch (DatabaseError $error) {
+            if (!$this->connection->engine->isTemporary($error->cause)) {
+                throw ReplicaUnavailable::refused($error);
+            }
+
+            Log::exception(ReplicaUnavailable::silent($error));
+        }
     }
 
     /** A server starts without them, and says that it is not ready. */
@@ -58,7 +71,7 @@ final readonly class DatabaseCheck
 
     public function warnAboutRights(): void
     {
-        if ($this->connection->canDropTables()) {
+        if (new ServerCheck($this->connection)->canDropTables()) {
             Log::warn(
                 'database.too_many_rights',
                 'The account of DATABASE_URL can delete a table: only migrate and restore need one that can (D16)',

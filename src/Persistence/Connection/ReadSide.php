@@ -7,8 +7,6 @@ namespace Orbel\Persistence\Connection;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
-use Orbel\Persistence\DatabaseError;
-use Orbel\Persistence\Failure;
 use Orbel\Persistence\Isolation;
 use Orbel\Persistence\Source;
 use Orbel\Persistence\Statement\Statement;
@@ -30,6 +28,9 @@ final class ReadSide implements Source
 
     private ?Transaction $moment = null;
 
+    /** None when the project has one database. */
+    private readonly ?Replica $replica;
+
     public function __construct(
         private readonly Connection $main,
         private readonly Connection $copy,
@@ -44,6 +45,7 @@ final class ReadSide implements Source
         }
 
         $this->connection = $main;
+        $this->replica = $copy === $main ? null : new Replica($copy);
     }
 
     #[Override]
@@ -101,25 +103,20 @@ final class ReadSide implements Source
         $this->connection = $this->copy;
 
         try {
-            return $work();
-        } catch (DatabaseError $error) {
-            $isCopy = $this->copy !== $this->main;
-
-            throw $isCopy && $error->failure === Failure::ConnectionLost ? self::unavailable($error) : $error;
+            return $this->replica === null ? $work() : $this->replica->during($work);
         } finally {
             $this->connection = $this->main;
         }
     }
 
+    public function refuseUnsupportedCopy(): void
+    {
+        $this->replica?->refuseUnsupported();
+    }
+
     private static function writes(string $sql): bool
     {
         return preg_match(self::READS, $sql) !== 1 || preg_match(self::WRITES, $sql) === 1;
-    }
-
-    /** Nothing is read again on the main database: it would receive all the heavy reads at once (D17). */
-    private static function unavailable(DatabaseError $error): ReplicaUnavailable
-    {
-        return new ReplicaUnavailable('The copy of DATABASE_REPLICA_URL does not answer.', previous: $error);
     }
 
     public function isOfTheCopy(): bool
