@@ -15,21 +15,23 @@ final class FreePort
 {
     /**
      * @param string $address such as `127.0.0.1:9464`
-     * @param string $setting the one to change
+     * @param string $settings the ones to change
      */
-    public static function check(string $address, string $setting): void
+    public static function check(string $address, string $settings): void
     {
-        $reason = '';
         set_error_handler(static fn(): bool => true, E_WARNING);
 
         try {
-            $socket = stream_socket_server("tcp://{$address}", $code, $reason);
+            $socket = stream_socket_server("tcp://{$address}");
         } finally {
             restore_error_handler();
         }
 
         if ($socket === false) {
-            throw new RuntimeException("The server cannot listen at {$address}: {$reason}. Change {$setting}.");
+            throw new RuntimeException(
+                'The server cannot listen: another program has this port, or this machine refuses this address. '
+                . "Change {$settings}.",
+            );
         }
 
         fclose($socket);

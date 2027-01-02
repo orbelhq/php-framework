@@ -93,7 +93,10 @@ final class OriginsTest extends TestCase
     public function testRefusesAWebsiteThatNoBrowserWrites(string $given): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("ALLOWED_ORIGINS holds \"{$given}\"");
+        $this->expectExceptionMessageIs(
+            'ALLOWED_ORIGINS is wrong. Write each website as a browser does, '
+            . 'such as https://shop.example.com, with commas between them (P15).',
+        );
 
         Origins::of([self::SHOP, $given]);
     }

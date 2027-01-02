@@ -88,7 +88,7 @@ final class ProjectCacheTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'CACHE_STORE is "memory". Write one of these words: database, redis, memcached (K19).',
+            'CACHE_STORE is wrong. Write one of these words: database, redis, memcached (K19).',
         );
 
         self::start(NewProject::empty(), ['CACHE_STORE' => 'memory']);

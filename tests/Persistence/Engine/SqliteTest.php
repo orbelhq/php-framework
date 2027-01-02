@@ -20,10 +20,14 @@ final class SqliteTest extends TestCase
         $file = sys_get_temp_dir() . '/wrong_' . bin2hex(random_bytes(6)) . '.db';
 
         try {
-            new Sqlite($file)->open();
+            new Sqlite($file, 'DATABASE_REPLICA_URL')->open();
             self::fail('This file does not exist.');
         } catch (InvalidArgumentException $refusal) {
-            self::assertStringContainsString("The file \"{$file}\" does not exist.", $refusal->getMessage());
+            self::assertSame(
+                'DATABASE_REPLICA_URL names a file that does not exist. Write its path from the folder of the project, '
+                . 'such as sqlite:data/app.db, or create this file, empty (L6).',
+                $refusal->getMessage(),
+            );
             self::assertFileDoesNotExist($file);
         }
     }
@@ -33,7 +37,8 @@ final class SqliteTest extends TestCase
         $file = self::newFile();
         $other = self::programThatWrites($file, 'BEGIN IMMEDIATE', 200_000);
 
-        $found = new Sqlite($file)->open()->query(Statement::of('SELECT journal_mode FROM pragma_journal_mode', []));
+        $server = new Sqlite($file, 'DATABASE_URL')->open();
+        $found = $server->query(Statement::of('SELECT journal_mode FROM pragma_journal_mode', []));
 
         self::assertSame([['journal_mode' => 'wal']], $found->rows);
         proc_terminate($other);
@@ -48,7 +53,7 @@ final class SqliteTest extends TestCase
         $start = hrtime(true);
 
         try {
-            new Sqlite($file)->open();
+            new Sqlite($file, 'DATABASE_REPLICA_URL')->open();
             self::fail('The file is still locked.');
         } catch (SqlError $refusal) {
             self::assertStringContainsString('database is locked', $refusal->sentence);

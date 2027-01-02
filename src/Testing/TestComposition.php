@@ -12,6 +12,8 @@ use Orbel\Composition\ProjectServers;
 use Orbel\Composition\Substitutes;
 use Orbel\CompositionRoot;
 use Orbel\Config\CoreSettings;
+use Orbel\Config\SettingName;
+use Orbel\Config\SettingValues;
 use Orbel\Http\Client\Client;
 use Orbel\Http\Client\Http;
 use Orbel\Http\Server\App;
@@ -65,7 +67,7 @@ final class TestComposition
         }
 
         $hosts = new CoreSettings($given)->allowedPrivateHosts();
-        $this->database = new EmptyDatabase($given['DATABASE_URL'] ?? '', $hosts);
+        $this->database = new EmptyDatabase(new SettingValues($given)->text(SettingName::DatabaseUrl), $hosts);
         $this->settings = new TestSettings($given, $this->database);
         $this->folder = new ProjectFolder($folder);
         $this->users = new TestUsers();

@@ -27,14 +27,11 @@ final class MetricsServer
     /** @param string $address such as `127.0.0.1:9465` */
     public static function listen(string $address): self
     {
-        $reason = '';
-        $socket = self::quietly(static function () use ($address, &$reason): mixed {
-            return stream_socket_server("tcp://{$address}", $code, $reason);
-        });
+        $socket = self::quietly(static fn(): mixed => stream_socket_server("tcp://{$address}"));
 
         return is_resource($socket) ? new self($socket) : throw new RuntimeException(
-            "The worker cannot show its health at {$address}: {$reason}. "
-            . 'Change METRICS_HOST, or METRICS_WORKER_PORT when another program has this port (O17).',
+            'The worker cannot show its health: another program has this port, or this machine refuses this address. '
+            . 'Change METRICS_WORKER_PORT or METRICS_HOST (O17).',
         );
     }
 

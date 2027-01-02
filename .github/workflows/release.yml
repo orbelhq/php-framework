@@ -24,7 +24,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: orbelhq/.github/.github/workflows/release-php.yml@c202842cd4436cb6a39409ecc11d4354c2e2f2b5
+    uses: orbelhq/.github/.github/workflows/release-php.yml@b60f8ff634fc56c3966289721535032f96d34b56
     with:
       version: ${{ inputs.version }}
       branch: 4.x

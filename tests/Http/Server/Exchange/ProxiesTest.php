@@ -62,7 +62,9 @@ final class ProxiesTest extends TestCase
     public function testNamesASettingThatIsWrong(string $address): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("TRUSTED_PROXIES holds \"{$address}\"");
+        $this->expectExceptionMessageIs(
+            'TRUSTED_PROXIES is wrong. Write addresses such as 10.0.0.0/8 with commas between them, or none (O13).',
+        );
 
         Proxies::at(['10.0.0.0/8', $address]);
     }

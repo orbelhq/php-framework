@@ -27,7 +27,7 @@ final readonly class Proxies
 
         if ($range === null) {
             throw new InvalidArgumentException(
-                "TRUSTED_PROXIES holds \"{$address}\", that is not an address. "
+                'TRUSTED_PROXIES is wrong. '
                 . 'Write addresses such as 10.0.0.0/8 with commas between them, or none (O13).',
             );
         }

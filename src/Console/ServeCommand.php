@@ -39,7 +39,7 @@ final readonly class ServeCommand implements Command
 
         $this->refuseMissingFile();
         FreePort::check("0.0.0.0:{$this->settings->port()}", 'PORT');
-        FreePort::check($this->settings->metricsAddress(), 'METRICS_PORT');
+        FreePort::check($this->settings->metricsAddress(), 'METRICS_PORT or METRICS_HOST');
         $this->database->tolerateSilence($this->checkDatabase(...));
 
         $words === [] ? $this->serve() : ($this->worker)()->runWithServer($this->serve(...));

@@ -74,7 +74,7 @@ final class MemoryLimitTest extends TestCase
     public function testRefusesAnotherText(string $given): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("MEMORY_LIMIT is written 256MB or 2GB, not \"{$given}\" (M1).");
+        $this->expectExceptionMessageIs('MEMORY_LIMIT is wrong. Write a size such as 256MB or 2GB (M1).');
 
         MemoryLimit::of($given);
     }

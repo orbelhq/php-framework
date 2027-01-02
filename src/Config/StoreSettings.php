@@ -116,7 +116,7 @@ final readonly class StoreSettings
         $given = $this->values->text($name, $accepted[0]);
 
         return in_array($given, $accepted, true) ? $given : throw new InvalidArgumentException(
-            "{$name->value} is \"{$given}\". Write one of these words: " . implode(', ', $accepted) . ' (K19).',
+            "{$name->value} is wrong. Write one of these words: " . implode(', ', $accepted) . ' (K19).',
         );
     }
 

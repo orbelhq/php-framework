@@ -98,7 +98,10 @@ final class S3FileStoreTest extends TestCase
     public function testRefusesAnAddress(string $url): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('S3_URL');
+        $this->expectExceptionMessageIs(
+            'S3_URL is wrong. Write an address with https, such as https://s3.eu-west-3.amazonaws.com. '
+            . 'If it is a service of your network, write its machine:port in ALLOWED_PRIVATE_HOSTS (B47).',
+        );
 
         new S3FileStore(new S3Bucket(new S3Client(Buckets::settings($url), [])))->refuseWrongSettings();
     }

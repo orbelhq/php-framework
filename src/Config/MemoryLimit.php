@@ -55,7 +55,7 @@ final readonly class MemoryLimit
     private static function read(string $given): int
     {
         if (preg_match('/\A([1-9]\d{0,5})(MB|GB)\z/', $given, $part) !== 1) {
-            throw new InvalidArgumentException("MEMORY_LIMIT is written 256MB or 2GB, not \"{$given}\" (M1).");
+            throw new InvalidArgumentException('MEMORY_LIMIT is wrong. Write a size such as 256MB or 2GB (M1).');
         }
 
         return (int) $part[1] * self::BYTES[$part[2]];

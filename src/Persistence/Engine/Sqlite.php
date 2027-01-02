@@ -29,7 +29,8 @@ final readonly class Sqlite implements Engine
 
     private const int LONGEST_PAUSE = 10_000;
 
-    public function __construct(private string $file) {}
+    /** @param string $setting the one that gave this file */
+    public function __construct(private string $file, private string $setting) {}
 
     #[Override]
     public function name(): string
@@ -56,8 +57,8 @@ final readonly class Sqlite implements Engine
     {
         if (!is_file($this->file)) {
             throw new InvalidArgumentException(
-                "The file \"{$this->file}\" does not exist. "
-                . 'Correct the address of the database, or create an empty file (L6).',
+                "{$this->setting} names a file that does not exist. Write its path from the folder of the project, "
+                . 'such as sqlite:data/app.db, or create this file, empty (L6).',
             );
         }
 

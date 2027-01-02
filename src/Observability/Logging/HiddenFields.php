@@ -46,7 +46,7 @@ final readonly class HiddenFields
 
         if (preg_match('/\A[a-z0-9]+(?:[_.-][a-z0-9]+)*\z/i', $field) !== 1) {
             throw new InvalidArgumentException(
-                "LOG_HIDDEN_FIELDS holds \"{$name}\". "
+                'LOG_HIDDEN_FIELDS is wrong. '
                 . 'Write names of fields with commas between them, such as birth_date,address (O29).',
             );
         }

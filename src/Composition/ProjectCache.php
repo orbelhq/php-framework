@@ -69,7 +69,7 @@ final readonly class ProjectCache
             $word === 'memcached' => new MemcachedStore(MemcachedUrl::of($this->settings->memcachedUrl())),
             $word === 'redis' && $this->stores->redis !== null => new RedisStore($this->stores->redis),
             default => throw new InvalidArgumentException(
-                "CACHE_STORE is \"{$word}\". Write one of these words: "
+                'CACHE_STORE is wrong. Write one of these words: '
                 . implode(', ', [...StoreSettings::OF_THE_CACHE, ...array_keys($this->added)]) . ' (K19).',
             ),
         };

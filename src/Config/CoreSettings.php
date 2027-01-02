@@ -164,7 +164,7 @@ final readonly class CoreSettings
         foreach ($hosts as $host) {
             if (preg_match('/\A[^\s:\/]+:\d{1,5}\z/', $host) !== 1) {
                 throw new InvalidArgumentException(
-                    "ALLOWED_PRIVATE_HOSTS holds \"{$host}\". Write machine:port, with commas between them (P2).",
+                    'ALLOWED_PRIVATE_HOSTS is wrong. Write machine:port, with commas between them (P2).',
                 );
             }
         }
@@ -258,7 +258,7 @@ final readonly class CoreSettings
         $number = filter_var($given, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
 
         if (!is_int($number)) {
-            throw new InvalidArgumentException("{$name->value} is a number from 1 to {$max}, not \"{$given}\" (P2).");
+            throw new InvalidArgumentException("{$name->value} is wrong. Write a number from 1 to {$max} (P2).");
         }
 
         return $number;

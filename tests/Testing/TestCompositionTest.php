@@ -8,6 +8,7 @@ use Banquet\Invitations\Application\InviteGuest;
 use Bookshop\Orders\Application\OrderView;
 use Bookshop\Orders\Application\PlaceOrder;
 use Bookshop\Orders\Domain\PaymentGateway;
+use InvalidArgumentException;
 use LogicException;
 use Orbel\Cache\CacheStore;
 use Orbel\Clock\SystemClock;
@@ -46,6 +47,14 @@ final class TestCompositionTest extends TestCase
         $this->expectExceptionMessage(TestClock::class . ' is not a ' . PaymentGateway::class);
 
         $composition->replace(PaymentGateway::class, new TestClock());
+    }
+
+    public function testRefusesTwoValuesInTheAddressOfTheDatabaseBeforeItConnects(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('DATABASE_URL holds a space');
+
+        new TestComposition(self::BOOKSHOP, ['DATABASE_URL' => 'mysql://ann:p@127.0.0.1:1/shop secret']);
     }
 
     #[DataProviderExternal(TestDatabase::class, 'servers')]

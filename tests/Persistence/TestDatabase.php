@@ -59,8 +59,16 @@ final readonly class TestDatabase
     /** `DATABASES` names the servers of the tests. Without it, they run on SQLite. */
     public static function empty(string $server): self
     {
-        $name = 'test_' . bin2hex(random_bytes(6));
+        return self::named('test_' . bin2hex(random_bytes(6)), $server);
+    }
 
+    public static function withASpaceInItsName(string $server): self
+    {
+        return self::named('test_' . bin2hex(random_bytes(6)) . ' two', $server);
+    }
+
+    private static function named(string $name, string $server): self
+    {
         if ($server === 'sqlite:') {
             $file = sys_get_temp_dir() . "/{$name}.db";
             touch($file);
@@ -70,9 +78,9 @@ final readonly class TestDatabase
 
         $opened = DatabaseUrl::engine('DATABASES', $server, [])->open();
         $opened->run(str_starts_with($server, 'mysql') ? 'SET SESSION TRANSACTION READ WRITE' : 'SELECT 1');
-        $opened->run("CREATE DATABASE {$name}");
+        $opened->run("CREATE DATABASE \"{$name}\"");
 
-        return new self(dirname($server) . "/{$name}");
+        return new self(dirname($server) . '/' . rawurlencode($name));
     }
 
     public static function unreachable(): self

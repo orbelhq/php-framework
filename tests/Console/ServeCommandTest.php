@@ -113,9 +113,9 @@ final class ServeCommandTest extends TestCase
         );
     }
 
-    #[TestWith(['PORT'])]
-    #[TestWith(['METRICS_PORT'])]
-    public function testRefusesAPortThatAnotherServerUses(string $setting): void
+    #[TestWith(['PORT', 'Change PORT.'])]
+    #[TestWith(['METRICS_PORT', 'Change METRICS_PORT or METRICS_HOST.'])]
+    public function testRefusesAPortThatAnotherServerUses(string $setting, string $advice): void
     {
         $taken = stream_socket_server('tcp://127.0.0.1:0');
         self::assertNotFalse($taken);
@@ -123,7 +123,7 @@ final class ServeCommandTest extends TestCase
         $site = new WitnessSite('jobs', TestDatabase::empty('sqlite:'), [...self::freePorts(), $setting => $port]);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Change {$setting}.");
+        $this->expectExceptionMessage($advice);
 
         $site->command('serve');
     }

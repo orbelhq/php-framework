@@ -28,7 +28,7 @@ final readonly class SqliteBackup implements Backup
     #[Override]
     public function save(string $copy): void
     {
-        new Sqlite($this->file)->open()->query(Statement::of('VACUUM INTO ?', [$copy]));
+        new Sqlite($this->file, 'DATABASE_URL')->open()->query(Statement::of('VACUUM INTO ?', [$copy]));
         Checksum::append($copy);
     }
 

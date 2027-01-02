@@ -55,6 +55,16 @@ final class MigrateCommandTest extends TestCase
         self::assertTrue($this->hasTables());
     }
 
+    public function testFindsTheFileInTheFolderOfTheProjectFromAnyFolder(): void
+    {
+        touch("{$this->root}/app.db");
+        $this->address = "sqlite:{$this->root}/app.db";
+
+        $this->migrate(['ENVIRONMENT' => 'local', 'DATABASE_URL' => 'sqlite://app.db']);
+
+        self::assertTrue($this->hasTables());
+    }
+
     public function testCreatesTheTablesOfADeveloperBeforeTheApproval(): void
     {
         $this->migrate(['ENVIRONMENT' => 'local']);

@@ -64,7 +64,7 @@ final class TestSettingsTest extends TestCase
 
     public function testLeavesAWrongPlaceToTheUsualCheck(): void
     {
-        $this->expectExceptionMessage('SESSION_STORE is "memcached"');
+        $this->expectExceptionMessage('SESSION_STORE is wrong.');
 
         self::settings(['SESSION_STORE' => 'memcached'])->check();
     }

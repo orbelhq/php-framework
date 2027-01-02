@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Orbel\Tests\Composition;
 
-use LogicException;
+use InvalidArgumentException;
 use Orbel\Composition\Discovery\ProjectFolder;
 use Orbel\Composition\ProjectExports;
 use Orbel\CompositionRoot;
@@ -26,16 +26,22 @@ use Orbel\Tests\Observability\Traces;
 use Orbel\Tests\Persistence\TestDatabase;
 use Orbel\Tests\WitnessSite;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ProjectExportsTest extends TestCase
 {
-    public function testRefusesAPrivateAddressThatNobodyAllowed(): void
+    #[TestWith(['SENTRY_DSN', 'https://k1@10.0.0.7/42'], 'a private machine')]
+    #[TestWith(['OTEL_EXPORTER_OTLP_ENDPOINT', 'http://otlp.example.com'], 'without https')]
+    public function testNamesTheSettingOfAnAddressThatIsRefused(string $setting, string $address): void
     {
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('ALLOWED_PRIVATE_HOSTS');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs(
+            "{$setting} is wrong. Write an address with https. If it is a service of your network, "
+            . 'write its machine:port in ALLOWED_PRIVATE_HOSTS (P16).',
+        );
 
-        self::with(['SENTRY_DSN' => 'https://k1@10.0.0.7/42'])->refusePrivateAddress();
+        self::with([$setting => $address])->refusePrivateAddress();
     }
 
     #[DoesNotPerformAssertions]

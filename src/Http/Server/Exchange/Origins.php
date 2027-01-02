@@ -37,7 +37,7 @@ final readonly class Origins
         foreach ($websites as $website) {
             if (!self::isOrigin($website)) {
                 throw new InvalidArgumentException(
-                    "ALLOWED_ORIGINS holds \"{$website}\". Write each website as a browser does, "
+                    'ALLOWED_ORIGINS is wrong. Write each website as a browser does, '
                     . 'such as https://shop.example.com, with commas between them (P15).',
                 );
             }
