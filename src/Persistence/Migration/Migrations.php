@@ -75,7 +75,7 @@ final readonly class Migrations
     /** @param Closure(string): void $note */
     private function applyNew(Closure $note): void
     {
-        $this->connection->script(self::TABLE);
+        array_map($this->connection->script(...), $this->connection->engine->steps(self::TABLE));
         $done = self::done($this->connection);
 
         foreach ($this->waiting($done) as $file) {

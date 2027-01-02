@@ -192,7 +192,9 @@ final readonly class PostgreSql implements Engine
     {
         $server->run('BEGIN READ WRITE' . $this->limits());
         $this->waitForAnotherMigrate($server);
+        $order = new ColumnOrder($server);
         $work();
+        $order->refuseTheOneOfTheDatabase();
         $server->run('COMMIT');
     }
 
